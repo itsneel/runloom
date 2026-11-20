@@ -1,7 +1,7 @@
 {
   "docs/projects.md": {
     "destination": "content/imported/projects.md",
-    "sha256": "8815edf020c1fc1efc426771303960748ed4b9a4f569793e669944139f2f01a7"
+    "sha256": "7acc75dc19b1372c89eb2a37a1db020f615152496d0c71dc567735c3c5697397"
   },
   "docs/workflow-editing.md": {
     "destination": "content/imported/workflow-editing.md",

@@ -335,3 +335,27 @@ test('stale or read-only node modal cannot discard into another editing session'
     assert.equal(editor.inspectorOpen, false, 'read-only users can still close');
   }
 });
+
+test('labeled test fields validate and preserve typed values and extra JSON keys', () => {
+  const ctx = context();
+  ctx.definition.input_schema = {type: 'object', required: ['count'], properties: {
+    count: {type: 'integer', minimum: 0}, active: {type: 'boolean'},
+  }};
+  const run = new WorkflowTestRun({}, ctx);
+  run.runInput = '{"extra":"keep"}';
+  const [count, active] = run.fields;
+  assert.equal(run.invalidFields, true);
+  run.updateField(count, '1.5');
+  assert.equal(run.invalidFields, true);
+  run.updateField(count, '0');
+  run.updateField(active, 'false');
+  assert.equal(run.invalidFields, false);
+  assert.deepEqual(JSON.parse(run.runInput), {extra:'keep', count:0, active:false});
+  run.updateField(active, '');
+  run.toggleInputMode();
+  assert.deepEqual(JSON.parse(run.runInput), {extra:'keep', count:0});
+  run.runInput = '{';
+  assert.equal(run.inputObject, null);
+  ctx.definition.input_schema.properties.items = {type:'array'};
+  assert.equal(run.fields.length, 0);
+});
