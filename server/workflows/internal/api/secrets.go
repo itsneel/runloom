@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/example/runloom/workflows/internal/access"
+	"github.com/example/runloom/workflows/internal/definition"
 )
 
 func (g *Gateway) secrets(w http.ResponseWriter, r *http.Request) {
@@ -34,6 +35,21 @@ func (g *Gateway) secrets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "DELETE" {
+		name := r.PathValue("name")
+		if _, ok := s.Secrets[team+"/"+name]; !ok {
+			accessError(w, access.ErrNotFound)
+			return
+		}
+		tenant, openErr := g.tenant(r.Context(), team)
+		if openErr != nil {
+			writeError(w, http.StatusServiceUnavailable, openErr)
+			return
+		}
+		release, ok := tenant.server.guardConfigurationDelete(w, r, "secret", name, definition.UsesSecret)
+		if !ok {
+			return
+		}
+		defer release()
 		err = g.Directory.UpdateModule(r.Context(), "secrets", func(s *access.State) error {
 			actualOrg, role := access.TeamRole(*s, team, u.ID)
 			if actualOrg != org || role != "admin" {

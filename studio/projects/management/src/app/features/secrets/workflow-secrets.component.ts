@@ -188,11 +188,14 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
     if (this.busy) return;
     const generation = this.generation;
     if (
-      !(await this.dialogs.confirm('Delete this secret? Future calls using it will fail.', {
-        title: 'Delete workflow secret?',
-        confirmText: 'Delete secret',
-        danger: true,
-      }))
+      !(await this.dialogs.confirm(
+        'Delete this team secret? A workflow draft or published version that uses it will prevent deletion.',
+        {
+          title: 'Delete workflow secret?',
+          confirmText: 'Delete secret',
+          danger: true,
+        },
+      ))
     )
       return;
     if (generation !== this.generation || this.busy) return;
@@ -200,10 +203,20 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
     try {
       await firstValueFrom(this.http.delete(`${this.endpoint}/${encodeURIComponent(name)}`));
       if (generation === this.generation) await this.load();
-    } catch {
+    } catch (error) {
       if (generation === this.generation) {
         this.messageError = true;
         this.message = 'Unable to delete secret.';
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          const { workflow_id: id, version } = error.error ?? {};
+          this.message =
+            typeof id === 'string' &&
+            /^[a-z][a-z0-9-]{0,63}$/.test(id) &&
+            Number.isSafeInteger(version) &&
+            version >= 0
+              ? `Workflow ${id} uses this secret in its ${version === 0 ? 'draft' : 'published version ' + version}.`
+              : 'Workflow configuration is being changed. Retry shortly.';
+        }
       }
     } finally {
       if (generation === this.generation) this.busy = false;

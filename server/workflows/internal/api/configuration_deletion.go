@@ -1,0 +1,56 @@
+package api
+
+import (
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+
+	"github.com/example/runloom/workflows/internal/model"
+	"github.com/example/runloom/workflows/internal/store"
+)
+
+// Hold the team reservation until the caller has finished deleting the value.
+// Workflow saves, restores, Lumi edits and publishes use the same lease store.
+func (s *Server) guardConfigurationDelete(w http.ResponseWriter, r *http.Request, kind, name string, uses func(model.Definition, string) bool) (func(), bool) {
+	finish, err := s.modules.Projects.BeginConfigurationDelete(r.Context())
+	if err != nil {
+		if errors.Is(err, store.ErrConfigurationBusy) {
+			writeError(w, http.StatusConflict, err)
+		} else {
+			writeError(w, http.StatusServiceUnavailable, err)
+		}
+		return nil, false
+	}
+	release := func() {
+		if err := finish(); err != nil {
+			log.Print("configuration deletion reservation cleanup failed; operator inspection required")
+		}
+	}
+	inUse := errors.New("configuration in use")
+	var ref model.Definition
+	err = s.modules.Catalog.VisitDefinitions(r.Context(), func(d model.Definition) error {
+		if uses(d, name) {
+			ref = d
+			return inUse
+		}
+		return nil
+	})
+	if err == nil {
+		return release, true
+	}
+	release()
+	if errors.Is(err, inUse) {
+		version := "draft"
+		if ref.Version > 0 {
+			version = fmt.Sprintf("published version %d", ref.Version)
+		}
+		writeJSON(w, http.StatusConflict, map[string]any{
+			"detail":      fmt.Sprintf("Cannot delete %s %q. Workflow %q uses it in its %s.", kind, name, ref.ID, version),
+			"workflow_id": ref.ID, "version": ref.Version,
+		})
+	} else {
+		writeError(w, http.StatusServiceUnavailable, err)
+	}
+	return nil, false
+}

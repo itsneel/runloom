@@ -5,7 +5,7 @@
   },
   "docs/workflow-editing.md": {
     "destination": "content/imported/workflow-editing.md",
-    "sha256": "acd67ee8e60a1fee1c5d4463c8e42d2ec7c65a5a3ddbec2a61ce4ff55b601455"
+    "sha256": "1779f86509107efba10ea9f928d381ae980a09a50587b9e1ee99381cef2a843e"
   },
   "docs/json-contract.md": {
     "destination": "content/imported/json-contract.md",
@@ -29,7 +29,7 @@
   },
   "docs/api-nodes-and-secrets.md": {
     "destination": "content/imported/api-nodes-and-secrets.md",
-    "sha256": "04b39ab3d232bbc0958f772a9421c97c0df3471eeb2eb3b8390eddc11efa6ea4"
+    "sha256": "8f902778fad14637f080ba30af081ee84ea48f08666b91628fea93784e42f488"
   },
   "docs/email-node.md": {
     "destination": "content/imported/email-node.md",
@@ -185,7 +185,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "7f5cc1631a0e36ff7202c244986bd565fc2138a71226fa4a1eb6b8a7dfa1befb"
+    "sha256": "4ed75c104057bbc2e3db6735d12eb349f022b68a002a256e09b76e2b0e5eed4c"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",

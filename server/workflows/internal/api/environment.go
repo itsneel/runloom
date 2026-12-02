@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/example/runloom/workflows/internal/definition"
 	"github.com/example/runloom/workflows/internal/store"
 )
 
@@ -31,6 +32,20 @@ func (s *Server) environment(w http.ResponseWriter, r *http.Request) {
 	event := "environment.saved"
 	if r.Method == http.MethodDelete {
 		event = "environment.deleted"
+		values, readErr := s.modules.Projects.Environment(ctx)
+		if readErr != nil {
+			writeError(w, http.StatusServiceUnavailable, readErr)
+			return
+		}
+		if _, ok := values[name]; !ok {
+			writeError(w, http.StatusNotFound, store.ErrNotFound)
+			return
+		}
+		release, ok := s.guardConfigurationDelete(w, r, "variable", name, definition.UsesEnvironmentVariable)
+		if !ok {
+			return
+		}
+		defer release()
 		err = s.modules.Projects.DeleteEnvironmentVariable(ctx, name)
 	} else {
 		var body struct {

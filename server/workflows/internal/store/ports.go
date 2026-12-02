@@ -20,6 +20,7 @@ type Catalog interface {
 	PublishWithCommit(string, CommitMeta) (model.Definition, error)
 	Get(string, *int) (model.Definition, error)
 	List() ([]Summary, error)
+	VisitDefinitions(context.Context, func(model.Definition) error) error
 	ListCommits(string, int) ([]DefinitionCommit, error)
 	GetCommit(string, string) (DefinitionCommit, error)
 	RestoreCommit(string, string, CommitMeta) (model.Definition, DefinitionCommit, error)
@@ -43,6 +44,7 @@ type Projects interface {
 	AssignProject(context.Context, string, string) error
 	EditLock(context.Context, string) (EditLockStatus, error)
 	ChangeEditLock(context.Context, string, string, string, string, string) (EditLockStatus, error)
+	BeginConfigurationDelete(context.Context) (func() error, error)
 	BeginDefinitionWrite(context.Context, string, string, string) (func() error, error)
 }
 

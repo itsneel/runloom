@@ -46,6 +46,7 @@ func TestEditLocksAcrossDatabaseHandles(t *testing.T) {
 			}
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, second.Close(ctx)) })
+			verifyConfigurationReservationsAndSnapshots(t, first, second)
 			tokens := []string{uuid.NewString(), uuid.NewString()}
 			stores := []Backend{first, second}
 			type result struct {

@@ -123,7 +123,7 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
     if (!name || this.busy()) return;
     if (
       !(await this.dialogs.confirm(
-        'New runs that require this variable will fail until it is restored.',
+        'Delete this team variable? A workflow draft or published version that uses it will prevent deletion.',
         { title: 'Delete ' + name + '?', confirmText: 'Delete variable', danger: true },
       ))
     )

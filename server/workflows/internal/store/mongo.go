@@ -226,24 +226,37 @@ func (s *MongoStore) Get(id string, version *int) (model.Definition, error) {
 func (s *MongoStore) List() ([]Summary, error) {
 	ctx, cancel := mongoContext()
 	defer cancel()
+	records := []definitionRecord{}
+	err := s.VisitDefinitions(ctx, func(value model.Definition) error {
+		records = append(records, definitionRecord{ID: value.ID, Version: value.Version, Body: value})
+		return nil
+	})
+	return summarizeDefinitions(records), err
+}
+
+func (s *MongoStore) VisitDefinitions(ctx context.Context, visit func(model.Definition) error) error {
 	cursor, err := s.definitions.Find(ctx, bson.M{}, options.Find().SetSort(bson.D{{Key: "definition_id", Value: 1}, {Key: "version", Value: 1}}))
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer cursor.Close(ctx)
-	records := []definitionRecord{}
+
 	for cursor.Next(ctx) {
 		var document bson.M
 		if err := cursor.Decode(&document); err != nil {
-			return nil, err
+			return err
 		}
 		var value model.Definition
 		if err := fromJSONValue(document["body"], &value); err != nil {
-			return nil, err
+			return err
 		}
-		records = append(records, definitionRecord{ID: document["definition_id"].(string), Version: intValue(document["version"]), Body: value})
+		value.ID = document["definition_id"].(string)
+		value.Version = intValue(document["version"])
+		if err := visit(value); err != nil {
+			return err
+		}
 	}
-	return summarizeDefinitions(records), cursor.Err()
+	return cursor.Err()
 }
 
 func (s *MongoStore) insertCommit(ctx context.Context, value model.Definition, meta CommitMeta, kind string, publishedVersion *int, restoredFrom string) (DefinitionCommit, error) {

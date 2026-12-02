@@ -107,6 +107,32 @@ func (s *projectStore) ChangeEditLock(ctx context.Context, id, owner, name, toke
 	return result, err
 }
 
+// Configuration deletion and definition writes reserve operations in the same
+// team CAS document. Open editing sessions alone do not block deletion.
+const configurationDeleteID = "_configuration_delete" // outside the workflow ID grammar
+
+var ErrConfigurationBusy = errors.New("workflow configuration is being changed; retry shortly")
+
+func (s *projectStore) BeginConfigurationDelete(ctx context.Context) (func() error, error) {
+	op := uuid.NewString()
+	err := s.updateScope(ctx, "leases", func(c *ProjectCatalog) error {
+		for _, l := range c.EditLocks {
+			if l.Operation != "" {
+				return ErrConfigurationBusy
+			}
+		}
+		if c.EditLocks == nil {
+			c.EditLocks = map[string]EditLease{}
+		}
+		c.EditLocks[configurationDeleteID] = EditLease{Operation: op, Ephemeral: true}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.finishOperation(configurationDeleteID, op), nil
+}
+
 // Reserve the whole mutation with CAS, not a check-then-write. A reservation
 // never expires mid-write: delayed processes must not race a replacement editor.
 // After an API crash during a write it deliberately fails closed; operators must
@@ -119,6 +145,9 @@ func (s *projectStore) BeginDefinitionWrite(ctx context.Context, id, owner, toke
 	}
 	op := uuid.NewString()
 	err := s.updateScope(ctx, "leases", func(c *ProjectCatalog) error {
+		if c.EditLocks[configurationDeleteID].Operation != "" {
+			return ErrConfigurationBusy
+		}
 		l := c.EditLocks[id]
 		if l.Operation != "" {
 			return ErrEditLocked
@@ -143,6 +172,10 @@ func (s *projectStore) BeginDefinitionWrite(ctx context.Context, id, owner, toke
 	if err != nil {
 		return nil, err
 	}
+	return s.finishOperation(id, op), nil
+}
+
+func (s *projectStore) finishOperation(id, op string) func() error {
 	return func() error {
 		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -159,5 +192,5 @@ func (s *projectStore) BeginDefinitionWrite(ctx context.Context, id, owner, toke
 			}
 			return nil
 		})
-	}, nil
+	}
 }

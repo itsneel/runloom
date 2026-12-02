@@ -766,7 +766,12 @@ export function studioSpec(workflow, schedule) {
     'deleteEnvironmentVariable',
     'Definitions',
     'Delete a team workflow variable',
-    { role: 'team admin', result: obj({ name: str() }) },
+    {
+      role: 'team admin',
+      result: obj({ name: str() }),
+      description:
+        'Returns 409 with workflow_id and version (0 for a draft) if a current draft or any published version uses this variable. A whole-environment reference uses every key.',
+    },
   );
   add(
     'post',
@@ -1333,6 +1338,8 @@ export function studioSpec(workflow, schedule) {
   );
   add('delete', secrets + '/{name}', 'deleteSecret', 'Secrets', 'Delete external API secret', {
     role: 'effective team admin',
+    description:
+      'Returns 409 with workflow_id and version (0 for a draft) if a current draft or any published version references this secret.',
     result: obj({ saved: bool }),
   });
   add(

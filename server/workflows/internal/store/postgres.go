@@ -247,24 +247,39 @@ func (s *PostgresStore) Get(id string, version *int) (model.Definition, error) {
 }
 
 func (s *PostgresStore) List() ([]Summary, error) {
-	rows, err := s.db.Query(`SELECT definition_id, version, body FROM runloom_definitions ORDER BY definition_id, version`)
+	ctx := context.Background()
+	records := []definitionRecord{}
+	err := s.VisitDefinitions(ctx, func(value model.Definition) error {
+		records = append(records, definitionRecord{ID: value.ID, Version: value.Version, Body: value})
+		return nil
+	})
+	return summarizeDefinitions(records), err
+}
+
+func (s *PostgresStore) VisitDefinitions(ctx context.Context, visit func(model.Definition) error) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT definition_id, version, body FROM runloom_definitions ORDER BY definition_id, version`)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
-	values := []definitionRecord{}
+
 	for rows.Next() {
-		var record definitionRecord
+		var value model.Definition
 		var raw []byte
-		if err := rows.Scan(&record.ID, &record.Version, &raw); err != nil {
-			return nil, err
+		var id string
+		var version int
+		if err := rows.Scan(&id, &version, &raw); err != nil {
+			return err
 		}
-		if err := json.Unmarshal(raw, &record.Body); err != nil {
-			return nil, err
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return err
 		}
-		values = append(values, record)
+		value.ID, value.Version = id, version
+		if err := visit(value); err != nil {
+			return err
+		}
 	}
-	return summarizeDefinitions(values), rows.Err()
+	return rows.Err()
 }
 
 func (s *PostgresStore) ListCommits(definitionID string, limit int) ([]DefinitionCommit, error) {

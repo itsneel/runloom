@@ -243,6 +243,46 @@ func (s *Store) List() ([]Summary, error) {
 	return items, nil
 }
 
+func (s *Store) VisitDefinitions(ctx context.Context, visit func(model.Definition) error) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	entries, err := os.ReadDir(s.root)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() || strings.HasPrefix(entry.Name(), "_") {
+			continue
+		}
+		id := entry.Name()
+		versions, err := s.versions(id)
+		if err != nil {
+			return err
+		}
+		for _, version := range append([]int{0}, versions...) {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			path := s.draftPath(id)
+			if version != 0 {
+				path = filepath.Join(s.definitionDir(id), fmt.Sprintf("v%d.json", version))
+			}
+			value, err := s.read(path)
+			if version == 0 && errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			value.ID, value.Version = id, version
+			if err := visit(value); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func (s *Store) ListCommits(definitionID string, limit int) ([]DefinitionCommit, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

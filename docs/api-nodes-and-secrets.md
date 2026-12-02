@@ -3,7 +3,7 @@
 ## Builder
 
 1. Add an **External API** node. Choose GET, POST, PUT, PATCH, DELETE, HEAD or OPTIONS, enter a public HTTPS URL, and set a timeout (1–300 seconds).
-2. For authentication, ask a team administrator to open **Management → Secrets and variables**. Save a name and value; there is no allowed-origin setting. Values are write-only; saving the same name replaces the value, and deleting it prevents future resolutions. Every editor in the team can use these credentials through a workflow with any supported public HTTPS destination, so only grant editor access to trusted authors.
+2. For authentication, ask a team administrator to open **Management → Secrets and variables**. Save a name and value; there is no allowed-origin setting. Values are write-only; saving the same name replaces the value, and deletion requires that the secret is unused. Every editor in the team can use these credentials through a workflow with any supported public HTTPS destination, so only grant editor access to trusted authors.
 3. Enter the secret's name in the node's **Bearer secret name** field. For an API-key header or Basic authentication, use the request configuration shown below. For Basic, store the provider-required base64 username/password string as the secret. Values never belong in workflow JSON, URLs, ordinary headers, input or request bodies.
 4. Use `${input.order_id}` or `${steps.previous.output.body.id}` in URL paths/query values and the JSON body. Use a fixed HTTPS origin or start the URL with a team variable, for example `${env.ORDERS_API_URL}/orders/${input.order_id}`. The same destination checks apply. Credentials are resolved by team and secret name. URL substitutions are literal, not automatically URL-encoded; supply encoded values where needed. Plain headers are literal strings in this version.
 5. Read `${steps.call-api.output.status_code}` and `${steps.call-api.output.body}` in later steps. Only 2xx responses succeed. Non-JSON bodies, oversized responses and redirects fail. HEAD and empty responses produce a null body. Headers and error bodies are not returned.
@@ -37,6 +37,12 @@ An **End workflow** node explicitly completes the current workflow successfully,
 ```
 
 See [the sample definition](../examples/external-api.json). It needs an administrator-provisioned `billing-api` secret and a real trusted destination replacing the example host before execution.
+
+## Deleting team variables and secrets
+
+Studio checks the current draft and every published version of each workflow in the selected team. If one uses the variable or secret, deletion returns HTTP 409 with the workflow ID and version (0 for a draft). Remove a draft-only reference and save the draft before retrying. Publishing a newer version preserves the references in older published versions. To rotate a credential, replace its value under the same name.
+
+A reference to `${env.SETTINGS.url}` protects `SETTINGS`. A reference to `${env}` uses every variable in the team and protects them all. Secret references include HTTP secret headers and integration credentials, including inside branches and signal handlers.
 
 ## Operator setup
 
@@ -81,7 +87,7 @@ Existing origin-bound records remain decryptable using their legacy encryption m
 
 ## API and verification
 
-`GET /api/v1/studio/orgs/{org}/teams/{team}/secrets` returns `{configured, items:[{name, updated_at}]}`. `PUT .../secrets/{name}` accepts `{value}` and returns only `{saved:true}`. `DELETE .../secrets/{name}` removes the entry. Names start with a lowercase letter and contain up to 64 lowercase letters, digits or hyphens. Values are 1–8192 bytes, without CR, LF or NUL (they are injected into HTTP headers). Existing Studio bearer authentication is required. Responses are `Cache-Control: no-store`.
+`GET /api/v1/studio/orgs/{org}/teams/{team}/secrets` returns `{configured, items:[{name, updated_at}]}`. `PUT .../secrets/{name}` accepts `{value}` and returns only `{saved:true}`. `DELETE .../secrets/{name}` removes an unused entry. Names start with a lowercase letter and contain up to 64 lowercase letters, digits or hyphens. Values are 1–8192 bytes, without CR, LF or NUL (they are injected into HTTP headers). Existing Studio bearer authentication is required. Responses are `Cache-Control: no-store`.
 
 Studio highlights invalid fields and shows an inline explanation as you edit. Spaces, including leading/trailing spaces, are not allowed in secret names; use a hyphen instead. Spaces in secret values are allowed and preserved exactly. Fixing an invalid field clears its error; a successful save clears the value and resets validation feedback. Invalid forms never submit a save request.
 

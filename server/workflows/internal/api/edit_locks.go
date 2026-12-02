@@ -43,6 +43,10 @@ func (s *Server) editLock(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) editLockError(w http.ResponseWriter, r *http.Request, id string, err error) {
+	if errors.Is(err, store.ErrConfigurationBusy) {
+		writeError(w, http.StatusConflict, err)
+		return
+	}
 	if errors.Is(err, store.ErrEditLocked) || errors.Is(err, store.ErrEditLease) {
 		status, _ := s.modules.Projects.EditLock(r.Context(), id)
 		writeJSON(w, http.StatusLocked, map[string]any{"error": err.Error(), "detail": err.Error(), "lock": status, "workflow_id": id})
