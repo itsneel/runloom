@@ -1,6 +1,6 @@
 # Runloom consumer API reference
 
-This guide is for backend applications calling published workflows. It covers workflow discovery, run start/list/status/cancellation, authentication, access checks, retry safety and service-account operation. For Angular UI and human-authorized management requests, use the separate [Studio API reference](studio-api.md). See the [API index](api.md) for the interface comparison.
+This guide is for backend applications calling published workflows. It covers workflow discovery, run start/list/status/cancellation, callback delivery, authentication, access checks, retry safety and service-account operation. For Angular UI and human-authorized management requests, use the separate [Studio API reference](studio-api.md). See the [API index](api.md) for the interface comparison.
 
 Interactive Swagger UI: `/api/docs/consumer/` on your API/Studio origin. Download the contract from `/api/v1/openapi.json`. The separate Studio Swagger page is `/api/docs/studio/`. Enter only a consumer access token in this page's Authorize control; never a client secret. Try it out performs real operations and keeps authorization in page memory only.
 
@@ -152,11 +152,27 @@ HTTP 202 response:
 
 Cancellation is cooperative and asynchronous. Poll using an account also granted `runs:read`; a cancel-only account cannot verify the result itself. The run may complete before cancellation takes effect. A confirmed terminal run can still return this acknowledgment without another Temporal cancellation. A pending run without a confirmed execution ID returns 409 `start_pending`; reconcile via status before retrying. Repeated cancel requests may create repeated audit events; start-request idempotency does not apply to this route. Cancellation cannot undo external side effects or resume a closed run.
 
+## Deliver a machine callback
+
+Start the workflow with a service account granted `runs:start` and `runs:callback` for the published workflow version. When its Callback node is waiting, the same account can deliver the decision to that execution:
+
+```http
+POST /api/v1/runs/{id}/callbacks/{step}
+Authorization: Bearer <consumer-access-token>
+Content-Type: application/json
+
+{"payload":{"approved":true}}
+```
+
+Use the run ID returned by start and the Callback node’s step ID. The node receives the JSON payload and the authenticated service-account actor. HTTP 202 acknowledges delivery. HTTP 409 means the step is not waiting or the execution has already finished. Delivery and workflow completion are separate events. A callback does not carry an exactly-once guarantee. After an ambiguous network failure, check the run before sending again.
+
+For an existing external Keycloak realm, add an OpenID Connect client scope named `runs:callback` with **Include in token scope** enabled. Create a service account with the required scopes before starting the run. Existing accounts retain their immutable scopes; a replacement account cannot take ownership of an earlier run.
+
 ## Stop and resume availability
 
 There are no consumer `/stop`, `/pause`, `/resume` or `/terminate` routes in v1, and no supported corresponding scopes. With valid configured consumer authentication, these POST actions return 404 `not_found`; authentication/configuration checks can fail first. They are deliberately absent from OpenAPI, not undocumented aliases.
 
-If “stop” means permanently stop work, use cancellation above. If it means temporarily suspend and later continue, the consumer API cannot do that today. A workflow can reach its designed Pause node or be paused by a budget policy. An authorized human operator can use [Studio resume](studio-api.md#stop-and-resume-semantics), addressing the actual paused run/step and checking the result. Do not hand the consumer human credentials to bypass the boundary. Resume is also not approval, callback delivery or named-signal delivery; those actions remain Studio-only.
+If “stop” means permanently stop work, use cancellation above. If it means temporarily suspend and later continue, the consumer API cannot do that today. A workflow can reach its designed Pause node or be paused by a budget policy. An authorized human operator can use [Studio resume](studio-api.md#stop-and-resume-semantics), addressing the actual paused run/step and checking the result. Do not hand the consumer human credentials to bypass the boundary. Consumer accounts can deliver a payload to a waiting Callback node. Approval and named-signal delivery remain Studio operations.
 
 Adding consumer pause/resume is a separate implementation task requiring operation scopes, ownership and current-grant enforcement, safe pause/checkpoint targeting, invalid-state behavior, idempotency, auditing and updated OpenAPI/tests. No future route or scope is promised by this document.
 
@@ -213,7 +229,7 @@ node scripts/setup-consumer-auth.mjs \
 | `RUNLOOM_KEYCLOAK_PROVISIONER_CLIENT_ID` | `runloom-provisioner` |
 | `RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE` | Read-only file containing the provisioner secret; there is no secret-valued environment variable |
 
-Keycloak must retain its `basic` scope for service-account subjects. The bootstrap adds `workflows:read`, `runs:start`, `runs:read` and `runs:cancel` scopes without replacing existing realm or Studio configuration. New consumer clients have browser, implicit and password grants disabled and refresh tokens disabled. Only selected execution scopes are assigned. Provisioning uses the Keycloak Admin REST API; Runloom never retrieves an existing consumer secret from that API.
+Keycloak must retain its `basic` scope for service-account subjects. The bootstrap adds `workflows:read`, `runs:start`, `runs:read`, `runs:cancel` and `runs:callback` scopes without replacing existing realm or Studio configuration. New consumer clients have browser, implicit and password grants disabled and refresh tokens disabled. Only selected execution scopes are assigned. Provisioning uses the Keycloak Admin REST API; Runloom never retrieves an existing consumer secret from that API.
 
 ## Docker Compose and Helm
 
@@ -274,7 +290,7 @@ Credential creation, policy updates, rotation and revocation belong to the [Stud
 
 ## Consumer contract
 
-The machine-readable [OpenAPI document](../server/workflows/internal/api/consumer.openapi.json) is served at `GET /api/v1/openapi.json` without credentials. It covers the six implemented operations documented above; it does not expose Studio routes or consumer pause/resume. See [access checks](#access-checks-on-every-request), [status and disclosure](#list-runs-and-get-status), and [errors and retries](#errors-and-retries) before generating or integrating a client.
+The machine-readable [OpenAPI document](../server/workflows/internal/api/consumer.openapi.json) is served at `GET /api/v1/openapi.json` without credentials. It covers the implemented operations documented above; it does not expose Studio routes or consumer pause/resume. See [access checks](#access-checks-on-every-request), [status and disclosure](#list-runs-and-get-status), and [errors and retries](#errors-and-retries) before generating or integrating a client.
 
 | Method | Path under `/api/v1` | Required scope | Success |
 | --- | --- | --- | --- |
@@ -283,6 +299,7 @@ The machine-readable [OpenAPI document](../server/workflows/internal/api/consume
 | POST | `/runs` | `runs:start` | 202, `{id,definition_id,version,status}` |
 | GET | `/runs` | `runs:read` | 200, `{items,next_cursor}` |
 | GET | `/runs/{id}` | `runs:read` | 200, owned run status and optional permitted data |
+| POST | `/runs/{id}/callbacks/{step}` | `runs:callback` | 202, `{accepted:true}` |
 | POST | `/runs/{id}/cancel` | `runs:cancel` | 202, `{id,cancel_requested:true}` |
 
 ## Durability, quotas and operational limits

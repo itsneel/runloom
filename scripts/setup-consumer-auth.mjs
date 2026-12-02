@@ -6,6 +6,15 @@ import { open, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+export async function ensureExecutionScopes(request) {
+  const available = await (await request('GET', '/client-scopes')).json();
+  for (const name of ['workflows:read', 'runs:start', 'runs:read', 'runs:cancel', 'runs:callback']) {
+    if (!available.some(scope => scope.name === name)) {
+      await request('POST', '/client-scopes', { name, protocol: 'openid-connect', attributes: { 'include.in.token.scope': 'true', 'display.on.consent.screen': 'false' } });
+    }
+  }
+}
+
 export async function setup({ baseURL, realm, tokenFile, secretFile, clientID = 'runloom-provisioner', reuseCredential = false }) {
   const url = new URL(baseURL);
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) throw new Error('HTTPS required outside localhost');
@@ -30,10 +39,7 @@ export async function setup({ baseURL, realm, tokenFile, secretFile, clientID = 
     return response;
   }
   try {
-    const available = await (await request('GET', '/client-scopes')).json();
-    for (const name of ['workflows:read', 'runs:start', 'runs:read', 'runs:cancel']) {
-      if (!available.some(s => s.name === name)) await request('POST', '/client-scopes', { name, protocol: 'openid-connect', attributes: { 'include.in.token.scope': 'true', 'display.on.consent.screen': 'false' } });
-    }
+    await ensureExecutionScopes(request);
     const created = await request('POST', '/clients', { clientId: clientID, protocol: 'openid-connect', enabled: false, publicClient: false, clientAuthenticatorType: 'client-secret', secret, serviceAccountsEnabled: true, standardFlowEnabled: false, implicitFlowEnabled: false, directAccessGrantsEnabled: false, fullScopeAllowed: true, defaultClientScopes: ['basic', 'roles'], optionalClientScopes: [] });
     const id = created.headers.get('location')?.split('/').pop();
     if (!id) throw new Error('Keycloak omitted provisioner ID');

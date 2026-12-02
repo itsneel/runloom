@@ -1,13 +1,18 @@
 {{- $port := default "80" (trimPrefix ":" (regexFind ":[0-9]+$" ((urlParse .Values.auth.publicURL).host))) -}}
 {{- if .Values.development.enabled }}
-Development stack: Temporal/Keycloak development servers and public credentials are not production infrastructure.
-Register in the studio and read verification emails via:
+Development dependencies include Temporal and Mailpit. Local bootstrap credentials are for workstation use.
+Open the development SMTP inbox via:
   kubectl --context <your-cluster-context> -n {{ .Release.Namespace }} port-forward svc/{{ include "runloom.fullname" . }}-mailpit 8025:8025
   http://localhost:8025
 {{- else }}
-External Temporal, database credentials, and Keycloak client/SMTP configuration must be provisioned.
+Configure external Temporal, Runloom database credentials and identity email delivery.
 {{- end }}
 
+{{ if include "runloom.bundledKeycloak" . -}}
+Keycloak serves the Studio realm at {{ trimSuffix "/" .Values.auth.publicURL }}/auth.
+{{ else -}}
+Studio uses the external Keycloak realm at {{ .Values.auth.issuer }}.
+{{ end }}
 {{ if .Values.localSetup.managed -}}
 Local Make prepared the database server, URL/token Secrets and trust ConfigMap.
 The Helm database-setup Job provisioned and verified owner-restricted databases, including Assistant when enabled, before server deployment.

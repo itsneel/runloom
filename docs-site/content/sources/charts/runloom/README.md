@@ -93,8 +93,8 @@ These prerequisites apply to direct Helm/hosted deployments, or when explicitly 
 2. Create three separate Kubernetes Secrets containing their connection URLs, using `splitServices.databases.<owner>.existingSecret` and `.secretKey`. The database selected in the URL must agree with `.name`. Databases must be reachable from the cluster; `localhost` in a pod does not refer to your laptop.
 3. Create four distinct service-token Secrets for `auth`, `workflows`, `management` and `worker`. Each contains a `token` key with at least 32 random characters. Create the `splitServices.trustConfigMap` ConfigMap with a `trust.json` entry mapping each workload name to the SHA-256 hex digest of its exact token. Secrets may be supplied by your external secret controller; the chart accepts existing references, never credential values.
 4. Build and publish/load the independently configured images: `runloom-auth`, `runloom-workflows`, `runloom-worker`, `runloom-management`, `runloom-gateway`, enabled `runloom-assistant`, and the four Studio images `runloom-ui`, `runloom-workflows-ui`, `runloom-management-ui` and `runloom-platform-ui`. Include `runloom-docs` when documentation is enabled and `runloom-database-setup` when bootstrap is enabled. Workflows API and worker build separately from the self-contained `server/workflows` context using `Dockerfile` and `Dockerfile.worker`; neither depends on the other's image. Configure the matching `images` entries and the separate `docs.image` values. Guarded local account setup also uses the independent `images.localAdmin` image; hosted deployments do not create default accounts.
-5. Configure a Keycloak provisioner client and set `consumer.provisioning.enabled`, `.adminURL`, `.clientID`, `.existingSecret` and `.secretKey`. Auth requires this client for the native Keycloak organization directory as well as consumer service accounts. Enable Organizations in the realm and grant the permissions described in [authentication setup](../../docs/authentication.md). Its credential is mounted only into Auth; the explicit local administrator Job also mounts it during guarded local setup. Raw Helm installation does not create that Keycloak client or seed a Studio administrator; the guarded local helpers perform those identity setup steps automatically.
-6. Save the references and desired settings in a private `service-values.yaml`. Hosted deployments also require externally managed Temporal and Keycloak; start with `values-production.yaml`. Never put database passwords or token values in values files.
+5. For an existing Keycloak, configure a provisioner client and set `consumer.provisioning.enabled`, `.adminURL`, `.clientID`, `.existingSecret` and `.secretKey`. Auth requires this client for the native Keycloak organization directory as well as consumer service accounts. Enable Organizations in the realm and grant the permissions described in [authentication setup](../../docs/authentication.md). Its credential is mounted only into Auth; the explicit local administrator Job also mounts it during guarded local setup. With external identity, Helm expects an existing provisioner and operator-managed Studio administrators; the guarded local helpers perform those identity setup steps automatically.
+6. Save the references and desired settings in a private `service-values.yaml`. Hosted deployments require externally managed Temporal. For the external Keycloak profile, start with `values-production.yaml`. Never put database passwords or token values in values files.
 
 For a local kind cluster using separately provisioned resources:
 
@@ -104,6 +104,31 @@ make k8s-open
 ```
 
 The helper builds and loads images using independent Docker contexts and uses the explicit `kind-runloom-local` context. Preserve the configured browser origin on upgrades because Keycloak retains redirect URLs. The chart requires Kubernetes 1.26+, Helm 3 or 4, and a StorageClass for bundled development dependencies. The public local administrator is automatically created only for the managed local database topology; an external database needs operator-managed identity/directory setup.
+
+### Choose bundled or existing Keycloak
+
+For an existing Keycloak, set `keycloak.enabled=false` and configure `auth.url`, `auth.realm`, `auth.clientID`, `auth.issuer`, `auth.jwksURL` and `consumer.provisioning` as in [values-production.yaml](values-production.yaml). Helm leaves that realm and its database under your management.
+
+For a fresh hosted installation, layer the following over your configured production values. Create the referenced Secrets in the release namespace first. The identity Secret holds independent `admin-password` and `database-password` keys. The provisioner Secret holds `client-secret`.
+
+```yaml
+development:
+  enabled: false
+keycloak:
+  enabled: true
+  existingSecret: runloom-keycloak-credentials
+auth:
+  publicURL: https://runloom.example.com
+consumer:
+  provisioning:
+    enabled: true
+    clientID: runloom-provisioner
+    existingSecret: runloom-provisioner
+```
+
+The bundle starts Keycloak with `start --import-realm`, uses a persistent PostgreSQL database and serves `/auth` behind Studio’s TLS-terminating proxy. Configure ingress TLS for the exact public URL. Allow time for first-boot database migrations, for example with Helm’s `--timeout 15m`. The initial import creates the Studio client, login theme, Organizations and the provisioner. A Helm Job installs the execution scopes. Configure `email.host`, `port`, `tls`, `from` and any SMTP credential reference before first install for verification and password-reset emails, or configure SMTP in the realm console. The bundle runs one Keycloak instance and one database instance. Plan backups and availability accordingly.
+
+Omitting `keycloak.enabled` preserves the previous choice of bundled identity in development and external identity in hosted deployments. Upgrades reuse the existing identity PVC and realm. Keycloak skips an already imported realm, so changes to import settings, SMTP or bootstrap passwords must be applied to that realm explicitly. Switching providers requires migrating users, clients and organization identities before directing Studio to the new issuer.
 
 ## Upgrades from the previous chart
 
@@ -128,7 +153,7 @@ The Helm connectivity test runs `/runloom-gateway healthcheck <UI health URL>`. 
 | `api.replicas`, `worker.replicas`, `ui.replicas`, `workflows-ui.replicas`, `management-ui.replicas` | Independent application scaling |
 | `api.resources`, `worker.resources`, `ui.resources`, `workflows-ui.resources`, `management-ui.resources` | Resource requests and limits |
 | `splitServices.auth/workflows/management.replicas/resources` | Per-service overrides, merged over `splitServices.resources` defaults |
-| `development.enabled` | Include development Temporal, Keycloak, identity PostgreSQL and Mailpit; default true |
+| `development.enabled` | Include development Temporal and Mailpit. Also supplies the default for keycloak.enabled |
 | `development.persistence.size/storageClass` | Storage for each development StatefulSet |
 | `database.driver` | `postgres` or `mongodb` |
 | `splitServices.databases.<owner>.name/existingSecret/secretKey` | Separate database name and URL Secret for each service, required in every mode |
@@ -160,7 +185,7 @@ For hosted installations, customize `values-production.yaml` with pushed images 
 
 Execution payloads are encrypted by default using a domain-separated key derived from the persistent workflow-vault key. `executionSecurity.existingKeyringSecret` enables independent execution-key rotation. `executionSecurity.allowLegacyPayloads` defaults to false; existing plaintext installations require an explicit compatibility rollout. `executionSecurity.sensitiveRunRoles` defaults to `[admin]`. Optional `auth.requiredACR` and `auth.maxAuthAge` enforce signed Keycloak authentication strength/freshness after the identity flow is configured. Read the [security rollout and limitations](../../docs/deployment.md#execution-security-configuration) before upgrading an existing installation.
 
-The bundled identity database uses public development credentials, Temporal and Keycloak use development servers, and Mailpit captures email locally. Do not use that mode for production. Application APIs enforce verified-token login and team permissions. Hosted mode requires separately managed Keycloak with HTTPS and production SMTP; Google requires its own OAuth client. See [authentication](../../docs/authentication.md) for setup, roles, and remaining production controls.
+The local profile uses development credentials, Temporal’s development server and Mailpit. Bundled Keycloak uses the production startup command in both profiles. Do not use that mode for production. Application APIs enforce verified-token login and team permissions. Hosted mode requires HTTPS and an SMTP service for identity email; Google requires its own OAuth client. See [authentication](../../docs/authentication.md) for setup, roles, and remaining production controls.
 
 ## Autoscaling, availability and ingress
 
@@ -203,7 +228,7 @@ ingress:
       hosts: [studio.example.com]
 ```
 
-Point DNS at the controller and provision the TLS Secret (or use your platform's certificate controller). Configure the same browser origin in Keycloak redirect/logout settings. Hosted login uses the external `auth.url`; bundled development identity is not suitable for production. For a LoadBalancer Service without ingress, set `service.uiType=LoadBalancer` and supply provider-specific annotations through `service.uiAnnotations`; TLS termination is then a platform responsibility. Never expose Auth, Workflows or Management directly to bypass the gateway.
+Point DNS at the controller and provision the TLS Secret (or use your platform's certificate controller). Configure the same browser origin in Keycloak redirect/logout settings. Hosted login uses the external `auth.url` or the bundled `/auth` endpoint. For a LoadBalancer Service without ingress, set `service.uiType=LoadBalancer` and supply provider-specific annotations through `service.uiAnnotations`; TLS termination is then a platform responsibility. Never expose Auth, Workflows or Management directly to bypass the gateway.
 
 Disruption budgets limit voluntary evictions; they do not prevent node failures or govern Deployment rolling updates. `maxUnavailable: 1` permits downtime with a single replica, whereas `maxUnavailable: 0` can block node drains. The production example pairs budgets with at least two replicas. Deployments use `maxSurge: 1` and `maxUnavailable: 0` for rolling updates, so nodes need headroom for the extra pod. Optional topology spreading uses component-specific selectors; `ScheduleAnyway` prefers separation without making a small cluster unschedulable. See [Kubernetes disruption budgets](https://kubernetes.io/docs/tasks/run-application/configure-pdb/).
 

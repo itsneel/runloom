@@ -522,13 +522,36 @@ func TestConsumerPersistenceFailureNeverCancelsOrRestarts(t *testing.T) {
 	require.Equal(t, 1, f.c.starts)
 }
 
+func TestConsumerCallbackRequiresOwnedRunAndWaitingStep(t *testing.T) {
+	f := newConsumerFixture(t)
+	owner, other := f.account(), f.account()
+	start := f.call("POST", "/api/v1/runs", owner.ClientID, "callback-scope-test", startBody())
+	require.Equal(t, 202, start.Code)
+	path := "/api/v1/runs/" + responseID(t, start) + "/callbacks/decision"
+	body := map[string]any{"payload": true}
+	require.Equal(t, 404, f.call("POST", path, other.ClientID, "", body).Code)
+	require.Equal(t, 409, f.call("POST", path, owner.ClientID, "", body).Code)
+	require.Equal(t, 422, f.call("POST", path, owner.ClientID, "", map[string]any{"actor": "admin"}).Code)
+	identity := f.verifier[owner.ClientID]
+	identity.Scopes = []string{"runs:start", "runs:read"}
+	f.verifier["limited"] = identity
+	require.Equal(t, 403, f.call("POST", path, "limited", "", body).Code)
+	require.NoError(t, f.directory.UpdateModule(t.Context(), "consumers", func(s *access.State) error {
+		account := s.ServiceAccounts[owner.ClientID]
+		account.Scopes = []string{"runs:start", "runs:read"}
+		s.ServiceAccounts[owner.ClientID] = account
+		return nil
+	}))
+	require.Equal(t, 403, f.call("POST", path, owner.ClientID, "", body).Code)
+}
+
 func TestConsumerOpenAPI(t *testing.T) {
 	var spec map[string]any
 	require.NoError(t, json.Unmarshal(consumerOpenAPI, &spec))
 	require.Equal(t, "3.0.3", spec["openapi"])
 	paths := spec["paths"].(map[string]any)
-	require.Len(t, paths, 5)
-	for _, path := range []string{"/workflows", "/workflows/{id}", "/runs", "/runs/{id}", "/runs/{id}/cancel"} {
+	require.Len(t, paths, 6)
+	for _, path := range []string{"/workflows", "/workflows/{id}", "/runs", "/runs/{id}", "/runs/{id}/cancel", "/runs/{id}/callbacks/{step}"} {
 		require.Contains(t, paths, path)
 	}
 	f := newConsumerFixture(t)

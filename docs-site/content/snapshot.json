@@ -41,7 +41,7 @@
   },
   "docs/authentication.md": {
     "destination": "content/imported/authentication.md",
-    "sha256": "4b3fd8105a176cf579f65c737b0f9df22a0c763efbf80edae6f1b60e5cd26246"
+    "sha256": "3067aee6d01b1512f87bd4d7f46962fbfff9ff716d17a9388da38f0a915a9f90"
   },
   "docs/llm-costs.md": {
     "destination": "content/imported/llm-costs.md",
@@ -53,11 +53,11 @@
   },
   "docs/api.md": {
     "destination": "content/imported/api.md",
-    "sha256": "655503b9e5864a720a985fdbeb16acee98d2b0e2b0a0d34a5bc54db8b7a0f817"
+    "sha256": "cef3233da686fbfd2d76cc177a1c9dd92637bfabb1cccbe1fd35071d8f926e2f"
   },
   "docs/consumer-api.md": {
     "destination": "content/imported/consumer-api.md",
-    "sha256": "f948ca42546e25b7f224ad44cb0804e0afd4ba6cd01547084bda74be2f6fa937"
+    "sha256": "019bc169c5265ec498e87f42d7d2e5bacf1533b9838eab92aff185be54ee386d"
   },
   "docs/studio-api.md": {
     "destination": "content/imported/studio-api.md",
@@ -69,7 +69,7 @@
   },
   "docs/deployment.md": {
     "destination": "content/imported/deployment.md",
-    "sha256": "22d5d981eace0ab66517337a149b34ba39e98198d820fc69a5335d2cb9edadcb"
+    "sha256": "5538e998ebfebae4bd3d50d75c56553cef34523d2c2efe4d920dc3d02c876f30"
   },
   "docs/local-development.md": {
     "destination": "content/imported/local-development.md",
@@ -157,7 +157,7 @@
   },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "f6e3f69bed81a36549d8c726ea1a39bafb6e6a6cdd60e617b974e275f36c9272"
+    "sha256": "56c500f32cbf9dcdb52be882d6b307c5e13c88d8b0995f5184dfe76c797eab54"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
@@ -185,11 +185,11 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "b10c624dbf671fc85745136b8ddec4a82dfc9dd2b99a388ebc120bf743d79e79"
+    "sha256": "f36ad32ade2fb511dbb136b4a6463823d8b0422e8ded3169ab9a6da75f826ed3"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
-    "sha256": "04188957deab9c3480e03e0c0e65a6d664f77cfdb88393ed0a512da27c9c44c6"
+    "sha256": "007d5caa8b3367b71dcb9f585374ac1c4be221583d03df8c3463a74a5440d561"
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
@@ -197,11 +197,11 @@
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
-    "sha256": "f8fb754d82814565b6b5e3aa2bfced8f90c440a65cad90fd00b79825f1c9b64d"
+    "sha256": "aa452ba3790b51c20b09ed466193cb3722c21cb1421a5c4c25342eed057a19fd"
   },
   "server/workflows/internal/consumer/model.go": {
     "destination": "content/sources/server/workflows/internal/consumer/model.go",
-    "sha256": "fe1f0d09d34106b8162c3992170eae6a4e88cd87622b5da25d002f2692a51295"
+    "sha256": "0990e5db93d5cec742acfd91c25ce6c7580f46b390583e8266fecedb8fbad6e1"
   },
   "server/workflows/internal/api/gateway.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway.go",
@@ -213,7 +213,7 @@
   },
   "server/workflows/internal/api/consumer_test.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer_test.go",
-    "sha256": "724a8ead639f80a74ee414dba9fbb041b5c9ba22806876911a1c567d478d20d7"
+    "sha256": "e9c14f5182b3afac2a7bb0360b04530af383562ac9475368ac1fecaf4948bd39"
   },
   "server/workflows/internal/api/server.go": {
     "destination": "content/sources/server/workflows/internal/api/server.go",
@@ -245,7 +245,7 @@
   },
   "docs/helm-values.md": {
     "destination": "content/sources/docs/helm-values.md",
-    "sha256": "95107374afa6e42ce77f9cdec2272bf6b17f272e461fdb7a311dc8510e3cb968"
+    "sha256": "8887a209da0626133fd3c17c116c684ed348dc3d92bb492ba725e61b2ea26df7"
   },
   "charts/runloom/values-production.yaml": {
     "destination": "content/sources/charts/runloom/values-production.yaml",
@@ -273,6 +273,6 @@
   },
   "LICENSE": {
     "destination": "LICENSE",
-    "sha256": "b7cb9c87fc97a12d1af0a858ca12f077704994582aab28bfcbb7f8116f8f0604"
+    "sha256": "0628a4cb0ed35f54d1be2b00356f575e3fd4fa32f7716acaee7c3d6bf1aad4fe"
   }
 }

@@ -1,3 +1,4 @@
+import {ensureExecutionScopes} from './setup-consumer-auth.mjs';
 // Bundled local Keycloak only. Add permissions without changing any credential.
 export async function ensureLocalOrganizations(baseURL, clientID, fetcher = fetch) {
   const origin = new URL(baseURL);
@@ -6,10 +7,15 @@ export async function ensureLocalOrganizations(baseURL, clientID, fetcher = fetc
   if (!login.ok) throw new Error('Local organization administrator login failed; response omitted.');
   const token = (await login.json()).access_token;
   if (!token) throw new Error('Local organization setup token missing.');
-  async function call(method,path,body) {
+  async function request(method,path,body) {
     const response=await fetcher(baseURL+'/admin/realms/runloom'+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:'error',signal:AbortSignal.timeout(10000)});
     if(!response.ok) throw new Error(`Local organization setup failed (HTTP ${response.status}); provider response omitted.`);
-    return response.status===204?undefined:response.json();
+    return response;
+  }
+  await ensureExecutionScopes(request);
+  async function call(method,path,body) {
+    const response = await request(method,path,body);
+    return response.status === 204 ? undefined : response.json();
   }
   const client=(await call('GET','/clients?clientId='+encodeURIComponent(clientID)))[0];
   if(!client) throw new Error('Local organization provisioner is missing.');

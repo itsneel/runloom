@@ -120,3 +120,22 @@ test('chart rejects monolith keys, missing references, shared credentials and in
     ...['auth', 'workflows', 'management', 'gateway'].flatMap(role => [`images.${role}.repository=`, `images.${role}.pullPolicy=invalid`]),
   ]) render(['--set', setting], false);
 });
+
+test('Keycloak selection controls its realm, database, proxy and issuer independently of Temporal', () => {
+  const local = render();
+  assert.match(deployment(local, 'keycloak'), /args: \[start, --import-realm\]/);
+  const hosted = ['-f', 'charts/runloom/values-production.yaml'];
+  const bundled = render([...hosted, '--set', 'keycloak.enabled=true,keycloak.existingSecret=kc-passwords']);
+  assert.match(deployment(bundled, 'keycloak'), /KC_HTTP_ENABLED/);
+  assert.match(bundled, /kind: StatefulSet\s+metadata:\s+name: split-runloom-identity-db/);
+  assert.match(bundled, /location \/auth\//);
+  assert.match(bundled, /"organizationsEnabled": true/);
+  assert.match(bundled, /helm.sh\/hook: post-install,post-upgrade/);
+  assert.match(config(bundled, 'auth'), /RUNLOOM_KEYCLOAK_ADMIN_URL: http:\/\/split-runloom-keycloak:8080\/auth/);
+  assert.doesNotMatch(bundled, /development-only|args: \[start-dev|name: split-runloom-temporal\n/);
+  render([...hosted, '--set', 'keycloak.enabled=true'], false);
+  const external = render([...hosted, '--set', 'development.enabled=true,keycloak.enabled=false']);
+  assert.match(external, /name: split-runloom-temporal\n/);
+  assert.doesNotMatch(external, /name: split-runloom-(keycloak|identity-db|login-theme|realm)\n|location \/auth\//);
+  assert.match(config(external, 'auth'), /RUNLOOM_OIDC_ISSUER: https:\/\/accounts.example.com/);
+});

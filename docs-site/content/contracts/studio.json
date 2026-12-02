@@ -15986,11 +15986,12 @@
                 "workflows:read",
                 "runs:start",
                 "runs:read",
-                "runs:cancel"
+                "runs:cancel",
+                "runs:callback"
               ]
             },
             "minItems": 1,
-            "maxItems": 4
+            "maxItems": 5
           },
           "requests_per_minute": {
             "type": "integer",

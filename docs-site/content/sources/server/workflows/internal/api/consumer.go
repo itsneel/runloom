@@ -116,6 +116,7 @@ func (g *Gateway) consumerRequest(w http.ResponseWriter, r *http.Request) {
 	r.Header.Set("X-Runloom-Team", a.TeamID)
 	r.Header.Set("X-Runloom-Actor", "service-account:"+a.ClientID)
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/")
+	parts := strings.Split(path, "/")
 	scope := ""
 	switch {
 	case r.Method == "GET" && (path == "workflows" || strings.HasPrefix(path, "workflows/")):
@@ -124,7 +125,9 @@ func (g *Gateway) consumerRequest(w http.ResponseWriter, r *http.Request) {
 		scope = "runs:start"
 	case r.Method == "GET" && (path == "runs" || strings.HasPrefix(path, "runs/")):
 		scope = "runs:read"
-	case r.Method == "POST" && strings.HasPrefix(path, "runs/") && strings.HasSuffix(path, "/cancel"):
+	case r.Method == "POST" && len(parts) == 4 && parts[0] == "runs" && parts[1] != "" && parts[2] == "callbacks" && parts[3] != "":
+		scope = "runs:callback"
+	case r.Method == "POST" && len(parts) == 3 && parts[0] == "runs" && parts[2] == "cancel":
 		scope = "runs:cancel"
 	default:
 		consumerFailure(w, cerror(404, "not_found", "Consumer endpoint not found."))
@@ -164,7 +167,7 @@ func (g *Gateway) consumerRequest(w http.ResponseWriter, r *http.Request) {
 		case path == "runs":
 			err = g.consumerRuns(w, r, tenant.server, a)
 		default:
-			err = g.consumerRun(w, r, tenant.server, a, path, scope == "runs:cancel")
+			err = g.consumerRun(w, r, tenant.server, a, parts, scope)
 		}
 		if err != nil {
 			consumerFailure(w, err)
@@ -497,14 +500,11 @@ func (g *Gateway) consumerRuns(w http.ResponseWriter, r *http.Request, s *Server
 	writeJSON(w, 200, map[string]any{"items": items, "next_cursor": next})
 	return nil
 }
-func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server, a consumer.Account, path string, cancel bool) error {
-	id := strings.TrimPrefix(path, "runs/")
-	if cancel {
-		id = strings.TrimSuffix(id, "/cancel")
-	}
-	if strings.Contains(id, "/") {
+func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server, a consumer.Account, parts []string, scope string) error {
+	if len(parts) < 2 || (scope == "runs:read" && len(parts) != 2) {
 		return cerror(404, "not_found", "Run not found.")
 	}
+	id := parts[1]
 	l, _, err := g.ledger(r.Context(), a.ClientID)
 	if err != nil {
 		return err
@@ -525,7 +525,10 @@ func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server,
 		return err
 	}
 	run = l.Runs[id]
-	if cancel {
+	if scope == "runs:callback" {
+		return consumerCallback(w, r, s, run, parts[3], a.ClientID)
+	}
+	if scope == "runs:cancel" {
 		if run.TemporalRunID == "" {
 			return cerror(409, "start_pending", "Run has not been confirmed; retry status before canceling.")
 		}
@@ -573,6 +576,38 @@ func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server,
 		}
 	}
 	writeJSON(w, 200, response)
+	return nil
+}
+
+// Deliver only to the active callback gate in the confirmed, account-owned execution.
+func consumerCallback(w http.ResponseWriter, r *http.Request, s *Server, run consumer.Run, step, clientID string) error {
+	var body struct {
+		Payload json.RawMessage `json:"payload"`
+	}
+	var payload any
+	if decodeJSON(w, r, &body) != nil || json.Unmarshal(body.Payload, &payload) != nil {
+		return cerror(422, "invalid_request", "Provide a JSON payload.")
+	}
+	if run.TemporalRunID == "" || consumer.Terminal(run.Status) {
+		return cerror(409, "callback_not_waiting", "Run is not waiting for this callback.")
+	}
+	result, err := s.temporal.QueryWorkflow(r.Context(), run.ID, run.TemporalRunID, "status")
+	if err != nil {
+		return err
+	}
+	var state model.RunState
+	if err := result.Get(&state); err != nil {
+		return err
+	}
+	if _, ok := state.WaitingCallbacks[step]; !ok && (state.WaitingCallback == nil || state.WaitingCallback.StepID != step) {
+		return cerror(409, "callback_not_waiting", "Run is not waiting for this callback.")
+	}
+	event := model.WorkflowEvent{StepID: step, Actor: "service-account:" + clientID, Payload: payload}
+	if err := s.temporal.SignalWorkflow(r.Context(), run.ID, run.TemporalRunID, "callback", event); err != nil {
+		return err
+	}
+	s.audit(store.AuditEvent{WorkflowID: run.ID, DefinitionID: run.DefinitionID, EventType: "callback.received", StepID: step, Actor: event.Actor})
+	writeJSON(w, 202, map[string]bool{"accepted": true})
 	return nil
 }
 func exposeFields(v any, fields []string) map[string]any {
