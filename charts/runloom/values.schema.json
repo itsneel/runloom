@@ -2,6 +2,13 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
+    "keycloak": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"}, "existingSecret": {"type": "string"},
+        "adminPasswordKey": {"type": "string", "minLength": 1}, "databasePasswordKey": {"type": "string", "minLength": 1}
+      }
+    },
     "docs": {
       "type": "object", "additionalProperties": false,
       "required": ["enabled", "publicURL", "replicas", "image", "resources", "ingress"],

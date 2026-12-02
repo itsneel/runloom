@@ -18,7 +18,7 @@ RUNLOOM_OIDC_MAX_AUTH_AGE: {{ $.Values.auth.maxAuthAge | quote }}
 RUNLOOM_SENSITIVE_RUN_ROLES: {{ join "," $.Values.executionSecurity.sensitiveRunRoles | quote }}
 RUNLOOM_OIDC_REALM: {{ $.Values.auth.realm | quote }}
 RUNLOOM_GOOGLE_LOGIN_ENABLED: {{ $.Values.auth.googleEnabled | quote }}
-{{ if $.Values.development.enabled -}}
+{{ if include "runloom.bundledKeycloak" $ -}}
 RUNLOOM_OIDC_URL: /auth
 RUNLOOM_OIDC_ISSUER: {{ printf "%s/auth/realms/runloom" (trimSuffix "/" $.Values.auth.publicURL) | quote }}
 RUNLOOM_OIDC_JWKS_URL: {{ printf "http://%s-keycloak:8080/auth/realms/runloom/protocol/openid-connect/certs" (include "runloom.fullname" $) | quote }}
@@ -28,7 +28,11 @@ RUNLOOM_OIDC_ISSUER: {{ required "auth.issuer is required for hosted deployments
 RUNLOOM_OIDC_JWKS_URL: {{ required "auth.jwksURL is required for hosted deployments" $.Values.auth.jwksURL | quote }}
 {{ end -}}
 {{ if $.Values.consumer.provisioning.enabled -}}
+{{ if and (include "runloom.bundledKeycloak" $) (not $.Values.development.enabled) -}}
+RUNLOOM_KEYCLOAK_ADMIN_URL: {{ printf "http://%s-keycloak:8080/auth" (include "runloom.fullname" $) | quote }}
+{{ else -}}
 RUNLOOM_KEYCLOAK_ADMIN_URL: {{ required "consumer.provisioning.adminURL is required" $.Values.consumer.provisioning.adminURL | quote }}
+{{ end -}}
 RUNLOOM_KEYCLOAK_PROVISIONER_CLIENT_ID: {{ $.Values.consumer.provisioning.clientID | quote }}
 RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE: /var/run/runloom-provisioner/client-secret
 {{ end -}}

@@ -1,6 +1,6 @@
-{{- if .Values.development.enabled }}
 {{- range $component := list "temporal" "identity-db" }}
 {{- $postgres := eq $component "identity-db" }}
+{{- if or (and $postgres (include "runloom.bundledKeycloak" $)) (and (not $postgres) $.Values.development.enabled) }}
 {{- $dbName := "keycloak" }}
 {{- $port := 7233 }}
 {{- $image := $.Values.development.temporalImage }}
@@ -69,7 +69,13 @@ spec:
           env:
             - {name: POSTGRES_DB, value: {{ $dbName | quote }}}
             - {name: POSTGRES_USER, value: runloom}
+            {{- if $.Values.keycloak.existingSecret }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ $.Values.keycloak.existingSecret | quote }}, key: {{ $.Values.keycloak.databasePasswordKey | quote }}}
+            {{- else }}
             - {name: POSTGRES_PASSWORD, value: runloom}
+            {{- end }}
             - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
           {{- end }}
           ports:

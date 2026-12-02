@@ -18,6 +18,7 @@ test('local organization setup preserves credentials, password login and MFA', a
       {id: 'mfa', providerId: 'auth-otp-form', requirement: 'ALTERNATIVE'},
     ];
     else if (path.endsWith('/runloom') && options.method === 'GET') value = {browserFlow: 'browser'};
+    if (path.endsWith('/client-scopes') && options.method === 'GET') value = [];
     return value === undefined ? new Response(null, {status: 204}) : Response.json(value);
   };
   await ensureLocalOrganizations('http://localhost:4200/auth', 'provisioner', fetcher);

@@ -9,6 +9,7 @@ import (
 
 	"github.com/example/runloom/workflows/internal/access"
 	"github.com/example/runloom/workflows/internal/activities"
+	"github.com/example/runloom/workflows/internal/consumer"
 	"github.com/example/runloom/workflows/internal/engine"
 	"github.com/example/runloom/workflows/internal/model"
 	"github.com/google/uuid"
@@ -79,6 +80,37 @@ func TestConsumerExecutionLive(t *testing.T) {
 		response := f.call("GET", "/api/v1/runs/"+id, a.ClientID, "", nil)
 		return response.Code == 200 && stringsContainsCanceled(response.Body.String())
 	}, 10*time.Second, 100*time.Millisecond)
+	draft.Version = 0
+	draft.Steps = []model.Step{{ID: "decision", Type: "callback", CallbackKey: "reviewed", Prompt: "Await review", OnTimeout: "fail"}}
+	draft.Output = "${steps.decision.output}"
+	_, err = tenant.backend.SaveDraft(draft)
+	require.NoError(t, err)
+	_, err = tenant.backend.Publish("main")
+	require.NoError(t, err)
+	require.NoError(t, f.directory.UpdateModule(ctx, "consumers", func(s *access.State) error {
+		account := s.ServiceAccounts[a.ClientID]
+		account.Grants[0].Versions = append(account.Grants[0].Versions, 3)
+		s.ServiceAccounts[a.ClientID] = account
+		return nil
+	}))
+	body["version"] = 3
+	response = f.call("POST", "/api/v1/runs", a.ClientID, "callback-live", body)
+	require.Equal(t, 202, response.Code, response.Body.String())
+	id = responseID(t, response)
+	path := "/api/v1/runs/" + id + "/callbacks/decision"
+	payload := map[string]any{"payload": map[string]any{"approved": true}}
+	other := f.account()
+	require.Equal(t, 404, f.call("POST", path, other.ClientID, "", payload).Code)
+	identity := f.verifier[a.ClientID]
+	f.verifier["no-callback"] = consumer.Identity{ClientID: identity.ClientID, Subject: identity.Subject, Generation: identity.Generation, Scopes: []string{"runs:start"}}
+	require.Equal(t, 403, f.call("POST", path, "no-callback", "", payload).Code)
+	require.Equal(t, 422, f.call("POST", path, a.ClientID, "", map[string]any{"actor": "other", "payload": true}).Code)
+	require.Equal(t, 409, f.call("POST", path+"-missing", a.ClientID, "", payload).Code)
+	require.Eventually(t, func() bool { return f.call("POST", path, a.ClientID, "", payload).Code == 202 }, 5*time.Second, 50*time.Millisecond)
+	var callbackResult model.RunResult
+	require.NoError(t, c.GetWorkflow(ctx, id, "").Get(ctx, &callbackResult))
+	require.Equal(t, map[string]any{"actor": "service-account:" + a.ClientID, "payload": payload["payload"]}, callbackResult.Output)
+	require.Equal(t, 409, f.call("POST", path, a.ClientID, "", payload).Code)
 }
 func stringsContainsCanceled(body string) bool {
 	var value struct {

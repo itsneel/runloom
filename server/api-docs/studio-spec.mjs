@@ -450,9 +450,9 @@ export function studioSpec(workflow, schedule) {
       {
         name: { type: 'string', minLength: 1, maxLength: 120 },
         scopes: {
-          ...array(enumeration(['workflows:read', 'runs:start', 'runs:read', 'runs:cancel'])),
+          ...array(enumeration(['workflows:read', 'runs:start', 'runs:read', 'runs:cancel', 'runs:callback'])),
           minItems: 1,
-          maxItems: 4,
+          maxItems: 5,
         },
         requests_per_minute: integer(1, 10000),
         max_concurrent_runs: integer(1, 100),

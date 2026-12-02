@@ -238,6 +238,14 @@ email:
   secretKey: password
   allowedDomains: []
 
+keycloak:
+  # Omit enabled to inherit development.enabled (preserves existing installs).
+  # enabled: true
+  # Hosted bundled installs use these keys from a pre-created Secret.
+  existingSecret: ""
+  adminPasswordKey: admin-password
+  databasePasswordKey: database-password
+
 auth:
   # Optional signed Keycloak authentication-context and authentication freshness.
   requiredACR: ""
@@ -247,7 +255,7 @@ auth:
   realm: runloom
   clientID: runloom
   googleEnabled: false
-  # Hosted mode requires an external Keycloak base URL (including /auth if used).
+  # Used with external identity. Include /auth in the Keycloak base URL if configured.
   url: ""
   issuer: ""
   jwksURL: ""

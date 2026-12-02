@@ -1,8 +1,8 @@
 {{- if eq .Values.consumer.audience .Values.auth.clientID }}
 {{- fail "consumer.audience must differ from auth.clientID" }}
 {{- end }}
-{{- if and (not .Values.development.enabled) (not .Values.consumer.provisioning.enabled) }}
-{{- fail "Hosted Auth requires Keycloak directory provisioning credentials under consumer.provisioning" }}
+{{- if and (or (not .Values.development.enabled) (not (include "runloom.bundledKeycloak" .))) (not .Values.consumer.provisioning.enabled) }}
+{{- fail "Hosted or external Auth requires Keycloak directory provisioning credentials under consumer.provisioning" }}
 {{- end }}
 apiVersion: v1
 kind: ConfigMap
@@ -37,7 +37,7 @@ data:
       index index.html;
       location = /healthz { access_log off; return 200 "ok\n"; }
       location = /documentation.json { add_header Cache-Control "no-store"; }
-      {{- if .Values.development.enabled }}
+      {{- if include "runloom.bundledKeycloak" . }}
       location /auth/ {
         proxy_pass http://{{ include "runloom.fullname" . }}-keycloak:8080;
         # Keep Keycloak's upstream framing/CSP policy. Local header directives

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-var Scopes = []string{"workflows:read", "runs:start", "runs:read", "runs:cancel"}
+var Scopes = []string{"workflows:read", "runs:start", "runs:read", "runs:cancel", "runs:callback"}
 
 type Grant struct {
 	DefinitionID string   `json:"definition_id"`
@@ -39,8 +39,8 @@ func (p Policy) Validate() error {
 	if strings.TrimSpace(p.Name) == "" || len(p.Name) > 120 {
 		return fmt.Errorf("name must contain 1 to 120 characters")
 	}
-	if len(p.Scopes) == 0 || len(p.Scopes) > 4 {
-		return fmt.Errorf("select 1 to 4 execution scopes")
+	if len(p.Scopes) == 0 || len(p.Scopes) > len(Scopes) {
+		return fmt.Errorf("select 1 to %d execution scopes", len(Scopes))
 	}
 	for _, s := range p.Scopes {
 		if !slices.Contains(Scopes, s) {

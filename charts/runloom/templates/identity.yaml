@@ -1,6 +1,13 @@
-{{- if .Values.development.enabled }}
+{{- $bundled := include "runloom.bundledKeycloak" . }}
+{{- if $bundled }}
+{{- if and (not .Values.development.enabled) (not .Values.keycloak.existingSecret) }}
+{{- fail "keycloak.existingSecret is required for hosted bundled Keycloak" }}
+{{- end }}
+{{- if and (not .Values.development.enabled) (ne (urlParse .Values.auth.publicURL).scheme "https") }}
+{{- fail "hosted bundled Keycloak requires HTTPS auth.publicURL" }}
+{{- end }}
 {{- if or (ne .Values.auth.realm "runloom") (ne .Values.auth.clientID "runloom") }}
-{{- fail "development identity uses realm/clientID runloom; use external identity for custom settings" }}
+{{- fail "bundled identity uses realm/clientID runloom; use external identity for custom settings" }}
 {{- end }}
 apiVersion: v1
 kind: ConfigMap
@@ -8,7 +15,25 @@ metadata:
   name: {{ include "runloom.fullname" . }}-realm
 data:
   runloom-realm.json: |
-    {{- .Files.Get "files/runloom-realm.json" | nindent 4 }}
+    {{- $realm := .Files.Get "files/runloom-realm.json" | fromJson }}
+    {{- if not .Values.development.enabled }}
+    {{- $_ := set $realm "organizationsEnabled" true }}
+    {{- $_ := unset $realm "smtpServer" }}
+    {{- with .Values.email.host }}
+    {{- $smtp := dict "host" . "port" (toString $.Values.email.port) "from" $.Values.email.from "starttls" (toString (eq $.Values.email.tls "starttls")) "ssl" (toString (eq $.Values.email.tls "tls")) "auth" (toString (ne $.Values.email.username "")) }}
+    {{- if $.Values.email.username }}
+    {{- $_ := set $smtp "user" $.Values.email.username }}
+    {{- $_ := set $smtp "password" "${RUNLOOM_IDENTITY_SMTP_PASSWORD}" }}
+    {{- end }}
+    {{- $_ := set $realm "smtpServer" $smtp }}
+    {{- end }}
+    {{- $id := .Values.consumer.provisioning.clientID }}
+    {{- $client := dict "clientId" $id "protocol" "openid-connect" "secret" "${RUNLOOM_PROVISIONER_SECRET}" "publicClient" false "serviceAccountsEnabled" true "standardFlowEnabled" false "directAccessGrantsEnabled" false "defaultClientScopes" (list "basic" "roles") }}
+    {{- $_ := set $realm "clients" (append $realm.clients $client) }}
+    {{- $roles := list "manage-clients" "view-clients" "query-clients" "manage-realm" "manage-users" "view-users" "query-users" }}
+    {{- $_ := set $realm "users" (list (dict "username" (printf "service-account-%s" $id) "enabled" true "serviceAccountClientId" $id "clientRoles" (dict "realm-management" $roles))) }}
+    {{- end }}
+    {{- $realm | toPrettyJson | nindent 4 }}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -27,7 +52,9 @@ binaryData:
   {{ base $path }}: {{ $.Files.Get $path | b64enc | quote }}
   {{- end }}
   {{- end }}
+{{- end }}
 {{- range $component := list "keycloak" "mailpit" }}
+{{- if or (and (eq $component "keycloak") $bundled) (and (eq $component "mailpit") $.Values.development.enabled) }}
 ---
 apiVersion: v1
 kind: Service
@@ -70,29 +97,52 @@ spec:
         - name: {{ $component }}
           {{- if eq $component "keycloak" }}
           image: {{ $.Values.development.keycloakImage | quote }}
-          args: [start-dev, --import-realm]
+          args: [start, --import-realm]
           env:
             - {name: JAVA_OPTS_KC_HEAP, value: {{ $.Values.development.keycloakJavaOptsHeap | default "-Xms128m -Xmx384m" | quote }}}
             - {name: JAVA_OPTS_APPEND, value: {{ $.Values.development.keycloakJavaOptsAppend | default "-XX:ActiveProcessorCount=2" | quote }}}
             - {name: KC_DB, value: postgres}
             - {name: KC_DB_URL, value: {{ printf "jdbc:postgresql://%s-identity-db:5432/keycloak" (include "runloom.fullname" $) | quote }}}
             - {name: KC_DB_USERNAME, value: runloom}
+            {{- if $.Values.keycloak.existingSecret }}
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ $.Values.keycloak.existingSecret | quote }}, key: {{ $.Values.keycloak.databasePasswordKey | quote }}}
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ $.Values.keycloak.existingSecret | quote }}, key: {{ $.Values.keycloak.adminPasswordKey | quote }}}
+            {{- else }}
             - {name: KC_DB_PASSWORD, value: runloom}
-            - {name: KC_BOOTSTRAP_ADMIN_USERNAME, value: admin}
             - {name: KC_BOOTSTRAP_ADMIN_PASSWORD, value: development-only}
+            {{- end }}
+            - {name: KC_HTTP_ENABLED, value: "true"}
+            - {name: KC_BOOTSTRAP_ADMIN_USERNAME, value: admin}
+            {{- if not $.Values.development.enabled }}
+            {{- if and $.Values.email.host $.Values.email.username }}
+            - name: RUNLOOM_IDENTITY_SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ required "email.existingSecret is required with username" $.Values.email.existingSecret | quote }}, key: {{ $.Values.email.secretKey | quote }}}
+            {{- end }}
+            - name: RUNLOOM_PROVISIONER_SECRET
+              valueFrom:
+                secretKeyRef: {name: {{ $.Values.consumer.provisioning.existingSecret | quote }}, key: {{ $.Values.consumer.provisioning.secretKey | quote }}}
+            {{- end }}
             - {name: KC_HTTP_RELATIVE_PATH, value: /auth}
             - {name: KC_HOSTNAME, value: {{ printf "%s/auth" (trimSuffix "/" $.Values.auth.publicURL) | quote }}}
             - {name: RUNLOOM_PUBLIC_URL, value: {{ trimSuffix "/" $.Values.auth.publicURL | quote }}}
             - {name: KC_PROXY_HEADERS, value: xforwarded}
             - {name: KC_HEALTH_ENABLED, value: "true"}
             - {name: KC_HTTP_MANAGEMENT_RELATIVE_PATH, value: /}
+            {{- if $.Values.development.enabled }}
             - {name: RUNLOOM_SMTP_HOST, value: {{ printf "%s-mailpit" (include "runloom.fullname" $) | quote }}}
+            {{- end }}
           ports:
             - {name: http, containerPort: 8080}
             - {name: management, containerPort: 9000}
           startupProbe:
             httpGet: {path: /health/ready, port: management}
-            failureThreshold: 60
+            # A first boot initializes the database schema and imports the realm.
+            failureThreshold: 180
             periodSeconds: 5
           readinessProbe:
             httpGet: {path: /health/ready, port: management}

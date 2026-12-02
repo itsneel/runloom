@@ -1,0 +1,48 @@
+{{- if and (include "runloom.bundledKeycloak" .) (not .Values.development.enabled) }}
+# Create the Runloom scopes after realm import so Keycloak also installs its built-in scopes.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "runloom.fullname" . }}-keycloak-scopes
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  activeDeadlineSeconds: 900
+  backoffLimit: 4
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: configure-scopes
+          image: {{ .Values.development.keycloakImage | quote }}
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {cpu: "1", memory: 256Mi}
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |
+              umask 077
+              kc() { /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/runloom-kcadm.config; }
+              for attempt in {1..180}; do
+                if kc config credentials --server "$SERVER" --realm runloom --client "$CLIENT" --secret "$CLIENT_SECRET" >/dev/null 2>&1; then break; fi
+                sleep 3
+              done
+              scopes=$(kc get client-scopes -r runloom --fields name --format csv --noquotes)
+              for scope in workflows:read runs:start runs:read runs:cancel runs:callback; do
+                if [[ $'\n'"$scopes"$'\n' != *$'\n'"$scope"$'\n'* ]]; then
+                  kc create client-scopes -r runloom -s "name=$scope" -s protocol=openid-connect -s 'attributes={"include.in.token.scope":"true","display.on.consent.screen":"false"}'
+                fi
+              done
+          env:
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xms16m -Xmx96m -XX:ActiveProcessorCount=1"}
+            - {name: SERVER, value: {{ printf "http://%s-keycloak:8080/auth" (include "runloom.fullname" .) | quote }}}
+            - {name: CLIENT, value: {{ .Values.consumer.provisioning.clientID | quote }}}
+            - name: CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.consumer.provisioning.existingSecret | quote }}, key: {{ .Values.consumer.provisioning.secretKey | quote }}}
+{{- end }}

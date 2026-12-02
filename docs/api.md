@@ -29,6 +29,7 @@ A workflow definition is the reusable design. A run is one execution of a publis
 | Stop permanently | Request cancellation | Request cancellation with `runs:cancel` |
 | Stop temporarily or pause on demand | No general run endpoint; design a Pause node | Not implemented |
 | Resume an existing pause | Editor/admin, addressed to the paused run/step | Not implemented; do not use a Studio token as a workaround |
+| Deliver to a waiting Callback node | Editor/admin | `runs:callback`, own root run and retained version grant |
 | Cancel a run | Editor/admin | `runs:cancel`, own root run and retained version grant |
 | Force terminate | No public Runloom endpoint | No endpoint |
 | Test unpublished main/child draft | Separate Studio test action | Not permitted |

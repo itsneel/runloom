@@ -48,3 +48,8 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
 {{- printf "%s-workflow-key" (include "runloom.fullname" .) -}}
 {{- end -}}
 {{- end -}}
+
+{{/* An explicitly disabled bundle must override local development defaults. */}}
+{{- define "runloom.bundledKeycloak" -}}
+{{- if dig "enabled" .Values.development.enabled (.Values.keycloak | default dict) -}}true{{- end -}}
+{{- end -}}
