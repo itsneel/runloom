@@ -5,6 +5,7 @@
 !sdk/
 !sdk/go-auth/
 !sdk/go-auth/**
+graphify-out/
 server/bin
 server/var
 server/coverage.out
