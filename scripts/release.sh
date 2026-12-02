@@ -48,9 +48,8 @@ promote() {
   images=$(inventory)
   for name in $images; do
     ref="$REGISTRY/$name"
+    # Staged images can use Docker media types, whose manifest list cannot carry OCI annotations.
     docker buildx imagetools create --tag "$ref:$VERSION" \
-      --annotation "index:org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-      --annotation "index:org.opencontainers.image.revision=$GITHUB_SHA" \
       "$ref:build-$GITHUB_RUN_ID-amd64" "$ref:build-$GITHUB_RUN_ID-arm64"
     digest=$(docker buildx imagetools inspect "$ref:$VERSION" | awk '$1 == "Digest:" && !found {print $2; found=1}')
     [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]] || die "Missing registry digest for $name."
