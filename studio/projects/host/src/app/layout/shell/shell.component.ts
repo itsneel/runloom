@@ -128,7 +128,7 @@ export class Shell implements OnInit {
       teams: 'Teams & access',
       organization: 'Organization',
       accounts: 'Service accounts',
-      secrets: 'Workflow secrets',
+      secrets: 'Secrets and variables',
       connections: 'Database connections',
       analytics: 'Cost analytics',
       budgets: 'Soft and Hard Limit Policies',

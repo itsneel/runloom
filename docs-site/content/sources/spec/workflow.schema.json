@@ -1637,7 +1637,7 @@
           "properties": {
             "url": {
               "type": "string",
-              "pattern": "^https://",
+              "pattern": "^(https://|\\$\\{env\\.[A-Za-z_][A-Za-z0-9_]*\\}([/?]|$))",
               "maxLength": 8192
             },
             "method": {

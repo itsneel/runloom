@@ -171,13 +171,13 @@
             <runloom-icon name="key" /><span class="nav-text">Service accounts</span>
           </button>
           <button
-            aria-label="Workflow secrets"
+            aria-label="Secrets and variables"
             [class.active]="manage && managementSection === 'secrets'"
             [attr.aria-current]="manage && managementSection === 'secrets' ? 'page' : null"
             [disabled]="busy"
             (click)="openManagement('secrets')"
           >
-            <runloom-icon name="shield" /><span class="nav-text">Workflow secrets</span>
+            <runloom-icon name="shield" /><span class="nav-text">Secrets and variables</span>
           </button>
           <button aria-label="Database connections" [class.active]="manage && managementSection === 'connections'" [attr.aria-current]="manage && managementSection === 'connections' ? 'page' : null" [disabled]="busy || !auth.team()" (click)="openManagement('connections')"><runloom-icon name="arrow" /><span class="nav-text">Connections</span></button>
           </div>

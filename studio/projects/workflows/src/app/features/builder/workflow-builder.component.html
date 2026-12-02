@@ -62,7 +62,8 @@
     (dismissed)="message = ''"
   />
 } @else {
-  <div class="studio-shell">
+  <div class="builder-workspace">
+  <div class="studio-shell" [inert]="editor.inspectorOpen">
     <header class="editor-header">
       <div class="brand-block">
         <button
@@ -262,7 +263,7 @@
       (dismissed)="message = ''"
     />
 
-    <div class="editor-body" [class.with-inspector]="editor.inspectorOpen || editor.nodePickerOpen">
+    <div class="editor-body" [class.with-inspector]="editor.nodePickerOpen">
       <main class="graph-area">
         <div class="graph-toolbar">
           <div>
@@ -310,7 +311,7 @@
         />
         <runloom-workflow-graph
           [handlers]="definition.signal_handlers || []"
-          (handlerSelected)="editor.selectHandler(); handlerList.focusHandler($event)"
+          (handlerSelected)="openHandlerDetails($event, handlerList)"
           [steps]="definition.steps"
           [nodeErrors]="nodeErrors"
           [positions]="definition.layout?.positions || editor.emptyPositions"
@@ -319,7 +320,7 @@
           [selected]="editor.selectedStep"
           [editable]="edit.canEditWorkflow && !versions.saving"
           [palette]="palette"
-          (selectedNode)="editor.selectStep($event.index, $event.steps)"
+          (selectedNode)="openNodeSettings($event)"
           (insertNode)="editor.openNodePicker($event.index, $event.steps)"
           (duplicateNode)="editor.duplicateStep($event.index, $event.steps)"
           (deleteNode)="editor.removeStep($event.index, $event.steps)"
@@ -330,7 +331,7 @@
             class="trigger-node"
             type="button"
             [class.selected]="editor.selectedIndex === -1 && editor.inspectorOpen"
-            (click)="editor.selectTrigger()"
+            (click)="openNodeSettings()"
           >
             <span class="node-handle output"></span
             ><span class="node-icon trigger">{{
@@ -449,8 +450,19 @@
         </div>
       </aside>
 
-      <aside class="inspector" *ngIf="editor.inspectorOpen">
-        <fieldset class="edit-fields" [disabled]="!edit.canEditWorkflow">
+      <button
+        class="open-inspector"
+        type="button"
+        *ngIf="!editor.inspectorOpen && !editor.nodePickerOpen"
+        (click)="openNodeSettings()"
+      >
+        Edit workflow ›
+      </button>
+    </div>
+  </div>
+
+    <dialog #nodeSettings class="node-settings-panel" *ngIf="editor.inspectorOpen" tabindex="-1" aria-label="Node configuration" (cancel)="requestNodeClose(nodeCloseConfirmation, $event)">
+
           <ng-container *ngIf="editor.selectedStep as step; else triggerSettings">
             <div class="inspector-head">
               <div class="inspector-title">
@@ -460,20 +472,65 @@
                   ><strong>{{ step.name || step.id }}</strong></span
                 >
               </div>
+              <div class="inspector-actions">
+                <details class="node-actions-menu" *ngIf="edit.canEditWorkflow">
+                  <summary>Node actions</summary>
+                  <div class="node-actions-list">
+            <div class="node-order-actions">
+              <button
+                [disabled]="!edit.canEditWorkflow || versions.saving || editor.selectedIndex === 0"
+                type="button"
+                (click)="editor.moveStep(editor.selectedIndex, -1)"
+              >
+                Move earlier</button
+              ><button
+                [disabled]="
+                  !edit.canEditWorkflow ||
+                  versions.saving ||
+                  editor.selectedIndex === editor.selectedSteps.length - 1
+                "
+                type="button"
+                (click)="editor.moveStep(editor.selectedIndex, 1)"
+              >
+                Move later
+              </button>
+            </div>
+            <div class="node-edit-actions">
+              <button
+                [disabled]="!edit.canEditWorkflow || versions.saving"
+                type="button"
+                (click)="editor.duplicateStep(editor.selectedIndex, editor.selectedSteps)"
+              >
+                ⧉ Duplicate</button
+              ><button
+                [disabled]="!edit.canEditWorkflow || versions.saving"
+                class="danger-link"
+                type="button"
+                (click)="editor.removeStep(editor.selectedIndex, editor.selectedSteps)"
+              >
+                Delete node
+              </button>
+            </div>
+                  </div>
+                </details>
+                <button type="button" class="plain-button" [disabled]="versions.saving" (click)="openNodeJson()">JSON</button>
+                <button *ngIf="edit.canEditWorkflow" type="button" class="test-button" [disabled]="versions.saving || projectBusy" (click)="saveNodeInputs()">{{ versions.saving ? 'Saving…' : 'Save' }}</button>
               <button
                 class="square-button"
-                aria-label="Close node settings"
+                [disabled]="versions.saving" aria-label="Close node settings"
                 type="button"
-                (click)="editor.inspectorOpen = false"
+                (click)="requestNodeClose(nodeCloseConfirmation)"
               >
                 <runloom-icon name="close" />
               </button>
+              </div>
             </div>
-            <div class="inspector-tabs">
-              <button class="active" type="button">Parameters</button
-              ><button type="button" (click)="openJson()">JSON</button>
+            <div *ngIf="nodeSaveError" class="node-validation-message" role="alert">{{ nodeSaveError }}</div>
+            <div class="inspector-session-status" role="status">
+              {{ !edit.canEditWorkflow ? (auth.canEdit() ? edit.editMessage : 'Read-only · editing access is required to change this node.') : editor.inspectorChanged ? 'Unsaved changes' : 'Autosave resumes after closing.' }}
             </div>
             <div class="inspector-body">
+              <fieldset class="edit-fields" [disabled]="!edit.canEditWorkflow || versions.saving">
               <div
                 class="node-validation-message"
                 role="status"
@@ -716,7 +773,7 @@
                         placeholder="billing-api-key"
                     /></label>
                     <p class="empty-copy">
-                      Ask a team admin to add the secret under Management → Workflow secrets. Enter
+                      Ask a team admin to add the secret under Management → Secrets and variables. Enter
                       only its name here, never the secret value.
                     </p>
                     <label class="field"
@@ -1399,41 +1456,7 @@
                   ></textarea>
                 </label>
               </details>
-            </div>
-            <div class="inspector-footer">
-              <button
-                [disabled]="!edit.canEditWorkflow || versions.saving || editor.selectedIndex === 0"
-                type="button"
-                (click)="editor.moveStep(editor.selectedIndex, -1)"
-              >
-                Move earlier</button
-              ><button
-                [disabled]="
-                  !edit.canEditWorkflow ||
-                  versions.saving ||
-                  editor.selectedIndex === editor.selectedSteps.length - 1
-                "
-                type="button"
-                (click)="editor.moveStep(editor.selectedIndex, 1)"
-              >
-                Move later
-              </button>
-            </div>
-            <div class="inspector-footer">
-              <button
-                [disabled]="!edit.canEditWorkflow || versions.saving"
-                type="button"
-                (click)="editor.duplicateStep(editor.selectedIndex, editor.selectedSteps)"
-              >
-                ⧉ Duplicate</button
-              ><button
-                [disabled]="!edit.canEditWorkflow || versions.saving"
-                class="danger-link"
-                type="button"
-                (click)="editor.removeStep(editor.selectedIndex, editor.selectedSteps)"
-              >
-                Delete node
-              </button>
+              </fieldset>
             </div>
           </ng-container>
 
@@ -1443,20 +1466,25 @@
                 <span class="node-icon trigger">⚡</span
                 ><span><small>TRIGGER</small><strong>Start workflow</strong></span>
               </div>
+              <div class="inspector-actions">
+                <button type="button" class="plain-button" [disabled]="versions.saving" (click)="openNodeJson()">JSON</button>
+                <button *ngIf="edit.canEditWorkflow" type="button" class="test-button" [disabled]="versions.saving || projectBusy" (click)="saveNodeInputs()">{{ versions.saving ? 'Saving…' : 'Save' }}</button>
               <button
                 class="square-button"
-                aria-label="Close node settings"
+                [disabled]="versions.saving" aria-label="Close node settings"
                 type="button"
-                (click)="editor.inspectorOpen = false"
+                (click)="requestNodeClose(nodeCloseConfirmation)"
               >
                 <runloom-icon name="close" />
               </button>
+              </div>
             </div>
-            <div class="inspector-tabs">
-              <button class="active" type="button">Parameters</button
-              ><button type="button" (click)="openJson()">JSON</button>
+            <div *ngIf="nodeSaveError" class="node-validation-message" role="alert">{{ nodeSaveError }}</div>
+            <div class="inspector-session-status" role="status">
+              {{ !edit.canEditWorkflow ? (auth.canEdit() ? edit.editMessage : 'Read-only · editing access is required to change this node.') : editor.inspectorChanged ? 'Unsaved changes' : 'Autosave resumes after closing.' }}
             </div>
             <div class="inspector-body">
+              <fieldset class="edit-fields" [disabled]="!edit.canEditWorkflow || versions.saving">
               <label class="field"
                 ><span>Workflow kind</span
                 ><select
@@ -1558,20 +1586,19 @@
                   ></textarea>
                 </label>
               </details>
+              </fieldset>
             </div>
           </ng-template>
-        </fieldset>
-      </aside>
-
-      <button
-        class="open-inspector"
-        type="button"
-        *ngIf="!editor.inspectorOpen && !editor.nodePickerOpen"
-        (click)="editor.selectTrigger()"
-      >
-        Edit workflow ›
-      </button>
-    </div>
+    </dialog>
+      <dialog #nodeCloseConfirmation class="node-close-dialog" aria-labelledby="node-close-title">
+        <h2 id="node-close-title">Keep your edits?</h2>
+        <p>Keep your inputs in the workflow draft before closing, or discard changes made since opening this editor. Keeping incomplete JSON retains it locally; fix it before saving.</p>
+        <div class="node-close-actions">
+          <button type="button" class="plain-button" autofocus (click)="nodeCloseConfirmation.close()">Keep editing</button>
+          <button type="button" class="plain-button danger-link" [disabled]="!edit.canEditWorkflow || versions.saving" (click)="discardNodeInputs(nodeCloseConfirmation)">Discard</button>
+          <button type="button" class="publish-button" (click)="keepNodeInputs(nodeCloseConfirmation)">Keep &amp; close</button>
+        </div>
+      </dialog>
   </div>
 
   <div

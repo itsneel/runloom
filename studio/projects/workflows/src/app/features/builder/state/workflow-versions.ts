@@ -12,7 +12,7 @@ interface WorkflowVersionsContext extends BuilderFeedback {
   readonly destroyed: boolean;
   readonly hasUnsavedChanges: boolean;
   draftValidationError: string;
-  canSaveEditors(): boolean;
+  canSaveEditors(allowOpenInspector?: boolean): boolean;
   editSnapshot(): string;
   ensureNewDraftLock(): Promise<boolean>;
   acceptSaved(definition: WorkflowDefinition, snapshot: string, projectId?: string): void;
@@ -39,8 +39,8 @@ export class WorkflowVersions {
   definitionHistory?: DefinitionHistory;
   commitMessage = 'Updated workflow';
 
-  async save(automatic = false): Promise<boolean> {
-    if (this.saving || this.context.projectBusy || !this.context.canEditWorkflow || !this.context.canSaveEditors()) return false;
+  async save(automatic = false, allowOpenInspector = false): Promise<boolean> {
+    if (this.saving || this.context.projectBusy || !this.context.canEditWorkflow || !this.context.canSaveEditors(allowOpenInspector)) return false;
     this.saving = true;
     this.lastWriteSucceeded = false;
     this.saveFailed = false;

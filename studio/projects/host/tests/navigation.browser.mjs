@@ -42,7 +42,7 @@ try {
   await assertPath('/management/prompts');
   for (const [label, section, path] of [
     ['Teams & members', 'teams', 'teams'], ['Organization', 'organization', 'organization'],
-    ['Service accounts', 'accounts', 'service-accounts'], ['Workflow secrets', 'secrets', 'secrets'],
+    ['Service accounts', 'accounts', 'service-accounts'], ['Secrets and variables', 'secrets', 'secrets'],
     ['Cost analytics', 'analytics', 'analytics'], ['LLM budgets', 'budgets', 'budgets'],
     ['Schedules', 'schedules', 'schedules'], ['Prompt library', 'prompts', 'prompts'], ['Run history', 'runs', 'runs'],
   ]) {
@@ -56,7 +56,7 @@ try {
   }
   await page.getByRole('button', { name: 'Teams & members', exact: true }).click();
   await assertSection('teams');
-  await page.getByRole('button', { name: 'Workflow secrets', exact: true }).click();
+  await page.getByRole('button', { name: 'Secrets and variables', exact: true }).click();
   await assertSection('secrets');
   await page.getByLabel('Secret name', { exact: true }).fill('synthetic-name');
   await page.getByLabel('Secret value', { exact: true }).fill('synthetic-value');
@@ -82,7 +82,7 @@ try {
     ['Workflow operations', ['Schedules', 'Prompt library', 'Run history']],
     ['Costs', ['Cost analytics', 'LLM budgets']],
     ['Organization', ['Teams & members', 'Organization']],
-    ['Secrets & access', ['Service accounts', 'Workflow secrets', 'Database connections']],
+    ['Secrets & access', ['Service accounts', 'Secrets and variables', 'Database connections']],
   ]) {
     const group = page.getByRole('group', { name: heading, exact: true });
     assert.equal(await group.getByRole('heading', { name: heading, exact: true }).isVisible(), true);

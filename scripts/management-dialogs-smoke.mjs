@@ -60,7 +60,7 @@ try {
     };
   });
   await page.getByRole('button', { name: 'Management', exact: true }).click();
-  await page.getByRole('button', { name: 'Workflow secrets', exact: true }).click();
+  await page.getByRole('button', { name: 'Secrets and variables', exact: true }).click();
   const secretName = page.getByLabel('Secret name', { exact: true });
   await secretName.fill('unsaved-credential');
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
@@ -82,7 +82,7 @@ try {
   assert.equal(await unloadBlocked(), true);
   await page.getByRole('button', { name: 'Switch organization or team', exact: true }).click();
   for (const action of [
-    () => page.getByRole('button', { name: 'Workflow secrets', exact: true }).click(),
+    () => page.getByRole('button', { name: 'Secrets and variables', exact: true }).click(),
     () => page.getByRole('button', { name: 'Teams & members', exact: true }).click(),
     () => page.getByRole('button', { name: 'Workflows', exact: true }).click(),
     () => page.getByRole('combobox', { name: 'Team', exact: true }).selectOption('second'),
@@ -105,7 +105,7 @@ try {
   await decision(true);
   await secret.waitFor({ state: 'hidden' });
   assert.equal(await unloadBlocked(), false);
-  await page.getByRole('button', { name: 'Workflow secrets', exact: true }).click();
+  await page.getByRole('button', { name: 'Secrets and variables', exact: true }).click();
   await secretName.fill('another-unsaved-secret');
   await page.getByRole('button', { name: 'Service accounts', exact: true }).click();
   await decision(false);

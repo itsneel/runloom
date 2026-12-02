@@ -37,7 +37,9 @@ export class WorkflowEditLock {
     if (this.editLost || (this.editingToken && !this.ownsEdit)) return 'Editing connection lost. Your unsaved changes are kept. Copy them from JSON before reloading to edit.';
     if (this.ownsEdit) return 'You are editing. Other sessions have read-only access.';
     if (this.editLock?.locked) return `${this.editLock.owner_name || 'Another team member'} is editing this workflow. Read-only until they finish.`;
-    return 'Read-only preview. Choose Edit workflow to reserve it for your session.';
+    return this.context.canEdit()
+      ? 'Select a node to edit its settings, or choose Edit workflow to change the canvas.'
+      : 'You can inspect this workflow with viewer access.';
   }
   get editingInterrupted(): boolean { return this.editLost || (!!this.editingToken && !this.ownsEdit); }
   get editHeading(): string {
@@ -56,10 +58,13 @@ export class WorkflowEditLock {
     try { await this.api.editLock(id, 'DELETE', token); } catch { /* Lease expires if the network is unavailable. */ }
   }
 
-  async editWorkflow(): Promise<void> {
-    if (!this.context.canEdit() || this.acquiringEdit || this.context.saving || this.context.projectBusy || !(await this.context.confirmDiscardChanges())) return;
+  async editWorkflow(): Promise<WorkflowDefinition | undefined> {
+    const id = this.context.definition.id, generation = this.context.documentGeneration;
+    if (!this.context.canEdit() || this.acquiringEdit || this.context.saving || this.context.projectBusy ||
+        !(await this.context.confirmDiscardChanges())) return;
+    if (this.acquiringEdit || this.context.destroyed || generation !== this.context.documentGeneration) return;
     this.acquiringEdit = true;
-    const id = this.context.definition.id, generation = this.context.documentGeneration, token = crypto.randomUUID();
+    const token = crypto.randomUUID();
     await this.releaseEditing();
     try {
       const started = Date.now();
@@ -74,10 +79,11 @@ export class WorkflowEditLock {
       this.editLost = false;
       this.api.setEditToken(id, token);
       this.context.notify('Latest draft loaded. You have exclusive editing access.');
+      return latest;
     } catch (error) {
       await this.api.editLock(id, 'DELETE', token).catch(() => undefined);
-      this.context.handleError(error);
-      await this.refreshEditLock();
+      if (!this.context.destroyed && generation === this.context.documentGeneration) this.context.handleError(error);
+      return undefined;
     } finally { this.acquiringEdit = false; this.context.markForCheck(); }
   }
 

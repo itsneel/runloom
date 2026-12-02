@@ -21,6 +21,20 @@ func HTTPOrigin(raw string) (string, error) {
 	return "https://" + strings.ToLower(u.Hostname()), nil
 }
 
+// Only team-managed base URLs can supply an origin. Runtime activity validation still checks the resolved request.
+var environmentBase = regexp.MustCompile(`^\$\{(env\.[A-Za-z_][A-Za-z0-9_]*)\}([/?]|$)`)
+
+func ValidateHTTPTemplate(h *model.HTTPRequest) error {
+	if h == nil {
+		return ValidateHTTP(h)
+	}
+	template := *h
+	if m := environmentBase.FindStringSubmatch(template.URL); m != nil {
+		template.URL = "https://example.invalid" + template.URL[len(m[0])-len(m[2]):]
+	}
+	return ValidateHTTP(&template)
+}
+
 func ValidateHTTP(h *model.HTTPRequest) error {
 	if h == nil {
 		return fmt.Errorf("http configuration is required")

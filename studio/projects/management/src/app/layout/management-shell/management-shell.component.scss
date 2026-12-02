@@ -367,6 +367,34 @@ form button runloom-icon {
 .organization-summary p {
   margin-bottom: 0;
 }
+.management-card.configuration-card { padding: 0; }
+.configuration-views {
+  display: flex;
+  gap: 24px;
+  padding-inline: clamp(16px, 3vw, 26px);
+  border-bottom: 1px solid var(--rl-divider);
+}
+.configuration-views button {
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--rl-muted);
+  padding: 15px 2px;
+  font-size: 14px;
+}
+.configuration-views button:hover,
+.configuration-views button[aria-selected='true'] { color: var(--rl-accent); }
+.configuration-views button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.configuration-views button:focus-visible { outline-offset: -3px; }
+.configuration-panel { padding: clamp(16px, 3vw, 26px); }
 .scope-note {
   display: flex;
   align-items: center;

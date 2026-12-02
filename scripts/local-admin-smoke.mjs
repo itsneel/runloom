@@ -33,7 +33,7 @@ try {
   await page.getByRole('heading', { name: 'Organization members', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Service accounts', exact: true }).click();
   await page.getByRole('heading', { name: 'Application access', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Workflow secrets', exact: true }).click();
+  await page.getByRole('button', { name: 'Secrets and variables', exact: true }).click();
   await page.getByRole('heading', { name: 'Secret vault', exact: true }).waitFor();
   const analyticsResponse = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/llm-analytics'));
   await page.getByRole('button', { name: 'Cost analytics', exact: true }).click();
@@ -96,7 +96,7 @@ try {
   await page.locator('runloom-studio').waitFor();
   await page.getByRole('button', {name:'New workflow',exact:true}).waitFor();
   assert.equal(await sidebar.getByRole('button', {name:'Service accounts',exact:true}).count(), 0);
-  assert.equal(await sidebar.getByRole('button', {name:'Workflow secrets',exact:true}).count(), 0);
+  assert.equal(await sidebar.getByRole('button', {name:'Secrets and variables',exact:true}).count(), 0);
   await page.getByRole('button', {name:'Sign out',exact:true}).click();
   await page.locator('#username').waitFor();
   assert.deepEqual(errors, []);

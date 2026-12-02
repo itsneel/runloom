@@ -33,6 +33,9 @@ type Prompts interface {
 }
 
 type Projects interface {
+	Environment(context.Context) (map[string]any, error)
+	SetEnvironmentVariable(context.Context, string, any) error
+	DeleteEnvironmentVariable(context.Context, string) error
 	DeleteProject(context.Context, string) error
 	ProjectCatalog(context.Context) (ProjectCatalog, error)
 	CreateProject(context.Context, string) (Project, error)

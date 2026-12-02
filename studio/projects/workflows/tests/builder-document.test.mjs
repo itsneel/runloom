@@ -43,6 +43,48 @@ function builder(overrides = {}, confirm = async () => true) {
   return {app, api, timers};
 }
 
+test('a node click from preview opens the matching node in the latest draft after reserving once', async () => {
+  const response = deferred(), requests = [];
+  const {app} = builder({
+    editLock: async (_, method) => { requests.push(method); return {locked: true, ttl_seconds: 60}; },
+    setEditToken() {}, getDefinition: () => response.promise,
+  });
+  const step = {id: 'target', name: 'Preview', type: 'wait', seconds: 3};
+  app.replaceDefinition({...app.definition, steps: [step]});
+  app.definitions = [{id: app.definition.id}];
+  app.builderOpen = true;
+  const location = {steps: app.definition.steps, index: 0};
+  const first = app.openNodeSettings(location);
+  const second = app.openNodeSettings(location);
+  const moved = {...step, name: 'Latest'};
+  response.resolve({...app.definition, steps: [], signal_handlers: [{id:'handler', steps: [{
+    id:'condition', type:'condition', then:[moved],
+  }]}]});
+  await Promise.all([first, second]);
+  assert.deepEqual(requests, ['POST']);
+  assert.equal(app.edit.canEditWorkflow, true);
+  assert.equal(app.editor.inspectorOpen, true);
+  assert.equal(app.editor.selectedStep, moved);
+});
+
+test('node details remain readable for viewers and when another session holds the lease', async () => {
+  for (const viewer of [true, false]) {
+    const requests = [];
+    const {app} = builder({editLock: async (_, method) => {
+      requests.push(method);
+      if (method === 'POST') throw {status: 423, error: {lock: {locked: true, owner_name: 'Sam'}}};
+    }});
+    app.builderOpen = true;
+    app.definitions = [{id: app.definition.id}];
+    app.auth.canEdit = () => !viewer;
+    await app.openNodeSettings();
+    assert.equal(app.editor.inspectorOpen, true);
+    assert.equal(app.edit.canEditWorkflow, false);
+    assert.equal(requests.filter(method => method === 'POST').length, viewer ? 0 : 1);
+    if (!viewer) assert.match(app.edit.editMessage, /Sam/);
+  }
+});
+
 test('draft snapshots ignore publishing version and normalize empty condition paths', () => {
   const {app} = builder();
   const definition = {...app.definition, steps: [{id: 'condition', type: 'condition'}]};

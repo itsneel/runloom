@@ -377,6 +377,7 @@ test-ui-browser:
 	node scripts/theme-smoke.mjs
 	node scripts/federation-smoke.mjs
 	node studio/projects/host/tests/navigation.browser.mjs
+	node studio/projects/management/tests/workflow-variables.browser.mjs
 
 test-keycloak-live:
 	cd server/workflows && RUNLOOM_TEST_KEYCLOAK=1 go test ./internal/consumer -run '^TestKeycloakProvisioningLive$$' -count=1 -timeout 4m

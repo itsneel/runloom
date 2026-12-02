@@ -362,7 +362,7 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 			if step.With != nil || step.Message != "" {
 				return step, fmt.Errorf("%s contains unsupported HTTP fields", stepPath)
 			}
-			if err := ValidateHTTP(step.HTTP); err != nil {
+			if err := ValidateHTTPTemplate(step.HTTP); err != nil {
 				return step, fmt.Errorf("%s: %w", stepPath, err)
 			}
 			if step.TimeoutSeconds == nil {

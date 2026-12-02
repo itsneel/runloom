@@ -36,6 +36,7 @@ type Project struct {
 // Folder membership is team metadata, not part of an executable/versioned
 // definition. Moving a workflow never rewrites a published snapshot or run.
 type ProjectCatalog struct {
+	Environment      map[string]any           `json:"environment,omitempty" bson:"environment,omitempty"`
 	BudgetPolicies   map[string]budget.Policy `json:"budget_policies,omitempty" bson:"budget_policies,omitempty"`
 	BudgetChanges    []budget.Change          `json:"budget_changes,omitempty" bson:"budget_changes,omitempty"`
 	EditLocks        map[string]EditLease     `json:"edit_locks,omitempty" bson:"edit_locks,omitempty"`

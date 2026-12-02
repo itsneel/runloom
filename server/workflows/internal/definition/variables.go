@@ -42,7 +42,7 @@ func VariableHints(d model.Definition, target string) ([]VariableHint, error) {
 	if !bounded(model.ExecutionSteps(d), 0) {
 		return nil, fmt.Errorf("variable analysis supports at most 500 nodes and 20 nesting levels")
 	}
-	base := []VariableHint{}
+	base := []VariableHint{{Path: "env", Type: "object", Dynamic: true, Description: "Team variables captured when the run starts"}}
 	flattenSchema("input", d.InputSchema, false, &base, 0)
 	var result []VariableHint
 	found := false

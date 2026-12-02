@@ -123,7 +123,7 @@ try {
   await sidebar
     .getByRole("button", { name: "Workflows", exact: true })
     .waitFor();
-  for (const name of ["Teams & members", "Organization", "Cost analytics", "LLM budgets", "Service accounts", "Workflow secrets"]) {
+  for (const name of ["Teams & members", "Organization", "Cost analytics", "LLM budgets", "Service accounts", "Secrets and variables"]) {
     assert.equal(await sidebar.getByRole("button", {name, exact:true}).count(), 1, name + " remains in the stable Management section");
   }
   assert.equal(await sidebar.getByRole("combobox", {name:"Organization", exact:true}).isVisible(), false);
@@ -270,7 +270,7 @@ try {
   await page.locator("runloom-service-accounts").waitFor();
   assert.equal(await page.locator("runloom-workflow-secrets").count(), 0);
   await page
-    .getByRole("button", { name: "Workflow secrets", exact: true })
+    .getByRole("button", { name: "Secrets and variables", exact: true })
     .click();
   await page.locator("runloom-workflow-secrets").waitFor();
   assert.equal(await page.locator("runloom-service-accounts").count(), 0);
@@ -431,7 +431,7 @@ try {
   );
   assert.equal(
     await sidebar
-      .getByRole("button", { name: "Workflow secrets", exact: true })
+      .getByRole("button", { name: "Secrets and variables", exact: true })
       .count(),
     0,
   );

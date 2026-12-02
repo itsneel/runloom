@@ -152,7 +152,7 @@ func Build(root model.Definition, scope Context, id string, p Proposal) (model.D
 				return fmt.Errorf("child reference is outside the authorized root graph")
 			}
 			if s.HTTP != nil {
-				if err := definition.ValidateHTTP(s.HTTP); err != nil {
+				if err := definition.ValidateHTTPTemplate(s.HTTP); err != nil {
 					return err
 				}
 			}

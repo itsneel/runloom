@@ -1405,6 +1405,484 @@
         }
       }
     },
+    "/environment": {
+      "get": {
+        "operationId": "listEnvironment",
+        "tags": [
+          "Definitions"
+        ],
+        "summary": "Read team workflow variables",
+        "description": "Required access: team viewer/editor/admin. ",
+        "x-required-role": "team viewer/editor/admin",
+        "parameters": [
+          {
+            "name": "X-Runloom-Team",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Select an authorized team; cross-team run IDs are rejected before engine access."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Human Studio access token required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Team/role denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource missing or not in authorized team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; refresh state before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid workflow, input or event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Competing or expired edit lease",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Code preview capacity exceeded (code/test only)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Execution dependency failed; mutation may be ambiguous",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Directory/storage/dependency unavailable; reconcile before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/environment/{name}": {
+      "put": {
+        "operationId": "setEnvironmentVariable",
+        "tags": [
+          "Definitions"
+        ],
+        "summary": "Create or replace a team workflow variable",
+        "description": "Required access: team admin. Accepts ordinary JSON values. Up to 1,000 keys per team.",
+        "x-required-role": "team admin",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": ""
+          },
+          {
+            "name": "X-Runloom-Team",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Select an authorized team; cross-team run IDs are rejected before engine access."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Human Studio access token required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Team/role denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource missing or not in authorized team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; refresh state before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid workflow, input or event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Competing or expired edit lease",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Code preview capacity exceeded (code/test only)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Execution dependency failed; mutation may be ambiguous",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Directory/storage/dependency unavailable; reconcile before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "value": {}
+                },
+                "required": [
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteEnvironmentVariable",
+        "tags": [
+          "Definitions"
+        ],
+        "summary": "Delete a team workflow variable",
+        "description": "Required access: team admin. ",
+        "x-required-role": "team admin",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": ""
+          },
+          {
+            "name": "X-Runloom-Team",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Select an authorized team; cross-team run IDs are rejected before engine access."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Human Studio access token required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Team/role denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource missing or not in authorized team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; refresh state before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid workflow, input or event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Competing or expired edit lease",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Code preview capacity exceeded (code/test only)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Execution dependency failed; mutation may be ambiguous",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Directory/storage/dependency unavailable; reconcile before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/variables": {
       "post": {
         "operationId": "variableHints",
@@ -1412,7 +1890,7 @@
           "Definitions"
         ],
         "summary": "List execution-aware typed variables",
-        "description": "Required access: team editor/admin. Only input and earlier reachable node outputs. Conditional outputs are optional. Parallel siblings are unavailable before join; decision action outputs remain local. Unknown schemas are not type guarantees. Maximum 500 nodes, 20 nesting levels.",
+        "description": "Required access: team editor/admin. Includes team environment, run input and earlier reachable node outputs. Conditional outputs are optional. Parallel siblings are unavailable before join; decision action outputs remain local. Unknown schemas are not type guarantees. Maximum 500 nodes, 20 nesting levels.",
         "x-required-role": "team editor/admin",
         "parameters": [
           {
@@ -6327,8 +6805,8 @@
           "Runs"
         ],
         "summary": "Read persisted run and audit history",
-        "description": "Required access: team membership with a configured sensitive run role. Reads the selected team’s stored run and audit events. Set trace=true to request a bounded node execution timeline for the recorded Temporal run ID. Stored history is still returned if the worker query is unavailable.",
-        "x-required-role": "configured sensitive run role (admin by default)",
+        "description": "Required access: team viewer/editor/admin. Application history, not raw Temporal replay events.",
+        "x-required-role": "team viewer/editor/admin",
         "parameters": [
           {
             "name": "id",
@@ -6347,16 +6825,6 @@
               "type": "string"
             },
             "description": "Select an authorized team; cross-team run IDs are rejected before engine access."
-          },
-          {
-            "name": "trace",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false
-            },
-            "description": "Include per-invocation timings and available payload previews."
           }
         ],
         "responses": {
@@ -6374,74 +6842,6 @@
                       "type": "array",
                       "items": {
                         "$ref": "#/components/schemas/Audit"
-                      }
-                    },
-                    "trace": {
-                      "type": "object",
-                      "required": [
-                        "nodes"
-                      ],
-                      "properties": {
-                        "nodes": {
-                          "type": "array",
-                          "maxItems": 1000,
-                          "items": {
-                            "type": "object",
-                            "required": [
-                              "sequence",
-                              "step_id",
-                              "type",
-                              "status",
-                              "started_at"
-                            ],
-                            "properties": {
-                              "sequence": {
-                                "type": "integer"
-                              },
-                              "parent": {
-                                "type": "integer"
-                              },
-                              "step_id": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "type": {
-                                "type": "string"
-                              },
-                              "scope": {
-                                "type": "string"
-                              },
-                              "status": {
-                                "type": "string"
-                              },
-                              "started_at": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "finished_at": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "input_omitted": {
-                                "type": "boolean"
-                              },
-                              "output_omitted": {
-                                "type": "boolean"
-                              },
-                              "error": {
-                                "type": "string"
-                              },
-                              "input": {},
-                              "output": {}
-                            }
-                          }
-                        },
-                        "omitted": {
-                          "type": "integer",
-                          "minimum": 0
-                        }
                       }
                     }
                   },
@@ -14721,7 +15121,7 @@
                 "properties": {
                   "url": {
                     "type": "string",
-                    "pattern": "^https://",
+                    "pattern": "^(https://|\\$\\{env\\.[A-Za-z_][A-Za-z0-9_]*\\}([/?]|$))",
                     "maxLength": 8192
                   },
                   "method": {

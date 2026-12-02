@@ -21,6 +21,7 @@ import {
   UiIcon,
 } from '@runloom/studio-platform';
 import { ServiceAccounts } from '../../features/service-accounts/service-accounts.component';
+import { WorkflowVariables } from '../../features/environment/workflow-variables.component';
 import { WorkflowSecrets } from '../../features/secrets/workflow-secrets.component';
 import { Connections } from '../../features/connections/connections.component';
 import { CostAnalytics } from '../../features/analytics/cost-analytics.component';
@@ -39,6 +40,7 @@ type TeamMember = Member & { inherited?: boolean };
     FormsModule,
     ServiceAccounts,
     WorkflowSecrets,
+    WorkflowVariables,
     Connections,
     CostAnalytics,
     BudgetPolicies,
@@ -56,6 +58,7 @@ export class Management implements OnChanges, OnDestroy {
   @Input() managementSection: ManagementSection = 'teams';
   @Input() orgId = '';
   @Input() teamId = '';
+  configurationView: 'secrets' | 'variables' = 'secrets';
   @ViewChild(WorkflowSecrets) private secrets?: WorkflowSecrets;
   @ViewChild(Connections) private connections?: Connections;
   @ViewChild(BudgetPolicies) private budgets?: BudgetPolicies;
@@ -87,7 +90,7 @@ export class Management implements OnChanges, OnDestroy {
       teams: 'Teams & access',
       organization: 'Organization',
       accounts: 'Service accounts',
-      secrets: 'Workflow secrets',
+      secrets: 'Secrets and variables',
       connections: 'Database connections',
       analytics: 'Cost analytics',
       budgets: 'Soft and Hard Limit Policies',
@@ -108,6 +111,20 @@ export class Management implements OnChanges, OnDestroy {
   async selectTeam(id: string): Promise<void> {
     await this.bridge.host?.selectTeam(id);
   }
+  switchConfigurationTab(event: KeyboardEvent, secrets: HTMLButtonElement, variables: HTMLButtonElement): void {
+    let next: HTMLButtonElement;
+    switch (event.key) {
+      case 'ArrowLeft':
+      case 'ArrowRight': next = event.target === secrets ? variables : secrets; break;
+      case 'Home': next = secrets; break;
+      case 'End': next = variables; break;
+      default: return;
+    }
+    event.preventDefault();
+    next.click();
+    next.focus();
+  }
+
   async openManagement(section: ManagementSection): Promise<void> {
     await this.bridge.host?.openManagement(section);
   }

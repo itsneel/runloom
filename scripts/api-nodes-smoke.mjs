@@ -31,7 +31,7 @@ try {
     shell.auth.organizationId.set('org'); shell.auth.teamId.set('team'); shell.auth.signedIn.set(true);
   });
   await page.getByRole('button',{name:'Management',exact:true}).click();
-  await page.getByRole('button',{name:'Workflow secrets',exact:true}).click();
+  await page.getByRole('button',{name:'Secrets and variables',exact:true}).click();
   await page.getByLabel('Secret name',{exact:true}).fill('billing-api');
   assert.equal(await page.getByLabel('Secret origin',{exact:true}).count(),0);
   await page.getByLabel('Secret value',{exact:true}).fill('synthetic-value-never-in-workflow');

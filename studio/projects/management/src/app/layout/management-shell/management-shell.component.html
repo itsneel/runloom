@@ -38,7 +38,7 @@
           Secure access for applications that run your team's workflows.
         }
         @case ('secrets') {
-          Keep credentials out of workflow definitions. Share them safely with your team.
+          Manage team credentials and reusable workflow configuration.
         }
       }
     </p>
@@ -314,13 +314,29 @@
       <div class="scope-note">
         <runloom-icon name="team" />Scoped to <strong>{{ auth.team()?.name }}</strong>
       </div>
-      <section class="management-card">
-        @if (managementSection === 'accounts') {
-          <runloom-service-accounts [teamId]="auth.teamId()" [orgId]="auth.organizationId()" />
-        } @else {
-          <runloom-workflow-secrets [teamId]="auth.teamId()" [orgId]="auth.organizationId()" />
-        }
-      </section>
+      @if (managementSection === 'accounts') {
+        <section class="management-card"><runloom-service-accounts [teamId]="auth.teamId()" [orgId]="auth.organizationId()" /></section>
+      } @else {
+        <section class="management-card configuration-card">
+          <div class="configuration-views" role="tablist" aria-label="Workflow configuration"
+               (keydown)="switchConfigurationTab($event, secretsTab, variablesTab)">
+            <button #secretsTab type="button" role="tab" id="secrets-tab" aria-controls="secrets-panel"
+                    [attr.aria-selected]="configurationView === 'secrets'" [tabIndex]="configurationView === 'secrets' ? 0 : -1"
+                    (click)="configurationView = 'secrets'">Secrets</button>
+            <button #variablesTab type="button" role="tab" id="variables-tab" aria-controls="variables-panel"
+                    [attr.aria-selected]="configurationView === 'variables'" [tabIndex]="configurationView === 'variables' ? 0 : -1"
+                    (click)="configurationView = 'variables'">Variables</button>
+          </div>
+          <div id="secrets-panel" class="configuration-panel" role="tabpanel" aria-labelledby="secrets-tab" [hidden]="configurationView !== 'secrets'">
+            <runloom-workflow-secrets [teamId]="auth.teamId()" [orgId]="auth.organizationId()" />
+          </div>
+          <div id="variables-panel" class="configuration-panel" role="tabpanel" aria-labelledby="variables-tab" [hidden]="configurationView !== 'variables'">
+            @if (configurationView === 'variables') {
+              <runloom-workflow-variables [teamId]="auth.teamId()" />
+            }
+          </div>
+        </section>
+      }
     } @else {
       <section class="management-card">
         <p>Choose a team where you have admin access to manage these settings.</p>

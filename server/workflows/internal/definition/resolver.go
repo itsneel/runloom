@@ -13,6 +13,7 @@ import (
 var referencePattern = regexp.MustCompile(`\$\{([a-zA-Z0-9_.-]+)\}`)
 
 type Context struct {
+	Env      map[string]any
 	Signal   map[string]any
 	Loop     map[string]any
 	Decision map[string]any
@@ -22,6 +23,9 @@ type Context struct {
 
 func (c Context) Value() map[string]any {
 	value := map[string]any{"input": c.Input, "steps": c.Steps, "decision": c.Decision}
+	if c.Env != nil {
+		value["env"] = c.Env
+	}
 	if c.Signal != nil {
 		value["signal"] = c.Signal
 	}

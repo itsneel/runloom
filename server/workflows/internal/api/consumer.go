@@ -298,6 +298,9 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	}
 	prepared, err := s.prepareRun(r, value, body.Input)
 	if err != nil {
+		if errors.Is(err, definition.ErrMissingEnvironment) {
+			return cerror(422, "invalid_workflow", err.Error())
+		}
 		return cerror(422, "invalid_workflow", "Workflow or pinned dependencies are invalid.")
 	}
 	tagRun(&prepared, id, "consumer", false)

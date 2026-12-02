@@ -118,7 +118,11 @@ func (s *Server) createSchedule(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 422, err)
 		return
 	}
-	input, err := s.prepareRun(r, value, body.Input)
+	if value.Kind == "child" {
+		writeError(w, 422, fmt.Errorf("child workflows can only be started by a parent workflow"))
+		return
+	}
+	input, err := s.prepareRunSnapshots(r, value, body.Input, true)
 	if err != nil {
 		writeError(w, 422, err)
 		return

@@ -358,3 +358,70 @@ h2 { font-size: 15px; letter-spacing: -.02em; }
   th, td { padding: 10px 6px; text-align: left; border-bottom: 1px solid var(--rl-border); overflow-wrap: anywhere; }
   form { display: flex; justify-content: flex-end; margin-top: 16px; }
 }
+
+.builder-workspace { position: relative; flex: 1; min-width: 0; min-height: 0; height: 100%; }
+.node-settings-panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0 0 0 auto;
+  max-width: 100%;
+  max-height: none;
+  height: 100dvh;
+  color: var(--rl-ink);
+  flex-direction: column;
+  width: min(820px, max(62%, 640px), 100%);
+  container-type: inline-size;
+  overflow: hidden;
+  padding: 0 0 12px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: var(--rl-surface);
+  box-shadow: var(--rl-shadow-panel);
+}
+.node-settings-panel[open] { display: flex; }
+.node-settings-panel::backdrop, .node-close-dialog::backdrop { background: color-mix(in srgb, var(--rl-scrim) 45%, transparent); backdrop-filter: blur(3px); }
+.node-settings-panel .inspector-head { flex: 0 0 auto; padding: 20px 24px; gap: 20px; align-items: flex-start; }
+.node-settings-panel .inspector-title { flex: 1; padding-top: 5px; }
+.node-settings-panel .inspector-title small { font-size: 12px; }
+.node-settings-panel .inspector-title strong { max-width: none; font-size: 20px; white-space: normal; overflow-wrap: anywhere; }
+.inspector-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.node-settings-panel .inspector-actions button, .node-actions-menu summary, .node-close-actions button { min-height: 40px; font-size: 14px; }
+.inspector-session-status { flex: 0 0 auto; padding: 12px 24px; border-bottom: 1px solid var(--line); color: var(--rl-muted); font-size: 13px; }
+.node-settings-panel .inspector-body { flex: 1; min-width: 0; min-height: 0; margin: 0; padding: 24px 32px 12px; overflow: auto; border: 0; font-size: 14px; }
+.node-settings-panel .field { margin-bottom: 22px; }
+.node-settings-panel .field > span { font-size: 13px; letter-spacing: normal; text-transform: none; }
+.node-settings-panel .field i, .node-settings-panel .rule-note p { font-size: 12px; }
+.node-settings-panel .rule-note strong, .node-settings-panel .rule-note { font-size: 14px; }
+.node-settings-panel .field input, .node-settings-panel .field select, .node-settings-panel .field textarea { font-size: 14px; padding: 12px; }
+.node-settings-panel .field textarea { min-height: 160px; }
+.node-settings-panel .two-fields { gap: 20px; }
+.node-actions-menu { position: relative; }
+.node-actions-menu summary { display: flex; align-items: center; cursor: pointer; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; list-style: none; }
+.node-actions-menu summary::after { content: '▾'; margin-left: 8px; }
+.node-actions-list { position: absolute; top: calc(100% + 8px); right: 0; width: 210px; z-index: 2; padding: 8px; background: var(--rl-surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--rl-shadow-overlay); }
+.node-order-actions, .node-edit-actions { display: grid; }
+.node-actions-list button { width: 100%; padding: 10px 12px; border: 0; background: transparent; color: var(--rl-ink); text-align: left; }
+.node-actions-list button:hover { background: var(--rl-soft); }
+.node-actions-list .danger-link { color: var(--rl-danger); }
+.node-close-dialog { width: min(500px, calc(100vw - 32px)); margin: auto; padding: 24px; border: 1px solid var(--line); border-radius: 14px; color: var(--rl-ink); background: var(--rl-surface); box-shadow: var(--rl-shadow-overlay); }
+.node-close-dialog h2 { font-size: 20px; margin: 0 0 12px; }
+.node-close-dialog p { color: var(--rl-secondary); font-size: 14px; line-height: 1.6; }
+.node-close-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+// Keep node-specific controls readable within the panel.
+:host ::ng-deep .node-settings-panel :is(runloom-prompt-editor, runloom-code-editor, runloom-database-editor, runloom-data-editor, runloom-llm-task-editor, runloom-integration-editor) {
+  font-size: 14px;
+  input, select, textarea, button, label { font-size: 14px; }
+  textarea { min-height: 180px; }
+}
+@media (max-width: 700px) {
+  .node-settings-panel { width: 100%; border-left: 0; }
+}
+@container (max-width: 640px) {
+  .node-settings-panel .inspector-head { flex-wrap: wrap; padding: 16px; gap: 12px; }
+  .node-settings-panel .inspector-title { flex-basis: 100%; }
+  .node-settings-panel .inspector-actions { width: 100%; }
+  .node-settings-panel .inspector-body { padding: 18px 16px 6px; }
+  .inspector-session-status { padding: 10px 16px; }
+  .node-settings-panel .two-fields { grid-template-columns: 1fr; }
+  .node-settings-panel .field input, .node-settings-panel .field select, .node-settings-panel .field textarea { font-size: 16px; }
+}

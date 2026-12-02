@@ -14,10 +14,10 @@ func (s *Server) prepareRun(r *http.Request, value model.Definition, input map[s
 	if value.Kind == "child" {
 		return model.RunInput{}, fmt.Errorf("child workflows can only be started by a parent workflow")
 	}
-	return s.prepareRunSnapshots(r, value, input)
+	return s.prepareRunSnapshots(r, value, input, false)
 }
 
-func (s *Server) prepareRunSnapshots(r *http.Request, value model.Definition, input map[string]any) (model.RunInput, error) {
+func (s *Server) prepareRunSnapshots(r *http.Request, value model.Definition, input map[string]any, scheduled bool) (model.RunInput, error) {
 	dependencies, err := definition.ResolveDependencies(value, s.modules.Catalog.Get)
 	if err != nil {
 		return model.RunInput{}, err
@@ -45,6 +45,29 @@ func (s *Server) prepareRunSnapshots(r *http.Request, value model.Definition, in
 	}
 	if len(raw) > definition.MaxDefinitionBytes {
 		return result, fmt.Errorf("run input and pinned definitions exceed 1 MiB")
+	}
+	if req := definition.EnvironmentRequest(value, dependencies); req != nil {
+		// Adding a JSON field costs seven bytes for the comma, quoted key and colon.
+		req.MaxBytes = definition.MaxDefinitionBytes - len(raw) - len(`,"env":`)
+		if scheduled {
+			result.ScheduledEnvironment = req
+			encoded, err := json.Marshal(result)
+			if err != nil {
+				return result, err
+			}
+			if len(encoded) > definition.MaxDefinitionBytes {
+				return result, fmt.Errorf("scheduled workflow input exceeds 1 MiB")
+			}
+		} else {
+			values, err := s.modules.Projects.Environment(r.Context())
+			if err != nil {
+				return result, fmt.Errorf("team workflow variables unavailable: %w", err)
+			}
+			result.Env, err = definition.SnapshotEnvironment(*req, values)
+			if err != nil {
+				return result, err
+			}
+		}
 	}
 	return result, nil
 }

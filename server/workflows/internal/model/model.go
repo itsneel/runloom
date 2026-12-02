@@ -149,17 +149,27 @@ type DecisionConfig struct {
 }
 
 type RunInput struct {
-	Metadata         *ExecutionMetadata           `json:"metadata,omitempty"`
-	ChildMetadata    map[string]ExecutionMetadata `json:"child_metadata,omitempty"`
-	IsTest           bool                         `json:"is_test,omitempty"`
-	Definitions      map[string]Definition        `json:"definitions,omitempty"`
-	TeamID           string                       `json:"team_id,omitempty"`
-	Source           string                       `json:"source,omitempty"`
-	Actor            string                       `json:"actor,omitempty"`
-	ParentWorkflowID string                       `json:"parent_workflow_id,omitempty"`
-	ScheduleID       string                       `json:"schedule_id,omitempty"`
-	Definition       Definition                   `json:"definition"`
-	Input            map[string]any               `json:"input"`
+	Env                  map[string]any               `json:"env,omitzero"`
+	ScheduledEnvironment *EnvironmentRequest          `json:"scheduled_environment,omitempty"`
+	Metadata             *ExecutionMetadata           `json:"metadata,omitempty"`
+	ChildMetadata        map[string]ExecutionMetadata `json:"child_metadata,omitempty"`
+	IsTest               bool                         `json:"is_test,omitempty"`
+	Definitions          map[string]Definition        `json:"definitions,omitempty"`
+	TeamID               string                       `json:"team_id,omitempty"`
+	Source               string                       `json:"source,omitempty"`
+	Actor                string                       `json:"actor,omitempty"`
+	ParentWorkflowID     string                       `json:"parent_workflow_id,omitempty"`
+	ScheduleID           string                       `json:"schedule_id,omitempty"`
+	Definition           Definition                   `json:"definition"`
+	Input                map[string]any               `json:"input"`
+}
+
+// EnvironmentRequest pins the references a scheduled execution needs while allowing values to change between firings.
+type EnvironmentRequest struct {
+	Paths         []string `json:"paths"`
+	OptionalPaths []string `json:"optional_paths,omitempty"`
+	URLBases      []string `json:"url_bases,omitempty"`
+	MaxBytes      int      `json:"max_bytes,omitempty"`
 }
 
 type RunResult struct {

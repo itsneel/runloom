@@ -16,6 +16,14 @@ Strings can refer to run data with `${...}` placeholders. A string containing on
 
 Missing paths fail the run instead of silently producing empty values. Within a parallel branch, references may use inputs, pre-existing steps, and earlier steps in the same branch. They cannot depend on sibling branches.
 
+## Team workflow variables
+
+In **Management → Secrets and variables → Variables**, a team admin can create up to 1,000 case-sensitive names. Choose **Text** for URLs and paths or **JSON** for numbers, booleans, objects, arrays and null. Values are ordinary readable configuration. Store credentials in Secrets.
+
+Use `${env.BATCH_SIZE}` for a typed value, `${env.SETTINGS.region}` for a nested field, or `${env}` to pass the entire team environment. For example, a Code node can map `"with": {"settings": "${env}"}` and read `input.settings` in JavaScript. In the Studio prompt editor, type `${env.SETTINGS.` to see selectable fields and their types. Selecting `${env.SETTINGS}` in an object input mapping passes the whole object. The caller's input schema stays the same. Literal fields such as JavaScript source, SQL text and secret names retain their existing rules.
+
+Use the same keys in staging and production teams. Each new run captures its referenced values before executing nodes, including references in signal handlers and pinned children. A missing required path identifies the variable. Draft tests use the selected team and each scheduled firing takes a fresh snapshot. An in-flight run keeps its values through waits and retries. The existing 1 MiB run input limit includes the snapshot.
+
 ## Triggers
 
 `kind` is `main` by default, or `child` for parent-only production execution. Child definitions cannot configure a webhook trigger. Their manual/default trigger is just a schema placeholder, not permission for normal API starts. Studio editors/admins may independently test a published child through the separate authenticated test endpoint; tests execute real activities and are labeled in history. Normal API, webhook and schedule starts stay blocked. Main workflows cannot be selected as subworkflow targets. The kind is part of each immutable published version.

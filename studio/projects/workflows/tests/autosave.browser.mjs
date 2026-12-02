@@ -7,7 +7,7 @@ const browser = await chromium.launch({headless: true});
 const page = await browser.newPage({viewport: {width: 1600, height: 1000}});
 page.setDefaultTimeout(20000);
 let definition = {schema_version: '1.0', id: 'autosave', name: 'Autosave example', kind: 'main', version: 0, trigger: {type: 'manual'}, input_schema: {type: 'object'}, steps: [{id: 'wait', type: 'wait', seconds: 1}]};
-let failSave = false, writes = 0, publishes = 0;
+let failSave = false, writes = 0, publishes = 0, leases = 0;
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 try {
@@ -25,7 +25,10 @@ try {
       }
       return reply([{id: definition.id, name: definition.name, project_id: 'default', latest_version: 0, has_draft: true}]);
     }
-    if (path.endsWith('/edit-lock')) return reply({locked: route.request().method() !== 'GET', owner: 'tester', ttl_seconds: 60});
+    if (path.endsWith('/edit-lock')) {
+      if (route.request().method() === 'POST') leases++;
+      return reply({locked: route.request().method() !== 'GET', owner: 'tester', ttl_seconds: 60});
+    }
     if (path.endsWith('/definitions/autosave')) return reply(definition);
     if (path.endsWith('/validate')) return reply({valid: true, definition: route.request().postDataJSON()});
     if (path.endsWith('/publish')) { publishes++; return reply(definition); }
@@ -80,6 +83,48 @@ try {
   assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
   if (process.env.RUNLOOM_SCREENSHOT_DIR) await page.screenshot({path: `${process.env.RUNLOOM_SCREENSHOT_DIR}/shortcuts-mobile.png`});
   await page.keyboard.press('Escape');
+  // Start in preview and click the node directly, without using the toolbar edit action.
+  await page.getByRole('button', {name: 'Finish editing', exact: true}).click();
+  await page.waitForFunction(() => document.querySelector('input[aria-label="Workflow name"]')?.disabled);
+  const leasesBeforeNode = leases;
+  definition.steps[0].name = 'Latest draft node';
+  // The docked panel owns Save while the surrounding Studio is inert.
+  const panel = page.getByRole('dialog', {name: 'Node configuration'});
+  const node = page.locator('.node-select').first();
+  await node.click();
+  const nodeName = panel.getByLabel('Node name', {exact: true});
+  const panelSave = panel.getByRole('button', {name: 'Save', exact: true});
+  await nodeName.waitFor();
+  assert.equal(leases, leasesBeforeNode + 1);
+  assert.equal(await nodeName.inputValue(), 'Latest draft node');
+  await nodeName.fill('Saved from the panel');
+  assert(await panel.evaluate(el => el.matches(':modal') && getComputedStyle(el, '::backdrop').backdropFilter.includes('blur(')));
+  assert(await panelSave.isVisible());
+  const beforePanelSave = writes;
+  failSave = true;
+  await panelSave.click();
+  await panel.getByRole('alert').waitFor();
+  assert.equal(await nodeName.inputValue(), 'Saved from the panel');
+  failSave = false;
+  await nodeName.press('Control+s');
+  await panel.waitFor({state: 'detached'});
+  assert.equal(writes, beforePanelSave + 2);
+  assert.equal(definition.steps[0].name, 'Saved from the panel');
+  await node.click();
+  await nodeName.fill('Discard this change');
+  await nodeName.press('Escape');
+  await page.getByRole('dialog', {name: 'Keep your edits?'}).getByRole('button', {name: 'Discard', exact: true}).click();
+  await panel.waitFor({state: 'detached'});
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.getByRole('button', {name: 'Edit workflow ›'}).click();
+  const bounds = await panel.boundingBox();
+  assert.equal(bounds.x + bounds.width, 1440);
+  assert.equal(bounds.height, 900);
+  assert(bounds.x > 0);
+  await panel.getByLabel('Description', {exact: true}).fill('Updated trigger draft');
+  await panelSave.click();
+  await panel.waitFor({state: 'detached'});
+  assert.equal(definition.description, 'Updated trigger draft');
   assert.equal(publishes, 0); assert.deepEqual(errors, []);
-  console.log('PASS autosave, undo/redo, native text shortcuts, failed-save retry, read-only state, dialog focus/Escape and mobile guide. APIs mocked.');
+  console.log('PASS autosave, undo/redo, native text shortcuts, failed-save retry, read-only state, dialog focus/Escape and mobile guide, and docked node/trigger panel save and blur. APIs mocked.');
 } finally { await browser.close(); }

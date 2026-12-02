@@ -37,6 +37,7 @@ function context(overrides = {}) {
     markChanged() {
       this.changes++;
     },
+    restoreInspectorDefinition(definition) { this.definition = definition; },
     markForCheck() {},
     notify: (...args) => notices.push(args),
     handleError: (error) => notices.push([error.message, true]),
@@ -278,4 +279,59 @@ test('handler event retries retain their id after a delivery failure and new suc
   await run.sendHandlerSignal('customer.updated');
   assert.equal(calls.length, 3);
   assert.equal(run.handlerSending.size, 0);
+});
+
+test('node modal preserves edits on close and discards only the current editing session', () => {
+  const ctx = context(), editor = new WorkflowEditor(ctx);
+  assert.equal(editor.inspectorOpen, false);
+  ctx.definition.name = 'Earlier unsaved workflow change';
+  ctx.definition.steps = [{id: 'wait', type: 'wait', seconds: 1}];
+  editor.selectStep(0);
+  assert.equal(editor.inspectorChanged, false);
+  editor.selectedStep.seconds = 20;
+  assert.equal(editor.inspectorChanged, true);
+  editor.closeInspector();
+  assert.equal(ctx.definition.steps[0].seconds, 20);
+  editor.selectStep(0);
+  editor.selectedStep.seconds = 30;
+  editor.duplicateStep(0);
+  assert.equal(editor.discardInspector(), true);
+  assert.equal(ctx.definition.steps.length, 1);
+  assert.equal(ctx.definition.steps[0].seconds, 20);
+  assert.equal(ctx.definition.name, 'Earlier unsaved workflow change');
+  assert.equal(editor.inspectorOpen, false);
+});
+
+test('node modal rollback restores nested unfinished fields and trigger schema', () => {
+  const ctx = context(), editor = new WorkflowEditor(ctx);
+  ctx.definition.steps = [{id: 'choice', type: 'condition', then: [{id: 'api', type: 'http', http: {url: 'https://example.test', method: 'GET'}}], else: []}];
+  const nested = ctx.definition.steps[0].then[0];
+  editor.stepDataDrafts.set(nested, '{unfinished before opening');
+  editor.schemaDrafts.set(ctx.definition, '{schema before opening');
+  editor.selectStep(0, ctx.definition.steps[0].then);
+  editor.stepDataDrafts.set(nested, '{new incomplete input');
+  editor.schemaDrafts.set(nested, '{new incomplete schema');
+  assert.equal(editor.inspectorChanged, true);
+  assert.equal(editor.discardInspector(), true);
+  const restored = ctx.definition.steps[0].then[0];
+  assert.equal(editor.stepDataDrafts.get(restored), '{unfinished before opening');
+  assert.equal(editor.schemaDrafts.get(ctx.definition), '{schema before opening');
+  assert.equal(editor.schemaDrafts.has(restored), false);
+  editor.selectTrigger();
+  editor.setTriggerType('webhook');
+  assert.equal(editor.discardInspector(), true);
+  assert.equal(ctx.definition.trigger.type, 'manual');
+});
+
+test('stale or read-only node modal cannot discard into another editing session', () => {
+  for (const change of [ctx => ctx.documentGeneration++, ctx => ctx.canEditWorkflow = false, ctx => ctx.saving = true]) {
+    const ctx = context(), editor = new WorkflowEditor(ctx);
+    editor.selectTrigger();
+    ctx.definition.name = 'Keep this change';
+    change(ctx);
+    assert.equal(editor.discardInspector(), false);
+    assert.equal(ctx.definition.name, 'Keep this change');
+    editor.closeInspector();
+    assert.equal(editor.inspectorOpen, false, 'read-only users can still close');
+  }
 });

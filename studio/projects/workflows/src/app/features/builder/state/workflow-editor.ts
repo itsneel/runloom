@@ -27,6 +27,7 @@ interface WorkflowEditorContext extends BuilderFeedback {
   readonly publishedChildren: DefinitionSummary[];
   readonly webhookUrl: string;
   markChanged(): void;
+  restoreInspectorDefinition(definition: WorkflowDefinition): void;
   confirm(
     message: string,
     options: { title: string; confirmText: string; danger: boolean },
@@ -88,12 +89,66 @@ export class WorkflowEditor {
     Partial<Record<'to' | 'cc' | 'bcc', string>>
   >();
   selectedIndex = -1;
-  inspectorOpen = true;
+  inspectorOpen = false;
+  private inspectorBaseline?: { generation: number; snapshot: string };
   nodePickerOpen = false;
   nodeSearch = '';
 
   get selectedStep(): WorkflowStep | undefined {
     return this.selectedSteps[this.selectedIndex];
+  }
+
+  private inspectorSnapshot(): string {
+    const steps = allSteps(this.rootSteps);
+    return JSON.stringify({
+      definition: { ...this.context.definition, version: 0 },
+      data: steps.map(step => this.stepDataDrafts.get(step) ?? null),
+      schemas: steps.map(step => this.schemaDrafts.get(step) ?? null),
+      inputSchema: this.schemaDrafts.get(this.context.definition) ?? null,
+      recipients: steps.map(step => this.emailRecipientDrafts.get(step) ?? null),
+    });
+  }
+
+  private beginInspector(): void {
+    if (!this.inspectorOpen || !this.inspectorBaseline) {
+      this.inspectorBaseline = {generation: this.context.documentGeneration, snapshot: this.inspectorSnapshot()};
+    }
+    this.inspectorOpen = true;
+  }
+
+  get inspectorChanged(): boolean {
+    return !!this.inspectorBaseline && this.inspectorBaseline.generation === this.context.documentGeneration &&
+      this.inspectorBaseline.snapshot !== this.inspectorSnapshot();
+  }
+
+  closeInspector(): void {
+    this.inspectorOpen = false;
+    this.inspectorBaseline = undefined;
+  }
+
+  discardInspector(): boolean {
+    const baseline = this.inspectorBaseline;
+    if (!baseline || baseline.generation !== this.context.documentGeneration || !this.context.canEditWorkflow || this.context.saving) return false;
+    const saved = JSON.parse(baseline.snapshot) as {
+      definition: WorkflowDefinition; data: (string | null)[]; schemas: (string | null)[];
+      inputSchema: string | null; recipients: (Partial<Record<'to' | 'cc' | 'bcc', string>> | null)[];
+    };
+    this.context.restoreInspectorDefinition(saved.definition);
+    this.selectedContainer = undefined;
+    this.selectedIndex = -1;
+    this.nodeInsertSteps = undefined;
+    this.stepDataDrafts.clear();
+    this.schemaDrafts.clear();
+    const steps = allSteps(this.rootSteps);
+    steps.forEach((step, index) => {
+      if (saved.data[index] !== null) this.stepDataDrafts.set(step, saved.data[index]);
+      if (saved.schemas[index] !== null) this.schemaDrafts.set(step, saved.schemas[index]);
+      if (saved.recipients[index]) this.emailRecipientDrafts.set(step, saved.recipients[index]!);
+    });
+    if (saved.inputSchema !== null) this.schemaDrafts.set(this.context.definition, saved.inputSchema);
+    this.closeInspector();
+    this.context.markChanged();
+    return true;
   }
 
   get filteredPalette(): PaletteItem[] {
@@ -160,7 +215,7 @@ export class WorkflowEditor {
     steps.splice(this.nodeInsertIndex, 0, step);
     this.selectedContainer = steps;
     this.selectedIndex = this.nodeInsertIndex;
-    this.inspectorOpen = true;
+    this.beginInspector();
     this.nodePickerOpen = false;
     this.nodeSearch = '';
     this.context.markChanged();
@@ -186,7 +241,7 @@ export class WorkflowEditor {
   selectTrigger(): void {
     this.selectedContainer = undefined;
     this.selectedIndex = -1;
-    this.inspectorOpen = true;
+    this.beginInspector();
     this.nodePickerOpen = false;
   }
 
@@ -212,7 +267,8 @@ export class WorkflowEditor {
   selectStep(index: number, steps = this.context.definition.steps): void {
     this.selectedContainer = steps;
     this.selectedIndex = index;
-    this.inspectorOpen = true;
+    this.beginInspector();
+    this.nodePickerOpen = false;
   }
 
   duplicateStep(index: number, steps = this.context.definition.steps): void {

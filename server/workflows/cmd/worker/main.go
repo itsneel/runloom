@@ -15,8 +15,10 @@ import (
 	"github.com/example/runloom/workflows/internal/activities"
 	"github.com/example/runloom/workflows/internal/config"
 	"github.com/example/runloom/workflows/internal/dbnode"
+	"github.com/example/runloom/workflows/internal/definition"
 	"github.com/example/runloom/workflows/internal/engine"
 	"github.com/example/runloom/workflows/internal/mailnode"
+	"github.com/example/runloom/workflows/internal/model"
 	"github.com/example/runloom/workflows/internal/protection"
 	"github.com/example/runloom/workflows/internal/services"
 	"github.com/example/runloom/workflows/internal/store"
@@ -24,6 +26,7 @@ import (
 	"github.com/example/runloom/workflows/internal/usage"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 )
@@ -97,6 +100,22 @@ func main() {
 		return wrapped, err
 	})
 	defer teamStores.Close(context.Background())
+	loadEnvironment := func(ctx context.Context, team string, req model.EnvironmentRequest) (map[string]any, error) {
+		backend, err := teamStores.Acquire(ctx, team)
+		if err != nil {
+			return nil, err
+		}
+		defer backend.Close(ctx)
+		values, err := backend.Environment(ctx)
+		if err != nil {
+			return nil, err
+		}
+		snapshot, err := definition.SnapshotEnvironment(req, values)
+		if err != nil {
+			return nil, temporal.NewNonRetryableApplicationError(err.Error(), "InvalidEnvironment", nil)
+		}
+		return snapshot, nil
+	}
 	recorder := &activities.RunRecorder{OpenTeam: func(ctx context.Context, team string) (activities.RecordingStore, error) {
 		return teamStores.Acquire(ctx, team)
 	}}
@@ -114,6 +133,7 @@ func main() {
 		}}
 		w.RegisterActivityWithOptions(meteredLLM.Call, activity.RegisterOptions{Name: "runloom.llm"})
 		w.RegisterActivityWithOptions(meteredLLM.Check, activity.RegisterOptions{Name: "runloom.internal.check_llm_budget"})
+		w.RegisterActivityWithOptions(loadEnvironment, activity.RegisterOptions{Name: "runloom.internal.environment"})
 		w.RegisterActivityWithOptions(recorder.Record, activity.RegisterOptions{Name: "runloom.internal.record_run"})
 		w.RegisterActivityWithOptions(emailActivity.Send, activity.RegisterOptions{Name: "runloom.internal.email"})
 		w.RegisterActivityWithOptions(activities.Code, activity.RegisterOptions{Name: "runloom.internal.code"})

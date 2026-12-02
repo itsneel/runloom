@@ -68,7 +68,7 @@ func (s *Server) testWorkflow(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 422, err)
 		return
 	}
-	input, err := s.prepareRunSnapshots(r, value, body.Input)
+	input, err := s.prepareRunSnapshots(r, value, body.Input, false)
 	if err != nil {
 		writeError(w, 422, err)
 		return

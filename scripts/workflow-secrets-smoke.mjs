@@ -42,7 +42,7 @@ try {
     auth.organizationId.set(fixture.org); auth.teamId.set(fixture.team); auth.signedIn.set(true);
   }, fixture);
   await page.getByRole('button', { name: 'Management', exact: true }).click();
-  await page.getByRole('button', { name: 'Workflow secrets', exact: true }).click();
+  await page.getByRole('button', { name: 'Secrets and variables', exact: true }).click();
   const vault = page.locator('runloom-workflow-secrets');
   const name = vault.getByLabel('Secret name', { exact: true });
   const value = vault.getByLabel('Secret value', { exact: true });

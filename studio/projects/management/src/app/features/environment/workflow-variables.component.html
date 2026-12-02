@@ -1,0 +1,116 @@
+<header class="variables-heading">
+  <h2 id="saved-variables-heading">
+    Saved variables
+    @if (loaded()) {
+      <small>{{ rows().length }} / 1,000</small>
+    }
+  </h2>
+  @if (loaded()) {
+    <button
+      type="button"
+      class="add-variable"
+      (click)="openEditor('')"
+      [disabled]="busy() || rows().length >= 1000"
+    >
+      <runloom-icon name="plus" /> Add variable
+    </button>
+  }
+</header>
+<p class="usage">
+  Use <code>$&#123;env.KEY&#125;</code> in a workflow or <code>$&#123;env&#125;</code> for all team
+  variables. Changes apply to new runs.
+</p>
+@if (loaded()) {
+  @if (rows().length) {
+    <div class="table-frame">
+      <table aria-labelledby="saved-variables-heading">
+        <colgroup>
+          <col class="name-col" />
+          <col />
+          <col class="type-col" />
+          <col class="action-col" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Value</th>
+            <th scope="col" class="type-cell">Type</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.name) {
+            <tr>
+              <th scope="row">
+                <code>{{ row.name }}</code
+                ><span class="mobile-type">{{ row.type }}</span>
+              </th>
+              <td>
+                <pre>{{ row.display }}</pre>
+              </td>
+              <td class="type-cell">{{ row.type }}</td>
+              <td class="row-action">
+                <button
+                  type="button"
+                  [attr.aria-label]="'Edit ' + row.name"
+                  [title]="'Edit ' + row.name"
+                  [disabled]="busy()"
+                  (click)="openEditor(row.name)"
+                >
+                  <runloom-icon name="edit" />
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="empty">No saved variables for this team.</p>
+  }
+} @else if (busy()) {
+  <p>Loading variables…</p>
+} @else {
+  <button type="button" (click)="retry()">Retry</button>
+}
+<p role="status" class="feedback">{{ editor.open ? '' : message() }}</p>
+
+<dialog
+  #editor
+  aria-labelledby="variable-editor-title"
+  (cancel)="busy() ? $event.preventDefault() : message.set('')"
+>
+  <form (ngSubmit)="save()">
+    <fieldset [disabled]="busy()">
+      <h2 id="variable-editor-title">{{ selected ? 'Edit variable' : 'Add variable' }}</h2>
+      <label
+        >Name
+        <input
+          name="key"
+          [(ngModel)]="name"
+          [readOnly]="!!selected"
+          required
+          maxlength="64"
+          placeholder="ORDERS_API_URL"
+      /></label>
+      <label
+        >Value format
+        <select name="format" aria-label="Value format" [(ngModel)]="format">
+          <option value="text">Text</option>
+          <option value="json">JSON</option>
+        </select></label
+      >
+      <label
+        >Value <textarea aria-label="Value" rows="4" name="value" [(ngModel)]="value"></textarea>
+      </label>
+      <p role="status" class="feedback">{{ editor.open ? message() : '' }}</p>
+      <footer>
+        @if (selected) {
+          <button type="button" class="delete" (click)="remove()">Delete variable</button>
+        }
+        <button type="button" (click)="message.set(''); editor.close()">Cancel</button>
+        <button type="submit" [disabled]="!name">Save variable</button>
+      </footer>
+    </fieldset>
+  </form>
+</dialog>

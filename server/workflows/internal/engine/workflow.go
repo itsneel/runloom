@@ -136,6 +136,42 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 	if err := workflow.SetQueryHandler(ctx, "execution_trace", func() (model.ExecutionTrace, error) { return trace.ExecutionTrace, nil }); err != nil {
 		return result, err
 	}
+	defer func() {
+		if runErr == nil {
+			return
+		}
+		message := runErr.Error()
+		state.Error = &message
+		if errors.Is(runErr, workflow.ErrCanceled) {
+			state.Status = "cancelled"
+		} else {
+			state.Status = "failed"
+		}
+	}()
+
+	register := func() error {
+		registration := input
+		registration.Env = nil
+		registration.ScheduledEnvironment = nil
+		registration.Definitions = nil
+		registration.Definition.Steps = nil
+		registration.Definition.SignalHandlers = nil
+		registration.Definition.Output = nil
+		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 30 * time.Second, ScheduleToCloseTimeout: 5 * time.Minute})
+		return workflow.ExecuteActivity(activityCtx, "runloom.internal.record_run", registration).Get(activityCtx, nil)
+	}
+	registered := false
+	if req := input.ScheduledEnvironment; req != nil {
+		if err := register(); err != nil {
+			return result, err
+		}
+		registered = true
+		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 15 * time.Second, ScheduleToCloseTimeout: time.Minute})
+		if err := workflow.ExecuteActivity(activityCtx, "runloom.internal.environment", input.TeamID, *req).Get(activityCtx, &input.Env); err != nil {
+			return result, err
+		}
+		input.ScheduledEnvironment = nil
+	}
 	runner := &interpreter{
 		trace:        trace,
 		budgetPauses: budgetPauses,
@@ -218,33 +254,14 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 		}
 	})
 
-	defer func() {
-		if runErr == nil {
-			return
-		}
-		message := runErr.Error()
-		state.Error = &message
-		if errors.Is(runErr, workflow.ErrCanceled) {
-			state.Status = "cancelled"
-		} else {
-			state.Status = "failed"
-		}
-	}()
-
 	// New scheduled/child inputs opt into registration. Old/manual histories
 	// do not emit an extra activity command and remain replay compatible.
-	if input.Source == "schedule" || input.Source == "child" {
-		registration := input
-		registration.Definitions = nil
-		registration.Definition.Steps = nil
-		registration.Definition.SignalHandlers = nil
-		registration.Definition.Output = nil
-		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 30 * time.Second, ScheduleToCloseTimeout: 5 * time.Minute})
-		if err := workflow.ExecuteActivity(activityCtx, "runloom.internal.record_run", registration).Get(activityCtx, nil); err != nil {
+	if !registered && (input.Source == "schedule" || input.Source == "child") {
+		if err := register(); err != nil {
 			return result, err
 		}
 	}
-	context := definition.Context{Input: input.Input, Steps: map[string]any{}}
+	context := definition.Context{Env: input.Env, Input: input.Input, Steps: map[string]any{}}
 	if runner.handlerProc != nil {
 		if err := workflow.Await(ctx, func() bool { return runner.handlerProc.ready }); err != nil {
 			return result, err
@@ -530,7 +547,7 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, values 
 		childInput := model.RunInput{
 			Metadata: childMetadata, ChildMetadata: r.input.ChildMetadata,
 			IsTest:     r.input.IsTest,
-			Definition: child, Definitions: r.input.Definitions, Input: payload,
+			Definition: child, Definitions: r.input.Definitions, Env: r.input.Env, Input: payload,
 			TeamID: r.input.TeamID, Source: "child", Actor: r.input.Actor, ParentWorkflowID: info.WorkflowExecution.ID,
 		}
 		err = workflow.ExecuteChildWorkflow(childCtx, model.WorkflowType("RunloomWorkflow", childInput), childInput).Get(childCtx, &result)
@@ -841,7 +858,7 @@ func (r *interpreter) executeParallel(ctx workflow.Context, step model.Step, val
 			for key, value := range values.Steps {
 				localSteps[key] = value
 			}
-			local := definition.Context{Input: values.Input, Signal: values.Signal, Steps: localSteps, Decision: values.Decision, Loop: values.Loop}
+			local := definition.Context{Env: values.Env, Input: values.Input, Signal: values.Signal, Steps: localSteps, Decision: values.Decision, Loop: values.Loop}
 			branchRunner := *r
 			branchRunner.handlerRoot = false
 			err := branchRunner.executeSteps(branchCtx, branch.Steps, &local, false)

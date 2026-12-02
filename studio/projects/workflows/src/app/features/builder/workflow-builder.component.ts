@@ -44,7 +44,7 @@ import { PromptEditor } from './components/prompt-editor/prompt-editor.component
 import { WorkflowDashboard } from '../dashboard/workflow-dashboard.component';
 import { ProjectsDashboard } from '../projects/projects-dashboard.component';
 import { WorkflowGraph } from './components/canvas/workflow-graph.component';
-import { allSteps, allDefinitionSteps, rootPaths, containsPath } from './model/workflow-tree';
+import { allSteps, allDefinitionSteps, rootPaths, childPaths, containsPath, type StepLocation } from './model/workflow-tree';
 import { RunCosts } from '../runs/components/run-costs/run-costs.component';
 import { Notice } from '@runloom/studio-platform';
 import { UiIcon } from '@runloom/studio-platform';
@@ -80,6 +80,106 @@ import {
   templateUrl: './workflow-builder.component.html',
 })
 export class App implements OnInit, OnDestroy {
+  private nodeReturnFocus?: HTMLElement;
+  nodeSaveError = '';
+  @ViewChild('nodeSettings') set nodeSettings(ref: ElementRef<HTMLDialogElement> | undefined) {
+    if (ref) {
+      this.nodeReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+      this.nodeSaveError = '';
+      ref.nativeElement.showModal();
+    } else {
+      if (this.nodeReturnFocus?.isConnected) this.nodeReturnFocus.focus();
+      this.nodeReturnFocus = undefined;
+    }
+  }
+
+  private async draftForNodeDetails(): Promise<WorkflowDefinition | undefined> {
+    if (!this.builderOpen || this.openingDefinitionId || this.edit.acquiringEdit ||
+        this.versions.saving || this.projectBusy) return;
+    const preview = this.definition;
+    if (this.edit.canEditWorkflow || !this.auth.canEdit() || this.edit.editingInterrupted)
+      return preview;
+
+    const latest = await this.edit.editWorkflow();
+    if (latest) return latest;
+    // A competing lease still allows inspection of the selected workflow.
+    if (this.definition === preview && this.edit.editLock?.locked) return preview;
+    return undefined;
+  }
+
+  async openNodeSettings(location?: StepLocation): Promise<void> {
+    const preview = this.definition;
+    const id = location?.steps[location.index]?.id;
+    const draft = await this.draftForNodeDetails();
+    if (!draft || this.destroyed || !this.builderOpen || draft !== this.definition) return;
+    if (!location) {
+      this.editor.selectTrigger();
+    } else if (draft === preview) {
+      this.editor.selectStep(location.index, location.steps);
+    } else {
+      // Acquiring the lease replaces every step array. The node may also have moved.
+      const paths = rootPaths(draft).flatMap(root => [root, ...allSteps(root).flatMap(childPaths)]);
+      const matches = paths.flatMap(steps => steps.flatMap((step, index) =>
+        step.id === id ? [{ steps, index }] : []));
+      if (matches.length !== 1) {
+        this.notify('The latest draft changed. Select the node again on the canvas.', true);
+        return;
+      }
+      this.editor.selectStep(matches[0].index, matches[0].steps);
+    }
+    this.changeDetector.markForCheck();
+  }
+
+  async openHandlerDetails(id: string, list: SignalHandlers): Promise<void> {
+    const draft = await this.draftForNodeDetails();
+    if (!draft || this.destroyed || !this.builderOpen || draft !== this.definition) return;
+    if (!draft.signal_handlers?.some(handler => handler.id === id)) {
+      this.notify('This signal handler is no longer in the latest draft.', true);
+      return;
+    }
+    this.editor.selectHandler();
+    list.focusHandler(id);
+    this.changeDetector.markForCheck();
+  }
+
+  requestNodeClose(confirmation: HTMLDialogElement, event?: Event): void {
+    event?.preventDefault();
+    if (confirmation.open || this.versions.saving) return;
+    event?.stopPropagation();
+    if (this.editor.inspectorChanged) confirmation.showModal();
+    else this.keepNodeInputs();
+  }
+
+  keepNodeInputs(confirmation?: HTMLDialogElement): void {
+    confirmation?.close();
+    this.editor.closeInspector();
+    this.autosave.changed();
+  }
+
+  async saveNodeInputs(): Promise<void> {
+    if (!this.editor.inspectorOpen || this.versions.saving || !this.edit.canEditWorkflow) return;
+    const generation = this.documentGeneration;
+    this.nodeSaveError = '';
+    const saved = await this.versions.save(false, true);
+    if (this.destroyed || generation !== this.documentGeneration || !this.editor.inspectorOpen) return;
+    if (saved) this.keepNodeInputs();
+    else this.nodeSaveError = this.message || 'Could not save the workflow draft.';
+    this.changeDetector.markForCheck();
+  }
+
+  discardNodeInputs(confirmation: HTMLDialogElement): void {
+    if (!this.editor.discardInspector()) {
+      this.notify('Editing access changed. Your inputs have been kept; close the editor to review your editing session.', true);
+      return;
+    }
+    confirmation.close();
+    this.autosave.changed();
+  }
+
+  openNodeJson(): void {
+    this.keepNodeInputs();
+    this.openJson();
+  }
   @ViewChild('workflowNavigation', { static: true }) workflowNavigation!: TemplateRef<unknown>;
   @Output() toggleNavigation = new EventEmitter<void>();
   @Input() navigationExpanded = true;
@@ -121,7 +221,7 @@ export class App implements OnInit, OnDestroy {
   }
 
   async canvasShortcut(event: KeyboardEvent): Promise<void> {
-    if (!this.builderOpen) return;
+    if (!this.builderOpen || this.editor.inspectorOpen) return;
     const target = event.composedPath?.()[0] ?? event.target;
     if (target instanceof Node && target !== document.body && target !== document.documentElement &&
         !this.host.nativeElement.contains(target)) return;
@@ -221,13 +321,14 @@ export class App implements OnInit, OnDestroy {
       event.isComposing ||
       !this.builderOpen ||
       !this.edit.canEditWorkflow ||
-      document.querySelector('dialog[open]') ||
+      document.querySelector('dialog[open]:not(.node-settings-panel)') ||
       this.jsonOpen ||
       this.testRun.runOpen ||
       this.versions.versionOpen
     )
       return;
-    void this.versions.save();
+    if (this.editor.inspectorOpen) void this.saveNodeInputs();
+    else void this.versions.save();
   }
 
   historyShortcut(event: KeyboardEvent): void {
@@ -257,6 +358,7 @@ export class App implements OnInit, OnDestroy {
       !this.jsonOpen &&
       !this.testRun.runOpen &&
       !this.versions.versionOpen &&
+      !this.editor.inspectorOpen &&
       !this.editor.stepDataDrafts.size &&
       !this.editor.schemaDrafts.size
     );
@@ -520,6 +622,7 @@ export class App implements OnInit, OnDestroy {
     preserveHistory = false,
   ): void {
     this.documentGeneration++;
+    this.editor.closeInspector();
     this.autosave.reset();
     this.versions.saveFailed = false;
     this.draftValidationError = '';
@@ -818,7 +921,11 @@ export class App implements OnInit, OnDestroy {
     this.changeDetector.markForCheck();
   }
 
-  private canSaveEditors(): boolean {
+  private canSaveEditors(allowOpenInspector = false): boolean {
+    if (this.editor.inspectorOpen && !allowOpenInspector) {
+      this.notify('Keep or discard your node edits before saving or testing the workflow.', true);
+      return false;
+    }
     if (
       !this.hasUnappliedJson &&
       this.editor.stepDataDrafts.size === 0 &&
@@ -1262,6 +1369,7 @@ export class App implements OnInit, OnDestroy {
       get blocked() {
         return (
           app.jsonOpen ||
+          app.editor.inspectorOpen ||
           !!app.editor.stepDataDrafts.size ||
           !!app.editor.schemaDrafts.size ||
           app.testRun.runOpen ||
@@ -1310,7 +1418,7 @@ export class App implements OnInit, OnDestroy {
       set draftValidationError(value: string) {
         app.draftValidationError = value;
       },
-      canSaveEditors: () => app.canSaveEditors(),
+      canSaveEditors: allowOpenInspector => app.canSaveEditors(allowOpenInspector),
       editSnapshot: () => app.editSnapshot(),
       ensureNewDraftLock: () => app.edit.ensureNewDraftLock(),
       saveSettled: () => {
@@ -1365,6 +1473,7 @@ export class App implements OnInit, OnDestroy {
         return app.webhookUrl;
       },
       markChanged: () => app.markChanged(),
+      restoreInspectorDefinition: (definition) => { app.definition = definition; },
       confirm: (message, options) => app.dialogs.confirm(message, options),
     });
     this.edit = new WorkflowEditLock(this.api, {

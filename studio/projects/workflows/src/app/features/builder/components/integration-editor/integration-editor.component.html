@@ -7,7 +7,7 @@
     <option *ngFor="let op of operations" [value]="op.id">{{op.provider}} · {{op.name}}</option>
   </select></label>
   <label>Team secret name<input aria-label="Integration secret" [(ngModel)]="config.secret" (ngModelChange)="changed.emit()" placeholder="provider-access-token" /></label>
-  <p>Store the provider access token in Management → Workflow secrets and enter its name here. Never paste tokens into node fields. OAuth sign-in and automatic token refresh are not included; expired tokens must be replaced in the vault.</p>
+  <p>Store the provider access token in Management → Secrets and variables and enter its name here. Never paste tokens into node fields. OAuth sign-in and automatic token refresh are not included; expired tokens must be replaced in the vault.</p>
   <ng-container *ngIf="selected as op">
     <p>{{op.description}}</p>
     <label *ngFor="let parameter of op.parameters">{{parameter.label}}

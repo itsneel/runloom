@@ -6,7 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"regexp"
+	"slices"
 	"strconv"
 
 	"github.com/example/runloom/workflows/internal/definition"
@@ -114,8 +117,60 @@ func (s *Server) variableHints(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 422, err)
 		return
 	}
-	writeJSON(w, 200, out)
+	values, err := s.modules.Projects.Environment(r.Context())
+	if err != nil {
+		writeError(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, append(out, environmentHints(values)...))
 }
+
+// Keep every top-level variable selectable, then expand object fields breadth-first.
+func environmentHints(values map[string]any) []definition.VariableHint {
+	type object struct {
+		path   string
+		fields map[string]any
+	}
+	var objects []object
+	var hints []definition.VariableHint
+	add := func(path string, value any) {
+		kind := "null"
+		switch v := value.(type) {
+		case string:
+			kind = "string"
+		case bool:
+			kind = "boolean"
+		case float64:
+			kind = "number"
+		case map[string]any:
+			kind = "object"
+			objects = append(objects, object{path, v})
+		case []any:
+			kind = "array"
+		}
+		hints = append(hints, definition.VariableHint{Path: path, Type: kind, Dynamic: kind == "object", Description: "Team workflow variable"})
+	}
+	for _, key := range slices.Sorted(maps.Keys(values)) {
+		add("env."+key, values[key])
+	}
+	const maxNestedHints = 2000
+	const maxHintPathBytes = 4096
+	limit := len(hints) + maxNestedHints
+	for i := 0; i < len(objects) && len(hints) < limit; i++ {
+		parent := objects[i]
+		for _, key := range slices.Sorted(maps.Keys(parent.fields)) {
+			if len(parent.path)+1+len(key) <= maxHintPathBytes && expressionField.MatchString(key) {
+				add(parent.path+"."+key, parent.fields[key])
+				if len(hints) == limit {
+					break
+				}
+			}
+		}
+	}
+	return hints
+}
+
+var expressionField = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 
 // Prompt tests use the ordinary draft-test path, preserving the real workflow's
 // team/project identity, budget checks, accounting and run permissions.
