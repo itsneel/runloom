@@ -139,3 +139,30 @@ test('Keycloak selection controls its realm, database, proxy and issuer independ
   assert.doesNotMatch(external, /name: split-runloom-(keycloak|identity-db|login-theme|realm)\n|location \/auth\//);
   assert.match(config(external, 'auth'), /RUNLOOM_OIDC_ISSUER: https:\/\/accounts.example.com/);
 });
+
+test('chart-managed Keycloak can use a separate hosted PostgreSQL database', () => {
+  const externalDB = 'keycloak.database.mode=external,keycloak.database.existingSecret=identity-connection';
+  const hosted = render(['-f', 'charts/runloom/values-production.yaml', '--set',
+    `keycloak.enabled=true,keycloak.existingSecret=bootstrap-admin,keycloak.database.caConfigMap=postgres-ca,${externalDB}`]);
+  const keycloak = deployment(hosted, 'keycloak');
+  for (const [name, secret, key] of [
+    ['KC_DB_URL', 'identity-connection', 'jdbc-url'],
+    ['KC_DB_USERNAME', 'identity-connection', 'username'],
+    ['KC_DB_PASSWORD', 'identity-connection', 'password'],
+    ['KC_BOOTSTRAP_ADMIN_PASSWORD', 'bootstrap-admin', '"admin-password"'],
+  ]) {
+    assert.match(keycloak, new RegExp(`name: ${name}\\s+valueFrom:\\s+secretKeyRef: {name: "${secret}", key: ${key}}`));
+  }
+  assert.match(keycloak, /name: db-ca, mountPath: \/etc\/keycloak\/db-ca, readOnly: true/);
+  assert.match(keycloak, /configMap:\s+name: "postgres-ca"\s+items: \[\{key: ca.crt, path: ca.crt\}\]/);
+  assert.doesNotMatch(hosted, /split-runloom-identity-db/);
+  assert.match(hosted, /"organizationsEnabled": true/);
+
+  const local = render(['--set', externalDB]);
+  assert.match(local, /name: split-runloom-temporal\n/);
+  assert.doesNotMatch(local, /split-runloom-identity-db|name: db-ca/);
+  assert.match(deployment(render(), 'keycloak'), /jdbc:postgresql:\/\/split-runloom-identity-db:5432\/keycloak/);
+  for (const invalid of ['mode=external', 'mode=unknown', 'caConfigMap=postgres-ca', 'existingSecret=identity-connection']) {
+    render(['--set', `keycloak.database.${invalid}`], false);
+  }
+});

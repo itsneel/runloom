@@ -6,7 +6,14 @@
       "type": "object", "additionalProperties": false,
       "properties": {
         "enabled": {"type": "boolean"}, "existingSecret": {"type": "string"},
-        "adminPasswordKey": {"type": "string", "minLength": 1}, "databasePasswordKey": {"type": "string", "minLength": 1}
+        "adminPasswordKey": {"type": "string", "minLength": 1}, "databasePasswordKey": {"type": "string", "minLength": 1},
+        "database": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "mode": {"enum": ["bundled", "external"]},
+            "existingSecret": {"type": "string"}, "caConfigMap": {"type": "string"}
+          }
+        }
       }
     },
     "docs": {

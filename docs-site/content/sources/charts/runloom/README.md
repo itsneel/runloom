@@ -109,7 +109,7 @@ The helper builds and loads images using independent Docker contexts and uses th
 
 For an existing Keycloak, set `keycloak.enabled=false` and configure `auth.url`, `auth.realm`, `auth.clientID`, `auth.issuer`, `auth.jwksURL` and `consumer.provisioning` as in [values-production.yaml](values-production.yaml). Helm leaves that realm and its database under your management.
 
-For a fresh hosted installation, layer the following over your configured production values. Create the referenced Secrets in the release namespace first. The identity Secret holds independent `admin-password` and `database-password` keys. The provisioner Secret holds `client-secret`.
+For a fresh installation of chart-managed Keycloak with bundled PostgreSQL, layer the following over your configured production values. Create the referenced Secrets in the release namespace first. The identity Secret holds independent `admin-password` and `database-password` keys. The provisioner Secret holds `client-secret`.
 
 ```yaml
 development:
@@ -126,9 +126,30 @@ consumer:
     existingSecret: runloom-provisioner
 ```
 
-The bundle starts Keycloak with `start --import-realm`, uses a persistent PostgreSQL database and serves `/auth` behind Studio’s TLS-terminating proxy. Configure ingress TLS for the exact public URL. Allow time for first-boot database migrations, for example with Helm’s `--timeout 15m`. The initial import creates the Studio client, login theme, Organizations and the provisioner. A Helm Job installs the execution scopes. Configure `email.host`, `port`, `tls`, `from` and any SMTP credential reference before first install for verification and password-reset emails, or configure SMTP in the realm console. The bundle runs one Keycloak instance and one database instance. Plan backups and availability accordingly.
+The bundle starts Keycloak with `start --import-realm`, uses a persistent PostgreSQL database and serves `/auth` behind Studio’s TLS-terminating proxy. Configure ingress TLS for the exact public URL. Allow time for first-boot database migrations, for example with Helm’s `--timeout 15m`. The initial import creates the Studio client, login theme, Organizations and the provisioner. A Helm Job installs the execution scopes. Configure `email.host`, `port`, `tls`, `from` and any SMTP credential reference before first install for verification and password-reset emails, or configure SMTP in the realm console. By default, the chart runs one Keycloak instance and one PostgreSQL instance with a persistent volume.
 
-Omitting `keycloak.enabled` preserves the previous choice of bundled identity in development and external identity in hosted deployments. Upgrades reuse the existing identity PVC and realm. Keycloak skips an already imported realm, so changes to import settings, SMTP or bootstrap passwords must be applied to that realm explicitly. Switching providers requires migrating users, clients and organization identities before directing Studio to the new issuer.
+Omitting `keycloak.enabled` preserves the previous choice of bundled identity in development and external identity in hosted deployments. Upgrades in bundled database mode reuse the existing identity PVC and realm. Keycloak skips an already imported realm, so changes to import settings, SMTP or bootstrap passwords must be applied to that realm explicitly. Switching providers requires migrating users, clients and organization identities before directing Studio to the new issuer.
+
+#### Use hosted PostgreSQL for chart-managed Keycloak
+
+To use an existing PostgreSQL service such as Amazon RDS, replace the `keycloak` section in the preceding example. Keep the public URL and provisioner settings. This selects the identity database independently of the Runloom application databases.
+
+```yaml
+keycloak:
+  enabled: true
+  existingSecret: runloom-keycloak-admin
+  database:
+    mode: external
+    existingSecret: runloom-keycloak-db
+    caConfigMap: runloom-postgres-ca
+```
+
+1. Provision a dedicated database and a login that owns its schema and can create and alter tables. Allow the Keycloak pods to reach the database endpoint.
+2. Create `runloom-keycloak-admin` in the release namespace with the `admin-password` key. Create `runloom-keycloak-db` in the same namespace with the keys `jdbc-url`, `username` and `password`. Use the provider’s database hostname in the URL. For example, `jdbc:postgresql://postgres.example.com:5432/keycloak?sslmode=verify-full&sslrootcert=/etc/keycloak/db-ca/ca.crt` verifies the server certificate and hostname.
+3. For that URL, create the ConfigMap with `kubectl -n runloom create configmap runloom-postgres-ca --from-file=ca.crt=/path/to/provider-ca.pem`, substituting your namespace and provider CA bundle. The chart mounts it read-only in Keycloak. Omit `caConfigMap` when your JDBC trust configuration does not require this file. See the [PostgreSQL JDBC TLS guide](https://jdbc.postgresql.org/documentation/ssl/).
+4. Install or upgrade with your values. In external mode Helm creates the Keycloak Deployment and skips the identity database Service and StatefulSet. Restart Keycloak after rotating the referenced database credentials.
+
+**Moving an existing installation requires a database migration.** Stop Keycloak writes, back up the existing database, and restore it to the destination before applying the new values. Pointing Keycloak at an empty database initializes a fresh realm. Verify your existing users, clients and organizations after cutover. Keep the source backup and volume until verification is complete.
 
 ## Upgrades from the previous chart
 

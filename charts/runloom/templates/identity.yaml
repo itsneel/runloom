@@ -1,5 +1,13 @@
 {{- $bundled := include "runloom.bundledKeycloak" . }}
+{{- $db := (.Values.keycloak | default dict).database | default dict }}
+{{- $externalDB := eq ($db.mode | default "bundled") "external" }}
 {{- if $bundled }}
+{{- if and $externalDB (not $db.existingSecret) }}
+{{- fail "keycloak.database.existingSecret is required in external database mode" }}
+{{- end }}
+{{- if and (not $externalDB) (or $db.existingSecret $db.caConfigMap) }}
+{{- fail "keycloak.database.mode must be external to use database.existingSecret or database.caConfigMap" }}
+{{- end }}
 {{- if and (not .Values.development.enabled) (not .Values.keycloak.existingSecret) }}
 {{- fail "keycloak.existingSecret is required for hosted bundled Keycloak" }}
 {{- end }}
@@ -102,17 +110,32 @@ spec:
             - {name: JAVA_OPTS_KC_HEAP, value: {{ $.Values.development.keycloakJavaOptsHeap | default "-Xms128m -Xmx384m" | quote }}}
             - {name: JAVA_OPTS_APPEND, value: {{ $.Values.development.keycloakJavaOptsAppend | default "-XX:ActiveProcessorCount=2" | quote }}}
             - {name: KC_DB, value: postgres}
+            {{- if $externalDB }}
+            - name: KC_DB_URL
+              valueFrom:
+                secretKeyRef: {name: {{ $db.existingSecret | quote }}, key: jdbc-url}
+            - name: KC_DB_USERNAME
+              valueFrom:
+                secretKeyRef: {name: {{ $db.existingSecret | quote }}, key: username}
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ $db.existingSecret | quote }}, key: password}
+            {{- else }}
             - {name: KC_DB_URL, value: {{ printf "jdbc:postgresql://%s-identity-db:5432/keycloak" (include "runloom.fullname" $) | quote }}}
             - {name: KC_DB_USERNAME, value: runloom}
             {{- if $.Values.keycloak.existingSecret }}
             - name: KC_DB_PASSWORD
               valueFrom:
                 secretKeyRef: {name: {{ $.Values.keycloak.existingSecret | quote }}, key: {{ $.Values.keycloak.databasePasswordKey | quote }}}
+            {{- else }}
+            - {name: KC_DB_PASSWORD, value: runloom}
+            {{- end }}
+            {{- end }}
+            {{- if $.Values.keycloak.existingSecret }}
             - name: KC_BOOTSTRAP_ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef: {name: {{ $.Values.keycloak.existingSecret | quote }}, key: {{ $.Values.keycloak.adminPasswordKey | quote }}}
             {{- else }}
-            - {name: KC_DB_PASSWORD, value: runloom}
             - {name: KC_BOOTSTRAP_ADMIN_PASSWORD, value: development-only}
             {{- end }}
             - {name: KC_HTTP_ENABLED, value: "true"}
@@ -149,6 +172,9 @@ spec:
           livenessProbe:
             httpGet: {path: /health/live, port: management}
           volumeMounts:
+            {{- if and $externalDB $db.caConfigMap }}
+            - {name: db-ca, mountPath: /etc/keycloak/db-ca, readOnly: true}
+            {{- end }}
             - {name: realm, mountPath: /opt/keycloak/data/import, readOnly: true}
             - {name: login-theme, mountPath: /opt/keycloak/themes/runloom/login, readOnly: true}
           resources:
@@ -167,6 +193,12 @@ spec:
           {{- end }}
       {{- if eq $component "keycloak" }}
       volumes:
+        {{- if and $externalDB $db.caConfigMap }}
+        - name: db-ca
+          configMap:
+            name: {{ $db.caConfigMap | quote }}
+            items: [{key: ca.crt, path: ca.crt}]
+        {{- end }}
         - name: realm
           configMap:
             name: {{ include "runloom.fullname" $ }}-realm

@@ -245,6 +245,13 @@ keycloak:
   existingSecret: ""
   adminPasswordKey: admin-password
   databasePasswordKey: database-password
+  database:
+    # external keeps chart-managed Keycloak and skips its PostgreSQL StatefulSet.
+    mode: bundled
+    # In external mode, reference a Secret containing jdbc-url, username and password.
+    existingSecret: ""
+    # Optional ConfigMap containing ca.crt for JDBC sslrootcert=/etc/keycloak/db-ca/ca.crt.
+    caConfigMap: ""
 
 auth:
   # Optional signed Keycloak authentication-context and authentication freshness.

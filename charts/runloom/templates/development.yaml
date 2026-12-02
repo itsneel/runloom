@@ -1,6 +1,7 @@
+{{- $bundledDB := and (include "runloom.bundledKeycloak" .) (eq (dig "database" "mode" "bundled" (.Values.keycloak | default dict)) "bundled") }}
 {{- range $component := list "temporal" "identity-db" }}
 {{- $postgres := eq $component "identity-db" }}
-{{- if or (and $postgres (include "runloom.bundledKeycloak" $)) (and (not $postgres) $.Values.development.enabled) }}
+{{- if or (and $postgres $bundledDB) (and (not $postgres) $.Values.development.enabled) }}
 {{- $dbName := "keycloak" }}
 {{- $port := 7233 }}
 {{- $image := $.Values.development.temporalImage }}

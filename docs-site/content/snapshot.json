@@ -69,7 +69,7 @@
   },
   "docs/deployment.md": {
     "destination": "content/imported/deployment.md",
-    "sha256": "5538e998ebfebae4bd3d50d75c56553cef34523d2c2efe4d920dc3d02c876f30"
+    "sha256": "72c4fb0fe57879c7b755eafd95f695b4637c2ed9d486a7266de5e4e25ccc9105"
   },
   "docs/local-development.md": {
     "destination": "content/imported/local-development.md",
@@ -157,7 +157,7 @@
   },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "56c500f32cbf9dcdb52be882d6b307c5e13c88d8b0995f5184dfe76c797eab54"
+    "sha256": "2548c3548adce7f5d8e49e2e7711fe86ccb22afba3b6ec03db6b27d90fc75daf"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
