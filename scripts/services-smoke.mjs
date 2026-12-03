@@ -63,6 +63,14 @@ try {
     await page.waitForLoadState('networkidle');
     assert(!new URL(page.url()).pathname.startsWith('/auth/'),'Session lost between apps');
   }
+  phase='MCP Studio navigation';
+  await page.getByRole('button',{name:'MCP',exact:true}).click();
+  await page.getByRole('heading',{name:'MCP',exact:true}).waitFor();
+  const mcpNav=page.getByRole('navigation',{name:'MCP settings'});
+  await mcpNav.getByRole('button',{name:'Audit activity'}).click();
+  await page.getByRole('textbox',{name:'Search activity'}).waitFor();
+  await mcpNav.getByRole('button',{name:'My connections'}).click();
+  await page.getByRole('button',{name:/Enable for me|Disable access/}).waitFor();
   phase='workflow execution';
   process.env.RUNLOOM_UI_URL=base;process.env.RUNLOOM_ACCESS_TOKEN=token.replace(/^Bearer /,'');process.env.RUNLOOM_TEAM_ID=team.id;
   process.env.RUNLOOM_TEST_NAMESPACE=(process.env.RUNLOOM_TEST_NAMESPACE_PREFIX||'runloom-local')+'-'+org.id;

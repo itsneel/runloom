@@ -265,7 +265,7 @@
   },
   "scripts/services-smoke.mjs": {
     "destination": "content/sources/scripts/services-smoke.mjs",
-    "sha256": "93e96afb1073ab4fcc2b12abbb191d93545efbdea145ccac839ea4803e177846"
+    "sha256": "7f0c03b73816186a1bd37c7740c41f51a1242b21c614beef02e90e314abda277"
   },
   "server/workflows/internal/services/tests/llm_live_test.go": {
     "destination": "content/sources/server/workflows/internal/services/tests/llm_live_test.go",
