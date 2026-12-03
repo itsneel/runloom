@@ -101,6 +101,82 @@ func TestPromoteBetweenIndependentInstances(t *testing.T) {
 	transferCall(t, prod, "admin", prod.team, "POST", "transfers/preview", b, 422, nil)
 }
 
+func TestImportAsNewOrUpgradeSelectedWorkflow(t *testing.T) {
+	f := newConsumerFixture(t)
+	var release workflowRelease
+	transferCall(t, f, "admin", f.team, "GET", "definitions/main/release?version=1", nil, 200, &release)
+	tenant, err := f.g.tenant(t.Context(), f.team)
+	require.NoError(t, err)
+	project, err := tenant.backend.CreateProject(t.Context(), "Imports")
+	require.NoError(t, err)
+	b := transferRequest{Mode: "import", Team: f.team, Project: project.ID, Release: &release, SourceID: "main", Version: 1, Name: "Copy", ID: "legacy-target"}
+	var p struct {
+		Current   *model.Definition
+		Proposed  model.Definition
+		Expected  string
+		Problems  []string
+		Unchanged bool
+	}
+	review := func() {
+		transferCall(t, f, "admin", f.team, "POST", "transfers/preview", b, 200, &p)
+		b.Expected = p.Expected
+	}
+	save := func() {
+		require.Empty(t, p.Problems)
+		transferCall(t, f, "admin", f.team, "POST", "transfers/apply", b, 200, nil)
+	}
+	// A historical source mapping must not redirect either explicit action.
+	review()
+	save()
+	b.ImportAction = "create"
+	b.ID = ""
+	review()
+	require.Nil(t, p.Current)
+	require.Regexp(t, transferID, p.Proposed.ID)
+	require.NotEqual(t, "main", p.Proposed.ID)
+	transferCall(t, f, "admin", f.team, "POST", "transfers/apply", b, 422, nil)
+	b.ID = p.Proposed.ID
+	save()
+	save() // retry the reviewed request
+	created := b.ID
+	b.ID = ""
+	review()
+	require.NotEqual(t, created, p.Proposed.ID)
+	saveID := p.Proposed.ID
+	b.ID = "main"
+	review()
+	require.NotEmpty(t, p.Problems)
+	transferCall(t, f, "admin", f.team, "POST", "transfers/apply", b, 422, nil)
+
+	b.ImportAction = "upgrade"
+	b.ID = saveID // previewing a create did not persist this workflow
+	review()
+	require.NotEmpty(t, p.Problems)
+	transferCall(t, f, "admin", f.team, "POST", "transfers/apply", b, 422, nil)
+	b.ID = "main"
+	review()
+	require.NotEmpty(t, p.Problems) // main belongs to General
+	b.Project = "default"
+	b.Name = "Upgraded main"
+	review()
+	require.Equal(t, "main", p.Current.ID)
+	b.ID = created
+	transferCall(t, f, "admin", f.team, "POST", "transfers/apply", b, 422, nil)
+	b.ID = "main"
+	save()
+	review()
+	require.True(t, p.Unchanged)
+	snapshot, err := tenant.backend.Get("main", &b.Version)
+	require.NoError(t, err)
+	require.Equal(t, release.Root, snapshot)
+	zero := 0
+	for _, id := range []string{"legacy-target", created} {
+		draft, err := tenant.backend.Get(id, &zero)
+		require.NoError(t, err)
+		require.Equal(t, "Copy", draft.Name)
+	}
+}
+
 func TestDuplicateWorkflowTeamAndProjectPermissions(t *testing.T) {
 	f := newConsumerFixture(t)
 	ctx := t.Context()

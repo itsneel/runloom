@@ -103,11 +103,36 @@ try {
   await dialog
     .getByLabel('Release file')
     .setInputFiles({ name: 'release.json', mimeType: 'application/json', buffer: bytes });
-  await dialog.getByLabel('Destination workflow ID').fill('imported-workflow');
+  assert.equal(await dialog.getByLabel('Import action').inputValue(), 'create');
+  assert.equal(await dialog.getByLabel('Destination workflow ID').count(), 0);
+  await dialog.getByLabel('Workflow name').fill('Imported review');
   await dialog.getByRole('button', { name: 'Preview changes' }).click();
   await dialog.getByRole('button', { name: 'Save draft' }).click();
   await dialog.waitFor({ state: 'hidden' });
-  await page.getByText('imported-workflow', { exact: true }).waitFor();
+  const imported = page.getByRole('row').filter({
+    has: page.getByRole('button', { name: 'Details for Imported review', exact: true }),
+  });
+  await imported.waitFor();
+  const definitions = await (await fetch(definitionsURL, { headers })).json();
+  const target = definitions.find((item) => item.name === 'Imported review');
+  assert.ok(target && target.id !== 'main');
+  await page.getByRole('button', { name: 'Import release' }).click();
+  await dialog
+    .getByLabel('Release file')
+    .setInputFiles({ name: 'release.json', mimeType: 'application/json', buffer: bytes });
+  await dialog.getByLabel('Import action').selectOption('upgrade');
+  assert.ok(await dialog.getByRole('button', { name: 'Preview changes' }).isDisabled());
+  await dialog
+    .getByRole('combobox', { name: 'Existing workflow', exact: true })
+    .selectOption({ label: 'Imported review · ' + target.id });
+  await dialog.getByLabel('Workflow name').fill('Upgraded review');
+  await dialog.getByRole('button', { name: 'Preview changes' }).click();
+  await dialog.getByText('Review changes to the existing destination workflow.').waitFor();
+  await dialog.getByRole('button', { name: 'Save draft' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  const updated = await (await fetch(definitionsURL, { headers })).json();
+  assert.equal(updated.length, definitions.length);
+  assert.equal(updated.find((item) => item.id === target.id).name, 'Upgraded review');
   await page.getByRole('button', { name: 'Shared workflows', exact: true }).click();
   await page.getByText(/Publish a child workflow here/).waitFor();
   await page.getByRole('button', { name: 'New workflow', exact: true }).click();

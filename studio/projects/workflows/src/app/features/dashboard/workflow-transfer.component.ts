@@ -35,6 +35,7 @@ interface Preview {
   unchanged: boolean;
 }
 type Mode = 'duplicate' | 'export' | 'import';
+type ImportAction = 'create' | 'upgrade';
 
 @Component({
   selector: 'runloom-workflow-transfer',
@@ -65,6 +66,8 @@ export class WorkflowTransfer {
   bundle?: Release;
   entries: WorkflowDefinition[] = [];
   entry = 0;
+  importAction: ImportAction = 'create';
+  existingWorkflows: DefinitionSummary[] = [];
   preview?: Preview;
   differences: Array<{ path: string; before: string; after: string }> = [];
   truncatedDiff = false;
@@ -101,6 +104,8 @@ export class WorkflowTransfer {
     this.bundle = undefined;
     this.entries = [];
     this.entry = 0;
+    this.importAction = 'create';
+    this.existingWorkflows = [];
     this.resetMappings();
     this.notice = '';
     if (this.file) this.file.nativeElement.value = '';
@@ -170,9 +175,37 @@ export class WorkflowTransfer {
     this.resetMappings();
     this.entry = index;
     const d = this.entries[index];
-    this.id = d.id;
+    this.importAction = 'create';
+    this.id = '';
     this.name = d.name;
     this.version = d.version;
+  }
+  async chooseImportAction(action: ImportAction) {
+    this.importAction = action;
+    this.id = '';
+    this.name = this.entries[this.entry].name;
+    this.existingWorkflows = [];
+    this.resetMappings();
+    if (action === 'upgrade') {
+      await this.action(async () => {
+        this.existingWorkflows = await firstValueFrom(
+          this.http.get<DefinitionSummary[]>(this.base + '/definitions', {
+            params: { project_id: this.project },
+            headers: { 'X-Runloom-Team': this.team },
+          }),
+        );
+      });
+    }
+  }
+  selectWorkflow(id: string) {
+    this.id = id;
+    this.name = this.existingWorkflows.find((workflow) => workflow.id === id)?.name ?? '';
+    this.resetMappings();
+  }
+  async changeProject(project: string) {
+    this.project = project;
+    if (this.mode === 'import') await this.chooseImportAction(this.importAction);
+    else this.invalidate();
   }
   async download() {
     await this.action(async () => {
@@ -197,11 +230,12 @@ export class WorkflowTransfer {
   private payload() {
     return {
       mode: this.mode,
+      import_action: this.mode === 'import' ? this.importAction : undefined,
       source_id: this.item?.id ?? this.entries[this.entry]?.id,
       version: this.version,
       team: this.team,
       project: this.project,
-      id: this.id,
+      id: this.id || undefined,
       name: this.name,
       release: this.bundle,
       candidate: this.mapping ? JSON.parse(this.overrides) : undefined,

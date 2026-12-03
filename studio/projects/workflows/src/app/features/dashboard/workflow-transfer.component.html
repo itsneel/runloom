@@ -61,14 +61,46 @@
         >
       }
       <label
-        >Destination project<select [(ngModel)]="project" (ngModelChange)="invalidate()">
+        >Destination project<select [ngModel]="project" (ngModelChange)="changeProject($event)">
           <option *ngFor="let p of targets" [value]="p.id">{{ p.name }}</option>
         </select></label
       >
+      @if (mode === 'import') {
+        <label
+          ><span id="import-action-label">Import action</span
+          ><select
+            aria-labelledby="import-action-label"
+            [ngModel]="importAction"
+            (ngModelChange)="chooseImportAction($event)"
+          >
+            <option value="create">Import as new workflow</option>
+            <option value="upgrade">Upgrade existing workflow</option>
+          </select></label
+        >
+        @if (importAction === 'upgrade') {
+          <label
+            ><span id="import-workflow-label">Existing workflow</span
+            ><select
+              aria-labelledby="import-workflow-label"
+              [ngModel]="id"
+              (ngModelChange)="selectWorkflow($event)"
+            >
+              <option value="">Select a workflow</option>
+              @for (workflow of existingWorkflows; track workflow.id) {
+                <option [value]="workflow.id">{{ workflow.name }} · {{ workflow.id }}</option>
+              }
+            </select></label
+          >
+          @if (!busy && !issue && !existingWorkflows.length) {
+            <p>This project has no workflows to upgrade.</p>
+          }
+        }
+      } @else {
+        <label
+          >Destination workflow ID<input [(ngModel)]="id" (ngModelChange)="invalidate()"
+        /></label>
+      }
       <label>Workflow name<input [(ngModel)]="name" (ngModelChange)="invalidate()" /></label>
-      <label
-        >Destination workflow ID<input [(ngModel)]="id" (ngModelChange)="invalidate()"
-      /></label>
       @if (mapping) {
         <label
           >Destination definition<textarea
@@ -129,7 +161,13 @@
         <button type="button" (click)="editMappings()">Map references in JSON</button>
       }
       <footer>
-        <button type="button" (click)="review()" [disabled]="!project || !name.trim() || !id">
+        <button
+          type="button"
+          (click)="review()"
+          [disabled]="
+            !project || !name.trim() || (!id && !(mode === 'import' && importAction === 'create'))
+          "
+        >
           Preview changes
         </button>
         <button

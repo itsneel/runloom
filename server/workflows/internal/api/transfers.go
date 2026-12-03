@@ -17,6 +17,7 @@ import (
 	"github.com/example/runloom/workflows/internal/definition"
 	"github.com/example/runloom/workflows/internal/model"
 	"github.com/example/runloom/workflows/internal/store"
+	"github.com/google/uuid"
 )
 
 const releaseFormat = "runloom.workflow-release/v1"
@@ -107,14 +108,15 @@ func (s *Server) workflowRelease(w http.ResponseWriter, r *http.Request) {
 }
 
 type transferRequest struct {
-	Mode     string           `json:"mode"`
-	SourceID string           `json:"source_id"`
-	Version  int              `json:"version"`
-	Release  *workflowRelease `json:"release,omitempty"`
-	Team     string           `json:"team"`
-	Project  string           `json:"project"`
-	ID       string           `json:"id"`
-	Name     string           `json:"name"`
+	ImportAction string           `json:"import_action,omitempty"`
+	Mode         string           `json:"mode"`
+	SourceID     string           `json:"source_id"`
+	Version      int              `json:"version"`
+	Release      *workflowRelease `json:"release,omitempty"`
+	Team         string           `json:"team"`
+	Project      string           `json:"project"`
+	ID           string           `json:"id"`
+	Name         string           `json:"name"`
 	// The destination administrator can map references in the proposed definition.
 	Candidate *model.Definition `json:"candidate,omitempty"`
 	Expected  string            `json:"expected,omitempty"`
@@ -239,6 +241,16 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, fmt.Errorf("invalid workflow transfer request"))
 		return
 	}
+	apply := r.URL.Path == "/api/v1/studio/transfers/apply"
+	if b.ImportAction != "" {
+		if b.Mode != "import" || (b.ImportAction != "create" && b.ImportAction != "upgrade") {
+			writeError(w, 422, fmt.Errorf("invalid import action"))
+			return
+		}
+		if b.ImportAction == "create" && b.ID == "" && !apply {
+			b.ID = "workflow-" + uuid.NewString()
+		}
+	}
 	if !transferID.MatchString(b.ID) || !transferID.MatchString(b.SourceID) || b.Version < 0 || b.Project == "" {
 		writeError(w, 422, fmt.Errorf("invalid workflow ID, project or version"))
 		return
@@ -298,8 +310,13 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		link = catalog.ReleaseTargets[sourceKey]
-		if link.DefinitionID != "" {
+		if b.ImportAction == "" && link.DefinitionID != "" {
 			b.ID = link.DefinitionID
+		} else if b.ImportAction != "" && link.DefinitionID != b.ID {
+			// Explicit targets have independent import histories. Honor a legacy
+			// link only when it belongs to the selected workflow.
+			sourceKey = digest([]string{b.Release.SourceTeam, source.ID, b.ID})
+			link = catalog.ReleaseTargets[sourceKey]
 		}
 	}
 	d := source
@@ -318,7 +335,6 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 422, err)
 		return
 	}
-	apply := r.URL.Path == "/api/v1/studio/transfers/apply"
 	if apply {
 		finish, ok := s.guardDefinitionWrite(w, r, b.ID)
 		if !ok {
@@ -374,12 +390,22 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 	// Include the reviewed destination head and the selected source snapshot.
 	token := digest([]any{sourceTeam, b.SourceID, b.Version, b.Mode, b.Team, b.Project, head, currentProject, existing, source, d, deps})
 	message := fmt.Sprintf("%s %s@%d to %s [%s]", b.Mode, source.ID, b.Version, b.Project, digest(d)[:16])
+	if b.ImportAction != "" {
+		token = digest([]string{token, b.ImportAction})
+		message = b.ImportAction + ": " + message
+	}
 	same := hasTarget && digest(existing) == digest(d)
 	ownRetry := same && len(commits) > 0 && commits[0].Message == message
+	if b.ImportAction == "create" && (hasTarget || head != "") && !ownRetry {
+		problems["A workflow with this ID already exists. Start a new import or select Upgrade existing workflow."] = true
+	}
+	if b.ImportAction == "upgrade" && !hasTarget {
+		problems["The selected workflow no longer exists. Select another workflow."] = true
+	}
 	if !importing && (hasTarget || head != "") && !ownRetry {
 		problems["Destination workflow ID already exists"] = true
 	}
-	if importing && hasTarget && currentProject != b.Project && !ownRetry {
+	if importing && hasTarget && currentProject != b.Project && (!ownRetry || b.ImportAction == "upgrade") {
 		problems["Select the project that contains the destination workflow"] = true
 	}
 	result := comparison{Warnings: sortedReferenceNames(warnings), Proposed: d, Expected: token, Problems: sortedReferenceNames(problems), Unchanged: same && currentProject == b.Project}
@@ -394,7 +420,7 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 422, fmt.Errorf("%s", strings.Join(result.Problems, "; ")))
 		return
 	}
-	if b.Expected != token && !(ownRetry && currentProject == b.Project) {
+	if b.Expected == "" || (b.Expected != token && !(ownRetry && currentProject == b.Project)) {
 		writeError(w, 409, fmt.Errorf("source or destination changed; preview the transfer again"))
 		return
 	}
