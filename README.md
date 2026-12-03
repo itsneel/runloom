@@ -59,7 +59,7 @@ Setup builds and starts the services and prints the Studio URL and local account
 | I want to… | Read |
 | --- | --- |
 | Build and test a workflow | [Builder guide](docs/workflow-editing.md) · [Runnable examples](examples/README.md) · [JSON schema](spec/workflow.schema.json) |
-| Integrate an external application | [Consumer API](docs/consumer-api.md) · [API overview](docs/api.md) |
+| Integrate an external application | [Consumer API](docs/consumer-api.md) · [MCP workflow clients](docs/mcp.md) · [API overview](docs/api.md) |
 | Manage access and projects | [Authentication](docs/authentication.md) · [Projects](docs/projects.md) · [Platform administration](docs/platform-administration.md) |
 | Inspect execution and AI usage | [Runs and workflow actions](docs/workflow-api.md) · [LLM usage and estimated costs](docs/llm-costs.md) |
 | Operate an installation | [Deployment](docs/deployment.md) · [Helm configuration](docs/helm-values.md) · [Upgrades](docs/upgrading.md) · [Storage](docs/database.md) |

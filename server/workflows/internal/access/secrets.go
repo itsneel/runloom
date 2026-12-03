@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/example/runloom/workflows/internal/configaccess"
 )
 
 type StoredSecret struct {
@@ -60,8 +62,11 @@ func (v *SecretVault) Put(ctx context.Context, actor User, org, team, name, valu
 	}
 	sealed := v.cipher.Seal(nonce, nonce, []byte(value), []byte(key+"\x00"))
 	return v.Directory.UpdateModule(ctx, "secrets", func(s *State) error {
-		actualOrg, role := TeamRole(*s, team, actor.ID)
+		actualOrg, role := ConfigurationRole(ctx, *s, team, actor.ID)
 		_, exists := s.Secrets[key]
+		if !configaccess.Matches(ctx, exists) {
+			return invalid("resource existence changed; use the matching create or update operation")
+		}
 		if org != actualOrg || (role != "admin" && (role != "editor" || exists)) {
 			return ErrForbidden
 		}

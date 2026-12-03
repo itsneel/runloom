@@ -4,15 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/example/runloom/auth/internal/access"
-	"github.com/example/runloom/auth/internal/consumer"
-	"github.com/example/runloom/auth/internal/store"
-	runloomauth "github.com/example/runloom/sdk/go-auth"
 	"net/http"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/example/runloom/auth/internal/access"
+	"github.com/example/runloom/auth/internal/consumer"
+	"github.com/example/runloom/auth/internal/store"
+	runloomauth "github.com/example/runloom/sdk/go-auth"
 )
 
 type principalKey struct{}
@@ -24,6 +25,7 @@ type Gateway struct {
 	PlatformVerifier   access.Verifier
 	Config             access.Config
 	OpenTeam           TeamOpener
+	MCPVerifier        consumer.Verifier
 	ConsumerProvider   consumer.Provider
 	OrganizationEvents func(context.Context, string) ([]access.Event, error)
 	PlatformHealth     func(context.Context) []ServiceStatus
@@ -37,6 +39,10 @@ func NewServiceGateway(d *access.Directory, v access.Verifier, c access.Config, 
 	g := &Gateway{Directory: d, Verifier: v, Config: c, OpenTeam: open, teams: map[string]tenantServer{}}
 	g.management = http.NewServeMux()
 	g.registerPlatformRoutes()
+	g.management.HandleFunc("GET /api/v1/studio/mcp/access/status", g.mcpStatus)
+	g.management.HandleFunc("PUT /api/v1/studio/mcp/access/enabled", g.mcpEnable)
+	g.management.HandleFunc("POST /api/v1/studio/mcp/access/connections", g.mcpCreate)
+	g.management.HandleFunc("DELETE /api/v1/studio/mcp/access/connections/{id}", g.mcpRevoke)
 	g.management.HandleFunc("GET /api/v1/studio/me", g.me)
 	g.management.HandleFunc("POST /api/v1/studio/orgs", g.createOrg)
 	g.management.HandleFunc("GET /api/v1/studio/orgs/creation", g.organizationCreation)
@@ -96,6 +102,10 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == "GET" && r.URL.Path == "/api/v1/auth/config" {
 		writeJSON(w, 200, map[string]any{"url": g.Config.URL, "realm": g.Config.Realm, "clientId": g.Config.ClientID, "googleEnabled": g.Config.GoogleEnabled})
+		return
+	}
+	if r.URL.Path == "/api/v1/mcp/token" && r.Method == "POST" {
+		g.exchangeMCP(w, r)
 		return
 	}
 	if !strings.HasPrefix(r.URL.Path, "/api/v1/studio/") && !strings.HasPrefix(r.URL.Path, "/api/v1/platform/") {

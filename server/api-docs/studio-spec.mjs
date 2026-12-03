@@ -450,9 +450,9 @@ export function studioSpec(workflow, schedule) {
       {
         name: { type: 'string', minLength: 1, maxLength: 120 },
         scopes: {
-          ...array(enumeration(['workflows:read', 'runs:start', 'runs:read', 'runs:cancel', 'runs:callback'])),
+          ...array(enumeration(['workflows:read', 'runs:start', 'runs:read', 'runs:cancel', 'runs:callback', 'mcp:access'])),
           minItems: 1,
-          maxItems: 5,
+          maxItems: 6,
         },
         requests_per_minute: integer(1, 10000),
         max_concurrent_runs: integer(1, 100),
@@ -468,7 +468,7 @@ export function studioSpec(workflow, schedule) {
               ['definition_id', 'versions'],
             ),
           ),
-          minItems: 1,
+          description: 'At least one published version grant is required unless mcp:access is enabled.',
           maxItems: 100,
         },
       },
@@ -1005,6 +1005,23 @@ export function studioSpec(workflow, schedule) {
         description: 'The header selects the source team for a duplicate or the destination team for an import. The body selects the destination project and team. Preview performs no writes. Apply repeats authorization and dependency checks under the destination edit reservation. A stale preview returns 409, a conflicting editor 423, and unresolved dependencies 422. For either transfer mode set destination_action to create or upgrade. Imports also accept import_action for compatibility. A create preview can omit id to generate one. Send proposed.id and expected from preview on apply. Upgrade requires an existing id in the selected project. A duplicate cannot target its source within the same team. When the action is omitted, preview requires id; duplicates create independent workflows and imports retain their legacy source-to-destination mapping. Nothing is published or executed.',
       });
   }
+  const mcpConnection = obj({
+    id: str(), name: str(), team: str(), user: str(), client: str(), project: str(),
+    permissions: array(str()), expires: str(),
+  }, ['id', 'name', 'team', 'permissions', 'expires']);
+  const mcpRole = 'team editor/admin';
+  add('get', '/mcp/access/status', 'getMcpAccess', 'MCP', 'Read personal access, connections and credential activity', {
+    role: mcpRole, result: obj({ enabled: { type: 'boolean' }, connections: array(mcpConnection), permissions: array(str()), events: array(object) }),
+  });
+  add('put', '/mcp/access/enabled', 'setMcpEnabled', 'MCP', 'Enable personal MCP or revoke all personal connections in this team', {
+    role: mcpRole, body: obj({ enabled: {type:'boolean'} }, ['enabled']),
+  });
+  add('post', '/mcp/access/connections', 'createMcpConnection', 'MCP', 'Create an expiring personal token or service-account connection', {
+    role: mcpRole, code: 201, body: obj({ name: str(), project: str(), client: str(), permissions: array(str()), days: integer(1,365) }, ['name','permissions','days']),
+    result: obj({ connection: mcpConnection, token: str() }), description: 'Only a team administrator can grant a service-account connection. A personal token is shown once.',
+  });
+  add('delete', '/mcp/access/connections/{id}', 'revokeMcpConnection', 'MCP', 'Revoke a connection and its tokens', {role: mcpRole,code:204});
+  add('get', '/mcp/activity', 'getMcpActivity', 'MCP', 'Read recent MCP tool activity for the current actor or administered team', {role: mcpRole,result: array(object)});
   add('get', '/projects', 'listProjects', 'Projects', 'List authoring folders', {
     result: array(ref('Project')),
   });

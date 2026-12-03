@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/example/runloom/auth/internal/consumer"
+	"github.com/example/runloom/auth/internal/mcpaccess"
 	"github.com/google/uuid"
 )
 
@@ -47,6 +48,7 @@ type Organization struct {
 	Teams     map[string]Team   `json:"teams"`
 }
 type Event struct {
+	TeamID    string `json:"team_id,omitempty"`
 	OrgID     string `json:"org_id"`
 	Actor     string `json:"actor"`
 	Action    string `json:"action"`
@@ -56,6 +58,10 @@ type Event struct {
 	NewName   string `json:"new_name,omitempty"`
 }
 type State struct {
+	MCPEnabled     map[string]bool                 `json:"mcp_enabled,omitempty"`
+	MCPConnections map[string]mcpaccess.Connection `json:"mcp_connections,omitempty"`
+	MCPCredentials map[string]mcpaccess.Credential `json:"mcp_credentials,omitempty"`
+
 	OrganizationBindings       map[string]OrganizationBinding `json:"organization_bindings,omitempty"`
 	IdentityLease              *IdentityLease                 `json:"identity_lease,omitempty"`
 	MaxChildOrganizations      *int                           `json:"max_child_organizations,omitempty"`
@@ -139,7 +145,7 @@ func (d *Directory) UpdateModule(ctx context.Context, scope string, fn func(*Sta
 			s.Users = nil
 			s.Orgs = nil
 			s.ServiceAccounts = nil
-		case "consumers":
+		case "mcp", "consumers":
 			s.Users = nil
 			s.Orgs = nil
 			s.Secrets = nil

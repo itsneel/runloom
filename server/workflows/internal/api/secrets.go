@@ -18,7 +18,7 @@ func (g *Gateway) secrets(w http.ResponseWriter, r *http.Request) {
 		accessError(w, err)
 		return
 	}
-	actualOrg, role := access.TeamRole(s, team, u.ID)
+	actualOrg, role := access.ConfigurationRole(r.Context(), s, team, u.ID)
 	canWrite := role == "admin" || (role == "editor" && r.Method == http.MethodPut)
 	if org != actualOrg || role == "" || (r.Method != http.MethodGet && !canWrite) {
 		accessError(w, access.ErrForbidden)
@@ -52,7 +52,7 @@ func (g *Gateway) secrets(w http.ResponseWriter, r *http.Request) {
 		}
 		defer release()
 		err = g.Directory.UpdateModule(r.Context(), "secrets", func(s *access.State) error {
-			actualOrg, role := access.TeamRole(*s, team, u.ID)
+			actualOrg, role := access.ConfigurationRole(r.Context(), *s, team, u.ID)
 			if actualOrg != org || role != "admin" {
 				return access.ErrForbidden
 			}

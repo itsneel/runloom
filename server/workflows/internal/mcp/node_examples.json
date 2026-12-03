@@ -1,0 +1,307 @@
+{
+  "decision": {
+    "id": "choose-one",
+    "type": "decision",
+    "model": "default",
+    "prompt": "Select the best response for this request: ${input.text}",
+    "decision": {
+      "mode": "single",
+      "execution": "sequential",
+      "max_rounds": 1,
+      "max_actions": 1
+    },
+    "branches": [
+      {
+        "id": "respond",
+        "description": "Handle an ordinary request.",
+        "steps": [
+          {
+            "id": "single-response",
+            "type": "activity",
+            "activity": "runloom.echo",
+            "with": {
+              "route": "respond"
+            }
+          }
+        ]
+      },
+      {
+        "id": "escalate",
+        "description": "Prepare a complex request for support.",
+        "steps": [
+          {
+            "id": "single-escalation",
+            "type": "activity",
+            "activity": "runloom.echo",
+            "with": {
+              "route": "escalate"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "activity": {
+    "id": "single-response",
+    "type": "activity",
+    "activity": "runloom.echo",
+    "with": {
+      "route": "respond"
+    }
+  },
+  "collection": {
+    "id": "active",
+    "type": "collection",
+    "data": {
+      "operation": "filter",
+      "source": "${input.customers}",
+      "predicate": {
+        "left": "${item.active}",
+        "operator": "equals",
+        "right": true
+      }
+    }
+  },
+  "foreach": {
+    "id": "prepare",
+    "type": "foreach",
+    "foreach": {
+      "items": "${steps.active.output}",
+      "concurrency": 2,
+      "output": "${steps.map-customer.output}"
+    },
+    "branches": [
+      {
+        "id": "body",
+        "steps": [
+          {
+            "id": "map-customer",
+            "type": "transform",
+            "data": {
+              "operation": "map",
+              "source": "${loop.item}",
+              "fields": [
+                {
+                  "name": "name",
+                  "value": "${item.name}",
+                  "type": "string"
+                },
+                {
+                  "name": "email",
+                  "value": "${item.email}",
+                  "use_default": true,
+                  "default": ""
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "transform": {
+    "id": "map-customer",
+    "type": "transform",
+    "data": {
+      "operation": "map",
+      "source": "${loop.item}",
+      "fields": [
+        {
+          "name": "name",
+          "value": "${item.name}",
+          "type": "string"
+        },
+        {
+          "name": "email",
+          "value": "${item.email}",
+          "use_default": true,
+          "default": ""
+        }
+      ]
+    }
+  },
+  "database": {
+    "id": "lookup",
+    "type": "database",
+    "database": {
+      "connection_id": "reporting",
+      "operation": "sql",
+      "query": "SELECT email FROM customers WHERE email = $1",
+      "parameters": [
+        "${input.email}"
+      ],
+      "limit": 10
+    }
+  },
+  "email": {
+    "id": "notify",
+    "type": "email",
+    "name": "Notify the recipient",
+    "email": {
+      "to": [
+        "${input.email}"
+      ],
+      "subject": "Your Runloom workflow completed",
+      "text": "Hello ${input.name}, your workflow has completed."
+    }
+  },
+  "end": {
+    "id": "finish",
+    "type": "end",
+    "with": {
+      "delivery": "${steps.notify.output}"
+    }
+  },
+  "approval": {
+    "id": "manager-approval",
+    "name": "Manager approval",
+    "type": "approval",
+    "prompt": "Approve account setup for ${input.employee_name}?",
+    "timeout_seconds": 86400,
+    "on_timeout": "reject"
+  },
+  "condition": {
+    "id": "route",
+    "type": "condition",
+    "if": {
+      "left": "${input.confirmed}",
+      "operator": "equals",
+      "right": true
+    },
+    "then": [
+      {
+        "id": "done",
+        "type": "end"
+      }
+    ]
+  },
+  "parallel": {
+    "id": "fork",
+    "type": "parallel",
+    "branches": [
+      {
+        "id": "left",
+        "steps": [
+          {
+            "id": "left-task",
+            "type": "activity",
+            "activity": "runloom.echo"
+          }
+        ]
+      },
+      {
+        "id": "right",
+        "steps": [
+          {
+            "id": "right-task",
+            "type": "activity",
+            "activity": "runloom.echo"
+          }
+        ]
+      }
+    ]
+  },
+  "wait": {
+    "id": "settle",
+    "name": "Allow systems to settle",
+    "type": "wait",
+    "seconds": 1
+  },
+  "callback": {
+    "id": "provisioning-callback",
+    "name": "Receive provisioning result",
+    "type": "callback",
+    "callback_key": "provisioning.ready",
+    "prompt": "Wait for the provisioning system to return account details",
+    "timeout_seconds": 86400,
+    "on_timeout": "fail"
+  },
+  "pause": {
+    "id": "operator-review",
+    "name": "Final operator review",
+    "type": "pause",
+    "message": "Review the provisioned accounts before completing onboarding",
+    "timeout_seconds": 86400,
+    "on_timeout": "fail"
+  },
+  "http": {
+    "id": "call-api",
+    "name": "Create order",
+    "type": "http",
+    "http": {
+      "url": "https://api.example.com/orders",
+      "method": "POST",
+      "secret_headers": {
+        "Authorization": {
+          "secret": "billing-api",
+          "prefix": "Bearer "
+        }
+      },
+      "body": {
+        "order_id": "${input.order_id}"
+      }
+    },
+    "timeout_seconds": 30,
+    "retry": {
+      "maximum_attempts": 1
+    }
+  },
+  "code": {
+    "id": "total",
+    "name": "Calculate total",
+    "type": "code",
+    "code": {
+      "runtime": "quickjs-ng-0.11.0-v1",
+      "source": "const total = input.items.reduce((sum, item) => sum + item.price * item.quantity, 0);\nreturn { total: Math.round(total * 100) / 100, itemCount: input.items.length };"
+    },
+    "with": {
+      "items": "${input.items}"
+    }
+  },
+  "subworkflow": {
+    "id": "greet-customer",
+    "name": "Greet customer",
+    "type": "subworkflow",
+    "definition_id": "parallel-greeting",
+    "version": 1,
+    "with": {
+      "name": "${input.customer}"
+    },
+    "timeout_seconds": 60
+  },
+  "llm": {
+    "id": "summarize",
+    "type": "llm",
+    "model": "default",
+    "prompt": "Summarize ${input.text}"
+  },
+  "signal": {
+    "id": "decision",
+    "type": "signal",
+    "signal_name": "decision",
+    "prompt": "Wait for decision"
+  },
+  "integration": {
+    "id": "messages",
+    "type": "integration",
+    "integration": {
+      "operation": "gmail-list",
+      "secret": "mail-token",
+      "parameters": {}
+    }
+  },
+  "fail": {
+    "id": "stop",
+    "type": "fail",
+    "message": "Order is invalid"
+  },
+  "merge": {
+    "id": "combine",
+    "type": "merge",
+    "data": {
+      "operation": "append",
+      "source": "${input.first}",
+      "other": "${input.second}"
+    }
+  }
+}

@@ -1,0 +1,73 @@
+package mcp
+
+import "strings"
+
+type object = map[string]any
+
+// A trailing ? marks an optional argument. Tool schemas and the advertised
+// argument names come from one table, independent of transport implementation.
+var tools = []Tool{
+	{"get_workflow_contract", "", "Get the installed workflow JSON Schema including triggers, signal handlers, input schema and nested steps.", nil},
+	{"list_node_types", "", "List installed workflow step types.", nil},
+	{"get_node_definition", "", "Inspect a step type's fields, input expressions, example and output.", []string{"type"}},
+	{"list_projects", "drafts:read", "List accessible projects with IDs and names.", nil},
+	{"list_workflows", "drafts:read", "List draft and published workflows by project. Select matching names; ask when ambiguous.", []string{"project?"}},
+	{"get_draft", "drafts:read", "Read a saved draft and its revision for subsequent edits.", []string{"workflow"}},
+	{"validate_draft", "drafts:read", "Validate a workflow definition without saving it.", []string{"definition"}},
+	{"create_draft", "drafts:write", "Create an independent workflow. Runloom generates its ID.", []string{"project", "definition"}},
+	{"save_draft", "drafts:write", "Save the edited definition using the revision from get_draft. Keeps Studio edit locks.", []string{"workflow", "revision", "definition"}},
+	{"add_node", "drafts:write", "Append a node to the main path, or insert after node_id in its own branch or signal handler.", []string{"workflow", "revision", "node", "node_id?"}},
+	{"update_node", "drafts:write", "Replace the node with this ID, including its branches. Keep its ID.", []string{"workflow", "revision", "node_id", "node"}},
+	{"remove_node", "drafts:write", "Remove the node with this ID and its nested steps from the reviewed draft.", []string{"workflow", "revision", "node_id"}},
+	{"test_draft", "drafts:test", "Execute the exact saved draft. Configured activities have real effects.", []string{"workflow", "revision", "input?"}},
+	{"publish_draft", "workflows:publish", "Explicitly publish the reviewed draft revision as an immutable version.", []string{"workflow", "revision"}},
+	{"export_release", "drafts:read", "Export an exact published workflow version and its dependencies.", []string{"workflow", "version"}},
+	{"preview_transfer", "drafts:write", "Preview import or duplication using the Studio transfer contract. Select create or upgrade. Supply source_id, version, project and name; import requires a release.", []string{"transfer"}},
+	{"apply_transfer", "drafts:write", "Save the reviewed transfer. Include proposed.id and expected from the preview.", []string{"transfer"}},
+	{"list_published", "workflows:read", "List callable published main versions and input schemas. Pass next_cursor as after.", []string{"limit?", "after?"}},
+	{"start_run", "runs:start", "Start an exact published version. Retry using the same idempotency_key.", []string{"workflow", "version", "idempotency_key", "input?"}},
+	{"list_runs", "runs:read", "List runs started by this identity for granted workflow versions. Pass next_cursor as after.", []string{"limit?", "after?"}},
+	{"get_run", "runs:read", "Inspect run status and permitted results.", []string{"run"}},
+	{"cancel_run", "runs:cancel", "Request cancellation of a run.", []string{"run"}},
+}
+
+var configurationInput = map[string]string{
+	"variables":   "Use the variable key as name. Supply any JSON value on create or update.",
+	"secrets":     "Use the secret name and a string value on create or update. Listing returns metadata.",
+	"connections": "Use the connection ID as name. On create or update supply a connection object with name, provider, host, port, database, username, password, TLS settings and enabled status.",
+}
+
+func init() {
+	for _, item := range []struct{ resource, singular string }{{"variables", "variable"}, {"secrets", "secret"}, {"connections", "connection"}} {
+		tools = append(tools, Tool{"list_" + item.resource, item.resource + ":read", "List team " + item.resource + ". Credential values are excluded.", nil})
+		for _, action := range []string{"create", "update", "delete"} {
+			fields := []string{"name"}
+			if action != "delete" {
+				fields = append(fields, "value")
+			}
+			tools = append(tools, Tool{action + "_" + item.singular, item.resource + ":" + action, action + " a team " + item.singular + ". " + configurationInput[item.resource], fields})
+		}
+	}
+}
+func schema(fields []string) object {
+	props := object{}
+	required := []string{}
+	for _, f := range fields {
+		key := strings.TrimSuffix(f, "?")
+		if key == f {
+			required = append(required, key)
+		}
+		kind := "string"
+		switch key {
+		case "version", "limit":
+			kind = "integer"
+		case "definition", "input", "transfer", "node":
+			kind = "object"
+		case "value":
+			props[key] = object{}
+			continue
+		}
+		props[key] = object{"type": kind}
+	}
+	return object{"type": "object", "properties": props, "required": required, "additionalProperties": false}
+}

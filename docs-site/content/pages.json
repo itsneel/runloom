@@ -140,6 +140,14 @@
     "source": "docs/api.md"
   },
   {
+    "slug": "api/mcp",
+    "title": "Model Context Protocol",
+    "description": "Connect a workflow client, edit drafts and publish reviewed versions.",
+    "group": "API reference",
+    "summary": "summaries/mcp.md",
+    "source": "docs/mcp.md"
+  },
+  {
     "slug": "api/consumer",
     "title": "Consumer API",
     "description": "Machine-authorized workflow listing, starts, status and cancellation.",

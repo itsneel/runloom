@@ -4,15 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	runloomauth "github.com/example/runloom/sdk/go-auth"
 	"net/http"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	runloomauth "github.com/example/runloom/sdk/go-auth"
 	"github.com/example/runloom/workflows/internal/access"
 	"github.com/example/runloom/workflows/internal/consumer"
+	"github.com/example/runloom/workflows/internal/mcp"
 	"github.com/example/runloom/workflows/internal/store"
 	"github.com/example/runloom/workflows/internal/tenancy"
 	"go.temporal.io/sdk/client"
@@ -25,6 +26,8 @@ type tenantServer struct {
 	backend store.Backend
 }
 type Gateway struct {
+	mcpNodes           *mcp.Nodes
+	MCP                http.Handler
 	Namespaces         *tenancy.Pool
 	Secrets            *access.SecretVault
 	ConsumerVerifier   consumer.Verifier
@@ -71,6 +74,7 @@ func NewServiceGateway(role string, base *Server, d *access.Directory, v access.
 	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/teams/{team}/secrets", g.secrets)
 	g.management.HandleFunc("PUT /api/v1/studio/orgs/{org}/teams/{team}/secrets/{name}", g.secrets)
 	g.management.HandleFunc("DELETE /api/v1/studio/orgs/{org}/teams/{team}/secrets/{name}", g.secrets)
+	g.management.HandleFunc("GET /api/v1/studio/mcp/activity", g.mcpActivity)
 	g.management.HandleFunc("GET /api/v1/studio/me", g.me)
 	g.management.HandleFunc("POST /api/v1/studio/orgs", g.createOrg)
 	g.management.HandleFunc("POST /api/v1/studio/orgs/{org}/teams", g.createTeam)
@@ -206,6 +210,10 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"url": g.Config.URL, "realm": g.Config.Realm, "clientId": g.Config.ClientID, "googleEnabled": g.Config.GoogleEnabled})
 		return
 	}
+	if r.URL.Path == "/api/v1/mcp" && g.MCP != nil {
+		g.MCP.ServeHTTP(w, r)
+		return
+	}
 	if !strings.HasPrefix(r.URL.Path, "/api/v1/studio/") {
 		if r.URL.Path == "/api/v1" || strings.HasPrefix(r.URL.Path, "/api/v1/") {
 			g.consumerRequest(w, r)
@@ -245,6 +253,14 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method != "GET" && role == "viewer" {
 		writeError(w, 403, fmt.Errorf("viewer access is read-only"))
+		return
+	}
+	if r.Method == "GET" && r.URL.Path == "/api/v1/studio/mcp/activity" {
+		if role != "editor" && role != "admin" {
+			accessError(w, access.ErrForbidden)
+			return
+		}
+		g.management.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), teamRoleKey{}, role)))
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/v1/studio/transfers/") {

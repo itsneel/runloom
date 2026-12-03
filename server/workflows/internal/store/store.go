@@ -34,6 +34,7 @@ type Summary struct {
 }
 
 type RunRecord struct {
+	MCPTestOwner      string                   `json:"mcp_test_owner,omitempty" bson:"mcp_test_owner,omitempty"`
 	Metadata          *model.ExecutionMetadata `json:"metadata,omitempty" bson:"metadata,omitempty"`
 	ObservedAt        time.Time                `json:"observed_at,omitempty" bson:"observed_at,omitempty"`
 	LLMCost           *usage.Summary           `json:"llm_cost,omitempty" bson:"-"`

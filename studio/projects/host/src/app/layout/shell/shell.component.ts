@@ -78,6 +78,7 @@ export class Shell implements OnInit {
   notice = '';
   manage = false;
   projectsView = false;
+  mcpView = false;
   managementSection: ManagementSection = 'teams';
   sidebarCollapsed = false;
   workspaceSwitcherOpen = false;
@@ -103,6 +104,7 @@ export class Shell implements OnInit {
       if (!(event instanceof NavigationEnd)) return;
       let route = this.router.routerState.snapshot.root;
       while (route.firstChild) route = route.firstChild;
+      this.mcpView = route.data['application'] === 'mcp';
       this.manage = route.data['application'] === 'management';
       const wasPlatform = this.platformMode;
       this.platformMode = route.data['application'] === 'platform';
@@ -123,6 +125,7 @@ export class Shell implements OnInit {
   }
 
   get pageTitle(): string {
+    if (this.mcpView) return 'MCP';
     if (!this.manage && this.auth.team()) return this.projectsView ? 'Projects' : 'Workflows';
     return {
       teams: 'Teams & access',
@@ -364,6 +367,9 @@ export class Shell implements OnInit {
       return;
     }
     if (await this.studio?.showDashboard?.()) this.closeMobile();
+  }
+  async openMcp(): Promise<void> {
+    if (this.auth.canEdit() && await this.router.navigateByUrl('/mcp')) this.closeMobile();
   }
   async openProjects(): Promise<void> {
     if (this.busy || !this.auth.team()) return;

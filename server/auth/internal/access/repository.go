@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/example/runloom/auth/internal/recordset"
-
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -67,7 +66,7 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 		}
 		r.mongo = c
 		r.collection = c.Database(database).Collection("runloom_identity_entities")
-		for _, scope := range []string{"identity", "secrets", "consumers"} {
+		for _, scope := range []string{"identity", "secrets", "consumers", "mcp"} {
 			collection := c.Database(database).Collection("runloom_" + scope + "_entities")
 			_, err = collection.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}}})
 			if err != nil {
@@ -94,7 +93,7 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 	return r, nil
 }
 func (r *repository) Module(scope string) Repository {
-	if scope != "identity" && scope != "secrets" && scope != "consumers" {
+	if scope != "identity" && scope != "secrets" && scope != "consumers" && scope != "mcp" {
 		panic("unknown account module")
 	}
 	copy := *r

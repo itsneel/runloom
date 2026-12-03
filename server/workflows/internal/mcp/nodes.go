@@ -1,0 +1,127 @@
+package mcp
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"sort"
+	"strings"
+
+	"github.com/example/runloom/workflows/internal/definition"
+	"github.com/example/runloom/workflows/internal/model"
+)
+
+//go:embed node_examples.json
+var examples []byte
+
+var labels = map[string]string{"activity": "Activity", "approval": "Approval", "callback": "Callback", "code": "JavaScript", "collection": "Collection", "condition": "Condition", "database": "Database", "decision": "AI Decision", "email": "Email", "end": "End", "fail": "Fail", "foreach": "For Each", "http": "External API", "integration": "Integration", "llm": "LLM", "merge": "Merge", "parallel": "Parallel", "pause": "Pause", "signal": "Signal", "subworkflow": "Subworkflow", "transform": "Transform", "wait": "Wait"}
+var expressions = map[string][]string{
+	"activity": {"with"}, "approval": {"prompt"}, "callback": {"prompt"}, "code": {"with"},
+	"collection": {"data.source", "data.predicate.left", "data.predicate.right"}, "condition": {"if.left", "if.right"},
+	"database": {"database.parameters", "database.values", "database.filter", "database.pipeline"},
+	"decision": {"model", "system_prompt", "prompt", "prompt_inputs"}, "email": {"email.to", "email.cc", "email.bcc", "email.reply_to", "email.subject", "email.text", "email.html"},
+	"end": {"with"}, "fail": {"message"}, "foreach": {"foreach.items", "foreach.output"}, "http": {"http.url", "http.body"},
+	"integration": {"integration.parameters"}, "llm": {"model", "system_prompt", "prompt", "prompt_inputs"}, "merge": {"data.source", "data.other"},
+	"pause": {"message"}, "signal": {"prompt"}, "subworkflow": {"with"}, "transform": {"data.source", "data.fields[].value", "data.fields[].default"},
+}
+
+type Node struct {
+	Type        string `json:"type"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+type Nodes struct {
+	contract json.RawMessage
+	defs     map[string]json.RawMessage
+	keys     map[string]string
+	examples map[string]json.RawMessage
+	list     []Node
+}
+
+func LoadNodes(spec []byte) (*Nodes, error) {
+	var doc struct {
+		Components struct {
+			Schemas map[string]json.RawMessage
+		}
+	}
+	// OpenAPI embeds this standalone schema under components/schemas.
+	spec = bytes.ReplaceAll(spec, []byte(`"#/components/schemas/WorkflowDefinition/$defs/`), []byte(`"#/$defs/`))
+	if err := json.Unmarshal(spec, &doc); err != nil {
+		return nil, err
+	}
+	contract := doc.Components.Schemas["WorkflowDefinition"]
+	var root struct {
+		Defs map[string]json.RawMessage `json:"$defs"`
+	}
+	if err := json.Unmarshal(contract, &root); err != nil {
+		return nil, err
+	}
+	n := &Nodes{contract: contract, defs: root.Defs, keys: map[string]string{}}
+	var step struct {
+		OneOf []struct {
+			Ref string `json:"$ref"`
+		}
+	}
+	if err := json.Unmarshal(n.defs["step"], &step); err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(examples, &n.examples); err != nil {
+		return nil, err
+	}
+	for _, ref := range step.OneOf {
+		key := strings.TrimPrefix(ref.Ref, "#/$defs/")
+		var desc struct {
+			Description string
+			Properties  struct {
+				Type struct {
+					Const string
+					Enum  []string
+				}
+			}
+		}
+		if err := json.Unmarshal(n.defs[key], &desc); err != nil {
+			return nil, err
+		}
+		names := desc.Properties.Type.Enum
+		if desc.Properties.Type.Const != "" {
+			names = []string{desc.Properties.Type.Const}
+		}
+		for _, kind := range names {
+			n.keys[kind] = key
+			d := desc.Description
+			if d == "" {
+				var example model.Step
+				if err := json.Unmarshal(n.examples[kind], &example); err != nil {
+					return nil, err
+				}
+				d = example.Name
+			}
+			if d == "" {
+				d = labels[kind] + " workflow step"
+			}
+			n.list = append(n.list, Node{kind, labels[kind], d})
+		}
+	}
+	sort.Slice(n.list, func(i, j int) bool { return n.list[i].Type < n.list[j].Type })
+	return n, nil
+}
+func (n *Nodes) Tool(name, kind string) (any, error) {
+	if name == "get_workflow_contract" {
+		return n.contract, nil
+	}
+	if name == "list_node_types" {
+		return n.list, nil
+	}
+	key, ok := n.keys[kind]
+	if !ok {
+		return nil, errors.New("unknown step type; use list_node_types")
+	}
+	raw := n.examples[kind]
+	var example model.Step
+	if err := json.Unmarshal(raw, &example); err != nil {
+		return nil, err
+	}
+	// Include reference definitions so recursive and nested schemas resolve locally.
+	return map[string]any{"type": kind, "name": labels[kind], "schema": map[string]any{"$ref": "#/$defs/" + key, "$defs": n.defs}, "example": raw, "expression_fields": expressions[kind], "expression_roots": []string{"input", "steps", "env"}, "expression_examples": []string{"${input.order_id}", "${steps.lookup.output}", "${env.ORDERS_API_URL}"}, "contextual_roots": map[string]string{"signal": "inside a signal handler", "item": "inside collection or loop expressions"}, "example_output_schema": definition.StepOutputSchema(example)}, nil
+}

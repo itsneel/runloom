@@ -5,8 +5,10 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
-	"github.com/example/runloom/workflows/internal/dbnode"
 	"time"
+
+	"github.com/example/runloom/workflows/internal/configaccess"
+	"github.com/example/runloom/workflows/internal/dbnode"
 )
 
 type StoredConnection struct {
@@ -24,8 +26,11 @@ func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team strin
 	}
 	key := team + "/" + c.ID
 	return v.Directory.UpdateModule(ctx, "secrets", func(s *State) error {
-		actual, role := TeamRole(*s, team, u.ID)
+		actual, role := ConfigurationRole(ctx, *s, team, u.ID)
 		previous, exists := s.Connections[key]
+		if !configaccess.Matches(ctx, exists) {
+			return invalid("resource existence changed; use the matching create or update operation")
+		}
 		if actual != org || (role != "admin" && (role != "editor" || exists)) {
 			return ErrForbidden
 		}

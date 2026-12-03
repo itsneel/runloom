@@ -4,18 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"time"
+
 	observability "github.com/example/runloom/sdk/go-observability"
 	"github.com/example/runloom/workflows/internal/access"
 	"github.com/example/runloom/workflows/internal/api"
 	"github.com/example/runloom/workflows/internal/config"
 	"github.com/example/runloom/workflows/internal/consumer"
+	"github.com/example/runloom/workflows/internal/mcp"
 	"github.com/example/runloom/workflows/internal/protection"
 	"github.com/example/runloom/workflows/internal/tenancy"
-
 	"github.com/example/runloom/workflows/internal/store"
 	"go.temporal.io/sdk/client"
-	"net/http"
-	"time"
 )
 
 type Runtime struct {
@@ -133,6 +134,14 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		return nil, fmt.Errorf("execution and Studio audiences must differ")
 	}
 	gateway.ConsumerVerifier = consumer.NewVerifier(ctx, oidc.Issuer, oidc.JWKSURL, audience)
+	gateway.EnableMCP(func(ctx context.Context, token string) (mcp.Identity, error) {
+		var id mcp.Identity
+		err := peers["auth"].call(ctx, "mcp/verify", map[string]string{"token": token}, &id)
+		if errors.Is(err, access.ErrForbidden) {
+			err = mcp.ErrUnauthorized
+		}
+		return id, err
+	})
 	gateway.TemporalNamespace = cfg.TemporalNamespace
 	internal := &Internal{Role: role, Trust: trust, Directory: directory, Verifier: verifier, OpenTeam: func(r *http.Request, team string) (store.Backend, func(), error) {
 		b, e := pool.Acquire(r.Context(), team)

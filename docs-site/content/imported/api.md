@@ -15,6 +15,7 @@ Verified against repository code on 2026-10-02. Only `v1` is implemented. These 
 | Studio Swagger `/api/docs/studio/` and [OpenAPI JSON](../server/workflows/internal/api/studio.openapi.json) | Angular host, workflow builder and management; `/api/v1/studio` | Verified human login and organization/team roles |
 | Consumer Swagger `/api/docs/consumer/` and [integration guide](consumer-api.md) | Backend integrations; `/api/v1` | Service-account token, explicit workflow/version grants, operation scopes and owned root runs |
 | [Studio workflow execution details](workflow-api.md) | Start, status, resume and cancel examples for human callers | Same Studio permissions; not a consumer interface |
+| [Model Context Protocol](mcp.md) | Remote workflow clients using Streamable HTTP | Per-team personal MCP token or exchanged service-account credential |
 | [Consumer OpenAPI JSON](../server/workflows/internal/api/consumer.openapi.json) | Import into an API client or generate a client | Served publicly at `GET /api/v1/openapi.json`; execution requests still require authentication |
 
 ## Supported workflow operations

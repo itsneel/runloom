@@ -4,14 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"time"
+
 	"github.com/example/runloom/auth/internal/access"
 	"github.com/example/runloom/auth/internal/api"
 	"github.com/example/runloom/auth/internal/config"
 	"github.com/example/runloom/auth/internal/consumer"
 	"github.com/example/runloom/auth/internal/store"
 	observability "github.com/example/runloom/sdk/go-observability"
-	"net/http"
-	"time"
 )
 
 type Runtime struct {
@@ -91,6 +92,7 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	if audience == "" {
 		audience = "runloom-execution"
 	}
+	gateway.MCPVerifier = consumer.NewVerifier(ctx, oidc.Issuer, oidc.JWKSURL, audience)
 	if audience == oidc.ClientID {
 		return nil, fmt.Errorf("execution and Studio audiences must differ")
 	}

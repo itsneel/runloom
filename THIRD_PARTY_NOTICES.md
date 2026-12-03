@@ -15,6 +15,7 @@ The JavaScript runner embeds QuickJS-NG 0.11.0 via `github.com/paralin/go-quickj
 | `github.com/coreos/go-oidc/v3` | Apache-2.0 | [go-oidc](https://github.com/coreos/go-oidc/blob/v3.21.0/LICENSE) |
 | `go.temporal.io/sdk` | MIT | [Temporal Go SDK](https://github.com/temporalio/sdk-go/blob/v1.48.0/LICENSE) |
 | `go.temporal.io/api` | MIT | [Temporal API](https://github.com/temporalio/api-go/blob/v1.63.4/LICENSE) |
+| `github.com/modelcontextprotocol/go-sdk` | Apache-2.0 and MIT per upstream transition | [Vendored SDK license](server/workflows/vendor/github.com/modelcontextprotocol/go-sdk/LICENSE) |
 | `github.com/google/uuid` | BSD-3-Clause | [UUID](https://github.com/google/uuid/blob/v1.6.0/LICENSE) |
 | `github.com/jackc/pgx/v5` | MIT | [pgx](https://github.com/jackc/pgx/blob/v5.8.0/LICENSE) |
 | `github.com/go-sql-driver/mysql` | MPL-2.0 | [MySQL driver](https://github.com/go-sql-driver/mysql/blob/v1.9.3/LICENSE) |

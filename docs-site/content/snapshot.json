@@ -53,7 +53,11 @@
   },
   "docs/api.md": {
     "destination": "content/imported/api.md",
-    "sha256": "cef3233da686fbfd2d76cc177a1c9dd92637bfabb1cccbe1fd35071d8f926e2f"
+    "sha256": "4414cfe99dfcc72d13a2e6c82d9276dd0a6a45676eae37c22322f377cd4bf262"
+  },
+  "docs/mcp.md": {
+    "destination": "content/imported/mcp.md",
+    "sha256": "09a731a1ab0366b95ea73ccc8a6d7194dedd169f2c88f9830d734bfea472c78f"
   },
   "docs/consumer-api.md": {
     "destination": "content/imported/consumer-api.md",
@@ -185,7 +189,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "f97dab6986f5d0742dd5fa368a63fb038eed0e0b756370f58e50e0201db1a028"
+    "sha256": "f12e7cd859fb8a73fdeedd17ef0af96e9905fa9ff76620bfc6e26573901a01ee"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
@@ -197,15 +201,15 @@
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
-    "sha256": "1cb90d01a5239e67f29fdbb0d365f3acce5506d0e5a0a9a392f70078fe1706d3"
+    "sha256": "8346babb2193611416fc0c7811f3bc0ff28fadc1fd989cf2ab7ff26411907bff"
   },
   "server/workflows/internal/consumer/model.go": {
     "destination": "content/sources/server/workflows/internal/consumer/model.go",
-    "sha256": "0990e5db93d5cec742acfd91c25ce6c7580f46b390583e8266fecedb8fbad6e1"
+    "sha256": "4d8d8224a401cdae753b36e9e0fff124334440eb22f5f6d1ecd706949574b6bd"
   },
   "server/workflows/internal/api/gateway.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway.go",
-    "sha256": "ad2158f0fd1fe227ba31e0e9b26432257128868eac6edde367f7feb103336a68"
+    "sha256": "cbf84dcb70fb259578b13c0b84996cc2507fba04ea94037246b04f9ec7609c86"
   },
   "server/auth/internal/api/service_accounts.go": {
     "destination": "content/sources/server/auth/internal/api/service_accounts.go",
@@ -261,7 +265,7 @@
   },
   "scripts/services-smoke.mjs": {
     "destination": "content/sources/scripts/services-smoke.mjs",
-    "sha256": "d1c67c6939a77db5fba75c98da3917ba5376c4d953f0f99d8e36d59bb8e58f43"
+    "sha256": "8c345b96722e852897142a3ad153e29767aeb02098c72dbbbafd8c2552aec3d8"
   },
   "server/workflows/internal/services/tests/llm_live_test.go": {
     "destination": "content/sources/server/workflows/internal/services/tests/llm_live_test.go",

@@ -2,11 +2,12 @@ package api
 
 import (
 	"fmt"
-	"github.com/example/runloom/workflows/internal/access"
-	"github.com/example/runloom/workflows/internal/dbnode"
 	"net/http"
 	"sort"
 	"time"
+
+	"github.com/example/runloom/workflows/internal/access"
+	"github.com/example/runloom/workflows/internal/dbnode"
 )
 
 func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
@@ -18,7 +19,7 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 		accessError(w, err)
 		return
 	}
-	actual, role := access.TeamRole(s, team, u.ID)
+	actual, role := access.ConfigurationRole(r.Context(), s, team, u.ID)
 	if actual != org || role == "" {
 		accessError(w, access.ErrForbidden)
 		return
@@ -57,7 +58,7 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 		err = g.Secrets.PutConnection(r.Context(), u, org, team, c)
 	case "DELETE":
 		err = g.Directory.UpdateModule(r.Context(), "secrets", func(s *access.State) error {
-			actual, role := access.TeamRole(*s, team, u.ID)
+			actual, role := access.ConfigurationRole(r.Context(), *s, team, u.ID)
 			if actual != org || role != "admin" {
 				return access.ErrForbidden
 			}

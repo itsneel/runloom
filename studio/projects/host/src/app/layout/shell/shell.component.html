@@ -86,8 +86,8 @@
       <nav class="primary-navigation" aria-labelledby="workspace-heading">
         <h2 id="workspace-heading" class="section-heading nav-label">Workspace</h2>
         <button
-          [class.active]="!manage && !projectsView && auth.team()"
-          [attr.aria-current]="!manage && !projectsView && auth.team() ? 'page' : null"
+          [class.active]="!manage && !mcpView && !projectsView && auth.team()"
+          [attr.aria-current]="!manage && !mcpView && !projectsView && auth.team() ? 'page' : null"
           aria-label="Workflows"
           [disabled]="busy || !auth.team()"
           (click)="openWorkflowDashboard()"
@@ -161,6 +161,7 @@
         @if (auth.canEdit()) {
           <div class="management-group" role="group" aria-labelledby="management-secrets-heading">
           <h3 id="management-secrets-heading" class="nav-label management-group-heading">Secrets &amp; access</h3>
+          <button aria-label="MCP" [class.active]="mcpView" [attr.aria-current]="mcpView ? 'page' : null" [disabled]="busy" (click)="openMcp()"><runloom-icon name="key" /><span class="nav-text">MCP</span></button>
           @if (auth.teamAdmin()) {
           <button
             aria-label="Service accounts"

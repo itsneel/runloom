@@ -81,7 +81,7 @@ func (s *Server) testWorkflow(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 502, fmt.Errorf("Temporal rejected the workflow test: %w", err))
 		return
 	}
-	if err := s.recordStarted(store.RunRecord{Metadata: input.Metadata, WorkflowID: run.GetID(), TemporalRunID: run.GetRunID(), DefinitionID: value.ID, DefinitionVersion: value.Version, TriggerType: source, Input: body.Input, TemporalStatus: "running"}, requestActor(r, "studio-user")); err != nil {
+	if err := s.recordStarted(store.RunRecord{MCPTestOwner: mcpTestOwner(r), Metadata: input.Metadata, WorkflowID: run.GetID(), TemporalRunID: run.GetRunID(), DefinitionID: value.ID, DefinitionVersion: value.Version, TriggerType: source, Input: body.Input, TemporalStatus: "running"}, requestActor(r, "studio-user")); err != nil {
 		_ = s.temporal.CancelWorkflow(r.Context(), run.GetID(), run.GetRunID())
 		writeError(w, 503, fmt.Errorf("persist workflow test start: %w", err))
 		return

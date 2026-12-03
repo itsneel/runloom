@@ -1,0 +1,211 @@
+<main>
+  <header>
+    <div>
+      <h1>MCP</h1>
+      <p>Connect a Model Context Protocol client to this team.</p>
+    </div>
+  </header>
+  @if (!auth.canEdit()) {
+    <p>Team editor or administrator access is required.</p>
+  } @else {
+    <label
+      >Server URL<input [value]="endpoint" readonly (focus)="$any($event.target).select()"
+    /></label>
+    <nav aria-label="MCP settings">
+      @for (item of ['My connections', 'Service accounts', 'Audit activity']; track item) {
+        @if (item !== 'Service accounts' || auth.teamAdmin()) {
+          <button
+            [disabled]="busy()"
+            [attr.aria-current]="tab() === item ? 'page' : null"
+            (click)="switchTab($any(item))"
+          >
+            {{ item }}
+          </button>
+        }
+      }
+    </nav>
+    @if (error()) {
+      <p role="alert">{{ error() }} <button (click)="refresh()">Retry</button></p>
+    }
+    @if (busy()) {
+      <p role="status">Loading…</p>
+    }
+    @if (token()) {
+      <section>
+        <label
+          >Personal token · copy now<input
+            readonly
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            [value]="token()"
+            (focus)="$any($event.target).select()"
+        /></label>
+        <button (click)="token.set('')">Dismiss token</button>
+      </section>
+    }
+    @if (policy(); as p) {
+      @if (tab() === 'Audit activity') {
+        <div class="row">
+          <label
+            >Search activity<input
+              [(ngModel)]="filter"
+              placeholder="Actor, connection, action or target"
+          /></label>
+          <label>Date<input type="date" [(ngModel)]="day" /></label
+          ><button [disabled]="busy()" (click)="refresh()">Refresh</button>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Connection or target</th>
+                <th>Outcome</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of shownEvents(); track $index) {
+                <tr>
+                  <td>{{ e.created_at | date: 'medium' }}</td>
+                  <td>{{ e.actor }}</td>
+                  <td>{{ e.action }}</td>
+                  <td>
+                    {{ e.connection }}
+                    @if (e.commit_id && e.target) {
+                      <a [routerLink]="['/workflows/definitions', e.target]">{{ e.target }}</a
+                      ><small>Commit {{ e.commit_id }}</small>
+                    } @else {
+                      {{ e.target }}
+                    }
+                  </td>
+                  <td>{{ e.outcome || 'Succeeded' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5">No matching activity.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        @if (tab() === 'My connections') {
+          <div class="row">
+            <p>Personal access is {{ p.enabled ? 'enabled' : 'disabled' }} for this team.</p>
+            <button [disabled]="busy()" (click)="toggle()">
+              {{ p.enabled ? 'Disable access' : 'Enable for me' }}
+            </button>
+          </div>
+        }
+        @if (tab() === 'Service accounts' && !accounts().length) {
+          <p>
+            Enable the <code>mcp:access</code> scope on a
+            <a routerLink="/management/service-accounts">service account</a> to create a connection.
+          </p>
+        } @else if (tab() === 'Service accounts' || p.enabled) {
+          <form (ngSubmit)="create()">
+            <fieldset [disabled]="busy()">
+              <legend>New connection</legend>
+              <div class="row">
+                <label>Name<input required maxlength="100" name="name" [(ngModel)]="name" /></label>
+                <label
+                  >Project<select
+                    name="project"
+                    [(ngModel)]="project"
+                    [required]="tab() === 'Service accounts'"
+                  >
+                    <option value="">
+                      {{ tab() === 'Service accounts' ? 'Choose project' : 'All team projects' }}
+                    </option>
+                    @for (p of projects(); track p.id) {
+                      <option [value]="p.id">{{ p.name }}</option>
+                    }
+                  </select></label
+                >
+                <label
+                  >Expires in days<input
+                    type="number"
+                    name="days"
+                    required
+                    min="1"
+                    max="365"
+                    [(ngModel)]="days"
+                /></label>
+                @if (tab() === 'Service accounts') {
+                  <label
+                    >Service account<select required name="client" [(ngModel)]="client">
+                      <option value="">Choose service account</option>
+                      @for (account of accounts(); track account.client_id) {
+                        <option [value]="account.client_id">{{ account.name }}</option>
+                      }
+                    </select></label
+                  >
+                }
+              </div>
+              <fieldset class="permissions">
+                <legend>Permissions</legend>
+                @for (scope of p.permissions; track scope) {
+                  <label
+                    ><input
+                      type="checkbox"
+                      [checked]="selected.has(scope)"
+                      (change)="
+                        $any($event.target).checked ? selected.add(scope) : selected.delete(scope)
+                      "
+                    />{{ scope }}</label
+                  >
+                }
+              </fieldset>
+              <button
+                type="submit"
+                [disabled]="
+                  !name.trim() ||
+                  !(days >= 1 && days <= 365) ||
+                  (tab() === 'Service accounts' && (!project || !client))
+                "
+              >
+                Create connection
+              </button>
+            </fieldset>
+          </form>
+        }
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Connection</th>
+                <th>Project</th>
+                <th>Permissions</th>
+                <th>Expires</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of visibleConnections(); track c.id) {
+                <tr>
+                  <td>
+                    {{ c.name }}
+                    @if (c.client) {
+                      <small>{{ c.id }}</small>
+                    }
+                  </td>
+                  <td>{{ projectName(c.project) }}</td>
+                  <td>{{ c.permissions?.join(', ') || 'Node catalog' }}</td>
+                  <td>{{ c.expires | date: 'mediumDate' }}</td>
+                  <td><button [disabled]="busy()" (click)="revoke(c)">Revoke</button></td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5">No connections.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</main>

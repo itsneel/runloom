@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-var Scopes = []string{"workflows:read", "runs:start", "runs:read", "runs:cancel", "runs:callback"}
+var Scopes = []string{"workflows:read", "runs:start", "runs:read", "runs:cancel", "runs:callback", "mcp:access"}
 
 type Grant struct {
 	DefinitionID string   `json:"definition_id"`
@@ -50,7 +50,7 @@ func (p Policy) Validate() error {
 	if p.RequestsPerMinute < 1 || p.RequestsPerMinute > 10000 || p.MaxConcurrentRuns < 1 || p.MaxConcurrentRuns > 100 {
 		return fmt.Errorf("requests_per_minute must be 1..10000 and max_concurrent_runs 1..100")
 	}
-	if len(p.Grants) == 0 || len(p.Grants) > 100 {
+	if (len(p.Grants) == 0 && !slices.Contains(p.Scopes, "mcp:access")) || len(p.Grants) > 100 {
 		return fmt.Errorf("select 1 to 100 workflow grants")
 	}
 	seen := map[string]bool{}

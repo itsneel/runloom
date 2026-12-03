@@ -33,7 +33,7 @@ spec:
                 sleep 3
               done
               scopes=$(kc get client-scopes -r runloom --fields name --format csv --noquotes)
-              for scope in workflows:read runs:start runs:read runs:cancel runs:callback; do
+              for scope in workflows:read runs:start runs:read runs:cancel runs:callback mcp:access; do
                 if [[ $'\n'"$scopes"$'\n' != *$'\n'"$scope"$'\n'* ]]; then
                   kc create client-scopes -r runloom -s "name=$scope" -s protocol=openid-connect -s 'attributes={"include.in.token.scope":"true","display.on.consent.screen":"false"}'
                 fi

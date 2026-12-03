@@ -115,6 +115,10 @@ func (g *Gateway) consumerRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Header.Set("X-Runloom-Team", a.TeamID)
 	r.Header.Set("X-Runloom-Actor", "service-account:"+a.ClientID)
+	g.serveAccountExecution(w, r, a, identity.Scopes)
+}
+func (g *Gateway) serveAccountExecution(w http.ResponseWriter, r *http.Request, a consumer.Account, scopes []string) {
+	ctx := r.Context()
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/")
 	parts := strings.Split(path, "/")
 	scope := ""
@@ -133,12 +137,12 @@ func (g *Gateway) consumerRequest(w http.ResponseWriter, r *http.Request) {
 		consumerFailure(w, cerror(404, "not_found", "Consumer endpoint not found."))
 		return
 	}
-	if !slices.Contains(a.Scopes, scope) || !slices.Contains(identity.Scopes, scope) {
+	if !slices.Contains(a.Scopes, scope) || !slices.Contains(scopes, scope) {
 		consumerFailure(w, cerror(403, "insufficient_scope", "Required execution scope is not granted."))
 		return
 	}
 	// Rate counters have their own revision scope, independent of run admission.
-	err = g.updateLedger(ctx, "rate-"+a.ClientID, func(l *consumer.Ledger) error {
+	err := g.updateLedger(ctx, "rate-"+a.ClientID, func(l *consumer.Ledger) error {
 		minute := time.Now().Unix() / 60
 		if l.Minute != minute {
 			l.Minute, l.Requests = minute, 0
@@ -432,7 +436,7 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	} else if err != nil {
 		return err
 	}
-	_, err = s.modules.Audits.AppendAudit(store.AuditEvent{EventID: uuid.NewSHA1(uuid.NameSpaceOID, []byte(id+":consumer-started")).String(), WorkflowID: id, DefinitionID: body.DefinitionID, EventType: "workflow.started", Actor: "service-account:" + a.ClientID, Payload: map[string]any{"client_id": a.ClientID, "definition_version": body.Version, "trigger_type": "consumer"}})
+	_, err = s.modules.Audits.AppendAudit(store.AuditEvent{EventID: uuid.NewSHA1(uuid.NameSpaceOID, []byte(id+":consumer-started")).String(), WorkflowID: id, DefinitionID: body.DefinitionID, EventType: "workflow.started", Actor: requestActor(r, "service-account:"+a.ClientID), Payload: map[string]any{"client_id": a.ClientID, "definition_version": body.Version, "trigger_type": "consumer"}})
 	if err != nil {
 		return err
 	}
@@ -535,7 +539,7 @@ func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server,
 		if run.TemporalRunID == "" {
 			return cerror(409, "start_pending", "Run has not been confirmed; retry status before canceling.")
 		}
-		_, err = s.modules.Audits.AppendAudit(store.AuditEvent{WorkflowID: id, DefinitionID: run.DefinitionID, EventType: "workflow.cancel_requested", Actor: "service-account:" + a.ClientID, Payload: map[string]any{"client_id": a.ClientID}})
+		_, err = s.modules.Audits.AppendAudit(store.AuditEvent{WorkflowID: id, DefinitionID: run.DefinitionID, EventType: "workflow.cancel_requested", Actor: requestActor(r, "service-account:"+a.ClientID), Payload: map[string]any{"client_id": a.ClientID}})
 		if err != nil {
 			return err
 		}

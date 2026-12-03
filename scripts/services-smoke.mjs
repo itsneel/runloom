@@ -1,4 +1,5 @@
 // Local-only live verification. Tokens remain in memory; synthetic records are retained.
+import { verifyMcp } from './mcp-smoke.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -32,6 +33,8 @@ try {
   // budgets. Check the default owner above, but never alter their real workspace.
   team={...team,...await request(`/api/v1/studio/orgs/${org.id}/teams`,{name:'Service verification '+suffix})};
   const prefix=`/api/v1/studio/orgs/${org.id}/teams/${team.id}`;
+  phase='MCP workflow authoring and revocation';
+  await verifyMcp(base,team.id,token);
   phase='secret storage';
   const secretName='smoke-'+suffix;
   await request(prefix+'/secrets/'+secretName,{value:'synthetic-value'},'PUT');

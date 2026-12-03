@@ -83,7 +83,7 @@ func VariableHints(d model.Definition, target string) ([]VariableHint, error) {
 					walk(b.Steps, local, optional)
 				}
 			}
-			flattenSchema("steps."+s.ID+".output", stepSchema(s), optional, &visible, 0)
+			flattenSchema("steps."+s.ID+".output", StepOutputSchema(s), optional, &visible, 0)
 		}
 		return visible
 	}
@@ -139,7 +139,7 @@ func flattenSchema(path string, schema map[string]any, optional bool, out *[]Var
 		}
 	}
 }
-func stepSchema(s model.Step) map[string]any {
+func StepOutputSchema(s model.Step) map[string]any {
 	if s.OutputSchema != nil {
 		return s.OutputSchema
 	}

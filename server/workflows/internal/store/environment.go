@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"regexp"
+
+	"github.com/example/runloom/workflows/internal/configaccess"
 )
 
 const MaxEnvironmentVariables = 1000
@@ -30,6 +32,9 @@ func (s *projectStore) SetEnvironmentVariable(ctx context.Context, name string, 
 			c.Environment = map[string]any{}
 		}
 		_, exists := c.Environment[name]
+		if !configaccess.Matches(ctx, exists) {
+			return ErrEnvironmentExists
+		}
 		if exists && !allowReplace {
 			return ErrEnvironmentExists
 		}

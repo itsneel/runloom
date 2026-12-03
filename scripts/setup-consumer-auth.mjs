@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 export async function ensureExecutionScopes(request) {
   const available = await (await request('GET', '/client-scopes')).json();
-  for (const name of ['workflows:read', 'runs:start', 'runs:read', 'runs:cancel', 'runs:callback']) {
+  for (const name of ['workflows:read', 'runs:start', 'runs:read', 'runs:cancel', 'runs:callback', 'mcp:access']) {
     if (!available.some(scope => scope.name === name)) {
       await request('POST', '/client-scopes', { name, protocol: 'openid-connect', attributes: { 'include.in.token.scope': 'true', 'display.on.consent.screen': 'false' } });
     }

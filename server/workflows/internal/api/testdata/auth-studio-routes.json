@@ -1,6 +1,8 @@
 [
+  "delete /mcp/access/connections/{id}",
   "delete /orgs/{org}/members/{email}",
   "delete /orgs/{org}/teams/{team}/members/{email}",
+  "get /mcp/access/status",
   "get /me",
   "get /orgs/creation",
   "get /orgs/{org}/audit",
@@ -9,11 +11,13 @@
   "get /orgs/{org}/teams/{team}/members",
   "get /orgs/{org}/teams/{team}/service-accounts",
   "patch /orgs/{org}",
+  "post /mcp/access/connections",
   "post /orgs",
   "post /orgs/{org}/members",
   "post /orgs/{org}/teams",
   "post /orgs/{org}/teams/{team}/members",
   "post /orgs/{org}/teams/{team}/service-accounts",
   "post /orgs/{org}/teams/{team}/service-accounts/{account}/{action}",
+  "put /mcp/access/enabled",
   "put /orgs/{org}/teams/{team}/service-accounts/{account}"
 ]

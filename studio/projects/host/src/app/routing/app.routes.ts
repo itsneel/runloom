@@ -5,6 +5,7 @@ import { managementPaths } from './workspace-paths';
 import { confirmManagementTabExit, confirmWorkspaceExit } from './workspace-exit.guard';
 
 export const routes: Routes = [
+  { path: 'mcp', data: { application: 'mcp' }, loadComponent: () => import('../features/mcp/mcp.component').then(m => m.McpComponent) },
   { path: 'platform', pathMatch: 'full', redirectTo: 'platform/health' },
   { path: 'platform/:section', component: WorkspacePage, data: { application: 'platform' }, canDeactivate: [confirmWorkspaceExit] },
   { path: '', pathMatch: 'full', redirectTo: 'workflows' },

@@ -1,9 +1,10 @@
 package services
 
 import (
-	"github.com/example/runloom/auth/internal/access"
 	"net/http"
 	"strings"
+
+	"github.com/example/runloom/auth/internal/access"
 )
 
 type Internal struct {
@@ -25,6 +26,18 @@ func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/internal/v1/")
 	if caller == "workflows" || caller == "management" {
 		switch path {
+		case "mcp/verify":
+			if caller != "workflows" {
+				reply(w, nil, access.ErrForbidden)
+				return
+			}
+			var body struct{ Token string }
+			if !decode(w, r, &body) {
+				return
+			}
+			id, err := h.Directory.ResolveMCP(r.Context(), body.Token)
+			reply(w, id, err)
+			return
 		case "identity/bind":
 			var b struct{ Token string }
 			if !decode(w, r, &b) {
