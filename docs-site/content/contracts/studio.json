@@ -1557,8 +1557,8 @@
           "Definitions"
         ],
         "summary": "Create or replace a team workflow variable",
-        "description": "Required access: team admin. Accepts ordinary JSON values. Up to 1,000 keys per team.",
-        "x-required-role": "team admin",
+        "description": "Required access: team editor or admin to create, effective team admin to replace. Accepts ordinary JSON values. Up to 1,000 keys per team.",
+        "x-required-role": "team editor or admin to create, effective team admin to replace",
         "parameters": [
           {
             "name": "name",
@@ -12571,8 +12571,8 @@
           "Connections"
         ],
         "summary": "Create or update a database connection",
-        "description": "Required access: team admin. Team-scoped. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
-        "x-required-role": "team admin",
+        "description": "Team editors and admins can create connections. Only effective team admins can change saved settings. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
+        "x-required-role": "team editor or admin to create, effective team admin to replace",
         "parameters": [
           {
             "name": "org",
@@ -12648,7 +12648,7 @@
           "Connections"
         ],
         "summary": "Delete connection and encrypted password",
-        "description": "Required access: team admin. Team-scoped. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
+        "description": "Only effective team admins can delete connections. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
         "x-required-role": "team admin",
         "parameters": [
           {

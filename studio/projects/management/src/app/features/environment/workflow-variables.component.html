@@ -5,7 +5,7 @@
       <small>{{ rows().length }} / 1,000</small>
     }
   </h2>
-  @if (loaded()) {
+  @if (loaded() && auth.canEdit()) {
     <button
       type="button"
       class="add-variable"
@@ -28,14 +28,14 @@
           <col class="name-col" />
           <col />
           <col class="type-col" />
-          <col class="action-col" />
+          @if (auth.teamAdmin()) { <col class="action-col" /> }
         </colgroup>
         <thead>
           <tr>
             <th scope="col">Name</th>
             <th scope="col">Value</th>
             <th scope="col" class="type-cell">Type</th>
-            <th scope="col"><span class="sr-only">Actions</span></th>
+            @if (auth.teamAdmin()) { <th scope="col"><span class="sr-only">Actions</span></th> }
           </tr>
         </thead>
         <tbody>
@@ -49,6 +49,7 @@
                 <pre>{{ row.display }}</pre>
               </td>
               <td class="type-cell">{{ row.type }}</td>
+              @if (auth.teamAdmin()) {
               <td class="row-action">
                 <button
                   type="button"
@@ -60,6 +61,7 @@
                   <runloom-icon name="edit" />
                 </button>
               </td>
+              }
             </tr>
           }
         </tbody>
@@ -105,7 +107,7 @@
       </label>
       <p role="status" class="feedback">{{ editor.open ? message() : '' }}</p>
       <footer>
-        @if (selected) {
+        @if (selected && auth.teamAdmin()) {
           <button type="button" class="delete" (click)="remove()">Delete variable</button>
         }
         <button type="button" (click)="message.set(''); editor.close()">Cancel</button>

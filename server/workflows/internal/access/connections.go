@@ -25,13 +25,13 @@ func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team strin
 	key := team + "/" + c.ID
 	return v.Directory.UpdateModule(ctx, "secrets", func(s *State) error {
 		actual, role := TeamRole(*s, team, u.ID)
-		if actual != org || role != "admin" {
+		previous, exists := s.Connections[key]
+		if actual != org || (role != "admin" && (role != "editor" || exists)) {
 			return ErrForbidden
 		}
 		if s.Connections == nil {
 			s.Connections = map[string]StoredConnection{}
 		}
-		previous, exists := s.Connections[key]
 		if !exists && len(s.Connections) >= 500 {
 			return invalid("connection limit reached")
 		}

@@ -57,10 +57,11 @@ func TestConnectionPermissionsEncryptionAndRotation(t *testing.T) {
 		return w
 	}
 	body := `{"name":"Reporting","provider":"postgres","host":"db.example.test","port":5432,"database":"reporting","username":"reader","password":"synthetic-connection-password","tls":true,"access":"read","enabled":true}`
-	require.Equal(t, 403, call("PUT", endpoint+"/reporting", "editor", body).Code)
+	require.Equal(t, 403, call("PUT", endpoint+"/reporting", "viewer", body).Code)
 	require.Equal(t, 403, call("GET", endpoint, "outsider", "").Code)
 	require.Equal(t, 401, call("GET", endpoint, "machine", "").Code)
-	w := call("PUT", endpoint+"/reporting", "admin", body)
+	w := call("PUT", endpoint+"/reporting", "editor", body)
+	require.Equal(t, 403, call("PUT", endpoint+"/reporting", "editor", strings.Replace(body, "db.example.test", "changed.example.test", 1)).Code)
 	require.Equal(t, 200, w.Code, w.Body.String())
 	for _, role := range []string{"viewer", "editor", "admin"} {
 		w = call("GET", endpoint, role, "")

@@ -12,7 +12,7 @@ import {
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { injectDialogs, UiIcon } from '@runloom/studio-platform';
+import { AuthService, injectDialogs, UiIcon } from '@runloom/studio-platform';
 
 @Component({
   selector: 'runloom-workflow-variables',
@@ -22,6 +22,7 @@ import { injectDialogs, UiIcon } from '@runloom/studio-platform';
 })
 export class WorkflowVariables implements OnChanges, OnDestroy {
   @Input() teamId = '';
+  readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly dialogs = injectDialogs();
   private readonly endpoint = '/api/v1/studio/environment';
@@ -86,6 +87,7 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
     void this.load();
   }
   openEditor(name: string): void {
+    if (!this.auth.canEdit() || (name && !this.auth.teamAdmin())) return;
     this.selected = name;
     this.name = name;
     const value = name ? this.variables()[name] : '';
@@ -95,7 +97,7 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
     this.editor?.nativeElement.showModal();
   }
   async save(): Promise<void> {
-    if (this.busy() || !this.loaded()) return;
+    if (this.busy() || !this.loaded() || !this.auth.canEdit() || (this.selected && !this.auth.teamAdmin())) return;
     if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(this.name)) {
       this.message.set(
         'Enter a name of 1–64 letters, digits or underscores, starting with a letter or underscore.',
@@ -103,7 +105,7 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
       return;
     }
     if (!this.selected && Object.prototype.hasOwnProperty.call(this.variables(), this.name)) {
-      this.message.set('Select the existing variable to edit its value.');
+      this.message.set('This variable name already exists.');
       return;
     }
     let value: unknown = this.value;
@@ -120,7 +122,7 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
   async remove(): Promise<void> {
     const generation = this.generation,
       name = this.selected;
-    if (!name || this.busy()) return;
+    if (!name || this.busy() || !this.auth.teamAdmin()) return;
     if (
       !(await this.dialogs.confirm(
         'Delete this team variable? A workflow draft or published version that uses it will prevent deletion.',

@@ -4,7 +4,7 @@
       <h2>Database connections</h2>
       <p>Connect once. Reuse securely in your team's workflows.</p>
     </div>
-    <button type="button" [disabled]="busy || !configured || !auth.teamAdmin()" (click)="edit()">
+    <button type="button" [disabled]="busy || !configured || !auth.canEdit()" (click)="edit()">
       <runloom-icon name="plus" /> Add connection
     </button>
   </header>
@@ -197,7 +197,7 @@
       @if (message) {
         <runloom-notice [tone]="failed ? 'error' : 'success'" [message]="message" (dismissed)="message = ''" />
       }
-      <p>Saving an enabled connection automatically tests database access. A failed test leaves the settings saved so you can correct them.</p>
+      <p>Saving an enabled connection automatically tests database access. A failed test leaves the settings saved for a team admin to correct.</p>
       <button type="submit" [disabled]="busy">{{ testing ? 'Testing connection…' : busy ? 'Saving…' : 'Save connection' }}</button>
     </form>
   }

@@ -123,7 +123,7 @@ func TestConfigurationDeleteFailsClosed(t *testing.T) {
 	require.NoError(t, os.WriteFile(keyFile, make([]byte, 32), 0600))
 	f.g.Secrets, err = access.NewSecretVault(f.directory, keyFile)
 	require.NoError(t, err)
-	require.NoError(t, tenant.server.modules.Projects.SetEnvironmentVariable(t.Context(), "KEY", true))
+	require.NoError(t, tenant.server.modules.Projects.SetEnvironmentVariable(t.Context(), "KEY", true, true))
 	require.NoError(t, f.g.Secrets.Put(t.Context(), f.g.Verifier.(testVerifier)["admin"], f.org, f.team, "key", "example"))
 	paths := []string{"/environment/KEY", "/orgs/" + f.org + "/teams/" + f.team + "/secrets/key"}
 	remove := func(path string, want int) {

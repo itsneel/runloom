@@ -18,7 +18,7 @@ Missing paths fail the run instead of silently producing empty values. Within a 
 
 ## Team workflow variables
 
-In **Management → Secrets and variables → Variables**, a team admin can create up to 1,000 case-sensitive names. Choose **Text** for URLs and paths or **JSON** for numbers, booleans, objects, arrays and null. Values are ordinary readable configuration. Store credentials in Secrets.
+In **Management → Secrets and variables → Variables**, team editors and admins can create variables. Each team can store up to 1,000 case-sensitive names. Only admins can replace or delete saved variables. Choose **Text** for URLs and paths or **JSON** for numbers, booleans, objects, arrays and null. Values are ordinary readable configuration. Store credentials in Secrets.
 
 Use `${env.BATCH_SIZE}` for a typed value, `${env.SETTINGS.region}` for a nested field, or `${env}` to pass the entire team environment. For example, a Code node can map `"with": {"settings": "${env}"}` and read `input.settings` in JavaScript. In the Studio prompt editor, type `${env.SETTINGS.` to see selectable fields and their types. Selecting `${env.SETTINGS}` in an object input mapping passes the whole object. The caller's input schema stays the same. Literal fields such as JavaScript source, SQL text and secret names retain their existing rules.
 

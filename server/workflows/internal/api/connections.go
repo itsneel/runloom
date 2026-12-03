@@ -23,7 +23,7 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 		accessError(w, access.ErrForbidden)
 		return
 	}
-	if (r.Method == "PUT" || r.Method == "DELETE") && role != "admin" {
+	if role != "admin" && (r.Method == http.MethodDelete || (r.Method == http.MethodPut && role != "editor")) {
 		accessError(w, access.ErrForbidden)
 		return
 	}

@@ -90,7 +90,7 @@ export class Management implements OnChanges, OnDestroy {
       teams: 'Teams & access',
       organization: 'Organization',
       accounts: 'Service accounts',
-      secrets: this.auth.teamAdmin() ? 'Secrets and variables' : 'Secrets',
+      secrets: 'Secrets and variables',
       connections: 'Database connections',
       analytics: 'Cost analytics',
       budgets: 'Soft and Hard Limit Policies',

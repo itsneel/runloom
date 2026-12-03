@@ -4,7 +4,7 @@ Call an external service without storing its credentials in workflow JSON.
 
 ## Make a request
 
-1. Save the credential in **Management → Workflow secrets**.
+1. As a team editor or admin, save a new credential in **Management → Secrets and variables → Secrets**.
 2. Add an **External API** node.
 3. Configure the method, URL and request data. Reference the saved secret for authentication.
 4. Check the response mapping and test against a safe endpoint.

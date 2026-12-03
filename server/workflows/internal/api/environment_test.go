@@ -38,7 +38,10 @@ func TestEnvironmentAPIAndRunSnapshot(t *testing.T) {
 		require.Equal(t, status, w.Code, w.Body.String())
 		return w.Body.String()
 	}
-	call("PUT", "/SIZE", `{"value":5}`, "editor", 403)
+	call("PUT", "/SIZE", `{"value":5}`, "viewer", 403)
+	call("PUT", "/SIZE", `{"value":5}`, "editor", 200)
+	call("PUT", "/SIZE", `{"value":6}`, "editor", 403)
+	require.JSONEq(t, `{"SIZE":5}`, call("GET", "", "", "editor", 200))
 	call("PUT", "/SIZE", `{}`, "admin", 400)
 	call("PUT", "/SIZE", `{"value":5}`, "admin", 200)
 	call("PUT", "/OTHER", `{"value":null}`, "admin", 200)
@@ -76,7 +79,7 @@ func TestStudioOffersResolvableTeamObjectFields(t *testing.T) {
 		"retries": float64(3), "unset": nil, "regions": []any{"west"},
 		"literal.key": true, "": false, "${nested}": true,
 	}
-	require.NoError(t, tenant.server.modules.Projects.SetEnvironmentVariable(t.Context(), "SETTINGS", settings))
+	require.NoError(t, tenant.server.modules.Projects.SetEnvironmentVariable(t.Context(), "SETTINGS", settings, true))
 	req := httptest.NewRequest("POST", "/api/v1/studio/variables", strings.NewReader(`{"definition":{"steps":[{"id":"ask","type":"llm"}]},"step_id":"ask"}`))
 	req.Header.Set("Authorization", "Bearer admin")
 	req.Header.Set("X-Runloom-Team", f.team)

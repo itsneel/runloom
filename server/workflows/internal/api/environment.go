@@ -23,7 +23,8 @@ func (s *Server) environment(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, values)
 		return
 	}
-	if ctx.Value(teamRoleKey{}) != "admin" {
+	role := ctx.Value(teamRoleKey{})
+	if role != "admin" && !(role == "editor" && r.Method == http.MethodPut) {
 		writeError(w, 403, fmt.Errorf("team admin access required"))
 		return
 	}
@@ -60,9 +61,11 @@ func (s *Server) environment(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 400, fmt.Errorf("a JSON value is required"))
 			return
 		}
-		err = s.modules.Projects.SetEnvironmentVariable(ctx, name, value)
+		err = s.modules.Projects.SetEnvironmentVariable(ctx, name, value, role == "admin")
 	}
 	switch {
+	case errors.Is(err, store.ErrEnvironmentExists):
+		writeError(w, http.StatusForbidden, err)
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, 404, err)
 	case errors.Is(err, store.ErrEnvironmentName), errors.Is(err, store.ErrEnvironmentLimit):

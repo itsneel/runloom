@@ -154,7 +154,7 @@ export class Connections implements OnChanges, OnDestroy {
     }
   }
   async edit(c?: Connection): Promise<void> {
-    if (this.busy || !this.auth.teamAdmin() || !(await this.confirmDiscard())) return;
+    if (this.busy || !this.auth.canEdit() || (c && !this.auth.teamAdmin()) || !(await this.confirmDiscard())) return;
     this.draft = c ? { ...c, password: '' } : blank();
     this.baseline = JSON.stringify(this.draft);
     this.editing = !!c;
@@ -172,8 +172,13 @@ export class Connections implements OnChanges, OnDestroy {
     this.draft.srv = false;
   }
   async save(): Promise<void> {
-    if (this.busy || !this.auth.teamAdmin() || !this.configured) return;
+    if (this.busy || !this.auth.canEdit() || (this.editing && !this.auth.teamAdmin()) || !this.configured) return;
     const d = this.draft;
+    if (!this.editing && this.items.some(item => item.id === d.id)) {
+      this.message = 'This connection ID already exists.';
+      this.failed = true;
+      return;
+    }
     if (
       !/^[a-z][a-z0-9-]{0,63}$/.test(d.id) ||
       !d.name.trim() ||
@@ -211,7 +216,8 @@ export class Connections implements OnChanges, OnDestroy {
         } catch (error) {
           if (g !== this.generation) return;
           this.failed = true;
-          this.message = `Connection saved, but its test failed. ${this.errorDetail(error, 'Could not reach the connection-test API. Check your session and try Test again.')} Edit the settings below and save to test again.`;
+          this.message = `Connection saved, but its test failed. ${this.errorDetail(error, 'Could not reach the connection-test API. Check your session and try Test again.')} ${this.auth.teamAdmin() ? 'Edit the settings below and save to test again.' : 'Ask a team admin to change the saved settings.'}`;
+          this.formOpen = this.auth.teamAdmin();
         }
       } else {
         this.message = 'Connection saved as disabled. Enable it and save to test database access.';

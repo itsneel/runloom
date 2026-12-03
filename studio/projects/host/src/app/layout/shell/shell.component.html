@@ -173,17 +173,15 @@
           </button>
           }
           <button
-            [attr.aria-label]="auth.teamAdmin() ? 'Secrets and variables' : 'Secrets'"
+            aria-label="Secrets and variables"
             [class.active]="manage && managementSection === 'secrets'"
             [attr.aria-current]="manage && managementSection === 'secrets' ? 'page' : null"
             [disabled]="busy"
             (click)="openManagement('secrets')"
           >
-            <runloom-icon name="shield" /><span class="nav-text">{{ auth.teamAdmin() ? 'Secrets and variables' : 'Secrets' }}</span>
+            <runloom-icon name="shield" /><span class="nav-text">Secrets and variables</span>
           </button>
-          @if (auth.teamAdmin()) {
           <button aria-label="Database connections" [class.active]="manage && managementSection === 'connections'" [attr.aria-current]="manage && managementSection === 'connections' ? 'page' : null" [disabled]="busy || !auth.team()" (click)="openManagement('connections')"><runloom-icon name="arrow" /><span class="nav-text">Connections</span></button>
-          }
           </div>
         }
         </div>
