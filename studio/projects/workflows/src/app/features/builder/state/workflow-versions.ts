@@ -26,6 +26,7 @@ interface WorkflowVersionsContext extends BuilderFeedback {
   selectFirstStep(): void;
   syncJson(): void;
   saveSettled?(): void;
+  nodeRenames?(): { renames: Record<string, string>; saved(): void };
 }
 
 // Commit/publish/history orchestration; draft ownership stays with the builder.
@@ -45,6 +46,7 @@ export class WorkflowVersions {
     this.lastWriteSucceeded = false;
     this.saveFailed = false;
     const generation = this.context.documentGeneration;
+    const renames = this.context.nodeRenames?.();
     const submitted = structuredClone(this.context.definition);
     const projectId = this.context.workflowProjectId;
     const snapshot = this.context.editSnapshot();
@@ -54,8 +56,10 @@ export class WorkflowVersions {
         submitted,
         automatic ? 'Autosave draft' : this.commitMessage.trim() || 'Updated workflow',
         projectId,
+        renames?.renames,
       );
       if (this.context.destroyed || generation !== this.context.documentGeneration) return false;
+      renames?.saved();
       this.context.acceptSaved(saved, snapshot, projectId);
       this.lastWriteSucceeded = true;
       await this.context.loadDefinitions();

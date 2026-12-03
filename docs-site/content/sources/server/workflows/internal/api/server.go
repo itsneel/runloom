@@ -108,6 +108,7 @@ func (s *Server) routes() {
 	for _, method := range []string{"GET", "POST", "PUT", "DELETE"} {
 		s.mux.HandleFunc(method+" /api/v1/studio/definitions/{id}/edit-lock", s.editLock)
 	}
+	s.mux.HandleFunc("GET /api/v1/studio/definitions/{id}/node-attribution", s.nodeAttribution)
 	s.mux.HandleFunc("GET /api/v1/studio/definitions/{id}/history", s.definitionHistory)
 	s.mux.HandleFunc("GET /api/v1/studio/definitions/{id}/commits/{commit}", s.getDefinitionCommit)
 	s.mux.HandleFunc("POST /api/v1/studio/definitions/{id}/commits/{commit}/restore", s.restoreDefinitionCommit)
@@ -243,7 +244,20 @@ func (s *Server) saveDefinition(w http.ResponseWriter, r *http.Request) {
 		writeProjectError(w, store.ErrProjectNotFound)
 		return
 	}
-	value, commit, err := s.modules.Catalog.CommitDraft(value, store.CommitMeta{Actor: actor, Message: requestCommitMessage(r, "Updated workflow")})
+	var renames map[string]string
+	if raw := r.Header.Get("X-Runloom-Node-Renames"); raw != "" {
+		if len(raw) > 16384 || json.Unmarshal([]byte(raw), &renames) != nil || len(renames) > definition.MaxSteps {
+			writeError(w, 422, fmt.Errorf("invalid node rename mapping"))
+			return
+		}
+		for to, from := range renames {
+			if !transferID.MatchString(to) || !transferID.MatchString(from) {
+				writeError(w, 422, fmt.Errorf("invalid node rename IDs"))
+				return
+			}
+		}
+	}
+	value, commit, err := s.modules.Catalog.CommitDraft(value, store.CommitMeta{Actor: actor, ActorName: actorDisplayName(r), Renames: renames, Message: requestCommitMessage(r, "Updated workflow")})
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err)
 		return
@@ -340,6 +354,7 @@ func (s *Server) getDefinitionCommit(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
+	value.NodeHistory = nil
 	writeJSON(w, http.StatusOK, value)
 }
 
@@ -359,7 +374,7 @@ func (s *Server) restoreDefinitionCommit(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	actor := requestActor(r, "api-user")
-	value, commit, err := s.modules.Catalog.RestoreCommit(r.PathValue("id"), r.PathValue("commit"), store.CommitMeta{Actor: actor, Message: body.Message})
+	value, commit, err := s.modules.Catalog.RestoreCommit(r.PathValue("id"), r.PathValue("commit"), store.CommitMeta{Actor: actor, ActorName: actorDisplayName(r), Message: body.Message})
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -444,7 +459,7 @@ func (s *Server) publishDefinition(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := requestActor(r, "api-user")
-	value, err := s.modules.Catalog.PublishWithCommit(r.PathValue("id"), store.CommitMeta{Actor: actor, Message: requestCommitMessage(r, "")})
+	value, err := s.modules.Catalog.PublishWithCommit(r.PathValue("id"), store.CommitMeta{Actor: actor, ActorName: actorDisplayName(r), Message: requestCommitMessage(r, "")})
 	if err != nil {
 		writeStoreError(w, err)
 		return

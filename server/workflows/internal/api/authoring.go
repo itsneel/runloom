@@ -204,7 +204,7 @@ func (s *Server) applyAuthoring(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 422, map[string]string{"detail": err.Error()})
 		return
 	}
-	result, err := backend.CommitAuthoring(r.Context(), store.AuthoringBatch{RequestID: body.RequestID, Fingerprint: fingerprint, Actor: actor, ParentHash: parentHash, ProjectID: fresh.ProjectID, SourceVersion: sourceVersion, Parent: parent, Child: child, Mode: body.Proposal.Operation, Restore: body.Restore})
+	result, err := backend.CommitAuthoring(r.Context(), store.AuthoringBatch{RequestID: body.RequestID, Fingerprint: fingerprint, Actor: actor, ActorName: actorDisplayName(r), ParentHash: parentHash, ProjectID: fresh.ProjectID, SourceVersion: sourceVersion, Parent: parent, Child: child, Mode: body.Proposal.Operation, Restore: body.Restore})
 	if errors.Is(err, store.ErrAuthoringConflict) {
 		writeJSON(w, 409, map[string]string{"detail": err.Error()})
 		return

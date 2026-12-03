@@ -833,6 +833,7 @@ export function studioSpec(workflow, schedule) {
       parameters: [
         edit,
         commit,
+        header('X-Runloom-Node-Renames', false, 'Optional JSON map of new step IDs to their previous saved IDs for one-to-one renames.'),
         header(
           'X-Runloom-Project',
           false,
@@ -864,6 +865,13 @@ export function studioSpec(workflow, schedule) {
       ],
     },
   );
+  const nodeStamp = obj({ actor: str(), name: str(), at: str(), source: str(), origin: str() }, ['actor', 'at']);
+  add('get', '/definitions/{id}/node-attribution', 'nodeAttribution', 'Definitions',
+    'Read saved authorship for editable canvas nodes', {
+      parameters: [query('version', integer(0), 'Zero (default) selects the draft; a positive number selects that published version.')],
+      result: { type: 'object', additionalProperties: obj({ created: nodeStamp, updated: nodeStamp, first_seen: bool }, ['created']) },
+      description: 'Team-scoped authorship keyed by step ID, @trigger, or @handler:<id>. Legacy first_seen identifies the first recorded save. An empty creation timestamp indicates unavailable history.',
+    });
   add(
     'get',
     '/definitions/{id}/history',

@@ -19,6 +19,14 @@ Navigating from the builder to Projects asks before discarding unsaved edits. Pr
 
 Projects are one level of folders within a team, not nested directories. Workflow IDs remain unique across the team, not just within a project. Duplicate display names across projects are allowed. Cross-team moves and project-specific roles are not provided.
 
+## See who added or edited a canvas node
+
+Hover over a step, trigger or signal handler, or focus it with the keyboard. The tooltip shows who first saved it and when. **Updated by** appears after someone saves a change to that node’s configuration. Moving a card, changing a sibling step or publishing the same configuration preserves its timestamps. Press Escape to dismiss the tooltip.
+
+Times use your local calendar. Saves today show **now**, **1m ago** or **2h ago**. Yesterday’s saves show the time, and older saves show the date and time. A published version shows its own saved authorship. An unsaved new node shows **Unsaved**.
+
+Lumi edits identify the signed-in user and say **via Lumi**. Copies and imports identify the destination user and source workflow. For nodes from older installations, **First saved by** identifies the earliest available save for that node ID. Changing an existing step’s ID through its settings preserves attribution. When raw JSON replaces an ID without a rename mapping, the new ID starts its own history.
+
 ## Reuse one child across projects
 
 Open **Workflows → Shared workflows** from a team project. An editor or admin can create the Shared project this way. If a project named Shared already exists, Studio opens it. New workflows started there default to **Child**. Publish the child, then select its exact version in a **Subworkflow** node in each parent project. Parents keep their own version pins. The Shared folder uses the same team permissions, rename and move behavior as other projects. [Subworkflows](schedules-and-subworkflows.md)

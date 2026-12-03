@@ -15,7 +15,13 @@ import {
   inject,
 } from '@angular/core';
 import { UiIcon } from '@runloom/studio-platform';
-import type { WorkflowStep, WorkflowSignalHandler } from '../../../../core/models/workflow.types';
+import { WorkflowApiService } from '../../../../core/api/workflow-api.service';
+import { attributionLines } from './node-attribution';
+import type {
+  NodeAttribution,
+  WorkflowStep,
+  WorkflowSignalHandler,
+} from '../../../../core/models/workflow.types';
 import type { StepLocation } from '../../model/workflow-tree';
 import { buildCanvas, edgeGeometry, NODE_HEIGHT, NODE_WIDTH, zoomAt } from './canvas-layout';
 import type { CanvasEdge, CanvasNode, CanvasScene, Point } from './canvas-layout';
@@ -34,6 +40,98 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
   @Input() nodeErrors: Record<string, string> = {};
   @Input() positions: Record<string, Point> = {};
   @Input() workflowKey = '';
+  @Input() attributionRevision = 0;
+  @Input() attributionVersion = 0;
+  @Input() persisted = false;
+  private readonly api = inject(WorkflowApiService);
+  private attributionContext = '';
+  private attribution?: Promise<Record<string, NodeAttribution>>;
+  private hoverTarget?: HTMLElement;
+  private focusTarget?: HTMLElement;
+  private activeAnchor?: HTMLElement;
+  private closeTimer?: ReturnType<typeof setTimeout>;
+  private clock?: ReturnType<typeof setInterval>;
+  readonly tooltipId = 'node-attribution-' + crypto.randomUUID();
+  tooltip?: { key: string; x: number; y: number; lines: string[] };
+
+  showAttribution(anchor: HTMLElement, focus: boolean): void {
+    if (anchor.classList.contains('synthetic-node')) return;
+    if (focus) this.focusTarget = anchor;
+    else this.hoverTarget = anchor;
+    this.openAttribution(anchor);
+  }
+  leaveAttribution(anchor: HTMLElement, focus: boolean, event: MouseEvent | FocusEvent): void {
+    if (event.relatedTarget instanceof Node && anchor.contains(event.relatedTarget)) return;
+    if (focus) this.focusTarget = undefined;
+    else this.hoverTarget = undefined;
+    this.scheduleTooltipClose();
+  }
+  holdTooltip(): void {
+    clearTimeout(this.closeTimer);
+  }
+  scheduleTooltipClose(): void {
+    this.holdTooltip();
+    this.closeTimer = setTimeout(() => {
+      const target = this.hoverTarget || this.focusTarget;
+      if (target) this.openAttribution(target);
+      else this.dismissTooltip();
+      this.cdr.markForCheck();
+    }, 150);
+  }
+  @HostListener('document:keydown.escape')
+  dismissTooltip(): void {
+    this.focusTarget = undefined;
+    this.hoverTarget = undefined;
+    this.hideTooltip();
+  }
+  private hideTooltip(): void {
+    this.holdTooltip();
+    clearInterval(this.clock);
+    this.activeAnchor = undefined;
+    this.tooltip = undefined;
+  }
+  private openAttribution(anchor: HTMLElement): void {
+    this.holdTooltip();
+    const key = anchor.dataset['nodeId'];
+    if (!key || anchor.classList.contains('synthetic-node')) return;
+    if (this.activeAnchor === anchor && this.tooltip?.key === key) return;
+    this.hideTooltip();
+    this.activeAnchor = anchor;
+    const rect = anchor.getBoundingClientRect();
+    const width = Math.min(320, window.innerWidth - 16);
+    const x = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    const y = rect.bottom + 88 < window.innerHeight ? rect.bottom + 4 : Math.max(8, rect.top - 80);
+    const tip = (this.tooltip = {
+      key,
+      x,
+      y,
+      lines: [this.persisted ? 'Loading authorship…' : 'Unsaved'],
+    });
+    if (!this.persisted) return;
+    const pending = (this.attribution ??= this.api.nodeAttribution(
+      this.workflowKey,
+      this.attributionVersion,
+    ));
+    void pending
+      .then((records) => {
+        if (this.tooltip !== tip) return;
+        const record = Object.hasOwn(records, key) ? records[key] : undefined;
+        const refresh = () => {
+          tip.lines = record ? attributionLines(record, new Date()) : ['Unsaved'];
+          this.cdr.markForCheck();
+        };
+        refresh();
+        this.clock = setInterval(refresh, 15000);
+      })
+      .catch(() => {
+        if (this.attribution === pending) this.attribution = undefined;
+        if (this.tooltip === tip) {
+          tip.lines = ['Authorship unavailable'];
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
   @Input() selected?: WorkflowStep;
   @Input() editable = false;
   @Input() palette: Array<{ type: string; label: string; icon: string }> = [];
@@ -60,6 +158,24 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
   private suppressClick = false;
 
   ngDoCheck(): void {
+    const context = JSON.stringify([
+      this.workflowKey,
+      this.attributionVersion,
+      this.attributionRevision,
+      this.persisted,
+    ]);
+    if (context !== this.attributionContext) {
+      const sameDocument = this.documentKey === this.workflowKey;
+      const anchor = sameDocument ? this.activeAnchor : undefined;
+      this.attributionContext = context;
+      this.attribution = undefined;
+      this.hideTooltip();
+      if (anchor && anchor.isConnected) this.openAttribution(anchor);
+      if (!sameDocument) {
+        this.hoverTarget = undefined;
+        this.focusTarget = undefined;
+      }
+    }
     // Include object replacement, so connection targets never keep stale arrays
     // after save/reload. Pointer movement changes only scene coordinates.
     const signature = JSON.stringify([this.workflowKey, this.steps, this.positions, this.handlers]);
@@ -90,6 +206,7 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
     this.scheduleFit();
   }
   ngOnDestroy(): void {
+    this.dismissTooltip();
     cancelAnimationFrame(this.frame);
   }
   private scheduleFit(): void {
@@ -122,6 +239,7 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
   }
   onWheel(event: WheelEvent): void {
     event.preventDefault();
+    this.dismissTooltip();
     if (this.gesture) return;
     const factor =
       event.deltaMode === 1
@@ -220,6 +338,7 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
     this.suppressClick = false;
   }
   movePointer(event: PointerEvent): void {
+    if (this.gesture && this.tooltip) this.dismissTooltip();
     const gesture = this.gesture;
     if (!gesture || gesture.pointer !== event.pointerId) return;
     const dx = event.clientX - gesture.start.x,

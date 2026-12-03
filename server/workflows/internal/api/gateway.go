@@ -271,6 +271,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	r.Header.Set("X-Runloom-Actor", u.ID)
+	if len(parts) == 3 && parts[0] == "definitions" && parts[2] == "node-attribution" {
+		r = r.WithContext(context.WithValue(r.Context(), attributionUsersKey{}, s.Users))
+	}
 	t.server.Handler().ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), teamRoleKey{}, role)))
 }
 func principal(r *http.Request) access.User { return r.Context().Value(principalKey{}).(access.User) }

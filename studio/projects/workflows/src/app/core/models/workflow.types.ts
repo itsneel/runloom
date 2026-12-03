@@ -345,3 +345,16 @@ export interface RunHistory {
   run: WorkflowRunRecord;
   events: AuditEvent[];
 }
+
+export interface NodeStamp {
+  actor: string;
+  name?: string;
+  at: string;
+  source?: 'lumi' | 'import' | 'duplicate';
+  origin?: string;
+}
+export interface NodeAttribution {
+  created: NodeStamp;
+  updated?: NodeStamp;
+  first_seen?: boolean;
+}

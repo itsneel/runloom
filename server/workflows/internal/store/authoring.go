@@ -31,6 +31,7 @@ type authoringRecord struct {
 	Fingerprint string           `json:"fingerprint"`
 }
 type AuthoringBatch struct {
+	ActorName                                            string
 	Restore                                              bool
 	RequestID, Fingerprint, Actor, ParentHash, ProjectID string
 	Mode                                                 string
@@ -53,6 +54,9 @@ func (b AuthoringBatch) assignmentID() string {
 		return b.Parent.ID
 	}
 	return b.Child.ID
+}
+func (b AuthoringBatch) commitMeta(id string) CommitMeta {
+	return CommitMeta{Actor: b.Actor, ActorName: b.ActorName, Source: "lumi", Message: b.message(), newDefinition: b.Mode == "create" || id == b.Child.ID}
 }
 func (b AuthoringBatch) message() string {
 	if b.Restore {
@@ -168,7 +172,7 @@ func (s *PostgresStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (
 		if _, err = tx.ExecContext(ctx, `INSERT INTO runloom_definitions(definition_id,version,body) VALUES($1,0,$2) ON CONFLICT(definition_id,version) DO UPDATE SET body=EXCLUDED.body,created_at=CURRENT_TIMESTAMP`, d.ID, body); err != nil {
 			return AuthoringReceipt{}, err
 		}
-		if _, err = insertPostgresCommit(tx, d, CommitMeta{Actor: b.Actor, Message: b.message()}, "save", nil, ""); err != nil {
+		if _, err = insertPostgresCommit(tx, d, b.commitMeta(d.ID), "save", nil, ""); err != nil {
 			return AuthoringReceipt{}, err
 		}
 	}
@@ -268,7 +272,7 @@ func (s *MongoStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (Aut
 			if e != nil {
 				return nil, e
 			}
-			if _, e = s.insertCommit(tx, d, CommitMeta{Actor: b.Actor, Message: b.message()}, "save", nil, ""); e != nil {
+			if _, e = s.insertCommit(tx, d, b.commitMeta(d.ID), "save", nil, ""); e != nil {
 				return nil, e
 			}
 			if _, e = s.definitions.ReplaceOne(tx, bson.M{"definition_id": d.ID, "version": 0}, bson.M{"definition_id": d.ID, "version": 0, "body": body, "created_at": utcNow()}, options.Replace().SetUpsert(true)); e != nil {

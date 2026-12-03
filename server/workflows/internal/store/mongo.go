@@ -131,6 +131,11 @@ func (s *MongoStore) CommitDraft(value model.Definition, meta CommitMeta) (model
 	var commit DefinitionCommit
 	err = s.transaction(func(ctx context.Context) error {
 		var err error
+		count, err := s.definitions.CountDocuments(ctx, bson.M{"definition_id": normalized.ID, "version": 0}, options.Count().SetLimit(1))
+		if err != nil {
+			return err
+		}
+		meta.newDefinition = count == 0
 		commit, err = s.insertCommit(ctx, normalized, meta, "save", nil, "")
 		if err != nil {
 			return err
@@ -271,6 +276,11 @@ func (s *MongoStore) insertCommit(ctx context.Context, value model.Definition, m
 	}
 	body := value
 	commit := normalizeCommit(DefinitionCommit{CommitID: uuid.NewString(), DefinitionID: value.ID, Sequence: int64Value(counter["sequence"]), Kind: kind, Actor: meta.Actor, Message: meta.Message, PublishedVersion: publishedVersion, RestoredFromCommitID: restoredFrom, Body: &body})
+	previous, err := s.NodeHistory(ctx, value.ID, 0)
+	if err != nil {
+		return commit, err
+	}
+	commit.NodeHistory = commitNodes(previous, commit, meta)
 	document, err := jsonDocument(commit)
 	if err != nil {
 		return commit, err
@@ -284,7 +294,7 @@ func (s *MongoStore) ListCommits(definitionID string, limit int) ([]DefinitionCo
 	defer cancel()
 	cursor, err := s.commits.Find(ctx,
 		bson.M{"definition_id": definitionID},
-		options.Find().SetProjection(bson.M{"_id": 0, "body": 0}).SetSort(bson.D{{Key: "sequence", Value: -1}}).SetLimit(int64(limit)),
+		options.Find().SetProjection(bson.M{"_id": 0, "body": 0, "node_history": 0}).SetSort(bson.D{{Key: "sequence", Value: -1}}).SetLimit(int64(limit)),
 	)
 	if err != nil {
 		return nil, err

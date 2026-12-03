@@ -409,7 +409,7 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !same {
-		if _, _, err = s.modules.Catalog.CommitDraft(d, store.CommitMeta{Actor: u.ID, Message: message}); err != nil {
+		if _, _, err = s.modules.Catalog.CommitDraft(d, store.CommitMeta{Actor: u.ID, ActorName: actorDisplayName(r), Source: b.Mode, Origin: definition.DefinitionKey(source.ID, b.Version), Message: message}); err != nil {
 			writeStoreError(w, err)
 			return
 		}

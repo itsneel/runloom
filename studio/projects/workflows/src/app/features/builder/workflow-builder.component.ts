@@ -1,3 +1,4 @@
+import type { WorkflowStep } from '../../core/models/workflow.types';
 import { SignalHandlers } from './components/signal-handlers/signal-handlers.component';
 import type { AuthoringDraftRequest } from '@runloom/studio-platform';
 import { WorkflowHistory, isTextEditingTarget } from './state/workflow-history';
@@ -393,6 +394,14 @@ export class App implements OnInit, OnDestroy {
   }
 
   definition: WorkflowDefinition = emptyDefinition();
+  attributionRevision = 0;
+  attributionVersion = 0;
+  private savedNodeIDs = new WeakMap<WorkflowStep, string>();
+  private rememberNodeIDs(definition: WorkflowDefinition): void {
+    this.savedNodeIDs = new WeakMap(allDefinitionSteps(definition).map(step => [step, step.id]));
+    this.attributionVersion = definition.version;
+    this.attributionRevision++;
+  }
   private savedSnapshot = this.definitionSnapshot();
   readonly history = new WorkflowHistory(this.savedSnapshot);
   readonly autosave: WorkflowAutosave;
@@ -642,6 +651,7 @@ export class App implements OnInit, OnDestroy {
     this.jsonOpen = false;
     this.editor.selectedIndex = definition.steps.length ? 0 : -1;
     if (saved) {
+      this.rememberNodeIDs(definition);
       this.savedSnapshot = this.definitionSnapshot();
       this.savedProjectId = projectId;
     }
@@ -1458,6 +1468,20 @@ export class App implements OnInit, OnDestroy {
       saveSettled: () => {
         if (app.versions.lastWriteSucceeded) app.autosave.changed();
       },
+      nodeRenames: () => {
+        const renames: Record<string, string> = Object.create(null);
+        const submitted = allDefinitionSteps(app.definition).map(step => [step, step.id] as const);
+        for (const [step] of submitted) {
+          const old = app.savedNodeIDs.get(step);
+          if (old && old !== step.id) renames[step.id] = old;
+        }
+        return {
+          renames,
+          saved() {
+            for (const [step, id] of submitted) app.savedNodeIDs.set(step, id);
+          },
+        };
+      },
       acceptSaved: (definition, snapshot, projectId) => {
         app.autosave.reset();
         if (app.isNewWorkflow) {
@@ -1467,6 +1491,11 @@ export class App implements OnInit, OnDestroy {
         if (snapshot === app.editSnapshot()) {
           app.definition = definition;
           app.syncJson();
+        }
+        if (app.definition === definition) app.rememberNodeIDs(definition);
+        else {
+          app.attributionVersion = definition.version;
+          app.attributionRevision++;
         }
         app.savedSnapshot = app.definitionSnapshot(definition);
         if (projectId !== undefined) app.savedProjectId = projectId;

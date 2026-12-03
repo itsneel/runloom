@@ -63,11 +63,17 @@ type AuditEvent struct {
 }
 
 type CommitMeta struct {
-	Actor   string
-	Message string
+	Origin        string
+	newDefinition bool
+	ActorName     string
+	Source        string
+	Renames       map[string]string
+	Actor         string
+	Message       string
 }
 
 type DefinitionCommit struct {
+	NodeHistory          NodeHistory       `json:"node_history,omitempty" bson:"node_history,omitempty"`
 	CommitID             string            `json:"commit_id" bson:"commit_id"`
 	DefinitionID         string            `json:"definition_id" bson:"definition_id"`
 	Sequence             int64             `json:"sequence" bson:"sequence"`
@@ -124,6 +130,11 @@ func (s *Store) CommitDraft(value model.Definition, meta CommitMeta) (model.Defi
 	normalized.Version = 0
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	_, statErr := os.Stat(s.draftPath(normalized.ID))
+	if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
+		return normalized, DefinitionCommit{}, statErr
+	}
+	meta.newDefinition = errors.Is(statErr, os.ErrNotExist)
 	if err := s.write(s.draftPath(normalized.ID), normalized); err != nil {
 		return normalized, DefinitionCommit{}, err
 	}
@@ -304,6 +315,7 @@ func (s *Store) ListCommits(definitionID string, limit int) ([]DefinitionCommit,
 			return nil, err
 		}
 		value.Body = nil
+		value.NodeHistory = nil
 		values = append(values, value)
 	}
 	sort.Slice(values, func(i, j int) bool { return values[i].Sequence > values[j].Sequence })
@@ -555,6 +567,11 @@ func (s *Store) createCommitLocked(value model.Definition, meta CommitMeta, kind
 	}
 	body := value
 	commit := normalizeCommit(DefinitionCommit{CommitID: uuid.NewString(), DefinitionID: value.ID, Sequence: sequence, Kind: kind, Actor: meta.Actor, Message: meta.Message, PublishedVersion: publishedVersion, RestoredFromCommitID: restoredFrom, Body: &body})
+	previous, err := s.fileNodeHistory(context.Background(), value.ID, 0)
+	if err != nil {
+		return commit, err
+	}
+	commit.NodeHistory = commitNodes(previous, commit, meta)
 	path := filepath.Join(directory, fmt.Sprintf("%020d-%s.json", sequence, commit.CommitID))
 	return commit, s.writeJSON(path, commit)
 }

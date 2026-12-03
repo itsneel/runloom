@@ -51,6 +51,37 @@ try {
   const row = page
     .getByRole('row')
     .filter({ has: page.getByRole('button', { name: 'Details for main', exact: true }) });
+  // The fixture owns a saved echo node. Update it as a signed-in human, then
+  // inspect its saved authorship on the actual graph with mouse and keyboard.
+  const headers = {
+    authorization: 'Bearer admin',
+    'X-Runloom-Team': fixture.team,
+    'Content-Type': 'application/json',
+  };
+  const definitionsURL = api + '/api/v1/studio/definitions';
+  const main = await (await fetch(definitionsURL + '/main?version=0', { headers })).json();
+  main.steps[0].name = 'Review incoming order';
+  assert.equal(
+    (await fetch(definitionsURL, { method: 'POST', headers, body: JSON.stringify(main) })).status,
+    200,
+  );
+  assert.equal(
+    (await fetch(definitionsURL + '/main/publish', { method: 'POST', headers })).status,
+    200,
+  );
+  await row.getByRole('button', { name: 'Details for main', exact: true }).click();
+  const card = page.locator('article[data-node-id="echo"]');
+  await card.hover();
+  const tooltip = page.getByRole('tooltip');
+  await tooltip.getByText('Created by system · now', { exact: true }).waitFor();
+  await tooltip.getByText('Updated by admin@example.test · now', { exact: true }).waitFor();
+  await page.mouse.move(0, 0);
+  await tooltip.waitFor({ state: 'hidden' });
+  await card.locator('.node-select').focus();
+  await tooltip.getByText('Updated by admin@example.test · now', { exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await tooltip.waitFor({ state: 'hidden' });
+  await page.goBack();
   await row.getByRole('button', { name: 'Duplicate to…' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Destination team').selectOption(fixture.other_team);
@@ -66,7 +97,7 @@ try {
   const file = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Download release' }).click();
   const bytes = await readFile(await (await file).path());
-  assert.equal(JSON.parse(bytes).root.version, 1);
+  assert.equal(JSON.parse(bytes).root.version, 2);
   await page.getByRole('button', { name: 'Import release' }).click();
   await page.getByRole('dialog', { name: 'Import release' }).waitFor();
   await dialog
@@ -82,7 +113,7 @@ try {
   await page.getByRole('button', { name: 'New workflow', exact: true }).click();
   await page.getByRole('button', { name: 'Test child workflow', exact: true }).waitFor();
   console.log(
-    'PASS Studio duplicate across teams, release download and import, and shared child creation.',
+    'PASS node authorship on hover and keyboard focus, cross-team duplication, release import/export and shared child creation.',
   );
 } finally {
   await browser.close();

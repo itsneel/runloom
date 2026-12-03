@@ -15,6 +15,7 @@ export interface EditLockStatus {
 }
 import {
   DefinitionSummary,
+  NodeAttribution,
   DefinitionHistory,
   RunStatus,
   RunHistory,
@@ -232,6 +233,7 @@ export class WorkflowApiService {
     definition: WorkflowDefinition,
     message: string,
     projectId: string,
+    renames: Record<string, string> = {},
   ): Promise<WorkflowDefinition> {
     return firstValueFrom(
       this.http.post<WorkflowDefinition>('/api/v1/studio/definitions', definition, {
@@ -240,6 +242,7 @@ export class WorkflowApiService {
           'X-Runloom-Actor': 'studio-user',
           'X-Runloom-Commit-Message': message,
           'X-Runloom-Project': projectId,
+          ...(Object.keys(renames).length ? {'X-Runloom-Node-Renames': JSON.stringify(renames)} : {}),
         },
       }),
     );
@@ -259,6 +262,12 @@ export class WorkflowApiService {
         },
       ),
     );
+  }
+
+  nodeAttribution(id: string, version: number): Promise<Record<string,NodeAttribution>> {
+    return firstValueFrom(this.http.get<Record<string,NodeAttribution>>(
+      `/api/v1/studio/definitions/${encodeURIComponent(id)}/node-attribution?version=${version}`,
+    ));
   }
 
   definitionHistory(id: string): Promise<DefinitionHistory> {

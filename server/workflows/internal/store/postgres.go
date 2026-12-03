@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS runloom_definition_commits (
   created_at TIMESTAMPTZ NOT NULL,
   UNIQUE (definition_id, sequence)
 );
+ALTER TABLE runloom_definition_commits ADD COLUMN IF NOT EXISTS node_history JSONB;
 CREATE INDEX IF NOT EXISTS runloom_definition_commits_history_idx
   ON runloom_definition_commits (definition_id, sequence DESC);
 CREATE TABLE IF NOT EXISTS runloom_runs (
@@ -160,6 +161,9 @@ func (s *PostgresStore) CommitDraft(value model.Definition, meta CommitMeta) (mo
 	}
 	defer tx.Rollback()
 	if _, err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtext($1))`, normalized.ID); err != nil {
+		return normalized, DefinitionCommit{}, err
+	}
+	if err = tx.QueryRow(`SELECT NOT EXISTS(SELECT 1 FROM runloom_definitions WHERE definition_id=$1 AND version=0)`, normalized.ID).Scan(&meta.newDefinition); err != nil {
 		return normalized, DefinitionCommit{}, err
 	}
 	_, err = tx.Exec(`
@@ -562,6 +566,14 @@ func insertPostgresCommit(tx *sql.Tx, value model.Definition, meta CommitMeta, k
 	}
 	body := value
 	commit := normalizeCommit(DefinitionCommit{CommitID: uuid.NewString(), DefinitionID: value.ID, Sequence: sequence, Kind: kind, Actor: meta.Actor, Message: meta.Message, PublishedVersion: publishedVersion, RestoredFromCommitID: restoredFrom, Body: &body})
+	previous, err := postgresNodeHistory(context.Background(), tx, value.ID, 0)
+	if err != nil {
+		return commit, err
+	}
+	nodes, err := json.Marshal(commitNodes(previous, commit, meta))
+	if err != nil {
+		return commit, err
+	}
 	raw, err := json.Marshal(value)
 	if err != nil {
 		return commit, err
@@ -569,10 +581,10 @@ func insertPostgresCommit(tx *sql.Tx, value model.Definition, meta CommitMeta, k
 	_, err = tx.Exec(`
 INSERT INTO runloom_definition_commits (
  commit_id, definition_id, sequence, kind, actor, message,
- published_version, restored_from_commit_id, body, created_at
-) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+ published_version, restored_from_commit_id, body, created_at, node_history
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
 		commit.CommitID, commit.DefinitionID, commit.Sequence, commit.Kind, commit.Actor,
-		commit.Message, commit.PublishedVersion, nullableString(commit.RestoredFromCommitID), raw, commit.CreatedAt)
+		commit.Message, commit.PublishedVersion, nullableString(commit.RestoredFromCommitID), raw, commit.CreatedAt, nodes)
 	return commit, err
 }
 

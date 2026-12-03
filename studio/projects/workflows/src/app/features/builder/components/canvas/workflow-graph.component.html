@@ -54,7 +54,14 @@
     </div>
     <article
       *ngFor="let node of scene.nodes; trackBy: trackNode"
+      #nodeCard
       class="canvas-node"
+      [class.synthetic-node]="node.kind === 'finish' || node.kind === 'join'"
+      (mouseenter)="showAttribution(nodeCard,false)"
+      (mouseleave)="leaveAttribution(nodeCard,false,$event)"
+      (focusin)="showAttribution(nodeCard,true)"
+      (focusout)="leaveAttribution(nodeCard,true,$event)"
+      [attr.aria-describedby]="tooltip?.key === node.key ? tooltipId : null"
       [class.workflow-node]="node.kind === 'step'"
       [class.selected]="node.step === selected && node.kind === 'step'"
       [class.join-node]="node.kind === 'join'"
@@ -73,6 +80,7 @@
           *ngSwitchCase="'handler'"
           type="button"
           class="terminal-label signal-entry"
+          [attr.aria-describedby]="tooltip?.key === node.key ? tooltipId : null"
           (click)="select($event, node)"
         >
           <small>SIGNAL HANDLER</small><strong>{{ node.handler?.name || node.label }}</strong
@@ -81,6 +89,7 @@
         <ng-container *ngSwitchCase="'step'">
           <button
             class="node-select"
+            [attr.aria-describedby]="tooltip?.key === node.key ? tooltipId : null"
             type="button"
             [attr.aria-label]="
               'Edit ' +
@@ -173,4 +182,9 @@
       <runloom-icon name="plus" />
     </button>
   </div>
+</div>
+
+<div *ngIf="tooltip as tip" class="attribution-tooltip" role="tooltip" [id]="tooltipId"
+  [style.left.px]="tip.x" [style.top.px]="tip.y" (mouseenter)="holdTooltip()" (mouseleave)="scheduleTooltipClose()">
+  <div *ngFor="let line of tip.lines">{{ line }}</div>
 </div>

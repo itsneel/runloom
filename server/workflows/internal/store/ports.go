@@ -13,6 +13,7 @@ import (
 // Catalog is the authoring boundary. Execution consumers receive published
 // snapshots through this port, never a database connection.
 type Catalog interface {
+	NodeHistory(context.Context, string, int) (NodeHistory, error)
 	DeleteDraft(context.Context, string) error
 	SaveDraft(model.Definition) (model.Definition, error)
 	CommitDraft(model.Definition, CommitMeta) (model.Definition, DefinitionCommit, error)

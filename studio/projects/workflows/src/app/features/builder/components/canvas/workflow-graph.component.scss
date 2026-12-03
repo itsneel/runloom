@@ -281,3 +281,19 @@ runloom-icon {
 .signal-entry code {
   font-size: 10px;
 }
+
+.attribution-tooltip {
+  position: fixed;
+  z-index: 20;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 7px 11px;
+  border: 1px solid var(--rl-border);
+  border-radius: 8px;
+  background: var(--rl-surface);
+  color: var(--rl-ink);
+  box-shadow: var(--rl-shadow-panel);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
