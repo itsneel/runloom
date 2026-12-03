@@ -5,6 +5,8 @@ auth:
 ingress:
   enabled: true
   className: runloom-nginx
+  annotations:
+    nginx.org/client-max-body-size: "4m"
   host: studio.runloom.dev
   tls:
     - secretName: runloom-local-tls

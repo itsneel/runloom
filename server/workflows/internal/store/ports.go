@@ -34,6 +34,7 @@ type Prompts interface {
 }
 
 type Projects interface {
+	LinkRelease(context.Context, string, string, string) error
 	Environment(context.Context) (map[string]any, error)
 	SetEnvironmentVariable(context.Context, string, any, bool) error
 	DeleteEnvironmentVariable(context.Context, string) error

@@ -19,6 +19,28 @@ Navigating from the builder to Projects asks before discarding unsaved edits. Pr
 
 Projects are one level of folders within a team, not nested directories. Workflow IDs remain unique across the team, not just within a project. Duplicate display names across projects are allowed. Cross-team moves and project-specific roles are not provided.
 
+## Reuse one child across projects
+
+Open **Workflows → Shared workflows** from a team project. An editor or admin can create the Shared project this way. If a project named Shared already exists, Studio opens it. New workflows started there default to **Child**. Publish the child, then select its exact version in a **Subworkflow** node in each parent project. Parents keep their own version pins. The Shared folder uses the same team permissions, rename and move behavior as other projects. [Subworkflows](schedules-and-subworkflows.md)
+
+## Duplicate a saved workflow
+
+1. On a workflow row choose **Duplicate to…**. Select the saved draft or a published version, then select the destination team and project. Editors can copy within their team. A cross-team copy requires effective admin access in both teams.
+2. Enter the copy’s name. Studio generates a fresh ID. Choose **Preview changes**. For a cross-team copy, provision missing configuration at the destination or use **Map references in JSON** to change named references and child versions, then preview again.
+3. Choose **Save draft**. Open the destination project to edit the independent copy. The source, its published versions and its run history stay with the original. The copy starts as an unpublished draft.
+
+## Promote between hosted instances
+
+1. On the staging workflow row choose **Export release**, select an exact published version, and choose **Download release**. The JSON file includes executable definitions, inline code and prompts, canvas layout, pinned child definitions, and required configuration names. Treat the file like workflow source code. Vault values, connection passwords, team variable values, runs, schedules and execution grants stay in the source instance.
+2. Sign in to the production instance as a destination team admin, open the target project, and choose **Import release**. Select the file and the packaged workflow. Both instances can operate independently. The first import defaults to the source definition ID and lets you choose a different target. Later imports from that source team and definition reuse the linked production ID.
+3. Provision referenced production secrets, variables, connections and published prompts. When a package includes missing children, import the deepest child as a draft first, review and publish it in production, then repeat for its parents. Choose **Map references in JSON** to set destination child IDs and version pins, prompt references, connection IDs, secret names, or variable expressions. Test runs execute real activities using destination configuration.
+4. Choose **Preview changes**. Review field differences, local production edits, child-version differences, and the proposed definition. Missing required configuration blocks the import. An active edit lease or a concurrent change requires a fresh preview after the conflict is resolved.
+5. Choose **Save draft**, review and test the destination draft, then publish it explicitly when ready. Reimporting the same definition into its linked project skips an identical draft write. Publishing assigns a production version. Existing schedules and pinned callers continue to use their selected versions. To restore prior behavior for future versions, review and restore an earlier production commit as a draft, then publish.
+
+For a hosted installation, configure your external ingress or reverse proxy to accept request bodies up to 4 MiB on the Studio transfer routes. The Runloom Studio proxy and bundled ingress example allow this size.
+
+The Studio API exposes `GET /api/v1/studio/definitions/{id}/release?version=N` and `POST /api/v1/studio/transfers/preview` and `/apply`. Send the preview’s `expected` value with the same selection on apply. A stale preview returns 409, an active edit conflict returns 423, and unresolved release dependencies return 422. If saving the draft succeeds but its project assignment or release metadata write fails, preview and apply again to finish. Use the authenticated Studio API contract for request and response fields.
+
 ## Page URLs
 
 | Page | URL |

@@ -122,6 +122,9 @@ func TestProjectCatalogReopenAndReplicaUpdates(t *testing.T) {
 			_, err = first.SaveDraft(value)
 			require.NoError(t, err)
 			require.NoError(t, first.AssignProject(ctx, value.ID, p.ID))
+			require.NoError(t, first.LinkRelease(ctx, "source-key", value.ID, ""))
+			require.NoError(t, first.LinkRelease(ctx, "source-key", value.ID, "reviewed-hash"))
+			require.ErrorIs(t, first.LinkRelease(ctx, "source-key", "different-id", ""), ErrReleaseTargetConflict)
 			require.NoError(t, first.Close(ctx))
 			second := open()
 			defer second.Close(ctx)
@@ -129,6 +132,7 @@ func TestProjectCatalogReopenAndReplicaUpdates(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, p, catalog.Projects[p.ID])
 			require.Equal(t, p.ID, catalog.WorkflowProject(value.ID))
+			require.Equal(t, ReleaseTarget{DefinitionID: value.ID, LastHash: "reviewed-hash"}, catalog.ReleaseTargets["source-key"])
 			if test.driver == "file" {
 				return
 			}

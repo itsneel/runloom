@@ -5,13 +5,17 @@
     <div><p class="eyebrow">Workflow library / {{ projectName }}</p><h1 id="workflows-heading">Workflows</h1><p>Browse your workflows. Open Details to view the graph or start editing.</p></div>
     <button class="primary" type="button" [disabled]="!canCreate || !!openingId" (click)="create.emit()"><runloom-icon name="plus" /> New workflow</button>
   </header>
+  <runloom-workflow-transfer #transfer [projectId]="projectId" [projects]="projects" (saved)="reload.emit()" />
   <div class="project-toolbar">
+    <button *ngIf="canImport" type="button" (click)="transfer.open('import')">Import release</button>
+    <button *ngIf="projectName.toLowerCase() !== 'shared' && (canCreate || hasSharedProject)" type="button" (click)="shared.emit()" [disabled]="busy">Shared workflows</button>
     <label class="status-filter"><span>Project</span><select aria-label="Browse project" [ngModel]="projectId" [disabled]="loading || !!openingId" (ngModelChange)="selectProject.emit($event)"><option *ngFor="let project of projects" [value]="project.id">{{ project.name }}</option></select></label>
     <button *ngIf="canCreate" type="button" [disabled]="loading || !!openingId" (click)="renameProject.emit()">Rename project</button>
     <label *ngIf="canCreate" class="status-filter"><span>Example</span><select aria-label="Guided example" [(ngModel)]="selectedExample" [disabled]="busy || loading || !!openingId"><option value="review">Callback and review</option><option value="parallel-subworkflows">Parallel child workflows</option></select></label>
     <button *ngIf="canCreate" type="button" [disabled]="busy || loading || !!openingId" (click)="example.emit(selectedExample)">Try a guided example</button>
   </div>
 
+  <p *ngIf="projectName.toLowerCase() === 'shared'">Publish a child workflow here, then select its version in a Subworkflow node from any project in this team.</p>
   <section class="summary" aria-label="Project workflow summary" *ngIf="!loading && !error">
     <div><span>Workflows in project</span><strong>{{ workflows.length }}</strong></div>
     <div><span>With published versions</span><strong>{{ publishedCount }}</strong></div>
@@ -36,7 +40,7 @@
               <td><div class="identity"><span class="workflow-icon"><runloom-icon name="workflow" /></span><div><strong>{{ item.name }}</strong><code>{{ item.id }}</code></div></div></td>
               <td><span class="badge" [class.published]="item.latest_version > 0">{{ item.latest_version > 0 ? 'Published · v' + item.latest_version : 'Not published' }}</span><small *ngIf="item.latest_version > 0 && item.published_kind">{{ item.published_kind === 'child' ? 'Child workflow' : 'Main workflow' }}</small></td>
               <td><span class="draft-label">{{ item.has_draft ? 'Draft available' : 'No saved draft' }}</span></td>
-              <td class="actions"><button type="button" [attr.aria-label]="'Details for ' + item.name" [disabled]="busy || !!openingId" (click)="details.emit(item.id)">{{ openingId === item.id ? 'Opening…' : 'Details' }}<runloom-icon name="arrow" /></button><button *ngIf="canDelete && draftOnly(item)" class="danger" type="button" [disabled]="busy || !!openingId" [attr.aria-label]="'Delete workflow ' + item.name" (click)="deleteWorkflow.emit(item.id)">Delete</button></td>
+              <td class="actions"><button type="button" [attr.aria-label]="'Details for ' + item.name" [disabled]="busy || !!openingId" (click)="details.emit(item.id)">{{ openingId === item.id ? 'Opening…' : 'Details' }}<runloom-icon name="arrow" /></button><button *ngIf="canCreate" type="button" (click)="transfer.open('duplicate', item)">Duplicate to…</button><button *ngIf="item.latest_version" type="button" (click)="transfer.open('export', item)">Export release</button><button *ngIf="canDelete && draftOnly(item)" class="danger" type="button" [disabled]="busy || !!openingId" [attr.aria-label]="'Delete workflow ' + item.name" (click)="deleteWorkflow.emit(item.id)">Delete</button></td>
             </tr></tbody>
           </table>
         </div>

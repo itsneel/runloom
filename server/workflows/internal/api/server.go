@@ -102,6 +102,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/studio/definitions/validate", s.validateDefinition)
 	s.mux.HandleFunc("POST /api/v1/studio/definitions", s.saveDefinition)
 	s.mux.HandleFunc("GET /api/v1/studio/definitions", s.listDefinitions)
+	s.mux.HandleFunc("GET /api/v1/studio/definitions/{id}/release", s.workflowRelease)
 	s.mux.HandleFunc("GET /api/v1/studio/definitions/{id}", s.getDefinition)
 	s.mux.HandleFunc("DELETE /api/v1/studio/definitions/{id}", s.deleteDraftWorkflow)
 	for _, method := range []string{"GET", "POST", "PUT", "DELETE"} {

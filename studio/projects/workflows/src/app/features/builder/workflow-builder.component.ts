@@ -686,7 +686,9 @@ export class App implements OnInit, OnDestroy {
     void this.edit.releaseEditing();
     this.edit.editLost = false;
     this.edit.editLock = undefined;
-    this.replaceDefinition(emptyDefinition(), true, this.activeProjectId);
+    const draft = emptyDefinition();
+    if (this.projectName(this.activeProjectId).toLowerCase() === 'shared') draft.kind = 'child';
+    this.replaceDefinition(draft, true, this.activeProjectId);
     this.editor.selectedIndex = -1;
     this.testRun.run = undefined;
     this.versions.definitionHistory = undefined;
@@ -1092,6 +1094,22 @@ export class App implements OnInit, OnDestroy {
     this.message = '';
     this.changeDetector.markForCheck();
     return true;
+  }
+
+  async openSharedProject(): Promise<void> {
+    if (this.projectBusy) return;
+    this.projectBusy = true;
+    let project = this.projects.find(p => p.name.toLowerCase() === 'shared');
+    try {
+      if (!project && this.auth.canEdit()) {
+        try { project = await this.api.createProject('Shared'); }
+        catch (e) { if ((e as { status?: number }).status !== 409) throw e; }
+        await this.loadProjects();
+        project = this.projects.find(p => p.name.toLowerCase() === 'shared');
+      }
+    } catch (error) { this.handleError(error); }
+    finally { this.projectBusy = false; this.changeDetector.markForCheck(); }
+    if (project && !this.destroyed) await this.openProject(project.id);
   }
 
   async createProject(): Promise<void> {

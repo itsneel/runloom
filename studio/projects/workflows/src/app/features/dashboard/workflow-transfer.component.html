@@ -1,0 +1,153 @@
+<p role="status" *ngIf="notice">{{ notice }}</p>
+<dialog #dialog aria-labelledby="transfer-title" (cancel)="busy && $event.preventDefault()">
+  <header>
+    <h2 id="transfer-title">
+      {{
+        mode === 'duplicate'
+          ? 'Duplicate workflow'
+          : mode === 'export'
+            ? 'Export release'
+            : 'Import release'
+      }}
+    </h2>
+    <button type="button" [disabled]="busy" (click)="dialog.close()">Close</button>
+  </header>
+  <fieldset [disabled]="busy">
+    @if (mode === 'import') {
+      <label
+        >Release file<input
+          #file
+          type="file"
+          accept=".json,application/json"
+          (change)="readFile(file.files?.[0])"
+      /></label>
+      @if (bundle) {
+        <label
+          >Packaged workflow<select [ngModel]="entry" (ngModelChange)="chooseEntry($event)">
+            @for (d of entries; track $index) {
+              <option [ngValue]="$index">{{ d.name }} · {{ d.id }} v{{ d.version }}</option>
+            }
+          </select></label
+        >
+        @if (entries.length > 1) {
+          <p>
+            Import and publish missing child workflows first, then map their production versions in
+            the parent.
+          </p>
+        }
+        @if (bundle.requirements.length) {
+          <details>
+            <summary>Release dependencies</summary>
+            <ol>
+              <li *ngFor="let ref of bundle.requirements">{{ ref }}</li>
+            </ol>
+          </details>
+        }
+      }
+    } @else {
+      <label
+        >Source version<select [(ngModel)]="version" (ngModelChange)="resetMappings()">
+          <option *ngIf="mode === 'duplicate' && item?.has_draft" [ngValue]="0">Saved draft</option>
+          <option *ngFor="let v of versions" [ngValue]="v">Published v{{ v }}</option>
+        </select></label
+      >
+    }
+    @if (mode === 'duplicate' || (mode === 'import' && bundle)) {
+      @if (mode === 'duplicate') {
+        <label
+          >Destination team<select [ngModel]="team" (ngModelChange)="changeTeam($event)">
+            <option *ngFor="let t of teams" [value]="t.id">{{ t.label }}</option>
+          </select></label
+        >
+      }
+      <label
+        >Destination project<select [(ngModel)]="project" (ngModelChange)="invalidate()">
+          <option *ngFor="let p of targets" [value]="p.id">{{ p.name }}</option>
+        </select></label
+      >
+      <label>Workflow name<input [(ngModel)]="name" (ngModelChange)="invalidate()" /></label>
+      <label
+        >Destination workflow ID<input [(ngModel)]="id" (ngModelChange)="invalidate()"
+      /></label>
+      @if (mapping) {
+        <label
+          >Destination definition<textarea
+            rows="12"
+            [(ngModel)]="overrides"
+            (ngModelChange)="invalidate()"
+          ></textarea>
+        </label>
+      }
+      @if (preview; as result) {
+        <p role="status">
+          {{
+            result.unchanged
+              ? 'Destination draft already matches.'
+              : result.current
+                ? 'Review changes to the existing destination workflow.'
+                : 'A new draft will be created.'
+          }}
+        </p>
+        <p *ngFor="let problem of result.problems" role="alert">{{ problem }}</p>
+        <p *ngFor="let warning of result.warnings" role="status">{{ warning }}</p>
+        @if (differences.length) {
+          <table>
+            <caption>
+              Changes to the destination draft
+            </caption>
+            <thead>
+              <tr>
+                <th>Field</th>
+                <th>Current</th>
+                <th>Proposed</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (change of differences; track $index) {
+                <tr>
+                  <th scope="row">{{ change.path }}</th>
+                  <td>{{ change.before }}</td>
+                  <td>{{ change.after }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          @if (truncatedDiff) {
+            <p>Showing the first 100 differences. Expand both definitions to review all fields.</p>
+          }
+        }
+        <div class="comparison">
+          <details *ngIf="result.current">
+            <summary>Current destination</summary>
+            <pre>{{ result.current | json }}</pre>
+          </details>
+          <details>
+            <summary>Proposed draft</summary>
+            <pre>{{ result.proposed | json }}</pre>
+          </details>
+        </div>
+        <button type="button" (click)="editMappings()">Map references in JSON</button>
+      }
+      <footer>
+        <button type="button" (click)="review()" [disabled]="!project || !name.trim() || !id">
+          Preview changes
+        </button>
+        <button
+          type="button"
+          class="primary"
+          (click)="apply()"
+          [disabled]="!preview || !!preview.problems?.length"
+        >
+          Save draft
+        </button>
+      </footer>
+    }
+    @if (mode === 'export') {
+      <button type="button" class="primary" (click)="download()" [disabled]="!version">
+        Download release
+      </button>
+    }
+  </fieldset>
+  <p role="status" *ngIf="busy">Working…</p>
+  <p role="alert" *ngIf="issue">{{ issue }}</p>
+</dialog>

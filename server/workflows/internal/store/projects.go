@@ -33,9 +33,16 @@ type Project struct {
 	UpdatedAt string `json:"updated_at,omitempty" bson:"updated_at,omitempty"`
 }
 
+// ReleaseTarget records the destination of a staged workflow and its last imported content.
+type ReleaseTarget struct {
+	DefinitionID string `json:"definition_id" bson:"definition_id"`
+	LastHash     string `json:"last_hash,omitempty" bson:"last_hash,omitempty"`
+}
+
 // Folder membership is team metadata, not part of an executable/versioned
 // definition. Moving a workflow never rewrites a published snapshot or run.
 type ProjectCatalog struct {
+	ReleaseTargets   map[string]ReleaseTarget `json:"release_targets,omitempty" bson:"release_targets,omitempty"`
 	Environment      map[string]any           `json:"environment,omitempty" bson:"environment,omitempty"`
 	BudgetPolicies   map[string]budget.Policy `json:"budget_policies,omitempty" bson:"budget_policies,omitempty"`
 	BudgetChanges    []budget.Change          `json:"budget_changes,omitempty" bson:"budget_changes,omitempty"`
@@ -60,6 +67,28 @@ func (c ProjectCatalog) WorkflowProject(id string) string {
 		return project
 	}
 	return DefaultProjectID
+}
+
+var ErrReleaseTargetConflict = errors.New("release source is already linked to a different destination workflow")
+
+// Reserve the stable destination before the first import writes a draft. A retry
+// after a failed draft write reuses the same ID. Set lastHash after assignment.
+func (s *projectStore) LinkRelease(ctx context.Context, source, target, lastHash string) error {
+	return s.updateProjects(ctx, func(c *ProjectCatalog) error {
+		link := c.ReleaseTargets[source]
+		if link.DefinitionID != "" && link.DefinitionID != target {
+			return ErrReleaseTargetConflict
+		}
+		if c.ReleaseTargets == nil {
+			c.ReleaseTargets = make(map[string]ReleaseTarget)
+		}
+		link.DefinitionID = target
+		if lastHash != "" {
+			link.LastHash = lastHash
+		}
+		c.ReleaseTargets[source] = link
+		return nil
+	})
 }
 
 type projectDocument struct {

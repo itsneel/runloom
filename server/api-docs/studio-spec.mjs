@@ -967,6 +967,36 @@ export function studioSpec(workflow, schedule) {
     description:
       'JavaScript only. Maximum source 32 KiB, input JSON 256 KiB, total request 512 KiB. Real code execution; no workflow start. Capacity failures return 429 with Retry-After: 1.',
   });
+  const releasePackage = obj({
+    format: enumeration(['runloom.workflow-release/v1']),
+    source_team: str(),
+    root: ref('DraftWorkflowDefinition'),
+    children: { type: 'object', additionalProperties: ref('DraftWorkflowDefinition') },
+    requirements: array(str()),
+  }, ['format', 'source_team', 'root', 'children', 'requirements']);
+  add('get', '/definitions/{id}/release', 'exportWorkflowRelease', 'Definitions',
+    'Export a published workflow and its exact child versions', {
+      parameters: [{ ...query('version', integer(1)), required: true }],
+      result: releasePackage,
+      description: 'Returns portable workflow JSON with configuration reference names. Secret values, database passwords, team variable values, schedules, and run history are excluded.',
+    });
+  for (const action of ['preview', 'apply']) {
+    const apply = action === 'apply';
+    add('post', '/transfers/' + action, action + 'WorkflowTransfer', 'Definitions',
+      apply ? 'Save a reviewed destination draft' : 'Compare a copy or release with the destination draft', {
+        role: 'team editor/admin to duplicate within one team, effective admin in both teams for cross-team copies, destination admin to import',
+        body: obj({
+          mode: enumeration(['duplicate', 'import']), source_id: str(), version: integer(0),
+          team: str(), project: str(), id: str(), name: str(), release: releasePackage,
+          candidate: ref('DraftWorkflowDefinition'), expected: str(),
+        }, ['mode', 'source_id', 'version', 'team', 'project', 'id', 'name', ...(apply ? ['expected'] : [])]),
+        result: apply ? obj({id: str(), unchanged: bool}) : obj({
+          expected: str(), unchanged: bool, problems: array(str()), warnings: array(str()),
+          current: { anyOf: [ref('DraftWorkflowDefinition'), {type: 'null'}] }, proposed: ref('DraftWorkflowDefinition'),
+        }),
+        description: 'The header selects the source team for a duplicate or the destination team for an import. The body selects the destination project and team. Preview performs no writes. Apply repeats authorization and dependency checks under the destination edit reservation. A stale preview returns 409, a conflicting editor 423, and unresolved dependencies 422. Duplicate IDs cannot overwrite a workflow. Imports remember the destination ID by source team and definition ID. Nothing is published or executed.',
+      });
+  }
   add('get', '/projects', 'listProjects', 'Projects', 'List authoring folders', {
     result: array(ref('Project')),
   });
@@ -1449,7 +1479,7 @@ export function studioSpec(workflow, schedule) {
       tags: ['Connections'],
       summary: 'Create or update a database connection',
       description:
-        'Team editors and admins can create connections. Only effective team admins can change saved settings. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.',
+        'Required access: team editor or admin to create connections, effective team admin to change saved settings. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.',
       'x-required-role': 'team editor or admin to create, effective team admin to replace',
       parameters: [
         { name: 'org', in: 'path', required: true, schema: { type: 'string' } },
@@ -1483,7 +1513,7 @@ export function studioSpec(workflow, schedule) {
       tags: ['Connections'],
       summary: 'Delete connection and encrypted password',
       description:
-        'Only effective team admins can delete connections. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.',
+        'Required access: effective team admin to delete connections. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.',
       'x-required-role': 'team admin',
       parameters: [
         { name: 'org', in: 'path', required: true, schema: { type: 'string' } },

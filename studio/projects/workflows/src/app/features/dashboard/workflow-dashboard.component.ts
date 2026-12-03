@@ -1,3 +1,4 @@
+import { WorkflowTransfer } from './workflow-transfer.component';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -7,7 +8,7 @@ import { filterWorkflows, WorkflowStatusFilter } from './workflow-dashboard.mode
 
 @Component({
   selector: 'runloom-workflow-dashboard',
-  imports: [CommonModule, FormsModule, UiIcon],
+  imports: [CommonModule, FormsModule, UiIcon, WorkflowTransfer],
   templateUrl: './workflow-dashboard.component.html',
   styleUrl: './workflow-dashboard.component.scss',
 })
@@ -32,12 +33,15 @@ export class WorkflowDashboard {
   @Output() selectProject = new EventEmitter<string>();
   @Output() renameProject = new EventEmitter<void>();
   @Output() example = new EventEmitter<'greeting' | 'review' | 'parallel-subworkflows'>();
+  @Input() canImport = false;
+  @Output() shared = new EventEmitter<void>();
   @Output() backToProjects = new EventEmitter<void>();
   @Output() deleteWorkflow = new EventEmitter<string>();
   draftOnly(item: DefinitionSummary): boolean { return item.has_draft && !(item.latest_version > 0) && !item.published_versions?.length; }
   search = '';
   selectedExample: 'review' | 'parallel-subworkflows' = 'review';
   status: WorkflowStatusFilter = 'all';
+  get hasSharedProject(): boolean { return this.projects.some(p => p.name.toLowerCase() === 'shared'); }
   get visibleWorkflows(): DefinitionSummary[] { return filterWorkflows(this.workflows, this.search, this.status); }
   get publishedCount(): number { return this.workflows.filter(item => item.latest_version > 0).length; }
   get draftCount(): number { return this.workflows.filter(item => item.has_draft).length; }

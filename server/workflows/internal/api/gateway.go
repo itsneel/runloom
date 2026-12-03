@@ -58,6 +58,8 @@ func NewServiceGateway(role string, base *Server, d *access.Directory, v access.
 	}
 	g.Role = role
 	g.management = http.NewServeMux()
+	g.management.HandleFunc("POST /api/v1/studio/transfers/preview", g.transfer)
+	g.management.HandleFunc("POST /api/v1/studio/transfers/apply", g.transfer)
 	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/teams/{team}/connections", g.connections)
 	g.management.HandleFunc("PUT /api/v1/studio/orgs/{org}/teams/{team}/connections/{connection}", g.connections)
 	g.management.HandleFunc("DELETE /api/v1/studio/orgs/{org}/teams/{team}/connections/{connection}", g.connections)
@@ -243,6 +245,11 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method != "GET" && role == "viewer" {
 		writeError(w, 403, fmt.Errorf("viewer access is read-only"))
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/api/v1/studio/transfers/") {
+		r.Header.Set("X-Runloom-Actor", u.ID)
+		g.management.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), transferDirectoryKey{}, s)))
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/studio/")

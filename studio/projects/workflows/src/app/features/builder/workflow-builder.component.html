@@ -29,6 +29,8 @@
   } @else {
     <runloom-workflow-dashboard
       [workflows]="visibleDefinitions"
+      [canImport]="auth.teamAdmin()"
+      (shared)="openSharedProject()"
       [projects]="projects"
       [projectId]="activeProjectId"
       [projectName]="projectName(activeProjectId)"
