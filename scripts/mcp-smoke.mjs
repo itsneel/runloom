@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 
-// Run only inside the smoke suite's synthetic team. No token or run payload is logged.
-export async function verifyMcp(base, team, authorization) {
+// Only the local smoke suite calls these helpers. Use its synthetic team and
+// keep all credentials in memory. Assertion messages contain no payloads.
+function controls(base, team, authorization) {
   const headers = {
     Authorization: authorization,
     'Content-Type': 'application/json',
     'X-Runloom-Team': team,
   };
-  const access = base + '/api/v1/studio/mcp/access/';
-  async function control(path, method, body) {
-    const response = await fetch(access + path, {
+  return async (path, method, body) => {
+    const response = await fetch(base + '/api/v1/studio/mcp/access/' + path, {
       method,
       headers,
       body: JSON.stringify(body),
@@ -17,13 +17,14 @@ export async function verifyMcp(base, team, authorization) {
     });
     assert.ok(response.ok, 'MCP control ' + method + ' returned ' + response.status);
     if (response.status !== 204) return response.json();
-  }
-  await control('enabled', 'PUT', { enabled: true });
-  let key,
-    sequence = 0,
+  };
+}
+
+async function connect(base, key) {
+  let sequence = 0,
     protocol = '2025-11-25';
-  async function rpc(method, params) {
-    return fetch(base + '/api/v1/mcp', {
+  const rpc = (method, params) =>
+    fetch(base + '/api/v1/mcp', {
       method: 'POST',
       headers: {
         Authorization: 'Bearer ' + key,
@@ -34,14 +35,30 @@ export async function verifyMcp(base, team, authorization) {
       body: JSON.stringify({ jsonrpc: '2.0', id: ++sequence, method, params }),
       signal: AbortSignal.timeout(30000),
     });
-  }
-  async function call(name, args) {
-    const response = await rpc('tools/call', { name, arguments: args });
-    assert.equal(response.status, 200, name);
-    const { result } = await response.json();
-    assert.ok(result && !result.isError, name + ' failed');
-    return JSON.parse(result.content[0].text);
-  }
+  const response = await rpc('initialize', {
+    protocolVersion: protocol,
+    capabilities: {},
+    clientInfo: { name: 'runloom-smoke', version: '1' },
+  });
+  assert.equal(response.status, 200);
+  const handshake = await response.json();
+  protocol = handshake.result.protocolVersion;
+  assert.equal(handshake.result.serverInfo.name, 'runloom');
+  return {
+    rpc,
+    async call(name, args, denied = false) {
+      const response = await rpc('tools/call', { name, arguments: args });
+      assert.equal(response.status, 200, name);
+      const { result } = await response.json();
+      assert.equal(Boolean(result?.isError), denied, name);
+      if (!denied) return JSON.parse(result.content[0].text);
+    },
+  };
+}
+
+export async function verifyMcp(base, team, authorization) {
+  const control = controls(base, team, authorization);
+  await control('enabled', 'PUT', { enabled: true });
   try {
     const created = await control('connections', 'POST', {
       name: 'Service verification',
@@ -49,18 +66,9 @@ export async function verifyMcp(base, team, authorization) {
       project: 'default',
       permissions: ['drafts:read', 'drafts:write', 'drafts:test', 'workflows:publish', 'runs:read'],
     });
-    key = created.token;
-    const response = await rpc('initialize', {
-      protocolVersion: protocol,
-      capabilities: {},
-      clientInfo: { name: 'runloom-smoke', version: '1' },
-    });
-    assert.equal(response.status, 200);
-    const handshake = await response.json();
-    protocol = handshake.result.protocolVersion;
-    assert.equal(handshake.result.serverInfo.name, 'runloom');
-    assert.equal((await call('get_node_definition', { type: 'approval' })).type, 'approval');
-    const draft = await call('create_draft', {
+    const client = await connect(base, created.token);
+    assert.equal((await client.call('get_node_definition', { type: 'approval' })).type, 'approval');
+    const draft = await client.call('create_draft', {
       project: 'default',
       definition: {
         schema_version: '1.0',
@@ -69,13 +77,44 @@ export async function verifyMcp(base, team, authorization) {
       },
     });
     const args = { workflow: draft.definition.id, revision: draft.revision };
-    const run = await call('test_draft', args);
+    const run = await client.call('test_draft', args);
     assert.ok(run.workflow_id);
-    await call('get_run', { run: run.workflow_id });
-    await call('publish_draft', args);
+    await client.call('get_run', { run: run.workflow_id });
+    await client.call('publish_draft', args);
     await control('connections/' + created.connection.id, 'DELETE');
-    assert.equal((await rpc('tools/list', {})).status, 401);
+    assert.equal((await client.rpc('tools/list', {})).status, 401);
   } finally {
     await control('enabled', 'PUT', { enabled: false });
+  }
+}
+
+export async function verifyMachineMcp(base, team, authorization, clientId, machine, workflow) {
+  const control = controls(base, team, authorization);
+  const created = await control('connections', 'POST', {
+    name: 'Machine verification',
+    client: clientId,
+    days: 1,
+    project: 'default',
+    permissions: ['workflows:read'],
+  });
+  assert.ok(!created.token);
+  try {
+    const response = await fetch(base + '/api/v1/mcp/token', {
+      method: 'POST',
+      headers: { Authorization: machine, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ connection: created.connection.id }),
+      signal: AbortSignal.timeout(15000),
+    });
+    assert.equal(response.status, 200, 'Service-account MCP exchange');
+    const token = await response.json();
+    const client = await connect(base, token.access_token);
+    const versions = await client.call('list_published', {});
+    assert.deepEqual(
+      versions.items.map((item) => [item.id, item.version]),
+      [[workflow, 1]],
+    );
+    await client.call('get_draft', { workflow }, true);
+  } finally {
+    await control('connections/' + created.connection.id, 'DELETE');
   }
 }

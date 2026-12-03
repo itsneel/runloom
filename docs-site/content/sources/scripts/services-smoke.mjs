@@ -1,5 +1,5 @@
 // Local-only live verification. Tokens remain in memory; synthetic records are retained.
-import { verifyMcp } from './mcp-smoke.mjs';
+import { verifyMcp, verifyMachineMcp } from './mcp-smoke.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -71,13 +71,15 @@ try {
   const definition='consumer-smoke-'+suffix;
   await request('/api/v1/studio/definitions',{schema_version:'1.0',id:definition,name:'Consumer service smoke',version:0,trigger:{type:'manual'},input_schema:{type:'object'},steps:[{id:'pause',type:'pause',message:'Consumer cancellation test'}],output:{ok:true}});
   await request(`/api/v1/studio/definitions/${definition}/publish`,{});
-  const account=await request(prefix+'/service-accounts',{name:'Service split smoke',scopes:['workflows:read','runs:start','runs:read','runs:cancel'],grants:[{definition_id:definition,versions:[1],input_fields:[],output_fields:['ok']}],requests_per_minute:120,max_concurrent_runs:2});
+  const account=await request(prefix+'/service-accounts',{name:'Service split smoke',scopes:['workflows:read','runs:start','runs:read','runs:cancel','mcp:access'],grants:[{definition_id:definition,versions:[1],input_fields:[],output_fields:['ok']}],requests_per_minute:120,max_concurrent_runs:2});
   assert(account.client_id&&account.client_secret,'One-time client credential missing');
   revoke=()=>request(prefix+'/service-accounts/'+account.client_id+'/revoke',{});
   const machineLogin=await fetch(base+'/auth/realms/runloom/protocol/openid-connect/token',{method:'POST',body:new URLSearchParams({grant_type:'client_credentials',client_id:account.client_id,client_secret:account.client_secret})});
   assert(machineLogin.ok,'Client credentials login failed');
   const machine='Bearer '+(await machineLogin.json()).access_token;
   account.client_secret='';
+  phase='machine MCP token exchange and grants';
+  await verifyMachineMcp(base,team.id,token,account.client_id,machine,definition);
   phase='consumer boundaries and idempotency';
   assert.equal((await fetch(base+'/api/v1/studio/me',{headers:{Authorization:machine}})).status,401);
   assert.equal((await fetch(base+'/api/v1/platform/me',{headers:{Authorization:machine}})).status,401);
