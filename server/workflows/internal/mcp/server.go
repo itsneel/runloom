@@ -50,6 +50,7 @@ func New(verify Verify, execute Execute) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		token, err := runloomauth.Bearer(r)
 		if err != nil || !strings.HasPrefix(token, "rlmcp_") {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="runloom-mcp"`)
 			http.Error(w, "MCP bearer credential required", 401)
 			return
 		}
@@ -57,6 +58,7 @@ func New(verify Verify, execute Execute) http.Handler {
 		if err != nil {
 			status := 503
 			if errors.Is(err, ErrUnauthorized) {
+				w.Header().Set("WWW-Authenticate", `Bearer realm="runloom-mcp"`)
 				status = 401
 			}
 			http.Error(w, http.StatusText(status), status)
