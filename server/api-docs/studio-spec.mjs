@@ -994,7 +994,7 @@ export function studioSpec(workflow, schedule) {
       apply ? 'Save a reviewed destination draft' : 'Compare a copy or release with the destination draft', {
         role: 'team editor/admin to duplicate within one team, effective admin in both teams for cross-team copies, destination admin to import',
         body: obj({
-          mode: enumeration(['duplicate', 'import']), import_action: enumeration(['create', 'upgrade']), source_id: str(), version: integer(0),
+          mode: enumeration(['duplicate', 'import']), destination_action: enumeration(['create', 'upgrade']), import_action: enumeration(['create', 'upgrade']), source_id: str(), version: integer(0),
           team: str(), project: str(), id: str(), name: str(), release: releasePackage,
           candidate: ref('DraftWorkflowDefinition'), expected: str(),
         }, ['mode', 'source_id', 'version', 'team', 'project', 'name', ...(apply ? ['id', 'expected'] : [])]),
@@ -1002,7 +1002,7 @@ export function studioSpec(workflow, schedule) {
           expected: str(), unchanged: bool, problems: array(str()), warnings: array(str()),
           current: { anyOf: [ref('DraftWorkflowDefinition'), {type: 'null'}] }, proposed: ref('DraftWorkflowDefinition'),
         }),
-        description: 'The header selects the source team for a duplicate or the destination team for an import. The body selects the destination project and team. Preview performs no writes. Apply repeats authorization and dependency checks under the destination edit reservation. A stale preview returns 409, a conflicting editor 423, and unresolved dependencies 422. Duplicate IDs cannot overwrite a workflow. For an import set import_action to create or upgrade. A create preview can omit id to generate one. Send proposed.id and expected from preview on apply. Upgrade requires an existing id in the selected project. Duplicate and legacy imports require id on preview. Omitting import_action keeps the legacy source-to-destination mapping. Nothing is published or executed.',
+        description: 'The header selects the source team for a duplicate or the destination team for an import. The body selects the destination project and team. Preview performs no writes. Apply repeats authorization and dependency checks under the destination edit reservation. A stale preview returns 409, a conflicting editor 423, and unresolved dependencies 422. For either transfer mode set destination_action to create or upgrade. Imports also accept import_action for compatibility. A create preview can omit id to generate one. Send proposed.id and expected from preview on apply. Upgrade requires an existing id in the selected project. A duplicate cannot target its source within the same team. When the action is omitted, preview requires id; duplicates create independent workflows and imports retain their legacy source-to-destination mapping. Nothing is published or executed.',
       });
   }
   add('get', '/projects', 'listProjects', 'Projects', 'List authoring folders', {

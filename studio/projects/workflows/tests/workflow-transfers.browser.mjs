@@ -85,14 +85,32 @@ try {
   await row.getByRole('button', { name: 'Duplicate to…' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Destination team').selectOption(fixture.other_team);
-  await dialog.getByLabel('Destination workflow ID').fill('copy-for-production');
+  assert.equal(await dialog.getByLabel('Destination workflow ID').count(), 0);
+  assert.equal(await dialog.getByLabel('Duplicate action').inputValue(), 'create');
+  await dialog.getByLabel('Workflow name').fill('Production copy');
   await dialog.getByRole('button', { name: 'Preview changes' }).click();
   await dialog.getByRole('button', { name: 'Save draft' }).click();
   await dialog.waitFor({ state: 'hidden' });
-  const copy = await fetch(api + '/api/v1/studio/definitions/copy-for-production?version=0', {
-    headers: { authorization: 'Bearer admin', 'X-Runloom-Team': fixture.other_team },
-  });
-  assert.equal(copy.status, 200);
+  const destinationHeaders = { ...headers, 'X-Runloom-Team': fixture.other_team };
+  const copies = await (await fetch(definitionsURL, { headers: destinationHeaders })).json();
+  const copy = copies.find((item) => item.name === 'Production copy');
+  assert.ok(copy && copy.id !== 'main');
+  await row.getByRole('button', { name: 'Duplicate to…' }).click();
+  await dialog.getByLabel('Duplicate action').selectOption('upgrade');
+  const picker = dialog.getByRole('combobox', { name: 'Existing workflow', exact: true });
+  await picker.waitFor();
+  await picker.locator('option[value="child"]').waitFor({ state: 'attached' });
+  assert.equal(await picker.locator('option[value="main"]').count(), 0);
+  await dialog.getByLabel('Destination team').selectOption(fixture.other_team);
+  await picker.selectOption({ label: 'Production copy · ' + copy.id });
+  await dialog.getByLabel('Workflow name').fill('Upgraded production copy');
+  await dialog.getByRole('button', { name: 'Preview changes' }).click();
+  await dialog.getByText('Review changes to the existing destination workflow.').waitFor();
+  await dialog.getByRole('button', { name: 'Save draft' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  const updatedCopies = await (await fetch(definitionsURL, { headers: destinationHeaders })).json();
+  assert.equal(updatedCopies.length, copies.length);
+  assert.equal(updatedCopies.find((item) => item.id === copy.id).name, 'Upgraded production copy');
   await row.getByRole('button', { name: 'Export release' }).click();
   const file = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Download release' }).click();
@@ -120,7 +138,11 @@ try {
   await dialog
     .getByLabel('Release file')
     .setInputFiles({ name: 'release.json', mimeType: 'application/json', buffer: bytes });
+  await page.waitForFunction(
+    () => document.querySelector('dialog[open] label input:not([type=file])')?.value === 'main',
+  );
   await dialog.getByLabel('Import action').selectOption('upgrade');
+  await picker.waitFor();
   assert.ok(await dialog.getByRole('button', { name: 'Preview changes' }).isDisabled());
   await dialog
     .getByRole('combobox', { name: 'Existing workflow', exact: true })

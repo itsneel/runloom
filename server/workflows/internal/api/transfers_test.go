@@ -224,6 +224,37 @@ func TestDuplicateWorkflowTeamAndProjectPermissions(t *testing.T) {
 	b.Name = "Overwrite"
 	transferCall(t, f, "admin", f.team, "POST", "transfers/preview", b, 200, &p)
 	require.NotEmpty(t, p.Problems)
+	// Upgrade the selected target in place, only with access to both teams.
+	b.DestinationAction = "upgrade"
+	transferCall(t, f, "editor", f.team, "POST", "transfers/preview", b, 403, nil)
+	b.Project = "default"
+	transferCall(t, f, "admin", f.team, "POST", "transfers/preview", b, 200, &p)
+	require.NotEmpty(t, p.Problems)
+	b.Project = project.ID
+	transferCall(t, f, "admin", f.team, "POST", "transfers/preview", b, 200, &p)
+	require.Empty(t, p.Problems)
+	b.Expected = p.Expected
+	transferCall(t, f, "admin", f.team, "POST", "transfers/apply", b, 200, nil)
+	d, err = dest.backend.Get("copy", &zero)
+	require.NoError(t, err)
+	require.Equal(t, "Overwrite", d.Name)
+
+	b.ID = "no-such-workflow"
+	transferCall(t, f, "admin", f.team, "POST", "transfers/preview", b, 200, &p)
+	require.NotEmpty(t, p.Problems)
+	b.Team, b.Project, b.ID = f.team, "default", b.SourceID
+	transferCall(t, f, "editor", f.team, "POST", "transfers/preview", b, 422, nil)
+	b.DestinationAction, b.ID = "create", ""
+	var fresh struct {
+		Proposed model.Definition
+		Expected string
+	}
+	transferCall(t, f, "editor", f.team, "POST", "transfers/preview", b, 200, &fresh)
+	require.Regexp(t, transferID, fresh.Proposed.ID)
+	require.NotEqual(t, b.SourceID, fresh.Proposed.ID)
+	b.ID, b.Expected = fresh.Proposed.ID, fresh.Expected
+	transferCall(t, f, "editor", f.team, "POST", "transfers/apply", b, 200, nil)
+
 }
 
 func TestTwoProjectsPinTheSameSharedWorkflow(t *testing.T) {

@@ -35,7 +35,7 @@ interface Preview {
   unchanged: boolean;
 }
 type Mode = 'duplicate' | 'export' | 'import';
-type ImportAction = 'create' | 'upgrade';
+type DestinationAction = 'create' | 'upgrade';
 
 @Component({
   selector: 'runloom-workflow-transfer',
@@ -66,7 +66,7 @@ export class WorkflowTransfer {
   bundle?: Release;
   entries: WorkflowDefinition[] = [];
   entry = 0;
-  importAction: ImportAction = 'create';
+  destinationAction: DestinationAction = 'create';
   existingWorkflows: DefinitionSummary[] = [];
   preview?: Preview;
   differences: Array<{ path: string; before: string; after: string }> = [];
@@ -99,12 +99,12 @@ export class WorkflowTransfer {
     this.project = this.projectId;
     this.targets = this.projects;
     this.version = mode === 'duplicate' && item?.has_draft ? 0 : (item?.latest_version ?? 0);
-    this.id = 'workflow-' + crypto.randomUUID();
+    this.id = '';
     this.name = (item?.name ?? '') + ' (copy)';
     this.bundle = undefined;
     this.entries = [];
     this.entry = 0;
-    this.importAction = 'create';
+    this.destinationAction = 'create';
     this.existingWorkflows = [];
     this.resetMappings();
     this.notice = '';
@@ -139,7 +139,7 @@ export class WorkflowTransfer {
     this.team = id;
     this.project = '';
     this.targets = [];
-    this.resetMappings();
+    this.resetDestination();
     await this.action(async () => {
       this.targets = await firstValueFrom(
         this.http.get<WorkflowProject[]>(this.base + '/projects', {
@@ -147,6 +147,7 @@ export class WorkflowTransfer {
         }),
       );
       this.project = this.targets.find((p) => p.id === 'default')?.id ?? this.targets[0]?.id ?? '';
+      await this.loadDestinations();
     });
   }
   async readFile(file?: File) {
@@ -175,27 +176,37 @@ export class WorkflowTransfer {
     this.resetMappings();
     this.entry = index;
     const d = this.entries[index];
-    this.importAction = 'create';
+    this.destinationAction = 'create';
     this.id = '';
     this.name = d.name;
     this.version = d.version;
   }
-  async chooseImportAction(action: ImportAction) {
-    this.importAction = action;
+  private resetDestination() {
     this.id = '';
-    this.name = this.entries[this.entry].name;
+    this.name =
+      this.mode === 'duplicate'
+        ? (this.item?.name ?? '') + ' (copy)'
+        : this.entries[this.entry].name;
     this.existingWorkflows = [];
     this.resetMappings();
-    if (action === 'upgrade') {
-      await this.action(async () => {
-        this.existingWorkflows = await firstValueFrom(
-          this.http.get<DefinitionSummary[]>(this.base + '/definitions', {
-            params: { project_id: this.project },
-            headers: { 'X-Runloom-Team': this.team },
-          }),
-        );
-      });
-    }
+  }
+  private async loadDestinations() {
+    if (this.destinationAction !== 'upgrade' || !this.project) return;
+    const workflows = await firstValueFrom(
+      this.http.get<DefinitionSummary[]>(this.base + '/definitions', {
+        params: { project_id: this.project },
+        headers: { 'X-Runloom-Team': this.team },
+      }),
+    );
+    this.existingWorkflows = workflows.filter(
+      (workflow) =>
+        this.mode !== 'duplicate' || this.team !== this.sourceTeam || workflow.id !== this.item?.id,
+    );
+  }
+  async chooseDestinationAction(action: DestinationAction) {
+    this.destinationAction = action;
+    this.resetDestination();
+    await this.action(() => this.loadDestinations());
   }
   selectWorkflow(id: string) {
     this.id = id;
@@ -204,8 +215,7 @@ export class WorkflowTransfer {
   }
   async changeProject(project: string) {
     this.project = project;
-    if (this.mode === 'import') await this.chooseImportAction(this.importAction);
-    else this.invalidate();
+    await this.chooseDestinationAction(this.destinationAction);
   }
   async download() {
     await this.action(async () => {
@@ -230,7 +240,7 @@ export class WorkflowTransfer {
   private payload() {
     return {
       mode: this.mode,
-      import_action: this.mode === 'import' ? this.importAction : undefined,
+      destination_action: this.destinationAction,
       source_id: this.item?.id ?? this.entries[this.entry]?.id,
       version: this.version,
       team: this.team,
@@ -292,7 +302,7 @@ export class WorkflowTransfer {
         ),
       );
       this.notice = result.unchanged
-        ? 'This draft already matches the release.'
+        ? 'The destination draft already matches.'
         : 'Draft saved in ' +
           (this.teams.find((t) => t.id === this.team)?.label ?? this.team) +
           ' / ' +

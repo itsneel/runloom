@@ -1,7 +1,7 @@
 {
   "docs/projects.md": {
     "destination": "content/imported/projects.md",
-    "sha256": "8106297aa67dada66b18bbb4207e85706e5f0d9fee7361db7bb201f044e9b294"
+    "sha256": "08704f1961acb20fb6fd4ba2bcb7a971114b7ee0bc92963fd58851bddfb9f691"
   },
   "docs/workflow-editing.md": {
     "destination": "content/imported/workflow-editing.md",
@@ -185,7 +185,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "3a4a9ffc1fec5cf316dca34d809a513101dff04ffa3db05dddc51d8b770b82cf"
+    "sha256": "f97dab6986f5d0742dd5fa368a63fb038eed0e0b756370f58e50e0201db1a028"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",

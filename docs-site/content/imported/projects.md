@@ -34,8 +34,8 @@ Open **Workflows → Shared workflows** from a team project. An editor or admin 
 ## Duplicate a saved workflow
 
 1. On a workflow row choose **Duplicate to…**. Select the saved draft or a published version, then select the destination team and project. Editors can copy within their team. A cross-team copy requires effective admin access in both teams.
-2. Enter the copy’s name. Studio generates a fresh ID. Choose **Preview changes**. For a cross-team copy, provision missing configuration at the destination or use **Map references in JSON** to change named references and child versions, then preview again.
-3. Choose **Save draft**. Open the destination project to edit the independent copy. The source, its published versions and its run history stay with the original. The copy starts as an unpublished draft.
+2. Keep **Create new workflow** for an independent copy, or choose **Upgrade existing workflow** and select a workflow by name in the destination project. The source workflow is excluded within its own team. Choose **Preview changes** to review the draft. For a cross-team copy, provision missing configuration at the destination or use **Map references in JSON** to change named references and child versions, then preview again.
+3. Choose **Save draft**. Open the destination project to edit the independent copy. The source, its published versions and its run history stay with the original. Both choices save a draft. An upgrade keeps the destination workflow’s ID and published versions.
 
 ## Promote between hosted instances
 
@@ -47,7 +47,7 @@ Open **Workflows → Shared workflows** from a team project. An editor or admin 
 
 For a hosted installation, configure your external ingress or reverse proxy to accept request bodies up to 4 MiB on the Studio transfer routes. The Runloom Studio proxy and bundled ingress example allow this size.
 
-The Studio API exposes `GET /api/v1/studio/definitions/{id}/release?version=N` and `POST /api/v1/studio/transfers/preview` and `/apply`. Set `import_action` to `create` or `upgrade`. A create preview can omit `id`; upgrade takes the selected workflow’s ID. Send the preview’s `proposed.id` as `id` and its `expected` token on apply. Older clients that omit `import_action` keep their source-to-destination mapping. A stale preview returns 409, an active edit conflict returns 423, and unresolved release dependencies return 422. If saving the draft succeeds but its project assignment or release metadata write fails, preview and apply again to finish. Use the authenticated Studio API contract for request and response fields.
+The Studio API exposes `GET /api/v1/studio/definitions/{id}/release?version=N` and `POST /api/v1/studio/transfers/preview` and `/apply`. Set `destination_action` to `create` or `upgrade` for either a duplicate or an import. Imports also accept `import_action`. A create preview can omit `id`; upgrade takes the selected workflow’s ID. Send the preview’s `proposed.id` as `id` and its `expected` token on apply. Omitting the action keeps the existing API behavior for each mode. A stale preview returns 409, an active edit conflict returns 423, and unresolved release dependencies return 422. If saving the draft succeeds but its project assignment or release metadata write fails, preview and apply again to finish. Use the authenticated Studio API contract for request and response fields.
 
 ## Page URLs
 

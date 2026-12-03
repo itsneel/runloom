@@ -23,9 +23,14 @@
       /></label>
       @if (bundle) {
         <label
-          >Packaged workflow<select [ngModel]="entry" (ngModelChange)="chooseEntry($event)">
+          >Packaged workflow<select
+            #packagedWorkflow
+            (change)="chooseEntry(packagedWorkflow.selectedIndex)"
+          >
             @for (d of entries; track $index) {
-              <option [ngValue]="$index">{{ d.name }} · {{ d.id }} v{{ d.version }}</option>
+              <option [selected]="entry === $index">
+                {{ d.name }} · {{ d.id }} v{{ d.version }}
+              </option>
             }
           </select></label
         >
@@ -65,40 +70,38 @@
           <option *ngFor="let p of targets" [value]="p.id">{{ p.name }}</option>
         </select></label
       >
-      @if (mode === 'import') {
+      <label
+        ><span id="destination-action-label">{{
+          mode === 'import' ? 'Import action' : 'Duplicate action'
+        }}</span
+        ><select
+          aria-labelledby="destination-action-label"
+          [ngModel]="destinationAction"
+          (ngModelChange)="chooseDestinationAction($event)"
+        >
+          <option value="create">
+            {{ mode === 'import' ? 'Import as new workflow' : 'Create new workflow' }}
+          </option>
+          <option value="upgrade">Upgrade existing workflow</option>
+        </select></label
+      >
+      @if (destinationAction === 'upgrade') {
         <label
-          ><span id="import-action-label">Import action</span
+          ><span id="import-workflow-label">Existing workflow</span
           ><select
-            aria-labelledby="import-action-label"
-            [ngModel]="importAction"
-            (ngModelChange)="chooseImportAction($event)"
+            aria-labelledby="import-workflow-label"
+            [ngModel]="id"
+            (ngModelChange)="selectWorkflow($event)"
           >
-            <option value="create">Import as new workflow</option>
-            <option value="upgrade">Upgrade existing workflow</option>
+            <option value="">Select a workflow</option>
+            @for (workflow of existingWorkflows; track workflow.id) {
+              <option [value]="workflow.id">{{ workflow.name }} · {{ workflow.id }}</option>
+            }
           </select></label
         >
-        @if (importAction === 'upgrade') {
-          <label
-            ><span id="import-workflow-label">Existing workflow</span
-            ><select
-              aria-labelledby="import-workflow-label"
-              [ngModel]="id"
-              (ngModelChange)="selectWorkflow($event)"
-            >
-              <option value="">Select a workflow</option>
-              @for (workflow of existingWorkflows; track workflow.id) {
-                <option [value]="workflow.id">{{ workflow.name }} · {{ workflow.id }}</option>
-              }
-            </select></label
-          >
-          @if (!busy && !issue && !existingWorkflows.length) {
-            <p>This project has no workflows to upgrade.</p>
-          }
+        @if (!busy && !issue && !existingWorkflows.length) {
+          <p>No eligible workflows in this project.</p>
         }
-      } @else {
-        <label
-          >Destination workflow ID<input [(ngModel)]="id" (ngModelChange)="invalidate()"
-        /></label>
       }
       <label>Workflow name<input [(ngModel)]="name" (ngModelChange)="invalidate()" /></label>
       @if (mapping) {
@@ -164,9 +167,7 @@
         <button
           type="button"
           (click)="review()"
-          [disabled]="
-            !project || !name.trim() || (!id && !(mode === 'import' && importAction === 'create'))
-          "
+          [disabled]="!project || !name.trim() || (!id && destinationAction === 'upgrade')"
         >
           Preview changes
         </button>
