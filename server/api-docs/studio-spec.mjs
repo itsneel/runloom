@@ -1318,7 +1318,7 @@ export function studioSpec(workflow, schedule) {
     'Secrets',
     'Create or replace external API secret',
     {
-      role: 'effective team admin',
+      role: 'team editor or admin to create, effective team admin to replace',
       body: obj(
         {
           value: {

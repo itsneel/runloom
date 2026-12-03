@@ -40,7 +40,11 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
   messageError = false;
   items: Array<{ name: string; updated_at: string }> = [];
   get nameError(): string {
-    return secretNameError(this.name);
+    const invalid = secretNameError(this.name);
+    if (!invalid && !this.auth.teamAdmin() && this.items.some((item) => item.name === this.name)) {
+      return 'This name is already in use. Only a team administrator can replace a secret.';
+    }
+    return invalid;
   }
   get valueError(): string {
     return secretValueError(this.value);
@@ -127,7 +131,7 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
     }
   }
   async save(form?: NgForm): Promise<void> {
-    if (this.busy || !this.configured || !this.auth.teamAdmin()) return;
+    if (this.busy || !this.configured || !this.auth.canEdit()) return;
     if (this.nameError || this.valueError) {
       this.messageError = true;
       this.message = this.nameError || this.valueError;
@@ -174,7 +178,7 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
       status === 503
         ? 'Secret storage is not configured. An operator must mount the same encryption key on the API and worker.'
         : status === 403
-          ? 'Only team administrators and organization owners/admins can save secrets.'
+          ? 'Creating a secret requires editor access. Replacing an existing secret requires admin access.'
           : status === 401
             ? 'Your session has expired. Sign in again.'
             : status === 400
@@ -185,7 +189,7 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
     return `${reason} Re-enter the value to retry.`;
   }
   async remove(name: string): Promise<void> {
-    if (this.busy) return;
+    if (this.busy || !this.auth.teamAdmin()) return;
     const generation = this.generation;
     if (
       !(await this.dialogs.confirm(

@@ -19,7 +19,8 @@ func (g *Gateway) secrets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actualOrg, role := access.TeamRole(s, team, u.ID)
-	if org != actualOrg || role == "" || (r.Method != "GET" && role != "admin") {
+	canWrite := role == "admin" || (role == "editor" && r.Method == http.MethodPut)
+	if org != actualOrg || role == "" || (r.Method != http.MethodGet && !canWrite) {
 		accessError(w, access.ErrForbidden)
 		return
 	}

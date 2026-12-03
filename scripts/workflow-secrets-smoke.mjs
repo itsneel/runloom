@@ -41,7 +41,6 @@ try {
     auth.profile.set({ user: { id: 'admin', email: 'admin@example.test' }, organizations: [{ id: fixture.org, name: 'Test organization', role: 'owner', teams: [{ id: fixture.team, name: 'Team', role: 'admin' }, { id: fixture.other_team, name: 'Other team', role: 'admin' }] }] });
     auth.organizationId.set(fixture.org); auth.teamId.set(fixture.team); auth.signedIn.set(true);
   }, fixture);
-  await page.getByRole('button', { name: 'Management', exact: true }).click();
   await page.getByRole('button', { name: 'Secrets and variables', exact: true }).click();
   const vault = page.locator('runloom-workflow-secrets');
   const name = vault.getByLabel('Secret name', { exact: true });
@@ -77,6 +76,22 @@ try {
   await page.getByRole('dialog').getByTestId('dialog-confirm').click();
   await vault.getByText('No workflow secrets in this team.', { exact: true }).waitFor();
   assert.equal((await metadata()).items.length, 0);
+  token = 'editor';
+  await page.evaluate(fixture => {
+    const { auth } = window.ng.getComponent(document.querySelector('app-root'));
+    auth.profile.set({ user: { id: 'editor', email: 'editor@example.test' }, organizations: [{ id: fixture.org, name: 'Test organization', role: 'member', teams: [{ id: fixture.team, name: 'Team', role: 'editor' }] }] });
+  }, fixture);
+  await page.getByRole('button', { name: 'Secrets', exact: true }).click();
+  const create = vault.getByRole('button', { name: 'Create secret', exact: true });
+  await name.fill('editor-key'); await value.fill('synthetic-editor-value'); await create.click();
+  await vault.getByText('editor-key', { exact: true }).waitFor();
+  assert.deepEqual((await metadata()).items.map(item => item.name), ['editor-key']);
+  await name.fill('editor-key'); await value.fill('blocked-replacement');
+  assert.equal(await create.isDisabled(), true);
+  assert.equal(await vault.getByRole('button', { name: /delete/i }).count(), 0);
+  assert.equal(await page.getByRole('tab', { name: 'Variables' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Service accounts', exact: true }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Database connections', exact: true }).count(), 0);
   assert.deepEqual(errors, []);
   console.log('PASS real Go vault browser save/replace/delete, value-only contract, failure recovery, redaction and team permissions');
 } finally {

@@ -21,7 +21,7 @@ func TestWorkflowSecretsAuthorizationEncryptionAndRotation(t *testing.T) {
 	require.NoError(t, err)
 	defer repo.Close(ctx)
 	d := &access.Directory{Repo: repo}
-	users := testVerifier{"admin": {ID: "admin", Email: "admin@example.com"}, "editor": {ID: "editor", Email: "editor@example.com"}, "outsider": {ID: "outsider", Email: "other@example.com"}}
+	users := testVerifier{"admin": {ID: "admin", Email: "admin@example.com"}, "editor": {ID: "editor", Email: "editor@example.com"}, "viewer": {ID: "viewer", Email: "viewer@example.com"}, "outsider": {ID: "outsider", Email: "other@example.com"}}
 	for _, u := range users {
 		_, err = d.Bind(ctx, u)
 		require.NoError(t, err)
@@ -36,6 +36,8 @@ func TestWorkflowSecretsAuthorizationEncryptionAndRotation(t *testing.T) {
 	}
 	require.NoError(t, d.SetMember(ctx, users["admin"], org, "", users["editor"].Email, "member", false))
 	require.NoError(t, d.SetMember(ctx, users["admin"], org, team, users["editor"].Email, "editor", false))
+	require.NoError(t, d.SetMember(ctx, users["admin"], org, "", users["viewer"].Email, "member", false))
+	require.NoError(t, d.SetMember(ctx, users["admin"], org, team, users["viewer"].Email, "viewer", false))
 	b, err := store.New(filepath.Join(root, "base"))
 	require.NoError(t, err)
 	g := NewGateway(New(b, nil, "test"), d, users, access.Config{}, func(ctx context.Context, id string) (store.Backend, error) {
@@ -55,10 +57,11 @@ func TestWorkflowSecretsAuthorizationEncryptionAndRotation(t *testing.T) {
 		return w
 	}
 	body := `{"value":"synthetic-never-expose"}`
-	require.Equal(t, 403, call("PUT", endpoint+"/api-key", "editor", body).Code)
+	require.Equal(t, 403, call("PUT", endpoint+"/api-key", "viewer", body).Code)
+	require.Equal(t, 403, call("PUT", endpoint+"/api-key", "outsider", body).Code)
 	require.Equal(t, 403, call("GET", endpoint, "outsider", "").Code)
 	require.Equal(t, 401, call("GET", endpoint, "machine", "").Code)
-	w := call("PUT", endpoint+"/api-key", "admin", body)
+	w := call("PUT", endpoint+"/api-key", "editor", body)
 	require.Equal(t, 200, w.Code, w.Body.String())
 	require.NotContains(t, w.Body.String(), "synthetic")
 	w = call("GET", endpoint, "editor", "")
@@ -67,6 +70,19 @@ func TestWorkflowSecretsAuthorizationEncryptionAndRotation(t *testing.T) {
 	require.NotContains(t, w.Body.String(), "ciphertext")
 	require.NotContains(t, w.Body.String(), "origin")
 	require.NotContains(t, w.Body.String(), "synthetic")
+	require.Equal(t, 403, call("PUT", endpoint+"/api-key", "editor", `{"value":"blocked-replacement"}`).Code)
+	require.Equal(t, 403, call("DELETE", endpoint+"/api-key", "editor", "").Code)
+	// Overlapping creates for one name must only store the first successful request.
+	results := make(chan int, 2)
+	start := make(chan struct{})
+	for range 2 {
+		go func() {
+			<-start
+			results <- call("PUT", endpoint+"/shared-key", "editor", body).Code
+		}()
+	}
+	close(start)
+	require.ElementsMatch(t, []int{200, 403}, []int{<-results, <-results})
 	value, err := g.Secrets.Resolve(ctx, team, "api-key")
 	require.NoError(t, err)
 	require.Equal(t, "synthetic-never-expose", value)

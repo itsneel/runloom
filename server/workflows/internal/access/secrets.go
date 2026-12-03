@@ -61,13 +61,14 @@ func (v *SecretVault) Put(ctx context.Context, actor User, org, team, name, valu
 	sealed := v.cipher.Seal(nonce, nonce, []byte(value), []byte(key+"\x00"))
 	return v.Directory.UpdateModule(ctx, "secrets", func(s *State) error {
 		actualOrg, role := TeamRole(*s, team, actor.ID)
-		if org != actualOrg || role != "admin" {
+		_, exists := s.Secrets[key]
+		if org != actualOrg || (role != "admin" && (role != "editor" || exists)) {
 			return ErrForbidden
 		}
 		if s.Secrets == nil {
 			s.Secrets = map[string]StoredSecret{}
 		}
-		if _, exists := s.Secrets[key]; !exists && len(s.Secrets) >= 500 {
+		if !exists && len(s.Secrets) >= 500 {
 			return invalid("secret directory limit reached (500)")
 		}
 		now := time.Now().UTC().Format(time.RFC3339Nano)

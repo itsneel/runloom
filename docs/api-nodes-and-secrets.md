@@ -3,7 +3,7 @@
 ## Builder
 
 1. Add an **External API** node. Choose GET, POST, PUT, PATCH, DELETE, HEAD or OPTIONS, enter a public HTTPS URL, and set a timeout (1–300 seconds).
-2. For authentication, ask a team administrator to open **Management → Secrets and variables**. Save a name and value; there is no allowed-origin setting. Values are write-only; saving the same name replaces the value, and deletion requires that the secret is unused. Every editor in the team can use these credentials through a workflow with any supported public HTTPS destination, so only grant editor access to trusted authors.
+2. For authentication, team editors open **Management → Secrets** and admins open **Management → Secrets and variables**. Both can create a secret with a new name. Values are write-only. Only admins can replace a saved value or delete an unused secret. Every editor in the team can use these credentials through a workflow with any supported public HTTPS destination, so only grant editor access to trusted authors.
 3. Enter the secret's name in the node's **Bearer secret name** field. For an API-key header or Basic authentication, use the request configuration shown below. For Basic, store the provider-required base64 username/password string as the secret. Values never belong in workflow JSON, URLs, ordinary headers, input or request bodies.
 4. Use `${input.order_id}` or `${steps.previous.output.body.id}` in URL paths/query values and the JSON body. Use a fixed HTTPS origin or start the URL with a team variable, for example `${env.ORDERS_API_URL}/orders/${input.order_id}`. The same destination checks apply. Credentials are resolved by team and secret name. URL substitutions are literal, not automatically URL-encoded; supply encoded values where needed. Plain headers are literal strings in this version.
 5. Read `${steps.call-api.output.status_code}` and `${steps.call-api.output.body}` in later steps. Only 2xx responses succeed. Non-JSON bodies, oversized responses and redirects fail. HEAD and empty responses produce a null body. Headers and error bodies are not returned.
@@ -36,7 +36,7 @@ An **End workflow** node explicitly completes the current workflow successfully,
 { "id": "done", "type": "end", "message": "Workflow will end now", "with": { "receipt": "${steps.call-api.output.body.id}" } }
 ```
 
-See [the sample definition](../examples/external-api.json). It needs an administrator-provisioned `billing-api` secret and a real trusted destination replacing the example host before execution.
+See [the sample definition](../examples/external-api.json). It needs a team-provisioned `billing-api` secret and a real trusted destination replacing the example host before execution.
 
 ## Deleting team variables and secrets
 
@@ -79,7 +79,7 @@ Existing origin-bound records remain decryptable using their legacy encryption m
 
 ## Security boundaries
 
-1. Human team admins may create/replace/delete secrets; team members can list names and update timestamps. No endpoint returns plaintext or ciphertext. Consumer credentials cannot access these management endpoints. Save/delete audits contain identity and secret name, never value.
+1. Team members can list names and update timestamps through the API. Editors and admins can create secrets. Replacing or deleting a secret requires effective team admin access. No endpoint returns plaintext or ciphertext. Consumer credentials cannot access these management endpoints. Save/delete audits contain identity and secret name, never value.
 2. HTTP and secret I/O happen only inside `runloom.internal.http`. Definitions cannot invoke internal activities directly. Temporal activity inputs contain secret references, not stored values. Published definitions remain immutable; existing node paths do not add new replay commands.
 3. Only public HTTPS destinations on port 443 are supported. Dial-time DNS resolution rejects private, loopback, link-local and special-use IPs, then connects directly to the validated address. Redirects and environment proxy discovery are disabled. Keep worker egress firewall restrictions as defense in depth, especially with custom DNS/NAT arrangements. These controls follow the [OWASP SSRF prevention guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html).
 4. Requests and responses are bounded to 256 KiB. Returned JSON redacts known credential strings, common encodings, and sensitive key names before reaching Temporal history. This is not a universal data-loss-prevention system: a trusted provider could transform/encode values in other ways, and responses can contain business or personal data. Only use trusted destinations and review returned data. A secret is not restricted to a destination; all team editors must be trusted with its use. Do not use credential/token issuance endpoints as ordinary workflow data sources.
@@ -93,7 +93,7 @@ Studio highlights invalid fields and shows an inline explanation as you edit. Sp
 
 Run `make test-go-race check-go helm-lint build-ui`. `make test-ui-api-nodes` uses synthetic credentials and mocked API responses against the development server; it requires Playwright and the same `RUNLOOM_UI_URL`, `RUNLOOM_PLAYWRIGHT_MODULE` and `RUNLOOM_CHROME` options as the other [UI checks](../studio/README.md). These checks do not call real third-party services or provision real secrets.
 
-For browser save/replace/delete checks against the real Go vault, start the three Studio development apps, then run this opt-in fixture from `server/` in another terminal:
+For browser save/replace/delete checks against the real Go vault, start the three Studio development apps, then run this opt-in fixture from `server/workflows/` in another terminal:
 
 ```sh
 RUNLOOM_PROMPT_BROWSER=1 RUNLOOM_SECRETS_BROWSER=1 RUNLOOM_DASHBOARD_BROWSER=1 go test ./internal/api -run '^TestPromptBrowserAPI$' -count=1 -v

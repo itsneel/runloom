@@ -158,9 +158,10 @@
           <runloom-icon name="building" /><span class="nav-text">Organization</span>
         </button>
         </div>
-        @if (auth.teamAdmin()) {
+        @if (auth.canEdit()) {
           <div class="management-group" role="group" aria-labelledby="management-secrets-heading">
           <h3 id="management-secrets-heading" class="nav-label management-group-heading">Secrets &amp; access</h3>
+          @if (auth.teamAdmin()) {
           <button
             aria-label="Service accounts"
             [class.active]="manage && managementSection === 'accounts'"
@@ -170,16 +171,19 @@
           >
             <runloom-icon name="key" /><span class="nav-text">Service accounts</span>
           </button>
+          }
           <button
-            aria-label="Secrets and variables"
+            [attr.aria-label]="auth.teamAdmin() ? 'Secrets and variables' : 'Secrets'"
             [class.active]="manage && managementSection === 'secrets'"
             [attr.aria-current]="manage && managementSection === 'secrets' ? 'page' : null"
             [disabled]="busy"
             (click)="openManagement('secrets')"
           >
-            <runloom-icon name="shield" /><span class="nav-text">Secrets and variables</span>
+            <runloom-icon name="shield" /><span class="nav-text">{{ auth.teamAdmin() ? 'Secrets and variables' : 'Secrets' }}</span>
           </button>
+          @if (auth.teamAdmin()) {
           <button aria-label="Database connections" [class.active]="manage && managementSection === 'connections'" [attr.aria-current]="manage && managementSection === 'connections' ? 'page' : null" [disabled]="busy || !auth.team()" (click)="openManagement('connections')"><runloom-icon name="arrow" /><span class="nav-text">Connections</span></button>
+          }
           </div>
         }
         </div>

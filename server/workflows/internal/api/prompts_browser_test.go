@@ -42,7 +42,12 @@ func TestPromptBrowserAPI(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, f.directory.SetMember(t.Context(), admin, f.org, "", viewer.Email, "member", false))
 		require.NoError(t, f.directory.SetMember(t.Context(), admin, f.org, f.team, viewer.Email, "viewer", false))
-		f.g.Verifier = testVerifier{"admin": admin, "viewer": viewer}
+		editor := access.User{ID: "editor", Email: "editor@example.test"}
+		_, err = f.directory.Bind(t.Context(), editor)
+		require.NoError(t, err)
+		require.NoError(t, f.directory.SetMember(t.Context(), admin, f.org, "", editor.Email, "member", false))
+		require.NoError(t, f.directory.SetMember(t.Context(), admin, f.org, f.team, editor.Email, "editor", false))
+		f.g.Verifier = testVerifier{"admin": admin, "viewer": viewer, "editor": editor}
 		otherTeam, err = f.directory.CreateTeam(t.Context(), admin, f.org, "Other team")
 		require.NoError(t, err)
 		for i := 0; i < 32; i++ {
