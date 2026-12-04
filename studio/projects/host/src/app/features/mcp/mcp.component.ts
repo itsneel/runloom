@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService, injectDialogs } from '@runloom/studio-platform';
@@ -62,6 +62,16 @@ export class McpComponent {
   private generation = 0;
   readonly endpoint = new URL('/api/v1/mcp', location.origin).href;
   readonly policy = signal<Policy | null>(null);
+  readonly permissionGroups = computed(() => {
+    const groups = new Map<string, { scope: string; action: string }[]>();
+    for (const scope of this.policy()?.permissions ?? []) {
+      const [resource, action] = scope.split(':', 2);
+      const permissions = groups.get(resource) ?? [];
+      permissions.push({ scope, action: action ?? scope });
+      groups.set(resource, permissions);
+    }
+    return Array.from(groups, ([resource, permissions]) => ({ resource, permissions }));
+  });
   readonly activity = signal<EventRow[]>([]);
   readonly projects = signal<{ id: string; name: string }[]>([]);
   readonly accounts = signal<Account[]>([]);

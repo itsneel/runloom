@@ -12,6 +12,7 @@ var Scopes = []string{"workflows:read", "runs:start", "runs:read", "runs:cancel"
 type Grant struct {
 	DefinitionID string   `json:"definition_id"`
 	Versions     []int    `json:"versions"`
+	FullRunData  bool     `json:"full_run_data,omitempty"`
 	InputFields  []string `json:"input_fields"`
 	OutputFields []string `json:"output_fields"`
 }
@@ -33,6 +34,25 @@ type Account struct {
 	Status      string    `json:"status"`
 	OperationAt time.Time `json:"operation_at"`
 	CreatedAt   string    `json:"created_at"`
+}
+
+// ApplyRunDataDefaults preserves existing disclosure on an unrelated policy edit.
+func (p Policy) ApplyRunDataDefaults(previous []Grant) {
+	for i := range p.Grants {
+		grant := &p.Grants[i]
+		grant.FullRunData = false
+		if grant.InputFields != nil || grant.OutputFields != nil {
+			continue // Honor field lists sent by existing API clients.
+		}
+		grant.FullRunData = true
+		for _, old := range previous {
+			if old.DefinitionID == grant.DefinitionID {
+				grant.FullRunData = old.FullRunData
+				grant.InputFields, grant.OutputFields = old.InputFields, old.OutputFields
+				break
+			}
+		}
+	}
 }
 
 func (p Policy) Validate() error {

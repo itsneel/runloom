@@ -8,7 +8,7 @@
   @if (!auth.canEdit()) {
     <p>Team editor or administrator access is required.</p>
   } @else {
-    <label
+    <label class="endpoint"
       >Server URL<input [value]="endpoint" readonly (focus)="$any($event.target).select()"
     /></label>
     <nav aria-label="MCP settings">
@@ -25,15 +25,16 @@
       }
     </nav>
     @if (error()) {
-      <p role="alert">{{ error() }} <button (click)="refresh()">Retry</button></p>
+      <p class="feedback error" role="alert">{{ error() }} <button (click)="refresh()">Retry</button></p>
     }
     @if (busy()) {
       <p role="status">Loading…</p>
     }
     @if (token()) {
-      <section>
-        <label
-          >Personal token · copy now<input
+      <section class="token" aria-label="New personal token">
+        <details>
+          <summary>Show personal token</summary>
+          <label>Copy this token before dismissing it<input
             readonly
             type="text"
             autocomplete="off"
@@ -41,6 +42,7 @@
             [value]="token()"
             (focus)="$any($event.target).select()"
         /></label>
+        </details>
         <button (click)="token.set('')">Dismiss token</button>
       </section>
     }
@@ -56,7 +58,7 @@
           ><button [disabled]="busy()" (click)="refresh()">Refresh</button>
         </div>
         <div class="scroll">
-          <table>
+          <table aria-label="Audit activity">
             <thead>
               <tr>
                 <th>Time</th>
@@ -93,8 +95,8 @@
         </div>
       } @else {
         @if (tab() === 'My connections') {
-          <div class="row">
-            <p>Personal access is {{ p.enabled ? 'enabled' : 'disabled' }} for this team.</p>
+          <div class="access-row">
+            <div><h2>Personal access</h2><p>{{ p.enabled ? 'Enabled' : 'Disabled' }} for your account in this team</p></div>
             <button class="action" [class.primary]="!p.enabled" [disabled]="busy()" (click)="toggle()">
               {{ p.enabled ? 'Disable access' : 'Enable for me' }}
             </button>
@@ -108,11 +110,14 @@
             }
           </div>
         }
-        @if (tab() === 'Service accounts' ? accounts().length : p.enabled) {
+        @if (tab() === 'My connections' || accounts().length) {
           <form (ngSubmit)="create()">
-            <fieldset [disabled]="busy()">
-              <legend>New connection</legend>
-              <div class="row">
+            <fieldset class="connection" [disabled]="busy() || (tab() === 'My connections' && !p.enabled)" aria-labelledby="connection-title">
+              <h2 id="connection-title">New connection</h2>
+              @if (tab() === 'My connections' && !p.enabled) {
+                <p>Enable personal access above to create a connection.</p>
+              }
+              <div class="form-grid">
                 <label>Name<input required maxlength="100" name="name" [(ngModel)]="name" /></label>
                 <label
                   >Project<select
@@ -154,17 +159,21 @@
                   [checked]="p.permissions.length > 0 && selected.size === p.permissions.length"
                   [indeterminate]="selected.size > 0 && selected.size < p.permissions.length"
                   (change)="selectAll(p.permissions, $any($event.target).checked)" />Select all permissions</label>
-                @for (scope of p.permissions; track scope) {
-                  <label
-                    ><input
-                      type="checkbox"
-                      [checked]="selected.has(scope)"
-                      (change)="
-                        $any($event.target).checked ? selected.add(scope) : selected.delete(scope)
-                      "
-                    />{{ scope }}</label
-                  >
-                }
+                <div class="scope-grid">
+                  @for (group of permissionGroups(); track group.resource) {
+                    <div class="scope-group" role="group" [attr.aria-label]="group.resource">
+                      <h3>{{ group.resource }}</h3>
+                      @for (permission of group.permissions; track permission.scope) {
+                        <label [title]="permission.scope">
+                          <input type="checkbox" [attr.aria-label]="permission.scope"
+                            [checked]="selected.has(permission.scope)"
+                            (change)="$any($event.target).checked ? selected.add(permission.scope) : selected.delete(permission.scope)" />
+                          {{ permission.action }}
+                        </label>
+                      }
+                    </div>
+                  }
+                </div>
               </fieldset>
               <button
                 class="action primary"
@@ -180,8 +189,9 @@
             </fieldset>
           </form>
         }
+        <h2>Connections</h2>
         <div class="scroll">
-          <table>
+          <table aria-label="Connections">
             <thead>
               <tr>
                 <th>Connection</th>

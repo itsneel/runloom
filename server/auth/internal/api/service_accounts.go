@@ -85,6 +85,7 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 			accessError(w, err)
 			return
 		}
+		policy.ApplyRunDataDefaults(nil)
 		a := consumer.Account{Policy: policy, ClientID: "runloom-sa-" + uuid.NewString(), OrgID: org, TeamID: team, Generation: uuid.NewString(), Status: "provisioning", CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 		err = g.Directory.UpdateModule(ctx, "consumers", func(s *access.State) error {
 			_, role := access.TeamRole(*s, team, u.ID)
@@ -146,6 +147,7 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 				return scopesImmutable
 			}
 			policy.Scopes = current.Scopes
+			policy.ApplyRunDataDefaults(current.Grants)
 			current.Policy = policy
 			s.ServiceAccounts[id] = current
 			accountEvent(s, current, u.ID, "service_account.policy_updated")

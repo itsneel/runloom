@@ -63,8 +63,9 @@ Illustrative HTTP 200 response:
     "name": "Process invoice",
     "version": 1,
     "input_schema": {"type":"object","required":["invoice_id"],"properties":{"invoice_id":{"type":"string"}}},
-    "exposed_input_fields": [],
-    "exposed_output_fields": ["receipt_id"]
+    "full_run_data": true,
+    "exposed_input_fields": null,
+    "exposed_output_fields": null
   }],
   "next_cursor": ""
 }
@@ -125,7 +126,7 @@ Retain the returned `id` exactly; it identifies the root run for status/cancella
 }
 ```
 
-`input` and `output` are omitted unless explicitly allowed by the current grant; allowed fields can still be absent or redacted. Exposure fields control what consumers **read**, not which schema-valid fields they can submit as input. Raw interpreter state, child IDs, node data and internal errors are never part of this response.
+New grants return the full submitted workflow input and the available final output to the account that started the run, subject to `runs:read` and the workflow/version grant. Final output preserves its JSON shape, including arrays and scalars. Runloom recursively masks values under recognized credential-like keys. Other business data is visible to the caller. The workflow catalog reports `full_run_data: true` for these grants. Older grants retain their configured field restrictions, including empty lists, when edited in Studio.
 
 | Status | Meaning |
 | --- | --- |
@@ -286,9 +287,9 @@ Bootstrap refuses an existing output file; the Compose targets require a readabl
 
 1. Sign into Studio and open **Workspace settings → Service accounts**. Team admins and organization owners/admins can manage these accounts; editors/viewers cannot.
 2. Enter a name, select execution scopes, request rate and maximum concurrent root runs. Add one or more published main workflows and explicit allowed versions. A new published version is not automatically exposed.
-3. Optionally allow named top-level input/output fields to be returned. Empty lists expose neither. No wildcard is supported. Nested keys containing password, secret, token, authorization, API key or cookie names are redacted even when their parent is allowed. This is not a general personal-data classifier: review every exposed business field. Original data still exists in Temporal/internal run storage for execution and authorized Studio audits.
+3. Grant `runs:read` only when the account should receive the workflow input and final output for its own runs. New Studio grants use this behavior automatically.
 4. Create credentials. Copy the client ID and secret into the consuming backend's secret manager, then select **I saved the secret — hide it**. The secret is present only in the creation/rotation response and component memory. It is not stored in Runloom's database, browser persistence or audits. It cannot be retrieved through a list/detail endpoint. Lost response or lost secret requires rotation; a lost creation response can be resolved by listing the created account and rotating it.
-5. Use **Edit permissions** for workflow grants, disclosure fields and quotas. Scopes are read-only after creation; create a new account to use different scopes. The API rejects both scope additions and removals with 422. Use **Rotate secret** to keep the client ID and run ownership but replace the secret and token generation. Old access tokens are rejected by Runloom on subsequent requests, not merely after token expiry. An incomplete rotation fails closed and can be retried; a stale in-progress operation can be retried after one minute.
+5. Use **Edit permissions** for workflow grants and quotas. Scopes are read-only after creation; create a new account to use different scopes. The API rejects both scope additions and removals with 422. Use **Rotate secret** to keep the client ID and run ownership but replace the secret and token generation. Old access tokens are rejected by Runloom on subsequent requests, not merely after token expiry. An incomplete rotation fails closed and can be retried; a stale in-progress operation can be retried after one minute.
 6. **Revoke account** immediately blocks subsequent Runloom requests even if Keycloak is unavailable. It also attempts to disable the Keycloak client. If provider cleanup fails, the UI says so; retry revoke. Already accepted/in-flight requests and running workflows are not rolled back or canceled by revocation.
 
 “One-time visible” is a Runloom application guarantee, not a claim that privileged Keycloak administrators cannot access provider-managed client credentials. Responses use `Cache-Control: no-store`. Configure proxies/APM to avoid recording Authorization headers and credential-response bodies.

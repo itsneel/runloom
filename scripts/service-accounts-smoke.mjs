@@ -8,6 +8,12 @@ page.on('pageerror', error => errors.push(error.message));
 const accounts = [];
 const firstSecret = 'synthetic-create-secret-not-a-real-credential';
 const rotatedSecret = 'synthetic-rotation-secret-not-a-real-credential';
+const mcpScopes = [
+  'drafts:read', 'drafts:write', 'drafts:test', 'workflows:publish', 'workflows:read',
+  'runs:start', 'runs:read', 'runs:cancel', 'variables:read', 'variables:create',
+  'variables:update', 'variables:delete', 'secrets:read', 'secrets:create', 'secrets:update',
+  'secrets:delete', 'connections:read', 'connections:create', 'connections:update', 'connections:delete',
+];
 let createBody, updateBody;
 await page.route('**/api/**', async route => {
   const path = new URL(route.request().url()).pathname;
@@ -17,7 +23,7 @@ await page.route('**/api/**', async route => {
   if (path === '/api/v1/studio/projects') return route.fulfill({ json: [{ id: 'default', name: 'General' }] });
   if (path === '/api/v1/studio/definitions') return route.fulfill({ json: [{ id: 'main', name: 'Published main', latest_version: 3, published_versions: [1, 3], published_kind: 'main' }, { id: 'child', name: 'Child', latest_version: 1, published_kind: 'child' }] });
   if (path.startsWith('/api/v1/studio/definitions/')) return route.fulfill({ json: { schema_version: '1.0', id: 'main', name: 'Published main', kind: 'main', version: 3, trigger: { type: 'manual' }, steps: [], input_schema: { type: 'object' } } });
-  if (path.endsWith('/mcp/access/status')) return route.fulfill({ json: { enabled: true, connections: [], permissions: ['drafts:read', 'drafts:write'], events: [] } });
+  if (path.endsWith('/mcp/access/status')) return route.fulfill({ json: { enabled: true, connections: [], permissions: mcpScopes, events: [] } });
   if (path.endsWith('/service-accounts')) {
     if (method === 'GET') return route.fulfill({ json: accounts });
     createBody = route.request().postDataJSON();
@@ -63,7 +69,7 @@ try {
   const secret = page.getByRole('textbox', { name: 'Service account client secret', exact: true });
   await secret.waitFor();
   assert.equal(await secret.inputValue(), firstSecret);
-  assert.deepEqual(createBody.grants, [{ definition_id: 'main', versions: [1, 3], input_fields: [], output_fields: [] }]);
+  assert.deepEqual(createBody.grants, [{ definition_id: 'main', versions: [1, 3] }]);
   assert(!createBody.scopes.includes('runs:cancel'));
   assert.equal(await page.getByRole('button', { name: 'Rotate secret', exact: true }).isDisabled(), true);
   const persisted = await page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage } }));
@@ -100,11 +106,11 @@ try {
   await page.getByRole('button', {name: 'MCP', exact: true}).click();
   const permissions = page.getByRole('checkbox', {name:'Select all permissions'});
   await permissions.check();
-  await page.waitForFunction(() => document.querySelectorAll('.permissions input:checked').length === 3);
+  assert.equal(await page.locator('.scope-group input:checked').count(), mcpScopes.length);
   await page.getByLabel('drafts:write', {exact:true}).uncheck();
   await page.locator('.select-all input:indeterminate').waitFor();
   await permissions.check();
-  await page.waitForFunction(() => document.querySelectorAll('.permissions input:checked').length === 3);
+  assert.equal(await page.locator('.scope-group input:checked').count(), mcpScopes.length);
   await permissions.uncheck();
   await page.waitForFunction(() => document.querySelectorAll('.permissions input:checked').length === 0);
   await page.getByRole('navigation', {name:'MCP settings'}).getByRole('button', {name:'Service accounts'}).click();

@@ -18,10 +18,6 @@ import { Notice } from '@runloom/studio-platform';
 interface Grant {
   definition_id: string;
   versions: number[];
-  input_fields: string[];
-  output_fields: string[];
-  input_text?: string;
-  output_text?: string;
 }
 interface Policy {
   name: string;
@@ -151,8 +147,6 @@ export class ServiceAccounts implements OnChanges, OnDestroy {
     this.policy.grants.push({
       definition_id: '',
       versions: [],
-      input_fields: [],
-      output_fields: [],
     });
   }
   selectDefinition(grant: Grant, id: string): void {
@@ -187,18 +181,11 @@ export class ServiceAccounts implements OnChanges, OnDestroy {
     this.policy = this.emptyPolicy();
   }
   async save(): Promise<void> {
-    const split = (value: string) =>
-      value
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
     const body = {
       ...this.policy,
       grants: this.policy.grants.map((g) => ({
         definition_id: g.definition_id,
         versions: g.versions,
-        input_fields: g.input_text === undefined ? g.input_fields : split(g.input_text),
-        output_fields: g.output_text === undefined ? g.output_fields : split(g.output_text),
       })),
     };
     await this.mutate(this.editing ? `/${this.editing}` : '', body, this.editing ? 'PUT' : 'POST');

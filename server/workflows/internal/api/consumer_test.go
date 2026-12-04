@@ -580,3 +580,29 @@ func TestConsumerRetirementPreservesExistingRun(t *testing.T) {
 	require.Equal(t, 1, f.c.starts)
 	require.Equal(t, 200, f.call("GET", "/api/v1/runs/"+id, a.ClientID, "", nil).Code)
 }
+
+func TestNewWorkflowGrantReturnsFullRunData(t *testing.T) {
+	f := newConsumerFixture(t)
+	policy := consumer.Policy{Name: "Order service", Scopes: consumer.Scopes, RequestsPerMinute: 60, MaxConcurrentRuns: 2, Grants: []consumer.Grant{{DefinitionID: "main", Versions: []int{1}}}}
+	w := f.call("POST", f.adminPath(), "admin", "", policy)
+	require.Equal(t, 201, w.Code, w.Body.String())
+	var created struct {
+		Account consumer.Account `json:"account"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &created))
+	a := created.Account
+	require.True(t, a.Grants[0].FullRunData)
+	f.verifier[a.ClientID] = consumer.Identity{ClientID: a.ClientID, Subject: a.Subject, Generation: a.Generation, Scopes: a.Scopes}
+	w = f.call("POST", "/api/v1/runs", a.ClientID, "full", startBody())
+	require.Equal(t, 202, w.Code, w.Body.String())
+	id := responseID(t, w)
+	w = f.call("GET", "/api/v1/runs/"+id, a.ClientID, "", nil)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	var run struct{ Input, Output map[string]any }
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &run))
+	require.Equal(t, map[string]any{"name": "Avery", "password": "[REDACTED]"}, run.Input)
+	require.Equal(t, map[string]any{"public": "ok", "private": "hidden", "details": map[string]any{"api_key": "[REDACTED]", "safe": "visible"}}, run.Output)
+	require.Equal(t, 404, f.call("GET", "/api/v1/runs/"+id, f.account().ClientID, "", nil).Code)
+	require.Equal(t, []any{"done", map[string]any{"token": "[REDACTED]"}}, runData([]any{"done", map[string]any{"token": "value"}}, true, nil))
+	require.Equal(t, "complete", runData("complete", true, nil))
+}

@@ -463,8 +463,9 @@ export function studioSpec(workflow, schedule) {
               {
                 definition_id: str(),
                 versions: { ...array(integer(1)), minItems: 1, maxItems: 100 },
-                input_fields: array(str()),
-                output_fields: array(str()),
+                input_fields: { ...array(str()), deprecated: true, description: "Legacy input field restrictions. Omit both field lists on new grants for full redacted run data." },
+                output_fields: { ...array(str()), deprecated: true, description: "Legacy output field restrictions." },
+                full_run_data: { type: "boolean", readOnly: true, description: "New grants expose the full redacted run input and final output by default." },
               },
               ['definition_id', 'versions'],
             ),

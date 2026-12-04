@@ -232,7 +232,7 @@ func (g *Gateway) consumerWorkflows(w http.ResponseWriter, r *http.Request, s *S
 			if d.Kind == "child" {
 				continue
 			}
-			items = append(items, map[string]any{"id": d.ID, "name": d.Name, "version": v, "input_schema": safeSchema(d.InputSchema), "exposed_input_fields": grant.InputFields, "exposed_output_fields": grant.OutputFields})
+			items = append(items, map[string]any{"id": d.ID, "name": d.Name, "version": v, "input_schema": safeSchema(d.InputSchema), "full_run_data": grant.FullRunData, "exposed_input_fields": grant.InputFields, "exposed_output_fields": grant.OutputFields})
 		}
 	}
 	if selected != "" && len(items) == 0 {
@@ -579,21 +579,21 @@ func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server,
 			}
 		}
 	}
-	if len(grant.InputFields) > 0 {
+	if grant.FullRunData || len(grant.InputFields) > 0 {
 		var input model.RunInput
 		if _, err = g.ConsumerStore.Read(r.Context(), "payload_"+id, &input); err != nil {
 			return err
 		}
-		response["input"] = exposeFields(input.Input, grant.InputFields)
+		response["input"] = runData(input.Input, grant.FullRunData, grant.InputFields)
 	}
 	// Never return raw state, node data, errors, child IDs or arbitrary outputs.
-	if len(grant.OutputFields) > 0 && run.TemporalRunID != "" {
+	if (grant.FullRunData || len(grant.OutputFields) > 0) && run.TemporalRunID != "" {
 		encoded, queryErr := s.temporal.QueryWorkflow(r.Context(), id, run.TemporalRunID, "status")
 		var state model.RunState
 		if queryErr == nil && encoded.Get(&state) == nil {
-			response["output"] = exposeFields(state.Output, grant.OutputFields)
+			response["output"] = runData(state.Output, grant.FullRunData, grant.OutputFields)
 		} else if saved, readErr := s.modules.Runs.GetRun(id); readErr == nil {
-			response["output"] = exposeFields(saved.Output, grant.OutputFields)
+			response["output"] = runData(saved.Output, grant.FullRunData, grant.OutputFields)
 		}
 	}
 	writeJSON(w, 200, response)
@@ -631,7 +631,10 @@ func consumerCallback(w http.ResponseWriter, r *http.Request, s *Server, run con
 	writeJSON(w, 202, map[string]bool{"accepted": true})
 	return nil
 }
-func exposeFields(v any, fields []string) map[string]any {
+func runData(v any, full bool, fields []string) any {
+	if full {
+		return redact("", v)
+	}
 	result := map[string]any{}
 	object, ok := v.(map[string]any)
 	if !ok {

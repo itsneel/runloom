@@ -572,7 +572,7 @@
         "operationId": "getRun",
         "summary": "Get status and permitted run data",
         "tags": ["Runs"],
-        "description": "Requires runs:read, ownership and retained workflow/version grant. Inaccessible IDs return 404 before engine access. Input/output is omitted unless fields are allowed, with nested secret-like keys redacted. Ordinary pause/wait nodes can still report running. Live status overlays paused only for a detected top-level budget pause; pause_reason is safe, not internal policy/spend data. Poll with backoff; paused is nonterminal. Consumer resume is not supported.",
+        "description": "Requires runs:read, ownership and retained workflow/version grant. Inaccessible IDs return 404 before engine access. New workflow grants return the full run input and available final output, with credential-like keys redacted. Older grants retain their configured disclosure. Ordinary pause/wait nodes can still report running. Live status overlays paused only for a detected top-level budget pause; pause_reason is safe, not internal policy/spend data. Poll with backoff; paused is nonterminal. Consumer resume is not supported.",
         "x-required-scope": "runs:read",
         "responses": {
           "200": {
@@ -1007,6 +1007,7 @@
           "input_schema": {
             "type": "object"
           },
+          "full_run_data": {"type":"boolean","description":"When true the account may read the full redacted input and final output."},
           "exposed_input_fields": {
             "type": "array",
             "items": {
@@ -1067,12 +1068,10 @@
           "input": {
             "type": "object",
             "additionalProperties": true,
-            "description": "Only explicitly granted fields; secret-like keys redacted"
+            "description": "Workflow input with credential-like keys redacted. Older grants may limit fields."
           },
           "output": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "Only explicitly granted fields when available; redacted"
+            "description": "Final JSON output when available, including scalar or array outputs. Credential-like keys are redacted. Older grants may limit fields."
           }
         }
       }
