@@ -28,7 +28,7 @@ import (
 )
 
 // Runs unchanged against Compose or a port-forwarded local Helm installation.
-// Creates synthetic orgs after startup: no namespace CLI or service restart.
+// Exercises two organization namespaces using fresh teams in the same local organization family.
 func TestOrganizationNamespacesLive(t *testing.T) {
 	base, address := os.Getenv("RUNLOOM_UI_URL"), os.Getenv("RUNLOOM_TEST_TEMPORAL_ADDRESS")
 	if os.Getenv("RUNLOOM_TEST_AUTHORIZATION") == "" || address == "" {
@@ -96,12 +96,33 @@ func TestOrganizationNamespacesLive(t *testing.T) {
 		call("GET", "/runs/"+id+"/history", nil, &h)
 		return h.Run
 	}
+	root := os.Getenv("RUNLOOM_TEST_ORG_ID")
+	require.NotEmpty(t, root, "select the local owner's root organization")
+	const childName = "Runloom namespace smoke fixture"
+	var hierarchy struct {
+		Children []struct{ ID, Name string }
+	}
+	call("GET", "/orgs/"+root+"/hierarchy", nil, &hierarchy)
+	var childOrg string
+	for _, child := range hierarchy.Children {
+		if child.Name == childName {
+			childOrg = child.ID
+			break
+		}
+	}
+	if childOrg == "" {
+		var created struct{ ID string }
+		call("POST", "/orgs", map[string]string{"name": childName, "parent_id": root}, &created)
+		childOrg = created.ID
+	}
+	require.NotEmpty(t, childOrg)
+	require.NotEqual(t, root, childOrg)
+	runKey := uuid.NewString()
 	var firstID, firstNamespace string
-	for n := 0; n < 2; n++ {
-		var org, created map[string]string
-		call("POST", "/orgs", map[string]string{"name": "Namespace verification " + uuid.NewString()}, &org)
-		call("POST", "/orgs/"+org["id"]+"/teams", map[string]string{"name": "Execution tests"}, &created)
-		team = created["id"]
+	for n, orgID := range []string{root, childOrg} {
+		var created struct{ ID string }
+		call("POST", "/orgs/"+orgID+"/teams", map[string]string{"name": "Namespace verification " + runKey}, &created)
+		team = created.ID
 		var folder map[string]string
 		call("POST", "/projects", map[string]string{"name": "Child project"}, &folder)
 		project = folder["id"]
@@ -116,13 +137,13 @@ func TestOrganizationNamespacesLive(t *testing.T) {
 			WorkflowID string `json:"workflow_id"`
 		}
 		// Both orgs intentionally reuse definition IDs and requested execution ID.
-		call("POST", "/runs", map[string]any{"definition_id": parent.ID, "workflow_id": "isolation-check"}, &start)
+		call("POST", "/runs", map[string]any{"definition_id": parent.ID, "workflow_id": "isolation-" + runKey}, &start)
 		id := start.WorkflowID
 		state := wait(id)
 		record := history(id)
 		m := record.Metadata
 		require.NotNil(t, m)
-		require.Equal(t, org["id"], m.OrgID)
+		require.Equal(t, orgID, m.OrgID)
 		require.Equal(t, team, m.TeamID)
 		require.Equal(t, "default", m.ProjectID)
 		require.Equal(t, 1, m.DefinitionVersion)
@@ -150,7 +171,7 @@ func TestOrganizationNamespacesLive(t *testing.T) {
 		desc, err := c.DescribeWorkflowExecution(ctx, id, record.TemporalRunID)
 		require.NoError(t, err)
 		fields := desc.WorkflowExecutionInfo.SearchAttributes.IndexedFields
-		for key, expected := range map[string]string{"RunloomOrgId": org["id"], "RunloomTeamId": team, "RunloomProjectId": "default", "RunloomDefinitionId": parent.ID, "RunloomSource": "manual", "RunloomRootExecutionId": id, "RunloomSnapshotId": m.SnapshotID} {
+		for key, expected := range map[string]string{"RunloomOrgId": orgID, "RunloomTeamId": team, "RunloomProjectId": "default", "RunloomDefinitionId": parent.ID, "RunloomSource": "manual", "RunloomRootExecutionId": id, "RunloomSnapshotId": m.SnapshotID} {
 			var actual string
 			require.NoError(t, converter.GetDefaultDataConverter().FromPayload(fields[key], &actual))
 			require.Equal(t, expected, actual)
