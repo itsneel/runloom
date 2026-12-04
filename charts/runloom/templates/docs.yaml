@@ -18,6 +18,7 @@ metadata:
   labels:
     {{- include "runloom.labels" . | nindent 4 }}
 data:
+  account-settings.json: {{ include "runloom.accountSettings" . | quote }}
   documentation.json: {{ dict "url" .Values.docs.publicURL | toJson | quote }}
   studio.json: {{ dict "studioUrl" .Values.auth.publicURL | toJson | quote }}
 {{- if .Values.docs.enabled }}

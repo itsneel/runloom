@@ -30,7 +30,10 @@
       }
       <div class="account-links">
         <button [disabled]="busy || !auth.config" (click)="register()">Create an account</button
-        ><button [disabled]="!auth.config" (click)="auth.forgotPassword()">Forgot password?</button>
+        >
+        @if (accountSettings.emailRecovery()) {
+          <button [disabled]="!auth.config" (click)="auth.forgotPassword()">Forgot password?</button>
+        } @else { <small>For password recovery, contact your administrator.</small> }
       </div>
       <small>Sign-in and email verification open on our secure account page.</small>
       <runloom-theme-picker />
@@ -86,8 +89,8 @@
       <nav class="primary-navigation" aria-labelledby="workspace-heading">
         <h2 id="workspace-heading" class="section-heading nav-label">Workspace</h2>
         <button
-          [class.active]="!manage && !mcpView && !projectsView && auth.team()"
-          [attr.aria-current]="!manage && !mcpView && !projectsView && auth.team() ? 'page' : null"
+          [class.active]="!manage && !accountView && !mcpView && !projectsView && auth.team()"
+          [attr.aria-current]="!manage && !accountView && !mcpView && !projectsView && auth.team() ? 'page' : null"
           aria-label="Workflows"
           [disabled]="busy || !auth.team()"
           (click)="openWorkflowDashboard()"
@@ -209,13 +212,12 @@
       </button>
       <runloom-theme-picker [compact]="sidebarCollapsed && !mobileViewport" />
       <div class="sidebar-profile">
-        <span class="avatar">{{
-          initials(auth.profile()?.user?.name || auth.profile()?.user?.email || '')
-        }}</span>
-        <div>
-          <strong>{{ auth.profile()?.user?.name || 'Your account' }}</strong
-          ><small>{{ auth.profile()?.user?.email }}</small>
-        </div>
+        <button type="button" class="profile-button" aria-label="My account"
+          [attr.aria-current]="accountView ? 'page' : null" [disabled]="busy" (click)="openAccount()">
+          <span class="avatar">{{ initials(auth.profile()?.user?.name || auth.profile()?.user?.email || '') }}</span>
+          <span class="profile-name"><strong>{{ auth.profile()?.user?.name || 'My account' }}</strong>
+            <small>{{ auth.profile()?.user?.email }}</small></span>
+        </button>
         <button class="icon-button" aria-label="Sign out" [disabled]="busy" (click)="logout()">
           <runloom-icon name="logout" />
         </button>
@@ -249,6 +251,7 @@
           >
             <runloom-icon name="sidebar" /></button>
           }
+          @if (accountView) { <span>Studio</span> } @else {
           <div class="workspace-crumb">
             <button
               #switcherToggle
@@ -295,6 +298,7 @@
               >
             </div>
           </div>
+          }
           <span class="separator" aria-hidden="true">/</span>
           <strong class="current-page" aria-current="page">{{ pageTitle }}</strong>
         </header>

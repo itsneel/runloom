@@ -1,0 +1,30 @@
+:host { display: block; color: var(--rl-ink); overflow: auto; }
+main { max-width: 58rem; margin: 0 auto; padding: clamp(16px, 4vw, 40px); }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 26px; letter-spacing: -.03em; }
+h2 { font-size: 16px; }
+h3 { font-size: 13px; }
+p, label { color: var(--rl-secondary); font-size: 13px; line-height: 1.55; }
+p { margin: 4px 0 8px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--rl-divider); margin: 18px 0; }
+button, .button { display: inline-flex; justify-content: center; align-items: center; box-sizing: border-box; font: inherit; font-size: 13px; font-weight: 600; padding: 8px 12px; border: 1px solid var(--rl-border); border-radius: 8px; color: var(--rl-ink); background: var(--rl-surface); text-decoration: none; cursor: pointer; }
+button:hover:enabled, .button:hover { background: var(--rl-soft); }
+button:disabled { opacity: .55; cursor: default; }
+nav button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; }
+nav button[aria-current] { color: var(--rl-accent); border-bottom-color: currentColor; }
+section { padding: clamp(14px, 3vw, 22px); margin: 14px 0; border: 1px solid var(--rl-divider); border-radius: 10px; background: var(--rl-surface); font-size: 13px; overflow-wrap: anywhere; }
+.row, .team { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.row > div { flex: 1 1 15rem; }
+section > h2 + .row, .fields { margin-top: 14px; }
+.row + .row, .membership { border-top: 1px solid var(--rl-divider); padding-top: 14px; margin-top: 14px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap: 12px; margin-bottom: 16px; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+label { display: grid; gap: 4px; }
+input { min-width: 0; padding: 9px 12px; border: 1px solid var(--rl-border); border-radius: 8px; background: var(--rl-surface); }
+input[readonly] { background: var(--rl-soft); }
+.primary, .primary:hover:enabled { background: var(--rl-accent); color: var(--rl-on-accent); border-color: var(--rl-accent); }
+.link { display: inline-block; margin-top: 12px; color: var(--rl-accent); }
+.badge { display: inline-block; margin-inline-start: 6px; padding: 2px 6px; border-radius: 4px; background: var(--rl-soft); color: var(--rl-secondary); font-size: 11px; }
+.team { padding: 6px 0; color: var(--rl-secondary); }
+[role='alert'] { color: var(--rl-danger); }
+.notice { color: var(--rl-success); }

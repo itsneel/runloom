@@ -350,7 +350,12 @@ runloom-assistant.navigation-covered {
   font-size: 11px;
   font-weight: 700;
 }
-.sidebar-profile > div {
+.profile-button {
+  display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0;
+  padding: 4px; border: 0; background: transparent; text-align: start;
+}
+.profile-button:hover, .profile-button[aria-current] { background: var(--rl-nav-hover); }
+.profile-name {
   flex: 1;
   min-width: 0;
 }
@@ -427,8 +432,7 @@ runloom-assistant.navigation-covered {
   .sidebar-collapsed .sidebar-brand > strong,
   .sidebar-collapsed .nav-text,
   .sidebar-collapsed .nav-label,
-  .sidebar-collapsed .sidebar-profile > .avatar,
-  .sidebar-collapsed .sidebar-profile > div {
+  .sidebar-collapsed .profile-name {
     display: none;
   }
   .sidebar-collapsed .primary-navigation button,
@@ -441,6 +445,7 @@ runloom-assistant.navigation-covered {
     gap: 0;
   }
   .sidebar-collapsed .sidebar-profile {
+    flex-direction: column;
     padding: 8px 0 0;
   }
 }

@@ -61,6 +61,26 @@
       ],
       "protocolMappers": [
         {
+          "name": "account-self-service-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "account", "access.token.claim": "true", "id.token.claim": "false" }
+        },
+        {
+          "name": "account-self-service-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "account",
+            "claim.name": "resource_access.account.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
           "name": "runloom-audience",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper",

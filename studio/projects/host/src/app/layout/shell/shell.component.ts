@@ -15,6 +15,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { AccountSettings } from '../../core/config/account-settings.service';
 import { AuthService, ManagementSection, WorkspaceBridge, WorkflowPort, AuthoringDraftRequest } from '@runloom/studio-platform';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { managementUrl } from '../../routing/workspace-paths';
@@ -61,11 +62,13 @@ export class Shell implements OnInit {
   platformMode = false;
   readonly bridge = inject(WorkspaceBridge);
   private get studio(): WorkflowPort | undefined { return this.bridge.workflow(); }
+  @ViewChild(RouterOutlet) private outlet?: RouterOutlet;
   @ViewChild('sidebar') private sidebar?: ElementRef<HTMLElement>;
   @ViewChild('switcherToggle') private switcherToggle?: ElementRef<HTMLButtonElement>;
   @ViewChild('organizationSelect') private organizationSelect?: ElementRef<HTMLSelectElement>;
   @ViewChild('mobileToggle') private mobileToggle?: ElementRef<HTMLButtonElement>;
   readonly auth = inject(AuthService);
+  readonly accountSettings = inject(AccountSettings);
   readonly theme = inject(ThemeService);
   private readonly cd = inject(ChangeDetectorRef);
   private readonly injector = inject(Injector);
@@ -78,6 +81,7 @@ export class Shell implements OnInit {
   notice = '';
   manage = false;
   projectsView = false;
+  accountView = false;
   mcpView = false;
   managementSection: ManagementSection = 'teams';
   sidebarCollapsed = false;
@@ -104,6 +108,7 @@ export class Shell implements OnInit {
       if (!(event instanceof NavigationEnd)) return;
       let route = this.router.routerState.snapshot.root;
       while (route.firstChild) route = route.firstChild;
+      this.accountView = route.data['application'] === 'account';
       this.mcpView = route.data['application'] === 'mcp';
       this.manage = route.data['application'] === 'management';
       const wasPlatform = this.platformMode;
@@ -125,6 +130,7 @@ export class Shell implements OnInit {
   }
 
   get pageTitle(): string {
+    if (this.accountView) return 'My account';
     if (this.mcpView) return 'MCP';
     if (!this.manage && this.auth.team()) return this.projectsView ? 'Projects' : 'Workflows';
     return {
@@ -319,6 +325,7 @@ export class Shell implements OnInit {
     void this.action(() => this.auth.register());
   }
   async logout(): Promise<void> {
+    if (this.accountView && this.outlet?.isActivated && !(await (this.outlet.component as import('../../features/account/account.component').AccountComponent).canLeaveForLogout())) return;
     if (!(await this.confirmManagementDiscard())) return;
     const studio = this.studio;
     if (studio && !(await studio.confirmDiscardChanges())) return;
@@ -367,6 +374,10 @@ export class Shell implements OnInit {
       return;
     }
     if (await this.studio?.showDashboard?.()) this.closeMobile();
+  }
+  async openAccount(): Promise<void> {
+    if (this.busy) return;
+    if (this.accountView || await this.router.navigateByUrl('/account')) this.closeMobile();
   }
   async openMcp(): Promise<void> {
     if (this.auth.canEdit() && await this.router.navigateByUrl('/mcp')) this.closeMobile();

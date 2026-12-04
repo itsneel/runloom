@@ -1,0 +1,99 @@
+<main>
+  <header><h1>My account</h1><p>{{ auth.profile()?.user?.email }}</p></header>
+  <nav aria-label="Account sections">
+    @for (item of sections; track item) {
+      <button type="button" [attr.aria-current]="section() === item ? 'page' : null" (click)="select(item)">{{ item }}</button>
+    }
+  </nav>
+  @if (notice()) { <p role="status" class="notice">{{ notice() }}</p> }
+
+  @if (section() === 'Overview') {
+    <section>
+      <h2>Account details</h2>
+      @if (loadingProfile()) { <p role="status">Loading profile…</p> }
+      @if (profileError()) { <p role="alert">{{ profileError() }}</p> }
+      @if (account(); as a) {
+        <form #form="ngForm" (ngSubmit)="save()">
+          <fieldset [disabled]="busy()">
+            <div class="fields">
+              <label>First name<input name="first" autocomplete="given-name" [(ngModel)]="firstName"
+                [readOnly]="attribute('firstName')?.readOnly !== false" [required]="attribute('firstName')?.required === true" /></label>
+              <label>Last name<input name="last" autocomplete="family-name" [(ngModel)]="lastName"
+                [readOnly]="attribute('lastName')?.readOnly !== false" [required]="attribute('lastName')?.required === true" /></label>
+            </div>
+            <div class="row"><div><h3>Sign-in email</h3>{{ a.email || auth.profile()?.user?.email }}
+              @if (a.emailVerified) { <span class="badge">Verified</span> }
+            </div>
+            @if (attribute('firstName')?.readOnly === false || attribute('lastName')?.readOnly === false) {
+              <button class="primary" type="submit" [disabled]="!changed || form.invalid">{{ busy() ? 'Saving…' : 'Save changes' }}</button>
+            }
+            </div>
+          </fieldset>
+        </form>
+      } @else if (!loadingProfile()) {
+        <p>{{ auth.profile()?.user?.name || auth.profile()?.user?.email }}</p>
+        <button type="button" (click)="loadProfile()">Retry</button>
+      }
+      @if (provider.consoleUrl; as url) { <a class="link" [href]="url" target="_blank" rel="noopener noreferrer">Open provider profile ↗</a> }
+    </section>
+  }
+  @if (section() === 'Security' || section() === 'Overview') {
+    <section>
+      <h2>Security</h2>
+      <div class="row"><div><h3>Password</h3>
+        @if (password(); as p) {
+          @if (!p.local) { <p>Use the identity provider you sign in with to manage your password.</p> }
+          @else if (p.created) { <p>Password set {{ p.created | date:'mediumDate' }}</p> }
+        }
+      </div>
+      @if (provider.consoleUrl; as url) {
+        <a class="button" [href]="url + 'account-security/signing-in'" target="_blank" rel="noopener noreferrer">
+          {{ password()?.local === false ? 'Manage sign-in' : 'Change password' }} ↗</a>
+      }</div>
+      <div class="row"><div><h3>Account recovery</h3><p>@if (accountSettings.emailRecovery() && password()?.local !== false) { Request a reset link through your sign-in provider. } @else { Contact your administrator or sign-in provider for recovery. }</p></div>
+        @if (accountSettings.emailRecovery() && auth.config && password()?.local !== false) { <button (click)="recover()">Reset password</button> }
+      </div>
+    </section>
+  }
+  @if (section() === 'Overview') {
+    <section class="row"><div><h2>Current session</h2>
+      @if (currentSession(); as current) {
+        <p>{{ current.browser || 'Browser' }}{{ current.os ? ' on ' + current.os : '' }} <span class="badge">This device</span></p>
+      } @else { <p>Review your signed-in devices.</p> }
+      </div><button (click)="select('Sessions')">View sessions</button>
+    </section>
+  }
+  @if (section() === 'Sessions') {
+    <section>
+      <div class="row"><h2>Signed-in sessions</h2>
+        @if (sessions().length && hasOtherSessions()) {
+          <button [disabled]="busy() || loadingSessions()" (click)="signOut()">Sign out other sessions</button>
+        }
+      </div>
+      @if (sessionError()) { <p role="alert">{{ sessionError() }}</p><button (click)="loadSessions()">Refresh sessions</button> }
+      @if (loadingSessions()) { <p role="status">Loading sessions…</p> }
+      @else {
+        @for (s of sessions(); track s.id) {
+          <div class="row"><div><h3>{{ s.browser || 'Browser' }}{{ s.os ? ' on ' + s.os : '' }}
+            @if (s.current) { <span class="badge">This session</span> }</h3>
+            @if (s.lastAccess) { <p>Last active {{ s.lastAccess * 1000 | date:'medium' }}</p> }
+          </div><button [disabled]="busy()" (click)="signOut(s.id)">Sign out</button></div>
+        } @empty { @if (!sessionError()) { <p>No sessions reported by your sign-in provider.</p> } }
+      }
+      @if (provider.consoleUrl; as url) { <a class="link" [href]="url + 'account-security/device-activity'" target="_blank" rel="noopener noreferrer">Open provider sessions ↗</a> }
+    </section>
+  }
+  @if (section() === 'My access') {
+    <section>
+      <h2>Organizations and teams</h2>
+      @for (org of auth.organizations(); track org.id) {
+        <div class="membership"><h3>{{ org.name }} <span class="badge">{{ org.role }}</span></h3>
+          @for (team of org.teams; track team.id) {
+            <div class="team"><span>{{ team.name }}</span><span>{{ team.role }}</span></div>
+          } @empty { <p>No team memberships.</p> }
+        </div>
+      } @empty { <p>No organization memberships.</p> }
+      @if (auth.canEdit()) { <a routerLink="/mcp" class="link">My MCP connections for {{ auth.team()?.name }}</a> }
+    </section>
+  }
+</main>

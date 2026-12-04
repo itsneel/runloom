@@ -6,6 +6,8 @@ External API and End workflow nodes are available in the node picker. Team admin
 
 Under **Teams & members**, organization owners and admins can name a new team. Select an existing team and choose **Rename team** to edit its display name as a team admin.
 
+Select your initials in the Studio sidebar to open [My account](projects/host/README.md#my-account) for profile settings, password recovery, active sessions, and team memberships.
+
 Team admins manage backend integrations under **Workspace settings → Service accounts**. Select scopes, exact published main versions and quotas. New client secrets are shown only once on creation/rotation and never saved in browser storage. Provisioning requires the optional Keycloak configuration described in [consumer execution setup](../docs/consumer-api.md). Run `node scripts/service-accounts-smoke.mjs` against the development server for browser regression coverage.
 
 This directory groups three **independent Angular projects**, not one Angular/npm workspace. [Host](projects/host/README.md) owns sign-in, workspace selection, navigation, appearance and dialogs. [Workflows](projects/workflows/README.md) owns authoring, versions, schedules and runs. [Management](projects/management/README.md) owns teams, membership, service accounts, secrets, analytics and budgets. Each project has its own package manifest, lockfile, node_modules, Angular/TypeScript/Webpack configuration, tests, Dockerfile and dist directory. Copy any project directory into a separate repository and build it without its siblings or this parent directory.

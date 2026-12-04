@@ -53,3 +53,11 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
 {{- define "runloom.bundledKeycloak" -}}
 {{- if dig "enabled" .Values.development.enabled (.Values.keycloak | default dict) -}}true{{- end -}}
 {{- end -}}
+
+{{- define "runloom.accountSettings" -}}
+{{- $recovery := .Values.auth.passwordRecoveryEnabled -}}
+{{- if eq $recovery nil -}}
+  {{- $recovery = and (not (empty (include "runloom.bundledKeycloak" .))) (or .Values.development.enabled (not (empty .Values.email.host))) -}}
+{{- end -}}
+{{- dict "emailRecovery" $recovery | toJson -}}
+{{- end -}}

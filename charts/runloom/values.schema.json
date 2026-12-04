@@ -343,6 +343,7 @@
           "type": "string",
           "minLength": 1
         },
+        "passwordRecoveryEnabled": { "type": ["boolean", "null"] },
         "googleEnabled": {
           "type": "boolean"
         }

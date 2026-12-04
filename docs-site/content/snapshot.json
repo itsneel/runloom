@@ -165,7 +165,7 @@
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
-    "sha256": "3bc8aa8ec41ffdd44caede095bc89604d3bb7d8cac56ca9609e3e0735d6037f4"
+    "sha256": "31673266f618b1b8c99cbd0052d5ff26520a3d9e7df90a8775d10eedf699494e"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
@@ -181,7 +181,7 @@
   },
   "deploy/keycloak/runloom-realm.json": {
     "destination": "content/sources/deploy/keycloak/runloom-realm.json",
-    "sha256": "b1fd76291b19f9dd86163d3d40aca956c545c136ac57d0bc3ade94de85ac5af1"
+    "sha256": "6b10075a4128bb3c2165e4cf088e22dbcb96b0dc5ed9f1806e75aa7186c8d661"
   },
   "deploy/llm-pricing.example.json": {
     "destination": "content/sources/deploy/llm-pricing.example.json",

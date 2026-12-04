@@ -265,6 +265,8 @@ auth:
   realm: runloom
   clientID: runloom
   googleEnabled: false
+  # Set true when your external realm supports password recovery and has working SMTP.
+  passwordRecoveryEnabled: null
   # Used with external identity. Include /auth in the Keycloak base URL if configured.
   url: ""
   issuer: ""

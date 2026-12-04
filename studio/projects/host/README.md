@@ -68,3 +68,11 @@ The workflow and management applications are separate deployments. Their direct 
 ## Release
 
 Run the checks above, build and push this image alone, then update only the host deployment's image. No publication or deployment runs implicitly. Keep prior hashed assets available for active browser sessions. Run end-to-end federation/login tests against the intended remote versions before promoting a release.
+
+## My account
+
+Select the initials or name at the bottom of the Studio sidebar to open `/account`. The host reads the signed-in user's profile and sessions from the configured Keycloak realm. Users can change editable name fields, open the provider’s password settings, request password recovery, review memberships, and end individual sessions or all other sessions. Sign-out remains a separate sidebar action.
+
+The bundled realm import includes the `account` audience and the user's existing `account` client roles in the Studio access token. For an existing realm, apply the two `account-self-service` protocol mappers from the [realm template](../../../deploy/keycloak/runloom-realm.json) to the Studio client and sign in again. If an imported user still receives a 403, check their effective Keycloak `account` client roles. The standard realm default role includes `view-profile` and `manage-account`. The mappers expose roles the user already holds. The account page also links to Keycloak self-service when direct reads or updates are restricted.
+
+Helm derives email recovery for the bundled realm from the development mail service or configured SMTP host. For an external realm, set `auth.passwordRecoveryEnabled: true` after enabling recovery and configuring delivery there. Standalone hosts serve `/account-settings.json` with a boolean `emailRecovery` field. The packaged local-development setting assumes the bundled mail service.
