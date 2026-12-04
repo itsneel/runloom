@@ -100,6 +100,7 @@ try {
   await page.getByRole('button', {name: 'MCP', exact: true}).click();
   const permissions = page.getByRole('checkbox', {name:'Select all permissions'});
   await permissions.check();
+  await page.waitForFunction(() => document.querySelectorAll('.permissions input:checked').length === 3);
   await page.getByLabel('drafts:write', {exact:true}).uncheck();
   await page.locator('.select-all input:indeterminate').waitFor();
   await permissions.check();
