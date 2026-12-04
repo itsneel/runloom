@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 
 // Only the local smoke suite calls these helpers. Use its synthetic team and
 // keep all credentials in memory. Assertion messages contain no payloads.
@@ -76,10 +77,30 @@ export async function verifyMcp(base, team, authorization) {
         steps: [{ id: 'finish', type: 'end' }],
       },
     });
-    const args = { workflow: draft.definition.id, revision: draft.revision };
+    const workflow = draft.definition.id;
+    const original = { workflow, revision: draft.revision };
+    const edited = await client.call('update_node', {
+      ...original,
+      node_id: 'finish',
+      node: { id: 'finish', type: 'end', name: 'Finish verification' },
+    });
+    assert.notEqual(edited.revision, original.revision);
+    const saved = await client.call('get_draft', { workflow });
+    assert.equal(saved.revision, edited.revision);
+    assert.equal(saved.definition.steps[0].name, 'Finish verification');
+    await client.call('publish_draft', original, true);
+    const args = { workflow, revision: saved.revision };
     const run = await client.call('test_draft', args);
     assert.ok(run.workflow_id);
-    await client.call('get_run', { run: run.workflow_id });
+    const deadline = Date.now() + 60000;
+    let status;
+    do {
+      status = (await client.call('get_run', { run: run.workflow_id })).temporal_status;
+      if (status === 'completed') break;
+      assert.ok(['running', 'pending'].includes(status), 'Unexpected MCP draft test status: ' + status);
+      await delay(500);
+    } while (Date.now() < deadline);
+    assert.equal(status, 'completed', 'Edited draft did not finish');
     await client.call('publish_draft', args);
     await control('connections/' + created.connection.id, 'DELETE');
     assert.equal((await client.rpc('tools/list', {})).status, 401);
