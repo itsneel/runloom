@@ -112,6 +112,7 @@ All routes below require a valid user token; org/team permissions are checked fr
 | `POST /api/v1/studio/orgs/{org}/teams` | Create team with `{ "name": "Engineering" }` |
 | `GET/POST /api/v1/studio/orgs/{org}/members` | List or add/change `{ "email": "person@example.com", "role": "member" }` |
 | `DELETE /api/v1/studio/orgs/{org}/members/{email}` | Remove organization membership and team assignments |
+| `PATCH /api/v1/studio/orgs/{org}/teams/{team}` | Rename the team with `{"name":"Operations"}`. In **Teams & members**, select the team and choose **Rename team**. Team admins and the organization’s owners and admins can rename it. |
 | `GET/POST /api/v1/studio/orgs/{org}/teams/{team}/members` | List or assign a team role |
 | `DELETE /api/v1/studio/orgs/{org}/teams/{team}/members/{email}` | Remove explicit team assignment |
 | `GET /api/v1/studio/orgs/{org}/audit` | Organization admin/owner membership audit |

@@ -1272,6 +1272,12 @@ export function studioSpec(workflow, schedule) {
     result: obj({ id: str() }),
     code: 201,
   });
+  add('patch', '/orgs/{org}/teams/{team}', 'renameTeam', 'Teams', 'Rename a team', {
+    role: 'effective team admin, including organization owners and admins',
+    body: ref('NameRequest'),
+    result: obj({ saved: bool }),
+    description: 'Changes the display name and records the old and new names in the organization audit log. Repeating the same name succeeds without another event.',
+  });
   for (const team of [false, true]) {
     const base = team ? '/orgs/{org}/teams/{team}/members' : '/orgs/{org}/members';
     const kind = team ? 'Team' : 'Organization',

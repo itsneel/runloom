@@ -11,6 +11,7 @@
   "get /orgs/{org}/teams/{team}/members",
   "get /orgs/{org}/teams/{team}/service-accounts",
   "patch /orgs/{org}",
+  "patch /orgs/{org}/teams/{team}",
   "post /mcp/access/connections",
   "post /orgs",
   "post /orgs/{org}/members",

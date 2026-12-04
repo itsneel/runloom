@@ -79,6 +79,7 @@ export class Management implements OnChanges, OnDestroy {
   error = '';
   notice = '';
   teamName = '';
+  teamRename?: { org: string; team: string; original: string; name: string };
   orgEmail = '';
   teamEmail = '';
   orgRole = 'member';
@@ -100,6 +101,7 @@ export class Management implements OnChanges, OnDestroy {
     }[this.managementSection];
   }
   ngOnChanges(): void {
+    this.teamRename = undefined;
     this.memberSearch = '';
     this.error = '';
     this.notice = '';
@@ -139,6 +141,11 @@ export class Management implements OnChanges, OnDestroy {
     );
   }
   async confirmDiscard(): Promise<boolean> {
+    const draft = this.teamRename;
+    if (draft && draft.name.trim() !== draft.original &&
+        !(await this.dialogs.confirm('Leave without saving the team name?', {
+          title: 'Discard team name change?', confirmText: 'Discard changes', cancelText: 'Keep editing',
+        }))) return false;
     if (this.organizations && !(await this.organizations.confirmDiscard())) return false;
     if (this.connections && !(await this.connections.confirmDiscard())) return false;
     if (this.schedules && !(await this.schedules.confirmDiscard())) return false;
@@ -234,6 +241,28 @@ export class Management implements OnChanges, OnDestroy {
   }
   private teamPath(): string {
     return this.orgPath() + '/teams/' + this.auth.teamId();
+  }
+
+  beginRename(): void {
+    const team = this.auth.team();
+    if (!team || !this.auth.teamAdmin()) return;
+    this.teamRename = { org: this.auth.organizationId(), team: team.id, original: team.name, name: team.name };
+  }
+
+  async renameTeam(): Promise<void> {
+    const draft = this.teamRename;
+    const name = draft?.name.trim();
+    if (!draft || !name || name === draft.original || this.busy || !this.auth.teamAdmin() ||
+        draft.org !== this.auth.organizationId() || draft.team !== this.auth.teamId()) return;
+    const path = this.teamPath();
+    await this.action(async () => {
+      await this.auth.request(path, { name }, 'PATCH');
+      await this.auth.refresh();
+      if (this.teamRename === draft) {
+        this.teamRename = undefined;
+        this.notice = 'Team name updated.';
+      }
+    });
   }
 
   async createTeam(): Promise<void> {

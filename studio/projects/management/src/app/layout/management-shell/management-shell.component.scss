@@ -203,6 +203,13 @@ small {
   width: 15px;
   height: 15px;
 }
+.team-actions, .rename-team {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rename-team label { flex-basis: 100%; }
 .create-team {
   display: flex;
   gap: 20px;

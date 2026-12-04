@@ -356,6 +356,31 @@ func (d *Directory) CreateTeam(ctx context.Context, u User, org, name string) (s
 	})
 	return id, err
 }
+func (d *Directory) RenameTeam(ctx context.Context, actor User, orgID, teamID, name string) error {
+	return d.Update(ctx, func(s *State) error {
+		ownerOrg, role := TeamRole(*s, teamID, actor.ID)
+		if ownerOrg != orgID || role != "admin" {
+			return ErrForbidden
+		}
+		name, err := cleanName(name)
+		if err != nil {
+			return err
+		}
+		teams := s.Orgs[orgID].Teams
+		team := teams[teamID]
+		if team.Name == name {
+			return nil
+		}
+		previous := team.Name
+		team.Name = name
+		teams[teamID] = team
+		audit(s, orgID, actor.ID, "team.renamed", teamID)
+		event := &s.Events[len(s.Events)-1]
+		event.OldName, event.NewName = previous, name
+		return nil
+	})
+}
+
 func (d *Directory) SetMember(ctx context.Context, u User, org, team, email, role string, remove bool) error {
 	email, err := cleanEmail(email)
 	if err != nil {

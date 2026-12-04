@@ -41,7 +41,7 @@
   },
   "docs/authentication.md": {
     "destination": "content/imported/authentication.md",
-    "sha256": "3067aee6d01b1512f87bd4d7f46962fbfff9ff716d17a9388da38f0a915a9f90"
+    "sha256": "b571c5ae5f73f79fb75da256e1d5e8a22cec88ee6fa02bd02e09bd90764890db"
   },
   "docs/llm-costs.md": {
     "destination": "content/imported/llm-costs.md",
@@ -65,7 +65,7 @@
   },
   "docs/studio-api.md": {
     "destination": "content/imported/studio-api.md",
-    "sha256": "3ed8812def8d8704cb38ac75cac493e15203153481324a809706634bca669fbf"
+    "sha256": "b079f6f83281429e628b51e6e1f9fd709142991e35b5ef3c175354496eccd4d1"
   },
   "docs/workflow-api.md": {
     "destination": "content/imported/workflow-api.md",
@@ -165,7 +165,7 @@
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
-    "sha256": "b8d9831a71eed2fe853a427e4fbdf1c0a31d2ed14afb80ca19a594cc539eacc6"
+    "sha256": "3bc8aa8ec41ffdd44caede095bc89604d3bb7d8cac56ca9609e3e0735d6037f4"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
@@ -189,7 +189,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "cb873fd5267b3bb14cfe9e5328a96f170d80602ec57e55dc8e0f2bb5b5f23e3b"
+    "sha256": "f8583d1aad3982873ba26ba7f40321c6ed7d798b231803304b889b137a866d05"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",

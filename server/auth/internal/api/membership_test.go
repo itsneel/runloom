@@ -148,3 +148,39 @@ func TestOrganizationCreationPermissions(t *testing.T) {
 		})
 	}
 }
+
+func TestRenameTeam(t *testing.T) {
+	g := membershipGateway(t)
+	path := "/api/v1/studio/orgs/org/teams/team"
+	for _, actor := range []string{"editor", "viewer", "other-team", "outsider"} {
+		require.Equal(t, 403, rosterRequest(g, actor, "PATCH", path, `{"name":"Wrong"}`).Code)
+	}
+	require.Equal(t, 401, rosterRequest(g, "", "PATCH", path, `{"name":"Wrong"}`).Code)
+	require.Equal(t, 403, rosterRequest(g, "team-admin", "PATCH", "/api/v1/studio/orgs/org/teams/private", `{"name":"Wrong"}`).Code)
+	require.Equal(t, 403, rosterRequest(g, "owner", "PATCH", "/api/v1/studio/orgs/other-org/teams/team", `{"name":"Wrong"}`).Code)
+	for _, name := range []string{"  ", strings.Repeat("a", 121)} {
+		require.Equal(t, 400, rosterRequest(g, "team-admin", "PATCH", path, `{"name":"`+name+`"}`).Code)
+	}
+	before, _, err := g.Directory.Repo.Read(t.Context())
+	require.NoError(t, err)
+	for _, actor := range []string{"team-admin", "org-admin", "owner"} {
+		payload := `{"name":"  Team ` + actor + ` "}`
+		for i := 0; i < 2; i++ {
+			res := rosterRequest(g, actor, "PATCH", path, payload)
+			require.Equal(t, 200, res.Code, res.Body.String())
+		}
+	}
+	after, _, err := g.Directory.Repo.Read(t.Context())
+	require.NoError(t, err)
+	expected := before.Orgs["org"].Teams["team"]
+	expected.Name = "Team owner"
+	require.Equal(t, expected, after.Orgs["org"].Teams["team"])
+	require.Equal(t, before.Orgs["org"].Teams["private"], after.Orgs["org"].Teams["private"])
+	events := after.Events[len(before.Events):]
+	require.Len(t, events, 3)
+	require.Equal(t, "team.renamed", events[0].Action)
+	require.Equal(t, "team-admin", events[0].Actor)
+	require.Equal(t, "team", events[0].Target)
+	require.Equal(t, "Engineering", events[0].OldName)
+	require.Equal(t, "Team team-admin", events[0].NewName)
+}

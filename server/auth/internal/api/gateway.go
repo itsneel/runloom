@@ -48,6 +48,7 @@ func NewServiceGateway(d *access.Directory, v access.Verifier, c access.Config, 
 	g.management.HandleFunc("GET /api/v1/studio/orgs/creation", g.organizationCreation)
 	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/hierarchy", g.organizationHierarchy)
 	g.management.HandleFunc("PATCH /api/v1/studio/orgs/{org}", g.renameOrganization)
+	g.management.HandleFunc("PATCH /api/v1/studio/orgs/{org}/teams/{team}", g.renameTeam)
 	g.management.HandleFunc("POST /api/v1/studio/orgs/{org}/teams", g.createTeam)
 	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/members", g.members)
 	g.management.HandleFunc("POST /api/v1/studio/orgs/{org}/members", g.setMember)
@@ -165,6 +166,21 @@ func (g *Gateway) createOrg(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 201, map[string]string{"id": id})
+}
+
+func (g *Gateway) renameTeam(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := decodeJSON(w, r, &body); err != nil {
+		writeError(w, 400, err)
+		return
+	}
+	if err := g.Directory.RenameTeam(r.Context(), principal(r), r.PathValue("org"), r.PathValue("team"), body.Name); err != nil {
+		accessError(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"saved": true})
 }
 
 func (g *Gateway) createTeam(w http.ResponseWriter, r *http.Request) {

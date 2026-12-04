@@ -104,9 +104,24 @@
               <h2>{{ auth.team()?.name }} members</h2>
               <p>Admins manage access. Editors build and run. Viewers can browse.</p>
             </div>
-            <span class="role-pill">{{ auth.team()?.role }} access</span>
+            <div class="team-actions">
+              <span class="role-pill">{{ auth.team()?.role }} access</span>
+              @if (auth.teamAdmin() && !teamRename) {
+                <button type="button" [disabled]="busy" (click)="beginRename()">Rename team</button>
+              }
+            </div>
           </div>
           @if (auth.teamAdmin()) {
+            @if (teamRename; as draft) {
+              <form class="rename-team" (ngSubmit)="renameTeam()">
+                <label for="existing-team-name">Team name</label>
+                <input id="existing-team-name" name="existingTeamName" [(ngModel)]="draft.name"
+                  required maxlength="120" [disabled]="busy" />
+                <button class="primary" type="submit"
+                  [disabled]="busy || !draft.name.trim() || draft.name.trim() === draft.original">Save name</button>
+                <button type="button" [disabled]="busy" (click)="teamRename = undefined">Cancel</button>
+              </form>
+            }
             <div class="add-member">
               <h3>Add a team member</h3>
               <p>
