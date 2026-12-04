@@ -68,6 +68,29 @@ export function makeStep(
         type,
         data: { operation: 'append', source: '${input.items}', other: '${input.other}' },
       };
+    case 'guard':
+      return {
+        id, type, name: 'Failure handler',
+        branches: [
+          { id: 'body', steps: [
+            { id: uniqueId(`${id}-work`), type: 'activity', activity: 'runloom.echo', with: {} },
+          ] },
+          { id: 'on_error', steps: [
+            { id: uniqueId(`${id}-report`), type: 'activity', activity: 'runloom.echo', with: { reason: '${failure.type}' } },
+          ] },
+        ],
+      };
+    case 'repeat':
+      return {
+        id, type, name: 'Repeat until',
+        repeat: {
+          until: { left: '${loop.index}', operator: 'equals', right: 1 },
+          max_iterations: 3, wait_seconds: 1, output: '${loop.index}',
+        },
+        branches: [{ id: 'body', steps: [
+          { id: uniqueId(`${id}-attempt`), type: 'activity', activity: 'runloom.echo', with: { index: '${loop.index}' } },
+        ] }],
+      };
     case 'foreach':
       return {
         id,

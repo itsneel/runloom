@@ -4,6 +4,8 @@ export type StepType =
   | 'collection'
   | 'merge'
   | 'foreach'
+  | 'repeat'
+  | 'guard'
   | 'fail'
   | 'integration'
   | 'database'
@@ -38,6 +40,7 @@ export interface WorkflowStep {
     fields?: Array<{ name: string; type: string; description?: string }>;
   };
   data?: DataOperation;
+  repeat?: { until: NonNullable<WorkflowStep['if']>; max_iterations: number; wait_seconds: number; output?: unknown };
   foreach?: { items: unknown; output: unknown; concurrency: number };
   database?: DatabaseOperation;
   prompt_template?: PromptTemplate;
@@ -63,6 +66,7 @@ export interface WorkflowStep {
   http?: {
     url: string;
     method: string;
+    handled_statuses?: number[];
     headers?: Record<string, string>;
     secret_headers?: Record<string, { secret: string; prefix?: string }>;
     body?: unknown;

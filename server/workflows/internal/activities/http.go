@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -115,7 +116,7 @@ func (a *HTTP) call(ctx context.Context, input model.HTTPActivityInput, client *
 		return nil, fmt.Errorf("external API connection failed")
 	}
 	defer response.Body.Close()
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
+	if (response.StatusCode < 200 || response.StatusCode >= 300) && !slices.Contains(h.HandledStatuses, response.StatusCode) {
 		message := fmt.Sprintf("external API returned HTTP %d", response.StatusCode)
 		if response.StatusCode == 429 || response.StatusCode >= 500 {
 			return nil, fmt.Errorf("%s", message)

@@ -159,7 +159,7 @@ func (s *Server) catalog(w http.ResponseWriter, _ *http.Request) {
 			{"name": "runloom.sum", "description": "Sum an array of numbers"},
 			{"name": "runloom.llm", "description": "Call the configured OpenAI-compatible language model provider"},
 		},
-		"step_types":     []string{"transform", "collection", "merge", "foreach", "fail", "integration", "database", "http", "end", "code", "email", "activity", "llm", "decision", "subworkflow", "wait", "callback", "approval", "pause", "signal", "condition", "parallel"},
+		"step_types":     []string{"transform", "collection", "merge", "foreach", "guard", "repeat", "fail", "integration", "database", "http", "end", "code", "email", "activity", "llm", "decision", "subworkflow", "wait", "callback", "approval", "pause", "signal", "condition", "parallel"},
 		"trigger_types":  []string{"manual", "webhook"},
 		"workflow_kinds": []string{"main", "child"},
 	})

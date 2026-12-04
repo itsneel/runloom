@@ -559,6 +559,10 @@ export class WorkflowEditor {
       case 'collection':
       case 'merge':
         return !!step.data && typeof step.data === 'object';
+      case 'guard':
+        return step.branches?.length === 2 && step.branches.every(branch => Array.isArray(branch?.steps));
+      case 'repeat':
+        return !!step.repeat?.until && step.branches?.length === 1 && Array.isArray(step.branches[0]?.steps);
       case 'foreach':
         return (
           !!step.foreach &&

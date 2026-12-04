@@ -76,9 +76,22 @@ func VariableHints(d model.Definition, target string) ([]VariableHint, error) {
 					walk(b.Steps, local, optional)
 				}
 			}
-			if s.Type == "foreach" {
+			if s.Type == "guard" && len(s.Branches) == 2 {
+				after := walk(s.Branches[0].Steps, visible, optional)
+				handler := append([]VariableHint{}, after...)
+				for i := len(visible); i < len(handler); i++ {
+					handler[i].Optional = true
+				}
+				handler = append(handler, VariableHint{Path: "failure.type", Type: "string", Description: "Type of the original failure"})
+				walk(s.Branches[1].Steps, handler, true)
+				visible = after
+			}
+			if s.Type == "repeat" || s.Type == "foreach" {
 				local := append([]VariableHint{}, visible...)
-				local = append(local, VariableHint{Path: "loop.item", Type: "unknown", Dynamic: true, Description: "Current For Each item"}, VariableHint{Path: "loop.index", Type: "integer", Description: "Zero-based iteration index"})
+				if s.Type == "foreach" {
+					local = append(local, VariableHint{Path: "loop.item", Type: "unknown", Dynamic: true, Description: "Current For Each item"})
+				}
+				local = append(local, VariableHint{Path: "loop.index", Type: "integer", Description: "Zero-based iteration index"})
 				for _, b := range s.Branches {
 					walk(b.Steps, local, optional)
 				}
@@ -147,6 +160,10 @@ func StepOutputSchema(s model.Step) map[string]any {
 	switch s.Type {
 	case "transform":
 		return map[string]any{"type": "object"}
+	case "guard":
+		fields = map[string]string{"completed": "boolean"}
+	case "repeat":
+		fields = map[string]string{"iterations": "integer", "result": "unknown"}
 	case "foreach", "merge":
 		return map[string]any{"type": "array"}
 	case "collection":

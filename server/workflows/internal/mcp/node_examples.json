@@ -303,5 +303,65 @@
       "source": "${input.first}",
       "other": "${input.second}"
     }
+  },
+  "guard": {
+    "id": "protected",
+    "name": "Failure handler",
+    "type": "guard",
+    "branches": [
+      {
+        "id": "body",
+        "steps": [
+          {
+            "id": "work",
+            "type": "wait",
+            "seconds": 1
+          }
+        ]
+      },
+      {
+        "id": "on_error",
+        "steps": [
+          {
+            "id": "report",
+            "type": "activity",
+            "activity": "runloom.echo",
+            "with": {
+              "failure": "${failure.type}"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "repeat": {
+    "id": "retry",
+    "type": "repeat",
+    "name": "Repeat until",
+    "repeat": {
+      "until": {
+        "left": "${loop.index}",
+        "operator": "equals",
+        "right": 1
+      },
+      "max_iterations": 3,
+      "wait_seconds": 1,
+      "output": "${loop.index}"
+    },
+    "branches": [
+      {
+        "id": "body",
+        "steps": [
+          {
+            "id": "attempt",
+            "type": "activity",
+            "activity": "runloom.echo",
+            "with": {
+              "attempt": "${loop.index}"
+            }
+          }
+        ]
+      }
+    ]
   }
 }

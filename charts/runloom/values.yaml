@@ -166,6 +166,9 @@ api:
   resources:
     requests: {cpu: 100m, memory: 128Mi}
     limits: {cpu: "1", memory: 512Mi}
+codeRunner:
+  maxConcurrent: 2
+  maxPerTeam: 1
 worker:
   replicas: 1
   resources:

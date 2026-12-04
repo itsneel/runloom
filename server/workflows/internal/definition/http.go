@@ -2,9 +2,11 @@ package definition
 
 import (
 	"fmt"
+
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/example/runloom/workflows/internal/model"
@@ -50,6 +52,13 @@ func ValidateHTTP(h *model.HTTPRequest) error {
 	default:
 		return fmt.Errorf("unsupported API method")
 	}
+	seenStatus := map[int]bool{}
+	for _, status := range h.HandledStatuses {
+		if status < 400 || status > 599 || seenStatus[status] {
+			return fmt.Errorf("handled_statuses must contain unique HTTP status codes from 400 to 599")
+		}
+		seenStatus[status] = true
+	}
 	if len(h.Headers)+len(h.SecretHeaders) > 32 {
 		return fmt.Errorf("at most 32 API headers are allowed")
 	}
@@ -71,7 +80,7 @@ func ValidateHTTP(h *model.HTTPRequest) error {
 			return err
 		}
 		lower := strings.ToLower(name)
-		if lower == "authorization" || lower == "cookie" || strings.Contains(lower, "key") || strings.Contains(lower, "token") || strings.Contains(lower, "secret") {
+		if lower == "authorization" || lower == "cookie" || (lower != "idempotency-key" && strings.Contains(lower, "key")) || strings.Contains(lower, "token") || strings.Contains(lower, "secret") {
 			return fmt.Errorf("credential headers must use secret_headers")
 		}
 	}
@@ -84,4 +93,35 @@ func ValidateHTTP(h *model.HTTPRequest) error {
 		}
 	}
 	return nil
+}
+
+func HasHeaderExpressions(headers map[string]string) bool {
+	//workflowcheck:ignore the result is independent of iteration order
+	for _, v := range headers {
+		if referencePattern.MatchString(v) {
+			return true
+		}
+	}
+	return false
+}
+func ResolveHeaders(headers map[string]string, context map[string]any) (map[string]string, error) {
+	out := make(map[string]string, len(headers))
+	names := make([]string, 0, len(headers))
+	//workflowcheck:ignore keys are sorted before resolving or returning an error
+	for name := range headers {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		value, err := Resolve(headers[name], context)
+		if err != nil {
+			return nil, fmt.Errorf("could not resolve HTTP header %s", name)
+		}
+		text, ok := value.(string)
+		if !ok || len(text) > 8192 || strings.ContainsAny(text, "\x00\r\n") {
+			return nil, fmt.Errorf("HTTP header %s must resolve to valid text", name)
+		}
+		out[name] = text
+	}
+	return out, nil
 }

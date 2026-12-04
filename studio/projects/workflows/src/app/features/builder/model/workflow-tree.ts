@@ -30,7 +30,7 @@ export function parallelPath(
       parallelPath(
         path,
         target,
-        inside || step.type === 'parallel' || step.type === 'decision' || step.type === 'foreach',
+        inside || step.type === 'parallel' || step.type === 'decision' || step.type === 'foreach' || step.type === 'guard' || step.type === 'repeat',
       ),
     ),
   );

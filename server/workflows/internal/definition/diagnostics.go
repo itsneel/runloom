@@ -72,7 +72,7 @@ func NodeIssues(value model.Definition, resolve func(model.Step) (model.Step, er
 				if step.Type == "decision" {
 					prefix += ".decision_actions"
 				}
-				if step.Type == "foreach" {
+				if step.Type == "foreach" || step.Type == "repeat" {
 					prefix += ".foreach_body"
 				}
 				walk(branch.Steps, fmt.Sprintf("%s.branches[%d].steps", prefix, i), depth+1)

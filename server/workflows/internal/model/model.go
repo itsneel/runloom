@@ -38,7 +38,14 @@ type Trigger struct {
 	Method string `json:"method,omitempty"`
 }
 
+type Repeat struct {
+	Until         *ConditionExpression `json:"until"`
+	MaxIterations int                  `json:"max_iterations"`
+	WaitSeconds   int                  `json:"wait_seconds"`
+	Output        any                  `json:"output,omitempty"`
+}
 type Step struct {
+	Repeat         *Repeat              `json:"repeat,omitempty"`
 	Integration    *Integration         `json:"integration,omitempty"`
 	LLMTask        *llmcontract.Task    `json:"llm_task,omitempty"`
 	Data           *DataOperation       `json:"data,omitempty"`
@@ -112,11 +119,12 @@ type SecretHeader struct {
 	Prefix string `json:"prefix,omitempty"`
 }
 type HTTPRequest struct {
-	URL           string                  `json:"url"`
-	Method        string                  `json:"method"`
-	Headers       map[string]string       `json:"headers,omitempty"`
-	SecretHeaders map[string]SecretHeader `json:"secret_headers,omitempty"`
-	Body          any                     `json:"body,omitempty"`
+	HandledStatuses []int                   `json:"handled_statuses,omitempty"`
+	URL             string                  `json:"url"`
+	Method          string                  `json:"method"`
+	Headers         map[string]string       `json:"headers,omitempty"`
+	SecretHeaders   map[string]SecretHeader `json:"secret_headers,omitempty"`
+	Body            any                     `json:"body,omitempty"`
 }
 type HTTPActivityInput struct {
 	TeamID  string      `json:"team_id"`

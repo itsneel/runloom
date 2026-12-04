@@ -46,19 +46,45 @@ func TestIsolatedProcess(t *testing.T) {
 	require.ErrorIs(t, err, ErrUnavailable)
 }
 
-func TestCapacityBoundaries(t *testing.T) {
-	input := model.CodeActivityInput{TeamID: "team-a", Code: model.JavaScriptCode{Runtime: codecontract.Runtime, Source: "return true"}}
-	capacity.Lock()
-	capacity.total = 1
-	capacity.teams["team-a"] = true
-	capacity.Unlock()
-	t.Cleanup(func() { capacity.Lock(); capacity.total = 0; capacity.teams = map[string]bool{}; capacity.Unlock() })
-	_, err := Execute(context.Background(), input)
-	require.ErrorIs(t, err, ErrBusy)
-	capacity.Lock()
-	capacity.total = 2
-	capacity.Unlock()
-	input.TeamID = "team-b"
-	_, err = Execute(context.Background(), input)
-	require.ErrorIs(t, err, ErrBusy)
+func TestCapacityWaitAndCancellation(t *testing.T) {
+	q := &runnerQueue{globalLimit: 2, teamLimit: 1, active: map[string]int{}}
+	release, err := q.acquire(t.Context(), "a")
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { _, err := q.acquire(ctx, "a"); done <- err }()
+	require.Eventually(t, func() bool { q.mu.Lock(); defer q.mu.Unlock(); return len(q.waiting) == 1 }, time.Second, time.Millisecond)
+	other, err := q.acquire(t.Context(), "b")
+	require.NoError(t, err)
+	other()
+	cancel()
+	require.ErrorIs(t, <-done, context.Canceled)
+	next := make(chan func(), 1)
+	go func() { r, _ := q.acquire(t.Context(), "a"); next <- r }()
+	require.Eventually(t, func() bool { q.mu.Lock(); defer q.mu.Unlock(); return len(q.waiting) == 1 }, time.Second, time.Millisecond)
+	release()
+	(<-next)()
+	require.Empty(t, q.active)
+	require.Empty(t, q.waiting)
+}
+
+func TestCapacityDrainsTwentyConcurrentRequests(t *testing.T) {
+	q := &runnerQueue{globalLimit: 2, teamLimit: 1, active: map[string]int{}}
+	release, err := q.acquire(t.Context(), "team")
+	require.NoError(t, err)
+	results := make(chan error, 20)
+	for range 20 {
+		go func() {
+			done, err := q.acquire(t.Context(), "team")
+			if err == nil {
+				done()
+			}
+			results <- err
+		}()
+	}
+	require.Eventually(t, func() bool { q.mu.Lock(); defer q.mu.Unlock(); return len(q.waiting) == 20 }, 3*time.Second, time.Millisecond)
+	release()
+	for range 20 {
+		require.NoError(t, <-results)
+	}
 }

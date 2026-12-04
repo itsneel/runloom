@@ -12,6 +12,8 @@ export interface PaletteItem {
   { type: 'transform', label: 'Transform', icon: '⇄', summary: 'Map fields, apply defaults and convert types without code', tone: 'cyan' },
   { type: 'collection', label: 'Collection', icon: '▤', summary: 'Filter, sort, limit, deduplicate, split, compare, count or sum records', tone: 'blue' },
   { type: 'merge', label: 'Merge', icon: '⑂', summary: 'Append arrays or join records by matching fields', tone: 'violet' },
+  { type: 'guard', label: 'Failure handler', icon: '◇', summary: 'Run a recovery path if a step fails', tone: 'orange' },
+  { type: 'repeat', label: 'Repeat until', icon: '↻', summary: 'Repeat a path until its condition is true', tone: 'orange' },
   { type: 'foreach', label: 'For Each', icon: '↻', summary: 'Process each item with bounded concurrency and collect results', tone: 'orange' },
   { type: 'fail', label: 'Fail workflow', icon: '!', summary: 'Stop with an explicit failure reason', tone: 'pink' },
   { type: 'database', label: 'Database', icon: '▤', summary: 'Query a database using a saved team connection', tone: 'cyan' },
@@ -49,6 +51,8 @@ export function stepSummary(step: WorkflowStep): string {
     case 'integration': return step.integration?.operation || 'Choose a business integration';
     case 'transform': return `${step.data?.fields?.length ?? 0} mapped fields`;
     case 'collection': case 'merge': return step.data?.operation || 'Choose an operation';
+    case 'guard': return 'Body and failure paths';
+    case 'repeat': return `Up to ${step.repeat?.max_iterations ?? 1} attempts`;
     case 'foreach': return `${step.foreach?.concurrency ?? 1} concurrent items · up to 100 items`;
     case 'fail': return step.message || 'Set the failure reason';
     case 'email': return step.email?.subject || 'Set subject and recipients';

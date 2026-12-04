@@ -415,6 +415,10 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, values 
 			return nil, temporal.NewNonRetryableApplicationError(err.Error(), "InvalidDataOperation", nil)
 		}
 		return output, nil
+	case "guard":
+		return r.executeGuard(ctx, step, values, trackState)
+	case "repeat":
+		return r.executeRepeat(ctx, step, values)
 	case "foreach":
 		return r.executeForEach(ctx, step, values)
 	case "fail":
@@ -487,8 +491,12 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, values 
 			return nil, fmt.Errorf("code input must resolve to an object")
 		}
 		r.recordInput(ctx, payload)
+		attemptTimeout := 8 * time.Second
+		if workflow.GetVersion(ctx, "queued-code-activity", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+			attemptTimeout = 40 * time.Second
+		}
 		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
-			StartToCloseTimeout: 8 * time.Second, ScheduleToCloseTimeout: 60 * time.Second,
+			StartToCloseTimeout: attemptTimeout, ScheduleToCloseTimeout: 60 * time.Second,
 			RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 5, InitialInterval: time.Second, MaximumInterval: 10 * time.Second},
 		})
 		var output any
@@ -504,6 +512,12 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, values 
 		request.URL, ok = url.(string)
 		if !ok {
 			return nil, temporal.NewNonRetryableApplicationError("API URL must resolve to text", "InvalidDefinition", nil)
+		}
+		if definition.HasHeaderExpressions(request.Headers) && workflow.GetVersion(ctx, "http-header-expressions", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+			request.Headers, err = definition.ResolveHeaders(request.Headers, values.Value())
+			if err != nil {
+				return nil, temporal.NewNonRetryableApplicationError(err.Error(), "InvalidDefinition", nil)
+			}
 		}
 		request.Body, err = definition.Resolve(request.Body, values.Value())
 		if err != nil {
@@ -865,7 +879,7 @@ func (r *interpreter) executeParallel(ctx workflow.Context, step model.Step, val
 			for key, value := range values.Steps {
 				localSteps[key] = value
 			}
-			local := definition.Context{Env: values.Env, Input: values.Input, Signal: values.Signal, Steps: localSteps, Decision: values.Decision, Loop: values.Loop}
+			local := definition.Context{Failure: values.Failure, Env: values.Env, Input: values.Input, Signal: values.Signal, Steps: localSteps, Decision: values.Decision, Loop: values.Loop}
 			branchRunner := *r
 			branchRunner.handlerRoot = false
 			err := branchRunner.executeSteps(branchCtx, branch.Steps, &local, false)

@@ -12,7 +12,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const decorators = {Component: () => value => value, Input: () => () => {}, Output: () => () => {}, EventEmitter: class { emit(value) { this.last = value; } }};
 
 test('every new building node has a palette entry, configuration and summary', () => {
-  for (const type of ['transform', 'collection', 'merge', 'foreach', 'fail', 'integration']) {
+  for (const type of ['transform', 'collection', 'merge', 'foreach', 'guard', 'repeat', 'fail', 'integration']) {
     const step = makeStep(type, emptyDefinition(), []);
     assert.equal(step.type, type);
     assert.ok(workflowPalette.find(item => item.type === type));
@@ -67,4 +67,14 @@ test('building controls use external templates and acknowledge real integration 
   assert.match(markup, /OAuth sign-in and automatic token refresh are not included/);
   assert.match(markup, /including during workflow tests/);
   assert.match(markup, /pages are not fetched automatically/);
+});
+
+test('failure path ends separately while repeat has a continuation', () => {
+  const guard = makeStep('guard', emptyDefinition(), []);
+  assert.deepEqual(plain(guard.branches.map(branch => branch.id)), ['body', 'on_error']);
+  const scene = buildCanvas([guard]);
+  assert.ok(scene.nodes.some(node => node.label === 'Continue on success'));
+  const repeat = makeStep('repeat', emptyDefinition(), []);
+  assert.equal(repeat.branches[0].id, 'body');
+  assert.ok(buildCanvas([repeat]).nodes.some(node => node.label === 'Continue when condition is met'));
 });

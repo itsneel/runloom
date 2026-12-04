@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sync"
 	"time"
 
 	"github.com/example/runloom/workflows/internal/codecontract"
@@ -22,14 +21,6 @@ import (
 var ErrBusy = errors.New("JavaScript capacity is busy; try again shortly")
 var ErrUnavailable = errors.New("JavaScript runner unavailable; build runloom-code or set RUNLOOM_CODE_RUNNER")
 
-// Limits are per host process, shared by all tenant API instances. No queue of
-// unbounded input payloads: at most two children globally and one per team.
-var capacity = struct {
-	sync.Mutex
-	total int
-	teams map[string]bool
-}{teams: map[string]bool{}}
-
 type Result struct {
 	Output json.RawMessage `json:"output,omitempty"`
 	Error  string          `json:"error,omitempty"`
@@ -39,16 +30,15 @@ func Execute(ctx context.Context, input model.CodeActivityInput) (any, error) {
 	if err := codecontract.ValidateInput(input); err != nil {
 		return nil, err
 	}
-	teamID := input.TeamID
-	capacity.Lock()
-	if capacity.total >= 2 || capacity.teams[input.TeamID] {
-		capacity.Unlock()
-		return nil, ErrBusy
+	q, err := capacity()
+	if err != nil {
+		return nil, err
 	}
-	capacity.total++
-	capacity.teams[input.TeamID] = true
-	capacity.Unlock()
-	defer func() { capacity.Lock(); capacity.total--; delete(capacity.teams, teamID); capacity.Unlock() }()
+	release, err := q.acquire(ctx, input.TeamID)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	path := config.Value("RUNLOOM_CODE_RUNNER")
 	if path == "" {
 		executable, err := os.Executable()

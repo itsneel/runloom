@@ -17233,7 +17233,18 @@
                       }
                     }
                   },
-                  "body": {}
+                  "body": {},
+                  "handled_statuses": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "uniqueItems": true,
+                    "maxItems": 200,
+                    "description": "Return these HTTP errors as bounded JSON results instead of raising an activity failure."
+                  }
                 }
               },
               "timeout_seconds": {
@@ -17510,6 +17521,12 @@
               },
               {
                 "$ref": "#/components/schemas/WorkflowDefinition/$defs/parallel"
+              },
+              {
+                "$ref": "#/components/schemas/WorkflowDefinition/$defs/repeat"
+              },
+              {
+                "$ref": "#/components/schemas/WorkflowDefinition/$defs/guard"
               }
             ]
           },
@@ -17543,6 +17560,158 @@
                 }
               }
             }
+          },
+          "repeat": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "type",
+              "branches",
+              "repeat"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/WorkflowDefinition/$defs/identifier"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "type": {
+                "const": "repeat"
+              },
+              "output_schema": {
+                "type": "object"
+              },
+              "branches": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "steps"
+                  ],
+                  "properties": {
+                    "id": {
+                      "const": "body"
+                    },
+                    "steps": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 500,
+                      "items": {
+                        "$ref": "#/components/schemas/WorkflowDefinition/$defs/step"
+                      }
+                    }
+                  }
+                }
+              },
+              "repeat": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "until",
+                  "max_iterations",
+                  "wait_seconds"
+                ],
+                "properties": {
+                  "until": {
+                    "$ref": "#/components/schemas/WorkflowDefinition/$defs/condition-expression"
+                  },
+                  "max_iterations": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "wait_seconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 86400
+                  },
+                  "output": {}
+                }
+              }
+            },
+            "description": "Execute the body until its postcondition is true, up to a configured limit."
+          },
+          "guard": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "type",
+              "branches"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/WorkflowDefinition/$defs/identifier"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "type": {
+                "const": "guard"
+              },
+              "output_schema": {
+                "type": "object"
+              },
+              "branches": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "steps"
+                    ],
+                    "properties": {
+                      "id": {
+                        "const": "body"
+                      },
+                      "steps": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 500,
+                        "items": {
+                          "$ref": "#/components/schemas/WorkflowDefinition/$defs/step"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "steps"
+                    ],
+                    "properties": {
+                      "id": {
+                        "const": "on_error"
+                      },
+                      "steps": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 500,
+                        "items": {
+                          "$ref": "#/components/schemas/WorkflowDefinition/$defs/step"
+                        }
+                      }
+                    }
+                  }
+                ],
+                "items": false
+              }
+            },
+            "description": "Run the body. On failure, execute the on_error path and propagate the original failure."
           }
         },
         "example": {

@@ -19,6 +19,9 @@
 {{- $_ := set $c "RUNLOOM_SERVICE_TRUST_FILE" "/var/run/runloom-trust/trust.json" -}}
 {{- if not (has $component (list "workflows" "worker")) }}{{- $_ := unset $c "RUNLOOM_SECRETS_KEY_FILE" }}{{- end -}}
 {{- if has $component (list "workflows" "worker") -}}
+{{- if gt (int $.Values.codeRunner.maxPerTeam) (int $.Values.codeRunner.maxConcurrent) }}{{ fail "codeRunner.maxPerTeam must not exceed maxConcurrent" }}{{ end -}}
+{{- $_ := set $c "RUNLOOM_CODE_MAX_CONCURRENT" (toString $.Values.codeRunner.maxConcurrent) -}}
+{{- $_ := set $c "RUNLOOM_CODE_MAX_PER_TEAM" (toString $.Values.codeRunner.maxPerTeam) -}}
 {{- $_ := set $c "RUNLOOM_DATABASE_NODE_ALLOWED_ADDRESSES" (join "," $.Values.databaseConnections.allowedAddresses) -}}
 {{- $_ := set $c "TEMPORAL_NAMESPACE_PREFIX" (default (include "runloom.fullname" $) $.Values.temporal.namespacePrefix) -}}
 {{- $_ := set $c "TEMPORAL_RETENTION_DAYS" (toString $.Values.temporal.retentionDays) -}}

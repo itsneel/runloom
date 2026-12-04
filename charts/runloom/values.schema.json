@@ -2,6 +2,13 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
+    "codeRunner": {
+      "type": "object", "additionalProperties": false, "required": ["maxConcurrent", "maxPerTeam"],
+      "properties": {
+        "maxConcurrent": {"type": "integer", "minimum": 1, "maximum": 64},
+        "maxPerTeam": {"type": "integer", "minimum": 1, "maximum": 64}
+      }
+    },
     "keycloak": {
       "type": "object", "additionalProperties": false,
       "properties": {

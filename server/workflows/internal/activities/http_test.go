@@ -87,3 +87,22 @@ func TestHTTPErrorsNeverIncludeProviderBodyOrURL(t *testing.T) {
 	_, err := (&HTTP{}).call(context.Background(), model.HTTPActivityInput{Request: model.HTTPRequest{URL: "https://api.example.com/", Method: "GET"}}, client)
 	require.ErrorContains(t, err, "256 KiB")
 }
+
+func TestHandledHTTPConflictReturnsRedactedJSON(t *testing.T) {
+	input := model.HTTPActivityInput{TeamID: "team-a", Request: model.HTTPRequest{
+		Method: "POST", URL: "https://api.example.com/orders", HandledStatuses: []int{409},
+		SecretHeaders: map[string]model.SecretHeader{"Authorization": {Secret: "api-key"}},
+	}}
+	client := &http.Client{Transport: httpTransport(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 409, Body: io.NopCloser(strings.NewReader(`{"details":{"reason":"already_claimed","token":"private"},"synthetic-test-value":"synthetic-test-value"}`))}, nil
+	})}
+	output, err := (&HTTP{Secrets: testSecretResolver{}}).call(context.Background(), input, client)
+	require.NoError(t, err)
+	require.Equal(t, 409, output["status_code"])
+	require.Equal(t, map[string]any{"details": map[string]any{"reason": "already_claimed", "token": "[REDACTED]"}, "[REDACTED]": "[REDACTED]"}, output["body"])
+	for _, codes := range [][]int{{302}, {409, 409}, {600}} {
+		input.Request.HandledStatuses = codes
+		_, err = (&HTTP{}).call(context.Background(), input, client)
+		require.ErrorContains(t, err, "handled_statuses")
+	}
+}

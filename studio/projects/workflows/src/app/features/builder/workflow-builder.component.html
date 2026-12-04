@@ -603,6 +603,15 @@
                       editor.openNodePicker(step.branches![0].steps.length, step.branches![0].steps)
                     "
                   />
+                  <div *ngSwitchCase="'guard'">
+                    <p>If the body fails, run the failure path. The original error remains the run outcome.</p>
+                    @for (branch of step.branches; track branch.id) {
+                      <button type="button" (click)="editor.openNodePicker(branch.steps.length, branch.steps)">Add node to {{ branch.id === 'body' ? 'body' : 'failure path' }}</button>
+                    }
+                  </div>
+                  <runloom-data-editor *ngSwitchCase="'repeat'" [step]="step" [editable]="edit.canEditWorkflow"
+                    [draft]="editor.databaseDraft(step)" (invalid)="editor.setDatabaseDraft(step, $event)" (changed)="markChanged()"
+                    (addBodyNode)="editor.openNodePicker(step.branches![0].steps.length, step.branches![0].steps)" />
                   <div *ngSwitchCase="'fail'">
                     <label class="field"
                       ><span>Failure reason</span
@@ -814,7 +823,7 @@
                       <p>
                         One attempt by default. Use the provider's idempotency mechanism before
                         enabling retries. HTTPS public destinations only; redirects are blocked. URL
-                        paths and JSON body can reference input or earlier steps. Read status_code
+                        paths, plain header values and JSON body can reference input or earlier steps. Set handled_statuses in the request configuration to return selected HTTP errors as data. Read status_code
                         and body from this node's output.
                       </p>
                       <p>

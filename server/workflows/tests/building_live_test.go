@@ -3,6 +3,7 @@ package workflows_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 	enumspb "go.temporal.io/api/enums/v1"
 	historypb "go.temporal.io/api/history/v1"
+	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 )
@@ -83,6 +85,11 @@ func TestBuildingLiveReplay(t *testing.T) {
 		map[string]any{"name": "Ada", "email": ""},
 		map[string]any{"name": "Grace", "email": "grace@example.test"},
 	}}, result.Output)
+	replayHistory(t, ctx, c, run)
+}
+
+func replayHistory(t *testing.T, ctx context.Context, c client.Client, run client.WorkflowRun) {
+	t.Helper()
 	history := &historypb.History{}
 	iter := c.GetWorkflowHistory(ctx, run.GetID(), run.GetRunID(), false, enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
 	for iter.HasNext() {
@@ -93,4 +100,54 @@ func TestBuildingLiveReplay(t *testing.T) {
 	replayer := worker.NewWorkflowReplayer()
 	replayer.RegisterWorkflow(engine.RunloomWorkflow)
 	require.NoError(t, replayer.ReplayWorkflowHistory(nil, history))
+}
+
+// The activity stands in for the upstream API. Scheduling, retry timers and replay use Temporal.
+func TestBuildingLiveReplayRecovery(t *testing.T) {
+	address := os.Getenv("RUNLOOM_TEST_TEMPORAL_ADDRESS")
+	if address == "" {
+		t.Skip("requires a disposable Temporal server")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	c, err := client.Dial(client.Options{HostPort: address})
+	require.NoError(t, err)
+	defer c.Close()
+	queue := "recovery-test-" + uuid.NewString()
+	w := worker.New(c, queue, worker.Options{})
+	w.RegisterWorkflow(engine.RunloomWorkflow)
+	w.RegisterActivityWithOptions(func(_ context.Context, in model.HTTPActivityInput) (map[string]any, error) {
+		switch in.Request.Headers["X-Attempt"] {
+		case "attempt-0":
+			return map[string]any{"status_code": 409}, nil
+		case "attempt-1":
+			return map[string]any{"status_code": 200}, nil
+		default:
+			return nil, fmt.Errorf("unexpected attempt header")
+		}
+	}, activity.RegisterOptions{Name: "runloom.internal.http"})
+	require.NoError(t, w.Start())
+	defer w.Stop()
+	for _, tc := range []struct {
+		name  string
+		limit int
+	}{{"resolved", 3}, {"exhausted", 1}} {
+		t.Run(tc.name, func(t *testing.T) {
+			call := model.Step{ID: "claim", Type: "http", HTTP: &model.HTTPRequest{Method: "POST", URL: "https://example.com/claim", Headers: map[string]string{"X-Attempt": "attempt-${loop.index}"}, HandledStatuses: []int{409}}}
+			poll := model.Step{ID: "poll", Type: "repeat", Repeat: &model.Repeat{MaxIterations: tc.limit, WaitSeconds: 1, Until: &model.ConditionExpression{Left: "${steps.claim.output.status_code}", Operator: "equals", Right: 200}, Output: "${steps.claim.output.status_code}"}, Branches: []model.Branch{{ID: "body", Steps: []model.Step{call}}}}
+			d, err := definition.Normalize(model.Definition{SchemaVersion: "1.0", ID: "guard-test", Name: "Recovery", Steps: []model.Step{{ID: "protect", Type: "guard", Branches: []model.Branch{{ID: "body", Steps: []model.Step{poll}}, {ID: "on_error", Steps: []model.Step{{ID: "cleanup", Type: "wait", Seconds: 1}}}}}}, Output: "${steps.poll.output}"})
+			require.NoError(t, err)
+			run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: queue + "-" + tc.name, TaskQueue: queue}, engine.RunloomWorkflow, model.RunInput{Definition: d})
+			require.NoError(t, err)
+			var result model.RunResult
+			err = run.Get(ctx, &result)
+			if tc.limit == 1 {
+				require.ErrorContains(t, err, "IterationLimit")
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, map[string]any{"iterations": float64(2), "result": float64(200)}, result.Output)
+			}
+			replayHistory(t, ctx, c, run)
+		})
+	}
 }

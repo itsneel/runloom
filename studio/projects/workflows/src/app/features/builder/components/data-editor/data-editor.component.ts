@@ -49,14 +49,15 @@ export class DataEditor {
     try { return JSON.parse(text); } catch { return text; }
   }
   get json(): string {
-    return this.draft ?? JSON.stringify(this.step.type === 'foreach' ? this.step.foreach : this.step.data, null, 2);
+    return this.draft ?? JSON.stringify(this.step.repeat ?? this.step.foreach ?? this.step.data, null, 2);
   }
   setJSON(text: string): void {
     if (!this.editable) return;
     try {
       const value = JSON.parse(text);
       if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('object required');
-      if (this.step.type === 'foreach') this.step.foreach = value;
+      if (this.step.type === 'repeat') this.step.repeat = value;
+      else if (this.step.type === 'foreach') this.step.foreach = value;
       else this.step.data = value;
       this.invalid.emit(null); this.changed.emit();
     } catch { this.invalid.emit(text); }

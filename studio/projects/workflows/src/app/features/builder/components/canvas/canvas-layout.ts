@@ -37,9 +37,9 @@ export function buildCanvas(
   const nodes: CanvasNode[] = [{ key: '@trigger', kind: 'trigger', x: 0, y: 0 }],
     edges: CanvasEdge[] = [];
   const branches = (step: WorkflowStep) =>
-    step.type === 'parallel' || step.type === 'decision' || step.type === 'foreach'
+    step.type === 'parallel' || step.type === 'decision' || step.type === 'foreach' || step.type === 'guard' || step.type === 'repeat'
       ? (step.branches ?? []).map((b) => ({
-          label: step.type === 'foreach' ? 'For each item' : b.id,
+          label: step.type === 'foreach' ? 'For each item' : step.type === 'repeat' ? 'Attempt' : step.type === 'guard' ? (b.id === 'body' ? 'Protected steps' : 'On failure') : b.id,
           steps: b.steps,
         }))
       : step.type === 'condition'
@@ -100,7 +100,7 @@ export function buildCanvas(
           y,
           step,
           label:
-            step.type === 'foreach'
+            step.type === 'repeat' ? 'Continue when condition is met' : step.type === 'guard' ? 'Continue on success' : step.type === 'foreach'
               ? 'Collect · all items'
               : step.type === 'parallel'
                 ? 'Join · wait for all paths'
@@ -111,7 +111,7 @@ export function buildCanvas(
                   : 'Continue · selected route',
         });
         for (const { branch, result } of ends)
-          if (!result.ended)
+          if (!result.ended && !(step.type === 'guard' && branch.label === 'On failure'))
             edge(result.key, join, branch.steps.length ? `End of ${branch.label}` : branch.label, {
               steps: branch.steps,
               index: branch.steps.length,

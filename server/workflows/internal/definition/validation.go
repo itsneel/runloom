@@ -249,6 +249,9 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 	if step.Type != "subworkflow" && (step.DefinitionID != "" || step.Version != 0) {
 		return step, fmt.Errorf("%s contains subworkflow fields on a different node type", stepPath)
 	}
+	if step.Repeat != nil && step.Type != "repeat" {
+		return step, fmt.Errorf("%s: repeat configuration requires a Repeat until node", stepPath)
+	}
 	if step.Type != "http" && step.HTTP != nil {
 		return step, fmt.Errorf("%s contains HTTP fields on another node type", stepPath)
 	}
@@ -267,6 +270,9 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 	if step.Data != nil && step.Type != "transform" && step.Type != "collection" && step.Type != "merge" {
 		return step, fmt.Errorf("%s contains data settings on another node type", stepPath)
 	}
+	if step.Repeat != nil && step.Type != "repeat" {
+		return step, fmt.Errorf("%s contains repeat settings on another node type", stepPath)
+	}
 	if step.ForEach != nil && step.Type != "foreach" {
 		return step, fmt.Errorf("%s contains foreach settings on another node type", stepPath)
 	}
@@ -282,22 +288,28 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		return step, fmt.Errorf("%s: integration configuration requires an Integration node", stepPath)
 	}
 	switch step.Type {
-	case "transform", "collection", "merge", "foreach", "fail", "integration":
+	case "transform", "collection", "merge", "foreach", "repeat", "guard", "fail", "integration":
 		if err := validateBuildingNode(step); err != nil {
 			return step, fmt.Errorf("%s: %w", stepPath, err)
 		}
 		if step.Type == "fail" && index != length-1 {
 			return step, fmt.Errorf("%s: Fail must be last in its path", stepPath)
 		}
-		if step.Type == "foreach" {
-			if strings.Contains(path, ".foreach_body") {
-				return step, fmt.Errorf("%s: nested For Each is not supported; use a child workflow", stepPath)
+		if step.Type == "foreach" || step.Type == "repeat" || step.Type == "guard" {
+			if step.Type != "guard" && strings.Contains(path, ".foreach_body") {
+				return step, fmt.Errorf("%s: nested iteration is not supported; use a child workflow", stepPath)
 			}
 			if descend {
-				var err error
-				step.Branches[0].Steps, err = normalizeSteps(step.Branches[0].Steps, seen, seenSignals, count, depth+1, stepPath+".foreach_body.branches[0].steps")
-				if err != nil {
-					return step, err
+				prefix := stepPath
+				if step.Type != "guard" {
+					prefix += ".foreach_body"
+				}
+				for i := range step.Branches {
+					var err error
+					step.Branches[i].Steps, err = normalizeSteps(step.Branches[i].Steps, seen, seenSignals, count, depth+1, fmt.Sprintf("%s.branches[%d].steps", prefix, i))
+					if err != nil {
+						return step, err
+					}
 				}
 			}
 		}
