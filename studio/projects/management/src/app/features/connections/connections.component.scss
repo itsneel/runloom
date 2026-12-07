@@ -102,9 +102,17 @@ label {
   gap: 0.4rem;
 }
 input,
+textarea,
 select {
   width: 100%;
   box-sizing: border-box;
+}
+.root-ca {
+  margin-top: 1rem;
+}
+.root-ca textarea {
+  resize: vertical;
+  font-family: monospace;
 }
 .check {
   display: flex;

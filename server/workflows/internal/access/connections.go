@@ -54,6 +54,12 @@ func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team strin
 		// The optimistic update can retry. Never clear the captured input password
 		// before a successful swap, or a concurrent update could lose a rotation.
 		public := c.Public()
+		if c.RootCAPEM == nil && c.TLS && (c.Provider == "postgres" || c.Provider == "supabase") {
+			public.RootCAPEM = previous.Connection.RootCAPEM
+		}
+		if public.RootCAPEM != nil && *public.RootCAPEM == "" {
+			public.RootCAPEM = nil
+		}
 		public.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
 		s.Connections[key] = StoredConnection{TeamID: team, Connection: public, Ciphertext: ciphertext}
 		s.Events = append(s.Events, Event{OrgID: org, Actor: u.ID, Action: "connection.saved", Target: key, CreatedAt: public.UpdatedAt})

@@ -23,6 +23,7 @@ interface Connection {
   username: string;
   password?: string;
   tls: boolean;
+  root_ca_pem?: string;
   srv?: boolean;
   auth_source?: string;
   access: string;
@@ -197,6 +198,7 @@ export class Connections implements OnChanges, OnDestroy {
     this.busy = true;
     this.message = '';
     const body = { ...d };
+    if (!d.tls || (d.provider !== 'postgres' && d.provider !== 'supabase')) delete body.root_ca_pem;
     this.draft.password = '';
     try {
       await firstValueFrom(this.http.put(endpoint, body));

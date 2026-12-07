@@ -3,8 +3,11 @@ package dbnode
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"database/sql"
+	_ "embed"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"net"
 	"net/url"
@@ -18,6 +21,67 @@ import (
 )
 
 type Executor struct{ Network Network }
+
+// The connection form accepts exactly one public CA certificate. Reject other
+// PEM blocks (especially private keys) before any connection metadata is saved.
+func parseRootCA(value string) (*x509.Certificate, error) {
+	const start = "-----BEGIN CERTIFICATE-----"
+	invalid := fmt.Errorf("provide one public PEM-encoded CA certificate (maximum 16 KiB)")
+	data := strings.TrimSpace(value)
+	if len(value) > 16384 || !strings.HasPrefix(data, start) || strings.Count(data, "-----BEGIN ") != 1 {
+		return nil, invalid
+	}
+	block, rest := pem.Decode([]byte(data))
+	if block == nil || block.Type != "CERTIFICATE" || len(block.Headers) != 0 || len(rest) != 0 {
+		return nil, invalid
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil || !cert.BasicConstraintsValid || !cert.IsCA {
+		return nil, invalid
+	}
+	return cert, nil
+}
+
+// Public trust anchor linked by Supabase's database connection documentation:
+// https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt
+//
+//go:embed supabase-root-2021.crt
+var supabaseRootPEM []byte
+
+func configurePostgresTrust(c Connection, config *tls.Config) error {
+	if config == nil {
+		return nil
+	}
+	if c.RootCAPEM != nil && *c.RootCAPEM != "" {
+		root, err := parseRootCA(*c.RootCAPEM)
+		if err != nil {
+			return err
+		}
+		config.RootCAs = x509.NewCertPool()
+		config.RootCAs.AddCert(root)
+		return nil
+	}
+
+	host := strings.TrimSuffix(strings.ToLower(c.Host), ".")
+	if !strings.HasSuffix(host, ".supabase.co") && !strings.HasSuffix(host, ".pooler.supabase.com") {
+		return nil
+	}
+	// Preserve an operator-configured trust store. Otherwise extend system trust
+	// for this endpoint only, leaving pgx's verify-full hostname check intact.
+	if config.RootCAs == nil {
+		roots, err := x509.SystemCertPool()
+		if err != nil {
+			return fmt.Errorf("could not load trusted database certificates")
+		}
+		config.RootCAs = roots
+	} else {
+		config.RootCAs = config.RootCAs.Clone()
+	}
+	if !config.RootCAs.AppendCertsFromPEM(supabaseRootPEM) {
+		return fmt.Errorf("could not load the bundled Supabase CA certificate")
+	}
+	return nil
+}
 
 func (e Executor) openSQL(c Connection) (*sql.DB, error) {
 	if err := c.Validate(); err != nil {
@@ -58,6 +122,9 @@ func (e Executor) openSQL(c Connection) (*sql.DB, error) {
 		cfg, err := pgx.ParseConfig(u.String())
 		if err != nil {
 			return nil, fmt.Errorf("invalid database connection")
+		}
+		if err := configurePostgresTrust(c, cfg.TLSConfig); err != nil {
+			return nil, err
 		}
 		cfg.DialFunc = e.Network.DialContext
 		cfg.LookupFunc = func(_ context.Context, host string) ([]string, error) { return []string{host}, nil }

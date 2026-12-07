@@ -98,6 +98,7 @@ export function studioSpec(workflow, schedule) {
             'Required on create. Blank or omitted on update preserves the encrypted password; never returned.',
         },
         tls: { type: 'boolean' },
+        root_ca_pem: { type: 'string', maxLength: 16384, description: 'Optional public PEM CA certificate for verified PostgreSQL or Supabase TLS. Omission on update preserves it for these providers. An empty string restores default trust, including the bundled database CA for hosted Supabase endpoints.' },
         srv: { type: 'boolean' },
         auth_source: { type: 'string' },
         access: { enum: ['read', 'write', 'schema'] },

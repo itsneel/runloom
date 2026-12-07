@@ -29,6 +29,15 @@ func TestLiveDatabaseConnections(t *testing.T) {
 	require.NotEmpty(t, c.Password)
 	e := dbnode.Executor{Network: dbnode.Network{Allowed: []string{net.JoinHostPort(c.Host, strconv.Itoa(port))}}}
 	ctx := context.Background()
+	if path := os.Getenv("RUNLOOM_CONNECTOR_TEST_ROOT_CA"); path != "" {
+		require.Equal(t, "postgres", provider)
+		c.TLS = true
+		require.ErrorContains(t, e.Test(ctx, c), "TLS certificate verification failed")
+		ca, err := os.ReadFile(path)
+		require.NoError(t, err)
+		cert := string(ca)
+		c.RootCAPEM = &cert
+	}
 	require.NoError(t, e.Test(ctx, c))
 	if provider != "mongodb" {
 		_, err = e.Execute(ctx, c, dbnode.Operation{ConnectionID: c.ID, Operation: "sql", Query: "CREATE TABLE connector_records (id INT PRIMARY KEY, name VARCHAR(200))"})
@@ -145,6 +154,8 @@ func TestLiveDatabaseConnections(t *testing.T) {
 	require.False(t, strings.Contains(string(raw), c.Password))
 	require.Empty(t, stored.Orgs)
 	require.Empty(t, stored.Users)
+	savedCA := c.RootCAPEM
+	c.RootCAPEM = nil // Older clients omit this field on update.
 	c.Password = ""
 	c.Name = "Updated metadata"
 	require.NoError(t, vault.PutConnection(ctx, user, org, team, c))
@@ -152,6 +163,16 @@ func TestLiveDatabaseConnections(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "Updated metadata", resolved.Name)
 	require.NotEmpty(t, resolved.Password)
+	require.Equal(t, savedCA, resolved.RootCAPEM)
+	if savedCA != nil {
+		empty := ""
+		c.RootCAPEM = &empty
+		require.NoError(t, vault.PutConnection(ctx, user, org, team, c))
+		resolved, err = vault.ResolveConnection(ctx, team, c.ID)
+		require.NoError(t, err)
+		require.Nil(t, resolved.RootCAPEM)
+		require.ErrorContains(t, e.Test(ctx, resolved), "TLS certificate verification failed")
+	}
 	_, err = vault.ResolveConnection(ctx, "other-team", c.ID)
 	require.Error(t, err)
 }

@@ -25,7 +25,7 @@
   },
   "docs/database-connections.md": {
     "destination": "content/imported/database-connections.md",
-    "sha256": "1abe94cf06468ca065d379c10e458aba526e2430a29e0227af6ebd373f21c027"
+    "sha256": "a4aa574f4bb751baea8ac9135b00eb40c6190ae14479e657f79c59ee1bfde349"
   },
   "docs/api-nodes-and-secrets.md": {
     "destination": "content/imported/api-nodes-and-secrets.md",
@@ -189,7 +189,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "f8583d1aad3982873ba26ba7f40321c6ed7d798b231803304b889b137a866d05"
+    "sha256": "07e004fe3b71cfc6fe01fbfdf16765e120a5e1a3dd2e2fd4a10069e332657ec9"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",

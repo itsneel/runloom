@@ -10,20 +10,21 @@ import (
 )
 
 type Connection struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Provider   string `json:"provider"`
-	Host       string `json:"host"`
-	Port       int    `json:"port"`
-	Database   string `json:"database"`
-	Username   string `json:"username"`
-	Password   string `json:"password,omitempty"`
-	TLS        bool   `json:"tls"`
-	SRV        bool   `json:"srv,omitempty"`
-	AuthSource string `json:"auth_source,omitempty"`
-	Access     string `json:"access"`
-	Enabled    bool   `json:"enabled"`
-	UpdatedAt  string `json:"updated_at,omitempty"`
+	ID         string  `json:"id"`
+	Name       string  `json:"name"`
+	Provider   string  `json:"provider"`
+	Host       string  `json:"host"`
+	Port       int     `json:"port"`
+	Database   string  `json:"database"`
+	Username   string  `json:"username"`
+	Password   string  `json:"password,omitempty"`
+	TLS        bool    `json:"tls"`
+	RootCAPEM  *string `json:"root_ca_pem,omitempty"`
+	SRV        bool    `json:"srv,omitempty"`
+	AuthSource string  `json:"auth_source,omitempty"`
+	Access     string  `json:"access"`
+	Enabled    bool    `json:"enabled"`
+	UpdatedAt  string  `json:"updated_at,omitempty"`
 }
 
 type Operation struct {
@@ -81,6 +82,14 @@ func (c Connection) Validate() error {
 	}
 	if c.Access != "read" && c.Access != "write" && c.Access != "schema" {
 		return fmt.Errorf("access must be read, write or schema")
+	}
+	if c.RootCAPEM != nil && *c.RootCAPEM != "" {
+		if !c.TLS || (c.Provider != "postgres" && c.Provider != "supabase") {
+			return fmt.Errorf("a root CA certificate requires PostgreSQL or Supabase with verified TLS")
+		}
+		if _, err := parseRootCA(*c.RootCAPEM); err != nil {
+			return err
+		}
 	}
 	if c.SRV && (c.Provider != "mongodb" || !c.TLS) {
 		return fmt.Errorf("SRV requires MongoDB with TLS")

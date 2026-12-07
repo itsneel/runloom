@@ -87,7 +87,16 @@ func connectionDiagnosis(err error, c Connection, depth int) string {
 	var authority x509.UnknownAuthorityError
 	var hostname x509.HostnameError
 	var invalid x509.CertificateInvalidError
-	if errors.As(err, &certificate) || errors.As(err, &authority) || errors.As(err, &hostname) || errors.As(err, &invalid) {
+	if errors.As(err, &hostname) {
+		return "TLS certificate verification failed. The server certificate does not match the Host field. Use the exact database hostname provided for this endpoint."
+	}
+	if errors.As(err, &invalid) && invalid.Reason == x509.Expired {
+		return "TLS certificate verification failed. The database certificate is expired or not yet valid. Check the server clock and the provider’s certificate validity dates."
+	}
+	if errors.As(err, &authority) && (c.Provider == "postgres" || c.Provider == "supabase") {
+		return "TLS certificate verification failed. The database certificate issuer is untrusted. Check the server’s certificate chain or set Root CA certificate to the public CA from your database provider."
+	}
+	if errors.As(err, &certificate) || errors.As(err, &authority) || errors.As(err, &invalid) {
 		return "TLS certificate verification failed. Check that the certificate is trusted, unexpired and valid for the Host field. Do not disable TLS for a public database."
 	}
 	var tlsRecord tls.RecordHeaderError

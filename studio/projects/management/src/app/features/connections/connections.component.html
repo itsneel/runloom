@@ -182,6 +182,13 @@
             ><input name="enabled" type="checkbox" [(ngModel)]="draft.enabled" /> Enabled</label
           >
         </div>
+        @if (draft.tls && (draft.provider === 'supabase' || draft.provider === 'postgres')) {
+          <label class="root-ca">Root CA certificate (optional)
+            <textarea name="rootCA" aria-describedby="root-ca-help" [(ngModel)]="draft.root_ca_pem" maxlength="16384" rows="4"
+              spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+            <small id="root-ca-help">Leave blank for hosted Supabase or a publicly trusted database. For a private CA, paste its public PEM certificate.</small>
+          </label>
+        }
       </fieldset>
       <p class="warning">
         Use a dedicated, least-privilege database user. All trusted editors in this team can use
