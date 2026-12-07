@@ -158,6 +158,8 @@ HTTP 200 with `{"accepted":true}` acknowledges signal delivery, not a confirmed 
 | POST | `/orgs/{org}/members` | `{"email":"person@example.test","role":"member"}` |
 | DELETE | `/orgs/{org}/members/{email}` | Remove membership; 200 with `{removed:true}` |
 | PATCH | `/orgs/{org}/teams/{team}` | Effective team admin. Send `{"name":"Operations"}`. Returns 200 with `{saved:true}`. The team keeps its ID and memberships. Repeating the same name succeeds without another audit event. |
+| GET | `/orgs/{org}/teams/{team}/member-candidates` | Effective team admins only. Returns `{emails:[...]}` for eligible members. |
+| POST | `/orgs/{org}/teams/{team}/members/bulk` | `{"emails":["person@example.test"],"role":"editor"}`. Adds up to 100 in one transaction, queues email for each new assignment and returns `{added:N}`. |
 | GET | `/orgs/{org}/teams/{team}/members` | Team members |
 | POST | `/orgs/{org}/teams/{team}/members` | `{"email":"person@example.test","role":"editor"}` |
 | DELETE | `/orgs/{org}/teams/{team}/members/{email}` | Remove team membership; 200 with `{removed:true}` |

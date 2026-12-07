@@ -47,6 +47,11 @@ RUNLOOM_LLM_PRICING_FILE: /var/run/runloom-pricing/pricing.json
 {{ if $.Values.llm.existingSecret -}}
 RUNLOOM_LLM_API_KEY_FILE: /var/run/runloom-llm/api-key
 {{ end -}}
+{{ include "runloom.smtpConfig" $ }}
+{{ end -}}
+{{- end -}}
+
+{{- define "runloom.smtpConfig" -}}
 {{ if $.Values.email.enabled -}}
 {{ if and $.Values.development.enabled (not $.Values.email.host) -}}
 {{ if $.Values.email.username }}{{ fail "Development Mailpit does not accept SMTP authentication; configure email.host" }}{{ end -}}
@@ -65,7 +70,6 @@ RUNLOOM_SMTP_ALLOWED_DOMAINS: {{ join "," $.Values.email.allowedDomains | quote 
 {{ if not $.Values.email.existingSecret }}{{ fail "email.existingSecret is required with username" }}{{ end -}}
 RUNLOOM_SMTP_USERNAME: {{ $.Values.email.username | quote }}
 RUNLOOM_SMTP_PASSWORD_FILE: /var/run/runloom-smtp/password
-{{ end -}}
 {{ end -}}
 {{ end -}}
 {{- end -}}

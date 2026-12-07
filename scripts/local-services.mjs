@@ -86,7 +86,14 @@ async function main() {
     const cfg = { ...common, RUNLOOM_DATABASE_NAME:name,RUNLOOM_SERVICE_TOKEN_FILE:'/run/secrets/service-token',RUNLOOM_SERVICE_TRUST_FILE:'/etc/runloom/trust.json' };
     if(role==='worker') Object.assign(cfg,await readJSON('worker'));
     if(role==='workflows'||role==='worker') Object.assign(cfg,{...await readJSON('database-connections'),RUNLOOM_SECRETS_KEY_FILE:'/run/secrets/workflow-key',TEMPORAL_NAMESPACE_PREFIX:project,TEMPORAL_RETENTION_DAYS:'30'});
-    if(role==='auth') Object.assign(cfg,await readJSON('consumer'),{RUNLOOM_PLATFORM_ALLOW_PASSWORD_ONLY:'true',RUNLOOM_ASSISTANT_URL:'http://assistant:8080',RUNLOOM_WORKER_URL:'http://worker:8081',RUNLOOM_GATEWAY_URL:'http://api:8080'});
+    if (role === 'auth') {
+      const smtp = Object.fromEntries(Object.entries(await readJSON('worker')).filter(([key]) => key.startsWith('RUNLOOM_SMTP_')));
+      Object.assign(cfg, smtp, await readJSON('consumer'), {
+        RUNLOOM_STUDIO_PUBLIC_URL: env.RUNLOOM_PUBLIC_URL, RUNLOOM_PLATFORM_ALLOW_PASSWORD_ONLY: 'true',
+        RUNLOOM_ASSISTANT_URL: 'http://assistant:8080', RUNLOOM_WORKER_URL: 'http://worker:8081',
+        RUNLOOM_GATEWAY_URL: 'http://api:8080',
+      });
+    }
     await json(role+'.yaml',cfg);
     if(role!=='worker') {
       const pwd = await secret(role+'-database-password');

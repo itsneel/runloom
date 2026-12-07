@@ -54,6 +54,8 @@ func NewServiceGateway(d *access.Directory, v access.Verifier, c access.Config, 
 	g.management.HandleFunc("POST /api/v1/studio/orgs/{org}/members", g.setMember)
 	g.management.HandleFunc("DELETE /api/v1/studio/orgs/{org}/members/{email}", g.removeMember)
 	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/teams/{team}/members", g.members)
+	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/teams/{team}/member-candidates", g.teamCandidates)
+	g.management.HandleFunc("POST /api/v1/studio/orgs/{org}/teams/{team}/members/bulk", g.addTeamMembers)
 	g.management.HandleFunc("POST /api/v1/studio/orgs/{org}/teams/{team}/members", g.setMember)
 	g.management.HandleFunc("DELETE /api/v1/studio/orgs/{org}/teams/{team}/members/{email}", g.removeMember)
 	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/audit", g.orgAudit)

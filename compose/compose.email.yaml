@@ -1,5 +1,9 @@
-# Opt-in external SMTP. Password is mounted only into the worker.
+# Opt-in external SMTP. Auth sends team invitations and the worker sends workflow email.
 services:
+  auth:
+    configs:
+      - {source: runloom-email, target: /etc/runloom/config.d/30-email.yaml}
+    secrets: [smtp-password]
   worker:
     configs:
       - {source: runloom-email, target: /etc/runloom/config.d/30-email.yaml}

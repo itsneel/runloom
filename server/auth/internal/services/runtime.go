@@ -11,6 +11,7 @@ import (
 	"github.com/example/runloom/auth/internal/api"
 	"github.com/example/runloom/auth/internal/config"
 	"github.com/example/runloom/auth/internal/consumer"
+	"github.com/example/runloom/auth/internal/invitations"
 	"github.com/example/runloom/auth/internal/store"
 	observability "github.com/example/runloom/sdk/go-observability"
 )
@@ -123,5 +124,16 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	mux.HandleFunc("GET /readyz", ready)
 	mux.HandleFunc("GET /api/v1/health", ready)
 	mux.Handle("/", gateway)
-	return &Runtime{Handler: mux, close: func() { gateway.Close(); _ = repo.Close(context.Background()) }}, nil
+	mail, err := invitations.FromEnv()
+	if err != nil {
+		return nil, err
+	}
+	mailCtx, stopMail := context.WithCancel(ctx)
+	mailDone := make(chan struct{})
+	if mail.Host != "" {
+		go func() { defer close(mailDone); invitations.Run(mailCtx, metadataRepo, mail.Send) }()
+	} else {
+		close(mailDone)
+	}
+	return &Runtime{Handler: mux, close: func() { stopMail(); <-mailDone; gateway.Close(); _ = repo.Close(context.Background()) }}, nil
 }

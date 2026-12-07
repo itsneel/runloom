@@ -142,6 +142,31 @@
                   <option value="admin">Admin</option></select
                 ><button class="primary" [disabled]="busy || !teamEmail">Add to team</button>
               </form>
+              <details class="bulk-members">
+                <summary>Select organization members</summary>
+                <label>Search organization members
+                  <input type="search" [(ngModel)]="candidateSearch" placeholder="Search by email" />
+                </label>
+                @if (candidateError) {
+                  <p role="alert">{{ candidateError }} <button type="button" [disabled]="busy" (click)="loadMembers()">Retry</button></p>
+                }
+                <div class="candidate-list">
+                  @for (email of shownCandidates; track email) {
+                    <label><input type="checkbox" [checked]="selectedEmails.has(email)"
+                      [disabled]="busy || (selectedEmails.size >= 100 && !selectedEmails.has(email))"
+                      (change)="toggleCandidate(email)" />{{ email }}</label>
+                  } @empty {
+                    @if (!candidateError && !busy) { <p>{{ candidateSearch ? 'No matching members.' : 'No organization members available to add.' }}</p> }
+                  }
+                </div>
+                <label>Role for selected members
+                  <select [(ngModel)]="bulkRole" [disabled]="busy">
+                    <option value="viewer">Viewer</option><option value="editor">Editor</option><option value="admin">Admin</option>
+                  </select>
+                </label>
+                <button type="button" class="primary" [disabled]="busy || !selectedEmails.size"
+                  (click)="addSelectedMembers()">Add selected ({{ selectedEmails.size }})</button>
+              </details>
             </div>
           }
           <div class="member-toolbar">

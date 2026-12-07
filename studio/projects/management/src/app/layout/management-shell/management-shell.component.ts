@@ -82,6 +82,11 @@ export class Management implements OnChanges, OnDestroy {
   teamRename?: { org: string; team: string; original: string; name: string };
   orgEmail = '';
   teamEmail = '';
+  candidateSearch = '';
+  candidateError = '';
+  bulkRole = 'viewer';
+  candidates: string[] = [];
+  selectedEmails = new Set<string>();
   orgRole = 'member';
   teamRole = 'viewer';
   orgMembers: Member[] = [];
@@ -102,6 +107,9 @@ export class Management implements OnChanges, OnDestroy {
   }
   ngOnChanges(): void {
     this.teamRename = undefined;
+    this.selectedEmails.clear();
+    this.candidateSearch = '';
+    this.bulkRole = 'viewer';
     this.memberSearch = '';
     this.error = '';
     this.notice = '';
@@ -202,6 +210,8 @@ export class Management implements OnChanges, OnDestroy {
     const generation = ++this.membersGeneration;
     this.orgMembers = [];
     this.teamMembers = [];
+    this.candidates = [];
+    this.candidateError = '';
     if (
       this.manage &&
       ['analytics', 'budgets', 'prompts', 'runs', 'schedules', 'connections'].includes(
@@ -216,17 +226,25 @@ export class Management implements OnChanges, OnDestroy {
       teamPath = this.teamPath();
     this.busy = true;
     try {
-      const [orgMembers, teamMembers] = await Promise.all([
+      const [orgMembers, teamMembers, candidates] = await Promise.all([
         this.auth.orgAdmin()
           ? this.auth.request<Member[]>(orgPath + '/members')
           : Promise.resolve([]),
         this.auth.team()
           ? this.auth.request<TeamMember[]>(teamPath + '/members')
           : Promise.resolve([]),
+        this.managementSection === 'teams' && this.auth.teamAdmin()
+          ? this.auth.request<{ emails: string[] }>(teamPath + '/member-candidates').catch(() => {
+              if (generation === this.membersGeneration) this.candidateError = 'Could not load eligible members.';
+              return { emails: [] };
+            })
+          : Promise.resolve({ emails: [] }),
       ]);
       if (generation === this.membersGeneration) {
         this.orgMembers = orgMembers;
         this.teamMembers = teamMembers;
+        this.candidates = candidates.emails ?? [];
+        this.selectedEmails = new Set(this.candidates.filter(email => this.selectedEmails.has(email)));
       }
     } catch (error) {
       if (generation === this.membersGeneration)
@@ -277,6 +295,26 @@ export class Management implements OnChanges, OnDestroy {
       this.notice = 'Team created. Add members below to get started.';
     });
     if (!this.error) await this.loadMembers();
+  }
+  get shownCandidates(): string[] {
+    const search = this.candidateSearch.trim().toLowerCase();
+    return this.candidates.filter(email => email.includes(search));
+  }
+  toggleCandidate(email: string): void {
+    if (this.selectedEmails.has(email)) this.selectedEmails.delete(email);
+    else if (this.selectedEmails.size < 100) this.selectedEmails.add(email);
+  }
+  async addSelectedMembers(): Promise<void> {
+    if (this.busy || !this.auth.teamAdmin() || !this.selectedEmails.size) return;
+    const path = this.teamPath();
+    const emails = [...this.selectedEmails];
+    await this.action(async () => {
+      const result = await this.auth.request<{ added: number }>(path + '/members/bulk', { emails, role: this.bulkRole });
+      if (path !== this.teamPath()) return;
+      this.selectedEmails.clear();
+      this.notice = result.added ? `Added ${result.added} to the team. Invitation emails queued.` : 'The selected people already have access.';
+      await this.loadMembers();
+    });
   }
   async saveMember(team: boolean, email: string, role: string): Promise<void> {
     await this.action(async () => {

@@ -1281,6 +1281,15 @@ export function studioSpec(workflow, schedule) {
     result: obj({ saved: bool }),
     description: 'Changes the display name and records the old and new names in the organization audit log. Repeating the same name succeeds without another event.',
   });
+  add('get', '/orgs/{org}/teams/{team}/member-candidates', 'getTeamMemberCandidates', 'Teams', 'List eligible organization member emails', {
+    role: 'effective team admin', result: obj({ emails: array(str()) }),
+  });
+  add('post', '/orgs/{org}/teams/{team}/members/bulk', 'addTeamMembers', 'Teams', 'Add existing organization members and queue invitations', {
+    role: 'effective team admin',
+    body: obj({ emails: {type: 'array', minItems: 1, maxItems: 100, items: {type: 'string', format: 'email'}}, role: {enum: ['viewer', 'editor', 'admin'], type: 'string'} }, ['emails','role']),
+    result: obj({ added: {type:'integer'} }),
+    description: 'The batch is atomic. Repeated addresses and existing or inherited members are skipped without changing roles or queuing another message.',
+  });
   for (const team of [false, true]) {
     const base = team ? '/orgs/{org}/teams/{team}/members' : '/orgs/{org}/members';
     const kind = team ? 'Team' : 'Organization',

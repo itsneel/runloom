@@ -109,7 +109,7 @@ spec:
             {{- if and (eq $component "worker") $.Values.llm.pricingConfigMap }}
             - {name: pricing, mountPath: /var/run/runloom-pricing, readOnly: true}
             {{- end }}
-            {{- if and (eq $component "worker") $.Values.email.enabled $.Values.email.username }}
+            {{- if and (has $component (list "auth" "worker")) $.Values.email.enabled $.Values.email.username }}
             - {name: smtp, mountPath: /var/run/runloom-smtp, readOnly: true}
             {{- end }}
             {{- if $vault }}
@@ -225,7 +225,7 @@ spec:
             name: {{ $.Values.llm.pricingConfigMap }}
             items: [{key: {{ $.Values.llm.pricingKey }}, path: pricing.json}]
         {{- end }}
-        {{- if and (eq $component "worker") $.Values.email.enabled $.Values.email.username }}
+        {{- if and (has $component (list "auth" "worker")) $.Values.email.enabled $.Values.email.username }}
         - name: smtp
           secret:
             secretName: {{ $.Values.email.existingSecret }}

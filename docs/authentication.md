@@ -11,7 +11,7 @@ For a ready-to-use local owner account, run `make local-up` and open http://loca
 1. Run `make docker-up` and open http://localhost:4200 (use `localhost`, not `127.0.0.1`; OAuth origins must match).
 2. Studio opens the Runloom-branded login page directly. Choose **Create an account**, register, then open the verification message at http://localhost:8025. Mailpit captures development email; it does not deliver real mail.
 3. Follow the verification link. Create an organization; you become its owner and receive a General team.
-4. Open **Workspace settings → Organization** to add organization members by email, then use **Teams & members** to create teams and assign members. Pending members gain access after signing in with that verified email. This version does not send invitation emails; share the studio URL separately.
+4. Open **Workspace settings → Organization** to add organization members by email, then use **Teams & members** to create teams and assign members. Pending members gain access after signing in with that verified email. Adding a new team assignment queues an individual invitation email. In **Teams & members**, open **Select organization members**, select up to 100 people, choose a role, and click **Add selected**. The picker lists eligible members of the same organization. Existing access and role updates do not trigger another invitation. Organization-only additions do not send this team notification.
 5. Use **Forgot password?** on the welcome screen or the Keycloak login form. Follow the reset email and choose a new password. Responses do not disclose whether an account exists.
 
 Keycloak administration is at http://localhost:4200/auth/admin/. The local bootstrap account is `admin` / `development-only`. These are public development credentials, never production credentials. Identity data uses a separate PostgreSQL volume, including when workflow data uses MongoDB. Mailpit messages are ephemeral. `make docker-down` retains identity and workflow volumes.
@@ -113,6 +113,8 @@ All routes below require a valid user token; org/team permissions are checked fr
 | `GET/POST /api/v1/studio/orgs/{org}/members` | List or add/change `{ "email": "person@example.com", "role": "member" }` |
 | `DELETE /api/v1/studio/orgs/{org}/members/{email}` | Remove organization membership and team assignments |
 | `PATCH /api/v1/studio/orgs/{org}/teams/{team}` | Rename the team with `{"name":"Operations"}`. In **Teams & members**, select the team and choose **Rename team**. Team admins and the organization’s owners and admins can rename it. |
+| `GET /api/v1/studio/orgs/{org}/teams/{team}/member-candidates` | Team admins can list eligible organization emails. |
+| `POST /api/v1/studio/orgs/{org}/teams/{team}/members/bulk` | Add 1–100 existing organization members with one team role and queue invitations. |
 | `GET/POST /api/v1/studio/orgs/{org}/teams/{team}/members` | List or assign a team role |
 | `DELETE /api/v1/studio/orgs/{org}/teams/{team}/members/{email}` | Remove explicit team assignment |
 | `GET /api/v1/studio/orgs/{org}/audit` | Organization admin/owner membership audit |
@@ -134,3 +136,7 @@ RUNLOOM_ACCESS_TOKEN_FILE=/absolute/private/access-token RUNLOOM_TEAM_ID=your-te
 Do not paste tokens into shell history, logs, or committed files. Remove the private file after testing. This manual token is only for local diagnostics; do not disable PKCE or enable password grants for tests.
 
 `scripts/auth-smoke.mjs` automates registration, email verification, org/team creation, the workflow smoke, logout, and password recovery against a disposable local stack. Install Playwright into a temporary tool directory, set `RUNLOOM_PLAYWRIGHT_MODULE` to its `index.mjs`, and set `RUNLOOM_CHROME` to your Chrome executable. Set `RUNLOOM_UI_URL` and `RUNLOOM_MAILPIT_URL` for non-default ports, then run `node scripts/auth-smoke.mjs` from the repository root. It creates synthetic accounts and workflow records, never prints credentials, and does not exercise Google. Mailpit must be private because its emails include live action links.
+
+### Team invitation delivery
+
+Auth delivers pending team invitations through the configured SMTP relay. Helm uses the existing `email.*` settings and `auth.publicURL` for the Studio link. Set this URL to your public Studio origin. Development uses Mailpit. For other deployments, configure the Auth service with the same `RUNLOOM_SMTP_*` settings as the worker and set `RUNLOOM_STUDIO_PUBLIC_URL` for a sign-in link. Membership is saved even when SMTP is disabled or unavailable. Pending messages resume when delivery is configured. Failed sends retry with backoff. SMTP acceptance is not proof of inbox delivery, and an interrupted acknowledgement can cause a duplicate with the same Message-ID.

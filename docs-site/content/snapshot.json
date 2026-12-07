@@ -33,7 +33,7 @@
   },
   "docs/email-node.md": {
     "destination": "content/imported/email-node.md",
-    "sha256": "d73e732d6455308491a6e8b2e08135212e3faf65bd043013c6b55bf931bed1ca"
+    "sha256": "ef8088f3b6e93e94bfd0d927c37e865087265c63fee290e8c6df457922fe4ca5"
   },
   "docs/custom-code.md": {
     "destination": "content/imported/custom-code.md",
@@ -41,7 +41,7 @@
   },
   "docs/authentication.md": {
     "destination": "content/imported/authentication.md",
-    "sha256": "b571c5ae5f73f79fb75da256e1d5e8a22cec88ee6fa02bd02e09bd90764890db"
+    "sha256": "8f2a0a11d01e062e8515fdde2bd0fee4dc437e877ae3e18fc54ca3842589cd8c"
   },
   "docs/llm-costs.md": {
     "destination": "content/imported/llm-costs.md",
@@ -65,7 +65,7 @@
   },
   "docs/studio-api.md": {
     "destination": "content/imported/studio-api.md",
-    "sha256": "bdfc9fc7cc403294af8c3ac5b6b4d8eb4cc1b6318ec8a1a01019e98112e6ac04"
+    "sha256": "8a3769e4881636962f2418f21da3b5b1e799dc9e8448590344023e42e10ec244"
   },
   "docs/workflow-api.md": {
     "destination": "content/imported/workflow-api.md",
@@ -189,7 +189,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "c495735b328932c108a35493acc85371f5d234be3f3b0ddea5bedbc22c91ae84"
+    "sha256": "ff8241df4daa2c4f6b5c6691793a87121ab8e142718944f0388c61c9f2124496"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",

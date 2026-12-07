@@ -58,9 +58,10 @@ type Event struct {
 	NewName   string `json:"new_name,omitempty"`
 }
 type State struct {
-	MCPEnabled     map[string]bool                 `json:"mcp_enabled,omitempty"`
-	MCPConnections map[string]mcpaccess.Connection `json:"mcp_connections,omitempty"`
-	MCPCredentials map[string]mcpaccess.Credential `json:"mcp_credentials,omitempty"`
+	TeamInvitations map[string]TeamInvitation       `json:"team_invitations,omitempty"`
+	MCPEnabled      map[string]bool                 `json:"mcp_enabled,omitempty"`
+	MCPConnections  map[string]mcpaccess.Connection `json:"mcp_connections,omitempty"`
+	MCPCredentials  map[string]mcpaccess.Credential `json:"mcp_credentials,omitempty"`
 
 	OrganizationBindings       map[string]OrganizationBinding `json:"organization_bindings,omitempty"`
 	IdentityLease              *IdentityLease                 `json:"identity_lease,omitempty"`
@@ -429,28 +430,21 @@ func (d *Directory) SetMember(ctx context.Context, u User, org, team, email, rol
 				o.Members[email] = m
 			}
 		} else {
-			t, ok := o.Teams[team]
-			if !ok {
-				return ErrNotFound
+			if err := requireTeamAdmin(*s, org, team, u.ID); err != nil {
+				return err
 			}
-			_, tr := TeamRole(*s, team, u.ID)
-			if tr != "admin" {
-				return ErrForbidden
+			if !remove {
+				_, err := assignTeamMember(s, u.ID, org, team, email, role, false)
+				return err
 			}
-			if !remove && role != "admin" && role != "editor" && role != "viewer" {
-				return invalid("invalid team role")
-			}
-			if remove {
-				delete(t.Members, email)
-			} else {
-				m, ok := o.Members[email]
-				if !ok {
-					return invalid("add this person to the organization first")
+			delete(o.Teams[team].Members, email)
+		}
+		if remove {
+			for key, invite := range s.TeamInvitations {
+				if invite.Org == org && invite.Email == email && (team == "" || invite.Team == team) {
+					delete(s.TeamInvitations, key)
 				}
-				m.Role = role
-				t.Members[email] = m
 			}
-			o.Teams[team] = t
 		}
 		s.Orgs[org] = o
 		action := "membership.updated"
