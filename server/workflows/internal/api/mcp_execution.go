@@ -69,17 +69,24 @@ func (c mcpCall) execution() (any, error) {
 		} else {
 			// Resolve names only among callable published grants; unpublished drafts remain private.
 			ids := []string{}
-			for _, g := range account.Grants {
+			grants, err := publishedGrants(c.s, account)
+			if err != nil {
+				return nil, err
+			}
+			for _, g := range grants {
 				if !slices.Contains(g.Versions, a.Version) {
+					continue
+				}
+				d, err := c.s.modules.Catalog.Get(g.DefinitionID, &a.Version)
+				if err != nil {
+					return nil, err
+				}
+				if d.Kind == "child" {
 					continue
 				}
 				if g.DefinitionID == a.Workflow {
 					ids = []string{g.DefinitionID}
 					break
-				}
-				d, err := c.s.modules.Catalog.Get(g.DefinitionID, &a.Version)
-				if err != nil {
-					return nil, err
 				}
 				if d.Name == a.Workflow {
 					ids = append(ids, d.ID)

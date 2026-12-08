@@ -86,10 +86,21 @@ try {
     assert.equal(await checkbox.isDisabled(), true);
     assert.equal(await checkbox.isChecked(), createBody.scopes.includes(scope));
   }
+  await page.getByLabel('Workflow access').selectOption({label:'All workflows in this team'});
+  assert.equal(await page.getByRole('button', {name:'Add workflow grant'}).count(), 0);
   await page.getByRole('textbox', { name: 'Service account name', exact: true }).fill('Billing updated');
   await page.getByRole('button', { name: 'Save permissions', exact: true }).click();
   await page.getByRole('heading', { name: 'Billing updated', exact: true }).waitFor();
+  assert.equal(updateBody.all_workflows, true);
+  assert.deepEqual(updateBody.grants, []);
   assert.deepEqual(updateBody.scopes, createBody.scopes);
+  await page.getByRole('button', {name:'Edit permissions', exact:true}).click();
+  const access = page.getByLabel('Workflow access');
+  await page.waitForFunction(() => document.querySelector('select[name=workflowAccess]')?.selectedOptions[0]?.textContent.trim() === 'All workflows in this team');
+  await access.selectOption({label:'Selected workflows'});
+  assert.equal(await page.getByRole('button', {name:'Save permissions'}).isDisabled(), true);
+  await page.getByRole('button', {name:'Cancel editing'}).click();
+  await page.getByRole('button', {name:'Create credentials'}).waitFor();
   assert.equal(await cancelScope.isEnabled(), true, 'Creation form should allow selecting scopes again');
   await page.getByRole('button', { name: 'Rotate secret', exact: true }).click();
   await page.getByRole('dialog').getByTestId('dialog-cancel').click();
@@ -106,11 +117,11 @@ try {
   await page.getByRole('button', {name: 'MCP', exact: true}).click();
   const permissions = page.getByRole('checkbox', {name:'Select all permissions'});
   await permissions.check();
-  assert.equal(await page.locator('.scope-group input:checked').count(), mcpScopes.length);
+  await page.waitForFunction(count => document.querySelectorAll('.scope-group input:checked').length === count, mcpScopes.length);
   await page.getByLabel('drafts:write', {exact:true}).uncheck();
   await page.locator('.select-all input:indeterminate').waitFor();
   await permissions.check();
-  assert.equal(await page.locator('.scope-group input:checked').count(), mcpScopes.length);
+  await page.waitForFunction(count => document.querySelectorAll('.scope-group input:checked').length === count, mcpScopes.length);
   await permissions.uncheck();
   await page.waitForFunction(() => document.querySelectorAll('.permissions input:checked').length === 0);
   await page.getByRole('navigation', {name:'MCP settings'}).getByRole('button', {name:'Service accounts'}).click();

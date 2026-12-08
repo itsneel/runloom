@@ -158,6 +158,13 @@ func TestMCPMachineProjectAndExecutionGrants(t *testing.T) {
 	require.NotEmpty(t, started.ID)
 	_, err = call("get_run", "runs:read", mcp.Arguments{Run: started.ID})
 	require.NoError(t, err)
+	account.AllWorkflows = true
+	require.Equal(t, 200, f.call("PUT", f.adminPath()+"/"+account.ClientID, "admin", "", account.Policy).Code)
+	_, err = tenant.backend.Publish(draft.Definition.ID)
+	require.NoError(t, err)
+	args.Workflow, args.Key = draft.Definition.Name, "all-workflows-mcp-start"
+	_, err = call("start_run", "runs:start", args)
+	require.NoError(t, err)
 	id.Scopes = []string{"mcp:access"}
 	_, err = call("start_run", "runs:start", args)
 	require.Error(t, err)

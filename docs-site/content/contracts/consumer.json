@@ -3,7 +3,7 @@
   "info": {
     "title": "Runloom Consumer Execution API",
     "version": "1.0.0",
-    "description": "For backend integrations using service-account access tokens with the dedicated execution audience. Required scopes must exist in BOTH the token and current account policy. Exact published workflow/version grants and owned root runs restrict access; another account's runs remain inaccessible even with identical grants. Removing a grant hides its prior runs. Studio tokens and direct child starts are rejected. No client secrets in browsers: obtain the token in your backend, then paste only that access token into Authorize. Input/output omitted by default. There are NO consumer stop, pause, resume or terminate endpoints; cancel is permanent cooperative cancellation, not a reversible pause. Try it out sends REAL requests and can cause external side effects and costs. Starts require a stable Idempotency-Key; use the same key/body after a timeout. Temporal history must not be purged during the five-minute ambiguous-start retry window. Idempotency keys never silently expire. Filesystem storage is bounded and intended for one API process."
+    "description": "For backend integrations using service-account access tokens with the dedicated execution audience. Required scopes must exist in BOTH the token and current account policy. The account’s selected-version or team-wide published workflow policy and owned root runs restrict access; another account's runs remain inaccessible even with identical grants. Removing a grant hides its prior runs. Studio tokens and direct child starts are rejected. No client secrets in browsers: obtain the token in your backend, then paste only that access token into Authorize. Input/output omitted by default. There are NO consumer stop, pause, resume or terminate endpoints; cancel is permanent cooperative cancellation, not a reversible pause. Try it out sends REAL requests and can cause external side effects and costs. Starts require a stable Idempotency-Key; use the same key/body after a timeout. Temporal history must not be purged during the five-minute ambiguous-start retry window. Idempotency keys never silently expire. Filesystem storage is bounded and intended for one API process."
   },
   "servers": [
     {
@@ -166,7 +166,7 @@
         "operationId": "getWorkflowVersions",
         "summary": "Get accessible versions of one workflow",
         "tags": ["Workflows"],
-        "description": "Returns an items/next_cursor envelope, not a single object. Only explicitly granted published main versions. Unknown/ungranted definitions return 404. Newly published versions require an explicit grant update.",
+        "description": "Returns an items/next_cursor envelope, not a single object. Only published main versions covered by the account policy. Unknown/ungranted definitions return 404. All-workflows accounts automatically include newly published versions in their team.",
         "x-required-scope": "workflows:read",
         "responses": {
           "200": {
@@ -439,7 +439,7 @@
       },
       "post": {
         "operationId": "startRun",
-        "summary": "Start an explicitly granted published main workflow",
+        "summary": "Start a granted published main workflow",
         "tags": ["Runs"],
         "x-required-scope": "runs:start",
         "responses": {

@@ -458,6 +458,7 @@ export function studioSpec(workflow, schedule) {
         },
         requests_per_minute: integer(1, 10000),
         max_concurrent_runs: integer(1, 100),
+        all_workflows: { type: 'boolean', default: false, description: 'Grant every current and future published main workflow version in the account team. Saving true replaces individual grants and their field restrictions.' },
         grants: {
           ...array(
             obj(
@@ -471,7 +472,7 @@ export function studioSpec(workflow, schedule) {
               ['definition_id', 'versions'],
             ),
           ),
-          description: 'At least one published version grant is required unless mcp:access is enabled.',
+          description: 'At least one explicit grant is required unless all_workflows or mcp:access is enabled. Send an empty array for all workflows.',
           maxItems: 100,
         },
       },
@@ -485,6 +486,7 @@ export function studioSpec(workflow, schedule) {
         status: str(),
         name: str(),
         scopes: array(str()),
+        all_workflows: { type: 'boolean', default: false },
         grants: array(object),
         requests_per_minute: integer(),
         max_concurrent_runs: integer(),
@@ -1343,7 +1345,7 @@ export function studioSpec(workflow, schedule) {
       result: ref('Credentials'),
       code: 201,
       description:
-        'Requires provisioning setup. Grant exact published main versions only. Never store the response secret in browser persistence.',
+        'Requires provisioning setup. Choose explicit published main versions or all workflows in the team. Never store the response secret in browser persistence.',
     },
   );
   add(

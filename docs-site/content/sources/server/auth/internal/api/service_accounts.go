@@ -57,6 +57,9 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 	var policy consumer.Policy
 	if r.PathValue("action") == "" {
 		if err = decodeJSON(w, r, &policy); err == nil {
+			if policy.AllWorkflows {
+				policy.Grants = []consumer.Grant{}
+			}
 			err = policy.Validate()
 		}
 		if err != nil {

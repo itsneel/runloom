@@ -20,6 +20,7 @@ interface Grant {
   versions: number[];
 }
 interface Policy {
+  all_workflows: boolean;
   name: string;
   scopes: string[];
   grants: Grant[];
@@ -64,6 +65,7 @@ export class ServiceAccounts implements OnChanges, OnDestroy {
   private emptyPolicy(): Policy {
     return {
       name: '',
+      all_workflows: false,
       scopes: new URLSearchParams(location.search).get('purpose') === 'mcp'
         ? ['mcp:access'] : ['workflows:read', 'runs:start', 'runs:read'],
       grants: [],
@@ -171,7 +173,8 @@ export class ServiceAccounts implements OnChanges, OnDestroy {
     this.policy = structuredClone({
       name,
       scopes,
-      grants,
+      grants: grants ?? [],
+      all_workflows: account.all_workflows === true,
       requests_per_minute,
       max_concurrent_runs,
     });
@@ -183,7 +186,7 @@ export class ServiceAccounts implements OnChanges, OnDestroy {
   async save(): Promise<void> {
     const body = {
       ...this.policy,
-      grants: this.policy.grants.map((g) => ({
+      grants: this.policy.all_workflows ? [] : this.policy.grants.map((g) => ({
         definition_id: g.definition_id,
         versions: g.versions,
       })),

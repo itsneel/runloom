@@ -593,7 +593,7 @@ func TestNewWorkflowGrantReturnsFullRunData(t *testing.T) {
 	a := created.Account
 	require.True(t, a.Grants[0].FullRunData)
 	f.verifier[a.ClientID] = consumer.Identity{ClientID: a.ClientID, Subject: a.Subject, Generation: a.Generation, Scopes: a.Scopes}
-	w = f.call("POST", "/api/v1/runs", a.ClientID, "full", startBody())
+	w = f.call("POST", "/api/v1/runs", a.ClientID, "full-run-data", startBody())
 	require.Equal(t, 202, w.Code, w.Body.String())
 	id := responseID(t, w)
 	w = f.call("GET", "/api/v1/runs/"+id, a.ClientID, "", nil)
@@ -605,4 +605,99 @@ func TestNewWorkflowGrantReturnsFullRunData(t *testing.T) {
 	require.Equal(t, 404, f.call("GET", "/api/v1/runs/"+id, f.account().ClientID, "", nil).Code)
 	require.Equal(t, []any{"done", map[string]any{"token": "[REDACTED]"}}, runData([]any{"done", map[string]any{"token": "value"}}, true, nil))
 	require.Equal(t, "complete", runData("complete", true, nil))
+}
+
+func TestAllWorkflowsReplacesGrantsAndTracksTeamPublications(t *testing.T) {
+	f := newConsumerFixture(t)
+	a := f.account()
+	accountPath := f.adminPath() + "/" + a.ClientID
+	policy := a.Policy
+	policy.AllWorkflows = true
+	// An existing client can send the old list during conversion. Persist only the new policy.
+	w := f.call("PUT", accountPath, "admin", "", policy)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	state, _, err := f.directory.Repo.Read(t.Context())
+	require.NoError(t, err)
+	stored := state.ServiceAccounts[a.ClientID]
+	require.True(t, stored.AllWorkflows)
+	require.Empty(t, stored.Grants)
+	require.Equal(t, a.Generation, stored.Generation)
+	tenant, err := f.g.tenant(t.Context(), f.team)
+	require.NoError(t, err)
+	d, err := tenant.backend.Get("main", nil)
+	require.NoError(t, err)
+	d.ID, d.Name = "orders", "Orders"
+	_, err = tenant.backend.SaveDraft(d)
+	require.NoError(t, err)
+	list := func(path string) *httptest.ResponseRecorder {
+		return f.call("GET", "/api/v1/workflows"+path, a.ClientID, "", nil)
+	}
+	require.Equal(t, 404, list("/orders").Code)
+	otherTeam, err := f.directory.CreateTeam(t.Context(), access.User{ID: "admin", Email: "admin@example.test"}, f.org, "Other team")
+	require.NoError(t, err)
+	otherTenant, err := f.g.tenant(t.Context(), otherTeam)
+	require.NoError(t, err)
+	foreign := d
+	foreign.ID = "other-team-only"
+	_, err = otherTenant.backend.SaveDraft(foreign)
+	require.NoError(t, err)
+	_, err = otherTenant.backend.Publish(foreign.ID)
+	require.NoError(t, err)
+	require.Equal(t, 404, list("/"+foreign.ID).Code)
+	foreignInput := startBody()
+	foreignInput["definition_id"] = foreign.ID
+	require.Equal(t, 404, f.call("POST", "/api/v1/runs", a.ClientID, "other-team-start", foreignInput).Code)
+	_, err = tenant.backend.Publish(d.ID)
+	require.NoError(t, err)
+	d.Name = "Updated orders"
+	_, err = tenant.backend.SaveDraft(d)
+	require.NoError(t, err)
+	_, err = tenant.backend.Publish(d.ID)
+	require.NoError(t, err)
+	w = list("/orders?limit=1")
+	require.Equal(t, 200, w.Code)
+	require.Contains(t, w.Body.String(), `"next_cursor":"1"`)
+	require.Contains(t, w.Body.String(), `"full_run_data":true`)
+	require.Contains(t, list("/orders?limit=1&after=1").Body.String(), `"version":2`)
+	require.Equal(t, 404, list("/child").Code)
+	body := startBody()
+	body["definition_id"], body["version"] = "orders", 2
+	start := f.call("POST", "/api/v1/runs", a.ClientID, "all-orders-start", body)
+	require.Equal(t, 202, start.Code, start.Body.String())
+	runPath := "/api/v1/runs/" + responseID(t, start)
+	require.Equal(t, 200, f.call("GET", runPath, a.ClientID, "", nil).Code)
+	other := f.account()
+	other.AllWorkflows = true
+	require.Equal(t, 200, f.call("PUT", f.adminPath()+"/"+other.ClientID, "admin", "", other.Policy).Code)
+	require.Equal(t, 404, f.call("GET", runPath, other.ClientID, "", nil).Code)
+	body["definition_id"] = "child"
+	body["version"] = 1
+	require.Equal(t, 422, f.call("POST", "/api/v1/runs", a.ClientID, "all-child-start", body).Code)
+	body["version"] = 0
+	require.Equal(t, 403, f.call("POST", "/api/v1/runs", a.ClientID, "all-draft-start", body).Code)
+	require.NoError(t, tenant.backend.RetirePublished(t.Context(), d.ID, 2))
+	require.Equal(t, 404, list("/orders").Code)
+	body["definition_id"], body["version"] = "orders", 2
+	require.Equal(t, 409, f.call("POST", "/api/v1/runs", a.ClientID, "retired-orders-start", body).Code)
+	require.Equal(t, 200, f.call("GET", runPath, a.ClientID, "", nil).Code)
+	require.Equal(t, 200, f.call("PUT", accountPath, "admin", "", a.Policy).Code)
+	require.Equal(t, 404, f.call("GET", runPath, a.ClientID, "", nil).Code)
+	require.Equal(t, 403, f.call("POST", "/api/v1/runs", a.ClientID, "selected-orders-start", body).Code)
+}
+
+func TestCreateAllWorkflowsWithoutExplicitGrants(t *testing.T) {
+	f := newConsumerFixture(t)
+	policy := consumer.Policy{Name: "Read team catalog", Scopes: []string{"workflows:read"}, AllWorkflows: true, RequestsPerMinute: 60, MaxConcurrentRuns: 1}
+	w := f.call("POST", f.adminPath(), "admin", "", policy)
+	require.Equal(t, 201, w.Code, w.Body.String())
+	var result struct {
+		Account consumer.Account `json:"account"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &result))
+	a := result.Account
+	require.True(t, a.AllWorkflows)
+	require.Empty(t, a.Grants)
+	f.verifier[a.ClientID] = consumer.Identity{ClientID: a.ClientID, Subject: a.Subject, Generation: a.Generation, Scopes: a.Scopes}
+	require.Equal(t, 200, f.call("GET", "/api/v1/workflows/main", a.ClientID, "", nil).Code)
+	require.Equal(t, 403, f.call("POST", "/api/v1/runs", a.ClientID, "read-only-start", startBody()).Code)
 }

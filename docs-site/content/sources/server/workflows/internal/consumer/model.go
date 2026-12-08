@@ -17,6 +17,7 @@ type Grant struct {
 	OutputFields []string `json:"output_fields"`
 }
 type Policy struct {
+	AllWorkflows      bool     `json:"all_workflows,omitempty"`
 	Name              string   `json:"name"`
 	Scopes            []string `json:"scopes"`
 	Grants            []Grant  `json:"grants"`
@@ -70,6 +71,12 @@ func (p Policy) Validate() error {
 	if p.RequestsPerMinute < 1 || p.RequestsPerMinute > 10000 || p.MaxConcurrentRuns < 1 || p.MaxConcurrentRuns > 100 {
 		return fmt.Errorf("requests_per_minute must be 1..10000 and max_concurrent_runs 1..100")
 	}
+	if p.AllWorkflows {
+		if len(p.Grants) != 0 {
+			return fmt.Errorf("all workflows replaces individual grants")
+		}
+		return nil
+	}
 	if (len(p.Grants) == 0 && !slices.Contains(p.Scopes, "mcp:access")) || len(p.Grants) > 100 {
 		return fmt.Errorf("select 1 to 100 workflow grants")
 	}
@@ -98,6 +105,9 @@ func (p Policy) Validate() error {
 	return nil
 }
 func (a Account) Grant(id string, version int) (Grant, bool) {
+	if a.AllWorkflows {
+		return Grant{DefinitionID: id, Versions: []int{version}, FullRunData: true}, id != "" && version > 0
+	}
 	for _, g := range a.Grants {
 		if g.DefinitionID == id && slices.Contains(g.Versions, version) {
 			return g, true

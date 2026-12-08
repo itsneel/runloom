@@ -13033,7 +13033,7 @@
           "Service accounts"
         ],
         "summary": "Create account and reveal client secret once",
-        "description": "Required access: effective team admin. Requires provisioning setup. Grant exact published main versions only. Never store the response secret in browser persistence.",
+        "description": "Required access: effective team admin. Requires provisioning setup. Choose explicit published main versions or all workflows in the team. Never store the response secret in browser persistence.",
         "x-required-role": "effective team admin",
         "parameters": [
           {
@@ -18817,6 +18817,11 @@
             "minimum": 1,
             "maximum": 100
           },
+          "all_workflows": {
+            "type": "boolean",
+            "default": false,
+            "description": "Grant every current and future published main workflow version in the account team. Saving true replaces individual grants and their field restrictions."
+          },
           "grants": {
             "type": "array",
             "items": {
@@ -18862,7 +18867,7 @@
               ],
               "additionalProperties": false
             },
-            "description": "At least one published version grant is required unless mcp:access is enabled.",
+            "description": "At least one explicit grant is required unless all_workflows or mcp:access is enabled. Send an empty array for all workflows.",
             "maxItems": 100
           }
         },
@@ -18898,6 +18903,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "all_workflows": {
+            "type": "boolean",
+            "default": false
           },
           "grants": {
             "type": "array",

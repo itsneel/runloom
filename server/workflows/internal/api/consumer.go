@@ -195,6 +195,25 @@ func pageOptions(r *http.Request) (int, int, error) {
 	}
 	return limit, after, nil
 }
+
+// Resolve team-wide coverage from the tenant's published catalog at request time.
+func publishedGrants(s *Server, account consumer.Account) ([]consumer.Grant, error) {
+	if !account.AllWorkflows {
+		return slices.Clone(account.Grants), nil
+	}
+	items, err := s.modules.Catalog.List()
+	if err != nil {
+		return nil, err
+	}
+	grants := make([]consumer.Grant, 0, len(items))
+	for _, item := range items {
+		if len(item.PublishedVersions) > 0 {
+			grants = append(grants, consumer.Grant{DefinitionID: item.ID, Versions: item.PublishedVersions, FullRunData: true})
+		}
+	}
+	return grants, nil
+}
+
 func (g *Gateway) consumerWorkflows(w http.ResponseWriter, r *http.Request, s *Server, a consumer.Account, path string) error {
 	limit, after, err := pageOptions(r)
 	if err != nil {
@@ -212,8 +231,14 @@ func (g *Gateway) consumerWorkflows(w http.ResponseWriter, r *http.Request, s *S
 		return err
 	}
 	items := []map[string]any{}
-	grants := append([]consumer.Grant(nil), a.Grants...)
+	matched := 0
+	next := ""
+	grants, err := publishedGrants(s, a)
+	if err != nil {
+		return err
+	}
 	sort.Slice(grants, func(i, j int) bool { return grants[i].DefinitionID < grants[j].DefinitionID })
+scan:
 	for _, grant := range grants {
 		if _, ok := retired[grant.DefinitionID]; ok {
 			continue
@@ -232,19 +257,22 @@ func (g *Gateway) consumerWorkflows(w http.ResponseWriter, r *http.Request, s *S
 			if d.Kind == "child" {
 				continue
 			}
+			if matched < after {
+				matched++
+				continue
+			}
+			if len(items) == limit {
+				next = strconv.Itoa(matched)
+				break scan
+			}
+			matched++
 			items = append(items, map[string]any{"id": d.ID, "name": d.Name, "version": v, "input_schema": safeSchema(d.InputSchema), "full_run_data": grant.FullRunData, "exposed_input_fields": grant.InputFields, "exposed_output_fields": grant.OutputFields})
 		}
 	}
-	if selected != "" && len(items) == 0 {
+	if selected != "" && matched == 0 {
 		return cerror(404, "not_found", "Workflow not found.")
 	}
-	start := min(after, len(items))
-	end := min(start+limit, len(items))
-	next := ""
-	if end < len(items) {
-		next = strconv.Itoa(end)
-	}
-	writeJSON(w, 200, map[string]any{"items": items[start:end], "next_cursor": next})
+	writeJSON(w, 200, map[string]any{"items": items, "next_cursor": next})
 	return nil
 }
 func safeSchema(v any) any {
@@ -301,6 +329,9 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	}
 	// Reject invalid definitions/input before reserving capacity or an idempotency key.
 	value, err := s.modules.Catalog.Get(body.DefinitionID, &body.Version)
+	if errors.Is(err, store.ErrNotFound) {
+		return cerror(404, "not_found", "Published workflow version not found.")
+	}
 	if err != nil {
 		return err
 	}
