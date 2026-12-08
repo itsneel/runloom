@@ -1,0 +1,37 @@
+{{- $cfg := .Values.consumerIngress -}}
+{{- if $cfg.enabled -}}
+{{- $host := required "consumerIngress.host is required when consumerIngress.enabled is true" $cfg.host -}}
+{{- if or (eq $host .Values.ingress.host) (eq $host (first (splitList ":" (urlParse .Values.auth.publicURL).host))) -}}
+{{- fail "consumerIngress.host must differ from the Studio host" -}}
+{{- end -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "runloom.fullname" . }}-consumer
+  labels:
+    {{- include "runloom.labels" . | nindent 4 }}
+  {{- with $cfg.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with $cfg.className }}
+  ingressClassName: {{ . | quote }}
+  {{- end }}
+  {{- with $cfg.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          {{- range $path := list "/api/v1/workflows" "/api/v1/runs" "/api/v1/openapi.json" }}
+          - path: {{ $path }}
+            pathType: {{ if eq $path "/api/v1/openapi.json" }}Exact{{ else }}Prefix{{ end }}
+            backend:
+              service:
+                name: {{ include "runloom.fullname" $ }}-api
+                port: {name: http}
+          {{- end }}
+{{- end }}

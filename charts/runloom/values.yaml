@@ -341,6 +341,15 @@ ingress:
   host: studio.runloom.dev
   tls: []
 
+consumerIngress:
+  enabled: false
+  host: ""
+  className: ""
+  annotations: {}
+  tls: []
+  # During migration both hosts serve consumers. Set false after clients switch.
+  allowOnStudioHost: true
+
 nodeSelector: {}
 observability:
   enabled: false

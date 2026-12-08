@@ -2,6 +2,19 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
+    "consumerIngress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "host", "allowOnStudioHost"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "host": {"type": "string"},
+        "allowOnStudioHost": {"type": "boolean"},
+        "annotations": {"type": "object", "additionalProperties": {"type": "string"}},
+        "className": {"type": "string"},
+        "tls": {"type": "array", "items": {"type": "object"}}
+      }
+    },
     "codeRunner": {
       "type": "object", "additionalProperties": false, "required": ["maxConcurrent", "maxPerTeam"],
       "properties": {
