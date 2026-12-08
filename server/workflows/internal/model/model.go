@@ -45,8 +45,6 @@ type Repeat struct {
 	Output        any                  `json:"output,omitempty"`
 }
 type Step struct {
-	ReviewGroup    string               `json:"review_group,omitempty"`
-	ReviewEvidence string               `json:"review_evidence,omitempty"`
 	Repeat         *Repeat              `json:"repeat,omitempty"`
 	Integration    *Integration         `json:"integration,omitempty"`
 	LLMTask        *llmcontract.Task    `json:"llm_task,omitempty"`
@@ -76,6 +74,8 @@ type Step struct {
 	Retry          *RetryPolicy         `json:"retry,omitempty"`
 	Seconds        int                  `json:"seconds,omitempty"`
 	Prompt         string               `json:"prompt,omitempty"`
+	ReviewGroup    string               `json:"review_group,omitempty"`
+	ReviewEvidence string               `json:"review_evidence,omitempty"`
 	CallbackKey    string               `json:"callback_key,omitempty"`
 	Message        string               `json:"message,omitempty"`
 	SignalName     string               `json:"signal_name,omitempty"`
