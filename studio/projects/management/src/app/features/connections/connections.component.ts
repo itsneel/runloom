@@ -11,7 +11,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { AuthService, Notice, UiIcon, injectDialogs } from '@runloom/studio-platform';
+import { TableAction, AuthService, Notice, UiIcon, injectDialogs } from '@runloom/studio-platform';
 
 interface Connection {
   id: string;
@@ -52,7 +52,7 @@ const blank = (): Connection => ({
 
 @Component({
   selector: 'runloom-connections',
-  imports: [CommonModule, FormsModule, Notice, UiIcon],
+  imports: [TableAction, CommonModule, FormsModule, Notice, UiIcon],
   templateUrl: './connections.component.html',
   styleUrls: ['../../shared/styles/management-forms.scss', './connections.component.scss'],
 })

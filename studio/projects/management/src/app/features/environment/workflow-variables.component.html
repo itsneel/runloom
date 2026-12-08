@@ -51,15 +51,7 @@
               <td class="type-cell">{{ row.type }}</td>
               @if (auth.teamAdmin()) {
               <td class="row-action">
-                <button
-                  type="button"
-                  [attr.aria-label]="'Edit ' + row.name"
-                  [title]="'Edit ' + row.name"
-                  [disabled]="busy()"
-                  (click)="openEditor(row.name)"
-                >
-                  <runloom-icon name="edit" />
-                </button>
+                <button type="button" [disabled]="busy()" (click)="openEditor(row.name)" rlTableAction="edit" [actionLabel]="'Edit ' + row.name"></button>
               </td>
               }
             </tr>

@@ -165,7 +165,7 @@
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
-    "sha256": "31673266f618b1b8c99cbd0052d5ff26520a3d9e7df90a8775d10eedf699494e"
+    "sha256": "4dd281b38c8896c2463b733156ad7b07553791ad9ae4bd6267d68468af268fae"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",

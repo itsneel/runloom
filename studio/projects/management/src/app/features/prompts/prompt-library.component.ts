@@ -13,7 +13,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AuthService, Notice, injectDialogs } from '@runloom/studio-platform';
+import { TableAction, AuthService, Notice, injectDialogs } from '@runloom/studio-platform';
 import { DashboardApi } from '../../core/api/dashboard-api.service';
 import { errorMessage, sorted } from '../../shared/utils/dashboard-data';
 import type { PromptEntry, PromptVariable } from './models/prompt.models';
@@ -22,7 +22,7 @@ import { parsePromptTags, promptTagsError } from './models/prompt-tags';
 
 @Component({
   selector: 'runloom-prompt-library',
-  imports: [CommonModule, FormsModule, Notice],
+  imports: [TableAction, CommonModule, FormsModule, Notice],
   templateUrl: './prompt-library.component.html',
   styleUrls: ['../../shared/styles/dashboard.scss', './prompt-library.component.scss'],
 })

@@ -9,7 +9,7 @@ import {
   inject,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AuthService, Team } from '@runloom/studio-platform';
+import { TableAction, AuthService, Team } from '@runloom/studio-platform';
 import { Notice } from '@runloom/studio-platform';
 import { UiIcon } from '@runloom/studio-platform';
 
@@ -53,7 +53,7 @@ type Group = 'runs' | 'teams' | 'models';
 
 @Component({
   selector: 'runloom-cost-analytics',
-  imports: [CommonModule, FormsModule, Notice, UiIcon],
+  imports: [TableAction, CommonModule, FormsModule, Notice, UiIcon],
   templateUrl: './cost-analytics.component.html',
   styleUrl: './cost-analytics.component.scss',
 })
@@ -109,9 +109,6 @@ export class CostAnalytics implements OnChanges, OnDestroy {
   }
   sortState(field: Sort): 'ascending' | 'descending' | 'none' {
     return this.sort === field ? (this.direction === 'asc' ? 'ascending' : 'descending') : 'none';
-  }
-  sortMark(field: Sort): string {
-    return this.sort === field ? (this.direction === 'asc' ? '↑' : '↓') : '↕';
   }
   navigate(delta: number): void {
     if (this.busy) return;

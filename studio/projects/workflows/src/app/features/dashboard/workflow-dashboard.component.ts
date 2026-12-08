@@ -3,13 +3,13 @@ import { WorkflowTransfer } from './workflow-transfer.component';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { UiIcon } from '@runloom/studio-platform';
+import { TableAction, UiIcon } from '@runloom/studio-platform';
 import { DefinitionSummary, WorkflowProject } from '../../core/models/workflow.types';
 import { filterWorkflows, WorkflowStatusFilter } from './workflow-dashboard.model';
 
 @Component({
   selector: 'runloom-workflow-dashboard',
-  imports: [CommonModule, FormsModule, UiIcon, WorkflowTransfer, WorkflowHistoryDialog],
+  imports: [TableAction, CommonModule, FormsModule, UiIcon, WorkflowTransfer, WorkflowHistoryDialog],
   templateUrl: './workflow-dashboard.component.html',
   styleUrl: './workflow-dashboard.component.scss',
 })

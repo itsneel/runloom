@@ -62,24 +62,9 @@
             </td>
             <td>
               <div class="row-actions">
-                <button
-                  type="button"
-                  [disabled]="busy || !c.enabled || !auth.canEdit()"
-                  (click)="test(c)"
-                >
-                  Test</button
-                ><button
-                  type="button"
-                  [disabled]="busy || !c.enabled || !auth.canEdit()"
-                  (click)="test(c, true)"
-                >
-                  Schema
-                </button>
+                <button type="button" [disabled]="busy || !c.enabled || !auth.canEdit()" (click)="test(c)" rlTableAction="plug" [actionLabel]="'Test connection ' + c.name"></button><button type="button" [disabled]="busy || !c.enabled || !auth.canEdit()" (click)="test(c, true)" rlTableAction="schema" [actionLabel]="'View schema for ' + c.name"></button>
                 @if (auth.teamAdmin()) {
-                  <button type="button" [disabled]="busy" (click)="edit(c)">Edit</button
-                  ><button type="button" class="danger" [disabled]="busy" (click)="remove(c)">
-                    Delete
-                  </button>
+                  <button type="button" [disabled]="busy" (click)="edit(c)" rlTableAction="edit" [actionLabel]="'Edit connection ' + c.name"></button><button type="button" class="danger" [disabled]="busy" (click)="remove(c)" rlTableAction="trash" [actionLabel]="'Delete connection ' + c.name"></button>
                 }
               </div>
             </td>

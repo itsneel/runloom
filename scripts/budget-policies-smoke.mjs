@@ -108,7 +108,6 @@ try {
     root.auth.teamId.set("team");
     root.auth.signedIn.set(true);
   });
-  await page.getByRole("button", { name: "Management", exact: true }).click();
   await page.getByRole("button", { name: "LLM budgets", exact: true }).click();
   const budgets = page.locator("runloom-budget-policies");
   await budgets
@@ -119,7 +118,7 @@ try {
     "General",
   );
   await budgets
-    .getByRole("button", { name: "Recorded spend", exact: true })
+    .getByRole("button", { name: "Sort by recorded spend", exact: true })
     .click();
   await page.waitForFunction(
     () =>
@@ -269,8 +268,9 @@ try {
     const app = window.ng.getComponent(
       document.querySelector("runloom-studio"),
     );
-    app.runOpen = true;
-    app.run = {
+    app.builderOpen = true;
+    app.testRun.runOpen = true;
+    app.testRun.run = {
       workflow_id: "paused",
       temporal_status: "running",
       state: {

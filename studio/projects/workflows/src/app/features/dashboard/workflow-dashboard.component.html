@@ -41,17 +41,11 @@
               <td><span class="badge" [class.published]="!item.retired && item.latest_version > 0">{{ item.retired ? 'Retired' : item.latest_version > 0 ? 'Published · v' + item.latest_version : 'Not published' }}</span><small *ngIf="item.latest_version > 0 && item.published_kind">{{ item.published_kind === 'child' ? 'Child workflow' : 'Main workflow' }}</small></td>
               <td><span class="draft-label">{{ item.has_draft ? 'Draft available' : 'No saved draft' }}</span></td>
               <td class="actions"><div class="row-actions">
-                <button type="button" data-tip="Open workflow" [attr.aria-label]="'Details for ' + item.name" [disabled]="busy || !!openingId" (click)="details.emit(item.id)"><runloom-icon name="arrow" /></button>
-                <button type="button" data-tip="Publish history" [attr.aria-label]="'Publish history for ' + item.name" (click)="historyWorkflow = item">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h5m8 0h5"/><circle cx="12" cy="12" r="4"/></svg>
-                </button>
-                <button *ngIf="canCreate" type="button" data-tip="Duplicate to…" [attr.aria-label]="'Duplicate to… ' + item.name" (click)="transfer.open('duplicate', item)"><runloom-icon name="copy" /></button>
-                <button *ngIf="item.latest_version" type="button" data-tip="Export release" [attr.aria-label]="'Export release for ' + item.name" (click)="transfer.open('export', item)">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>
-                </button>
-                <button *ngIf="canDelete && draftOnly(item)" class="danger" type="button" data-tip="Delete draft" [disabled]="busy || !!openingId" [attr.aria-label]="'Delete workflow ' + item.name" (click)="deleteWorkflow.emit(item.id)">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
-                </button>
+                <button type="button" [actionLabel]="'Details for ' + item.name" [disabled]="busy || !!openingId" (click)="details.emit(item.id)" rlTableAction="arrow"></button>
+                <button type="button" [actionLabel]="'Publish history for ' + item.name" (click)="historyWorkflow = item" rlTableAction="commit"></button>
+                <button *ngIf="canCreate" type="button" [actionLabel]="'Duplicate to… ' + item.name" (click)="transfer.open('duplicate', item)" rlTableAction="copy"></button>
+                <button *ngIf="item.latest_version" type="button" [actionLabel]="'Export release for ' + item.name" (click)="transfer.open('export', item)" rlTableAction="download"></button>
+                <button *ngIf="canDelete && draftOnly(item)" class="danger" type="button" [disabled]="busy || !!openingId" [actionLabel]="'Delete workflow ' + item.name" (click)="deleteWorkflow.emit(item.id)" rlTableAction="trash"></button>
               </div></td>
             </tr></tbody>
           </table>

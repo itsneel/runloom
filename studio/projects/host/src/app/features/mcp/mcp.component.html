@@ -213,7 +213,7 @@
                   <td>{{ projectName(c.project) }}</td>
                   <td>{{ c.permissions?.join(', ') || 'Node catalog' }}</td>
                   <td>{{ c.expires | date: 'mediumDate' }}</td>
-                  <td><button [disabled]="busy()" (click)="revoke(c)">Revoke</button></td>
+                  <td><button type="button" [disabled]="busy()" (click)="revoke(c)" rlTableAction="revoke" [actionLabel]="'Revoke ' + c.name" class="danger"></button></td>
                 </tr>
               } @empty {
                 <tr>

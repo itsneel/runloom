@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
+  TableAction,
   AuthService,
   Member,
   ManagementSection,
@@ -36,6 +37,7 @@ type TeamMember = Member & { inherited?: boolean };
 @Component({
   selector: 'runloom-management',
   imports: [
+    TableAction,
     CommonModule,
     FormsModule,
     ServiceAccounts,

@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { ExecutionTimelineComponent } from './components/execution-timeline/execution-timeline.component';
 import { FormsModule } from '@angular/forms';
-import { Notice, WorkspaceBridge } from '@runloom/studio-platform';
+import { TableAction, Notice, WorkspaceBridge } from '@runloom/studio-platform';
 import { DashboardApi } from '../../core/api/dashboard-api.service';
 import { errorMessage, sorted, withinDates } from '../../shared/utils/dashboard-data';
 import { duration, isTest, runStatus, runTagFields, runTags } from './utils/run-history.utils';
@@ -19,7 +19,7 @@ import type { RunHistory, RunRecord } from './models/run.models';
 
 @Component({
   selector: 'runloom-run-history',
-  imports: [CommonModule, FormsModule, Notice, ExecutionTimelineComponent],
+  imports: [TableAction, CommonModule, FormsModule, Notice, ExecutionTimelineComponent],
   templateUrl: './run-history.component.html',
   styleUrls: ['../../shared/styles/dashboard.scss', './run-history.component.scss'],
 })
@@ -107,9 +107,6 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   }
   ariaSort(sort: typeof this.sort): string {
     return this.sort === sort ? (this.ascending ? 'ascending' : 'descending') : 'none';
-  }
-  sortLabel(sort: typeof this.sort): string {
-    return this.sort === sort ? (this.ascending ? '↑' : '↓') : '';
   }
   resetFilters(reload = true): void {
     this.search = '';

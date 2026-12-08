@@ -146,6 +146,7 @@ try {
         },
         {
           id: "other",
+          parent_id: "org",
           name: "Other organization",
           role: "member",
           teams: [{ id: "third", name: "Other team", role: "viewer" }],
@@ -156,11 +157,12 @@ try {
     root.auth.teamId.set("team");
     root.auth.signedIn.set(true);
   });
+  await page.getByRole("button", {name: "New workflow", exact: true}).click();
   await page
     .getByLabel("Workflow name", { exact: true })
     .fill("Unsaved analytics navigation");
   await page
-    .getByRole("button", { name: "Management", exact: true })
+    .getByRole("button", { name: "Cost analytics", exact: true })
     .click();
   const modal = page.locator("runloom-dialogs").getByRole("dialog");
   await modal.getByTestId("dialog-cancel").click();
@@ -169,7 +171,7 @@ try {
     "Unsaved analytics navigation",
   );
   await page
-    .getByRole("button", { name: "Management", exact: true })
+    .getByRole("button", { name: "Cost analytics", exact: true })
     .click();
   await modal.getByTestId("dialog-confirm").click();
   await page.getByRole("button", { name: "Cost analytics", exact: true }).click();
@@ -197,7 +199,7 @@ try {
     assert.equal(queries.at(-1).get("period"), id);
   }
   await dashboard
-    .getByRole("button", { name: "Estimated spend", exact: true })
+    .getByRole("button", { name: "Sort by estimated spend", exact: true })
     .click();
   await loaded();
   assert.equal(queries.at(-1).get("direction"), "asc");

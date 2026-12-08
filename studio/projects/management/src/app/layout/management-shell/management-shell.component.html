@@ -207,13 +207,7 @@
                     <option value="viewer">Viewer</option>
                     <option value="editor">Editor</option>
                     <option value="admin">Admin</option></select
-                  ><button
-                    class="remove-button"
-                    [disabled]="busy"
-                    (click)="removeMember(true, member.email)"
-                  >
-                    Remove
-                  </button>
+                  ><button type="button" [disabled]="busy" (click)="removeMember(true, member.email)" rlTableAction="trash" [actionLabel]="'Remove ' + member.email" class="remove-button danger"></button>
                 } @else {
                   <span class="role-pill">{{ member.role }}</span>
                 }
@@ -325,15 +319,7 @@
                   @if (auth.organization()?.role === 'owner' || member.role === 'owner') {
                     <option value="owner">Owner</option>
                   }</select
-                ><button
-                  class="remove-button"
-                  [disabled]="
-                    busy || (member.role === 'owner' && auth.organization()?.role !== 'owner')
-                  "
-                  (click)="removeMember(false, member.email)"
-                >
-                  Remove
-                </button>
+                ><button type="button" [disabled]=" busy || (member.role === 'owner' && auth.organization()?.role !== 'owner') " (click)="removeMember(false, member.email)" rlTableAction="trash" [actionLabel]="'Remove ' + member.email" class="remove-button danger"></button>
               </div>
             } @empty {
               <p class="empty-state">

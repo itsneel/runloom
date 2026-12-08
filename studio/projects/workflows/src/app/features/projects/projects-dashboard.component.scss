@@ -33,10 +33,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--rl-soft) 55%, transparent)
 h2 { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 code { display: block; font-size: 11px; margin-top: 5px; color: var(--rl-secondary); overflow-wrap: anywhere; }
 .folder-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 10px; background: var(--rl-accent-soft); color: var(--rl-accent); }
-.project-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.project-actions button { white-space: nowrap; color: var(--rl-accent); }
-.project-actions runloom-icon { --rl-icon-size: 14px; }
-.project-actions button.danger { color: var(--rl-danger, #c34646); }
+.project-actions { display: flex; justify-content: flex-end; gap: 3px; }
 footer { padding: 15px 22px; border-top: 1px solid var(--rl-divider); font-size: 11px; color: var(--rl-secondary); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .empty { text-align: center; padding: 48px 20px; }

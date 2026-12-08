@@ -55,7 +55,7 @@ try {
  await library.getByRole('button',{name:'Close editor',exact:true}).click();
  await page.getByRole('dialog').getByRole('button',{name:'Discard changes',exact:true}).click();
  await library.getByRole('button',{name:'Refresh library',exact:true}).click();
- await library.getByRole('button',{name:'Concurrent update',exact:true}).click();
+ await library.getByRole('button',{name:'Open prompt Concurrent update',exact:true}).click();
  await library.getByRole('checkbox',{name:'Required',exact:true}).uncheck();
  await library.getByRole('checkbox',{name:'Provide default value',exact:true}).check();
  await library.getByRole('button',{name:'Save draft',exact:true}).click();
@@ -71,8 +71,8 @@ try {
  await runs.getByRole('button',{name:'Next runs',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('runloom-run-history tbody tr').length===12);
  await runs.getByRole('combobox',{name:'Status',exact:true}).selectOption('failed');await page.waitForFunction(()=>document.querySelectorAll('runloom-run-history tbody tr').length===11);
  await runs.getByRole('button',{name:'Clear filters',exact:true}).click();
- await runs.getByRole('button',{name:/^Duration/}).click();await runs.locator('th[aria-sort="descending"]').filter({hasText:'Duration ↓'}).waitFor();
- await runs.locator('tbody .link').first().click();
+ await runs.getByRole('button',{name:'Sort by duration'}).click();await runs.locator('th[aria-sort="descending"]').filter({hasText:'Duration'}).waitFor();
+ await runs.getByRole('button',{name:/^Open run /}).first().click();
  await runs.getByRole('region',{name:'Run details'}).locator('pre').filter({hasText:'Test customer'}).waitFor();
  await runs.getByText('workflow.completed',{exact:true}).waitFor();
  assert.equal((await call('runs/dashboard-run-31/history',undefined,fixture.other_team)).status,404);
@@ -82,7 +82,7 @@ try {
  assert.equal(await runs.getByRole('region',{name:'Run details'}).count(),0);
  await shell(`c.selectTeam('${fixture.team}')`);
  await page.getByRole('button',{name:'Prompt library',exact:true}).click();
- await library.getByRole('button',{name:'Concurrent update',exact:true}).click();
+ await library.getByRole('button',{name:'Open prompt Concurrent update',exact:true}).click();
  token='viewer';
  await shell("(()=>{const p=structuredClone(c.auth.profile());p.user={id:'viewer',email:'viewer@example.test'};p.organizations[0].role='member';p.organizations[0].teams[0].role='viewer';c.auth.profile.set(p);})()");
  await page.waitForFunction(()=>[...document.querySelectorAll('runloom-prompt-library button')].find(b=>b.textContent.trim()==='New prompt')?.disabled);

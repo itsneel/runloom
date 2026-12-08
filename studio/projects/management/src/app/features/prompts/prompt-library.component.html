@@ -49,9 +49,7 @@
             <th
               [attr.aria-sort]="sort === 'name' ? (ascending ? 'ascending' : 'descending') : 'none'"
             >
-              <button (click)="setSort('name')">
-                Prompt {{ sort === 'name' ? (ascending ? '↑' : '↓') : '' }}
-              </button>
+              Prompt <button type="button" rlTableAction="sort" actionLabel="Sort by prompt" (click)="setSort('name')"></button>
             </th>
             <th>Status</th>
             <th>Tags</th>
@@ -62,18 +60,14 @@
                 sort === 'updated' ? (ascending ? 'ascending' : 'descending') : 'none'
               "
             >
-              <button (click)="setSort('updated')">
-                Updated {{ sort === 'updated' ? (ascending ? '↑' : '↓') : '' }}
-              </button>
+              Updated <button type="button" rlTableAction="sort" actionLabel="Sort by updated" (click)="setSort('updated')"></button>
             </th>
           </tr>
         </thead>
         <tbody>
           <tr *ngFor="let entry of rows" [class.selected]="draft?.id === entry.id">
             <td>
-              <button class="link" [disabled]="busy" (click)="open(entry.id)">
-                {{ entry.name }}</button
-              ><small>{{ entry.description || entry.id }}</small>
+              <strong>{{ entry.name }}</strong> <button type="button" [disabled]="busy" (click)="open(entry.id)" rlTableAction="arrow" [actionLabel]="'Open prompt ' + entry.name"></button><small>{{ entry.description || entry.id }}</small>
             </td>
             <td>
               <span

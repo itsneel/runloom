@@ -23,7 +23,7 @@ try {
     await page.keyboard.press('Escape');
   }
   await page.goto(origin + '/management/runs');
-  const button = page.locator('runloom-run-history table .link').first();
+  const button = page.locator('runloom-run-history table').getByRole('button', {name: /^Open run /}).first();
   const dialog = page.getByRole('dialog', { name: 'Run details' });
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 800 });

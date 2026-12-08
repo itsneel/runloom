@@ -227,42 +227,23 @@
           <thead>
             <tr>
               <th [attr.aria-sort]="sortState('name')">
-                <button (click)="order('name')">
-                  {{
-                    group === 'runs'
-                      ? 'Workflow / run'
-                      : group === 'teams'
-                        ? 'Team'
-                        : 'Provider / model'
-                  }}
-                  <span aria-hidden="true">{{ sortMark('name') }}</span>
-                </button>
+                {{ group === 'runs' ? 'Workflow / run' : group === 'teams' ? 'Team' : 'Provider / model' }} <button type="button" rlTableAction="sort" [actionLabel]="'Sort by ' + (group === 'runs' ? 'workflow / run' : group === 'teams' ? 'team' : 'provider / model')" (click)="order('name')"></button>
               </th>
               <th [attr.aria-sort]="sortState('cost')">
-                <button (click)="order('cost')">
-                  Estimated spend <span aria-hidden="true">{{ sortMark('cost') }}</span>
-                </button>
+                Estimated spend <button type="button" rlTableAction="sort" actionLabel="Sort by estimated spend" (click)="order('cost')"></button>
               </th>
               <th [attr.aria-sort]="sortState('requests')">
-                <button (click)="order('requests')">
-                  Requests <span aria-hidden="true">{{ sortMark('requests') }}</span>
-                </button>
+                Requests <button type="button" rlTableAction="sort" actionLabel="Sort by requests" (click)="order('requests')"></button>
               </th>
               <th [attr.aria-sort]="sortState('tokens')">
-                <button (click)="order('tokens')">
-                  Tokens <span aria-hidden="true">{{ sortMark('tokens') }}</span>
-                </button>
+                Tokens <button type="button" rlTableAction="sort" actionLabel="Sort by tokens" (click)="order('tokens')"></button>
               </th>
               <th [attr.aria-sort]="sortState('runs')">
-                <button (click)="order('runs')">
-                  Runs <span aria-hidden="true">{{ sortMark('runs') }}</span>
-                </button>
+                Runs <button type="button" rlTableAction="sort" actionLabel="Sort by runs" (click)="order('runs')"></button>
               </th>
               <th>Coverage</th>
               <th [attr.aria-sort]="sortState('latest')">
-                <button (click)="order('latest')">
-                  Last request <span aria-hidden="true">{{ sortMark('latest') }}</span>
-                </button>
+                Last request <button type="button" rlTableAction="sort" actionLabel="Sort by last request" (click)="order('latest')"></button>
               </th>
             </tr>
           </thead>

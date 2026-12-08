@@ -80,9 +80,13 @@ try {
   const historyButton = dashboard.getByRole('button', {name: 'Publish history for Billing approval'});
   const historyDialog = page.getByRole('dialog', {name: 'Publish history'});
   await historyButton.hover();
-  assert.equal(await historyButton.evaluate(el => getComputedStyle(el, '::after').content), '"Publish history"');
+  await historyButton.getByRole('tooltip', {name: 'Publish history for Billing approval'}).waitFor();
   if (process.env.RUNLOOM_SCREENSHOT_DIR) await dashboard.locator('.library').screenshot({path: `${process.env.RUNLOOM_SCREENSHOT_DIR}/workflow-row-actions.png`});
+  await page.mouse.move(0, 0);
   await historyButton.focus();
+  await historyButton.getByRole('tooltip').waitFor();
+  await page.keyboard.press('Escape');
+  await historyButton.getByRole('tooltip').waitFor({state: 'hidden'});
   await page.keyboard.press('Enter');
   await historyDialog.getByText('Route high-value invoices to finance review').waitFor();
   assert.deepEqual(await historyDialog.locator('li strong').allTextContents(), ['Version 3', 'Version 2', 'Version 1']);

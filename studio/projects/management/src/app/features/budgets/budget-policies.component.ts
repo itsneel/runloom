@@ -9,7 +9,7 @@ import {
   inject,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AuthService } from '@runloom/studio-platform';
+import { TableAction, AuthService } from '@runloom/studio-platform';
 import { injectDialogs } from '@runloom/studio-platform';
 import { Notice } from '@runloom/studio-platform';
 
@@ -58,7 +58,7 @@ interface Report {
 
 @Component({
   selector: 'runloom-budget-policies',
-  imports: [CommonModule, FormsModule, Notice],
+  imports: [TableAction, CommonModule, FormsModule, Notice],
   templateUrl: './budget-policies.component.html',
   styleUrls: ['../../shared/styles/management-forms.scss', './budget-policies.component.scss'],
 })

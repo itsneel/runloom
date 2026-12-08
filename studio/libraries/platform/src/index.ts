@@ -9,3 +9,4 @@ export * from './theme.service';
 export * from './theme-picker';
 export * from './workspace-bridge';
 export * from './remote-landing';
+export * from './table-action';

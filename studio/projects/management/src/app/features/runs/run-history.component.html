@@ -80,26 +80,24 @@
         <thead>
           <tr>
             <th [attr.aria-sort]="ariaSort('workflow')">
-              <button (click)="setSort('workflow')">Workflow {{ sortLabel('workflow') }}</button>
+              Workflow <button type="button" rlTableAction="sort" actionLabel="Sort by workflow" (click)="setSort('workflow')"></button>
             </th>
             <th [attr.aria-sort]="ariaSort('status')">
-              <button (click)="setSort('status')">Status {{ sortLabel('status') }}</button>
+              Status <button type="button" rlTableAction="sort" actionLabel="Sort by status" (click)="setSort('status')"></button>
             </th>
             <th>Run tags</th>
             <th [attr.aria-sort]="ariaSort('started')">
-              <button (click)="setSort('started')">Started {{ sortLabel('started') }}</button>
+              Started <button type="button" rlTableAction="sort" actionLabel="Sort by started" (click)="setSort('started')"></button>
             </th>
             <th [attr.aria-sort]="ariaSort('duration')">
-              <button (click)="setSort('duration')">Duration {{ sortLabel('duration') }}</button>
+              Duration <button type="button" rlTableAction="sort" actionLabel="Sort by duration" (click)="setSort('duration')"></button>
             </th>
           </tr>
         </thead>
         <tbody>
           <tr *ngFor="let run of rows" [class.selected]="selectedId === run.workflow_id">
             <td>
-              <button class="link" aria-haspopup="dialog" (click)="open(run.workflow_id)">
-                {{ run.definition_id }}</button
-              ><small class="run-id">{{ run.workflow_id }}</small>
+              <strong>{{ run.definition_id }}</strong> <button type="button" aria-haspopup="dialog" (click)="open(run.workflow_id)" rlTableAction="arrow" [actionLabel]="'Open run ' + run.workflow_id"></button><small class="run-id">{{ run.workflow_id }}</small>
             </td>
             <td>
               <span class="badge" [ngClass]="tone(run)">{{
@@ -109,15 +107,10 @@
             </td>
             <td>
               <div class="run-tags" *ngIf="tagsOf(run).length; else legacyTags">
-                <button
-                  *ngFor="let tag of tagsOf(run).slice(0, 4)"
-                  class="run-tag"
-                  [title]="'Filter by ' + tag.label + ': ' + tag.value"
-                  (click)="filterTag(tag.key, tag.value)"
-                >
-                  <span>{{ tag.label }}</span
-                  ><strong>{{ tag.value }}</strong>
-                </button>
+                <span *ngFor="let tag of tagsOf(run).slice(0, 4)" class="run-tag">
+                  <span>{{ tag.label }}</span><strong>{{ tag.value }}</strong>
+                  <button type="button" rlTableAction="filter" [actionLabel]="'Filter by ' + tag.label + ': ' + tag.value" (click)="filterTag(tag.key, tag.value)"></button>
+                </span>
               </div>
               <ng-template #legacyTags
                 ><span class="muted">Tags not recorded</span

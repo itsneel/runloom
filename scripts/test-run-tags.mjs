@@ -70,11 +70,11 @@ try {
   assert.equal(await dashboard.locator('tbody .run-tag').count(), 4);
   phase = 'clicking source tag';
   const tagged = page.waitForResponse(r => r.url().includes('tag_key=source') && r.ok());
-  await dashboard.locator('tbody .run-tag').filter({ hasText: 'manual' }).click();
+  await dashboard.locator('tbody .run-tag').filter({ hasText: 'manual' }).getByRole('button').click();
   await tagged;
   assert.equal(await dashboard.getByLabel('Exact tag value', { exact: true }).inputValue(), 'manual');
   phase = 'opening run details';
-  await dashboard.getByRole('button', { name: id, exact: true }).click();
+  await dashboard.getByRole('button', { name: 'Open run ' + runId, exact: true }).click();
   const details = dashboard.getByRole('region', { name: 'Run details' });
   await details.getByRole('button', { name: 'Namespace', exact: false }).waitFor();
   assert.equal(await details.locator('.run-tag').count(), 10);

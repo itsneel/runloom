@@ -8,14 +8,7 @@
         }}</small>
       </div>
       @if (canConfigure && !state.editing) {
-        <button
-          type="button"
-          [disabled]="disabled || state.busy"
-          (click)="state.edit()"
-          [attr.aria-label]="'Edit child limit for ' + organization.name"
-        >
-          Edit limit
-        </button>
+        <button type="button" [disabled]="disabled || state.busy" (click)="state.edit()" rlTableAction="edit" [actionLabel]="'Edit child limit for ' + organization.name"></button>
       }
     </div>
     @if (state.editing && canConfigure) {
@@ -52,11 +45,7 @@
           <p role="alert">{{ state.error }}</p>
         }
         <div class="actions">
-          <button type="submit" [disabled]="state.busy || disabled">
-            {{ state.busy ? 'Saving…' : 'Save child limit' }}</button
-          ><button type="button" [disabled]="state.busy || disabled" (click)="state.cancel()">
-            Cancel
-          </button>
+          <button type="submit" [disabled]="state.busy || disabled" rlTableAction="check" [actionLabel]="state.busy ? 'Saving…' : 'Save child limit'"></button><button type="button" [disabled]="state.busy || disabled" (click)="state.cancel()" rlTableAction="close" actionLabel="Cancel"></button>
         </div>
       </form>
     }

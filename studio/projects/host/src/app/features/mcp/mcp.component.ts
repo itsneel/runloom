@@ -3,7 +3,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { AuthService, injectDialogs } from '@runloom/studio-platform';
+import { TableAction, AuthService, injectDialogs } from '@runloom/studio-platform';
 import { firstValueFrom } from 'rxjs';
 
 interface Connection {
@@ -51,7 +51,7 @@ const base = '/api/v1/studio/mcp/access/';
 
 @Component({
   selector: 'runloom-mcp',
-  imports: [FormsModule, DatePipe, RouterLink],
+  imports: [TableAction, FormsModule, DatePipe, RouterLink],
   templateUrl: './mcp.component.html',
   styleUrl: './mcp.component.scss',
 })

@@ -105,14 +105,14 @@
             <th
               [attr.aria-sort]="sort === 'name' ? (ascending ? 'ascending' : 'descending') : 'none'"
             >
-              <button type="button" (click)="order('name')">Project</button>
+              Project <button type="button" rlTableAction="sort" actionLabel="Sort by project" (click)="order('name')"></button>
             </th>
             <th
               [attr.aria-sort]="
                 sort === 'spend' ? (ascending ? 'ascending' : 'descending') : 'none'
               "
             >
-              <button type="button" (click)="order('spend')">Recorded spend</button>
+              Recorded spend <button type="button" rlTableAction="sort" actionLabel="Sort by recorded spend" (click)="order('spend')"></button>
             </th>
             <th>Coverage</th>
             <th>Policy status</th>

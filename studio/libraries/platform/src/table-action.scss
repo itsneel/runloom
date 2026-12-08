@@ -1,0 +1,27 @@
+:host(button[rlTableAction]) {
+  box-sizing: border-box;
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  box-shadow: none;
+  background: transparent;
+  color: var(--rl-secondary);
+  cursor: pointer;
+  --rl-icon-size: 17px;
+}
+:host(button[rlTableAction]:enabled:is(:hover, :focus-visible)) { background: var(--rl-accent-soft); color: var(--rl-accent); }
+:host(button.danger:enabled:is(:hover, :focus-visible)) { color: var(--rl-danger); }
+:host(button:focus-visible) { outline: 2px solid var(--rl-accent); outline-offset: -2px; }
+:host(button:disabled) { opacity: .5; cursor: not-allowed; }
+:host(button[rlTableAction=sort]), :host(button[rlTableAction=filter]) { width: 26px; min-width: 26px; height: 26px; min-height: 26px; --rl-icon-size: 14px; }
+svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:host-context(th[aria-sort=ascending]) .down, :host-context(th[aria-sort=descending]) .up { opacity: .25; }
+[popover] { position: fixed; inset: auto; margin: 0; padding: 5px 9px; max-width: min(22rem, calc(100vw - 2rem)); overflow-wrap: anywhere; white-space: normal; border: 0; border-radius: 5px; background: var(--rl-ink); color: var(--rl-canvas); font: 550 12px/1.4 system-ui, sans-serif; pointer-events: none; }

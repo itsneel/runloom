@@ -12,11 +12,11 @@ import {
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { AuthService, injectDialogs, UiIcon } from '@runloom/studio-platform';
+import { TableAction, AuthService, injectDialogs, UiIcon } from '@runloom/studio-platform';
 
 @Component({
   selector: 'runloom-workflow-variables',
-  imports: [FormsModule, UiIcon],
+  imports: [TableAction, FormsModule, UiIcon],
   templateUrl: './workflow-variables.component.html',
   styleUrls: ['../../shared/styles/management-forms.scss', './workflow-variables.component.scss'],
 })

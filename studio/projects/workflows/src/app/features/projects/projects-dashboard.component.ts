@@ -1,12 +1,12 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { UiIcon } from '@runloom/studio-platform';
+import { TableAction, UiIcon } from '@runloom/studio-platform';
 import { DefinitionSummary, WorkflowProject } from '../../core/models/workflow.types';
 
 @Component({
   selector: 'runloom-projects-dashboard',
-  imports: [CommonModule, FormsModule, UiIcon],
+  imports: [TableAction, CommonModule, FormsModule, UiIcon],
   templateUrl: './projects-dashboard.component.html',
   styleUrl: './projects-dashboard.component.scss',
 })

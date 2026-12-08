@@ -90,4 +90,4 @@ The included Docker image builds the application and serves it with Nginx. Nginx
 
 The image runs as UID 101 and listens on port 8080 inside the container. Root Compose publishes it on localhost:4200; the Helm chart supplies the release-specific API upstream through a ConfigMap. See [the deployment guide](../docs/deployment.md).
 
-Platform 1.8.0 adds Lumi draft coordination through the workflow port. The port carries only IDs, scope and an exact result hash; the owning workflow app keeps its edit token private and performs authenticated draft saves. Keep host, workflows, management and platform-admin on the same packaged platform version because Module Federation requires an exact match.
+Platform 1.8.0 adds Lumi draft coordination through the workflow port. The port carries only IDs, scope and an exact result hash; the owning workflow app keeps its edit token private and performs authenticated draft saves. Platform 1.9.0 adds icon buttons for table actions, with labels on hover or keyboard focus. Keep host, workflows, management and platform-admin on the same packaged platform version because Module Federation requires an exact match.

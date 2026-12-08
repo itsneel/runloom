@@ -1,3 +1,4 @@
+import { TableAction } from '@runloom/studio-platform';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
@@ -16,7 +17,7 @@ import { OrganizationLimitEditor } from '../../state/organization-limit-editor';
 
 @Component({
   selector: 'runloom-organization-limit',
-  imports: [CommonModule, FormsModule],
+  imports: [TableAction, CommonModule, FormsModule],
   templateUrl: './organization-limit.component.html',
   styleUrl: './organization-limit.component.scss',
 })

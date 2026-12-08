@@ -18,6 +18,8 @@ try {
       requests.push(path);
       if (path === '/api/v1/auth/config') return route.fulfill({status: 503, json: {}});
       if (path.endsWith('/teams/team/members')) return route.fulfill({json: members});
+      if (path.endsWith('/orgs/creation')) return route.fulfill({json: {can_create: orgRole === 'owner', can_create_root: false, parents: [], max_children: 3}});
+      if (path.endsWith('/orgs/org/hierarchy')) return route.fulfill({json: {root: {id: 'org', name: 'Runloom', role: orgRole}, children: [], max_children: 3}});
       if (path.endsWith('/orgs/org/members')) return route.fulfill({json: []});
       return route.fulfill({json: []});
     });
@@ -37,7 +39,7 @@ try {
     await management.getByText('peer@example.test', {exact: true}).waitFor();
     assert.equal(await rows.count(), 2);
     assert.equal(await management.getByLabel('Change team role', {exact: true}).count(), teamRole === 'admin' ? 1 : 0);
-    assert.equal(await management.getByRole('button', {name: 'Remove', exact: true}).count(), teamRole === 'admin' ? 1 : 0);
+    assert.equal(await management.getByRole('button', {name: 'Remove peer@example.test', exact: true}).count(), teamRole === 'admin' ? 1 : 0);
     assert.equal(await management.getByRole('button', {name: 'Add to team', exact: true}).count(), teamRole === 'admin' ? 1 : 0);
     assert.equal(await rows.filter({hasText: 'owner@example.test'}).locator('select, button').count(), 0);
     await management.getByLabel('Search team members', {exact: true}).fill('PEER');
@@ -53,6 +55,7 @@ try {
     await page.getByRole('button', {name: 'Organization', exact: true}).click();
     await page.waitForURL('**/management/organization');
     await management.getByRole('heading', {name: 'Organization', exact: true}).waitFor();
+    if (orgRole === 'owner') await management.getByRole('button', {name: 'Create organization', exact: true}).waitFor();
     assert.equal(await management.getByRole('button', {name: 'Create organization', exact: true}).count(), orgRole === 'owner' ? 1 : 0);
     if (orgRole === 'member') assert(!requests.includes('/api/v1/studio/orgs/org/members'));
     assert.deepEqual(errors, []);
