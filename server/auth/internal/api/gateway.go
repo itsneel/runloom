@@ -43,6 +43,10 @@ func NewServiceGateway(d *access.Directory, v access.Verifier, c access.Config, 
 	g.management.HandleFunc("PUT /api/v1/studio/mcp/access/enabled", g.mcpEnable)
 	g.management.HandleFunc("POST /api/v1/studio/mcp/access/connections", g.mcpCreate)
 	g.management.HandleFunc("DELETE /api/v1/studio/mcp/access/connections/{id}", g.mcpRevoke)
+	g.management.HandleFunc("GET /api/v1/review/me", g.reviewMe)
+	for _, route := range []string{"GET /api/v1/review/teams/{team}/members", "POST /api/v1/review/teams/{team}/members/{operation}", "DELETE /api/v1/review/teams/{team}/members/{email}"} {
+		g.management.HandleFunc(route, g.reviewMembers)
+	}
 	g.management.HandleFunc("GET /api/v1/studio/me", g.me)
 	g.management.HandleFunc("POST /api/v1/studio/orgs", g.createOrg)
 	g.management.HandleFunc("GET /api/v1/studio/orgs/creation", g.organizationCreation)
@@ -111,7 +115,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.exchangeMCP(w, r)
 		return
 	}
-	if !strings.HasPrefix(r.URL.Path, "/api/v1/studio/") && !strings.HasPrefix(r.URL.Path, "/api/v1/platform/") {
+	if !strings.HasPrefix(r.URL.Path, "/api/v1/review/") && !strings.HasPrefix(r.URL.Path, "/api/v1/studio/") && !strings.HasPrefix(r.URL.Path, "/api/v1/platform/") {
 		http.NotFound(w, r)
 		return
 	}
@@ -134,7 +138,15 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if strings.HasPrefix(r.URL.Path, "/api/v1/review/") {
+		g.management.ServeHTTP(w, r.WithContext(context.WithValue(ctx, principalKey{}, u)))
+		return
+	}
 	_, err = g.Directory.Bind(ctx, u)
+	if errors.Is(err, access.ErrForbidden) {
+		accessError(w, err)
+		return
+	}
 	if err != nil {
 		writeError(w, 503, fmt.Errorf("account directory unavailable"))
 		return

@@ -23,6 +23,7 @@ const components = [
   ['ui', 'runloom-ui', 'studio/projects/host'],
   ['workflows-ui', 'runloom-workflows-ui', 'studio/projects/workflows'],
   ['management-ui', 'runloom-management-ui', 'studio/projects/management'],
+  ['review-ui', 'runloom-review-ui', 'studio/projects/review'],
   ['platform-ui', 'runloom-platform-ui', 'studio/projects/platform-admin'],
   ['docs', 'runloom-docs', 'docs-site'],
 ];

@@ -45,6 +45,8 @@ type Repeat struct {
 	Output        any                  `json:"output,omitempty"`
 }
 type Step struct {
+	ReviewGroup    string               `json:"review_group,omitempty"`
+	ReviewEvidence string               `json:"review_evidence,omitempty"`
 	Repeat         *Repeat              `json:"repeat,omitempty"`
 	Integration    *Integration         `json:"integration,omitempty"`
 	LLMTask        *llmcontract.Task    `json:"llm_task,omitempty"`
@@ -207,9 +209,26 @@ type CurrentStep struct {
 	Type string `json:"type"`
 }
 
+type ReviewResult struct {
+	Applied    bool   `json:"applied"`
+	ClaimUntil string `json:"claim_until,omitempty"`
+}
+type ReviewCommand struct {
+	TaskID    string `json:"task_id"`
+	Group     string `json:"group"`
+	Actor     string `json:"actor"`
+	Operation string `json:"operation"`
+	Reason    string `json:"reason"`
+}
 type ApprovalGate struct {
-	StepID string `json:"step_id"`
-	Prompt string `json:"prompt"`
+	TaskID     string `json:"task_id,omitempty"`
+	Group      string `json:"group,omitempty"`
+	Evidence   string `json:"evidence,omitempty"`
+	ClaimedBy  string `json:"claimed_by,omitempty"`
+	ClaimUntil string `json:"claim_until,omitempty"`
+	ExpiresAt  string `json:"expires_at,omitempty"`
+	StepID     string `json:"step_id"`
+	Prompt     string `json:"prompt"`
 }
 
 type CallbackGate struct {

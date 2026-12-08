@@ -78,7 +78,7 @@ export class WorkflowTestRun {
     return this.run?.state;
   }
 
-  get activeApproval(): { step_id: string; prompt: string } | undefined {
+  get activeApproval(): { step_id: string; prompt: string; group?: string } | undefined {
     return this.runState?.waiting_approval ?? this.firstValue(this.runState?.waiting_approvals);
   }
 

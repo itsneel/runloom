@@ -1297,6 +1297,8 @@
                   </div>
 
                   <div *ngSwitchCase="'approval'">
+                    <label class="field"><span>Review group <i>optional</i></span><input [ngModel]="step.review_group" (ngModelChange)="step.review_group = $event || undefined; step.review_evidence = $event ? step.review_evidence : undefined; markChanged()" placeholder="claims-review" /></label>
+                    <label class="field" *ngIf="step.review_group"><span>Evidence shown to reviewers</span><textarea rows="3" [ngModel]="step.review_evidence" (ngModelChange)="step.review_evidence = $event || undefined; markChanged()"></textarea></label>
                     <label class="field"
                       ><span>Question for approver</span
                       ><textarea
@@ -1889,6 +1891,9 @@
         <div class="gate-card approval" *ngIf="testRun.activeApproval as gate">
           <span class="gate-label">Human approval needed</span>
           <h3>{{ gate.prompt }}</h3>
+          @if (gate.group) {
+            <a href="/review/" target="_blank" rel="noopener">Open review desk · {{ gate.group }}</a>
+          } @else {
           <label class="field"
             ><span>Comment</span
             ><input [(ngModel)]="testRun.approvalComment" placeholder="Optional note"
@@ -1910,6 +1915,7 @@
               Approve
             </button>
           </div>
+          }
         </div>
         <div class="gate-card callback" *ngIf="testRun.activeCallback as gate">
           <span class="gate-label">External callback expected</span>

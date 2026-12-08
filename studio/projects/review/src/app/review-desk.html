@@ -1,0 +1,186 @@
+<header>
+  <strong>Runloom <span>/ Review desk</span></strong
+  >@if(signedIn()){<button (click)="session.signOut()">Sign out</button>}
+</header>
+<main>
+  @if(team();as team){
+  <div class="heading">
+    <h1>{{roster()?'Review team':'Review inbox'}}</h1>
+    <label
+      >Team
+      <select
+        #select
+        [value]="team.id"
+        (change)="selectTeam(select.value)"
+        [disabled]="busy()"
+      >
+        @for(t of teams();track t.id){
+        <option [value]="t.id">{{t.name}}</option>
+        }
+      </select></label
+    >
+  </div>
+  <nav aria-label="Review navigation">
+    @if(team.role){<button
+      [attr.aria-current]="!roster()?'page':null"
+      [disabled]="busy()"
+      (click)="showRoster(false)"
+    >
+      Inbox</button
+    >}@if(team.manage){<button
+      [attr.aria-current]="roster()?'page':null"
+      [disabled]="busy()"
+      (click)="showRoster(true)"
+    >
+      Team members</button
+    >}<button class="refresh" (click)="refresh()" [disabled]="busy()">
+      Refresh
+    </button>
+  </nav>
+  } @if(busy()){
+  <p role="status">Loading…</p>
+  }@if(error()){
+  <p class="error" role="alert">{{error()}}</p>
+  }@if(notice()){
+  <p role="status">{{notice()}}</p>
+  } @if(signedIn() && !team()){
+  <h1>No review access</h1>
+  <p>
+    Ask a team administrator or review manager to add your verified email to the
+    review team.
+  </p>
+  } @if(team() && !roster()){
+  <div class="columns">
+    <section>
+      <h2>Assigned to {{team()?.group}}</h2>
+      @for(t of tasks();track t.run+t.task_id){<button
+        class="task"
+        (click)="pick(t)"
+        [disabled]="busy()"
+      >
+        <strong>{{t.prompt}}</strong
+        ><small
+          >{{t.definition}} · {{claimed(t)?'Claimed':'Available'}}</small
+        ></button
+      >}@empty{
+      <p>No approvals are waiting in this group.</p>
+      }
+    </section>
+    @if(chosen();as t){
+    <section>
+      <h2>{{t.prompt}}</h2>
+      @if(t.evidence){
+      <h3>Evidence</h3>
+      <pre>{{t.evidence}}</pre>
+      }@if(t.expires_at){
+      <p>Due {{t.expires_at|date:'medium'}}</p>
+      } @if(mine(t)){<label
+        >Decision reason<textarea
+          #note
+          rows="4"
+          maxlength="2000"
+          [value]="reason()"
+          (input)="reason.set(note.value)"
+        ></textarea>
+      </label>
+      <div class="actions">
+        <button
+          class="primary"
+          (click)="act(t,'approve')"
+          [disabled]="busy()||!reason().trim()"
+        >
+          Approve</button
+        ><button
+          (click)="act(t,'reject')"
+          [disabled]="busy()||!reason().trim()"
+        >
+          Reject
+        </button>
+      </div>
+      }@else{<button
+        class="primary"
+        (click)="act(t,'claim')"
+        [disabled]="busy()||claimed(t)"
+      >
+        {{claimed(t)?'Claimed by another reviewer':'Claim review'}}</button
+      >}
+    </section>
+    }
+  </div>
+  } @if(team() && roster()){
+  <section>
+    <h2>Members</h2>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Group</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for(m of members();track m.email){
+          <tr>
+            <td>{{m.email}}</td>
+            <td>{{m.role==='review_manager'?'Review manager':'Reviewer'}}</td>
+            <td>{{m.group}}</td>
+            <td>
+              @if(team()?.admin||m.role==='reviewer'){<button
+                (click)="remove(m)"
+                [disabled]="busy()"
+                [attr.aria-label]="'Remove '+m.email"
+              >
+                Remove</button
+              >}
+            </td>
+          </tr>
+          }@empty{
+          <tr>
+            <td colspan="4">No review members yet.</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section>
+    <h2>Import members</h2>
+    <p>
+      Use a CSV with the columns <code>email,role,group</code>. The reviewer
+      role is <code>reviewer</code>.@if(team()?.admin){ Use
+      <code>review_manager</code> for someone who manages the team.}
+    </p>
+    <label
+      >Choose a CSV
+      <input
+        type="file"
+        #file
+        accept=".csv,text/csv"
+        [disabled]="busy()"
+        (change)="upload(file.files?.[0])"
+    /></label>
+    <label
+      >Or paste CSV<textarea
+        #data
+        rows="4"
+        [disabled]="busy()"
+        [value]="csv()"
+        (input)="setCSV(data.value)"
+        placeholder="email,role,group"
+      ></textarea>
+    </label>
+    <button (click)="importMembers(false)" [disabled]="busy()||!csv().trim()">
+      Preview import
+    </button>
+    @if(preview().length){
+    <h3>Preview</h3>
+    @for(change of preview();track change.email){
+    <div>{{change.email}} · {{change.action}}</div>
+    }<button class="primary" (click)="importMembers(true)" [disabled]="busy()">
+      Apply import</button
+    >}
+  </section>
+  }
+</main>

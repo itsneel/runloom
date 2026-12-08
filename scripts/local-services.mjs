@@ -107,14 +107,14 @@ async function main() {
   await json('gateway.yaml',{RUNLOOM_API_ADDRESS:'0.0.0.0:8080',...discovery,RUNLOOM_ASSISTANT_URL:'http://assistant:8080',...(telemetry?{RUNLOOM_TELEMETRY_ENDPOINT:'http://127.0.0.1:4318'}:{})});
   run([...args,'--profile','local-setup','config','--quiet'],true);
   if(action==='config') { console.log(`Validated fresh ${driver} configuration for ${project}. No containers started.`); return; }
-  run([...args,'build','api','auth','local-admin','workflows','worker','management','assistant','database-setup','ui','workflows-ui','management-ui','platform-ui','docs']);
+  run([...args,'build','api','auth','local-admin','workflows','worker','management','assistant','database-setup','ui','workflows-ui','management-ui','review-ui','platform-ui','docs']);
   run([...args,'up','-d','--wait','--wait-timeout','240','identity-db','mailpit','keycloak',driver,'temporal']);
   run([...args,'run','--rm','--no-deps','database-setup']);
   await ensureLocalConsumer({baseURL:`http://localhost:${ports.KEYCLOAK_PORT}/auth`,secretFile:env.RUNLOOM_PROVISIONER_SECRET_PATH,organizations:true});
   const accounts = JSON.parse(run([...args,'run','--rm','--no-deps','local-admin','--json',...(action==='reset'?['--reset-password']:[])],true));
   console.log(localAccountTable(accounts, env.RUNLOOM_PUBLIC_URL));
   if(action==='admin'||action==='reset') return;
-  run([...args,'up','-d','--wait','--wait-timeout','180','auth','workflows','management','assistant','worker','api','workflows-ui','management-ui','platform-ui','ui','docs']);
+  run([...args,'up','-d','--wait','--wait-timeout','180','auth','workflows','management','assistant','worker','api','workflows-ui','management-ui','review-ui','platform-ui','ui','docs']);
   if (telemetry) {
     run([...args,'up','-d','--wait','--wait-timeout','180','telemetry-api','telemetry-auth','telemetry-workflows','telemetry-management','telemetry-worker','telemetry-assistant','prometheus']);
     console.log(`Prometheus API (local only): http://localhost:${env.PROMETHEUS_PORT}/api/v1/query`);

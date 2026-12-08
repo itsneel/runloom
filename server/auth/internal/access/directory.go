@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/auth/internal/consumer"
 	"github.com/itsneel/runloom/auth/internal/mcpaccess"
-	"github.com/google/uuid"
 )
 
 var ErrForbidden = errors.New("permission denied")
@@ -34,10 +34,18 @@ type Member struct {
 	UserID string `json:"user_id"`
 	Role   string `json:"role"`
 }
+type ReviewMember struct {
+	Email    string `json:"email"`
+	Subject  string `json:"subject,omitempty"`
+	Role     string `json:"role"`
+	Group    string `json:"group"`
+	Disabled bool   `json:"disabled,omitempty"`
+}
 type Team struct {
-	ID      string            `json:"id"`
-	Name    string            `json:"name"`
-	Members map[string]Member `json:"members"`
+	Reviewers map[string]ReviewMember `json:"reviewers,omitempty"`
+	ID        string                  `json:"id"`
+	Name      string                  `json:"name"`
+	Members   map[string]Member       `json:"members"`
 }
 type Organization struct {
 	ID        string            `json:"id"`
@@ -243,6 +251,9 @@ func (d *Directory) Bind(ctx context.Context, u User) (State, error) {
 	if err != nil {
 		return s, err
 	}
+	if reviewOnly(s, u) {
+		return s, ErrForbidden
+	}
 	dirty := s.Users[u.ID] != u
 	for _, o := range s.Orgs {
 		m, ok := o.Members[u.Email]
@@ -254,6 +265,9 @@ func (d *Directory) Bind(ctx context.Context, u User) (State, error) {
 		return s, nil
 	}
 	err = d.Update(ctx, func(s *State) error {
+		if reviewOnly(*s, u) {
+			return ErrForbidden
+		}
 		s.Users[u.ID] = u
 		for id, o := range s.Orgs {
 			if m, ok := o.Members[u.Email]; ok && m.UserID == "" {

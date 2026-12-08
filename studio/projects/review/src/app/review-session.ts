@@ -1,0 +1,42 @@
+import Keycloak from "keycloak-js";
+
+export class ReviewSession {
+  private client?: Keycloak;
+  async signIn() {
+    const response = await fetch("/api/v1/auth/config", { cache: "no-store" });
+    if (!response.ok) throw new Error("Sign-in configuration is unavailable.");
+    this.client = new Keycloak(await response.json());
+    await this.client.init({
+      onLoad: "login-required",
+      pkceMethod: "S256",
+      checkLoginIframe: false,
+    });
+  }
+  async signOut() {
+    await this.client?.logout({
+      redirectUri: new URL("/review/", location.origin).href,
+    });
+  }
+  async call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+    if (!this.client?.authenticated) throw new Error("Sign in to continue.");
+    await this.client.updateToken(30);
+    const response = await fetch("/api/v1/review/" + path, {
+      method,
+      cache: "no-store",
+      headers: {
+        Authorization: "Bearer " + this.client.token,
+        "Content-Type": "application/json",
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const problem = await response.json().catch(() => ({}));
+      throw new Error(
+        problem.detail ||
+          problem.error ||
+          "The request failed (" + response.status + ").",
+      );
+    }
+    return response.json();
+  }
+}

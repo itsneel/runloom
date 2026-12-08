@@ -232,6 +232,9 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 	if *count > MaxSteps {
 		return step, fmt.Errorf("definition cannot exceed %d total steps", MaxSteps)
 	}
+	if step.Type != "approval" && (step.ReviewGroup != "" || step.ReviewEvidence != "") {
+		return step, fmt.Errorf("%s review routing is supported only on approval", stepPath)
+	}
 	if len(step.Name) > 120 {
 		return step, fmt.Errorf("%s.name is invalid", stepPath)
 	}
@@ -476,6 +479,9 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 			return step, fmt.Errorf("%s.seconds must be between 1 and 31536000", stepPath)
 		}
 	case "approval":
+		if step.ReviewGroup != "" && !idPattern.MatchString(step.ReviewGroup) || step.ReviewEvidence != "" && step.ReviewGroup == "" || len(step.ReviewEvidence) > 8192 {
+			return step, fmt.Errorf("%s has invalid review group or evidence", stepPath)
+		}
 		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.Retry != nil || step.Seconds != 0 || step.CallbackKey != "" || step.Message != "" || step.SignalName != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 {
 			return step, fmt.Errorf("%s contains fields unsupported by approval steps", stepPath)
 		}

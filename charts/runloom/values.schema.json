@@ -118,7 +118,7 @@
         "defaults": {"allOf": [{"$ref": "#/definitions/autoscalingSettings"}, {"required": ["minReplicas", "maxReplicas", "targetCPUUtilizationPercentage", "targetMemoryUtilizationPercentage"]}]},
         "workloads": {
           "type": "object",
-          "propertyNames": {"enum": ["api", "auth", "workflows", "management", "worker", "ui", "workflows-ui", "management-ui", "platform-ui"]},
+          "propertyNames": {"enum": ["api", "auth", "workflows", "management", "worker", "ui", "workflows-ui", "review-ui", "management-ui", "platform-ui"]},
           "additionalProperties": {"$ref": "#/definitions/autoscalingSettings"}
         }
       }
@@ -128,7 +128,7 @@
       "properties": {
         "workloads": {
           "type": "object",
-          "propertyNames": {"enum": ["api", "auth", "workflows", "management", "worker", "ui", "workflows-ui", "management-ui", "platform-ui"]},
+          "propertyNames": {"enum": ["api", "auth", "workflows", "management", "worker", "ui", "workflows-ui", "review-ui", "management-ui", "platform-ui"]},
           "additionalProperties": {
             "type": "object", "additionalProperties": false,
             "required": ["enabled", "maxUnavailable"],
@@ -374,6 +374,7 @@
         "gateway",
         "ui",
         "workflows-ui",
+        "review-ui",
         "management-ui"
       ],
       "properties": {
@@ -399,6 +400,7 @@
         "workflows-ui": {
           "$ref": "#/definitions/image"
         },
+        "review-ui": {"$ref": "#/definitions/image"},
         "management-ui": {
           "$ref": "#/definitions/image"
         },
@@ -549,6 +551,7 @@
         }
       }
     },
+    "review-ui": {"$ref": "#/properties/management-ui"},
     "platform-ui": {"$ref": "#/properties/management-ui"},
     "management-ui": {
       "type": "object",

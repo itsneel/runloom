@@ -87,6 +87,8 @@ export interface WorkflowStep {
   seconds?: number;
   callback_key?: string;
   prompt?: string;
+  review_group?: string;
+  review_evidence?: string;
   message?: string;
   signal_name?: string;
   on_timeout?: 'reject' | 'fail' | 'continue' | 'resume';
@@ -214,8 +216,8 @@ export interface RunState {
   status: string;
   current_step?: { id: string; name: string; type: StepType } | null;
   completed_steps?: string[];
-  waiting_approval?: { step_id: string; prompt: string } | null;
-  waiting_approvals?: Record<string, { step_id: string; prompt: string }>;
+  waiting_approval?: { step_id: string; prompt: string; group?: string } | null;
+  waiting_approvals?: Record<string, { step_id: string; prompt: string; group?: string }>;
   waiting_callback?: { step_id: string; callback_key: string; prompt: string } | null;
   waiting_callbacks?: Record<string, { step_id: string; callback_key: string; prompt: string }>;
   paused_step?: PauseGate | null;

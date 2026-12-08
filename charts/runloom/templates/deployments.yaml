@@ -1,6 +1,6 @@
-{{- $components := list "api" "worker" "ui" "workflows-ui" "management-ui" "platform-ui" "auth" "workflows" "management" }}
+{{- $components := list "api" "worker" "ui" "workflows-ui" "management-ui" "platform-ui" "review-ui" "auth" "workflows" "management" }}
 {{- range $component := $components }}
-{{- $isUI := has $component (list "ui" "workflows-ui" "management-ui" "platform-ui") }}
+{{- $isUI := has $component (list "ui" "workflows-ui" "management-ui" "platform-ui" "review-ui") }}
 {{- $settings := index $.Values $component }}
 {{- if has $component (list "auth" "workflows" "management") }}{{- $settings = mergeOverwrite (deepCopy $.Values.splitServices.resources) (index $.Values.splitServices $component) }}{{- end }}
 {{- $gateway := eq $component "api" }}

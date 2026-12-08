@@ -732,6 +732,7 @@
     },
     "approval": {
       "type": "object",
+      "dependentRequired": {"review_evidence":["review_group"]},
       "additionalProperties": false,
       "required": [
         "id",
@@ -739,6 +740,8 @@
         "prompt"
       ],
       "properties": {
+        "review_group": {"$ref":"#/$defs/identifier"},
+        "review_evidence": {"type":"string","maxLength":8192},
         "id": {
           "$ref": "#/$defs/identifier"
         },

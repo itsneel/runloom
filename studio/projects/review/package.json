@@ -1,0 +1,33 @@
+{
+  "name": "@runloom/review",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": "26.13.0"
+  },
+  "scripts": {
+    "build": "ng build",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,cjs,html,scss,css,json}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mjs,cjs,html,scss,css,json}\"",
+    "start": "ng serve --port 4205 --proxy-config proxy.json"
+  },
+  "dependencies": {
+    "@angular/common": "22.1.5",
+    "@angular/compiler": "22.1.5",
+    "@angular/core": "22.1.5",
+    "@angular/platform-browser": "22.1.5",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0",
+    "keycloak-js": "26.2.4"
+  },
+  "devDependencies": {
+    "@angular/build": "22.1.7",
+    "@angular/cli": "22.1.7",
+    "@angular/compiler-cli": "22.1.5",
+    "typescript": "~6.0.2",
+    "prettier": "3.9.9"
+  },
+  "packageManager": "npm@11.20.0"
+}

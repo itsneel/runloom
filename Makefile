@@ -6,6 +6,7 @@ WORKER_IMAGE ?= runloom-worker:local
 LOCAL_ADMIN_IMAGE ?= runloom-local-admin:local
 UI_IMAGE ?= runloom-ui:local
 WORKFLOWS_UI_IMAGE ?= runloom-workflows-ui:local
+REVIEW_UI_IMAGE ?= runloom-review-ui:local
 MANAGEMENT_UI_IMAGE ?= runloom-management-ui:local
 PLATFORM_UI_IMAGE ?= runloom-platform-ui:local
 HELM ?= helm
@@ -304,6 +305,7 @@ setup-go: vendor-go
 setup-ui:
 	cd studio/projects/host && npm ci
 	cd studio/projects/workflows && npm ci
+	cd studio/projects/review && npm ci
 	cd studio/projects/management && npm ci
 	cd studio/projects/platform-admin && npm ci
 	cd studio/libraries/platform && npm ci
@@ -313,7 +315,7 @@ build: build-go build-ui
 build-go:
 	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup; do $(MAKE) -C $$dir build || exit $$?; done
 
-build-ui: build-host build-workflows build-management build-platform-admin
+build-ui: build-review build-host build-workflows build-management build-platform-admin
 
 test: check-branding test-go test-ui
 
@@ -502,7 +504,7 @@ docker-build-go:
 	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup; do $(MAKE) -C $$dir docker-build || exit $$?; done
 
 .PHONY: docker-build-host docker-build-workflows docker-build-management build-host build-workflows build-management build-platform
-docker-build-ui: docker-build-host docker-build-workflows docker-build-management docker-build-platform-admin
+docker-build-ui: docker-build-review docker-build-host docker-build-workflows docker-build-management docker-build-platform-admin
 
 .PHONY: docker-build-platform-admin build-platform-admin test-platform-admin test-platform-live
 docker-build-platform-admin:
@@ -514,6 +516,13 @@ test-platform-admin:
 test-platform-live:
 	$(NODE) scripts/platform-database-test.mjs
 	$(NODE) scripts/platform-smoke.mjs
+
+.PHONY: docker-build-review build-review
+docker-build-review:
+	$(DOCKER) build --tag $(REVIEW_UI_IMAGE) studio/projects/review
+
+build-review:
+	cd studio/projects/review && npm run build
 
 docker-build-host:
 	$(DOCKER) build --tag $(UI_IMAGE) studio/projects/host

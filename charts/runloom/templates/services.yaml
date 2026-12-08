@@ -1,4 +1,4 @@
-{{- $components := list "api" "ui" "workflows-ui" "management-ui" "platform-ui" "auth" "workflows" "management" "worker" }}
+{{- $components := list "api" "ui" "workflows-ui" "management-ui" "platform-ui" "review-ui" "auth" "workflows" "management" "worker" }}
 {{- range $component := $components }}
 ---
 apiVersion: v1

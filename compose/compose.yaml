@@ -186,6 +186,16 @@ services:
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
 
+  review-ui:
+    image: ${REVIEW_UI_IMAGE:-runloom-review-ui:local}
+    build:
+      context: ./studio/projects/review
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+
   platform-ui:
     image: ${PLATFORM_UI_IMAGE:-runloom-platform-ui:local}
     build:

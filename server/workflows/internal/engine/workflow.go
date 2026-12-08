@@ -16,19 +16,20 @@ import (
 )
 
 type interpreter struct {
-	trace        *executionTrace
-	handlerRoot  bool
-	handlerProc  *signalHandlers
-	scope        string
-	budgetPauses map[string]model.PauseGate
-	ended        bool
-	endOutput    any
-	input        model.RunInput
-	state        *model.RunState
-	approvals    map[string]model.ApprovalDecision
-	callbacks    map[string]model.WorkflowEvent
-	resumes      map[string]model.WorkflowEvent
-	signals      map[string]model.WorkflowEvent
+	reviewSequence *uint64
+	trace          *executionTrace
+	handlerRoot    bool
+	handlerProc    *signalHandlers
+	scope          string
+	budgetPauses   map[string]model.PauseGate
+	ended          bool
+	endOutput      any
+	input          model.RunInput
+	state          *model.RunState
+	approvals      map[string]model.ApprovalDecision
+	callbacks      map[string]model.WorkflowEvent
+	resumes        map[string]model.WorkflowEvent
+	signals        map[string]model.WorkflowEvent
 }
 
 type branchOutcome struct {
@@ -180,14 +181,20 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 		input.ScheduledEnvironment = nil
 	}
 	runner := &interpreter{
-		trace:        trace,
-		budgetPauses: budgetPauses,
-		input:        input,
-		state:        state,
-		approvals:    map[string]model.ApprovalDecision{},
-		callbacks:    map[string]model.WorkflowEvent{},
-		resumes:      map[string]model.WorkflowEvent{},
-		signals:      map[string]model.WorkflowEvent{},
+		reviewSequence: new(uint64),
+		trace:          trace,
+		budgetPauses:   budgetPauses,
+		input:          input,
+		state:          state,
+		approvals:      map[string]model.ApprovalDecision{},
+		callbacks:      map[string]model.WorkflowEvent{},
+		resumes:        map[string]model.WorkflowEvent{},
+		signals:        map[string]model.WorkflowEvent{},
+	}
+	if err := workflow.SetUpdateHandler(ctx, "review-task", func(ctx workflow.Context, cmd model.ReviewCommand) (model.ReviewResult, error) {
+		return runner.review(ctx, cmd)
+	}); err != nil {
+		return result, err
 	}
 	mainCtx := ctx
 	var cancelHandlers workflow.CancelFunc
@@ -216,7 +223,7 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 			if more := approvalChannel.Receive(ctx, &decision); !more {
 				return
 			}
-			if decision.StepID != "" {
+			if decision.StepID != "" && !strings.Contains(decision.StepID, ":") {
 				runner.approvals[decision.StepID] = decision
 			}
 		}
@@ -833,19 +840,41 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 		return nil, fmt.Errorf("approval prompt must resolve to text")
 	}
 	gate := model.ApprovalGate{StepID: step.ID, Prompt: promptText}
+	key := step.ID
+	if step.ReviewGroup != "" {
+		*r.reviewSequence++
+		key = fmt.Sprintf("%s:%d", step.ID, *r.reviewSequence)
+		gate.TaskID = key
+		gate.Group = step.ReviewGroup
+		evidence, err := definition.Resolve(step.ReviewEvidence, values.Value())
+		if err != nil {
+			return nil, err
+		}
+		var ok bool
+		gate.Evidence, ok = evidence.(string)
+		if !ok || len(gate.Evidence) > 8192 || len(gate.Prompt) > 8192 {
+			return nil, fmt.Errorf("review evidence and prompt must resolve to text up to 8192 bytes")
+		}
+		if step.TimeoutSeconds != nil {
+			gate.ExpiresAt = workflow.Now(ctx).Add(time.Duration(*step.TimeoutSeconds) * time.Second).Format(time.RFC3339Nano)
+		}
+	}
 	r.recordInput(ctx, gate)
-	r.state.WaitingApprovals[step.ID] = gate
+	r.state.WaitingApprovals[key] = gate
 	if trackState {
 		r.state.WaitingApproval = &gate
 	}
 	defer func() {
-		delete(r.state.WaitingApprovals, step.ID)
+		delete(r.state.WaitingApprovals, key)
+		if gate.TaskID != "" {
+			delete(r.approvals, key)
+		}
 		if trackState {
 			r.state.WaitingApproval = nil
 		}
 	}()
 	condition := func() bool {
-		_, present := r.approvals[step.ID]
+		_, present := r.approvals[key]
 		return present
 	}
 	if step.TimeoutSeconds == nil {
@@ -863,7 +892,7 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 	if err != nil {
 		return nil, err
 	}
-	decision := r.approvals[step.ID]
+	decision := r.approvals[key]
 	return map[string]any{"approved": decision.Approved, "comment": decision.Comment, "actor": decision.Actor}, nil
 }
 

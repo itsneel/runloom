@@ -11,7 +11,7 @@ const tag = process.env.RUNLOOM_IMAGE_TEST_TAG || 'local';
 assert(/^[a-zA-Z0-9_.-]+$/.test(tag), 'Invalid image tag');
 const scan = process.argv.includes('--scan');
 const trivy = 'aquasec/trivy@sha256:2416d1f74045b57274df1a340eee6b510cacd73c66a6ccb8da092b117eb7d222';
-const apps = ['auth', 'workflows', 'worker', 'management', 'assistant', 'gateway', 'database-setup', 'local-admin', 'ui', 'workflows-ui', 'management-ui', 'platform-ui'];
+const apps = ['auth', 'workflows', 'worker', 'management', 'assistant', 'gateway', 'database-setup', 'local-admin', 'ui', 'workflows-ui', 'management-ui', 'review-ui', 'platform-ui'];
 const runtime = ['--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges', '--tmpfs', '/tmp:rw,nosuid,nodev,noexec,size=64m'];
 const suffix = randomUUID().slice(0, 8), network = `runloom-image-test-${suffix}`;
 const containers = [];
@@ -40,7 +40,7 @@ try {
     assert(!config.Env?.some(value => /^(?:.*TOKEN|.*PASSWORD|.*SECRET|.*API_KEY)=.+/.test(value)), `${app}: credential environment baked into image`);
   }
   docker(['network', 'create', network]); networkCreated = true;
-  for (const app of ['workflows-ui', 'management-ui', 'platform-ui', 'ui']) {
+  for (const app of ['workflows-ui', 'management-ui', 'review-ui', 'platform-ui', 'ui']) {
     const name = `runloom-image-${app}-${suffix}`;
     const args = ['run', '-d', '--name', name, ...runtime, '--network', network, '--network-alias', app,
       '-p', '127.0.0.1::8080', image(app)];
@@ -52,6 +52,7 @@ try {
     assert((await fetch(base + '/')).ok);
     if (app === 'ui') {
       assert((await fetch(base + '/workflows/definitions/test-link')).ok, 'SPA deep link fallback');
+      assert((await (await fetch(base + '/review/')).text()).includes('<rl-review>'), 'independent review app entry');
       for (const remote of ['workflows', 'management', 'platform']) {
         const response = await fetch(base + `/remotes/${remote}/remoteEntry.js`);
         assert(response.ok && (await response.text()).includes('export'), `Federation entry ${remote}`);

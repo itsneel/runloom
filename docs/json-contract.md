@@ -24,6 +24,8 @@ Use `${env.BATCH_SIZE}` for a typed value, `${env.SETTINGS.region}` for a nested
 
 Use the same keys in staging and production teams. Each new run captures its referenced values before executing nodes, including references in signal handlers and pinned children. A missing required path identifies the variable. Draft tests use the selected team and each scheduled firing takes a fresh snapshot. An in-flight run keeps its values through waits and retries. The existing 1 MiB run input limit includes the snapshot.
 
+Approval nodes can route work to a [review group in the review dashboard](review-dashboard.md) with `review_group` and optional `review_evidence`.
+
 ## Triggers
 
 `kind` is `main` by default, or `child` for parent-only production execution. Child definitions cannot configure a webhook trigger. Their manual/default trigger is just a schema placeholder, not permission for normal API starts. Studio editors/admins may independently test a published child through the separate authenticated test endpoint; tests execute real activities and are labeled in history. Normal API, webhook and schedule starts stay blocked. Main workflows cannot be selected as subworkflow targets. The kind is part of each immutable published version.

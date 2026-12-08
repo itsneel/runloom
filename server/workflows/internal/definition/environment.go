@@ -40,7 +40,7 @@ func EnvironmentRequest(root model.Definition, children map[string]model.Definit
 	var walk func([]model.Step)
 	walk = func(steps []model.Step) {
 		for _, s := range steps {
-			for _, v := range []any{s.With, s.PromptInputs, s.Prompt, s.SystemPrompt, s.Model} {
+			for _, v := range []any{s.With, s.PromptInputs, s.Prompt, s.ReviewEvidence, s.SystemPrompt, s.Model} {
 				scan(v, false)
 			}
 			if s.Type == "pause" || s.Type == "fail" {

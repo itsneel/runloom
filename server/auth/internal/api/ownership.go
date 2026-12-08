@@ -5,6 +5,9 @@ import "strings"
 // RouteOwner is shared by the gateway and each destination's route firewall.
 // Authorization is always performed by the destination, never by the proxy.
 func RouteOwner(path string) string {
+	if path == "/api/v1/review/me" || strings.HasPrefix(path, "/api/v1/review/teams/") && (strings.HasSuffix(path, "/members") || strings.Contains(path, "/members/")) {
+		return "auth"
+	}
 	if path == "/api/v1/mcp/token" || strings.HasPrefix(path, "/api/v1/studio/mcp/access/") {
 		return "auth"
 	}
