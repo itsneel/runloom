@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 // A whole-environment mapping consumes every key, including optional values.

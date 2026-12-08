@@ -1,7 +1,7 @@
 package store
 
 import (
-	"github.com/example/runloom/workflows/internal/prompts"
+	"github.com/itsneel/runloom/workflows/internal/prompts"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"testing"

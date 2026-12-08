@@ -1,7 +1,7 @@
 package dbnode
 
 import (
-	"github.com/example/runloom/workflows/internal/config"
+	"github.com/itsneel/runloom/workflows/internal/config"
 	"net"
 	"net/url"
 	"strings"

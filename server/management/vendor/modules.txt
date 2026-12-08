@@ -10,12 +10,12 @@ github.com/coreos/go-oidc/v3/oidc
 # github.com/davecgh/go-spew v1.1.1
 ## explicit
 github.com/davecgh/go-spew/spew
-# github.com/example/runloom/sdk/go-auth v0.1.0
+# github.com/itsneel/runloom/sdk/go-auth v0.1.0
 ## explicit; go 1.25.4
-github.com/example/runloom/sdk/go-auth
-# github.com/example/runloom/sdk/go-observability v0.2.0
+github.com/itsneel/runloom/sdk/go-auth
+# github.com/itsneel/runloom/sdk/go-observability v0.2.0
 ## explicit; go 1.25.4
-github.com/example/runloom/sdk/go-observability
+github.com/itsneel/runloom/sdk/go-observability
 # github.com/go-jose/go-jose/v4 v4.1.4
 ## explicit; go 1.24.0
 github.com/go-jose/go-jose/v4

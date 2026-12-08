@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/config"
+	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/stretchr/testify/require"
 	enums "go.temporal.io/api/enums/v1"
 	namespacepb "go.temporal.io/api/namespace/v1"

@@ -3,9 +3,9 @@ package services
 import (
 	"context"
 
-	"github.com/example/runloom/management/internal/model"
+	"github.com/itsneel/runloom/management/internal/model"
 
-	"github.com/example/runloom/management/internal/store"
+	"github.com/itsneel/runloom/management/internal/store"
 )
 
 // Backend composes local ownership with explicit service reads. All execution

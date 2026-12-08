@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/example/runloom/management/internal/consumer"
+	"github.com/itsneel/runloom/management/internal/consumer"
 )
 
 var ErrForbidden = errors.New("permission denied")

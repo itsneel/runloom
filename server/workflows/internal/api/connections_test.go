@@ -3,8 +3,8 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"github.com/example/runloom/workflows/internal/access"
-	"github.com/example/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/stretchr/testify/require"
 	"net/http/httptest"
 	"os"

@@ -2,8 +2,8 @@ package definition
 
 import (
 	"fmt"
-	"github.com/example/runloom/workflows/internal/model"
-	"github.com/example/runloom/workflows/internal/prompts"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/prompts"
 )
 
 func ResolvePrompts(d model.Definition, get func(string, int) (prompts.Entry, error)) (model.Definition, error) {

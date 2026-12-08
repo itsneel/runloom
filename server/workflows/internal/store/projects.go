@@ -11,9 +11,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/example/runloom/workflows/internal/budget"
-	"github.com/example/runloom/workflows/internal/model"
-	"github.com/example/runloom/workflows/internal/recordset"
+	"github.com/itsneel/runloom/workflows/internal/budget"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/recordset"
 	"github.com/google/uuid"
 )
 

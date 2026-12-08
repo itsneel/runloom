@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/example/runloom/auth/internal/consumer"
-	"github.com/example/runloom/auth/internal/store"
+	"github.com/itsneel/runloom/auth/internal/consumer"
+	"github.com/itsneel/runloom/auth/internal/store"
 	"github.com/stretchr/testify/require"
 )
 

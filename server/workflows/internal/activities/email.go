@@ -2,8 +2,8 @@ package activities
 
 import (
 	"context"
-	"github.com/example/runloom/workflows/internal/mailnode"
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/mailnode"
+	"github.com/itsneel/runloom/workflows/internal/model"
 	"go.temporal.io/sdk/temporal"
 )
 

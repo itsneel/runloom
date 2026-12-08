@@ -1,9 +1,9 @@
 package services
 
 import (
-	"github.com/example/runloom/management/internal/access"
-	"github.com/example/runloom/management/internal/store"
-	"github.com/example/runloom/management/internal/usage"
+	"github.com/itsneel/runloom/management/internal/access"
+	"github.com/itsneel/runloom/management/internal/store"
+	"github.com/itsneel/runloom/management/internal/usage"
 	"github.com/google/uuid"
 	"net/http"
 	"strings"

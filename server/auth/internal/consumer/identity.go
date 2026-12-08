@@ -2,7 +2,7 @@ package consumer
 
 import (
 	"context"
-	runloomauth "github.com/example/runloom/sdk/go-auth"
+	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
 )
 
 type Verifier interface {

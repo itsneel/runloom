@@ -2,7 +2,7 @@ package api
 
 import (
 	"encoding/json"
-	"github.com/example/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/stretchr/testify/require"
 	"testing"
 )

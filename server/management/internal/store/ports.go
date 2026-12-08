@@ -3,10 +3,10 @@ package store
 import (
 	"context"
 
-	"github.com/example/runloom/management/internal/budget"
+	"github.com/itsneel/runloom/management/internal/budget"
 
-	"github.com/example/runloom/management/internal/prompts"
-	"github.com/example/runloom/management/internal/usage"
+	"github.com/itsneel/runloom/management/internal/prompts"
+	"github.com/itsneel/runloom/management/internal/usage"
 )
 
 type Prompts interface {

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/example/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 func (s *Server) deleteProject(w http.ResponseWriter, r *http.Request) {

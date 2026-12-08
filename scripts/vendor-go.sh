@@ -14,12 +14,12 @@ for project in server/auth server/workflows server/management server/gateway ser
     cp "$root/$project/go.sum" "$stage/$project/go.sum"
     modfile="$stage/$project/go.mod"
     for sdk in go-auth go-observability; do
-        (cd "$root/$project" && "$GO" mod edit -modfile="$modfile" "-replace=github.com/example/runloom/sdk/$sdk=$root/sdk/$sdk")
+        (cd "$root/$project" && "$GO" mod edit -modfile="$modfile" "-replace=github.com/itsneel/runloom/sdk/$sdk=$root/sdk/$sdk")
     done
     (cd "$root/$project" && "$GO" mod vendor -modfile="$modfile" -o "$stage/$project/vendor")
     # Local SDKs are copied into vendor, so standalone consumers need no replacements.
     awk '
-        /^# github.com\/example\/runloom\/sdk\/go-(auth|observability)( |$)/ {
+        /^# github.com\/itsneel\/runloom\/sdk\/go-(auth|observability)( |$)/ {
             if ($3 == "=>") next
             sub(/ => .*/, "")
         }

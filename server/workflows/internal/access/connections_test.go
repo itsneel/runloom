@@ -2,7 +2,7 @@ package access
 
 import (
 	"context"
-	"github.com/example/runloom/workflows/internal/dbnode"
+	"github.com/itsneel/runloom/workflows/internal/dbnode"
 	"github.com/stretchr/testify/require"
 	"os"
 	"path/filepath"

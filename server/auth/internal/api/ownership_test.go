@@ -3,9 +3,9 @@ package api
 import (
 	"context"
 	"errors"
-	"github.com/example/runloom/auth/internal/access"
-	"github.com/example/runloom/auth/internal/model"
-	"github.com/example/runloom/auth/internal/store"
+	"github.com/itsneel/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/model"
+	"github.com/itsneel/runloom/auth/internal/store"
 	"github.com/stretchr/testify/require"
 	"net/http/httptest"
 	"strings"

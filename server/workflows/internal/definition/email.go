@@ -2,7 +2,7 @@ package definition
 
 import (
 	"fmt"
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func ResolveEmail(message model.EmailMessage, values map[string]any) (model.EmailMessage, error) {

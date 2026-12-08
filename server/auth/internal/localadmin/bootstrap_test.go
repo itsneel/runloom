@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/example/runloom/auth/internal/access"
-	"github.com/example/runloom/auth/internal/config"
+	"github.com/itsneel/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/config"
 	"github.com/stretchr/testify/require"
 )
 

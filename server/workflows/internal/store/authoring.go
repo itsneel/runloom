@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/example/runloom/workflows/internal/authoring"
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/authoring"
+	"github.com/itsneel/runloom/workflows/internal/model"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"

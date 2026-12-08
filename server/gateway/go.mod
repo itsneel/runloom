@@ -1,9 +1,9 @@
-module github.com/example/runloom/gateway
+module github.com/itsneel/runloom/gateway
 
 go 1.25.4
 
 require (
-	github.com/example/runloom/sdk/go-observability v0.2.0
+	github.com/itsneel/runloom/sdk/go-observability v0.2.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 

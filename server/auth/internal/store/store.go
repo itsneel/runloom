@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 	"errors"
-	"github.com/example/runloom/auth/internal/model"
+	"github.com/itsneel/runloom/auth/internal/model"
 )
 
 var ErrNotFound = errors.New("workflow not found")

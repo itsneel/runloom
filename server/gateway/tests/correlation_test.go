@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/example/runloom/gateway/internal/services"
-	obs "github.com/example/runloom/sdk/go-observability"
+	"github.com/itsneel/runloom/gateway/internal/services"
+	obs "github.com/itsneel/runloom/sdk/go-observability"
 )
 
 func TestGatewayReplacesPublicIDAndPreservesDownstreamCorrelation(t *testing.T) {

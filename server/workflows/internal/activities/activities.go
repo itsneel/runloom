@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/config"
-	"github.com/example/runloom/workflows/internal/decision"
-	"github.com/example/runloom/workflows/internal/llmcontract"
+	"github.com/itsneel/runloom/workflows/internal/config"
+	"github.com/itsneel/runloom/workflows/internal/decision"
+	"github.com/itsneel/runloom/workflows/internal/llmcontract"
 	"go.temporal.io/sdk/temporal"
 )
 

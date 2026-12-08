@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/example/runloom/management/internal/api"
-	"github.com/example/runloom/management/internal/services"
-	"github.com/example/runloom/management/internal/store"
+	"github.com/itsneel/runloom/management/internal/api"
+	"github.com/itsneel/runloom/management/internal/services"
+	"github.com/itsneel/runloom/management/internal/store"
 )
 
 // Opt-in browser fixture: real Management prompt handlers and disposable storage.

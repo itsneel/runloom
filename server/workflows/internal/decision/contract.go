@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/example/runloom/workflows/internal/llmcontract"
+	"github.com/itsneel/runloom/workflows/internal/llmcontract"
 )
 
 type Choice struct {

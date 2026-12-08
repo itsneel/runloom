@@ -1,7 +1,7 @@
 package protection
 
 import (
-	"github.com/example/runloom/workflows/internal/config"
+	"github.com/itsneel/runloom/workflows/internal/config"
 	commonpb "go.temporal.io/api/common/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/converter"

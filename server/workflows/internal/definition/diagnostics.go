@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 // NodeIssue identifies the actual node, including invalid/duplicate IDs via path.

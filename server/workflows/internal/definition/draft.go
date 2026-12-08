@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/example/runloom/workflows/internal/model"
-	"github.com/example/runloom/workflows/internal/prompts"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/prompts"
 )
 
 // Draft checks the storage envelope, not whether a workflow can execute.

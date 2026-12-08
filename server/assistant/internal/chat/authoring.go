@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	observability "github.com/example/runloom/sdk/go-observability"
+	observability "github.com/itsneel/runloom/sdk/go-observability"
 )
 
 //go:embed guardrails.txt

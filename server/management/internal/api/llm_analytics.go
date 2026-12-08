@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/example/runloom/management/internal/access"
-	"github.com/example/runloom/management/internal/usage"
+	"github.com/itsneel/runloom/management/internal/access"
+	"github.com/itsneel/runloom/management/internal/usage"
 )
 
 const analyticsRequestLimit = 50000

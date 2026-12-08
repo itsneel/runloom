@@ -1,7 +1,7 @@
 package tests
 
 import (
-	"github.com/example/runloom/assistant/internal/config"
+	"github.com/itsneel/runloom/assistant/internal/config"
 	"os"
 	"path/filepath"
 	"strings"

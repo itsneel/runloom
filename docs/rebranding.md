@@ -7,7 +7,7 @@ Runloom is the new name for the project formerly called JSON Flow / Temporal JSO
 | Area | Previous name | Runloom name |
 | --- | --- | --- |
 | Repository folder | `temporal-json-workflows` | `runloom` |
-| Go module | `github.com/example/temporal-json-workflows-go` | `github.com/example/runloom/server` |
+| Go module | `github.com/example/temporal-json-workflows-go` | `github.com/itsneel/runloom/server` |
 | Studio package / Angular project | `workflow-studio` | `runloom-studio` |
 | Website package / Angular project | `jsonflow-website` | `runloom-website` |
 | Helm chart path | `charts/jsonflow` | `charts/runloom` |

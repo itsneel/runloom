@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/config"
-	"github.com/example/runloom/workflows/internal/protection"
+	"github.com/itsneel/runloom/workflows/internal/config"
+	"github.com/itsneel/runloom/workflows/internal/protection"
 	"github.com/google/uuid"
 	enums "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/operatorservice/v1"

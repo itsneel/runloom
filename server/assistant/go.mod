@@ -1,8 +1,8 @@
-module github.com/example/runloom/assistant
+module github.com/itsneel/runloom/assistant
 
 go 1.25.4
 
-require github.com/example/runloom/sdk/go-auth v0.1.0
+require github.com/itsneel/runloom/sdk/go-auth v0.1.0
 
 require (
 	github.com/google/uuid v1.6.0
@@ -38,7 +38,7 @@ require (
 
 require (
 	github.com/coreos/go-oidc/v3 v3.21.0 // indirect
-	github.com/example/runloom/sdk/go-observability v0.2.0
+	github.com/itsneel/runloom/sdk/go-observability v0.2.0
 	github.com/go-jose/go-jose/v4 v4.1.4 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect

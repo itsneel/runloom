@@ -2,7 +2,7 @@ package definition
 
 import (
 	"encoding/json"
-	"github.com/example/runloom/workflows/internal/dbnode"
+	"github.com/itsneel/runloom/workflows/internal/dbnode"
 )
 
 // SQL text, identifiers and connection IDs are immutable, never interpolated.

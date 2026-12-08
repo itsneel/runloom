@@ -4,11 +4,11 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"github.com/example/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/store"
 	"net/http"
 
-	"github.com/example/runloom/workflows/internal/definition"
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func (s *Server) prepareRun(r *http.Request, value model.Definition, input map[string]any) (model.RunInput, error) {

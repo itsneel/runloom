@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/definition"
-	"github.com/example/runloom/workflows/internal/model"
-	"github.com/example/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/stretchr/testify/require"
 )

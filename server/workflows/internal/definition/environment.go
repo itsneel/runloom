@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 var ErrMissingEnvironment = errors.New("missing team workflow variable")

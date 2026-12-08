@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/configaccess"
-	"github.com/example/runloom/workflows/internal/dbnode"
+	"github.com/itsneel/runloom/workflows/internal/configaccess"
+	"github.com/itsneel/runloom/workflows/internal/dbnode"
 )
 
 type StoredConnection struct {

@@ -1,7 +1,7 @@
 package activities
 
 import (
-	"github.com/example/runloom/workflows/internal/prompts"
+	"github.com/itsneel/runloom/workflows/internal/prompts"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/temporal"
 	"testing"

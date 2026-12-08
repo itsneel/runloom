@@ -6,8 +6,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/access"
-	"github.com/example/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/definition"
 )
 
 func (g *Gateway) secrets(w http.ResponseWriter, r *http.Request) {

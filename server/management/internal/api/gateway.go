@@ -4,16 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	runloomauth "github.com/example/runloom/sdk/go-auth"
+	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
 	"net/http"
 
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/example/runloom/management/internal/access"
+	"github.com/itsneel/runloom/management/internal/access"
 
-	"github.com/example/runloom/management/internal/store"
+	"github.com/itsneel/runloom/management/internal/store"
 )
 
 type principalKey struct{}

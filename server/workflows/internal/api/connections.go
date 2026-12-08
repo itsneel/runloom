@@ -6,8 +6,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/access"
-	"github.com/example/runloom/workflows/internal/dbnode"
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/dbnode"
 )
 
 func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {

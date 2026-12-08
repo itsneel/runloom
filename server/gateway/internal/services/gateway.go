@@ -3,9 +3,9 @@ package services
 import (
 	"context"
 	"fmt"
-	"github.com/example/runloom/gateway/internal/api"
-	"github.com/example/runloom/gateway/internal/config"
-	observability "github.com/example/runloom/sdk/go-observability"
+	"github.com/itsneel/runloom/gateway/internal/api"
+	"github.com/itsneel/runloom/gateway/internal/config"
+	observability "github.com/itsneel/runloom/sdk/go-observability"
 	"net/http"
 	"net/http/httputil"
 	"net/url"

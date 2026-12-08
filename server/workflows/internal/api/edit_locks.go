@@ -5,8 +5,8 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/example/runloom/workflows/internal/access"
-	"github.com/example/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 const editTokenHeader = "X-Runloom-Edit-Token"

@@ -2,7 +2,7 @@ package store
 
 import (
 	"encoding/json"
-	"github.com/example/runloom/workflows/internal/protection"
+	"github.com/itsneel/runloom/workflows/internal/protection"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

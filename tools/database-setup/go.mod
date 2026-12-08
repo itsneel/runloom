@@ -1,4 +1,4 @@
-module github.com/example/runloom/database-setup
+module github.com/itsneel/runloom/database-setup
 
 go 1.25.4
 

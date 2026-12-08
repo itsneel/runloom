@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	obs "github.com/example/runloom/sdk/go-observability"
+	obs "github.com/itsneel/runloom/sdk/go-observability"
 )
 
 const callerID = "0123456789abcdef0123456789abcdef"

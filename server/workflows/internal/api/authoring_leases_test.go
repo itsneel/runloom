@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/example/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )

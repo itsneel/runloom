@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/example/runloom/auth/internal/access"
-	"github.com/example/runloom/auth/internal/config"
+	"github.com/itsneel/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/config"
 	"github.com/google/uuid"
 )
 

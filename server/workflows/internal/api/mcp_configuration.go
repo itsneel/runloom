@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/example/runloom/workflows/internal/configaccess"
+	"github.com/itsneel/runloom/workflows/internal/configaccess"
 )
 
 func (c mcpCall) configuration() (any, error) {

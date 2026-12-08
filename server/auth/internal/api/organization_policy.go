@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/example/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/access"
 )
 
 func (g *Gateway) organizationChildLimit(w http.ResponseWriter, r *http.Request) {

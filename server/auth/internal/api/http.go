@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/example/runloom/auth/internal/store"
+	"github.com/itsneel/runloom/auth/internal/store"
 	"io"
 	"net/http"
 )

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/example/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/stretchr/testify/require"
 )
 

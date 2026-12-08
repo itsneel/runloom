@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 
-	"github.com/example/runloom/management/internal/recordset"
+	"github.com/itsneel/runloom/management/internal/recordset"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"

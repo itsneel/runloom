@@ -3,9 +3,9 @@ package api
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/example/runloom/workflows/internal/access"
-	"github.com/example/runloom/workflows/internal/model"
-	"github.com/example/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/stretchr/testify/require"
 	"net"
 	"net/http"

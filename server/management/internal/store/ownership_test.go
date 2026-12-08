@@ -2,9 +2,9 @@ package store
 
 import (
 	"context"
-	"github.com/example/runloom/management/internal/budget"
-	"github.com/example/runloom/management/internal/model"
-	"github.com/example/runloom/management/internal/prompts"
+	"github.com/itsneel/runloom/management/internal/budget"
+	"github.com/itsneel/runloom/management/internal/model"
+	"github.com/itsneel/runloom/management/internal/prompts"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"testing"

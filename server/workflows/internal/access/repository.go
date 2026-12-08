@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/recordset"
+	"github.com/itsneel/runloom/workflows/internal/recordset"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"go.mongodb.org/mongo-driver/v2/bson"

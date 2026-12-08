@@ -6,7 +6,7 @@ import (
 
 	"time"
 
-	"github.com/example/runloom/management/internal/recordset"
+	"github.com/itsneel/runloom/management/internal/recordset"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"

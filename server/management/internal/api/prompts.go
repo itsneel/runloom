@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/example/runloom/management/internal/prompts"
-	"github.com/example/runloom/management/internal/store"
+	"github.com/itsneel/runloom/management/internal/prompts"
+	"github.com/itsneel/runloom/management/internal/store"
 )
 
 func (s *Server) listPrompts(w http.ResponseWriter, r *http.Request) {

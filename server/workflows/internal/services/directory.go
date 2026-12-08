@@ -2,7 +2,7 @@ package services
 
 import (
 	"context"
-	"github.com/example/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/access"
 )
 
 // directoryView is a read-only API projection. Only workflow secrets have a

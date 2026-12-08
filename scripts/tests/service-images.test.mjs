@@ -38,7 +38,7 @@ test('Compose assigns independent contexts and images to each owner',()=>{
 test('vendored authentication SDK matches the independent pinned release',()=>{
  const sdk=readFileSync(root+'sdk/go-auth/verifier.go','utf8');
  for(const role of ['auth','workflows','management']){
-  assert.equal(readFileSync(root+`server/${role}/vendor/github.com/example/runloom/sdk/go-auth/verifier.go`,'utf8'),sdk);
+  assert.equal(readFileSync(root+`server/${role}/vendor/github.com/itsneel/runloom/sdk/go-auth/verifier.go`,'utf8'),sdk);
   assert(!/^replace /m.test(readFileSync(root+`server/${role}/go.mod`,'utf8')));
  }
 });

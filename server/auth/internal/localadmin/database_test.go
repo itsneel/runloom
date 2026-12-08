@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/example/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/v2/mongo"

@@ -6,7 +6,7 @@ import (
 	"crypto/rsa"
 	"encoding/json"
 	"errors"
-	auth "github.com/example/runloom/sdk/go-auth"
+	auth "github.com/itsneel/runloom/sdk/go-auth"
 	jose "github.com/go-jose/go-jose/v4"
 	"net/http"
 	"net/http/httptest"

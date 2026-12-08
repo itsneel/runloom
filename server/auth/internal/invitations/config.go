@@ -2,7 +2,7 @@ package invitations
 
 import (
 	"fmt"
-	"github.com/example/runloom/auth/internal/config"
+	"github.com/itsneel/runloom/auth/internal/config"
 	"net"
 	"net/mail"
 	"net/url"

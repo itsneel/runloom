@@ -2,7 +2,7 @@ package definition
 
 import (
 	"encoding/json"
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
 	"testing"
 )

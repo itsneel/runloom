@@ -6,8 +6,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/example/runloom/workflows/internal/activities"
-	"github.com/example/runloom/workflows/internal/llmcontract"
+	"github.com/itsneel/runloom/workflows/internal/activities"
+	"github.com/itsneel/runloom/workflows/internal/llmcontract"
 	"github.com/stretchr/testify/require"
 )
 

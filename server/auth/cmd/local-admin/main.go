@@ -8,9 +8,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/example/runloom/auth/internal/access"
-	"github.com/example/runloom/auth/internal/config"
-	"github.com/example/runloom/auth/internal/localadmin"
+	"github.com/itsneel/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/config"
+	"github.com/itsneel/runloom/auth/internal/localadmin"
 )
 
 func main() {

@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/example/runloom/workflows/internal/config"
-	"github.com/example/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/config"
+	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/google/uuid"
 )
 

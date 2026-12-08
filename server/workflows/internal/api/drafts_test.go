@@ -2,10 +2,10 @@ package api
 
 import (
 	"encoding/json"
-	"github.com/example/runloom/workflows/internal/definition"
-	"github.com/example/runloom/workflows/internal/model"
-	"github.com/example/runloom/workflows/internal/prompts"
-	"github.com/example/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/prompts"
+	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/stretchr/testify/require"
 	"net/http/httptest"
 	"strings"

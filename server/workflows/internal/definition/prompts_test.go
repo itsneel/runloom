@@ -1,8 +1,8 @@
 package definition
 
 import (
-	"github.com/example/runloom/workflows/internal/model"
-	"github.com/example/runloom/workflows/internal/prompts"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/prompts"
 	"github.com/stretchr/testify/require"
 	"testing"
 )

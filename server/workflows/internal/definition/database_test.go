@@ -2,8 +2,8 @@ package definition
 
 import (
 	"encoding/json"
-	"github.com/example/runloom/workflows/internal/dbnode"
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/dbnode"
+	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
 	"os"
 	"testing"

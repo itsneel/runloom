@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/budget"
-	"github.com/example/runloom/workflows/internal/definition"
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/budget"
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"

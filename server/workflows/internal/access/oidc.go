@@ -2,8 +2,8 @@ package access
 
 import (
 	"context"
-	runloomauth "github.com/example/runloom/sdk/go-auth"
-	"github.com/example/runloom/workflows/internal/config"
+	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
+	"github.com/itsneel/runloom/workflows/internal/config"
 	"time"
 )
 

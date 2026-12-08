@@ -1,11 +1,11 @@
 package services
 
-import observability "github.com/example/runloom/sdk/go-observability"
+import observability "github.com/itsneel/runloom/sdk/go-observability"
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/example/runloom/gateway/internal/config"
+	"github.com/itsneel/runloom/gateway/internal/config"
 	"net/http"
 	"time"
 )

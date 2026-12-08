@@ -3,8 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/example/runloom/auth/internal/access"
-	"github.com/example/runloom/auth/internal/config"
+	"github.com/itsneel/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/config"
 	"time"
 )
 

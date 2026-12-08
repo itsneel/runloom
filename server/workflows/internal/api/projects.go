@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"sort"
 
-	"github.com/example/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 func (s *Server) listProjects(w http.ResponseWriter, r *http.Request) {

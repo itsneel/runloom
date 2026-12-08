@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/codecontract"
-	"github.com/example/runloom/workflows/internal/coderunner"
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/codecontract"
+	"github.com/itsneel/runloom/workflows/internal/coderunner"
+	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
 )
 

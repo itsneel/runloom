@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	obs "github.com/example/runloom/sdk/go-observability"
+	obs "github.com/itsneel/runloom/sdk/go-observability"
 )
 
 func TestDisabledAndInvalidConfiguration(t *testing.T) {

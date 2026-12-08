@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/example/runloom/workflows/internal/codeexec"
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/codeexec"
+	"github.com/itsneel/runloom/workflows/internal/model"
 	"go.temporal.io/sdk/temporal"
 )
 

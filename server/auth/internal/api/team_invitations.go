@@ -1,7 +1,7 @@
 package api
 
 import (
-	"github.com/example/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/access"
 	"net/http"
 )
 

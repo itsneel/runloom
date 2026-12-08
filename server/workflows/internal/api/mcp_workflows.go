@@ -8,10 +8,10 @@ import (
 	"slices"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/access"
-	"github.com/example/runloom/workflows/internal/mcp"
-	"github.com/example/runloom/workflows/internal/model"
-	"github.com/example/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/mcp"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/google/uuid"
 )
 

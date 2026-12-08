@@ -6,7 +6,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/example/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/access"
 )
 
 type Send func(context.Context, access.TeamInvitation) error

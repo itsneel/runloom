@@ -10,8 +10,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/access"
-	"github.com/example/runloom/workflows/internal/consumer"
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/consumer"
 	"github.com/google/uuid"
 )
 

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/model"
-	"github.com/example/runloom/workflows/internal/protection"
-	"github.com/example/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/protection"
+	"github.com/itsneel/runloom/workflows/internal/store"
 	commonpb "go.temporal.io/api/common/v1"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"

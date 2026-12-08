@@ -13,9 +13,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/codecontract"
-	"github.com/example/runloom/workflows/internal/config"
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/codecontract"
+	"github.com/itsneel/runloom/workflows/internal/config"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 var ErrBusy = errors.New("JavaScript capacity is busy; try again shortly")

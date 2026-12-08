@@ -6,8 +6,8 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/example/runloom/workflows/internal/model"
-	"github.com/example/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 // Hold the team reservation until the caller has finished deleting the value.

@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	runloomauth "github.com/example/runloom/sdk/go-auth"
+	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 

@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 var referencePattern = regexp.MustCompile(`\$\{([a-zA-Z0-9_.-]+)\}`)

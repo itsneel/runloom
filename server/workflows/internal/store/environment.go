@@ -5,7 +5,7 @@ import (
 	"errors"
 	"regexp"
 
-	"github.com/example/runloom/workflows/internal/configaccess"
+	"github.com/itsneel/runloom/workflows/internal/configaccess"
 )
 
 const MaxEnvironmentVariables = 1000

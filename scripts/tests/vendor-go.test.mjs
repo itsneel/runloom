@@ -27,7 +27,7 @@ if [ "$2" = edit ]; then exit 0; fi
 [ "$2" = vendor ]
 ${fail ? 'case "$PWD" in */tools/database-setup) exit 42;; esac' : ''}
 mkdir -p "$5"
-printf '# github.com/example/runloom/sdk/go-auth v0.1.0 => /local/sdk\n## explicit\ngithub.com/example/runloom/sdk/go-auth\n# github.com/example/runloom/sdk/go-auth => /local/sdk\n' > "$5/modules.txt"
+printf '# github.com/itsneel/runloom/sdk/go-auth v0.1.0 => /local/sdk\n## explicit\ngithub.com/itsneel/runloom/sdk/go-auth\n# github.com/itsneel/runloom/sdk/go-auth => /local/sdk\n' > "$5/modules.txt"
 `, {mode: 0o755});
       const result = spawnSync('sh', [join(root, 'scripts/vendor-go.sh')], {env: {...process.env, GO: go}, encoding: 'utf8'});
       assert.equal(result.status, fail ? 42 : 0, result.stderr);
@@ -35,7 +35,7 @@ printf '# github.com/example/runloom/sdk/go-auth v0.1.0 => /local/sdk\n## explic
         assert.equal(await readFile(join(root, project, 'go.mod'), 'utf8'), 'module fixture\n');
         assert.equal(await readFile(join(root, project, 'go.sum'), 'utf8'), 'original sums\n');
         if (fail) assert.equal(await readFile(join(root, project, 'vendor/original'), 'utf8'), 'original vendor\n');
-        else assert.equal(await readFile(join(root, project, 'vendor/modules.txt'), 'utf8'), '# github.com/example/runloom/sdk/go-auth v0.1.0\n## explicit\ngithub.com/example/runloom/sdk/go-auth\n');
+        else assert.equal(await readFile(join(root, project, 'vendor/modules.txt'), 'utf8'), '# github.com/itsneel/runloom/sdk/go-auth v0.1.0\n## explicit\ngithub.com/itsneel/runloom/sdk/go-auth\n');
       }
     } finally {
       await rm(root, {recursive: true, force: true});

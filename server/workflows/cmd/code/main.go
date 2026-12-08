@@ -6,10 +6,10 @@ import (
 	"io"
 	"os"
 
-	"github.com/example/runloom/workflows/internal/codecontract"
-	"github.com/example/runloom/workflows/internal/codeexec"
-	"github.com/example/runloom/workflows/internal/coderunner"
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/codecontract"
+	"github.com/itsneel/runloom/workflows/internal/codeexec"
+	"github.com/itsneel/runloom/workflows/internal/coderunner"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func main() {

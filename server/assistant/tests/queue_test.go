@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/example/runloom/assistant/internal/chat"
+	"github.com/itsneel/runloom/assistant/internal/chat"
 	"github.com/google/uuid"
 )
 

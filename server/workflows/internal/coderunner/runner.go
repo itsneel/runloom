@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/codecontract"
-	"github.com/example/runloom/workflows/internal/codeexec"
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/codecontract"
+	"github.com/itsneel/runloom/workflows/internal/codeexec"
+	"github.com/itsneel/runloom/workflows/internal/model"
 	quickjs "github.com/paralin/go-quickjs-wasi"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"

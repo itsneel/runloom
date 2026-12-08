@@ -14,7 +14,7 @@ import (
 	"os"
 	"sync"
 
-	"github.com/example/runloom/workflows/internal/config"
+	"github.com/itsneel/runloom/workflows/internal/config"
 )
 
 var ErrProtectedData = errors.New("protected data unavailable or authentication failed")

@@ -27,7 +27,7 @@ for (const folder of ['Website', 'docs-site', 'studio/projects/host', 'studio/pr
     assert.deepEqual(Object.keys(projects), [project]);
   }
 }
-for (const service of ['auth','workflows','management','assistant']) assert(read(`server/${service}/go.mod`).startsWith(`module github.com/example/runloom/${service}\n`));
+for (const service of ['auth','workflows','management','assistant']) assert(read(`server/${service}/go.mod`).startsWith(`module github.com/itsneel/runloom/${service}\n`));
 assert.match(read('charts/runloom/Chart.yaml'), /^name: runloom$/m);
 assert.match(read('compose/compose.yaml'), /^name: runloom$/m);
 const realm = json('deploy/keycloak/runloom-realm.json');

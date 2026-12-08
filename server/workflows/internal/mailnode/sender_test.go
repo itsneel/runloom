@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 type smtpCapture struct {

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/example/runloom/workflows/internal/config"
+	"github.com/itsneel/runloom/workflows/internal/config"
 )
 
 func temporalTLS() (*tls.Config, error) {

@@ -18,10 +18,10 @@ import (
 	"strings"
 	"time"
 
-	runloomauth "github.com/example/runloom/sdk/go-auth"
-	observability "github.com/example/runloom/sdk/go-observability"
-	"github.com/example/runloom/workflows/internal/access"
-	"github.com/example/runloom/workflows/internal/store"
+	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
+	observability "github.com/itsneel/runloom/sdk/go-observability"
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 var ErrUnavailable = errors.New("dependent service unavailable")

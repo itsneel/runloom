@@ -2,7 +2,7 @@ package mailnode
 
 import (
 	"fmt"
-	"github.com/example/runloom/workflows/internal/config"
+	"github.com/itsneel/runloom/workflows/internal/config"
 	"net"
 	"strconv"
 	"strings"

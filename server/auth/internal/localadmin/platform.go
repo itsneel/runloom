@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/example/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/access"
 )
 
 // Public development defaults, available only through the guarded local setup CLI.

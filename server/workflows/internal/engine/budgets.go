@@ -2,8 +2,8 @@ package engine
 
 import (
 	"errors"
-	"github.com/example/runloom/workflows/internal/budget"
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/budget"
+	"github.com/itsneel/runloom/workflows/internal/model"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 	"time"

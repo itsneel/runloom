@@ -2,7 +2,7 @@ package services
 
 import (
 	"context"
-	"github.com/example/runloom/auth/internal/model"
+	"github.com/itsneel/runloom/auth/internal/model"
 )
 
 type Backend struct {

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 // EditNode operates on an in-memory draft. The adapter sends the complete result

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/example/runloom/auth/internal/healthcheck"
+	"github.com/itsneel/runloom/auth/internal/healthcheck"
 )
 
 func TestArguments(t *testing.T) {

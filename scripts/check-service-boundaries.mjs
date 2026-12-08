@@ -10,7 +10,7 @@ const projects=['server/auth','server/workflows','server/management','server/gat
 for(const project of projects) {
   const source=resolve(root,project), module=await readFile(resolve(source,'go.mod'),'utf8');
   assert(!/^replace\s/m.test(module),`${project}: source replacement is forbidden`);
-  assert(!module.includes('github.com/example/runloom/server'),`${project}: old shared module`);
+  assert(!module.includes('github.com/itsneel/runloom/server'),`${project}: old shared module`);
   if(['server/auth','server/management'].includes(project)) assert(!/go\.temporal\.io|quickjs|wazero/.test(module),`${project}: execution dependency`);
   async function scan(dir) {
     for(const e of await readdir(dir,{withFileTypes:true})) {
@@ -20,9 +20,9 @@ for(const project of projects) {
       if(e.isDirectory()) await scan(path);
       else if(e.name.endsWith('.go')) {
         const text=await readFile(path,'utf8');
-        for(const match of text.matchAll(/"(github\.com\/example\/runloom\/[^\"]+)"/g)) {
+        for(const match of text.matchAll(/"(github\.com\/itsneel\/runloom\/[^\"]+)"/g)) {
           const own=module.match(/^module (\S+)/m)[1];
-          assert(match[1].startsWith(own+'/') || ['github.com/example/runloom/sdk/go-auth','github.com/example/runloom/sdk/go-observability'].includes(match[1]),`${project}: sibling import ${match[1]}`);
+          assert(match[1].startsWith(own+'/') || ['github.com/itsneel/runloom/sdk/go-auth','github.com/itsneel/runloom/sdk/go-observability'].includes(match[1]),`${project}: sibling import ${match[1]}`);
         }
       }
     }

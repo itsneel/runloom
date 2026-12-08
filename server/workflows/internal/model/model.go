@@ -1,10 +1,10 @@
 package model
 
 import (
-	"github.com/example/runloom/workflows/internal/budget"
-	"github.com/example/runloom/workflows/internal/dbnode"
-	"github.com/example/runloom/workflows/internal/llmcontract"
-	"github.com/example/runloom/workflows/internal/prompts"
+	"github.com/itsneel/runloom/workflows/internal/budget"
+	"github.com/itsneel/runloom/workflows/internal/dbnode"
+	"github.com/itsneel/runloom/workflows/internal/llmcontract"
+	"github.com/itsneel/runloom/workflows/internal/prompts"
 	"time"
 )
 

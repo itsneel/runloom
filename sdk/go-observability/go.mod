@@ -1,4 +1,4 @@
-module github.com/example/runloom/sdk/go-observability
+module github.com/itsneel/runloom/sdk/go-observability
 
 go 1.25.4
 

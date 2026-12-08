@@ -3,7 +3,7 @@ package access
 import (
 	"context"
 
-	"github.com/example/runloom/workflows/internal/configaccess"
+	"github.com/itsneel/runloom/workflows/internal/configaccess"
 )
 
 func ConfigurationRole(ctx context.Context, state State, team, actor string) (string, string) {

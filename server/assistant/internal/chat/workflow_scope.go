@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	observability "github.com/example/runloom/sdk/go-observability"
+	observability "github.com/itsneel/runloom/sdk/go-observability"
 )
 
 var workflowID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)

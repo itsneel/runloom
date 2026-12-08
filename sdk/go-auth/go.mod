@@ -1,4 +1,4 @@
-module github.com/example/runloom/sdk/go-auth
+module github.com/itsneel/runloom/sdk/go-auth
 
 go 1.25.4
 

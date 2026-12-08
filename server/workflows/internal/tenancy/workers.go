@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/protection"
+	"github.com/itsneel/runloom/workflows/internal/protection"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 )

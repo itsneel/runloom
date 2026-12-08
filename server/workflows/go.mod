@@ -1,8 +1,8 @@
-module github.com/example/runloom/workflows
+module github.com/itsneel/runloom/workflows
 
 go 1.25.4
 
-require github.com/example/runloom/sdk/go-auth v0.1.0
+require github.com/itsneel/runloom/sdk/go-auth v0.1.0
 
 require (
 	github.com/go-jose/go-jose/v4 v4.1.4
@@ -48,7 +48,7 @@ require (
 require (
 	github.com/coreos/go-oidc/v3 v3.21.0 // indirect
 	github.com/davecgh/go-spew v1.1.1 // indirect
-	github.com/example/runloom/sdk/go-observability v0.2.0
+	github.com/itsneel/runloom/sdk/go-observability v0.2.0
 	github.com/facebookgo/clock v0.0.0-20150410010913-600d898af40a // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
 	github.com/golang/mock v1.6.0 // indirect

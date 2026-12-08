@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/example/runloom/management/internal/model"
+	"github.com/itsneel/runloom/management/internal/model"
 )
 
 var ErrNotFound = errors.New("definition not found")

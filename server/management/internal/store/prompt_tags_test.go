@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/example/runloom/management/internal/prompts"
+	"github.com/itsneel/runloom/management/internal/prompts"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"

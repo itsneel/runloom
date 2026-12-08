@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/api"
-	"github.com/example/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/api"
+	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/stretchr/testify/require"
 )
 

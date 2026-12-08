@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/example/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/access"
 )
 
 //go:embed platform.openapi.json

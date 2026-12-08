@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/configaccess"
+	"github.com/itsneel/runloom/workflows/internal/configaccess"
 )
 
 type StoredSecret struct {

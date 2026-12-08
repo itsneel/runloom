@@ -2,9 +2,9 @@ package main
 
 import (
 	"context"
-	"github.com/example/runloom/workflows/internal/config"
-	"github.com/example/runloom/workflows/internal/healthcheck"
-	"github.com/example/runloom/workflows/internal/services"
+	"github.com/itsneel/runloom/workflows/internal/config"
+	"github.com/itsneel/runloom/workflows/internal/healthcheck"
+	"github.com/itsneel/runloom/workflows/internal/services"
 	"log"
 	"os"
 	"os/signal"

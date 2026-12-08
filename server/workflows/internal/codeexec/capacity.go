@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/example/runloom/workflows/internal/config"
+	"github.com/itsneel/runloom/workflows/internal/config"
 )
 
 // Retain at most 64 waiting inputs per worker, with space for other teams.

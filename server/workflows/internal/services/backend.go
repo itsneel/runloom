@@ -2,12 +2,12 @@ package services
 
 import (
 	"context"
-	"github.com/example/runloom/workflows/internal/access"
-	"github.com/example/runloom/workflows/internal/budget"
-	"github.com/example/runloom/workflows/internal/model"
-	"github.com/example/runloom/workflows/internal/prompts"
-	"github.com/example/runloom/workflows/internal/store"
-	"github.com/example/runloom/workflows/internal/usage"
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/budget"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/prompts"
+	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/usage"
 )
 
 // Backend composes local ownership with explicit service reads. All execution

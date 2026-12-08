@@ -10,12 +10,12 @@ import (
 	"sync"
 	"time"
 
-	runloomauth "github.com/example/runloom/sdk/go-auth"
-	"github.com/example/runloom/workflows/internal/access"
-	"github.com/example/runloom/workflows/internal/consumer"
-	"github.com/example/runloom/workflows/internal/mcp"
-	"github.com/example/runloom/workflows/internal/store"
-	"github.com/example/runloom/workflows/internal/tenancy"
+	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/consumer"
+	"github.com/itsneel/runloom/workflows/internal/mcp"
+	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/tenancy"
 	"go.temporal.io/sdk/client"
 )
 

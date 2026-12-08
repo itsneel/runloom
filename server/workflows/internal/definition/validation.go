@@ -7,10 +7,10 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/example/runloom/workflows/internal/codecontract"
-	"github.com/example/runloom/workflows/internal/dbnode"
-	"github.com/example/runloom/workflows/internal/mailnode"
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/codecontract"
+	"github.com/itsneel/runloom/workflows/internal/dbnode"
+	"github.com/itsneel/runloom/workflows/internal/mailnode"
+	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 

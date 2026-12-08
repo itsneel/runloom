@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/example/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/access"
 )
 
 func (c Config) Send(ctx context.Context, invite access.TeamInvitation) error {

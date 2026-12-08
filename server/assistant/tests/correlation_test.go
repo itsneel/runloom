@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/example/runloom/assistant/internal/chat"
-	obs "github.com/example/runloom/sdk/go-observability"
+	"github.com/itsneel/runloom/assistant/internal/chat"
+	obs "github.com/itsneel/runloom/sdk/go-observability"
 )
 
 func TestWorkflowAndAuthoringClientsPropagateCorrelation(t *testing.T) {

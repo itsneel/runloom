@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/example/runloom/auth/internal/access"
-	"github.com/example/runloom/auth/internal/consumer"
-	"github.com/example/runloom/auth/internal/store"
-	runloomauth "github.com/example/runloom/sdk/go-auth"
+	"github.com/itsneel/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/consumer"
+	"github.com/itsneel/runloom/auth/internal/store"
+	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
 )
 
 type principalKey struct{}

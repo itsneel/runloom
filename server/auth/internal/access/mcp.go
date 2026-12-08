@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/example/runloom/auth/internal/mcpaccess"
+	"github.com/itsneel/runloom/auth/internal/mcpaccess"
 )
 
 // ResolveMCP rechecks the connection, current membership or account generation on every request.

@@ -7,13 +7,13 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/example/runloom/auth/internal/access"
-	"github.com/example/runloom/auth/internal/api"
-	"github.com/example/runloom/auth/internal/config"
-	"github.com/example/runloom/auth/internal/consumer"
-	"github.com/example/runloom/auth/internal/invitations"
-	"github.com/example/runloom/auth/internal/store"
-	observability "github.com/example/runloom/sdk/go-observability"
+	"github.com/itsneel/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/api"
+	"github.com/itsneel/runloom/auth/internal/config"
+	"github.com/itsneel/runloom/auth/internal/consumer"
+	"github.com/itsneel/runloom/auth/internal/invitations"
+	"github.com/itsneel/runloom/auth/internal/store"
+	observability "github.com/itsneel/runloom/sdk/go-observability"
 )
 
 type Runtime struct {

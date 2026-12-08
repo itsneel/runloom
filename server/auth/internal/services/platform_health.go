@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/example/runloom/auth/internal/api"
-	"github.com/example/runloom/auth/internal/config"
+	"github.com/itsneel/runloom/auth/internal/api"
+	"github.com/itsneel/runloom/auth/internal/config"
 )
 
 // Targets come only from operator configuration, never from a request. Responses,

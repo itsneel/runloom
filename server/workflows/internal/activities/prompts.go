@@ -3,8 +3,8 @@ package activities
 import (
 	"context"
 	"encoding/json"
-	"github.com/example/runloom/workflows/internal/definition"
-	"github.com/example/runloom/workflows/internal/prompts"
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/prompts"
 	"go.temporal.io/sdk/temporal"
 )
 

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/example/runloom/auth/internal/access"
-	"github.com/example/runloom/auth/internal/consumer"
-	"github.com/example/runloom/auth/internal/mcpaccess"
+	"github.com/itsneel/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/consumer"
+	"github.com/itsneel/runloom/auth/internal/mcpaccess"
 	"github.com/stretchr/testify/require"
 )
 

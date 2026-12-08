@@ -1,8 +1,8 @@
 package engine
 
 import (
-	"github.com/example/runloom/workflows/internal/definition"
-	"github.com/example/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func promptPayload(s model.Step, values *definition.Context, fields map[string]any) error {

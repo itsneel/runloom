@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/example/runloom/management/internal/budget"
+	"github.com/itsneel/runloom/management/internal/budget"
 	"github.com/google/uuid"
 )
 

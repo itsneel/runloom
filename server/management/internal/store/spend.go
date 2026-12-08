@@ -2,8 +2,8 @@ package store
 
 import (
 	"context"
-	"github.com/example/runloom/management/internal/budget"
-	"github.com/example/runloom/management/internal/usage"
+	"github.com/itsneel/runloom/management/internal/budget"
+	"github.com/itsneel/runloom/management/internal/usage"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )

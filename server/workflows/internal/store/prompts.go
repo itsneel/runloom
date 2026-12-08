@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/example/runloom/workflows/internal/prompts"
-	"github.com/example/runloom/workflows/internal/recordset"
+	"github.com/itsneel/runloom/workflows/internal/prompts"
+	"github.com/itsneel/runloom/workflows/internal/recordset"
 )
 
 var ErrPromptConflict = errors.New("prompt changed; refresh before saving")

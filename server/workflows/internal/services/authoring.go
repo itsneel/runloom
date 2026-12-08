@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/example/runloom/workflows/internal/access"
-	"github.com/example/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 // Explicitly preserve the optional atomic port through the composition adapter.
