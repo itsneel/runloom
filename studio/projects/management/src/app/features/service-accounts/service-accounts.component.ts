@@ -56,6 +56,7 @@ export class ServiceAccounts implements OnChanges, OnDestroy {
   definitions: { id: string; name: string; latest_version: number; published_versions: number[]; published_kind: string }[] = [];
   scopes = ['workflows:read', 'runs:start', 'runs:read', 'runs:cancel', 'runs:callback', 'mcp:access'];
   policy: Policy = this.emptyPolicy();
+  attemptedSave = false;
   editing = '';
   credentials?: Credentials;
   busy = false;
@@ -79,8 +80,7 @@ export class ServiceAccounts implements OnChanges, OnDestroy {
   ngOnChanges(): void {
     this.dialogs.cancel();
     this.credentials = undefined;
-    this.editing = '';
-    this.policy = this.emptyPolicy();
+    this.reset();
     void this.load();
   }
   ngOnDestroy(): void {
@@ -163,11 +163,28 @@ export class ServiceAccounts implements OnChanges, OnDestroy {
   toggleVersion(grant: Grant, version: number, checked: boolean): void {
     grant.versions = checked ? [...grant.versions, version].sort((a, b) => a - b) : grant.versions.filter(v => v !== version);
   }
-  get incompleteGrants(): boolean {
-    return this.policy.grants.some(g => !g.definition_id || !g.versions.length);
+  get policyError(): string {
+    const policy = this.policy;
+    if (!policy.name.trim()) return 'Enter a service account name.';
+    if (!policy.scopes.length) return 'Select at least one allowed operation.';
+    if (!Number.isInteger(policy.requests_per_minute) || policy.requests_per_minute < 1 || policy.requests_per_minute > 10000) {
+      return 'Enter a whole number from 1 to 10000 for requests per minute.';
+    }
+    if (!Number.isInteger(policy.max_concurrent_runs) || policy.max_concurrent_runs < 1 || policy.max_concurrent_runs > 100) {
+      return 'Enter a whole number from 1 to 100 for concurrent parent runs.';
+    }
+    if (policy.all_workflows) return '';
+    if (!policy.grants.length && !policy.scopes.includes('mcp:access')) {
+      return 'Add a workflow grant or choose All workflows in this team.';
+    }
+    if (policy.grants.some(grant => !grant.definition_id || !grant.versions.length)) {
+      return 'Choose a published workflow and at least one version for each grant.';
+    }
+    return '';
   }
   edit(account: Account): void {
     if (this.credentials) return;
+    this.attemptedSave = false;
     this.editing = account.client_id;
     const { name, scopes, grants, requests_per_minute, max_concurrent_runs } = account;
     this.policy = structuredClone({
@@ -180,10 +197,14 @@ export class ServiceAccounts implements OnChanges, OnDestroy {
     });
   }
   reset(): void {
+    this.attemptedSave = false;
     this.editing = '';
     this.policy = this.emptyPolicy();
   }
   async save(): Promise<void> {
+    if (this.busy || this.credentials) return;
+    this.attemptedSave = true;
+    if (this.policyError) return;
     const body = {
       ...this.policy,
       grants: this.policy.all_workflows ? [] : this.policy.grants.map((g) => ({

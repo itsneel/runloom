@@ -27,7 +27,7 @@ await page.route('**/api/**', async route => {
   if (path.endsWith('/service-accounts')) {
     if (method === 'GET') return route.fulfill({ json: accounts });
     createBody = route.request().postDataJSON();
-    const account = { ...createBody, client_id: accounts.length ? 'synthetic-authoring-client-id' : 'synthetic-client-id', status: 'active' };
+    const account = { ...createBody, client_id: accounts.length ? `synthetic-client-id-${accounts.length}` : 'synthetic-client-id', status: 'active' };
     accounts.push(account);
     return route.fulfill({ status: 201, json: { account, client_id: account.client_id, client_secret: firstSecret } });
   }
@@ -98,7 +98,9 @@ try {
   const access = page.getByLabel('Workflow access');
   await page.waitForFunction(() => document.querySelector('select[name=workflowAccess]')?.selectedOptions[0]?.textContent.trim() === 'All workflows in this team');
   await access.selectOption({label:'Selected workflows'});
-  assert.equal(await page.getByRole('button', {name:'Save permissions'}).isDisabled(), true);
+  await page.getByRole('button', {name:'Save permissions'}).click();
+  await page.getByRole('alert').filter({hasText:'Add a workflow grant'}).waitFor();
+  assert.equal(updateBody.all_workflows, true);
   await page.getByRole('button', {name:'Cancel editing'}).click();
   await page.getByRole('button', {name:'Create credentials'}).waitFor();
   assert.equal(await cancelScope.isEnabled(), true, 'Creation form should allow selecting scopes again');
@@ -132,7 +134,30 @@ try {
   await secret.waitFor();
   assert.deepEqual(createBody.grants, []);
   assert.deepEqual(createBody.scopes, ['mcp:access']);
+  await page.getByRole('button', {name:'I saved the secret — hide it'}).click();
+  await page.goto(new URL('/management/service-accounts', page.url()).href);
+  await signIn();
+  const create = page.getByRole('button', {name:'Create credentials'});
+  const accountsBefore = accounts.length;
+  await page.getByRole('button', {name:'Add workflow grant'}).click();
+  await access.selectOption({label:'All workflows in this team'});
+  await create.click();
+  await page.getByRole('alert').filter({hasText:'Enter a service account name.'}).waitFor();
+  await page.getByLabel('Service account name').fill('Team integration');
+  for (const scope of ['workflows:read', 'runs:start', 'runs:read']) {
+    await page.getByRole('checkbox', {name:scope, exact:true}).uncheck();
+  }
+  await create.click();
+  await page.getByRole('alert').filter({hasText:'Select at least one allowed operation.'}).waitFor();
+  assert.equal(accounts.length, accountsBefore);
+  await page.getByRole('checkbox', {name:'runs:read', exact:true}).check();
+  await create.click();
+  await secret.waitFor();
+  assert.equal(accounts.length, accountsBefore + 1);
+  assert.equal(createBody.all_workflows, true);
+  assert.deepEqual(createBody.grants, []);
+  assert.deepEqual(createBody.scopes, ['runs:read']);
   assert.deepEqual(errors, []);
-  console.log('PASS published version selection, credential lifecycle, MCP scope selection and authoring-only account creation');
+  console.log('PASS published version selection, credential lifecycle, MCP scope selection, authoring-only and team-wide account creation');
 } catch (error) { console.error('Browser runtime errors:', errors); throw error; }
 finally { await browser.close(); }
