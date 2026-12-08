@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
-import type { DefinitionCommit, DefinitionHistory } from '../../../../core/models/workflow.types';
+import type { DefinitionCommit, DefinitionHistory } from '../../../core/models/workflow.types';
 
 @Component({
   selector: 'runloom-publish-history',
@@ -10,12 +10,16 @@ import type { DefinitionCommit, DefinitionHistory } from '../../../../core/model
 })
 export class PublishHistoryComponent implements OnChanges {
   @Input({ required: true }) history!: DefinitionHistory;
+  @Input() inDialog = false;
   @Output() inspectVersion = new EventEmitter<number>();
   releases: { version: number; retired: boolean; commit?: DefinitionCommit }[] = [];
 
   ngOnChanges(): void {
-    const commits = new Map(this.history.publishes?.map(commit => [commit.published_version, commit]));
-    this.releases = [...this.history.published_versions]
+    const commits = new Map<number, DefinitionCommit>();
+    for (const commit of [...(this.history.commits ?? []), ...(this.history.publishes ?? [])]) {
+      if (commit.kind === 'publish' && commit.published_version) commits.set(commit.published_version, commit);
+    };
+    this.releases = [...(this.history.published_versions ?? [])]
       .sort((a, b) => b - a)
       .map(version => ({ version, retired: !!this.history.retired, commit: commits.get(version) }));
   }

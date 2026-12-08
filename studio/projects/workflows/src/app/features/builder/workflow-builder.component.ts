@@ -1,4 +1,4 @@
-import { PublishHistoryComponent } from './components/publish-history/publish-history.component';
+import { PublishHistoryComponent } from '../../shared/components/publish-history/publish-history.component';
 import type { WorkflowStep } from '../../core/models/workflow.types';
 import { SignalHandlers } from './components/signal-handlers/signal-handlers.component';
 import type { AuthoringDraftRequest } from '@runloom/studio-platform';

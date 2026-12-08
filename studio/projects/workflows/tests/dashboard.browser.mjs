@@ -8,6 +8,7 @@ const page = await browser.newPage({viewport: {width: 1440, height: 1000}});
 page.setDefaultTimeout(15000);
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
+let historyReads = 0, failHistory = false;
 let detailReads = 0, lockReads = 0, releases = 0, failList = false, failDetails = false;
 const summaries = [
   {id: 'billing', name: 'Billing approval', project_id: 'default', latest_version: 3, published_kind: 'main', has_draft: true},
@@ -33,6 +34,17 @@ try {
     if (path === '/api/v1/auth/config' && process.env.RUNLOOM_DASHBOARD_LIVE_LOGIN !== '1') return route.fulfill({status: 503, json: {}});
     if (path === '/api/v1/studio/projects') return reply([{id: 'default', name: 'General'}, {id: 'second', name: 'Messaging'}, {id: 'empty', name: 'Empty project'}]);
     if (path === '/api/v1/studio/definitions') return failList ? route.fulfill({status: 503, json: {error: 'Unavailable'}}) : reply(summaries);
+    if (path.endsWith('/history')) {
+      historyReads++;
+      if (failHistory) return route.fulfill({status: 503, json: {}});
+      const id = path.split('/').at(-2);
+      const publishes = id === 'billing' ? [
+        {published_version: 1, message: 'Publish the initial billing review', actor: 'Alex Morgan', commit_id: 'e2c7d10', created_at: '2026-12-01T09:10:00Z'},
+        {published_version: 2, message: 'Send a reminder after 24 hours', actor: 'Sam Rivera', commit_id: '720abf4', created_at: '2026-12-03T11:00:00Z'},
+        {published_version: 3, message: 'Route high-value invoices to finance review', actor: 'Alex Morgan', commit_id: 'f836a05', created_at: '2026-12-07T08:45:00Z'},
+      ].map(commit => ({...commit, kind: 'publish'})) : [];
+      return reply({definition_id: id, latest_version: publishes.length, published_versions: publishes.map(c => c.published_version), commits: [], publishes});
+    }
     if (path.endsWith('/edit-lock')) {
       lockReads++;
       if (method === 'DELETE') releases++;
@@ -64,6 +76,33 @@ try {
   assert.equal(lockReads, 0, 'Landing must not request edit locks');
   assert.equal(await page.locator('runloom-workflow-graph').count(), 0);
   assert.equal(await dashboard.locator('tbody tr').count(), 2);
+  assert.equal(historyReads, 0, 'History is fetched on demand');
+  const historyButton = dashboard.getByRole('button', {name: 'Publish history for Billing approval'});
+  const historyDialog = page.getByRole('dialog', {name: 'Publish history'});
+  await historyButton.hover();
+  assert.equal(await historyButton.evaluate(el => getComputedStyle(el, '::after').content), '"Publish history"');
+  if (process.env.RUNLOOM_SCREENSHOT_DIR) await dashboard.locator('.library').screenshot({path: `${process.env.RUNLOOM_SCREENSHOT_DIR}/workflow-row-actions.png`});
+  await historyButton.focus();
+  await page.keyboard.press('Enter');
+  await historyDialog.getByText('Route high-value invoices to finance review').waitFor();
+  assert.deepEqual(await historyDialog.locator('li strong').allTextContents(), ['Version 3', 'Version 2', 'Version 1']);
+  const latest = historyDialog.locator('li').first();
+  assert.match(await latest.innerText(), /Latest/);
+  assert.match(await latest.innerText(), /Alex Morgan/);
+  assert.equal(await latest.locator('time').getAttribute('datetime'), '2026-12-07T08:45:00Z');
+  assert.equal(await latest.locator('code').innerText(), 'f836a05');
+  if (process.env.RUNLOOM_SCREENSHOT_DIR) await historyDialog.screenshot({path: `${process.env.RUNLOOM_SCREENSHOT_DIR}/workflow-publish-history.png`});
+  await page.keyboard.press('Escape');
+  await historyDialog.waitFor({state: 'hidden'});
+  assert(await historyButton.evaluate(el => el === document.activeElement), 'Escape restores focus to the row action');
+  failHistory = true;
+  await dashboard.getByRole('button', {name: 'Publish history for Customer onboarding'}).click();
+  await historyDialog.getByRole('alert').waitFor();
+  failHistory = false;
+  await historyDialog.getByRole('button', {name: 'Try again'}).click();
+  await historyDialog.getByText('No versions published yet.').waitFor();
+  await historyDialog.getByRole('button', {name: 'Close publish history'}).click();
+  assert.equal(lockReads, 0, 'Inspecting publish history must not take an edit lock');
   await dashboard.getByText('Billing approval', {exact: true}).click();
   assert.equal(detailReads, 0, 'Only Details opens an existing workflow');
   await page.getByLabel('Search workflows', {exact: true}).fill('onboard');
@@ -81,9 +120,10 @@ try {
   await details('Billing approval').waitFor();
   failDetails = true;
   await details('Billing approval').click();
-  await page.waitForFunction(() => document.querySelector('runloom-notice'));
-  assert.equal(await page.locator('runloom-workflow-graph').count(), 0, 'Failed details stays on dashboard');
+  await page.getByRole('heading', {name: 'Unable to open this page'}).waitFor();
+  assert.equal(await page.locator('runloom-workflow-graph').count(), 0, 'A failed request must not open the workflow graph');
   failDetails = false;
+  await page.goBack();
   await details('Billing approval').click();
   await page.getByLabel('Workflow name', {exact: true}).waitFor();
   assert.equal(await page.getByLabel('Workflow name', {exact: true}).inputValue(), 'Billing approval');

@@ -1,3 +1,4 @@
+import { WorkflowHistoryDialog } from './workflow-history-dialog.component';
 import { WorkflowTransfer } from './workflow-transfer.component';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
@@ -8,7 +9,7 @@ import { filterWorkflows, WorkflowStatusFilter } from './workflow-dashboard.mode
 
 @Component({
   selector: 'runloom-workflow-dashboard',
-  imports: [CommonModule, FormsModule, UiIcon, WorkflowTransfer],
+  imports: [CommonModule, FormsModule, UiIcon, WorkflowTransfer, WorkflowHistoryDialog],
   templateUrl: './workflow-dashboard.component.html',
   styleUrl: './workflow-dashboard.component.scss',
 })
@@ -38,6 +39,7 @@ export class WorkflowDashboard {
   @Output() backToProjects = new EventEmitter<void>();
   @Output() deleteWorkflow = new EventEmitter<string>();
   draftOnly(item: DefinitionSummary): boolean { return item.has_draft && !(item.latest_version > 0) && !item.published_versions?.length; }
+  historyWorkflow?: DefinitionSummary;
   search = '';
   selectedExample: 'review' | 'parallel-subworkflows' = 'review';
   status: WorkflowStatusFilter = 'all';

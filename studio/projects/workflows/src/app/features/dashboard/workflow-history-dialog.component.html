@@ -1,0 +1,15 @@
+<dialog #dialog aria-labelledby="publish-history-title" aria-describedby="history-workflow-name" (close)="dismiss.emit()" (click)="$event.target === dialog && dialog.close()">
+  <div class="panel">
+    <header>
+      <div><h2 id="publish-history-title">Publish history</h2><p id="history-workflow-name">{{ workflow.name }}</p></div>
+      <button type="button" aria-label="Close publish history" autofocus (click)="dialog.close()"><runloom-icon name="close" /></button>
+    </header>
+    <section>
+      @if (history(); as result) {
+        <runloom-publish-history [history]="result" [inDialog]="true" />
+      } @else if (failed()) {
+        <p role="alert">Could not load publish history.</p><button type="button" (click)="load()">Try again</button>
+      } @else { <p role="status">Loading publish history…</p> }
+    </section>
+  </div>
+</dialog>

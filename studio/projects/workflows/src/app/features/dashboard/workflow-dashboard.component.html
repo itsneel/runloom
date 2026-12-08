@@ -2,7 +2,7 @@
   <button *ngIf="showNavigationToggle" class="navigation-toggle" type="button" aria-label="Toggle workspace sidebar" aria-controls="workspace-sidebar" [attr.aria-expanded]="navigationExpanded" (click)="toggleNavigation.emit()"><runloom-icon name="sidebar" /></button>
   <button *ngIf="showProjectsBack" class="navigation-toggle" type="button" (click)="backToProjects.emit()">Back to projects</button>
   <header class="page-heading">
-    <div><p class="eyebrow">Workflow library / {{ projectName }}</p><h1 id="workflows-heading">Workflows</h1><p>Browse your workflows. Open Details to view the graph or start editing.</p></div>
+    <div><p class="eyebrow">Workflow library / {{ projectName }}</p><h1 id="workflows-heading">Workflows</h1><p>Open a workflow to view its graph or start editing.</p></div>
     <button class="primary" type="button" [disabled]="!canCreate || !!openingId" (click)="create.emit()"><runloom-icon name="plus" /> New workflow</button>
   </header>
   <runloom-workflow-transfer #transfer [projectId]="projectId" [projects]="projects" (saved)="reload.emit()" />
@@ -35,12 +35,24 @@
         <div class="table-scroll" *ngIf="rows.length">
           <table>
             <caption class="sr-only">Workflow names, IDs, published versions and saved drafts. Details opens the selected workflow.</caption>
-            <thead><tr><th scope="col">Workflow</th><th scope="col">Published version</th><th scope="col">Saved draft</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th scope="col">Workflow</th><th scope="col">Published version</th><th scope="col">Saved draft</th><th scope="col" class="actions-heading">Actions</th></tr></thead>
             <tbody><tr *ngFor="let item of rows; trackBy: trackWorkflow">
               <td><div class="identity"><span class="workflow-icon"><runloom-icon name="workflow" /></span><div><strong>{{ item.name }}</strong><code>{{ item.id }}</code></div></div></td>
               <td><span class="badge" [class.published]="!item.retired && item.latest_version > 0">{{ item.retired ? 'Retired' : item.latest_version > 0 ? 'Published · v' + item.latest_version : 'Not published' }}</span><small *ngIf="item.latest_version > 0 && item.published_kind">{{ item.published_kind === 'child' ? 'Child workflow' : 'Main workflow' }}</small></td>
               <td><span class="draft-label">{{ item.has_draft ? 'Draft available' : 'No saved draft' }}</span></td>
-              <td class="actions"><button type="button" [attr.aria-label]="'Details for ' + item.name" [disabled]="busy || !!openingId" (click)="details.emit(item.id)">{{ openingId === item.id ? 'Opening…' : 'Details' }}<runloom-icon name="arrow" /></button><button *ngIf="canCreate" type="button" (click)="transfer.open('duplicate', item)">Duplicate to…</button><button *ngIf="item.latest_version" type="button" (click)="transfer.open('export', item)">Export release</button><button *ngIf="canDelete && draftOnly(item)" class="danger" type="button" [disabled]="busy || !!openingId" [attr.aria-label]="'Delete workflow ' + item.name" (click)="deleteWorkflow.emit(item.id)">Delete</button></td>
+              <td class="actions"><div class="row-actions">
+                <button type="button" data-tip="Open workflow" [attr.aria-label]="'Details for ' + item.name" [disabled]="busy || !!openingId" (click)="details.emit(item.id)"><runloom-icon name="arrow" /></button>
+                <button type="button" data-tip="Publish history" [attr.aria-label]="'Publish history for ' + item.name" (click)="historyWorkflow = item">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h5m8 0h5"/><circle cx="12" cy="12" r="4"/></svg>
+                </button>
+                <button *ngIf="canCreate" type="button" data-tip="Duplicate to…" [attr.aria-label]="'Duplicate to… ' + item.name" (click)="transfer.open('duplicate', item)"><runloom-icon name="copy" /></button>
+                <button *ngIf="item.latest_version" type="button" data-tip="Export release" [attr.aria-label]="'Export release for ' + item.name" (click)="transfer.open('export', item)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>
+                </button>
+                <button *ngIf="canDelete && draftOnly(item)" class="danger" type="button" data-tip="Delete draft" [disabled]="busy || !!openingId" [attr.aria-label]="'Delete workflow ' + item.name" (click)="deleteWorkflow.emit(item.id)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
+                </button>
+              </div></td>
             </tr></tbody>
           </table>
         </div>
@@ -56,4 +68,7 @@
       </ng-container>
     </ng-container>
   </section>
+  @if (historyWorkflow && !loading && !error && workflows.includes(historyWorkflow)) {
+    <runloom-workflow-history-dialog [workflow]="historyWorkflow" (dismiss)="historyWorkflow = undefined" />
+  }
 </main>

@@ -40,10 +40,14 @@ tbody tr:hover { background: color-mix(in srgb, var(--rl-soft) 55%, transparent)
 .badge.published { background: var(--rl-success-soft); color: var(--rl-success); }
 td small { display: block; color: var(--rl-secondary); font-size: 11px; margin-top: 6px; }
 .draft-label { font-size: 12px; color: var(--rl-secondary); white-space: nowrap; }
-.actions { text-align: right; }
-.actions button { color: var(--rl-accent); }
-.actions button.danger { color: var(--rl-danger, #c34646); margin-inline-start: 8px; }
-.actions runloom-icon { --rl-icon-size: 14px; }
+.actions-heading { text-align: right; }
+.row-actions { display: flex; justify-content: flex-end; gap: 3px; }
+.row-actions button { position: relative; width: 34px; height: 34px; min-height: 34px; padding: 0; border-color: transparent; background: transparent; color: var(--rl-secondary); }
+.row-actions button:is(:hover, :focus-visible) { background: var(--rl-accent-soft); color: var(--rl-accent); }
+.row-actions button.danger:is(:hover, :focus-visible) { color: var(--rl-danger); }
+.row-actions button:focus-visible { outline: 2px solid var(--rl-accent); }
+.row-actions svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.row-actions button:is(:hover, :focus-visible)::after { content: attr(data-tip); position: absolute; z-index: 2; bottom: calc(100% + 3px); right: 0; width: max-content; padding: 5px 9px; border-radius: 5px; background: var(--rl-ink); color: var(--rl-canvas); font-size: 11px; font-weight: 550; pointer-events: none; }
 footer { padding: 15px 22px; border-top: 1px solid var(--rl-divider); font-size: 11px; color: var(--rl-secondary); }
 .empty { padding: 60px 24px; text-align: center; }
 .empty-icon { margin: 0 auto 16px; width: 48px; height: 48px; }
