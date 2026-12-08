@@ -1,3 +1,4 @@
+import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
@@ -22,7 +23,7 @@ import { parsePromptTags, promptTagsError } from './models/prompt-tags';
 
 @Component({
   selector: 'runloom-prompt-library',
-  imports: [TableAction, CommonModule, FormsModule, Notice],
+  imports: [FieldValidation, TableAction, CommonModule, FormsModule, Notice],
   templateUrl: './prompt-library.component.html',
   styleUrls: ['../../shared/styles/dashboard.scss', './prompt-library.component.scss'],
 })
@@ -75,6 +76,21 @@ export class PromptLibrary implements OnChanges, OnDestroy {
     const errors = promptFieldErrors(this.draft);
     const tagsError = promptTagsError(parsePromptTags(this.tagsInput));
     if (tagsError) errors['tags'] = tagsError;
+    this.draft.template.variables.forEach((v, i) => {
+      if (!/^[a-z][a-z0-9_-]{0,63}$/.test(v.name) || this.draft!.template.variables.some((other, j) => i !== j && other.name === v.name)) {
+        errors['variable' + i] = 'Use a unique lowercase input name.';
+      }
+      if (!v.required && !this.defaultEnabled[i]) errors['enabled' + i] = 'Provide a default for an optional input.';
+      if (this.defaultEnabled[i] && v.type !== 'string') {
+        try {
+          const value = JSON.parse(this.defaults[i]);
+          const matches = v.type === 'array' ? Array.isArray(value) :
+            v.type === 'integer' ? Number.isInteger(value) :
+            value !== null && !Array.isArray(value) && typeof value === v.type;
+          if (!matches) errors['default' + i] = 'Use a value of type ' + v.type + '.';
+        } catch { errors['default' + i] = 'Enter valid JSON.'; }
+      }
+    });
     return errors;
   }
   renamePrompt(name: string): void {
@@ -334,8 +350,8 @@ export class PromptLibrary implements OnChanges, OnDestroy {
     this.error = '';
     this.notice = '';
     if (Object.keys(this.fieldErrors).length) {
-      this.error = 'Check the highlighted fields before saving or publishing this prompt.';
-      this.cd.markForCheck();
+      this.cd.detectChanges();
+      this.editorPanel?.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       return;
     }
     const generation = this.generation;
@@ -381,16 +397,23 @@ export class PromptLibrary implements OnChanges, OnDestroy {
     this.preview = '';
     this.notice = 'Revision copied into the editor. Save or publish to keep it.';
   }
-  async render(): Promise<void> {
+  async render(fields: FieldValidation): Promise<void> {
     if (!this.draft || this.busy || !this.auth.canEdit()) return;
     const generation = this.generation;
     this.busy = true;
     this.error = '';
     this.preview = '';
+    let inputs: unknown;
     try {
-      const inputs = JSON.parse(this.samples);
+      inputs = JSON.parse(this.samples);
       if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs))
-        throw new Error('Sample inputs must be a JSON object.');
+        throw new Error('Expected an object.');
+    } catch {
+      this.busy = false;
+      fields.reject('samples', 'Enter a JSON object.');
+      return;
+    }
+    try {
       const result = await this.api.post(this.teamId, 'prompts/preview', {
         template: this.prepared().template,
         inputs,

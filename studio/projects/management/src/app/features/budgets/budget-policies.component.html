@@ -11,12 +11,12 @@
 <runloom-notice *ngIf="notice" [message]="notice" tone="success" (dismissed)="notice = ''" />
 <p *ngIf="busy" role="status">Loading or saving budget policies…</p>
 <p *ngIf="!teamId">Choose a team to view its project budgets.</p>
-<form *ngIf="draft as p" (ngSubmit)="save()" aria-label="Budget policy editor">
+<form *ngIf="draft as p" rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && save()" aria-label="Budget policy editor">
   <fieldset [disabled]="busy">
     <legend>{{ p.revision ? 'Edit policy' : 'New soft and hard limit policy' }}</legend>
     <label
       >Policy name<input
-        name="policy-name"
+        name="policy-name" pattern=".*\S.*"
         aria-label="Policy name"
         [(ngModel)]="p.name"
         required
@@ -25,14 +25,15 @@
     <div class="limit-fields">
       <label
         >Soft limit (USD)<input
-          name="soft-limit"
+          name="soft-limit" pattern="[0-9]{1,9}(\.[0-9]{1,12})?"
+          [attr.data-field-error]="limitError(p)"
           aria-label="Soft limit USD"
           [(ngModel)]="p.soft_usd"
           inputmode="decimal"
           placeholder="Optional — log and continue" /></label
       ><label
         >Hard limit (USD)<input
-          name="hard-limit"
+          name="hard-limit" pattern="[0-9]{1,9}(\.[0-9]{1,12})?"
           aria-label="Hard limit USD"
           [(ngModel)]="p.hard_usd"
           inputmode="decimal"
@@ -45,7 +46,7 @@
     </p>
     <label><input type="checkbox" name="enabled" [(ngModel)]="p.enabled" /> Policy enabled</label>
     <label
-      ><input type="checkbox" name="all-projects" [(ngModel)]="allProjects" /> Apply automatically
+      ><input type="checkbox" name="all-projects" [attr.data-field-error]="!allProjects && !p.projects.length ? 'Choose projects or apply to all.' : null" [(ngModel)]="allProjects" /> Apply automatically
       to all current and future projects</label
     >
     <fieldset *ngIf="!allProjects">
@@ -78,7 +79,7 @@
     </details>
     <label
       >Reason for change<textarea
-        name="change-reason"
+        name="change-reason" [attr.data-field-error]="!p.reason.trim() ? 'Required.' : null"
         aria-label="Reason for change"
         [(ngModel)]="p.reason"
         required

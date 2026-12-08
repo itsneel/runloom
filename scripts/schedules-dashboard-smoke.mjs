@@ -67,7 +67,7 @@ try {
     shell.error='';auth.bearer=async()=>'synthetic';auth.profile.set(profile);auth.organizationId.set('org');auth.teamId.set('team');auth.signedIn.set(true);
   },profile);
   await button('New workflow').waitFor();
-  assert.equal(await button('Schedules').count(),0, 'schedules removed from workflow navigation');
+  assert.equal(await page.locator('runloom-studio').getByRole('button',{name:'Schedules',exact:true}).count(),0, 'schedules removed from workflow navigation');
   // The builder shortcut must use the normal workflow discard guard.
   await page.evaluate(() => window.ng.getComponent(document.querySelector('runloom-studio')).definition.name='Unsaved workflow');
   await page.evaluate(() => { void window.ng.getComponent(document.querySelector('runloom-studio')).openSchedules(); });
@@ -117,11 +117,12 @@ try {
   await button('View run scheduled-run').click();
   await page.getByRole('heading',{name:'Workflow run history',exact:true}).waitFor();
   await page.locator('runloom-run-history pre').filter({hasText:'Avery'}).waitFor();
+  await page.keyboard.press('Escape');
   await button('Schedules').click();
   await create('Hourly checks'); await button('Create schedule').click();
   await page.waitForFunction(()=>document.querySelectorAll('.schedule-card').length===2);
   await create('Once only','once');
-  await page.getByRole('textbox',{name:'Schedule date'}).fill('2030-01-01T12:30');
+  await page.getByLabel('Schedule date',{exact:true}).fill('2030-01-01T12:30');
   await button('Create schedule').click();
   await page.waitForFunction(()=>document.querySelectorAll('.schedule-card').length===3);
   assert.equal(schedules.get('team')[1].interval_seconds,3600);

@@ -99,7 +99,8 @@ try {
   await page.waitForFunction(() => document.querySelector('select[name=workflowAccess]')?.selectedOptions[0]?.textContent.trim() === 'All workflows in this team');
   await access.selectOption({label:'Selected workflows'});
   await page.getByRole('button', {name:'Save permissions'}).click();
-  await page.getByRole('alert').filter({hasText:'Add a workflow grant'}).waitFor();
+  assert.equal(await access.getAttribute('aria-invalid'), 'true');
+  assert.equal(await access.evaluate(el => el === document.activeElement), true);
   assert.equal(updateBody.all_workflows, true);
   await page.getByRole('button', {name:'Cancel editing'}).click();
   await page.getByRole('button', {name:'Create credentials'}).waitFor();
@@ -142,13 +143,15 @@ try {
   await page.getByRole('button', {name:'Add workflow grant'}).click();
   await access.selectOption({label:'All workflows in this team'});
   await create.click();
-  await page.getByRole('alert').filter({hasText:'Enter a service account name.'}).waitFor();
+  assert.equal(await page.getByLabel('Service account name').getAttribute('aria-invalid'), 'true');
+  assert.equal(await page.getByLabel('Service account name').evaluate(el => el === document.activeElement), true);
   await page.getByLabel('Service account name').fill('Team integration');
   for (const scope of ['workflows:read', 'runs:start', 'runs:read']) {
     await page.getByRole('checkbox', {name:scope, exact:true}).uncheck();
   }
   await create.click();
-  await page.getByRole('alert').filter({hasText:'Select at least one allowed operation.'}).waitFor();
+  assert.equal(await page.getByRole('checkbox', {name:'workflows:read', exact:true}).getAttribute('aria-invalid'), 'true');
+  assert.equal(await page.getByRole('checkbox', {name:'workflows:read', exact:true}).evaluate(el => el === document.activeElement), true);
   assert.equal(accounts.length, accountsBefore);
   await page.getByRole('checkbox', {name:'runs:read', exact:true}).check();
   await create.click();

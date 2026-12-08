@@ -1,3 +1,4 @@
+import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import {
   Component,
   Input,
@@ -16,7 +17,7 @@ import { TableAction, AuthService, injectDialogs, UiIcon } from '@runloom/studio
 
 @Component({
   selector: 'runloom-workflow-variables',
-  imports: [TableAction, FormsModule, UiIcon],
+  imports: [FieldValidation, TableAction, FormsModule, UiIcon],
   templateUrl: './workflow-variables.component.html',
   styleUrls: ['../../shared/styles/management-forms.scss', './workflow-variables.component.scss'],
 })
@@ -96,6 +97,14 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
     this.message.set('');
     this.editor?.nativeElement.showModal();
   }
+  get duplicateName(): boolean {
+    return !this.selected && Object.prototype.hasOwnProperty.call(this.variables(), this.name);
+  }
+  get jsonError(): string | null {
+    if (this.format !== 'json') return null;
+    try { JSON.parse(this.value); return null; }
+    catch { return 'Enter valid JSON.'; }
+  }
   async save(): Promise<void> {
     if (this.busy() || !this.loaded() || !this.auth.canEdit() || (this.selected && !this.auth.teamAdmin())) return;
     if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(this.name)) {
@@ -104,7 +113,7 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
       );
       return;
     }
-    if (!this.selected && Object.prototype.hasOwnProperty.call(this.variables(), this.name)) {
+    if (this.duplicateName) {
       this.message.set('This variable name already exists.');
       return;
     }

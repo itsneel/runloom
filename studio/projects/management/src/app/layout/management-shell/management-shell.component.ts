@@ -1,3 +1,4 @@
+import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
@@ -36,7 +37,7 @@ type TeamMember = Member & { inherited?: boolean };
 
 @Component({
   selector: 'runloom-management',
-  imports: [
+  imports: [FieldValidation,
     TableAction,
     CommonModule,
     FormsModule,

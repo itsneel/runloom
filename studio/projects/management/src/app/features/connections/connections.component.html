@@ -80,21 +80,22 @@
     </table>
   </div>
   @if (formOpen) {
-    <form class="connection-form" (ngSubmit)="save()">
+    <form class="connection-form" rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && save()">
       <header>
         <h3>{{ editing ? 'Edit connection' : 'New connection' }}</h3>
         <button type="button" [disabled]="busy" (click)="close()">Close</button>
       </header>
       <fieldset [disabled]="busy">
         <div class="form-grid">
-          <label>Name<input name="name" [(ngModel)]="draft.name" required maxlength="120" /></label>
+          <label>Name<input name="name" pattern=".*\S.*" [(ngModel)]="draft.name" required maxlength="120" /></label>
           <label
             >Connection ID<input
               name="id"
               [(ngModel)]="draft.id"
               [readOnly]="editing"
               required
-              pattern="[a-z][a-z0-9-]{0,63}"
+              pattern="[a-z][a-z0-9\-]{0,63}"
+              [attr.data-field-error]="duplicateID ? 'This ID already exists.' : null"
             /><small>Lowercase letters, digits and hyphens. Referenced by workflows.</small></label
           >
           <label
@@ -117,7 +118,7 @@
             </select></label
           >
           <label
-            >Host<input name="host" [(ngModel)]="draft.host" required placeholder="db.example.com"
+            >Host<input name="host" pattern=".*\S.*" [(ngModel)]="draft.host" required placeholder="db.example.com"
           /></label>
           <label
             >Port<input

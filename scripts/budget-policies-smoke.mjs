@@ -189,7 +189,7 @@ try {
     .getByRole("button", { name: "Save policy", exact: true })
     .click();
   await budgets
-    .getByText("Select at least one project, or apply to all projects.")
+    .getByText("Choose projects or apply to all.")
     .waitFor();
   assert.equal(writes.length, 1);
   await budgets.getByLabel("Operations", { exact: true }).check();

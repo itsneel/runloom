@@ -1,3 +1,4 @@
+import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import { CommonModule } from '@angular/common';
 import {
   Component,
@@ -52,7 +53,7 @@ const blank = (): Connection => ({
 
 @Component({
   selector: 'runloom-connections',
-  imports: [TableAction, CommonModule, FormsModule, Notice, UiIcon],
+  imports: [FieldValidation, TableAction, CommonModule, FormsModule, Notice, UiIcon],
   templateUrl: './connections.component.html',
   styleUrls: ['../../shared/styles/management-forms.scss', './connections.component.scss'],
 })
@@ -172,10 +173,13 @@ export class Connections implements OnChanges, OnDestroy {
       this.draft.provider === 'mysql' ? 3306 : this.draft.provider === 'mongodb' ? 27017 : 5432;
     this.draft.srv = false;
   }
+  get duplicateID(): boolean {
+    return !this.editing && this.items.some(item => item.id === this.draft.id);
+  }
   async save(): Promise<void> {
     if (this.busy || !this.auth.canEdit() || (this.editing && !this.auth.teamAdmin()) || !this.configured) return;
     const d = this.draft;
-    if (!this.editing && this.items.some(item => item.id === d.id)) {
+    if (this.duplicateID) {
       this.message = 'This connection ID already exists.';
       this.failed = true;
       return;

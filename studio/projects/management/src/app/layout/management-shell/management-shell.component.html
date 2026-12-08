@@ -83,15 +83,15 @@
             <h3>A new space for your team</h3>
             <p>Workflows, runs, and history stay scoped to each team.</p>
           </div>
-          <form (ngSubmit)="createTeam()">
+          <form rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && createTeam()">
             <input
               name="teamName"
               aria-label="New team name"
-              [(ngModel)]="teamName"
+              [(ngModel)]="teamName" pattern=".*\S.*"
               required
               maxlength="120"
               placeholder="Team name"
-            /><button class="primary" [disabled]="busy || !teamName.trim()">
+            /><button class="primary" [disabled]="busy">
               <runloom-icon name="plus" />Create team
             </button>
           </form>
@@ -113,12 +113,12 @@
           </div>
           @if (auth.teamAdmin()) {
             @if (teamRename; as draft) {
-              <form class="rename-team" (ngSubmit)="renameTeam()">
+              <form class="rename-team" rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && renameTeam()">
                 <label for="existing-team-name">Team name</label>
-                <input id="existing-team-name" name="existingTeamName" [(ngModel)]="draft.name"
+                <input id="existing-team-name" name="existingTeamName" pattern=".*\S.*" [(ngModel)]="draft.name"
                   required maxlength="120" [disabled]="busy" />
                 <button class="primary" type="submit"
-                  [disabled]="busy || !draft.name.trim() || draft.name.trim() === draft.original">Save name</button>
+                  [disabled]="busy || draft.name.trim() === draft.original">Save name</button>
                 <button type="button" [disabled]="busy" (click)="teamRename = undefined">Cancel</button>
               </form>
             }
@@ -128,7 +128,7 @@
                 Add an existing organization member by email. Organization owners and admins already
                 have access.
               </p>
-              <form (ngSubmit)="saveMember(true, teamEmail, teamRole)">
+              <form rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && saveMember(true, teamEmail, teamRole)">
                 <input
                   name="teamEmail"
                   type="email"
@@ -140,9 +140,9 @@
                   <option value="viewer">Viewer</option>
                   <option value="editor">Editor</option>
                   <option value="admin">Admin</option></select
-                ><button class="primary" [disabled]="busy || !teamEmail">Add to team</button>
+                ><button class="primary" [disabled]="busy">Add to team</button>
               </form>
-              <details class="bulk-members">
+              <details class="bulk-members" rlValidate #bulkFields="rlValidate">
                 <summary>Select organization members</summary>
                 <label>Search organization members
                   <input type="search" [(ngModel)]="candidateSearch" placeholder="Search by email" />
@@ -150,7 +150,8 @@
                 @if (candidateError) {
                   <p role="alert">{{ candidateError }} <button type="button" [disabled]="busy" (click)="loadMembers()">Retry</button></p>
                 }
-                <div class="candidate-list">
+                <div class="candidate-list" tabindex="-1" role="group" aria-label="Organization members"
+                  [attr.data-field-error]="!selectedEmails.size ? 'Select at least one member.' : null">
                   @for (email of shownCandidates; track email) {
                     <label><input type="checkbox" [checked]="selectedEmails.has(email)"
                       [disabled]="busy || (selectedEmails.size >= 100 && !selectedEmails.has(email))"
@@ -164,8 +165,8 @@
                     <option value="viewer">Viewer</option><option value="editor">Editor</option><option value="admin">Admin</option>
                   </select>
                 </label>
-                <button type="button" class="primary" [disabled]="busy || !selectedEmails.size"
-                  (click)="addSelectedMembers()">Add selected ({{ selectedEmails.size }})</button>
+                <button type="button" class="primary" [disabled]="busy || !!candidateError"
+                  (click)="bulkFields.validate() && addSelectedMembers()">Add selected ({{ selectedEmails.size }})</button>
               </details>
             </div>
           }
@@ -271,7 +272,7 @@
             Add people by email. They join after verifying their email and signing in. No invitation
             email is sent.
           </p>
-          <form class="add-member" (ngSubmit)="saveMember(false, orgEmail, orgRole)">
+          <form class="add-member" rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && saveMember(false, orgEmail, orgRole)">
             <input
               name="orgEmail"
               type="email"
@@ -285,7 +286,7 @@
               @if (auth.organization()?.role === 'owner') {
                 <option value="owner">Owner</option>
               }</select
-            ><button class="primary" [disabled]="busy || !orgEmail">Add member</button>
+            ><button class="primary" [disabled]="busy">Add member</button>
           </form>
           <div class="member-toolbar">
             <h3>

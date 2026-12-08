@@ -122,7 +122,7 @@
       No published main workflows are available. Publish a workflow in Studio first. Child workflows
       cannot be scheduled.
     </p>
-    <form (ngSubmit)="save()">
+    <form rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && save(fields)">
       <fieldset [disabled]="busy || !auth.canEdit()">
         <label
           >Name<input
@@ -223,7 +223,7 @@
           ><input name="paused" type="checkbox" [(ngModel)]="form.paused" />Create paused</label
         >
       </fieldset>
-      <button class="primary" [disabled]="busy || loading || !auth.canEdit() || !form.definitionId">
+      <button class="primary" [disabled]="busy || loading || !auth.canEdit()">
         {{ busy ? 'Creating…' : 'Create schedule' }}
       </button>
     </form>

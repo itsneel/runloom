@@ -1,3 +1,4 @@
+import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
@@ -14,7 +15,7 @@ import { OrganizationWorkspace } from './state/organization-workspace';
 
 @Component({
   selector: 'runloom-organizations',
-  imports: [CommonModule, FormsModule, Notice],
+  imports: [FieldValidation, CommonModule, FormsModule, Notice],
   templateUrl: './organizations.component.html',
   styleUrls: ['../../shared/styles/dashboard.scss', './organizations.component.scss'],
 })

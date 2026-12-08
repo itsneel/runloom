@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectorRef,
+  ElementRef,
   Component,
   HostListener,
   Input,
@@ -28,6 +29,7 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
   private readonly dialogs = injectDialogs();
   readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
+  private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly cd = inject(ChangeDetectorRef);
   private generation = 0;
   private confirmedExit?: () => boolean;
@@ -133,8 +135,9 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
   async save(form?: NgForm): Promise<void> {
     if (this.busy || !this.configured || !this.auth.canEdit()) return;
     if (this.nameError || this.valueError) {
-      this.messageError = true;
-      this.message = this.nameError || this.valueError;
+      form?.form.markAllAsTouched();
+      this.cd.detectChanges();
+      this.root.nativeElement.querySelector<HTMLElement>('input[aria-invalid="true"]')?.focus();
       return;
     }
     const generation = this.generation;

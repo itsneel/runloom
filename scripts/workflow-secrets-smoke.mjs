@@ -48,7 +48,9 @@ try {
   const save = vault.getByRole('button', { name: 'Save / replace secret', exact: true });
   assert.equal(await vault.getByLabel('Secret origin', { exact: true }).count(), 0);
   await name.fill('INVALID NAME'); await value.fill('synthetic-do-not-echo');
-  assert.equal(await save.isDisabled(), true);
+  await save.click();
+  assert.equal(await name.getAttribute('aria-invalid'), 'true');
+  assert.equal(await name.evaluate(el => el === document.activeElement), true);
   await name.fill('billing-api'); await save.click();
   await vault.getByText(/Secret storage is not configured/).waitFor();
   assert.ok(!(await vault.innerText()).includes('synthetic-do-not-echo'));
@@ -87,7 +89,9 @@ try {
   await vault.getByText('editor-key', { exact: true }).waitFor();
   assert.deepEqual((await metadata()).items.map(item => item.name), ['editor-key']);
   await name.fill('editor-key'); await value.fill('blocked-replacement');
-  assert.equal(await create.isDisabled(), true);
+  await create.click();
+  assert.equal(await name.getAttribute('aria-invalid'), 'true');
+  assert.equal(await name.evaluate(el => el === document.activeElement), true);
   assert.equal(await vault.getByRole('button', { name: /delete/i }).count(), 0);
   await name.fill(''); await value.fill('');
   await page.getByRole('tab', { name: 'Variables' }).click();

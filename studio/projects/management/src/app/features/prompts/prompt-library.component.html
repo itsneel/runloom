@@ -125,23 +125,24 @@
       </div>
     </div>
     <runloom-notice *ngIf="error" title="Prompt action failed" [message]="error" tone="error" (dismissed)="error = ''" />
+    @let errors = fieldErrors;
     <div class="detail-grid">
       <fieldset [disabled]="busy || !auth.canEdit()">
         <div class="two-fields">
           <label>Prompt name<input aria-label="Prompt name" [ngModel]="entry.name" (ngModelChange)="renamePrompt($event)" maxlength="120"
-            [attr.aria-invalid]="!!fieldErrors['name']" [attr.aria-describedby]="fieldErrors['name'] ? 'prompt-name-error' : null" />
-            <span *ngIf="fieldErrors['name']" id="prompt-name-error" class="field-error" role="alert">{{ fieldErrors['name'] }}</span></label
+            [attr.aria-invalid]="!!errors['name']" [attr.aria-describedby]="errors['name'] ? 'prompt-name-error' : null" />
+            <span *ngIf="errors['name']" id="prompt-name-error" class="field-error" role="alert">{{ errors['name'] }}</span></label
           ><label
             >Prompt ID<input
               aria-label="Prompt ID"
               [ngModel]="entry.id"
               (ngModelChange)="editID($event)"
-              [attr.aria-invalid]="!!fieldErrors['id']"
-              [attr.aria-describedby]="fieldErrors['id'] ? 'prompt-id-help prompt-id-error' : 'prompt-id-help'"
+              [attr.aria-invalid]="!!errors['id']"
+              [attr.aria-describedby]="errors['id'] ? 'prompt-id-help prompt-id-error' : 'prompt-id-help'"
               [disabled]="entry.revision > 0"
               placeholder="customer-summary"
           /><small id="prompt-id-help">Generated automatically. You can customize it before the first save.</small>
-            <span *ngIf="fieldErrors['id']" id="prompt-id-error" class="field-error" role="alert">{{ fieldErrors['id'] }}</span></label>
+            <span *ngIf="errors['id']" id="prompt-id-error" class="field-error" role="alert">{{ errors['id'] }}</span></label>
         </div>
         <label
           >Description<textarea
@@ -151,20 +152,20 @@
           ></textarea>
         </label>
         <label>Tags<input aria-label="Prompt tags" [(ngModel)]="tagsInput" placeholder="support, billing, onboarding"
-          [attr.aria-invalid]="!!fieldErrors['tags']" [attr.aria-describedby]="fieldErrors['tags'] ? 'prompt-tags-help prompt-tags-error' : 'prompt-tags-help'" />
+          [attr.aria-invalid]="!!errors['tags']" [attr.aria-describedby]="errors['tags'] ? 'prompt-tags-help prompt-tags-error' : 'prompt-tags-help'" />
           <small id="prompt-tags-help">Separate tags with commas. Up to 20 tags, 40 characters each. Tags are saved in lowercase.</small>
-          <span *ngIf="fieldErrors['tags']" id="prompt-tags-error" class="field-error" role="alert">{{ fieldErrors['tags'] }}</span>
+          <span *ngIf="errors['tags']" id="prompt-tags-error" class="field-error" role="alert">{{ errors['tags'] }}</span>
         </label>
         <label
           >System instructions<textarea
             aria-label="System instructions"
             class="code"
             [(ngModel)]="entry.template.instructions"
-            [attr.aria-invalid]="!!fieldErrors['instructions']"
-            [attr.aria-describedby]="fieldErrors['instructions'] ? 'prompt-instructions-error' : null"
+            [attr.aria-invalid]="!!errors['instructions']"
+            [attr.aria-describedby]="errors['instructions'] ? 'prompt-instructions-error' : null"
             rows="5"
           ></textarea>
-          <span *ngIf="fieldErrors['instructions']" id="prompt-instructions-error" class="field-error" role="alert">{{ fieldErrors['instructions'] }}</span>
+          <span *ngIf="errors['instructions']" id="prompt-instructions-error" class="field-error" role="alert">{{ errors['instructions'] }}</span>
         </label>
         <label
           >Prompt template<textarea
@@ -172,11 +173,11 @@
             #promptText
             class="code"
             [(ngModel)]="entry.template.text"
-            [attr.aria-invalid]="!!fieldErrors['text']"
-            [attr.aria-describedby]="fieldErrors['text'] ? 'prompt-text-error' : null"
+            [attr.aria-invalid]="!!errors['text']"
+            [attr.aria-describedby]="errors['text'] ? 'prompt-text-error' : null"
             rows="10"
           ></textarea>
-          <span *ngIf="fieldErrors['text']" id="prompt-text-error" class="field-error" role="alert">{{ fieldErrors['text'] }}</span>
+          <span *ngIf="errors['text']" id="prompt-text-error" class="field-error" role="alert">{{ errors['text'] }}</span>
         </label>
         <div class="actions">
           <button
@@ -201,8 +202,8 @@
           <div class="two-fields">
             <label
               >Input name<input
-                [ngModel]="variable.name"
-                (change)="rename(variable, $any($event.target).value)" /></label
+                [ngModel]="variable.name" [attr.aria-invalid]="!!errors['variable' + i]" [attr.aria-describedby]="errors['variable' + i] ? 'prompt-variable-error-' + i : null"
+                (change)="rename(variable, $any($event.target).value)" /><small class="field-error" *ngIf="errors['variable' + i] as msg" [id]="'prompt-variable-error-' + i">{{ msg }}</small></label
             ><label
               >Input type<select [(ngModel)]="variable.type">
                 <option *ngFor="let type of types" [value]="type">{{ type }}</option>
@@ -211,18 +212,18 @@
           </div>
           <label>Input description<input [(ngModel)]="variable.description" /></label>
           <label class="checkbox"
-            ><input type="checkbox" [(ngModel)]="defaultEnabled[i]" /> Provide default value</label
+            ><input type="checkbox" [(ngModel)]="defaultEnabled[i]" [attr.aria-invalid]="!!errors['enabled' + i]" [attr.aria-describedby]="errors['enabled' + i] ? 'prompt-enabled-error-' + i : null"  /> Provide default value<small class="field-error" *ngIf="errors['enabled' + i] as msg" [id]="'prompt-enabled-error-' + i">{{ msg }}</small></label
           >
           <label *ngIf="defaultEnabled[i]"
-            >Default value (text for strings, JSON otherwise)<input [(ngModel)]="defaults[i]"
-          /></label>
+            >Default value (text for strings, JSON otherwise)<input [(ngModel)]="defaults[i]" [attr.aria-invalid]="!!errors['default' + i]" [attr.aria-describedby]="errors['default' + i] ? 'prompt-default-error-' + i : null"
+          /><small class="field-error" *ngIf="errors['default' + i] as msg" [id]="'prompt-default-error-' + i">{{ msg }}</small></label>
           <div class="actions">
             <label class="checkbox"
               ><input type="checkbox" [(ngModel)]="variable.required" /> Required</label
             ><button (click)="removeVariable(i)">Remove input {{ variable.name }}</button>
           </div>
         </article>
-        <details>
+        <details rlValidate #previewFields="rlValidate">
           <summary>Preview with sample inputs</summary>
           <div class="stack">
             <p class="muted">
@@ -232,10 +233,10 @@
             <label
               >Sample inputs (JSON)<textarea
                 class="code"
-                [(ngModel)]="samples"
+                name="samples" [(ngModel)]="samples"
                 rows="5"
               ></textarea></label
-            ><button (click)="render()">Preview prompt</button>
+            ><button (click)="previewFields.validate() && render(previewFields)">Preview prompt</button>
           </div>
         </details>
       </fieldset>

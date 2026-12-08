@@ -1,3 +1,4 @@
+import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import { CommonModule } from '@angular/common';
 import {
   Component,
@@ -58,7 +59,7 @@ interface Report {
 
 @Component({
   selector: 'runloom-budget-policies',
-  imports: [TableAction, CommonModule, FormsModule, Notice],
+  imports: [FieldValidation, TableAction, CommonModule, FormsModule, Notice],
   templateUrl: './budget-policies.component.html',
   styleUrls: ['../../shared/styles/management-forms.scss', './budget-policies.component.scss'],
 })
@@ -191,6 +192,18 @@ export class BudgetPolicies implements OnChanges, OnDestroy {
     this.draft[field] = checked
       ? [...new Set([...this.draft[field], id])]
       : this.draft[field].filter((v) => v !== id);
+  }
+  limitError(policy: Policy): string | null {
+    if (!policy.soft_usd && !policy.hard_usd) return 'Set a soft limit, a hard limit, or both.';
+    const decimal = /^[0-9]{1,9}(\.[0-9]{1,12})?$/;
+    if (decimal.test(policy.soft_usd) && decimal.test(policy.hard_usd)) {
+      const units = (value: string) => {
+        const [whole, fraction = ''] = value.split('.');
+        return BigInt(whole + fraction.padEnd(12, '0'));
+      };
+      if (units(policy.soft_usd) > units(policy.hard_usd)) return 'Must be at or below the hard limit.';
+    }
+    return null;
   }
   async save(): Promise<void> {
     if (!this.draft || this.busy || !this.auth.teamAdmin()) return;

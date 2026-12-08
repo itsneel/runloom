@@ -37,7 +37,8 @@ try {
         assert.match(await vault.locator('#secret-name-error').innerText(), /Spaces are not allowed/);
         assert.equal(await name.getAttribute('aria-invalid'), 'true');
         assert.ok((await name.getAttribute('aria-describedby')).includes('secret-name-error'));
-        assert.ok(await save.isDisabled());
+        await save.click();
+        assert.ok(await name.evaluate(el => el === document.activeElement));
         assert.ok(await vault.evaluate(el => el.scrollWidth <= el.clientWidth), 'No horizontal overflow');
         const colors = await name.evaluate(el => ({border: getComputedStyle(el).borderTopColor, error: getComputedStyle(document.getElementById('secret-name-error')).color}));
         assert.equal(colors.border, colors.error, 'Invalid field and error text use the same error color');

@@ -1,3 +1,4 @@
+import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
@@ -18,12 +19,12 @@ import { FormsModule } from '@angular/forms';
 import { AuthService, Notice, injectDialogs } from '@runloom/studio-platform';
 import { DashboardApi } from '../../core/api/dashboard-api.service';
 import { errorMessage, sorted } from '../../shared/utils/dashboard-data';
-import { scheduleConfig } from './utils/schedule-config';
+import { ScheduleFieldError, scheduleConfig } from './utils/schedule-config';
 import type { ScheduledDefinition, ScheduleDraft, WorkflowSchedule } from './models/schedule.models';
 
 @Component({
   selector: 'runloom-schedules',
-  imports: [CommonModule, FormsModule, Notice],
+  imports: [FieldValidation, CommonModule, FormsModule, Notice],
   templateUrl: './schedules.component.html',
   styleUrls: ['../../shared/styles/dashboard.scss', './schedules.component.scss'],
 })
@@ -188,7 +189,7 @@ export class Schedules implements OnChanges, OnDestroy {
     this.draft.definitionId = id;
     this.draft.version = this.definitions.find((d) => d.id === id)?.latest_version || 1;
   }
-  async save(): Promise<void> {
+  async save(fields: FieldValidation): Promise<void> {
     if (!this.draft || this.busy || this.loading || !this.auth.canEdit()) return;
     const generation = this.generation,
       team = this.teamId;
@@ -196,7 +197,7 @@ export class Schedules implements OnChanges, OnDestroy {
     this.notice = '';
     try {
       if (!this.definitions.some((d) => d.id === this.draft?.definitionId))
-        throw new Error('Choose a published main workflow.');
+        throw new ScheduleFieldError('definition', 'Choose a published main workflow.');
       const config = scheduleConfig(this.draft);
       this.busy = true;
       const created = await this.api.post<WorkflowSchedule>(team, 'schedules', config);
@@ -208,7 +209,10 @@ export class Schedules implements OnChanges, OnDestroy {
       this.page = 0;
       this.notice = `Schedule created for published v${created.version}.${created.paused ? ' It starts paused.' : ''}`;
     } catch (e) {
-      if (generation === this.generation) this.error = errorMessage(e);
+      if (generation === this.generation) {
+        if (e instanceof ScheduleFieldError) fields.reject(e.field, e.message);
+        else this.error = errorMessage(e);
+      }
     } finally {
       if (generation === this.generation) this.busy = false;
       this.cd.markForCheck();

@@ -72,15 +72,16 @@
 <dialog
   #editor
   aria-labelledby="variable-editor-title"
-  (cancel)="busy() ? $event.preventDefault() : message.set('')"
+  (close)="fields.clear()" (cancel)="busy() ? $event.preventDefault() : message.set('')"
 >
-  <form (ngSubmit)="save()">
+  <form rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && save()">
     <fieldset [disabled]="busy()">
       <h2 id="variable-editor-title">{{ selected ? 'Edit variable' : 'Add variable' }}</h2>
       <label
         >Name
         <input
-          name="key"
+          name="key" pattern="[A-Za-z_][A-Za-z0-9_]{0,63}"
+          [attr.data-field-error]="duplicateName ? 'This name already exists.' : null"
           [(ngModel)]="name"
           [readOnly]="!!selected"
           required
@@ -95,7 +96,7 @@
         </select></label
       >
       <label
-        >Value <textarea aria-label="Value" rows="4" name="value" [(ngModel)]="value"></textarea>
+        >Value <textarea aria-label="Value" rows="4" name="value" [attr.data-field-error]="jsonError" [(ngModel)]="value"></textarea>
       </label>
       <p role="status" class="feedback">{{ editor.open ? message() : '' }}</p>
       <footer>
@@ -103,7 +104,7 @@
           <button type="button" class="delete" (click)="remove()">Delete variable</button>
         }
         <button type="button" (click)="message.set(''); editor.close()">Cancel</button>
-        <button type="submit" [disabled]="!name">Save variable</button>
+        <button type="submit">Save variable</button>
       </footer>
     </fieldset>
   </form>

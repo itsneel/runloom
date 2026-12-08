@@ -1,0 +1,11 @@
+:host [aria-invalid='true'],
+:host [aria-invalid='true']:focus {
+  border-color: var(--rl-danger, #bc3636);
+  outline: 2px solid var(--rl-danger, #bc3636);
+  outline-offset: 2px;
+}
+:host .validation-hint {
+  display: block;
+  color: var(--rl-danger, #bc3636);
+  margin: 0.25rem 0;
+}

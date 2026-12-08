@@ -20,19 +20,19 @@
     </div>
     <span class="badge">{{ org.role }}</span>
   </div>
-  <form class="toolbar rename-form" *ngIf="auth.orgAdmin()" (ngSubmit)="state.saveName()">
+  <form class="toolbar rename-form" *ngIf="auth.orgAdmin()" rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && state.saveName()">
     <label class="search"
       >Display name<input
         aria-label="Organization display name"
         name="rename"
         [(ngModel)]="state.rename"
         [disabled]="state.busy || state.loading"
-        maxlength="120"
+        maxlength="120" pattern=".*\S.*"
         required
     /></label>
     <button
       type="submit"
-      [disabled]="state.busy || state.loading || !state.rename.trim() || state.rename === org.name"
+      [disabled]="state.busy || state.loading || state.rename === org.name"
     >
       Save name
     </button>
@@ -109,20 +109,20 @@
     Each account belongs to one organization family. Create your first organization or add a child
     beneath your parent organization. You become its owner with a General team.
   </p>
-  <form (ngSubmit)="state.create()" class="stack">
+  <form rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && state.create()" class="stack">
     <label
       >Organization name<input
         aria-label="New organization name"
         name="organizationName"
         [(ngModel)]="state.name"
         [disabled]="state.busy"
-        maxlength="120"
+        maxlength="120" pattern=".*\S.*"
         required
     /></label>
     <label
       >Parent organization<select
         aria-label="Parent organization"
-        name="parentOrganization"
+        name="parentOrganization" [required]="!state.options?.can_create_root"
         [(ngModel)]="state.parent"
         [disabled]="state.busy"
       >
@@ -136,7 +136,7 @@
       Child limit: {{ state.options?.max_children }} per parent. Only root organizations can be
       parents.
     </p>
-    <button class="primary" type="submit" [disabled]="state.busy || !state.name.trim()">
+    <button class="primary" type="submit" [disabled]="state.busy">
       {{ state.busy ? 'Saving…' : 'Create organization' }}
     </button>
   </form>
