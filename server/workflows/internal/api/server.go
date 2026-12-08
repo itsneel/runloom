@@ -483,6 +483,23 @@ func (s *Server) publishDefinition(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer finish()
+	message := requestCommitMessage(r, "")
+	if r.Body != nil && r.Body != http.NoBody {
+		var body struct {
+			Message string `json:"message"`
+		}
+		if err := decodeJSON(w, r, &body); err != nil && !errors.Is(err, io.EOF) {
+			writeError(w, 422, err)
+			return
+		}
+		if note := strings.TrimSpace(body.Message); note != "" {
+			if len(note) > 500 {
+				writeError(w, 422, errors.New("commit message exceeds 500 UTF-8 bytes"))
+				return
+			}
+			message = note
+		}
+	}
 	version := 0
 	draft, err := s.modules.Catalog.Get(r.PathValue("id"), &version)
 	if err != nil {
@@ -500,7 +517,7 @@ func (s *Server) publishDefinition(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := requestActor(r, "api-user")
-	value, created, err := s.modules.Catalog.PublishWithCommit(r.PathValue("id"), store.CommitMeta{Actor: actor, ActorName: actorDisplayName(r), Message: requestCommitMessage(r, "")})
+	value, created, err := s.modules.Catalog.PublishWithCommit(r.PathValue("id"), store.CommitMeta{Actor: actor, ActorName: actorDisplayName(r), Message: message})
 	if err != nil {
 		writeStoreError(w, err)
 		return

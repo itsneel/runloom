@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
+	"github.com/example/runloom/workflows/internal/model"
 	"github.com/example/runloom/workflows/internal/store"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -57,4 +60,60 @@ func TestWorkflowEditLockEnforcesAllMutationRoutes(t *testing.T) {
 	require.NoError(t, json.Unmarshal(status.Body.Bytes(), &lock))
 	require.False(t, lock.Locked)
 	call("POST", lockURL, "", "alice", "not-a-token", 423)
+}
+
+type pausedPublishCatalog struct {
+	store.Catalog
+	entered chan struct{}
+	resume  chan struct{}
+}
+
+func (p *pausedPublishCatalog) PublishWithCommit(id string, meta store.CommitMeta) (model.Definition, bool, error) {
+	if meta.Actor == "alice" {
+		close(p.entered)
+		<-p.resume
+	}
+	return p.Catalog.PublishWithCommit(id, meta)
+}
+
+func TestConcurrentWorkflowPublish(t *testing.T) {
+	backend, err := store.New(t.TempDir())
+	require.NoError(t, err)
+	_, err = backend.SaveDraft(model.Definition{
+		SchemaVersion: "1.0", ID: "invoice", Name: "Invoice", Steps: []model.Step{{ID: "done", Type: "end"}},
+	})
+	require.NoError(t, err)
+	modules := store.Bind(backend)
+	catalog := &pausedPublishCatalog{modules.Catalog, make(chan struct{}), make(chan struct{})}
+	modules.Catalog = catalog
+	s := NewModules(modules, nil, "test")
+	defer s.Close()
+	resume := sync.OnceFunc(func() { close(catalog.resume) })
+	defer resume()
+	publish := func(actor, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "/api/v1/studio/definitions/invoice/publish", strings.NewReader(body))
+		r.Header.Set("X-Runloom-Actor", actor)
+		r.Header.Set("X-Runloom-Commit-Message", "Header fallback")
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		return w
+	}
+	first := make(chan *httptest.ResponseRecorder, 1)
+	go func() { first <- publish("alice", `{"message":"承認フロー"}`) }()
+	select {
+	case <-catalog.entered:
+	case response := <-first:
+		t.Fatalf("first publish returned early: %d %s", response.Code, response.Body.String())
+	case <-time.After(5 * time.Second):
+		t.Fatal("first publish did not reach storage")
+	}
+	require.Equal(t, 423, publish("bob", "{}").Code)
+	resume()
+	require.Equal(t, 200, (<-first).Code)
+	require.Equal(t, 200, publish("bob", "").Code)
+	publishes, err := backend.ListPublishes("invoice")
+	require.NoError(t, err)
+	require.Len(t, publishes, 1)
+	require.Equal(t, "alice", publishes[0].Actor)
+	require.Equal(t, "承認フロー", publishes[0].Message)
 }

@@ -615,6 +615,7 @@ export function studioSpec(workflow, schedule) {
     summary,
     {
       body,
+      bodyRequired = true,
       result = object,
       code = 200,
       description = '',
@@ -677,7 +678,7 @@ export function studioSpec(workflow, schedule) {
     };
     if (body)
       operation.requestBody = {
-        required: true,
+        required: bodyRequired,
         content: {
           'application/json': {
             schema: body,
@@ -928,6 +929,8 @@ export function studioSpec(workflow, schedule) {
     'Definitions',
     'Validate and publish immutable version',
     {
+      body: obj({ message: { type: 'string', maxLength: 500, description: 'Optional publish note, up to 500 UTF-8 bytes. A nonblank value takes precedence over the commit message header.' } }),
+      bodyRequired: false,
       result: ref('WorkflowDefinition'),
       parameters: [edit, commit],
       description:

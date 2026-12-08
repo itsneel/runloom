@@ -12,6 +12,8 @@ Workflow definition history is application source control for JSON designs. It i
 6. Starting a production workflow embeds one exact numbered definition version and all pinned child definitions in Temporal input. Later saves, publishes, and restores cannot change that execution.
 7. Schedule creation pins the selected published root and its transitive child snapshots. New publications do not update existing schedules; recreate a schedule to adopt them. A Subworkflow node always specifies an explicit published child version. See [scheduling and reuse](schedules-and-subworkflows.md).
 
+In Runloom Studio, **Publish**, **Commit and publish**, and **Shift+P** open a commit message dialog. For a workflow named Billing approval, Studio suggests `Publish Billing approval`. A custom message entered in History takes precedence. Edit the message and select **Publish** to confirm, or press Escape to cancel. The server reserves each workflow for one writer at a time. A competing publish receives HTTP 423. Publishing an unchanged definition returns the existing version and keeps its original message.
+
 Commit kinds are `save`, `publish`, and `restore`. Sequence numbers increase independently for each workflow definition. Commit messages are limited to 500 characters.
 
 ## API
@@ -23,7 +25,7 @@ Studio checks a saved draft and displays a publishing-blocked warning when valid
 All definition requests require a verified access token and `X-Runloom-Team`; mutations require team editor/admin access. The API derives the actor from the verified identity, overriding any supplied `X-Runloom-Actor`. See [authentication](authentication.md) and the [workflow execution API](workflow-api.md).
 
 1. `POST /api/v1/studio/definitions` saves a draft commit. Use `X-Runloom-Commit-Message` to describe the change.
-2. `POST /api/v1/studio/definitions/{definition-id}/publish` creates the next numbered version and publish commit. It accepts the same commit-message header.
+2. `POST /api/v1/studio/definitions/{definition-id}/publish` creates the next numbered version and publish commit. It accepts an optional JSON body such as `{"message":"Route invoices to finance review"}`. A nonblank message takes precedence over the commit-message header and can contain up to 500 UTF-8 bytes.
 3. `GET /api/v1/studio/definitions/{definition-id}/history` returns commit summaries and published version numbers.
 4. `GET /api/v1/studio/definitions/{definition-id}/commits/{commit-id}` returns one commit with its complete JSON snapshot.
 5. `POST /api/v1/studio/definitions/{definition-id}/commits/{commit-id}/restore` accepts `{"message":"..."}` and creates a new draft from that snapshot.

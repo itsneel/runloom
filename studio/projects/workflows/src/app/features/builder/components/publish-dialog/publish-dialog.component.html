@@ -1,0 +1,9 @@
+<dialog #dialog aria-labelledby="publish-workflow-title" (cancel)="$event.preventDefault(); finish(null)">
+  <form (submit)="submit($event)">
+    <h2 id="publish-workflow-title">Publish workflow</h2>
+    <label for="publish-workflow-message">Commit message</label>
+    <input #message id="publish-workflow-message" required maxlength="500" autofocus (input)="message.setCustomValidity('')" aria-describedby="publish-workflow-hint" />
+    <p id="publish-workflow-hint">This message appears in publish history when a new version is created.</p>
+    <footer><button type="button" (click)="finish(null)">Cancel</button><button type="submit">Publish</button></footer>
+  </form>
+</dialog>

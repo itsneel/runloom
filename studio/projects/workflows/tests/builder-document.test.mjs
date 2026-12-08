@@ -39,6 +39,7 @@ function builder(overrides = {}, confirm = async () => true) {
     },
   });
   const app = new App();
+  app.publishDialog = {ask: async initial => initial};
   app.edit.ensureNewDraftLock = async () => true;
   return {app, api, timers};
 }
@@ -213,6 +214,35 @@ test('save acknowledgements keep newer edits and do not publish them', async () 
   assert.equal(app.versions.saving, false);
   assert.equal(publishes, 0);
   assert.match(app.message, /Newer edits are still unsaved/);
+});
+
+test('publish reviews the default once and stores the confirmed message', async () => {
+  const review = deferred(), calls = [], prompts = [];
+  const {app} = builder({publish: async (id, note) => { calls.push(note); return {...app.definition, version: 1}; }});
+  app.definition.name = 'Billing approval';
+  app.publishDialog.ask = initial => { prompts.push(initial); return review.promise; };
+  const publishing = app.versions.publish();
+  await app.versions.publish();
+  assert.deepEqual(prompts, ['Publish Billing approval']);
+  assert.deepEqual(calls, []);
+  review.resolve('Route invoices to finance');
+  await publishing;
+  assert.deepEqual(calls, ['Route invoices to finance']);
+});
+
+test('cancelling or switching workflows during publish review leaves the draft untouched', async () => {
+  for (const cancelled of [true, false]) {
+    const review = deferred();
+    let writes = 0;
+    const {app} = builder({save: async () => { writes++; }, publish: async () => { writes++; }});
+    app.versions.commitMessage = 'Reviewed approval rules';
+    app.publishDialog.ask = initial => { assert.equal(initial, app.versions.commitMessage); return review.promise; };
+    const pending = app.versions.publish();
+    if (!cancelled) app.documentGeneration++;
+    review.resolve(cancelled ? null : 'Publish old workflow');
+    await pending;
+    assert.equal(writes, 0);
+  }
 });
 
 test('publishing updates version without making the draft dirty', async () => {
@@ -428,15 +458,18 @@ test('canvas shortcuts use enabled actions and ignore typing, repeats and modifi
 
 test('keyboard publication requires confirmation for the same workflow', async () => {
   for (const decision of ['cancel', 'accept', 'changed']) {
-    const {app} = builder({}, async message => {
+    let publishes = 0;
+    const {app} = builder({publish: async () => { publishes++; return {...app.definition, version: 1}; }});
+    app.publishDialog.ask = async message => {
       assert.ok(message.includes(app.definition.name));
       if (decision === 'changed') app.definition.name += ' edited';
-      return decision !== 'cancel';
-    });
+      return decision === 'cancel' ? null : message;
+    };
     app.builderOpen = true;
-    let clicks = 0;
-    app.host = {nativeElement: {querySelector: () => ({isConnected: true, click: () => clicks++})}};
+    let publishing;
+    app.host = {nativeElement: {querySelector: () => ({click: () => { publishing = app.versions.publish(); }})}};
     await app.canvasShortcut({key: 'P', shiftKey: true, preventDefault() {}});
-    assert.equal(clicks, decision === 'accept' ? 1 : 0);
+    await publishing;
+    assert.equal(publishes, decision === 'accept' ? 1 : 0);
   }
 });

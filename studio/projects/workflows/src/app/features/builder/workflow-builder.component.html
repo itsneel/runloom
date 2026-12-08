@@ -1,5 +1,6 @@
 <!-- Empty compatibility slot for the platform v1 contract; navigation belongs to the host. -->
 <ng-template #workflowNavigation></ng-template>
+<runloom-publish-dialog />
 @if (routeLoading || routeError) {
   <main class="route-status" [attr.aria-busy]="routeLoading">
     <h1>{{ routeLoading ? 'Opening workspace…' : 'Unable to open this page' }}</h1>

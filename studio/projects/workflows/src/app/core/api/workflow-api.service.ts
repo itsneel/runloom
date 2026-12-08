@@ -259,12 +259,12 @@ export class WorkflowApiService {
     return firstValueFrom(
       this.http.post<WorkflowDefinition>(
         `/api/v1/studio/definitions/${encodeURIComponent(id)}/publish`,
-        {},
+        { message },
         {
           headers: {
             ...this.editHeaders(id),
             'X-Runloom-Actor': 'studio-user',
-            'X-Runloom-Commit-Message': message,
+            ...(/^[\x20-\x7e]+$/.test(message) ? { 'X-Runloom-Commit-Message': message } : {}),
           },
         },
       ),

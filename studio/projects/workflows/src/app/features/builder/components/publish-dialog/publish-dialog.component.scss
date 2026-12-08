@@ -1,0 +1,11 @@
+:host { display: contents; }
+dialog { box-sizing: border-box; width: min(28rem, calc(100vw - 2rem)); padding: 1.5rem; background: var(--rl-surface); color: var(--rl-ink); border: 1px solid var(--rl-border); border-radius: 12px; }
+dialog::backdrop { background: rgb(10 14 22 / 48%); }
+h2 { font-size: 1.15rem; margin: 0 0 1.25rem; }
+label { display: block; margin-bottom: .4rem; font-weight: 600; }
+input, button { font: inherit; color: inherit; background: var(--rl-surface); border: 1px solid var(--rl-border); border-radius: .45rem; padding: .55rem .8rem; }
+input { box-sizing: border-box; width: 100%; }
+p { color: var(--rl-secondary); font-size: .8rem; }
+footer { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1.25rem; }
+button { cursor: pointer; }
+button[type=submit] { background: var(--rl-accent); color: var(--rl-on-accent); border-color: var(--rl-accent); }

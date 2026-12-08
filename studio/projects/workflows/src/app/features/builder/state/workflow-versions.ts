@@ -21,6 +21,7 @@ interface WorkflowVersionsContext extends BuilderFeedback {
   checkDraftValidation(definition: WorkflowDefinition): Promise<string>;
   confirmDiscardChanges(): Promise<boolean>;
   confirm(message: string, options: { title: string; confirmText: string; danger: boolean }): Promise<boolean>;
+  promptPublish(initial: string): Promise<string | null>;
   advanceGeneration(): number;
   canApplyResponse(generation: number, snapshot: string): boolean;
   replaceDefinition(definition: WorkflowDefinition): void;
@@ -40,8 +41,9 @@ export class WorkflowVersions {
   saveFailed = false;
   definitionHistory?: DefinitionHistory;
   commitMessage = 'Updated workflow';
+  private publishPending = false;
 
-  async save(automatic = false, allowOpenInspector = false): Promise<boolean> {
+  async save(automatic = false, allowOpenInspector = false, message = this.commitMessage): Promise<boolean> {
     if (this.saving || this.context.projectBusy || !this.context.canEditWorkflow || !this.context.canSaveEditors(allowOpenInspector)) return false;
     this.saving = true;
     this.lastWriteSucceeded = false;
@@ -55,7 +57,7 @@ export class WorkflowVersions {
       if (!(await this.context.ensureNewDraftLock())) return false;
       const saved = await this.api.save(
         submitted,
-        automatic ? 'Autosave draft' : this.commitMessage.trim() || 'Updated workflow',
+        automatic ? 'Autosave draft' : message.trim() || 'Updated workflow',
         projectId,
         renames?.renames,
       );
@@ -84,8 +86,25 @@ export class WorkflowVersions {
   }
 
   async publish(): Promise<void> {
+    if (this.publishPending || this.saving || this.context.projectBusy || !this.context.canEditWorkflow) return;
+    const generation = this.context.documentGeneration;
+    const snapshot = this.context.editSnapshot();
+    const note = this.commitMessage.trim();
+    const initial = note && note !== 'Updated workflow' ? note : `Publish ${this.context.definition.name}`;
+    this.publishPending = true;
+    try {
+      const message = await this.context.promptPublish(initial);
+      if (!message || this.context.destroyed || generation !== this.context.documentGeneration ||
+          snapshot !== this.context.editSnapshot() || !this.context.canEditWorkflow) return;
+      await this.publishConfirmed(message);
+    } finally {
+      this.publishPending = false;
+    }
+  }
+
+  private async publishConfirmed(message: string): Promise<void> {
     if (this.context.hasUnsavedChanges || !this.context.hasSavedDraft || !this.context.ownsEdit) {
-      if (!(await this.save())) return;
+      if (!(await this.save(false, false, 'Save draft before publishing'))) return;
     } else if (this.saving || this.context.projectBusy || !this.context.canEditWorkflow || !this.context.canSaveEditors()) {
       return;
     }
@@ -96,7 +115,7 @@ export class WorkflowVersions {
     try {
       const published = await this.api.publish(
         this.context.definition.id,
-        `Publish: ${this.commitMessage.trim() || 'Updated workflow'}`,
+        message,
       );
       if (this.context.destroyed || generation !== this.context.documentGeneration) return;
       this.context.acceptSaved(published, snapshot);

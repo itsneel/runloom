@@ -468,7 +468,11 @@ try {
   console.log('PASS parent/child navigation and protection against stale run responses');
 
   await reset();
-  await studio('app.versions.publish()');
+  const publishing = studio('app.versions.publish()');
+  const publishDialog = page.getByRole('dialog', {name: 'Publish workflow'});
+  await publishDialog.getByLabel('Commit message').fill('Publish reviewed changes');
+  await publishDialog.getByRole('button', {name: 'Publish', exact: true}).click();
+  await publishing;
   await dirty(false);
   await name.fill('Unsaved published edit');
   await dirty(true);
