@@ -39,6 +39,7 @@ func amazon(ctx context.Context, c Connection, secret, key string, op Operation,
 		_, err := client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: &c.Container, Key: &key})
 		return result, err
 	default:
+		result.Entries = []string{}
 		out, err := client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: &c.Container, Prefix: &key, MaxKeys: aws.Int32(MaxEntries)})
 		if err != nil {
 			return result, err
@@ -74,6 +75,7 @@ func azure(ctx context.Context, c Connection, secret, key string, op Operation, 
 		_, err := client.DeleteBlob(ctx, c.Container, key, nil)
 		return result, err
 	default:
+		result.Entries = []string{}
 		max := int32(MaxEntries)
 		out, err := client.NewListBlobsFlatPager(c.Container, &azblob.ListBlobsFlatOptions{Prefix: &key, MaxResults: &max}).NextPage(ctx)
 		if err != nil {

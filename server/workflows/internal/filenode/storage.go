@@ -52,8 +52,8 @@ func (c Connection) Validate() error {
 type Result struct {
 	Path      string   `json:"path"`
 	Content   *string  `json:"content_base64,omitempty"`
-	Entries   []string `json:"entries,omitempty"`
-	Truncated bool     `json:"truncated,omitempty"`
+	Entries   []string `json:"entries,omitzero"`
+	Truncated bool     `json:"truncated"`
 }
 
 func ReadResult(name string, r io.ReadCloser) (Result, error) {

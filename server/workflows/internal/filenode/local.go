@@ -52,6 +52,7 @@ func local(ctx context.Context, c Connection, team, root string, op Operation, d
 		}
 		return result, volume.Rename(name, op.Path)
 	case "list":
+		result.Entries = []string{}
 		d, err := volume.Open(op.Path)
 		if err != nil {
 			return result, err

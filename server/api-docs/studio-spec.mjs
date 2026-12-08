@@ -1466,6 +1466,21 @@ export function studioSpec(workflow, schedule) {
         'Currency USD; reported/estimated usage is not a provider invoice. Aggregates only authorized teams; unbounded organization access is not implied.',
     },
   );
+  const storage = '/orgs/{org}/teams/{team}/storage-connections';
+  const location = obj({
+    id: str(), provider: { enum: ['s3', 'azure', 'nfs'] }, container: str(),
+    prefix: str(), region: str(), account: str(), secret: str('Team credential secret name'),
+    writable: { type: 'boolean', default: false },
+  }, ['provider', 'container']);
+  add('get', storage, 'listStorageConnections', 'Connections', 'List team storage connections', {
+    result: obj({ items: array(location) }),
+  });
+  add('put', storage + '/{connection}', 'saveStorageConnection', 'Connections', 'Save storage connection settings', {
+    role: 'team admin', body: location, result: obj({ ok: { type: 'boolean' } }),
+  });
+  add('delete', storage + '/{connection}', 'deleteStorageConnection', 'Connections', 'Delete an unused storage connection', {
+    role: 'team admin', result: obj({ ok: { type: 'boolean' } }),
+  });
   const budgets = '/orgs/{org}/teams/{team}/llm-budget-policies';
   add('get', budgets, 'getBudgetPolicies', 'Budgets', 'Read policies and monthly project spend', {
     role: 'team viewer/editor/admin',

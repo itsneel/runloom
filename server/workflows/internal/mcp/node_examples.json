@@ -1,4 +1,10 @@
 {
+  "file": {
+    "id": "list-receipts",
+    "type": "file",
+    "name": "List receipt files",
+    "file": {"connection_id": "receipts", "operation": "list", "path": "."}
+  },
   "decision": {
     "id": "choose-one",
     "type": "decision",

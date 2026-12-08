@@ -2,8 +2,10 @@ package filenode
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -16,6 +18,14 @@ func TestScopedFileOperations(t *testing.T) {
 	c := Connection{ID: "archive", Provider: "nfs", Container: "docs", Prefix: "invoices", Writable: true}
 	call := func(action, path, content string) (Result, error) {
 		return Execute(context.Background(), c, "team", "", root, Operation{ConnectionID: c.ID, Action: action, Path: path, Content: content})
+	}
+	empty, err := call("list", ".", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(empty)
+	if err != nil || !strings.Contains(string(encoded), `"entries":[]`) {
+		t.Fatalf("empty list response: %s (%v)", encoded, err)
 	}
 	if _, err := call("write", "order.txt", "b3JkZXI="); err != nil {
 		t.Fatal(err)
