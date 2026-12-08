@@ -14,7 +14,7 @@ import {
   ViewChild,
   inject,
 } from '@angular/core';
-import { UiIcon } from '@runloom/studio-platform';
+import { UiIcon, WorkflowNodeIcon, workflowNodeAccent } from '@runloom/studio-platform';
 import { WorkflowApiService } from '../../../../core/api/workflow-api.service';
 import { attributionLines } from './node-attribution';
 import type {
@@ -29,7 +29,7 @@ import type { CanvasEdge, CanvasNode, CanvasScene, Point } from './canvas-layout
 @Component({
   selector: 'runloom-workflow-graph',
   changeDetection: ChangeDetectionStrategy.Default,
-  imports: [CommonModule, UiIcon],
+  imports: [CommonModule, UiIcon, WorkflowNodeIcon],
   templateUrl: './workflow-graph.component.html',
   styleUrl: './workflow-graph.component.scss',
 })
@@ -134,7 +134,7 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
 
   @Input() selected?: WorkflowStep;
   @Input() editable = false;
-  @Input() palette: Array<{ type: string; label: string; icon: string }> = [];
+  @Input() palette: Array<{ type: string; label: string }> = [];
   @Output() selectedNode = new EventEmitter<StepLocation>();
   @Output() insertNode = new EventEmitter<StepLocation>();
   @Output() duplicateNode = new EventEmitter<StepLocation>();
@@ -219,9 +219,7 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
   labelForNode(step: WorkflowStep): string {
     return this.palette.find((item) => item.type === step.type)?.label || step.type;
   }
-  icon(step: WorkflowStep): string {
-    return this.palette.find((item) => item.type === step.type)?.icon || '◇';
-  }
+  readonly nodeAccent = workflowNodeAccent;
   trackNode(_index: number, node: CanvasNode): string {
     return node.key;
   }

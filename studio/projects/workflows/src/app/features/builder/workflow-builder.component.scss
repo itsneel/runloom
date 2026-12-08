@@ -41,7 +41,6 @@ h2, p { margin: 0; }
 .test-button:hover { background: var(--orange-dark); }
 .test-button, .graph-toolbar button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .test-button runloom-icon, .graph-toolbar runloom-icon { --rl-icon-size: 14px; }
-.node-icon, .rule-icon { line-height: 1; }
 .square-button runloom-icon { --rl-icon-size: 16px; }
 .danger-button { color: var(--rl-danger); border-color: var(--rl-border); background: var(--rl-danger-soft); }
 .full { width: 100%; }
@@ -72,8 +71,6 @@ h2 { font-size: 15px; letter-spacing: -.02em; }
 .node-handle { width: 10px; height: 10px; position: absolute; top: calc(50% - 5px); z-index: 4; border: 2px solid var(--rl-surface); border-radius: 50%; background: var(--rl-muted); box-shadow: 0 0 0 1px var(--rl-muted); }
 .node-handle.input { left: -6px; }
 .node-handle.output { right: -6px; background: var(--orange); box-shadow: 0 0 0 1px var(--rl-accent); }
-.node-icon { width: 34px; height: 34px; display: grid; place-items: center; flex: none; border-radius: 8px; color: var(--tone, var(--rl-accent)); background: var(--tone-soft, var(--rl-soft)); font-size: 15px; font-style: normal; font-weight: 800; }
-.node-icon.trigger { color: var(--rl-accent); background: var(--rl-soft); }
 .node-copy { min-width: 0; display: block; }
 .trigger-node .node-copy { flex: 1; }
 .node-copy small, .node-copy strong, .node-copy em { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -94,11 +91,6 @@ h2 { font-size: 15px; letter-spacing: -.02em; }
 .rules-grid strong, .rules-grid small { display: block; }
 .rules-grid strong { font-size: 8px; }
 .rules-grid small { margin-top: 2px; color: var(--rl-muted); font-size: 7px; line-height: 1.35; }
-.rule-icon { width: 19px; height: 19px; flex: none; display: grid; place-items: center; border-radius: 5px; font-size: 9px; }
-.rule-icon.blue { color: var(--rl-accent); background: var(--rl-soft); }
-.rule-icon.cyan { color: var(--rl-accent); background: var(--rl-divider); }
-.rule-icon.indigo { color: var(--rl-accent); background: var(--rl-divider); }
-.rule-icon.amber { color: var(--rl-accent); background: var(--rl-divider); }
 
 .node-picker, .inspector { width: 350px; position: absolute; z-index: 15; top: 64px; right: 0; bottom: 0; border-left: 1px solid var(--line); background: var(--rl-surface); box-shadow: -12px 0 30px color-mix(in srgb, var(--rl-scrim) 6%, transparent); overflow-y: auto; }
 .node-picker { padding-bottom: 20px; }
@@ -301,8 +293,6 @@ h2 { font-size: 15px; letter-spacing: -.02em; }
 .graph-area { background-color: var(--rl-canvas); }
 .trigger-node { border-radius: 14px; box-shadow: var(--rl-shadow-panel); }
 .trigger-node.selected { border-color: var(--rl-accent); box-shadow: 0 0 0 3px var(--rl-accent-soft), var(--rl-shadow-panel); }
-[data-tone] { --tone: var(--rl-accent); --tone-soft: var(--rl-accent-soft); }
-.node-icon, .node-icon.trigger { color: var(--rl-accent); background: var(--rl-accent-soft); border: 1px solid var(--rl-accent-line); border-radius: 10px; }
 .node-copy strong { font-size: 12px; font-weight: 650; }
 .node-copy small { font-size: 8px; color: var(--rl-accent); }
 .node-copy em { font-size: 10px; }
@@ -317,7 +307,6 @@ h2 { font-size: 15px; letter-spacing: -.02em; }
 .rules-toggle strong { font-size: 11px; }
 .rules-toggle small, .rules-grid small { font-size: 10px; line-height: 1.5; }
 .rules-grid strong { font-size: 11px; }
-.rule-icon { color: var(--rl-accent); background: var(--rl-accent-soft); }
 .json-modal, .run-modal { box-shadow: var(--rl-shadow-overlay); }
 :host input:focus-visible, :host select:focus-visible, :host textarea:focus-visible { outline: 2px solid var(--rl-accent); outline-offset: 2px; }
 .json-modal > textarea:focus-visible { outline-color: var(--rl-accent-line); }
@@ -423,3 +412,5 @@ h2 { font-size: 15px; letter-spacing: -.02em; }
   .node-settings-panel .two-fields { grid-template-columns: 1fr; }
   .node-settings-panel .field input, .node-settings-panel .field select, .node-settings-panel .field textarea { font-size: 16px; }
 }
+
+.rule-icon { --rl-node-chip-size: 20px; }

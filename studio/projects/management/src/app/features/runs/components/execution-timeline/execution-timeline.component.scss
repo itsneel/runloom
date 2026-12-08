@@ -92,9 +92,17 @@ header p {
 }
 .label {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
   gap: 3px;
   overflow-wrap: anywhere;
 }
+.label runloom-workflow-node-icon {
+  grid-row: span 2;
+  margin-inline-end: 4px;
+  --rl-node-chip-size: 26px;
+}
+h4 runloom-workflow-node-icon { --rl-node-chip-size: 26px; }
 .label strong {
   font-size: 13px;
 }

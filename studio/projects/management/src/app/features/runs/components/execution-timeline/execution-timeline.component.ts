@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
 import { Component, Input, OnChanges } from '@angular/core';
+import { WorkflowNodeIcon } from '@runloom/studio-platform';
 import type { RunHistory } from '../../models/run.models';
 import { executionTimeline } from '../../utils/execution-timeline';
 
 @Component({
   selector: 'runloom-execution-timeline',
-  imports: [CommonModule],
+  imports: [CommonModule, WorkflowNodeIcon],
   templateUrl: './execution-timeline.component.html',
   styleUrl: './execution-timeline.component.scss',
 })

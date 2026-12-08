@@ -348,9 +348,7 @@
             (click)="openNodeSettings()"
           >
             <span class="node-handle output"></span
-            ><span class="node-icon trigger">{{
-              definition.trigger.type === 'webhook' ? '⚡' : '▶'
-            }}</span>
+            ><runloom-workflow-node-icon [type]="triggerIconType" />
             <span class="node-copy"
               ><small>TRIGGER</small
               ><strong>{{
@@ -381,14 +379,14 @@
           </button>
           <div class="rules-grid" *ngIf="rulesOpen">
             <div>
-              <span class="rule-icon blue">◷</span>
+              <runloom-workflow-node-icon class="rule-icon" type="wait" />
               <p>
                 <strong>Wait</strong
                 ><small>A durable clock continues automatically when its time ends.</small>
               </p>
             </div>
             <div>
-              <span class="rule-icon cyan">↩</span>
+              <runloom-workflow-node-icon class="rule-icon" type="callback" />
               <p>
                 <strong>Callback</strong
                 ><small
@@ -398,7 +396,7 @@
               </p>
             </div>
             <div>
-              <span class="rule-icon indigo">ϟ</span>
+              <runloom-workflow-node-icon class="rule-icon" type="signal" />
               <p>
                 <strong>Signal</strong
                 ><small
@@ -408,7 +406,7 @@
               </p>
             </div>
             <div>
-              <span class="rule-icon amber">Ⅱ</span>
+              <runloom-workflow-node-icon class="rule-icon" type="pause" />
               <p>
                 <strong>Pause</strong
                 ><small
@@ -446,8 +444,7 @@
           *ngFor="let item of editor.filteredPalette"
           (click)="editor.addStep(item.type)"
         >
-          <span class="node-icon" [attr.data-tone]="item.tone">{{ item.icon }}</span
-          ><span
+          <runloom-workflow-node-icon [type]="item.type" /><span
             ><strong>{{ item.label }}</strong
             ><small>{{ item.summary }}</small></span
           ><b>＋</b>
@@ -480,8 +477,7 @@
           <ng-container *ngIf="editor.selectedStep as step; else triggerSettings">
             <div class="inspector-head">
               <div class="inspector-title">
-                <span class="node-icon" [attr.data-tone]="stepTone(step)">{{ stepIcon(step) }}</span
-                ><span
+                <runloom-workflow-node-icon [type]="step.type" /><span
                   ><small>{{ stepLabel(step) }}</small
                   ><strong>{{ step.name || step.id }}</strong></span
                 >
@@ -1485,8 +1481,7 @@
           <ng-template #triggerSettings>
             <div class="inspector-head">
               <div class="inspector-title">
-                <span class="node-icon trigger">⚡</span
-                ><span><small>TRIGGER</small><strong>Start workflow</strong></span>
+                <runloom-workflow-node-icon [type]="triggerIconType" /><span><small>TRIGGER</small><strong>Start workflow</strong></span>
               </div>
               <div class="inspector-actions">
                 <button type="button" class="plain-button" [disabled]="versions.saving" (click)="openNodeJson()">JSON</button>
@@ -1753,7 +1748,7 @@
         (dismissed)="message = ''"
       />
       <div class="trigger-summary" *ngIf="definition.kind !== 'child'">
-        <span>{{ definition.trigger.type === 'webhook' ? '⚡' : '▶' }}</span>
+        <runloom-workflow-node-icon [type]="triggerIconType" />
         <p>
           <strong>{{
             definition.trigger.type === 'webhook' ? 'Webhook test' : 'Manual test'

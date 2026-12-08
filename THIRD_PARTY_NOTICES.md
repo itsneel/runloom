@@ -26,6 +26,8 @@ The JavaScript runner embeds QuickJS-NG 0.11.0 via `github.com/paralin/go-quickj
 
 ## UI and build dependencies
 
+Studio workflow node icons use Lucide 0.468.0 outlines. Each Studio build includes the [upstream license notice](studio/libraries/platform/LICENSE-lucide).
+
 The independent `docs-site/` application uses Angular, MiniSearch (MIT), Marked (MIT), github-slugger (MIT), sanitize-html (MIT), and Swagger UI (Apache-2.0). Markdown processing occurs at build time; Swagger is loaded only for API references. Distributions retain Angular's extracted notices, the Runloom license and Swagger's LICENSE, NOTICE and bundled dependency notices. Playwright (Apache-2.0), axe (MPL-2.0), Prettier (MIT) and serve (MIT) are development tools, not a required hosting runtime. This project pins patched compression 1.8.2 for the local serve preview tool and Vite 8.3.3 for Angular development tooling.
 
 The Go API embeds `swagger-ui-dist` 5.33.1 (Apache-2.0) for its interactive API documentation. Its upstream LICENSE, NOTICE and bundled third-party license notices are retained in `server/workflows/internal/api/docs/` and served under `/api/docs/assets/`. Preserve those files with the JS/CSS assets. The independent maintenance package `server/api-docs` pins its dependency lockfile; its OpenAPI validator is development tooling, not a runtime server dependency. Swagger UI is served locally without CDN or remote-validator requests. See [upstream installation](https://swagger.io/docs/open-source-tools/swagger-ui/usage/installation/) and [configuration](https://swagger.io/docs/open-source-tools/swagger-ui/usage/configuration/).

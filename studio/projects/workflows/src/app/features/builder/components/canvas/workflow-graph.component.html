@@ -68,6 +68,7 @@
       [class.terminal-node]="node.kind !== 'step'"
       [class.node-invalid]="node.kind === 'step' && !!nodeErrors[node.key]"
       [attr.data-node-id]="node.key"
+      [style.--rl-node-accent]="nodeAccent(node.kind === 'step' ? node.step?.type : node.kind)"
       [style.left.px]="node.x"
       [style.top.px]="node.y"
       (pointerdown)="startPointer($event, node)"
@@ -83,6 +84,7 @@
           [attr.aria-describedby]="tooltip?.key === node.key ? tooltipId : null"
           (click)="select($event, node)"
         >
+          <runloom-workflow-node-icon type="handler" />
           <small>SIGNAL HANDLER</small><strong>{{ node.handler?.name || node.label }}</strong
           ><code>{{ node.label }}</code>
         </button>
@@ -100,8 +102,7 @@
             [title]="nodeErrors[node.key] || ''"
             (click)="select($event, node)"
           >
-            <span class="node-icon">{{ icon(node.step!) }}</span
-            ><small>{{
+            <runloom-workflow-node-icon [type]="node.step!.type" /><small>{{
               node.handlerId && node.step!.type === 'end'
                 ? 'Return from handler'
                 : labelForNode(node.step!)
@@ -148,6 +149,7 @@
           type="button"
           (click)="select($event, node)"
         >
+          <runloom-workflow-node-icon [type]="node.kind" />
           {{ node.label }}
         </button>
       </ng-container>

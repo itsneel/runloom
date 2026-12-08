@@ -10,7 +10,8 @@
       "input": "src",
       "output": "."
     },
-    "LICENSE"
+    "LICENSE",
+    "LICENSE-lucide"
   ],
   "allowedNonPeerDependencies": [
     "keycloak-js",

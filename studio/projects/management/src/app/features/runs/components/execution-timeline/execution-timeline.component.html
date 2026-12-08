@@ -31,8 +31,9 @@
             [attr.aria-pressed]="selected === row.sequence"
             (click)="selected = row.sequence"
           >
-            <span class="label"
-              ><strong>{{ row.name || row.step_id }}</strong
+            <span class="label">
+              <runloom-workflow-node-icon [type]="row.type" />
+              <strong>{{ row.name || row.step_id }}</strong
               ><small
                 >{{ row.status
                 }}<ng-container *ngIf="row.started_at"> · +{{ row.offset }}</ng-container></small
@@ -54,7 +55,7 @@
       <div class="heading">
         <span>Node details</span><b [attr.data-status]="detail.status">{{ detail.status }}</b>
       </div>
-      <h4>{{ detail.name || detail.step_id }}</h4>
+      <h4><runloom-workflow-node-icon [type]="detail.type" /> {{ detail.name || detail.step_id }}</h4>
       <p class="identity">
         {{ detail.type }}<ng-container *ngIf="detail.type"> · </ng-container>{{ detail.step_id }}
       </p>

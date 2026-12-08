@@ -365,6 +365,7 @@ test-ui-browser:
 	node studio/projects/workflows/tests/dashboard.browser.mjs
 	node scripts/graph-builder-smoke.mjs
 	node scripts/icon-alignment-smoke.mjs
+	node scripts/workflow-node-icons-smoke.mjs
 	node scripts/unsaved-changes-smoke.mjs
 	node scripts/service-accounts-smoke.mjs
 	node scripts/management-dialogs-smoke.mjs

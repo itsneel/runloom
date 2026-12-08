@@ -51,6 +51,11 @@
             "inlineStyleLanguage": "scss",
             "assets": [
               {
+                "glob": "LICENSE-lucide",
+                "input": "node_modules/@runloom/studio-platform",
+                "output": "/"
+              },
+              {
                 "glob": "**/*",
                 "input": "public",
                 "output": "/"

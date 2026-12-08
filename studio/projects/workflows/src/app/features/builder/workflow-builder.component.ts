@@ -15,8 +15,6 @@ import { WorkflowExamples } from './state/workflow-examples';
 import {
   workflowPalette,
   stepLabel,
-  stepIcon,
-  stepTone,
   stepSummary,
 } from './model/node-presentation';
 import { WorkspaceBridge, injectDialogs } from '@runloom/studio-platform';
@@ -50,7 +48,7 @@ import { WorkflowGraph } from './components/canvas/workflow-graph.component';
 import { allSteps, allDefinitionSteps, rootPaths, childPaths, containsPath, type StepLocation } from './model/workflow-tree';
 import { RunCosts } from '../runs/components/run-costs/run-costs.component';
 import { Notice } from '@runloom/studio-platform';
-import { UiIcon } from '@runloom/studio-platform';
+import { UiIcon, WorkflowNodeIcon } from '@runloom/studio-platform';
 import { AuthService } from '@runloom/studio-platform';
 import { EditLockStatus, WorkflowApiService } from '../../core/api/workflow-api.service';
 import {
@@ -75,6 +73,7 @@ import {
     RunCosts,
     Notice,
     UiIcon,
+    WorkflowNodeIcon,
     PromptEditor,
     WorkflowDashboard,
     ProjectsDashboard,
@@ -1288,8 +1287,9 @@ export class App implements OnInit, OnDestroy {
   }
   readonly stepLabel = stepLabel;
   readonly palette = workflowPalette;
-  readonly stepIcon = stepIcon;
-  readonly stepTone = stepTone;
+  get triggerIconType(): string {
+    return this.definition.kind === 'child' ? 'child' : this.definition.trigger.type;
+  }
   readonly stepSummary = stepSummary;
   readonly versions: WorkflowVersions;
   readonly editor: WorkflowEditor;

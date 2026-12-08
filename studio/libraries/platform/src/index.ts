@@ -10,3 +10,5 @@ export * from './theme-picker';
 export * from './workspace-bridge';
 export * from './remote-landing';
 export * from './table-action';
+export * from './workflow-node-icon';
+export * from './workflow-node-colors';

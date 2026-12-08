@@ -2,48 +2,38 @@ import type { StepType, WorkflowStep } from '../../../core/models/workflow.types
 export interface PaletteItem {
   type: StepType;
   label: string;
-  icon: string;
   summary: string;
-  tone: string;
 }
 
-  export const workflowPalette: PaletteItem[] = [
-  { type: 'integration', label: 'Integration', icon: '⇄', summary: 'Google Sheets, Gmail, Drive, Calendar, Slack, Teams, Outlook, Notion and HubSpot', tone: 'cyan' },
-  { type: 'transform', label: 'Transform', icon: '⇄', summary: 'Map fields, apply defaults and convert types without code', tone: 'cyan' },
-  { type: 'collection', label: 'Collection', icon: '▤', summary: 'Filter, sort, limit, deduplicate, split, compare, count or sum records', tone: 'blue' },
-  { type: 'merge', label: 'Merge', icon: '⑂', summary: 'Append arrays or join records by matching fields', tone: 'violet' },
-  { type: 'guard', label: 'Failure handler', icon: '◇', summary: 'Run a recovery path if a step fails', tone: 'orange' },
-  { type: 'repeat', label: 'Repeat until', icon: '↻', summary: 'Repeat a path until its condition is true', tone: 'orange' },
-  { type: 'foreach', label: 'For Each', icon: '↻', summary: 'Process each item with bounded concurrency and collect results', tone: 'orange' },
-  { type: 'fail', label: 'Fail workflow', icon: '!', summary: 'Stop with an explicit failure reason', tone: 'pink' },
-  { type: 'database', label: 'Database', icon: '▤', summary: 'Query a database using a saved team connection', tone: 'cyan' },
-  { type: 'email', label: 'Email', icon: '✉', summary: 'Send a message using configured SMTP', tone: 'blue' },
-  { type: 'code', label: 'Custom Code', icon: '{ }', summary: 'Transform JSON with JavaScript', tone: 'amber' },
-  { type: 'http', label: 'External API', icon: '⇄', summary: 'Call an HTTPS API using team secrets', tone: 'cyan' },
-  { type: 'end', label: 'End workflow', icon: '■', summary: 'Finish this workflow successfully now', tone: 'green' },
-  { type: 'activity', label: 'Action', icon: '↗', summary: 'Do work in another system', tone: 'violet' },
-  { type: 'llm', label: 'AI / LLM', icon: '✦', summary: 'Generate or analyze with a model', tone: 'ai' },
-  { type: 'decision', label: 'AI Decision', icon: '✦', summary: 'Choose actions with AI, once or repeatedly', tone: 'ai' },
-  { type: 'subworkflow', label: 'Subworkflow', icon: '↳', summary: 'Call a published workflow and use its result', tone: 'violet' },
-  { type: 'wait', label: 'Wait', icon: '◷', summary: 'Continue automatically after time', tone: 'blue' },
-  { type: 'callback', label: 'Callback', icon: '↩', summary: 'Wait for data from a system', tone: 'cyan' },
-  { type: 'signal', label: 'Signal', icon: 'ϟ', summary: 'Wait for a named business event', tone: 'indigo' },
-  { type: 'approval', label: 'Approval', icon: '✓', summary: 'Wait for a human decision', tone: 'green' },
-  { type: 'pause', label: 'Pause', icon: 'Ⅱ', summary: 'Stop until an operator resumes', tone: 'amber' },
-  { type: 'condition', label: 'Decision', icon: '◇', summary: 'Choose a path using data', tone: 'pink' },
-  { type: 'parallel', label: 'Parallel', icon: '⑂', summary: 'Run independent paths together', tone: 'orange' },
+export const workflowPalette: PaletteItem[] = [
+  { type: 'integration', label: 'Integration', summary: 'Google Sheets, Gmail, Drive, Calendar, Slack, Teams, Outlook, Notion and HubSpot' },
+  { type: 'transform', label: 'Transform', summary: 'Map fields, apply defaults and convert types without code' },
+  { type: 'collection', label: 'Collection', summary: 'Filter, sort, limit, deduplicate, split, compare, count or sum records' },
+  { type: 'merge', label: 'Merge', summary: 'Append arrays or join records by matching fields' },
+  { type: 'guard', label: 'Failure handler', summary: 'Run a recovery path if a step fails' },
+  { type: 'repeat', label: 'Repeat until', summary: 'Repeat a path until its condition is true' },
+  { type: 'foreach', label: 'For Each', summary: 'Process each item with bounded concurrency and collect results' },
+  { type: 'fail', label: 'Fail workflow', summary: 'Stop with an explicit failure reason' },
+  { type: 'database', label: 'Database', summary: 'Query a database using a saved team connection' },
+  { type: 'email', label: 'Email', summary: 'Send a message using configured SMTP' },
+  { type: 'code', label: 'Custom Code', summary: 'Transform JSON with JavaScript' },
+  { type: 'http', label: 'External API', summary: 'Call an HTTPS API using team secrets' },
+  { type: 'end', label: 'End workflow', summary: 'Finish this workflow successfully now' },
+  { type: 'activity', label: 'Action', summary: 'Do work in another system' },
+  { type: 'llm', label: 'AI / LLM', summary: 'Generate or analyze with a model' },
+  { type: 'decision', label: 'AI Decision', summary: 'Choose actions with AI, once or repeatedly' },
+  { type: 'subworkflow', label: 'Subworkflow', summary: 'Call a published workflow and use its result' },
+  { type: 'wait', label: 'Wait', summary: 'Continue automatically after time' },
+  { type: 'callback', label: 'Callback', summary: 'Wait for data from a system' },
+  { type: 'signal', label: 'Signal', summary: 'Wait for a named business event' },
+  { type: 'approval', label: 'Approval', summary: 'Wait for a human decision' },
+  { type: 'pause', label: 'Pause', summary: 'Stop until an operator resumes' },
+  { type: 'condition', label: 'Decision', summary: 'Choose a path using data' },
+  { type: 'parallel', label: 'Parallel', summary: 'Run independent paths together' },
 ];
 
 export function stepLabel(step: WorkflowStep): string {
   return workflowPalette.find((item) => item.type === step.type)?.label ?? step.type;
-}
-
-export function stepIcon(step: WorkflowStep): string {
-  return workflowPalette.find((item) => item.type === step.type)?.icon ?? '•';
-}
-
-export function stepTone(step: WorkflowStep): string {
-  return workflowPalette.find((item) => item.type === step.type)?.tone ?? 'violet';
 }
 
 export function stepSummary(step: WorkflowStep): string {
