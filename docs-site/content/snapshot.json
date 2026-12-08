@@ -9,7 +9,7 @@
   },
   "docs/json-contract.md": {
     "destination": "content/imported/json-contract.md",
-    "sha256": "55aacb9b05e68fa40f81351d5c3a727d38d964acc5f4a2dca0aefe41f8116630"
+    "sha256": "2bfaa5012462a0e39cc4c721abec13995652adf16ff8f47b37c80a402331bf7a"
   },
   "docs/versioning.md": {
     "destination": "content/imported/versioning.md",

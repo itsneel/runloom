@@ -112,9 +112,7 @@ export class WorkflowVersions {
     }
   }
 
-  async retire(history: DefinitionHistory): Promise<void> {
-    const id = history.definition_id;
-    const version = history.latest_version ?? 0;
+  async retire(id: string, version: number): Promise<void> {
     const generation = this.context.documentGeneration;
     if (this.saving || !this.context.canEditWorkflow || this.context.definition.id !== id) return;
     if (!(await this.context.confirm(
@@ -130,7 +128,7 @@ export class WorkflowVersions {
       this.context.notify(`Workflow retired. Existing runs can finish.`);
     } catch (error) {
       if (this.context.destroyed || generation !== this.context.documentGeneration) return;
-      await this.loadDefinitionHistory();
+      await Promise.all([this.context.loadDefinitions(), this.loadDefinitionHistory()]);
       this.context.handleError(error);
     } finally {
       this.saving = false;

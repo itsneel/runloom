@@ -251,6 +251,14 @@
       >
         Finish editing
       </button>
+      @if (currentWorkflow; as workflow) {
+        @if (auth.canEdit() && !workflow.retired && !versions.versionOpen) {
+          <button type="button" class="plain-button danger-link"
+            [disabled]="!edit.canEditWorkflow || versions.saving || projectBusy"
+            [title]="edit.canEditWorkflow ? 'Retire all versions of this workflow' : 'Choose Edit workflow to enable retirement'"
+            (click)="versions.retire(workflow.id, workflow.latest_version || 0)">Retire workflow</button>
+        }
+      }
     </div>
 
     <runloom-notice
@@ -1678,11 +1686,16 @@
       </div>
 
       @if (versions.definitionHistory; as history) {
-        <runloom-publish-history [history]="history" (inspectVersion)="versions.openPublishedVersion($event)" />
-        @if (edit.canEditWorkflow && (!history.retired || history.schedule_pause_pending)) {
-          <button type="button" class="plain-button danger-link" [disabled]="versions.saving"
-            (click)="versions.retire(history)">{{ history.retired ? 'Retry schedule pause' : 'Retire workflow' }}</button>
+        @if (versions.versionOpen && auth.canEdit() && !isNewWorkflow && (!history.retired || history.schedule_pause_pending)) {
+          @if (edit.canEditWorkflow) {
+            <button type="button" class="plain-button danger-link" [disabled]="versions.saving || projectBusy"
+              (click)="versions.retire(history.definition_id, history.latest_version ?? 0)">{{ history.retired ? 'Retry schedule pause' : 'Retire workflow' }}</button>
+          } @else {
+            <button type="button" class="plain-button" [disabled]="edit.acquiringEdit || versions.saving || projectBusy"
+              (click)="edit.editWorkflow()">{{ history.retired ? 'Edit to retry schedule pause' : 'Edit to retire workflow' }}</button>
+          }
         }
+        <runloom-publish-history [history]="history" (inspectVersion)="versions.openPublishedVersion($event)" />
       }
 
       <section class="commit-timeline" *ngIf="versions.definitionHistory as history">

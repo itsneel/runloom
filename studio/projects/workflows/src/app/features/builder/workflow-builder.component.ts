@@ -203,7 +203,7 @@ export class App implements OnInit, OnDestroy {
   private destroyed = false;
 
   get isNewWorkflow(): boolean {
-    return !this.definitions.some((d) => d.id === this.definition.id);
+    return !this.currentWorkflow;
   }
 
   @HostListener('window:focus')
@@ -677,8 +677,12 @@ export class App implements OnInit, OnDestroy {
     return false;
   }
 
+  get currentWorkflow(): DefinitionSummary | undefined {
+    return this.definitions.find(item => item.id === this.definition.id);
+  }
+
   get workflowRetired(): boolean {
-    return this.definitions.some(item => item.id === this.definition.id && item.retired);
+    return !!this.currentWorkflow?.retired;
   }
 
   get publishLabel(): string {

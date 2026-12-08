@@ -64,11 +64,13 @@ try {
     await user.page.goto(base);
     await user.page.getByRole('button',{name:'Details for Shared lock test',exact:true}).click();
     await user.page.locator('[aria-label="Workflow name"]:disabled').waitFor();
+    await user.page.getByRole('button', {name:'Retire workflow', exact:true, disabled:true}).waitFor();
   }
   let ownerToken='';
   alice.page.on('request',r=>{if(r.url()===base+'/api/v1/studio/definitions'&&r.method()==='POST') ownerToken=r.headers()['x-runloom-edit-token']||'';});
   phase='exclusive editor';
   await alice.page.getByRole('button',{name:'Edit workflow',exact:true}).click();
+  await alice.page.getByRole('button', {name:'Retire workflow', exact:true, disabled:false}).waitFor();
   phase='owner edit acquisition';
   await alice.page.locator('[aria-label="Workflow name"]:enabled').waitFor();
   phase='second member blocked';
