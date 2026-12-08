@@ -175,6 +175,9 @@ api:
 codeRunner:
   maxConcurrent: 2
   maxPerTeam: 1
+# Existing NFS PVCs exposed to file nodes on workers, isolated by team and mount name.
+# Example: [{team: team-uuid, name: invoices, claim: finance-pvc, readOnly: true}]
+fileStorageMounts: []
 worker:
   replicas: 1
   resources:
@@ -371,9 +374,6 @@ consumerIngress:
   # During migration both hosts serve consumers. Set false after clients switch.
   allowOnStudioHost: true
 
-# Existing NFS PVCs exposed to file nodes on workers, isolated by team and mount name.
-# Example: [{team: team-uuid, name: invoices, claim: finance-pvc, readOnly: true}]
-fileStorageMounts: []
 nodeSelector: {}
 observability:
   enabled: false
