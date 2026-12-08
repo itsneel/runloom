@@ -15579,6 +15579,174 @@
           }
         }
       }
+    },
+    "/orgs/{org}/teams/{team}/storage-connections": {
+      "get": {
+        "summary": "List team storage connections",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "team",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Sign in required"
+          },
+          "403": {
+            "description": "Insufficient team access"
+          }
+        },
+        "operationId": "listStorageConnections",
+        "description": "Required access: team viewer/editor/admin. Uses a human Studio token. Cloud credentials are referenced by team secret name.",
+        "tags": [
+          "Connections"
+        ]
+      }
+    },
+    "/orgs/{org}/teams/{team}/storage-connections/{connection}": {
+      "put": {
+        "summary": "Save a storage connection",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "team",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connection",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Sign in required"
+          },
+          "403": {
+            "description": "Insufficient team access"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  },
+                  "container": {
+                    "type": "string"
+                  },
+                  "region": {
+                    "type": "string"
+                  },
+                  "account": {
+                    "type": "string"
+                  },
+                  "prefix": {
+                    "type": "string"
+                  },
+                  "secret": {
+                    "type": "string"
+                  },
+                  "writable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "provider",
+                  "container"
+                ]
+              }
+            }
+          }
+        },
+        "operationId": "saveStorageConnection",
+        "description": "Required access: team admin. Uses a human Studio token. Cloud credentials are referenced by team secret name.",
+        "tags": [
+          "Connections"
+        ]
+      },
+      "delete": {
+        "summary": "Delete an unused storage connection",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "team",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connection",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Sign in required"
+          },
+          "403": {
+            "description": "Insufficient team access"
+          }
+        },
+        "operationId": "deleteStorageConnection",
+        "description": "Required access: team admin. Uses a human Studio token. Cloud credentials are referenced by team secret name.",
+        "tags": [
+          "Connections"
+        ]
+      }
     }
   },
   "tags": [

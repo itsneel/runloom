@@ -13,10 +13,16 @@ import { catchError, of } from 'rxjs';
   styleUrl: './file-editor.component.scss',
 })
 export class FileEditor {
-  @Input({required: true}) step!: WorkflowStep;
+  @Input({ required: true }) step!: WorkflowStep;
   @Output() changed = new EventEmitter<void>();
   private readonly auth = inject(AuthService);
-  readonly connections = inject(HttpClient).get<{items: {id: string; provider: string}[]}>(
-    '/api/v1/studio/orgs/' + encodeURIComponent(this.auth.organizationId()) + '/teams/' + encodeURIComponent(this.auth.teamId()) + '/storage-connections'
-  ).pipe(catchError(() => of(null)));
+  readonly connections = inject(HttpClient)
+    .get<{ items: { id: string; provider: string }[] }>(
+      '/api/v1/studio/orgs/' +
+        encodeURIComponent(this.auth.organizationId()) +
+        '/teams/' +
+        encodeURIComponent(this.auth.teamId()) +
+        '/storage-connections',
+    )
+    .pipe(catchError(() => of(null)));
 }

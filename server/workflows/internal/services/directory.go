@@ -47,6 +47,7 @@ func (r *directoryView) Read(ctx context.Context) (access.State, int64, error) {
 		}
 		s.Secrets = part.Secrets
 		s.Connections = part.Connections
+		s.StorageConnections = part.StorageConnections
 	}
 	return s, rev, nil
 }

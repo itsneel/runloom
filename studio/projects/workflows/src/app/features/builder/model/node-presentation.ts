@@ -52,6 +52,7 @@ export function stepSummary(step: WorkflowStep): string {
     case 'email': return step.email?.subject || 'Set subject and recipients';
     case 'code': return 'JavaScript · JSON input → JSON output';
     case 'http': return `${step.http?.method || 'GET'} ${step.http?.url || 'Set API URL'}`;
+    case 'file': return `${step.file?.operation || 'read'} · ${step.file?.connection_id || 'Choose a connection'}`;
     case 'database': return `${step.database?.operation || 'select'} · ${step.database?.connection_id || 'Choose a connection'}`;
     case 'end': return 'Workflow ends here — no following nodes run';
     case 'activity': return step.activity ?? 'Choose an action';

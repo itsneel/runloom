@@ -2,6 +2,7 @@ const accents = {
   transform: 'light-dark(#009282, #52ffe4)',
   collection: 'light-dark(#4f910c, #bbf16c)',
   merge: 'light-dark(#008ac2, #66d7fc)',
+  file: 'light-dark(#9b5313, #ffc690)',
   database: 'light-dark(#0c9251, #54ec9e)',
   activity: 'light-dark(#3761c2, #a0bafc)',
   integration: 'light-dark(#008da4, #46e7fd)',

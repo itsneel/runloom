@@ -1,30 +1,106 @@
 <section class="connections">
-  <header class="toolbar"><h2>Storage connections</h2>
-    @if (auth.teamAdmin()) { <button type="button" (click)="edit()">Add storage connection</button> }
+  <header class="toolbar">
+    <h2>Storage connections</h2>
+    @if (auth.teamAdmin()) {
+      <button type="button" (click)="edit()">Add storage connection</button>
+    }
   </header>
-  @if (message()) { <p role="status">{{ message() }}</p> }
-  <table><thead><tr><th>Connection</th><th>Provider</th><th>Location</th><th>Access</th><th>Actions</th></tr></thead>
-    <tbody>@for (c of items(); track c.id) { <tr><td>{{c.id}}</td><td>{{c.provider}}</td><td>{{c.container}}/{{c.prefix}}</td>
-      <td>{{c.writable ? 'Read and write' : 'Read only'}}</td><td>@if (auth.teamAdmin()) {
-        <button type="button" rlTableAction="edit" [actionLabel]="'Edit '+c.id" (click)="edit(c)"></button>
-        <button type="button" rlTableAction="trash" [actionLabel]="'Delete '+c.id" (click)="remove(c.id)"></button>
-      }</td></tr> } @empty { <tr><td colspan="5">No storage connections.</td></tr> }</tbody>
+  @if (message()) {
+    <p role="status">{{ message() }}</p>
+  }
+  <table>
+    <thead>
+      <tr>
+        <th>Connection</th>
+        <th>Provider</th>
+        <th>Location</th>
+        <th>Access</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (c of items(); track c.id) {
+        <tr>
+          <td>{{ c.id }}</td>
+          <td>{{ c.provider }}</td>
+          <td>{{ c.container }}/{{ c.prefix }}</td>
+          <td>{{ c.writable ? 'Read and write' : 'Read only' }}</td>
+          <td>
+            @if (auth.teamAdmin()) {
+              <button
+                type="button"
+                rlTableAction="edit"
+                [actionLabel]="'Edit ' + c.id"
+                (click)="edit(c)"
+              ></button>
+              <button
+                type="button"
+                rlTableAction="trash"
+                [actionLabel]="'Delete ' + c.id"
+                (click)="remove(c.id)"
+              ></button>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="5">No storage connections.</td>
+        </tr>
+      }
+    </tbody>
   </table>
   @if (editing && auth.teamAdmin()) {
-    <form #form="ngForm" (ngSubmit)="save()"><fieldset [disabled]="busy()">
-      <label>Connection ID<input required pattern="[a-z][a-z0-9-]{0,63}" name="id" [(ngModel)]="draft.id"></label>
-      <label>Provider<select name="provider" [(ngModel)]="draft.provider" (ngModelChange)="draft.secret=''; draft.region=''; draft.account=''">
-        <option value="s3">Amazon S3</option><option value="azure">Azure Blob Storage</option><option value="nfs">Mounted NFS</option>
-      </select></label>
-      <label>{{ draft.provider === 's3' ? 'Bucket' : draft.provider === 'azure' ? 'Container' : 'Mounted volume name' }}
-        <input required name="container" [(ngModel)]="draft.container"></label>
-      @if (draft.provider === 's3') { <label>AWS region<input required name="region" [(ngModel)]="draft.region"></label> }
-      @if (draft.provider === 'azure') { <label>Storage account<input required name="account" [(ngModel)]="draft.account"></label> }
-      @if (draft.provider !== 'nfs') { <label>Team credential secret name<input required name="secret" [(ngModel)]="draft.secret"></label> }
-      <label>Relative prefix (optional)<input name="prefix" [(ngModel)]="draft.prefix"></label>
-      <label><input name="writable" type="checkbox" [(ngModel)]="draft.writable">Allow writes and deletes</label>
-      <button type="submit" [disabled]="form.invalid">Save connection</button>
-      <button type="button" (click)="editing=false">Cancel</button>
-    </fieldset></form>
+    <form #form="ngForm" (ngSubmit)="save()">
+      <fieldset [disabled]="busy()">
+        <label
+          >Connection ID<input
+            required
+            pattern="[a-z][a-z0-9-]{0,63}"
+            name="id"
+            [(ngModel)]="draft.id"
+        /></label>
+        <label
+          >Provider<select
+            name="provider"
+            [(ngModel)]="draft.provider"
+            (ngModelChange)="draft.secret = ''; draft.region = ''; draft.account = ''"
+          >
+            <option value="s3">Amazon S3</option>
+            <option value="azure">Azure Blob Storage</option>
+            <option value="nfs">Mounted NFS</option>
+          </select></label
+        >
+        <label
+          >{{
+            draft.provider === 's3'
+              ? 'Bucket'
+              : draft.provider === 'azure'
+                ? 'Container'
+                : 'Mounted volume name'
+          }}
+          <input required name="container" [(ngModel)]="draft.container"
+        /></label>
+        @if (draft.provider === 's3') {
+          <label>AWS region<input required name="region" [(ngModel)]="draft.region" /></label>
+        }
+        @if (draft.provider === 'azure') {
+          <label
+            >Storage account<input required name="account" [(ngModel)]="draft.account"
+          /></label>
+        }
+        @if (draft.provider !== 'nfs') {
+          <label
+            >Team credential secret name<input required name="secret" [(ngModel)]="draft.secret"
+          /></label>
+        }
+        <label>Relative prefix (optional)<input name="prefix" [(ngModel)]="draft.prefix" /></label>
+        <label
+          ><input name="writable" type="checkbox" [(ngModel)]="draft.writable" />Allow writes and
+          deletes</label
+        >
+        <button type="submit" [disabled]="form.invalid">Save connection</button>
+        <button type="button" (click)="editing = false">Cancel</button>
+      </fieldset>
+    </form>
   }
 </section>

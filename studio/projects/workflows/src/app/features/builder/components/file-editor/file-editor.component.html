@@ -1,13 +1,29 @@
 @if (step.file; as file) {
-  <label>Storage connection<select [(ngModel)]="file.connection_id" (ngModelChange)="changed.emit()">
-    <option value="">Choose a connection</option>
-    @for (c of (connections | async)?.items; track c.id) { <option [value]="c.id">{{ c.id }} · {{ c.provider }}</option> }
-  </select></label>
-  <label>Operation<select [(ngModel)]="file.operation" (ngModelChange)="file.content = undefined; changed.emit()">
-    @for (operation of ['list','read','write','delete']; track operation) { <option [value]="operation">{{ operation }}</option> }
-  </select></label>
+  <label
+    >Storage connection<select [(ngModel)]="file.connection_id" (ngModelChange)="changed.emit()">
+      <option value="">Choose a connection</option>
+      @for (c of (connections | async)?.items; track c.id) {
+        <option [value]="c.id">{{ c.id }} · {{ c.provider }}</option>
+      }
+    </select></label
+  >
+  <label
+    >Operation<select
+      [(ngModel)]="file.operation"
+      (ngModelChange)="file.content = undefined; changed.emit()"
+    >
+      @for (operation of ['list', 'read', 'write', 'delete']; track operation) {
+        <option [value]="operation">{{ operation }}</option>
+      }
+    </select></label
+  >
   <label>Relative path<input [(ngModel)]="file.path" (ngModelChange)="changed.emit()" /></label>
   @if (file.operation === 'write') {
-    <label>Base64 content or expression<textarea [(ngModel)]="file.content" (ngModelChange)="changed.emit()"></textarea></label>
+    <label
+      >Base64 content or expression<textarea
+        [(ngModel)]="file.content"
+        (ngModelChange)="changed.emit()"
+      ></textarea>
+    </label>
   }
 }

@@ -77,12 +77,12 @@ try {
   await page.getByRole('button', { name: 'Edit workflow', exact: true }).click();
   await page.getByRole('button', { name: 'Add node', exact: true }).click();
   const picker = page.locator('.picker-row');
-  assert.equal(await picker.count(), 24);
+  assert.equal(await picker.count(), 25);
   assert.deepEqual(await inspect(picker.filter({ hasText: 'External API' })), samples.light);
   const icons = [];
   for (const item of await picker.all()) icons.push(await inspect(item));
-  assert.equal(new Set(icons.map(x => x.color)).size, 24);
-  assert.equal(new Set(icons.map(x => x.shape)).size, 24);
+  assert.equal(new Set(icons.map(x => x.color)).size, 25);
+  assert.equal(new Set(icons.map(x => x.shape)).size, 25);
   await page.getByRole('button', { name: 'Close node library' }).click();
   await card.dispatchEvent('click');
   assert.deepEqual(await inspect(page.locator('.inspector-title').first()), samples.light);
@@ -100,7 +100,7 @@ try {
   await timeline.getByRole('button').filter({ hasText: 'legacy-step' }).click();
   assert.equal(await timeline.locator('h4 svg rect').count(), 1);
   assert.deepEqual(errors, []);
-  console.log('PASS all 24 picker icons and colors, theme switching, canvas, inspector, execution status and legacy history fallback');
+  console.log('PASS all 25 picker icons and colors, theme switching, canvas, inspector, execution status and legacy history fallback');
 } finally {
   await browser.close();
 }

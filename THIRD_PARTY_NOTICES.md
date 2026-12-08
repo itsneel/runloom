@@ -13,6 +13,8 @@ The JavaScript runner embeds QuickJS-NG 0.11.0 via `github.com/paralin/go-quickj
 | Module | License | Upstream license |
 | --- | --- | --- |
 | `github.com/coreos/go-oidc/v3` | Apache-2.0 | [go-oidc](https://github.com/coreos/go-oidc/blob/v3.21.0/LICENSE) |
+| AWS SDK for Go v2 S3 | Apache-2.0 | [Vendored license](server/workflows/vendor/github.com/aws/aws-sdk-go-v2/service/s3/LICENSE.txt) |
+| Azure SDK for Go Blob Storage | MIT | [Vendored license](server/workflows/vendor/github.com/Azure/azure-sdk-for-go/sdk/storage/azblob/LICENSE.txt) |
 | `go.temporal.io/sdk` | MIT | [Temporal Go SDK](https://github.com/temporalio/sdk-go/blob/v1.48.0/LICENSE) |
 | `go.temporal.io/api` | MIT | [Temporal API](https://github.com/temporalio/api-go/blob/v1.63.4/LICENSE) |
 | `github.com/modelcontextprotocol/go-sdk` | Apache-2.0 and MIT per upstream transition | [Vendored SDK license](server/workflows/vendor/github.com/modelcontextprotocol/go-sdk/LICENSE) |
