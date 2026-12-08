@@ -112,6 +112,7 @@ export function makeStep(
       };
     case 'fail':
       return { id, name: 'Fail workflow', type, message: 'The request could not be processed' };
+    case 'file': return { id, name: 'File operation', type, file: { connection_id: '', operation: 'list', path: '.' } };
     case 'database':
       return {
         id,

@@ -633,6 +633,7 @@
                       it. Previously completed external actions are not undone.
                     </p>
                   </div>
+                  <runloom-file-editor *ngSwitchCase="'file'" [step]="step" (changed)="markChanged()" />
                   <runloom-database-editor
                     *ngSwitchCase="'database'"
                     [step]="step"

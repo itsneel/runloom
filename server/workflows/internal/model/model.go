@@ -3,6 +3,7 @@ package model
 import (
 	"github.com/itsneel/runloom/workflows/internal/budget"
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
+	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"github.com/itsneel/runloom/workflows/internal/llmcontract"
 	"github.com/itsneel/runloom/workflows/internal/prompts"
 	"time"
@@ -45,6 +46,7 @@ type Repeat struct {
 	Output        any                  `json:"output,omitempty"`
 }
 type Step struct {
+	File           *filenode.Operation  `json:"file,omitempty"`
 	Repeat         *Repeat              `json:"repeat,omitempty"`
 	Integration    *Integration         `json:"integration,omitempty"`
 	LLMTask        *llmcontract.Task    `json:"llm_task,omitempty"`

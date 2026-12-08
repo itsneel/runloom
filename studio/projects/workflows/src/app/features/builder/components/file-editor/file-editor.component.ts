@@ -1,0 +1,22 @@
+import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { AsyncPipe } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { AuthService } from '@runloom/studio-platform';
+import { WorkflowStep } from '../../../../core/models/workflow.types';
+import { catchError, of } from 'rxjs';
+
+@Component({
+  selector: 'runloom-file-editor',
+  imports: [FormsModule, AsyncPipe],
+  templateUrl: './file-editor.component.html',
+  styleUrl: './file-editor.component.scss',
+})
+export class FileEditor {
+  @Input({required: true}) step!: WorkflowStep;
+  @Output() changed = new EventEmitter<void>();
+  private readonly auth = inject(AuthService);
+  readonly connections = inject(HttpClient).get<{items: {id: string; provider: string}[]}>(
+    '/api/v1/studio/orgs/' + encodeURIComponent(this.auth.organizationId()) + '/teams/' + encodeURIComponent(this.auth.teamId()) + '/storage-connections'
+  ).pipe(catchError(() => of(null)));
+}

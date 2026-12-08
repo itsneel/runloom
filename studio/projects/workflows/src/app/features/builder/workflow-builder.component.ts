@@ -37,6 +37,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { definitionUrl, projectUrl } from '../../core/routing/workflow-paths';
 import { CodeEditor } from './components/code-editor/code-editor.component';
+import { FileEditor } from './components/file-editor/file-editor.component';
 import { DatabaseEditor } from './components/database-editor/database-editor.component';
 import { DataEditor } from './components/data-editor/data-editor.component';
 import { LLMTaskEditor } from './components/llm-task-editor/llm-task-editor.component';
@@ -65,6 +66,7 @@ import {
     CommonModule,
     FormsModule,
     CodeEditor,
+    FileEditor,
     DatabaseEditor,
     DataEditor,
     LLMTaskEditor,

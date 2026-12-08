@@ -89,6 +89,10 @@ func EnvironmentRequest(root model.Definition, children map[string]model.Definit
 					}
 				}
 			}
+			if f := s.File; f != nil {
+				scan(f.Path, false)
+				scan(f.Content, false)
+			}
 			if db := s.Database; db != nil {
 				for _, v := range db.Parameters {
 					scan(v, false)

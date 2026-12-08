@@ -16,6 +16,7 @@ export const workflowPalette: PaletteItem[] = [
   { type: 'repeat', label: 'Repeat until', summary: 'Repeat a path until its condition is true' },
   { type: 'foreach', label: 'For Each', summary: 'Process each item with bounded concurrency and collect results' },
   { type: 'fail', label: 'Fail workflow', summary: 'Stop with an explicit failure reason' },
+  { type: 'file', label: 'File operation', summary: 'Read, write, list or delete files in connected storage' },
   { type: 'database', label: 'Database', summary: 'Query a database using a saved team connection' },
   { type: 'email', label: 'Email', summary: 'Send a message using configured SMTP' },
   { type: 'code', label: 'Custom Code', summary: 'Transform JSON with JavaScript' },

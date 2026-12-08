@@ -60,6 +60,11 @@ func (g *Gateway) secrets(w http.ResponseWriter, r *http.Request) {
 			if _, exists := s.Secrets[key]; !exists {
 				return access.ErrNotFound
 			}
+			for _, conn := range s.StorageConnections {
+				if conn.TeamID == team && conn.Connection.Secret == name {
+					return fmt.Errorf("secret used by storage connection %s", conn.Connection.ID)
+				}
+			}
 			delete(s.Secrets, key)
 			s.Events = append(s.Events, access.Event{OrgID: org, Actor: u.ID, Action: "secret.deleted", Target: key, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
 			return nil

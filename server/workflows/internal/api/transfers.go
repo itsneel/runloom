@@ -75,6 +75,9 @@ func allRefs(d model.Definition, visit func(string, string)) {
 			if step.Integration != nil && step.Integration.ConnectionID != "" {
 				visit("slack connection", step.Integration.ConnectionID)
 			}
+			if step.File != nil {
+				visit("storage", step.File.ConnectionID)
+			}
 			if step.Database != nil {
 				visit("connection", step.Database.ConnectionID)
 			}
@@ -214,6 +217,10 @@ func (g *Gateway) reviewTransferReferences(r *http.Request, s *Server, b transfe
 				case "secret":
 					if _, ok := refs.Secrets[key]; !ok {
 						problems["Missing secret "+name] = true
+					}
+				case "storage":
+					if _, ok := refs.StorageConnections[key]; !ok {
+						problems["Missing storage connection "+name] = true
 					}
 				case "connection", "slack connection":
 					if c, ok := refs.Connections[key]; !ok || !c.Connection.Enabled || (kind == "slack connection") != (c.Connection.Provider == "slack") {

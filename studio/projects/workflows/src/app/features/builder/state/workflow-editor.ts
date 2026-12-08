@@ -545,6 +545,7 @@ export class WorkflowEditor {
     switch (step.type) {
       case 'http':
         return !!step.http;
+      case 'file': return !!step.file;
       case 'database':
         return !!step.database;
       case 'integration':

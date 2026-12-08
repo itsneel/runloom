@@ -444,6 +444,30 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, values 
 		}
 		r.state.Steps[step.ID] = model.StepState{Status: "failed"}
 		return nil, temporal.NewNonRetryableApplicationError(text, "WorkflowFailed", nil)
+	case "file":
+		if step.File == nil {
+			return nil, fmt.Errorf("file configuration is required")
+		}
+		op := *step.File
+		for _, field := range []*string{&op.Path, &op.Content} {
+			resolved, err := definition.Resolve(*field, values.Value())
+			if err != nil {
+				return nil, err
+			}
+			text, ok := resolved.(string)
+			if !ok {
+				return nil, fmt.Errorf("file path and content must resolve to strings")
+			}
+			*field = text
+		}
+		if err := op.Validate(true); err != nil {
+			return nil, err
+		}
+		r.recordInput(ctx, map[string]any{"connection_id": op.ConnectionID, "operation": op.Action, "path": op.Path})
+		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: time.Minute, ScheduleToCloseTimeout: 2 * time.Minute, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1}})
+		var result map[string]any
+		err := workflow.ExecuteActivity(activityCtx, "runloom.internal.file", r.input.TeamID, op).Get(activityCtx, &result)
+		return result, err
 	case "database":
 		if step.Database == nil {
 			return nil, fmt.Errorf("database configuration is required")

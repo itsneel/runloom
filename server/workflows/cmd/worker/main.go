@@ -144,6 +144,7 @@ func main() {
 		w.RegisterActivityWithOptions(activities.ValidateOutput, activity.RegisterOptions{Name: "runloom.internal.validate_output"})
 		w.RegisterActivityWithOptions(httpActivity.Call, activity.RegisterOptions{Name: "runloom.internal.http"})
 		w.RegisterActivityWithOptions(httpActivity.Integration, activity.RegisterOptions{Name: "runloom.internal.integration"})
+		w.RegisterActivityWithOptions((&activities.Files{Directory: directoryRepo, Secrets: vault}).Execute, activity.RegisterOptions{Name: "runloom.internal.file"})
 		w.RegisterActivityWithOptions(databaseActivity.Execute, activity.RegisterOptions{Name: "runloom.internal.database"})
 		w.RegisterWorkflowWithOptions(engine.RunloomWorkflowWithSignalHandlers, workflow.RegisterOptions{Name: "RunloomWorkflowWithSignalHandlers"})
 		w.RegisterWorkflowWithOptions(engine.RunloomChildTestWorkflowWithSignalHandlers, workflow.RegisterOptions{Name: "RunloomChildTestWorkflowWithSignalHandlers"})

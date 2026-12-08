@@ -8,6 +8,7 @@ export type StepType =
   | 'guard'
   | 'fail'
   | 'integration'
+  | 'file'
   | 'database'
   | 'email'
   | 'code'
@@ -42,6 +43,7 @@ export interface WorkflowStep {
   data?: DataOperation;
   repeat?: { until: NonNullable<WorkflowStep['if']>; max_iterations: number; wait_seconds: number; output?: unknown };
   foreach?: { items: unknown; output: unknown; concurrency: number };
+  file?: { connection_id: string; operation: 'list' | 'read' | 'write' | 'delete'; path: string; content?: string };
   database?: DatabaseOperation;
   prompt_template?: PromptTemplate;
   prompt_ref?: { id: string; version: number; hash?: string };

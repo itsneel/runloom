@@ -20,7 +20,7 @@ func RouteOwner(path string) string {
 	}
 	if strings.HasPrefix(path, "/api/v1/studio/orgs") {
 		for _, part := range strings.Split(path, "/") {
-			if part == "secrets" || part == "connections" {
+			if part == "secrets" || part == "connections" || part == "storage-connections" {
 				return "workflows"
 			}
 			if part == "llm-analytics" || part == "llm-budget-policies" {

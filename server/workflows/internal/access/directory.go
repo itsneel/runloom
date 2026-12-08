@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"net/mail"
 	"sort"
 	"strings"
@@ -57,13 +58,18 @@ type Event struct {
 	Target    string `json:"target"`
 	CreatedAt string `json:"created_at"`
 }
+type StoredStorageConnection struct {
+	TeamID     string              `json:"team_id"`
+	Connection filenode.Connection `json:"connection"`
+}
 type State struct {
-	Connections     map[string]StoredConnection `json:"connections,omitempty"`
-	Secrets         map[string]StoredSecret     `json:"secrets,omitempty"`
-	ServiceAccounts map[string]consumer.Account `json:"service_accounts"`
-	Users           map[string]User             `json:"users"`
-	Orgs            map[string]Organization     `json:"organizations"`
-	Events          []Event                     `json:"events"`
+	StorageConnections map[string]StoredStorageConnection `json:"storage_connections,omitempty"`
+	Connections        map[string]StoredConnection        `json:"connections,omitempty"`
+	Secrets            map[string]StoredSecret            `json:"secrets,omitempty"`
+	ServiceAccounts    map[string]consumer.Account        `json:"service_accounts"`
+	Users              map[string]User                    `json:"users"`
+	Orgs               map[string]Organization            `json:"organizations"`
+	Events             []Event                            `json:"events"`
 }
 type TeamView struct {
 	ID   string `json:"id"`
@@ -118,6 +124,7 @@ func (d *Directory) UpdateModule(ctx context.Context, scope string, fn func(*Sta
 		}
 		switch scope {
 		case "identity":
+			s.StorageConnections = nil
 			s.Connections = nil
 			s.Secrets = nil
 			s.ServiceAccounts = nil
@@ -126,6 +133,7 @@ func (d *Directory) UpdateModule(ctx context.Context, scope string, fn func(*Sta
 			s.Orgs = nil
 			s.ServiceAccounts = nil
 		case "consumers":
+			s.StorageConnections = nil
 			s.Connections = nil
 			s.Users = nil
 			s.Orgs = nil

@@ -1,0 +1,106 @@
+package api
+
+import (
+	"fmt"
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/filenode"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"net/http"
+	"sort"
+	"time"
+)
+
+func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	org, team, id := r.PathValue("org"), r.PathValue("team"), r.PathValue("connection")
+	actor := principal(r).ID
+	state, _, err := g.Directory.Repo.Read(ctx)
+	if err != nil {
+		accessError(w, err)
+		return
+	}
+	actual, role := access.TeamRole(state, team, actor)
+	if actual != org || role == "" {
+		accessError(w, access.ErrForbidden)
+		return
+	}
+	if r.Method == "GET" {
+		items := []filenode.Connection{}
+		for _, c := range state.StorageConnections {
+			if c.TeamID == team {
+				items = append(items, c.Connection)
+			}
+		}
+		sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
+		writeJSON(w, 200, map[string]any{"items": items})
+		return
+	}
+	if role != "admin" {
+		accessError(w, access.ErrForbidden)
+		return
+	}
+	if r.Method == "DELETE" {
+		tenant, err := g.tenant(ctx, team)
+		if err != nil {
+			writeError(w, 503, err)
+			return
+		}
+		release, ok := tenant.server.guardConfigurationDelete(w, r, "storage connection", id, func(d model.Definition, id string) bool {
+			used := false
+			allRefs(d, func(kind, name string) {
+				if kind == "storage" && name == id {
+					used = true
+				}
+			})
+			return used
+		})
+		if !ok {
+			return
+		}
+		defer release()
+	}
+	var c filenode.Connection
+	if r.Method == "PUT" {
+		if err := decodeJSON(w, r, &c); err != nil {
+			writeError(w, 400, fmt.Errorf("invalid storage connection"))
+			return
+		}
+		c.ID = id
+		if err := c.Validate(); err != nil {
+			writeError(w, 400, err)
+			return
+		}
+	}
+	err = g.Directory.UpdateModule(ctx, "secrets", func(s *access.State) error {
+		actual, role := access.TeamRole(*s, team, actor)
+		if actual != org || role != "admin" {
+			return access.ErrForbidden
+		}
+		key := team + "/" + id
+		action := "storage_connection.saved"
+		if r.Method == "DELETE" {
+			if _, ok := s.StorageConnections[key]; !ok {
+				return access.ErrNotFound
+			}
+			delete(s.StorageConnections, key)
+			action = "storage_connection.deleted"
+		} else {
+			if s.StorageConnections == nil {
+				s.StorageConnections = map[string]access.StoredStorageConnection{}
+			}
+			if c.Secret != "" {
+				if _, ok := s.Secrets[team+"/"+c.Secret]; !ok {
+					return &access.ValidationError{Message: "credential secret does not exist"}
+				}
+			}
+			s.StorageConnections[key] = access.StoredStorageConnection{TeamID: team, Connection: c}
+		}
+		s.Events = append(s.Events, access.Event{OrgID: org, Actor: actor, Action: action, Target: key, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+		return nil
+	})
+	if err != nil {
+		accessError(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}

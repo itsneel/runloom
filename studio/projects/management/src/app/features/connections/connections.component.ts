@@ -1,3 +1,4 @@
+import { StorageConnections } from './storage-connections.component';
 import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import { CommonModule } from '@angular/common';
 import {
@@ -60,7 +61,7 @@ const blank = (): Connection => ({
 
 @Component({
   selector: 'runloom-connections',
-  imports: [FieldValidation, TableAction, CommonModule, FormsModule, Notice, UiIcon],
+  imports: [StorageConnections, FieldValidation, TableAction, CommonModule, FormsModule, Notice, UiIcon],
   templateUrl: './connections.component.html',
   styleUrls: ['../../shared/styles/management-forms.scss', './connections.component.scss'],
 })

@@ -258,6 +258,9 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 	if step.Type != "http" && step.HTTP != nil {
 		return step, fmt.Errorf("%s contains HTTP fields on another node type", stepPath)
 	}
+	if step.Type != "file" && step.File != nil {
+		return step, fmt.Errorf("%s contains file settings on another node type", stepPath)
+	}
 	if step.Type != "database" && step.Database != nil {
 		return step, fmt.Errorf("%s contains database fields on another node type", stepPath)
 	}
@@ -322,6 +325,16 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		}
 		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.HTTP != nil || step.Email != nil || step.Code != nil || step.Seconds != 0 || step.Prompt != "" || step.CallbackKey != "" || step.Message != "" || step.SignalName != "" || step.OnTimeout != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 || step.TimeoutSeconds != nil || step.Retry != nil {
 			return step, fmt.Errorf("%s: database nodes use one attempt and a fixed timeout; unrelated fields are not supported", stepPath)
+		}
+	case "file":
+		if step.File == nil {
+			return step, fmt.Errorf("%s requires file settings", stepPath)
+		}
+		if err := step.File.Validate(false); err != nil {
+			return step, fmt.Errorf("%s: %w", stepPath, err)
+		}
+		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.HTTP != nil || step.Email != nil || step.Code != nil || step.Seconds != 0 || step.Prompt != "" || step.CallbackKey != "" || step.Message != "" || step.SignalName != "" || step.OnTimeout != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 || step.TimeoutSeconds != nil || step.Retry != nil {
+			return step, fmt.Errorf("%s: file nodes use one attempt and a fixed timeout; unrelated fields are not supported", stepPath)
 		}
 	case "decision":
 		if strings.Contains(path, ".decision_actions") {

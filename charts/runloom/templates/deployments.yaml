@@ -106,6 +106,13 @@ spec:
               mountPath: /var/run/runloom-review/{{ $mount.team }}
             {{- end }}
             {{- end }}
+            {{- if eq $component "worker" }}
+            {{- range $i, $mount := $.Values.fileStorageMounts }}
+            - name: file-storage-{{ $i }}
+              mountPath: {{ printf "/var/run/runloom-storage/%s/%s" $mount.team $mount.name | quote }}
+              readOnly: {{ $mount.readOnly }}
+            {{- end }}
+            {{- end }}
             {{- if not $isUI }}
             - {name: configuration, mountPath: /etc/runloom, readOnly: true}
             {{- if not $gateway }}
@@ -185,6 +192,12 @@ spec:
         {{- range $i,$mount := $.Values.reviewDashboard.uploads.mounts }}
         - name: review-files-{{ $i }}
           persistentVolumeClaim: {claimName: {{ $mount.claim | quote }}}
+        {{- end }}
+        {{- end }}
+        {{- if eq $component "worker" }}
+        {{- range $i, $mount := $.Values.fileStorageMounts }}
+        - name: file-storage-{{ $i }}
+          persistentVolumeClaim: {claimName: {{ $mount.claim | quote }}, readOnly: {{ $mount.readOnly }}}
         {{- end }}
         {{- end }}
         {{- if and $.Values.observability.enabled (not $isUI) }}

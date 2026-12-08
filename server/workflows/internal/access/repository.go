@@ -122,6 +122,7 @@ func (r *repository) Read(ctx context.Context) (State, int64, error) {
 			return state, revision, err
 		}
 		if scope == "secrets" {
+			state.StorageConnections = part.StorageConnections
 			state.Connections = part.Connections
 			state.Secrets = part.Secrets
 		} else {
