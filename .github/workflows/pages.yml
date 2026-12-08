@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -36,6 +36,7 @@ jobs:
         run: npm ci && npm test
       - name: Check downloadable installer
         run: |
+          bash scripts/tests/pages-website-snapshot.sh
           bash -n scripts/install-version.sh
           python3 scripts/tests/install-version.py
       - name: Build the public website
@@ -49,6 +50,16 @@ jobs:
           cp -R Website/dist/runloom-website/browser/. dist/pages/
           cp Website/dist/runloom-website/3rdpartylicenses.txt dist/pages/
           cp scripts/install-version.sh dist/pages/install.sh
+      - name: Preserve manually selected website for chart releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          bash scripts/pages-website-snapshot.sh save dist/pages
+      - name: Include the published Helm catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/helm-repository.sh dist/pages/charts
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
           path: dist/pages

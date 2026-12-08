@@ -2,7 +2,7 @@
 # Build the Pages repository from published GitHub Release assets, including prereleases.
 set -euo pipefail
 site=${1:?Expected an empty chart repository directory}
-: "${VERSION:?}" "${GITHUB_REPOSITORY:?}"
+: "${GITHUB_REPOSITORY:?}"
 mkdir -p "$site"
 [[ -z $(ls -A "$site") ]] || { echo 'Chart repository directory must be empty' >&2; exit 1; }
 assets=$(mktemp)
@@ -21,7 +21,9 @@ while IFS=$'\t' read -r id filename; do
   [[ $filename == "$metadata" ]] || { echo "Chart metadata does not match $filename" >&2; exit 1; }
 done < "$assets"
 
-for chart in runloom runloom-ingress; do
-  [[ -s "$site/$chart-$VERSION.tgz" ]] || { echo "Missing published $chart $VERSION" >&2; exit 1; }
-done
+if [[ -n ${VERSION:-} ]]; then
+  for chart in runloom runloom-ingress; do
+    [[ -s "$site/$chart-$VERSION.tgz" ]] || { echo "Missing published $chart $VERSION" >&2; exit 1; }
+  done
+fi
 helm repo index "$site"

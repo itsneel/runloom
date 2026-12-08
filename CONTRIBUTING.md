@@ -91,6 +91,8 @@ Create the PostgreSQL test database first; that test leaves records in it. The M
 
 ## Publish a manual release
 
+Run **Publish website** once before the first release using the combined Pages deployment. It saves the manually selected website and installer in the generated `pages-website` branch. Both workflows deploy that website at the root and rebuild the Helm catalog under `/charts/` from published release assets. Keep the snapshot branch available to Actions. Website publication takes no version argument.
+
 Before the first release, enable **Settings → Pages → Build and deployment → Source → GitHub Actions**. This workflow uses the repository’s Pages site to serve the chart catalog and every published chart archive. The site must be accessible to Helm clients, and the `github-pages` environment must permit deployments from the chosen release branch. Pages availability for a private repository depends on the GitHub plan. [GitHub Pages workflow setup](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
 
 1. Once the workflow is on the default branch, open **Actions → Release Runloom → Run workflow**. Select the branch to release and enter a semantic version without a leading `v`, for example `1.2.3` or `1.2.3-rc.1`. For a public release, choose protected `master` or `release`, then have `@itsneel` approve the `release` deployment. The workflow reserves the Git tag on the selected commit and publishes packages using the repository’s `GITHUB_TOKEN`. Repository write access and permission to publish packages in the owner’s namespace are required. [Manual workflow dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
