@@ -114,7 +114,7 @@
                 </span>
               </div>
               <ng-template #legacyTags
-                ><span class="muted">Tags not recorded</span
+                ><span class="muted" *ngIf="!run.tags?.length">Tags not recorded</span
                 ><small
                   >{{
                     run.definition_version === 0 ? 'Draft snapshot' : 'v' + run.definition_version
@@ -196,7 +196,7 @@
               <span>{{ tag.label }}</span
               ><strong>{{ tag.value }}</strong>
             </button>
-            <span class="muted" *ngIf="!tagsOf(history.run).length"
+            <span class="muted" *ngIf="!tagsOf(history.run).length && !history.run.tags?.length"
               >Tags were not recorded for this run.</span
             >
           </div>

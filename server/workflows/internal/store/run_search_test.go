@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/google/uuid"
+	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
 )
 
@@ -44,7 +44,7 @@ func TestRunTagSearch(t *testing.T) {
 					m.Source = "draft_test"
 					m.DefinitionVersion = 0
 				}
-				_, err = b.RecordRunStart(RunRecord{WorkflowID: fmt.Sprintf("run-%03d", i), DefinitionID: "sample", TemporalStatus: "completed", Metadata: m, Input: map[string]any{"hidden": "not-searchable-payload"}, CreatedAt: time.Date(2026, 1, 1, 0, i, 0, 0, time.UTC).Format(time.RFC3339Nano)})
+				_, err = b.RecordRunStart(RunRecord{WorkflowID: fmt.Sprintf("run-%03d", i), DefinitionID: "sample", TemporalStatus: "completed", Tags: []string{"billing", "east", "priority"}, Metadata: m, Input: map[string]any{"hidden": "not-searchable-payload"}, CreatedAt: time.Date(2026, 1, 1, 0, i, 0, 0, time.UTC).Format(time.RFC3339Nano)})
 				require.NoError(t, err)
 			}
 			_, err = b.RecordRunStart(RunRecord{WorkflowID: "legacy", DefinitionID: "legacy", TemporalStatus: "completed"})
@@ -69,6 +69,10 @@ func TestRunTagSearch(t *testing.T) {
 			first := find(RunFilter{TagKey: "project_id", TagValue: "project-common"})
 			second := find(RunFilter{TagKey: "project_id", TagValue: "project-common", Offset: 200})
 			require.Len(t, first, 200)
+			require.Equal(t, []string{"billing", "east", "priority"}, first[0].Tags)
+			stored, err := b.GetRun(first[0].WorkflowID)
+			require.NoError(t, err)
+			require.Equal(t, first[0].Tags, stored.Tags)
 			require.Len(t, second, 4)
 			ids := map[string]bool{}
 			for _, r := range append(first, second...) {
