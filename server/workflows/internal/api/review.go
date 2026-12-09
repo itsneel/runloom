@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/google/uuid"
 	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
@@ -9,6 +10,8 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"go.temporal.io/sdk/client"
 	"net/http"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -139,7 +142,11 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 422, fmt.Errorf("invalid file receipt"))
 			return
 		}
-		receipt, err := readReviewReceipt(s.reviewMount(team), reviewSlot(b.Workflow, b.Run, b.Task, member.Group, u.ID, b.Lease))
+		slot := reviewSlot(b.Workflow, b.Run, b.Task, member.Group, u.ID, b.Lease)
+		receipt, err := readReviewReceipt(s.reviewMount(team), filepath.Join(b.Run, slot))
+		if errors.Is(err, os.ErrNotExist) {
+			receipt, err = readReviewReceipt(s.reviewMount(team), slot)
+		}
 		if err != nil {
 			writeError(w, 409, fmt.Errorf("upload the file before submitting"))
 			return

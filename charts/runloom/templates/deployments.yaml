@@ -106,11 +106,11 @@ spec:
               mountPath: /var/run/runloom-review/{{ $mount.team }}
             {{- end }}
             {{- end }}
-            {{- if eq $component "worker" }}
+            {{- if has $component (list "workflows" "worker") }}
             {{- range $i, $mount := $.Values.fileStorageMounts }}
             - name: file-storage-{{ $i }}
               mountPath: {{ printf "/var/run/runloom-storage/%s/%s" $mount.team $mount.name | quote }}
-              readOnly: {{ $mount.readOnly }}
+              readOnly: {{ or (eq $component "workflows") $mount.readOnly }}
             {{- end }}
             {{- end }}
             {{- if not $isUI }}
@@ -194,10 +194,10 @@ spec:
           persistentVolumeClaim: {claimName: {{ $mount.claim | quote }}}
         {{- end }}
         {{- end }}
-        {{- if eq $component "worker" }}
+        {{- if has $component (list "workflows" "worker") }}
         {{- range $i, $mount := $.Values.fileStorageMounts }}
         - name: file-storage-{{ $i }}
-          persistentVolumeClaim: {claimName: {{ $mount.claim | quote }}, readOnly: {{ $mount.readOnly }}}
+          persistentVolumeClaim: {claimName: {{ $mount.claim | quote }}, readOnly: {{ or (eq $component "workflows") $mount.readOnly }}}
         {{- end }}
         {{- end }}
         {{- if and $.Values.observability.enabled (not $isUI) }}

@@ -21,6 +21,7 @@ import (
 )
 
 type Server struct {
+	fileStorage       *runFileStorage
 	reviewUploadsRoot string
 	orgID             string
 	namespace         string
@@ -120,6 +121,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/studio/runs", s.listRuns)
 	s.mux.HandleFunc("GET /api/v1/studio/audit", s.listAudit)
 	s.mux.HandleFunc("GET /api/v1/studio/runs/{id}", s.getRun)
+	s.mux.HandleFunc("GET /api/v1/studio/runs/{id}/files.zip", s.downloadRunFiles)
 	s.mux.HandleFunc("GET /api/v1/studio/runs/{id}/history", s.getRunHistory)
 	s.mux.HandleFunc("GET /api/v1/studio/runs/{id}/llm-usage", s.runLLMUsage)
 	s.mux.HandleFunc("POST /api/v1/studio/runs/{id}/approvals", s.approveRun)

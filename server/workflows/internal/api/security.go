@@ -2,14 +2,18 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
+	"os"
 	"strings"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/google/uuid"
 )
 
 // Authoring permission is not permission to inspect execution payloads. The
@@ -28,6 +32,8 @@ func sensitiveRunAccess(role string) bool {
 }
 
 type auditResponse struct {
+	// Prepared binary downloads stay on disk until the audit outcome is durable.
+	file     *os.File
 	header   http.Header
 	status   int
 	body     bytes.Buffer
@@ -77,8 +83,19 @@ func (s *Server) auditRequest(w http.ResponseWriter, r *http.Request, route stri
 		writeError(w, 503, fmt.Errorf("security audit unavailable"))
 		return
 	}
+	if route == "GET /api/v1/studio/runs/{id}/files.zip" {
+		deadline := time.Now().Add(10 * time.Minute)
+		_ = http.NewResponseController(w).SetWriteDeadline(deadline)
+		ctx, cancel := context.WithDeadline(r.Context(), deadline)
+		defer cancel()
+		r = r.WithContext(ctx)
+	}
 	response := &auditResponse{header: make(http.Header)}
 	next.ServeHTTP(response, r)
+	if response.file != nil {
+		defer os.Remove(response.file.Name())
+		defer response.file.Close()
+	}
 	if response.status == 0 {
 		response.status = 200
 	}
@@ -102,5 +119,9 @@ func (s *Server) auditRequest(w http.ResponseWriter, r *http.Request, route stri
 	}
 	w.Header().Set("X-Runloom-Request-ID", id)
 	w.WriteHeader(response.status)
+	if response.file != nil {
+		_, _ = io.Copy(w, response.file)
+		return
+	}
 	_, _ = w.Write(response.body.Bytes())
 }

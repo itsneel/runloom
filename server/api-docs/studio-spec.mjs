@@ -1144,6 +1144,12 @@ export function studioSpec(workflow, schedule) {
       description: 'Application history, not raw Temporal replay events.',
     },
   );
+  add('get', '/runs/{id}/files.zip', 'downloadRunFiles', 'Runs', 'Download available run files', {
+    description: 'Team members can download current storage files recorded for this execution and run-scoped review uploads. A partial archive contains unavailable-files.json. Returns 404 for an empty run or 409 when every recorded file is unavailable.',
+  });
+  paths['/runs/{id}/files.zip'].get.responses['200'].content = {
+    'application/zip': { schema: { type: 'string', format: 'binary' } },
+  };
   add(
     'get',
     '/runs/{id}/llm-usage',
@@ -1469,7 +1475,7 @@ export function studioSpec(workflow, schedule) {
   const storage = '/orgs/{org}/teams/{team}/storage-connections';
   const location = obj({
     id: str(), name: { type: 'string', maxLength: 120 }, provider: { enum: ['s3', 'azure', 'gcs', 'nfs'] }, container: str(),
-    prefix: str(), region: str(), account: str(), secret: str('Team credential secret name'),
+    prefix: str("Storage base path. An empty value or / selects the storage root. File nodes run underneath the execution ID directory."), region: str(), account: str(), secret: str('Team credential secret name'),
     writable: { type: 'boolean', default: false },
   }, ['provider', 'container']);
   add('get', storage, 'listStorageConnections', 'Connections', 'List team storage connections', {

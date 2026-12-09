@@ -51,6 +51,9 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   to = '';
   busy = false;
   detailBusy = false;
+  downloading = false;
+  downloadMessage = '';
+  private downloadGeneration = 0;
   error = '';
   detailError = '';
   refreshed = '';
@@ -146,6 +149,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     void this.load();
   }
   ngOnDestroy(): void {
+    this.resetDownload();
     clearTimeout(this.detailTimer);
     clearTimeout(this.searchTimer);
     this.requestGeneration++;
@@ -196,7 +200,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       detailGeneration = ++this.detailGeneration;
     const reveal = this.selectedId !== id;
     this.selectedId = id;
-    if (reveal) this.detail = undefined;
+    if (reveal) { this.detail = undefined; this.resetDownload(); }
     this.detailError = '';
     this.detailBusy = true;
     const dialog = this.detailsDialog?.nativeElement;
@@ -222,7 +226,40 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
+  private resetDownload(): void {
+    this.downloadGeneration++;
+    this.downloading = false;
+    this.downloadMessage = '';
+  }
+  async downloadFiles(): Promise<void> {
+    if (this.downloading || !this.detail) return;
+    const run = this.detail.run;
+    const generation = ++this.downloadGeneration;
+    this.downloading = true;
+    this.downloadMessage = '';
+    try {
+      const data = await this.api.download(this.teamId, `runs/${encodeURIComponent(run.workflow_id)}/files.zip`);
+      if (generation !== this.downloadGeneration) return;
+      const url = URL.createObjectURL(data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'run-' + run.temporal_run_id + '-files.zip';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      const failure = error as { error?: Blob };
+      let message = 'Could not download the run files. Try again.';
+      if (failure.error instanceof Blob) {
+        try { message = JSON.parse(await failure.error.text()).detail || message; } catch { /* Keep the fallback for network errors. */ }
+      }
+      if (generation === this.downloadGeneration) this.downloadMessage = message;
+    } finally {
+      if (generation === this.downloadGeneration) this.downloading = false;
+      this.cd.markForCheck();
+    }
+  }
   close(): void {
+    this.resetDownload();
     this.detailsDialog?.nativeElement.close();
     clearTimeout(this.detailTimer);
     this.detailGeneration++;

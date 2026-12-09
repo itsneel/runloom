@@ -9048,6 +9048,160 @@
         }
       }
     },
+    "/runs/{id}/files.zip": {
+      "get": {
+        "operationId": "downloadRunFiles",
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Download available run files",
+        "description": "Required access: team viewer/editor/admin. Team members can download current storage files recorded for this execution and run-scoped review uploads. A partial archive contains unavailable-files.json. Returns 404 for an empty run or 409 when every recorded file is unavailable.",
+        "x-required-role": "team viewer/editor/admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Full workflow_id from the Studio start response, not the Temporal run_id."
+          },
+          {
+            "name": "X-Runloom-Team",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Select an authorized team; cross-team run IDs are rejected before engine access."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Human Studio access token required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Team/role denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource missing or not in authorized team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; refresh state before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid workflow, input or event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Competing or expired edit lease",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Code preview capacity exceeded (code/test only)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Execution dependency failed; mutation may be ambiguous",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Directory/storage/dependency unavailable; reconcile before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/runs/{id}/llm-usage": {
       "get": {
         "operationId": "getRunUsage",
@@ -14781,7 +14935,8 @@
                             "type": "string"
                           },
                           "prefix": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "Storage base path. An empty value or / selects the storage root. File nodes run underneath the execution ID directory."
                           },
                           "region": {
                             "type": "string"
@@ -15116,7 +15271,8 @@
                     "type": "string"
                   },
                   "prefix": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Storage base path. An empty value or / selects the storage root. File nodes run underneath the execution ID directory."
                   },
                   "region": {
                     "type": "string"

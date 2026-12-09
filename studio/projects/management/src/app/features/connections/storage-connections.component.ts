@@ -20,7 +20,7 @@ const blank = (): StorageConnection => ({
   name: '',
   provider: 's3',
   container: '',
-  prefix: '',
+  prefix: '/',
   region: '',
   account: '',
   secret: '',
@@ -103,7 +103,7 @@ export class StorageConnections implements OnChanges {
     }
   }
   edit(c?: StorageConnection) {
-    this.draft = c ? { ...c, name: c.name || c.id } : { ...blank(), id: 'conn-' + crypto.randomUUID() };
+    this.draft = c ? { ...c, name: c.name || c.id, prefix: '/' + (c.prefix || '') } : { ...blank(), id: 'conn-' + crypto.randomUUID() };
     this.selectedId = c?.id ?? '';
     this.savedDraft = JSON.stringify(this.draft);
     this.editor?.nativeElement.showModal();

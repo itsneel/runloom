@@ -158,13 +158,17 @@
         <h2 id="run-details-title">Run details</h2>
         <p class="muted run-id">{{ selectedId }}</p>
       </div>
-      <button autofocus (click)="close()">Close details</button>
+      <div class="actions">
+        <button *ngIf="detail" (click)="downloadFiles()" [disabled]="downloading">{{ downloading ? 'Preparing ZIP…' : 'Download all files' }}</button>
+        <button autofocus (click)="close()">Close details</button>
+      </div>
     </div>
     <div class="dialog-content" *ngIf="selectedId">
       <p class="empty" *ngIf="detailBusy && !detail">Loading run details…</p>
       <p class="empty error" role="alert" *ngIf="detailError">
         {{ detailError }} <button (click)="open(selectedId)">Retry details</button>
       </p>
+      <p *ngIf="downloadMessage" role="status">{{ downloadMessage }}</p>
       <runloom-execution-timeline *ngIf="detail as history" [history]="history" />
       <div class="detail-grid" *ngIf="detail as history">
         <div class="stack">
@@ -181,6 +185,7 @@
               }}</span
             >
           </div>
+          <p *ngIf="history.run.temporal_run_id" class="muted run-id">Temporal run ID · {{ history.run.temporal_run_id }}</p>
           <p class="muted">
             Recorded {{ history.run.updated_at | date: 'medium' }} · Duration
             {{ durationLabel(history.run) }}

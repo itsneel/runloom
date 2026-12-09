@@ -73,6 +73,11 @@ func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		c.ID = id
+		if strings.Contains(c.Prefix, "//") {
+			writeError(w, 400, fmt.Errorf("invalid storage base path"))
+			return
+		}
+		c.Prefix = strings.Trim(c.Prefix, "/")
 		if err := c.Validate(); err != nil {
 			writeError(w, 400, err)
 			return

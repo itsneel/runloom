@@ -37,6 +37,6 @@ Ask the operator for the mount name provisioned for your team. In **Connections 
 
 ## Save and use the connection
 
-Enter a display name, optionally restrict paths with **Relative prefix**, and select **Save connection**. Enable **Allow writes and deletes** only if the workflow needs those operations. In a **File operation** node, select the connection, operation, relative path and allowed extensions. A draft test calls the storage provider and can create or delete real files.
+Enter a display name, set **Base path** (default `/`, the storage location root), and select **Save connection**. Enable **Allow writes and deletes** only if the workflow needs those operations. In a **File operation** node, select the connection, operation, relative path and allowed extensions. The worker inserts the Temporal run ID between the base path and the node path. A draft test calls the storage provider and can create or delete real files.
 
 If a secret is missing from the selector, confirm you saved it in the same team and select **Refresh secret names**. A team admin can rotate credentials using **Edit secret** in the saved secrets table, entering a new value and confirming **Replace secret**. An access error at runtime can also indicate missing provider permissions, expired credentials, an incorrect bucket or account, or a read-only connection.

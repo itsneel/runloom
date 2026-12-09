@@ -55,3 +55,35 @@ func TestScopedFileOperations(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRunFolderBoundary(t *testing.T) {
+	const run = "38b4e54d-3522-4d15-8a72-8b1fb5cbc386"
+	root := t.TempDir()
+	connection := Connection{ID: "reports", Provider: "nfs", Container: "share", Writable: true}
+	dir := filepath.Join(root, "team", "share")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	scoped, err := connection.ForRun(run)
+	if err != nil || scoped.Prefix != run {
+		t.Fatal(scoped, err)
+	}
+	if _, err = connection.ForRun("../other"); err == nil {
+		t.Fatal("accepted invalid run ID")
+	}
+	op := Operation{ConnectionID: "reports", Action: "list", Path: ".", AllowedExtensions: []string{".csv"}}
+	result, err := Execute(context.Background(), scoped, "team", "", root, op, 100)
+	if err != nil || len(result.Entries) != 0 {
+		t.Fatal(result, err)
+	}
+	if err = os.Mkdir(filepath.Join(dir, "another-run"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink("another-run", filepath.Join(dir, run)); err != nil {
+		t.Fatal(err)
+	}
+	op.Action, op.Path, op.Content = "write", "out/report.csv", "b2s="
+	if _, err = Execute(context.Background(), scoped, "team", "", root, op, 100); err == nil {
+		t.Fatal("accepted a symlink as the run folder")
+	}
+}

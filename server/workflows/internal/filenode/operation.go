@@ -2,6 +2,7 @@ package filenode
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"math"
 	"regexp"
@@ -19,6 +20,7 @@ var connectionID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 var extension = regexp.MustCompile(`^\.[A-Za-z0-9]+(\.[A-Za-z0-9]+)*$`)
 
 type Operation struct {
+	download          io.Writer
 	MaxSizeBytes      *int64   `json:"max_size_bytes,omitempty"`
 	AllowedExtensions []string `json:"allowed_extensions"`
 	SourcePath        string   `json:"source_path,omitempty"`
@@ -104,4 +106,43 @@ func DeploymentLimit(value string) (int64, error) {
 		return 0, errors.New("RUNLOOM_FILE_MAX_SIZE_MB must be a positive whole number of MB within int64 capacity")
 	}
 	return mb * 1_000_000, nil
+}
+
+// Reference contains only a successfully observed file and the policy used to access it.
+type Reference struct {
+	ConnectionID string `json:"connection_id"`
+	Location     string `json:"location"`
+	Path         string `json:"path"`
+	Extension    string `json:"extension"`
+	MaxBytes     int64  `json:"max_bytes,omitempty"`
+}
+
+func (o Operation) References(location string, result map[string]any) []Reference {
+	names := []string{o.Path, o.SourcePath}
+	if o.Action == "list" {
+		names = nil
+		entries, _ := result["entries"].([]any)
+		for _, entry := range entries {
+			if name, ok := entry.(string); ok {
+				names = append(names, name)
+			}
+		}
+	}
+	var refs []Reference
+	for _, name := range names {
+		if name == "" || name == "." || !fs.ValidPath(name) || strings.ContainsAny(name, "\\\x00") {
+			continue
+		}
+		for _, ext := range o.AllowedExtensions {
+			if strings.HasSuffix(strings.ToLower(name), strings.ToLower(ext)) {
+				ref := Reference{ConnectionID: o.ConnectionID, Location: location, Path: name, Extension: ext}
+				if o.MaxSizeBytes != nil {
+					ref.MaxBytes = *o.MaxSizeBytes
+				}
+				refs = append(refs, ref)
+				break
+			}
+		}
+	}
+	return refs
 }

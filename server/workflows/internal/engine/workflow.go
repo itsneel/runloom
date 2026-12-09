@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"sort"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 )
 
 type interpreter struct {
+	fileRefs       map[filenode.Reference]bool
 	reviewSequence *uint64
 	trace          *executionTrace
 	handlerRoot    bool
@@ -185,6 +187,7 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 		input.ScheduledEnvironment = nil
 	}
 	runner := &interpreter{
+		fileRefs:       map[filenode.Reference]bool{},
 		reviewSequence: new(uint64),
 		trace:          trace,
 		budgetPauses:   budgetPauses,
@@ -470,6 +473,15 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, values 
 		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: time.Minute, ScheduleToCloseTimeout: 2 * time.Minute, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1}})
 		var result map[string]any
 		err := workflow.ExecuteActivity(activityCtx, "runloom.internal.file", r.input.TeamID, op).Get(activityCtx, &result)
+		if location, ok := result["storage_location"].(string); err == nil && ok && location != "" {
+			delete(result, "storage_location")
+			for _, ref := range op.References(location, result) {
+				if !r.fileRefs[ref] {
+					r.fileRefs[ref] = true
+					r.state.Files = append(r.state.Files, ref)
+				}
+			}
+		}
 		return result, err
 	case "database":
 		if step.Database == nil {

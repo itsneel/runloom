@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,6 +30,8 @@ func TestReviewUploadAtomicity(t *testing.T) {
 	_, err := put("12345")
 	require.ErrorIs(t, err, errUploadSize)
 	first, err := put("1234")
+	require.NoError(t, err)
+	_, err = uuid.Parse(strings.TrimSuffix(filepath.Base(first.Path), ".csv"))
 	require.NoError(t, err)
 	same, err := put("1234")
 	require.NoError(t, err)
@@ -150,6 +153,7 @@ func TestReviewRunJourneyLive(t *testing.T) {
 	value := result.Output.(map[string]any)
 	require.Equal(t, "Alex", value["values"].(map[string]any)["contact"])
 	ref := value["file"].(map[string]any)
+	require.Equal(t, map[string]string{"review/" + filepath.Base(ref["path"].(string)): "id,amount"}, downloadArchive(t, f, id))
 	data, err := os.ReadFile(filepath.Join(root, ref["path"].(string)))
 	require.NoError(t, err)
 	require.Equal(t, "id,amount", string(data))

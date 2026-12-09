@@ -10,6 +10,11 @@ export class DashboardApi {
       this.http.get<T>('/api/v1/studio/' + path, { headers: { 'X-Runloom-Team': team } }),
     );
   }
+  download(team: string, path: string): Promise<Blob> {
+    return firstValueFrom(this.http.get('/api/v1/studio/' + path, {
+      headers: { 'X-Runloom-Team': team }, responseType: 'blob',
+    }));
+  }
   post<T>(team: string, path: string, body: unknown): Promise<T> {
     return firstValueFrom(
       this.http.post<T>('/api/v1/studio/' + path, body, { headers: { 'X-Runloom-Team': team } }),

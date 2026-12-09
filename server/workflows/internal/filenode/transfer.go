@@ -63,6 +63,10 @@ func transfer(ctx context.Context, op Operation, limit int64, open func(string) 
 	defer f.Close()
 	reader := contextReader{ctx, f}
 	if op.Action == "read" {
+		if op.download != nil {
+			_, err := copyLimited(op.download, reader, limit)
+			return result, err
+		}
 		head, err := io.ReadAll(io.LimitReader(reader, min(limit, InlineBytes)+1))
 		if err != nil {
 			return result, err
@@ -72,6 +76,7 @@ func transfer(ctx context.Context, op Operation, limit int64, open func(string) 
 		}
 		if len(head) <= InlineBytes {
 			encoded := base64.StdEncoding.EncodeToString(head)
+			result.SizeBytes = int64(len(head))
 			result.Content = &encoded
 			return result, nil
 		}

@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/model"
 )
@@ -52,7 +53,7 @@ func storeReviewUpload(root, slot, name, extension string, limit int64, body io.
 		return result, err
 	}
 	defer os.RemoveAll(temp)
-	basename := "attachment" + extension
+	basename := uuid.NewString() + extension
 	f, err := os.OpenFile(filepath.Join(temp, basename), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return result, err
@@ -87,7 +88,7 @@ func storeReviewUpload(root, slot, name, extension string, limit int64, body io.
 	if readErr != nil {
 		return result, err
 	}
-	if existing != result {
+	if existing.Name != result.Name || existing.Size != result.Size || existing.SHA256 != result.SHA256 {
 		return result, errExistingUpload
 	}
 	return existing, nil
@@ -145,7 +146,21 @@ func (s *Server) uploadReviewFile(ctx context.Context, w http.ResponseWriter, r 
 		writeError(w, 413, errUploadSize)
 		return
 	}
-	receipt, err := storeReviewUpload(s.reviewMount(team), reviewSlot(id, run, task, group, actor, gate.ClaimUntil), name, ext, limit, r.Body)
+	root := s.reviewMount(team)
+	slot := reviewSlot(id, run, task, group, actor, gate.ClaimUntil)
+	if _, err := readReviewReceipt(root, slot); errors.Is(err, os.ErrNotExist) {
+		parsed, err := uuid.Parse(run)
+		if err != nil || parsed.String() != run {
+			writeError(w, 422, fmt.Errorf("invalid run ID"))
+			return
+		}
+		if err = os.Mkdir(filepath.Join(root, run), 0700); err != nil && !errors.Is(err, os.ErrExist) {
+			writeError(w, 503, fmt.Errorf("review upload storage unavailable for this team"))
+			return
+		}
+		slot = filepath.Join(run, slot)
+	}
+	receipt, err := storeReviewUpload(root, slot, name, ext, limit, r.Body)
 	switch {
 	case errors.Is(err, errUploadSize):
 		writeError(w, 413, err)

@@ -13,6 +13,7 @@ import (
 	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/consumer"
+	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"github.com/itsneel/runloom/workflows/internal/mcp"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/tenancy"
@@ -160,6 +161,7 @@ func (g *Gateway) tenant(ctx context.Context, id string) (tenantServer, error) {
 	}
 	t := tenantServer{server: New(b, c, g.queue), backend: b}
 	t.server.orgID, t.server.namespace = orgID, namespace
+	t.server.fileStorage = &runFileStorage{repo: g.Directory.Repo, vault: g.Secrets, root: filenode.MountRoot}
 	g.teams[id] = t
 	return t, nil
 }

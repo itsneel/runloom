@@ -175,7 +175,7 @@ api:
 codeRunner:
   maxConcurrent: 2
   maxPerTeam: 1
-# Existing NFS PVCs exposed to file nodes on workers, isolated by team and mount name.
+# Existing NFS PVCs for workers and read-only run downloads on the Workflows API, scoped by team and mount name.
 # Example: [{team: team-uuid, name: invoices, claim: finance-pvc, readOnly: true}]
 fileStorageMounts: []
 

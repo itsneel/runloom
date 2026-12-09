@@ -18,6 +18,7 @@ import (
 func NewGateway() (http.Handler, error) {
 	proxies := map[string]*httputil.ReverseProxy{}
 	endpoints := map[string]string{}
+	var filesProxy *httputil.ReverseProxy
 	for role, key := range map[string]string{"auth": "RUNLOOM_AUTH_URL", "workflows": "RUNLOOM_WORKFLOWS_URL", "management": "RUNLOOM_MANAGEMENT_URL", "assistant": "RUNLOOM_ASSISTANT_URL"} {
 		raw := config.Value(key)
 		if role == "assistant" && raw == "" {
@@ -39,6 +40,11 @@ func NewGateway() (http.Handler, error) {
 		}
 		proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) { reply(w, nil, ErrUnavailable) }
 		proxies[role] = proxy
+		if role == "workflows" {
+			archive := *proxy
+			archive.Transport = observability.InternalTransport(&http.Transport{ResponseHeaderTimeout: 10 * time.Minute, IdleConnTimeout: 60 * time.Second}, raw)
+			filesProxy = &archive
+		}
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/internal/") {
@@ -79,6 +85,11 @@ func NewGateway() (http.Handler, error) {
 		proxy := proxies[api.RouteOwner(r.URL.Path)]
 		if proxy == nil {
 			reply(w, nil, ErrUnavailable)
+			return
+		}
+		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/studio/runs/") && strings.HasSuffix(r.URL.Path, "/files.zip") {
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(10 * time.Minute))
+			filesProxy.ServeHTTP(w, r)
 			return
 		}
 		proxy.ServeHTTP(w, r)

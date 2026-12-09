@@ -102,7 +102,8 @@
           <p><a [href]="docsOrigin() + '/integrations/storage-credentials#' + guideSections[draft.provider]"
               target="_blank" rel="noopener noreferrer">Open {{ draft.provider === 'nfs' ? 'mount setup' : 'credential setup' }} guide</a></p>
         }
-        <label>Relative prefix (optional)<input name="prefix" [(ngModel)]="draft.prefix" /></label>
+        <label>Base path<input name="prefix" [(ngModel)]="draft.prefix" aria-describedby="storage-base-help" /></label>
+        <small id="storage-base-help">/ is the root of this storage location. Each workflow run gets its own folder beneath the base path.</small>
         <label class="check"
           ><input name="writable" type="checkbox" [(ngModel)]="draft.writable" />Allow writes and
           deletes</label

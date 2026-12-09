@@ -2,7 +2,12 @@ package filenode
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"github.com/google/uuid"
+	"io"
 	"io/fs"
 	"path"
 	"regexp"
@@ -43,7 +48,7 @@ var accountName = regexp.MustCompile(`^[a-z0-9]{3,24}$`)
 
 func (c Connection) Validate() error {
 	if !connectionID.MatchString(c.ID) || (c.Prefix != "" && (!fs.ValidPath(c.Prefix) || strings.ContainsAny(c.Prefix, "\\\x00") || c.Prefix == ".")) {
-		return errors.New("invalid connection ID or relative prefix")
+		return errors.New("invalid connection ID or base path")
 	}
 	switch c.Provider {
 	case "s3":
@@ -68,7 +73,38 @@ func (c Connection) Validate() error {
 	return nil
 }
 
+// ForRun confines every provider to the server-issued execution ID.
+func (c Connection) ForRun(run string) (Connection, error) {
+	if err := c.Validate(); err != nil {
+		return c, err
+	}
+	id, err := uuid.Parse(run)
+	if err != nil || id.String() != run {
+		return c, errors.New("invalid storage run ID")
+	}
+	c.Prefix = path.Join(c.Prefix, run)
+	return c, nil
+}
+
+// Location identifies a physical destination without binding it to a display name or credential.
+func (c Connection) Location() string {
+	raw, _ := json.Marshal([]string{c.Provider, c.Container, c.Account, c.Region, c.Prefix})
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
+// Download shares the file node's provider, path validation and byte limit.
+func Download(ctx context.Context, c Connection, team, secret, root string, op Operation, limit int64, dst io.Writer) error {
+	if op.Action != "read" || dst == nil {
+		return errors.New("expected a file read")
+	}
+	op.download = dst
+	_, err := Execute(ctx, c, team, secret, root, op, limit)
+	return err
+}
+
 type Result struct {
+	Location     string   `json:"storage_location,omitempty"`
 	Path         string   `json:"path"`
 	ConnectionID string   `json:"connection_id,omitempty"`
 	SizeBytes    int64    `json:"size_bytes,omitempty"`

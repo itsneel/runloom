@@ -277,6 +277,7 @@ type StepState struct {
 }
 
 type RunState struct {
+	Files             []filenode.Reference          `json:"files,omitempty"`
 	ReviewGroups      map[string]bool               `json:"review_groups,omitempty"`
 	ReviewNodes       []ReviewNode                  `json:"review_nodes,omitempty"`
 	ReviewOmitted     int                           `json:"review_omitted,omitempty"`

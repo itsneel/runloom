@@ -24,6 +24,22 @@ func local(ctx context.Context, c Connection, team, root string, op Operation, l
 	}
 	defer volume.Close()
 	if c.Prefix != "" {
+		if op.Action == "write" {
+			if err := volume.MkdirAll(c.Prefix, 0700); err != nil {
+				return result, err
+			}
+		}
+		info, err := volume.Lstat(c.Prefix)
+		if errors.Is(err, os.ErrNotExist) && op.Action == "list" && op.Path == "." {
+			result.Entries = []string{}
+			return result, nil
+		}
+		if err != nil {
+			return result, err
+		}
+		if !info.IsDir() {
+			return result, errors.New("storage folder must be a directory")
+		}
 		sub, err := volume.OpenRoot(c.Prefix)
 		if err != nil {
 			return result, err
@@ -50,6 +66,9 @@ func local(ctx context.Context, c Connection, team, root string, op Operation, l
 			return volume.Open(name)
 		}
 		put := func(reader io.ReadSeeker) error {
+			if err := volume.MkdirAll(path.Dir(op.Path), 0700); err != nil {
+				return err
+			}
 			name := path.Join(path.Dir(op.Path), ".runloom-"+rand.Text())
 			f, err := volume.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 			if err != nil {
