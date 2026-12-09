@@ -82,8 +82,13 @@ data:
         proxy_hide_header Cache-Control;
         add_header Cache-Control "no-cache" always;
       }
+      {{- if .Values.reviewDashboard.enabled }}
       location = /review { return 308 /review/; }
       location /review/ { proxy_pass http://{{ include "runloom.fullname" . }}-review-ui:8080/; }
+      {{- else }}
+      location = /review { return 404; }
+      location ^~ /review/ { return 404; }
+      {{- end }}
       location /remotes/management/ {
         proxy_pass http://{{ include "runloom.fullname" . }}-management-ui:8080/;
         proxy_hide_header Cache-Control;

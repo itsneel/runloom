@@ -337,3 +337,7 @@ for TLS, least-privilege database accounts, supported operations and retry limit
 1. Set `consumerIngress.enabled: true` and `consumerIngress.host` to a dedicated hostname. Point its DNS record to the ingress controller. Configure its own `className`, `annotations`, and `tls` as needed. Provision the TLS secret in the release namespace.
 2. Upgrade the chart. In Studio, open **Service accounts** and copy **Consumer API base URL**. The dedicated URL defaults to HTTPS, including when a load balancer terminates TLS. For an HTTP-only development endpoint, set `consumerIngress.scheme: http`. With `consumerIngress.allowOnStudioHost: true`, move consumers to the new origin and verify access with an existing service account. Token issuance still uses the configured Keycloak issuer. The consumer Ingress routes workflow discovery, run execution and callbacks, and the consumer OpenAPI document.
 3. Set `consumerIngress.allowOnStudioHost: false` and upgrade again. Check that discovery and run routes now return 404 through Studio, and that the same requests still succeed on the consumer host. The Studio Swagger page can still display the contract. Use the consumer host for execution. Set the flag back to true to restore the previous client route.
+
+## Review dashboard
+
+Set `reviewDashboard.enabled: false` to disable the review dashboard at `/review/`. It defaults to `true`. See the [review dashboard guide](../../docs/review-dashboard.md#deployment) for upgrade behavior.

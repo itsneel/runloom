@@ -13,6 +13,7 @@ autoscaling:
     ui: {enabled: true, maxReplicas: 4}
     workflows-ui: {enabled: true, maxReplicas: 4}
     management-ui: {enabled: true, maxReplicas: 4}
+    review-ui: {enabled: true, maxReplicas: 4}
     platform-ui: {enabled: true, maxReplicas: 4}
 podDisruptionBudgets:
   workloads:
@@ -24,6 +25,7 @@ podDisruptionBudgets:
     ui: {enabled: true}
     workflows-ui: {enabled: true}
     management-ui: {enabled: true}
+    review-ui: {enabled: true}
     platform-ui: {enabled: true}
 topologySpreadConstraints:
   - {maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway}
@@ -63,6 +65,9 @@ images:
     tag: "0.1.0"
   management-ui:
     repository: registry.example.com/team/runloom-management-ui
+    tag: "0.1.0"
+  review-ui:
+    repository: registry.example.com/team/runloom-review-ui
     tag: "0.1.0"
   platform-ui:
     repository: registry.example.com/team/runloom-platform-ui

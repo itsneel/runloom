@@ -22,6 +22,7 @@
 {{- $_ := set $secrets $db.existingSecret true -}}
 {{- end -}}
 {{- range $component, $override := .Values.autoscaling.workloads -}}
+{{- if and (eq $component "review-ui") (not $.Values.reviewDashboard.enabled) }}{{- continue }}{{- end }}
 {{- if $override.enabled -}}
 {{- $hpa := mergeOverwrite (deepCopy $.Values.autoscaling.defaults) $override -}}
 {{- if gt (int $hpa.minReplicas) (int $hpa.maxReplicas) -}}{{- fail (printf "autoscaling %s: minReplicas must not exceed maxReplicas" $component) -}}{{- end -}}

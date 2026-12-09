@@ -1,4 +1,5 @@
 {{- range $component, $settings := .Values.podDisruptionBudgets.workloads }}
+{{- if and (eq $component "review-ui") (not $.Values.reviewDashboard.enabled) }}{{- continue }}{{- end }}
 {{- if $settings.enabled }}
 ---
 apiVersion: policy/v1

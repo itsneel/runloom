@@ -1,5 +1,6 @@
 {{- $components := list "api" "worker" "ui" "workflows-ui" "management-ui" "platform-ui" "review-ui" "auth" "workflows" "management" }}
 {{- range $component := $components }}
+{{- if and (eq $component "review-ui") (not $.Values.reviewDashboard.enabled) }}{{- continue }}{{- end }}
 {{- $isUI := has $component (list "ui" "workflows-ui" "management-ui" "platform-ui" "review-ui") }}
 {{- $settings := index $.Values $component }}
 {{- if has $component (list "auth" "workflows" "management") }}{{- $settings = mergeOverwrite (deepCopy $.Values.splitServices.resources) (index $.Values.splitServices $component) }}{{- end }}

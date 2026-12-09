@@ -17228,7 +17228,19 @@
               "output_schema": {
                 "type": "object",
                 "description": "Validates the entire node output at runtime before downstream nodes execute."
+              },
+              "review_group": {
+                "$ref": "#/components/schemas/WorkflowDefinition/$defs/identifier"
+              },
+              "review_evidence": {
+                "type": "string",
+                "maxLength": 8192
               }
+            },
+            "dependentRequired": {
+              "review_evidence": [
+                "review_group"
+              ]
             }
           },
           "callback": {

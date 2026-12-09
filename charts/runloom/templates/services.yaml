@@ -1,5 +1,6 @@
 {{- $components := list "api" "ui" "workflows-ui" "management-ui" "platform-ui" "review-ui" "auth" "workflows" "management" "worker" }}
 {{- range $component := $components }}
+{{- if and (eq $component "review-ui") (not $.Values.reviewDashboard.enabled) }}{{- continue }}{{- end }}
 ---
 apiVersion: v1
 kind: Service

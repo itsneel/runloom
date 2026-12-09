@@ -17,17 +17,19 @@
     "@angular/common": "22.1.5",
     "@angular/compiler": "22.1.5",
     "@angular/core": "22.1.5",
+    "@angular/forms": "22.1.5",
     "@angular/platform-browser": "22.1.5",
+    "@runloom/studio-platform": "file:vendor/runloom-studio-platform-1.10.0.tgz",
+    "keycloak-js": "26.2.4",
     "rxjs": "~7.8.0",
-    "tslib": "^2.3.0",
-    "keycloak-js": "26.2.4"
+    "tslib": "^2.3.0"
   },
   "devDependencies": {
     "@angular/build": "22.1.7",
     "@angular/cli": "22.1.7",
     "@angular/compiler-cli": "22.1.5",
-    "typescript": "~6.0.2",
-    "prettier": "3.9.9"
+    "prettier": "3.9.9",
+    "typescript": "~6.0.2"
   },
   "packageManager": "npm@11.20.0"
 }

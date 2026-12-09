@@ -200,6 +200,10 @@ management-ui:
   resources:
     requests: {cpu: 50m, memory: 64Mi}
     limits: {cpu: 500m, memory: 256Mi}
+# Serve the independent human review dashboard at /review/ on the Studio host.
+reviewDashboard:
+  enabled: true
+
 review-ui:
   replicas: 1
   resources:

@@ -214,6 +214,10 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.MCP.ServeHTTP(w, r)
 		return
 	}
+	if strings.HasPrefix(r.URL.Path, "/api/v1/review/") {
+		g.reviewRequest(w, r)
+		return
+	}
 	if !strings.HasPrefix(r.URL.Path, "/api/v1/studio/") {
 		if r.URL.Path == "/api/v1" || strings.HasPrefix(r.URL.Path, "/api/v1/") {
 			g.consumerRequest(w, r)

@@ -4,8 +4,10 @@ ENV NG_CLI_ANALYTICS=false
 RUN chown node:node /app
 USER node
 COPY --chown=node:node package.json package-lock.json ./
+COPY --chown=node:node vendor ./vendor
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY --chown=node:node angular.json tsconfig.json tsconfig.app.json LICENSE ./
+COPY --chown=node:node public ./public
 COPY --chown=node:node src ./src
 RUN --network=none npm run build -- --configuration production --source-map=false
 

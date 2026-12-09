@@ -71,3 +71,18 @@ test('invalid scaling, ingress and topology settings fail before deployment', ()
     ['topologySpreadConstraints[0].maxSkew=0', 'topologySpreadConstraints[0].topologyKey=zone', 'topologySpreadConstraints[0].whenUnsatisfiable=Wrong'],
   ]) render(values.flatMap(v => ['--set', v]), false);
 });
+
+test('review dashboard switch controls resources and Studio routes even with production scaling', () => {
+  const args = ['-f', 'charts/runloom/values-production.yaml'];
+  for (const enabled of [true, false]) {
+    const docs = render([...args, '--set', 'reviewDashboard.enabled=' + enabled]);
+    for (const kind of ['Deployment', 'Service', 'ServiceAccount', 'HorizontalPodAutoscaler', 'PodDisruptionBudget']) {
+      assert.equal(Boolean(find(docs, kind, 'review-ui')), enabled, kind);
+    }
+    const nginx = find(docs, 'ConfigMap', 'nginx');
+    assert.equal(nginx.includes('proxy_pass http://runloom-review-ui:8080/'), enabled);
+    assert.equal(nginx.includes('location ^~ /review/ { return 404; }'), !enabled);
+    assert.equal(nginx.includes('location = /review { return 404; }'), !enabled);
+    assert.ok(find(docs, 'Deployment', 'ui'));
+  }
+});

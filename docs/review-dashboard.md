@@ -18,4 +18,6 @@ The review team signs in at `/review/` on the Runloom Studio host. This independ
 
 ## Deployment
 
+The Helm chart enables the dashboard by default. Set `reviewDashboard.enabled: false` in your values file to omit the review UI workload and return HTTP 404 for `/review` and `/review/` on the Studio host. Set it to `true` and upgrade to restore the dashboard with the existing roster. The switch controls the web application. Existing approval waits, their timeouts and the authenticated review API continue to operate. Coordinate any outstanding decisions before disabling reviewer access to the UI.
+
 Upgrade Auth, Workflows, all workers, the Studio host, and the review UI image together before assigning review groups. The chart and Compose serve the new application under the existing Studio origin. The review API uses the same configured human sign-in and a separate review roster. An application upgrade adds the roster fields as people are enrolled. Finish outstanding group reviews before rolling workers back to a release that does not recognize review tasks.

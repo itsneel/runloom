@@ -1,4 +1,5 @@
 import { Component, OnInit, signal } from "@angular/core";
+import { ThemePicker, UiIcon } from "@runloom/studio-platform";
 import { DatePipe } from "@angular/common";
 import { ReviewSession } from "./review-session";
 
@@ -33,7 +34,7 @@ interface Change {
 
 @Component({
   selector: "rl-review",
-  imports: [DatePipe],
+  imports: [DatePipe, ThemePicker, UiIcon],
   templateUrl: "./review-desk.html",
   styleUrl: "./review-desk.scss",
 })
@@ -166,6 +167,13 @@ export class ReviewDesk implements OnInit {
           claimed_by: this.subject,
           claim_until: result.claim_until,
         };
+        this.tasks.update((list) =>
+          list.map((item) =>
+            item.run === task.run && item.task_id === task.task_id
+              ? claimed
+              : item,
+          ),
+        );
         this.chosen.set(claimed);
         this.notice.set("Claimed for 15 minutes.");
       } else {

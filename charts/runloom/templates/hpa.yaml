@@ -1,4 +1,5 @@
 {{- range $component, $override := .Values.autoscaling.workloads }}
+{{- if and (eq $component "review-ui") (not $.Values.reviewDashboard.enabled) }}{{- continue }}{{- end }}
 {{- if $override.enabled }}
 {{- $settings := mergeOverwrite (deepCopy $.Values.autoscaling.defaults) $override }}
 {{- $container := and $.Values.observability.enabled (has $component (list "api" "auth" "workflows" "management" "worker")) }}
