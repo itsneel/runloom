@@ -27,7 +27,9 @@ if name == "yq":
 elif name == "gh":
     if args[0] == "api":
         if os.environ.get("FAIL_API"): sys.exit(1)
-        if args[1].endswith("/releases/latest"):
+        if args[1:3] == ["--method", "POST"]:
+            assert "refs/tags/" in args[args.index("-f") + 1]
+        elif args[1].endswith("/releases/latest"):
             print(state.get("latest", ""))
         else:
             assert "--paginate" in args
@@ -156,6 +158,25 @@ class LatestTests(unittest.TestCase):
         result = self.run_release()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.state["latest"], "v0.10.0")
+
+    def test_preview_reserves_source_commit_and_only_pushes_charts(self):
+        self.version = "0.11.0-preview.1"
+        source_sha = "a" * 40
+        result = self.run_release("reserve", RELEASE_SHA=source_sha, GITHUB_SHA="b" * 40)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        creates = [c for c in self.calls() if c[:4] == ["gh", "api", "--method", "POST"]]
+        self.assertEqual(len(creates), 1)
+        self.assertIn("ref=refs/tags/v" + self.version, creates[0])
+        self.assertIn("sha=" + source_sha, creates[0])
+        destination = self.root / "release"
+        destination.mkdir()
+        for chart in ("runloom", "runloom-ingress"):
+            (destination / f"{chart}-{self.version}.tgz").write_text("preview fixture")
+        result = self.run_release("push-charts")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(sum(c[:2] == ["helm", "push"] for c in self.calls()), 2)
+        self.assertEqual(sum(c[:2] == ["helm", "pull"] for c in self.calls()), 2)
+        self.assertFalse(any(c[:2] == ["gh", "release"] for c in self.calls()))
 
     def test_publication_defers_latest_for_stable_and_prerelease(self):
         self.state["releases"] = []

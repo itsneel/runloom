@@ -19,13 +19,13 @@ release_state() {
 }
 
 reserve() {
-  local state
+  local state sha=${RELEASE_SHA:-$GITHUB_SHA}
   state=$(release_state)
   [[ $state != published ]] || die "Release $tag already exists."
   if git show-ref --verify --quiet "refs/tags/$tag"; then
-    [[ $(git rev-parse "refs/tags/$tag^{commit}") == "$GITHUB_SHA" ]] || die "Tag $tag belongs to another commit."
+    [[ $(git rev-parse "refs/tags/$tag^{commit}") == "$sha" ]] || die "Tag $tag belongs to another commit."
   else
-    gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+    gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$sha" --silent
   fi
 }
 
@@ -88,16 +88,21 @@ package() {
   helm package "$charts/runloom-ingress" --version "$VERSION" --destination "$out"
 }
 
-publish() {
-  local chart state prerelease=false
-  state=$(release_state)
-  [[ $state != published ]] || die "Release $tag already exists."
+push_charts() {
+  local chart
   for chart in runloom runloom-ingress; do
     helm push "$out/$chart-$VERSION.tgz" "oci://$REGISTRY/charts"
     mkdir -p "$out/verified"
     helm pull "oci://$REGISTRY/charts/$chart" --version "$VERSION" --destination "$out/verified"
     cmp "$out/$chart-$VERSION.tgz" "$out/verified/$chart-$VERSION.tgz"
   done
+}
+
+publish() {
+  local state prerelease=false
+  state=$(release_state)
+  [[ $state != published ]] || die "Release $tag already exists."
+  push_charts
   [[ $VERSION != *-* ]] || prerelease=true
   if [[ $state != draft ]]; then
     cat > "$out/registry-notes.md" <<NOTES
@@ -181,7 +186,8 @@ case ${1:-} in
   stage) stage ;;
   promote) promote ;;
   package) package ;;
+  push-charts) push_charts ;;
   publish) publish ;;
   latest) latest ;;
-  *) die 'Expected reserve, stage, promote, package, publish, or latest.' ;;
+  *) die 'Expected reserve, stage, promote, package, push-charts, publish, or latest.' ;;
 esac

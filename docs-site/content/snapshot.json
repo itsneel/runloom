@@ -201,7 +201,7 @@
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
-    "sha256": "6b71d973e839b21f43993e168a2d6801f27f5a0b08df5abd5247e225f0c43b6c"
+    "sha256": "51c7143ab26988af2b1490ea162eeeecb1dcfea42564fffd3a3fc6117bbd4e32"
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",

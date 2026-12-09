@@ -717,3 +717,9 @@ sync-assistant-contract:
 	cp spec/workflow.schema.json server/assistant/internal/chat/workflow.schema.json
 check-assistant-contract:
 	cmp spec/workflow.schema.json server/assistant/internal/chat/workflow.schema.json
+
+.PHONY: list-preview-tags delete-preview-tags
+list-preview-tags:
+	python3 scripts/release-channel.py list-previews
+delete-preview-tags:
+	python3 scripts/release-channel.py delete-previews

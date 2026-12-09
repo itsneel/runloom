@@ -95,9 +95,17 @@ Run **Publish website** once before the first release using the combined Pages d
 
 Before the first release, enable **Settings → Pages → Build and deployment → Source → GitHub Actions**. This workflow uses the repository’s Pages site to serve the chart catalog and every published chart archive. The site must be accessible to Helm clients, and the `github-pages` environment must permit deployments from the chosen release branch. Pages availability for a private repository depends on the GitHub plan. [GitHub Pages workflow setup](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
 
-1. Once the workflow is on the default branch, open **Actions → Release Runloom → Run workflow**. Select the branch to release and enter a semantic version without a leading `v`, for example `1.2.3` or `1.2.3-rc.1`. For a public release, choose protected `master` or `release`, then have `@itsneel` approve the `release` deployment. The workflow reserves the Git tag on the selected commit and publishes packages using the repository’s `GITHUB_TOKEN`. Repository write access and permission to publish packages in the owner’s namespace are required. [Manual workflow dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+Choose the release channel by version. Both the `master` and `release` branches must contain this workflow revision for the rules to apply to both branches.
+
+| Channel | Example version | Workflow branch | Source commit |
+| --- | --- | --- | --- |
+| Stable | `1.2.3` | `master` | Dispatched commit on `master` |
+| Release candidate | `1.2.3-rc.1` | `release` | Dispatched commit on `release` |
+| Preview | `1.2.3-preview.1` | `master` or `release` | Tip of any branch in this repository supplied in `preview_branch`, pinned before approval. An empty input uses the dispatched commit. |
+
+1. Open **Actions → Release Runloom → Run workflow**. Select the workflow branch, enter the version without a leading `v`, and supply the source branch for a feature preview. On a public repository, `@itsneel` reviews the selected commit and approves the `release` deployment. The workflow reserves the corresponding Git tag before building. Repository write access and package publication permission are required. [Manual workflow dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 2. The workflow builds the first-party images on Linux AMD64 and ARM64 runners and runs the repository’s container checks. After both builds pass, it publishes versioned multi-platform images under `ghcr.io/<owner>/runloom-*` and verifies each index by digest.
-3. The workflow packages the application and optional ingress charts under `oci://ghcr.io/<owner>/charts` at the supplied version. The packaged application chart sets every Runloom image in its defaults and production example to the matching GHCR repository, version and digest. The ingress package retains its upstream controller version. After pulling back and comparing both archives, the workflow publishes a GitHub Release with the chart archives and image digest inventory. Release packaging uses copies of the source charts so local builds can continue to use local images.
+3. The workflow packages the application and optional ingress charts under `oci://ghcr.io/<owner>/charts` at the supplied version. The packaged application chart sets every Runloom image in its defaults and production example to the matching GHCR repository, version and digest. The ingress package retains its upstream controller version. For stable and release-candidate versions, after pulling back and comparing both archives, the workflow publishes a GitHub Release with the chart archives and image digest inventory. Release packaging uses copies of the source charts so local builds can continue to use local images.
 4. On first publication, check the visibility of the image and chart packages in GitHub Packages. Set each package to **Public** if self-hosted users should pull anonymously. Existing private packages need to grant the workflow repository write access. [GitHub Container Registry permissions and visibility](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
 5. If publication stops partway through, inspect the failed job and use **Re-run failed jobs** for the same commit. A partial run can leave architecture tags, versioned packages or a draft GitHub Release. After the GitHub Release is published, the Helm repository job rebuilds the Pages index from all published chart releases, including prereleases, and downloads both charts from the live URL to verify their bytes. If that job fails, retry the failed job on the original run. The release tag and OCI packages already exist. If a source fix changes the commit after the version was reserved, choose a new version.
 6. After the live Helm checks pass, the final `latest` job promotes the highest published stable semantic version. It replaces each image's `latest` tag with the digest recorded in that release's `image-digests.tsv`, verifies the result, and marks the GitHub Release **Latest**. Version tags and chart image pins remain unchanged. Prereleases and older releases skip promotion, including older reruns. Promotions share a concurrency group with `queue: max` so pending promotions can wait without replacing one another. See [GitHub concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency).
@@ -105,6 +113,19 @@ Before the first release, enable **Settings → Pages → Build and deployment �
 Image tag updates across repositories are not atomic. If promotion fails partway through, some image `latest` tags may already point to the new release; GitHub's Latest designation is updated only after every image digest is verified. Rerun the failed `latest` job to finish. If a higher stable version has since been published, retry that version's failed jobs instead. The [release script](scripts/release.sh) compares all published stable versions before promotion and refuses mismatched digest inventories. Helm charts continue using semantic versions, with no `latest` chart tag or moving Git tag.
 
 Release promotion behavior was checked on 2026-11-18 in the working tree using `python3 scripts/tests/release-latest.py`. These tests replace GitHub and registry commands with local fixtures; they cover version ordering, prereleases, failed lookups, digest validation and partial-update retries without publishing packages. GitHub's hosted execution and registry writes require verification on an actual release.
+
+### Build and clean up a preview
+
+From a checkout of this repository, dispatch a preview for a pushed branch. Use a fresh version number for each source revision. Once the workflow succeeds, install the preview chart directly from GitHub Container Registry (GHCR).
+
+```bash
+gh workflow run release.yml --ref master -f version=1.2.3-preview.1 -f preview_branch=feature/my-change
+helm pull oci://ghcr.io/itsneel/charts/runloom --version 1.2.3-preview.1
+```
+
+Preview publication creates a Git tag, versioned container images and OCI charts. GitHub Releases, the Pages catalog and Go SDK publication are reserved for stable and release-candidate runs. Only stable versions can become Latest.
+
+Run `make list-preview-tags` to list the matching tags on `origin`. After active preview builds have finished, run `make delete-preview-tags` to delete all matching remote Git tags in one atomic push. This requires Git tag deletion permission. Local tags and GHCR packages have independent lifecycles. Use a fresh preview number even after cleanup to avoid reusing a package version.
 
 ### Go SDK tags in a manual release
 

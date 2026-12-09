@@ -1,13 +1,17 @@
 name: Release Runloom
-run-name: Release Runloom ${{ inputs.version }} from ${{ github.ref_name }}
+run-name: Release Runloom ${{ inputs.version }} from ${{ inputs.preview_branch || github.ref_name }}
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: Release version without v (for example 1.2.3 or 1.2.3-rc.1)
+        description: Version without v (1.2.3, 1.2.3-rc.1 or 1.2.3-preview.1)
         type: string
         required: true
+      preview_branch:
+        description: Source branch for a preview (defaults to the selected workflow branch)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -20,7 +24,25 @@ env:
   VERSION: ${{ inputs.version }}
 
 jobs:
+  source:
+    runs-on: ubuntu-24.04
+    outputs:
+      channel: ${{ steps.source.outputs.channel }}
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check release channel and pin the source commit
+        id: source
+        env:
+          PREVIEW_BRANCH: ${{ inputs.preview_branch }}
+        run: python3 scripts/release-channel.py select >> "$GITHUB_OUTPUT"
+
   prepare:
+    needs: source
+    name: Approve ${{ needs.source.outputs.channel }} at ${{ needs.source.outputs.sha }}
     runs-on: ubuntu-24.04
     environment: ${{ github.event.repository.private && 'private-release' || 'release' }}
     permissions:
@@ -50,6 +72,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Test release channels and preview cleanup
+        run: python3 scripts/tests/release-channel.py
       - name: Test Go SDK tag publication and downloads
         run: python3 scripts/tests/release-go-sdks.py
       - name: Test Helm repository indexing and downloads
@@ -58,19 +82,26 @@ jobs:
         run: python3 scripts/tests/release-latest.py
       - name: Check GitHub Pages configuration
         id: pages
+        if: needs.source.outputs.channel != 'preview'
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
-      - name: Reserve the release version for this commit
-        id: version
+      - name: Verify SDK pins for a release
+        if: needs.source.outputs.channel != 'preview'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh auth setup-git
           python3 scripts/release-go-sdks.py check
+      - name: Reserve the release version for this commit
+        id: version
+        env:
+          RELEASE_SHA: ${{ needs.source.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
           bash scripts/release.sh reserve
           echo "registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
 
   images:
-    needs: prepare
+    needs: [source, prepare]
     strategy:
       fail-fast: false
       matrix:
@@ -87,23 +118,30 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          path: source
+          persist-credentials: false
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
-          node-version-file: .nvmrc
+          node-version-file: source/.nvmrc
           package-manager-cache: false
       - name: Build and test native images
+        working-directory: source
         run: make docker-build && make test-docker-images
       - name: Push tested architecture images to GHCR
+        working-directory: source
         env:
           GH_TOKEN: ${{ github.token }}
           REGISTRY: ${{ needs.prepare.outputs.registry }}
           ARCH: ${{ matrix.arch }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          bash scripts/release.sh stage
+          bash "$GITHUB_WORKSPACE/scripts/release.sh" stage
 
   publish:
-    needs: [prepare, images]
+    needs: [source, prepare, images]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -115,27 +153,42 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          path: source
+          persist-credentials: false
       - name: Authenticate Docker and Helm to GHCR
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           echo "$GH_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: Publish versioned image indexes and verify both architectures
-        run: bash scripts/release.sh promote
+        working-directory: source
+        run: bash "$GITHUB_WORKSPACE/scripts/release.sh" promote
       - name: Package and lint Helm charts against the published digests
+        working-directory: source
         run: |
-          bash scripts/release.sh package
-          bash scripts/tests/release-charts.sh
+          bash "$GITHUB_WORKSPACE/scripts/release.sh" package
+          bash "$GITHUB_WORKSPACE/scripts/tests/release-charts.sh"
       - name: Publish pinned Go SDK tags
+        if: needs.source.outputs.channel != 'preview'
         run: |
           gh auth setup-git
           python3 scripts/release-go-sdks.py publish
+      - name: Push and verify preview charts
+        if: needs.source.outputs.channel == 'preview'
+        working-directory: source
+        run: bash "$GITHUB_WORKSPACE/scripts/release.sh" push-charts
       - name: Push charts, verify registry downloads, and publish the GitHub Release
+        if: needs.source.outputs.channel != 'preview'
+        working-directory: source
         env:
           PAGES_URL: ${{ needs.prepare.outputs.pages_url }}
-        run: bash scripts/release.sh publish
+        run: bash "$GITHUB_WORKSPACE/scripts/release.sh" publish
 
   helm-repository:
-    needs: publish
+    needs: [source, publish]
+    if: needs.source.outputs.channel != 'preview'
     runs-on: ubuntu-24.04
     # Snapshot and deploy together so a slower run cannot replace a newer catalog.
     concurrency:
@@ -188,7 +241,8 @@ jobs:
           echo "Helm repository: $repo" >> "$GITHUB_STEP_SUMMARY"
 
   latest:
-    needs: [prepare, helm-repository]
+    needs: [source, prepare, helm-repository]
+    if: needs.source.outputs.channel == 'stable'
     runs-on: ubuntu-24.04
     # Serialize moving tags across versions, including retries of older runs.
     concurrency:
