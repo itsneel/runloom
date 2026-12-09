@@ -112,7 +112,9 @@ try {
   assert.equal(await form.locator('[name=id]').count(), 0);
   await form.locator('[name=botToken]').fill('xoxb-synthetic');
   await form.getByRole('button', { name: 'Save connection' }).click();
-  await page.getByText('Team Slack', { exact: true }).waitFor();
+  const savedRow = page.getByRole('row').filter({ has: page.getByText('Team Slack', { exact: true }) });
+  await savedRow.waitFor();
+  await savedRow.getByText(connection.id, { exact: true }).waitFor();
   assert.equal(tests, 1);
   await open('/workflows');
   await page.getByRole('button', { name: 'Details for Slack demo' }).click();

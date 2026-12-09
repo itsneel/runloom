@@ -66,7 +66,9 @@ th {
   font-size: 0.8rem;
   color: var(--rl-muted, #929aad);
 }
-td small {
+td small,
+th[scope="row"] small {
+  font-weight: normal;
   display: block;
   margin-top: 0.35rem;
   overflow-wrap: anywhere;

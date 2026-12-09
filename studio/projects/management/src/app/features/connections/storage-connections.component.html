@@ -15,7 +15,10 @@
       <tbody>
         @for (c of items(); track c.id) {
           <tr>
-            <th scope="row">{{ c.name || c.id }}</th>
+            <th scope="row">
+              {{ c.name || c.id }}
+              @if (c.name) { <small>{{ c.id }}</small> }
+            </th>
             <td>{{ c.provider === 'gcs' ? 'Google Cloud Storage' : c.provider === 's3' ? 'Amazon S3' : c.provider === 'azure' ? 'Azure Blob Storage' : 'Mounted NFS' }}</td>
             <td>{{ c.container }}{{ c.prefix ? '/' + c.prefix : '' }}</td>
             <td>{{ c.writable ? 'Read and write' : 'Read only' }}</td>
