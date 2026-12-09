@@ -341,3 +341,7 @@ for TLS, least-privilege database accounts, supported operations and retry limit
 ## Review dashboard
 
 Set `reviewDashboard.enabled: false` to disable the review dashboard at `/review/`. It defaults to `true`. See the [review dashboard guide](../../docs/review-dashboard.md#deployment) for upgrade behavior.
+
+## File transfer size
+
+Set `fileOperations.maxSizeMB` to the maximum decoded size per file read or write. The default is 100 decimal MB. Individual File operation nodes can set a lower limit. See [File operations](../../docs/file-operations.md).

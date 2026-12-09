@@ -2,12 +2,15 @@ package activities
 
 import (
 	"context"
+	"errors"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"go.temporal.io/sdk/temporal"
 )
 
 type Files struct {
+	MaxBytes  int64
 	Directory access.Repository
 	Secrets   *access.SecretVault
 }
@@ -32,7 +35,10 @@ func (f *Files) Execute(ctx context.Context, team string, op filenode.Operation)
 			return empty, temporal.NewNonRetryableApplicationError("storage credentials unavailable", "FileError", nil)
 		}
 	}
-	result, err := filenode.Execute(ctx, stored.Connection, team, secret, filenode.MountRoot, op)
+	result, err := filenode.Execute(ctx, stored.Connection, team, secret, filenode.MountRoot, op, f.MaxBytes)
+	if errors.Is(err, filenode.ErrFileSize) {
+		return empty, temporal.NewNonRetryableApplicationError(err.Error(), "FileError", nil)
+	}
 	if err != nil {
 		return empty, temporal.NewNonRetryableApplicationError("file operation failed; check connection permissions, path and size limit", "FileError", nil)
 	}

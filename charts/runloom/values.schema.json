@@ -469,6 +469,10 @@
         }
       }
     },
+    "fileOperations": {
+      "type": "object", "additionalProperties": false, "required": ["maxSizeMB"],
+      "properties": {"maxSizeMB": {"type": "integer", "minimum": 1, "maximum": 9223372036854}}
+    },
     "fileStorageMounts": {
       "type": "array", "items": {"type": "object", "additionalProperties": false,
         "required": ["name", "team", "claim", "readOnly"], "properties": {

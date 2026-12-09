@@ -17,6 +17,7 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/engine"
+	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"github.com/itsneel/runloom/workflows/internal/mailnode"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/protection"
@@ -37,6 +38,10 @@ func main() {
 		os.Exit(code)
 	}
 	if err := config.Initialize(); err != nil {
+		log.Fatal(err)
+	}
+	fileLimit, err := filenode.DeploymentLimit(config.Value("RUNLOOM_FILE_MAX_SIZE_MB"))
+	if err != nil {
 		log.Fatal(err)
 	}
 	settings := config.FromEnv()
@@ -144,7 +149,7 @@ func main() {
 		w.RegisterActivityWithOptions(activities.ValidateOutput, activity.RegisterOptions{Name: "runloom.internal.validate_output"})
 		w.RegisterActivityWithOptions(httpActivity.Call, activity.RegisterOptions{Name: "runloom.internal.http"})
 		w.RegisterActivityWithOptions(httpActivity.Integration, activity.RegisterOptions{Name: "runloom.internal.integration"})
-		w.RegisterActivityWithOptions((&activities.Files{Directory: directoryRepo, Secrets: vault}).Execute, activity.RegisterOptions{Name: "runloom.internal.file"})
+		w.RegisterActivityWithOptions((&activities.Files{MaxBytes: fileLimit, Directory: directoryRepo, Secrets: vault}).Execute, activity.RegisterOptions{Name: "runloom.internal.file"})
 		w.RegisterActivityWithOptions(databaseActivity.Execute, activity.RegisterOptions{Name: "runloom.internal.database"})
 		w.RegisterWorkflowWithOptions(engine.RunloomWorkflowWithSignalHandlers, workflow.RegisterOptions{Name: "RunloomWorkflowWithSignalHandlers"})
 		w.RegisterWorkflowWithOptions(engine.RunloomChildTestWorkflowWithSignalHandlers, workflow.RegisterOptions{Name: "RunloomChildTestWorkflowWithSignalHandlers"})

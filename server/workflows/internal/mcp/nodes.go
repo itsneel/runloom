@@ -19,7 +19,7 @@ var labels = map[string]string{"activity": "Activity", "approval": "Approval", "
 var expressions = map[string][]string{
 	"activity": {"with"}, "approval": {"prompt", "review_evidence", "review_fields[].source"}, "callback": {"prompt"}, "code": {"with"},
 	"collection": {"data.source", "data.predicate.left", "data.predicate.right"}, "condition": {"if.left", "if.right"},
-	"file":     {"file.path", "file.content"},
+	"file":     {"file.path", "file.content", "file.source_path"},
 	"database": {"database.parameters", "database.values", "database.filter", "database.pipeline"},
 	"decision": {"model", "system_prompt", "prompt", "prompt_inputs"}, "email": {"email.to", "email.cc", "email.bcc", "email.reply_to", "email.subject", "email.text", "email.html"},
 	"end": {"with"}, "fail": {"message"}, "foreach": {"foreach.items", "foreach.output"}, "repeat": {"repeat.until.left", "repeat.until.right", "repeat.output"}, "http": {"http.url", "http.headers", "http.body"},

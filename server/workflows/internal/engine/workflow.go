@@ -449,12 +449,15 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, values 
 			return nil, fmt.Errorf("file configuration is required")
 		}
 		op := *step.File
-		for _, field := range []*string{&op.Path, &op.Content} {
+		for _, field := range []*string{&op.Path, &op.Content, &op.SourcePath} {
 			resolved, err := definition.Resolve(*field, values.Value())
 			if err != nil {
 				return nil, err
 			}
 			text, ok := resolved.(string)
+			if field == &op.SourcePath && step.File.SourcePath != "" && text == "" {
+				return nil, fmt.Errorf("source file path must resolve to a nonempty string")
+			}
 			if !ok {
 				return nil, fmt.Errorf("file path and content must resolve to strings")
 			}

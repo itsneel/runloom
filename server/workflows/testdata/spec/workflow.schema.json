@@ -2256,6 +2256,23 @@
             "content": {
               "type": "string",
               "maxLength": 87384
+            },
+            "source_path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "For writes, copy this relative path from the same storage connection instead of supplying inline content."
+            },
+            "max_size_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Optional decoded read/write limit. The worker always enforces the smaller of this value and the deployment limit."
+            },
+            "allowed_extensions": {
+              "type": "array",
+              "maxItems": 64,
+              "items": {"type": "string", "maxLength": 32, "pattern": "^\\.[A-Za-z0-9]+(\\.[A-Za-z0-9]+)*$"},
+              "description": "Case-insensitive filename suffixes. Omit or leave empty to allow all extensions."
             }
           }
         },

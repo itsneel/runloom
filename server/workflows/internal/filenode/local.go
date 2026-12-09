@@ -13,7 +13,7 @@ import (
 
 const MountRoot = "/var/run/runloom-storage"
 
-func local(ctx context.Context, c Connection, team, root string, op Operation, data []byte) (Result, error) {
+func local(ctx context.Context, c Connection, team, root string, op Operation, limit int64) (Result, error) {
 	result := Result{Path: op.Path}
 	if team == "" || team == "." || team == ".." || strings.ContainsAny(team, "/\\") {
 		return result, errors.New("invalid storage team")
@@ -35,22 +35,38 @@ func local(ctx context.Context, c Connection, team, root string, op Operation, d
 		return result, err
 	}
 	switch op.Action {
-	case "write":
-		name := path.Join(path.Dir(op.Path), ".runloom-"+rand.Text())
-		f, err := volume.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-		if err != nil {
-			return result, err
+	case "read", "write":
+		open := func(name string) (io.ReadCloser, error) {
+			info, err := volume.Stat(name)
+			if err != nil {
+				return nil, err
+			}
+			if !info.Mode().IsRegular() {
+				return nil, errors.New("expected a regular file")
+			}
+			if info.Size() > limit {
+				return nil, ErrFileSize
+			}
+			return volume.Open(name)
 		}
-		defer volume.Remove(name)
-		_, err = f.Write(data)
-		closeErr := f.Close()
-		if err != nil {
-			return result, err
+		put := func(reader io.ReadSeeker) error {
+			name := path.Join(path.Dir(op.Path), ".runloom-"+rand.Text())
+			f, err := volume.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+			if err != nil {
+				return err
+			}
+			defer volume.Remove(name)
+			_, err = io.Copy(f, contextReader{ctx, reader})
+			closeErr := f.Close()
+			if err != nil {
+				return err
+			}
+			if closeErr != nil {
+				return closeErr
+			}
+			return volume.Rename(name, op.Path)
 		}
-		if closeErr != nil {
-			return result, closeErr
-		}
-		return result, volume.Rename(name, op.Path)
+		return transfer(ctx, op, limit, open, put)
 	case "list":
 		result.Entries = []string{}
 		d, err := volume.Open(op.Path)
@@ -58,18 +74,23 @@ func local(ctx context.Context, c Connection, team, root string, op Operation, d
 			return result, err
 		}
 		defer d.Close()
-		entries, err := d.ReadDir(MaxEntries + 1)
-		if err != nil && !errors.Is(err, io.EOF) {
-			return result, err
-		}
-		for _, entry := range entries {
-			if len(result.Entries) == MaxEntries {
-				result.Truncated = true
-				break
+		for {
+			if err := ctx.Err(); err != nil {
+				return result, err
 			}
-			result.Entries = append(result.Entries, path.Join(op.Path, entry.Name()))
+			entries, err := d.ReadDir(MaxEntries)
+			for _, entry := range entries {
+				if !result.addEntry(op, path.Join(op.Path, entry.Name())) {
+					return result, nil
+				}
+			}
+			if errors.Is(err, io.EOF) {
+				return result, nil
+			}
+			if err != nil {
+				return result, err
+			}
 		}
-		return result, nil
 	default:
 		info, err := volume.Stat(op.Path)
 		if err != nil {
@@ -78,13 +99,6 @@ func local(ctx context.Context, c Connection, team, root string, op Operation, d
 		if !info.Mode().IsRegular() {
 			return result, errors.New("expected a regular file")
 		}
-		if op.Action == "delete" {
-			return result, volume.Remove(op.Path)
-		}
-		f, err := volume.Open(op.Path)
-		if err != nil {
-			return result, err
-		}
-		return ReadResult(op.Path, f)
+		return result, volume.Remove(op.Path)
 	}
 }

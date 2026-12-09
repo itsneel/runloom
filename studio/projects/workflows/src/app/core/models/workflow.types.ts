@@ -43,7 +43,15 @@ export interface WorkflowStep {
   data?: DataOperation;
   repeat?: { until: NonNullable<WorkflowStep['if']>; max_iterations: number; wait_seconds: number; output?: unknown };
   foreach?: { items: unknown; output: unknown; concurrency: number };
-  file?: { connection_id: string; operation: 'list' | 'read' | 'write' | 'delete'; path: string; content?: string };
+  file?: {
+    connection_id: string;
+    operation: 'list' | 'read' | 'write' | 'delete';
+    path: string;
+    content?: string;
+    source_path?: string;
+    max_size_bytes?: number;
+    allowed_extensions?: string[];
+  };
   database?: DatabaseOperation;
   prompt_template?: PromptTemplate;
   prompt_ref?: { id: string; version: number; hash?: string };

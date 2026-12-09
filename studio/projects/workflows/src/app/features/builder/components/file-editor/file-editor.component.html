@@ -10,7 +10,7 @@
   <label
     >Operation<select
       [(ngModel)]="file.operation"
-      (ngModelChange)="file.content = undefined; changed.emit()"
+      (ngModelChange)="file.content = undefined; file.source_path = undefined; changed.emit()"
     >
       @for (operation of ['list', 'read', 'write', 'delete']; track operation) {
         <option [value]="operation">{{ operation }}</option>
@@ -18,12 +18,27 @@
     </select></label
   >
   <label>Relative path<input [(ngModel)]="file.path" (ngModelChange)="changed.emit()" /></label>
+  <label>Allowed extensions (optional)
+    <input [ngModel]="extensionText ?? file.allowed_extensions?.join(', ')"
+      (ngModelChange)="updateExtensions(file, $event)" (blur)="extensionText = undefined"
+      placeholder=".csv, .pdf, .tar.gz" />
+  </label>
+  @if (file.operation === 'read' || file.operation === 'write') {
+    <label>Maximum file size (MB)
+      <input type="number" min="0.000001" step="0.000001"
+        [ngModel]="file.max_size_bytes == null ? null : file.max_size_bytes / 1000000"
+        (ngModelChange)="file.max_size_bytes = sizeInBytes($event); changed.emit()" placeholder="Deployment limit" />
+    </label>
+    <small>The deployment limit also applies.</small>
+  }
   @if (file.operation === 'write') {
-    <label
-      >Base64 content or expression<textarea
-        [(ngModel)]="file.content"
-        (ngModelChange)="changed.emit()"
-      ></textarea>
+    <label>Source file path (optional)
+      <input [ngModel]="file.source_path" [disabled]="!!file.content"
+        (ngModelChange)="file.source_path = $event || undefined; changed.emit()" placeholder="incoming/report.csv" />
+    </label>
+    <small>Copy a file from this connection, or supply up to 64 KiB of decoded content below.</small>
+    <label>Base64 content or expression
+      <textarea [(ngModel)]="file.content" [disabled]="!!file.source_path" (ngModelChange)="changed.emit()"></textarea>
     </label>
   }
 }

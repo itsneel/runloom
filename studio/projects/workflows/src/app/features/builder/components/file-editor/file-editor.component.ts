@@ -15,6 +15,16 @@ import { catchError, of } from 'rxjs';
 export class FileEditor {
   @Input({ required: true }) step!: WorkflowStep;
   @Output() changed = new EventEmitter<void>();
+  extensionText?: string;
+  sizeInBytes(mb: number | null): number | undefined {
+    return mb === null ? undefined : Math.round(mb * 1_000_000);
+  }
+  updateExtensions(file: NonNullable<WorkflowStep['file']>, text: string): void {
+    this.extensionText = text;
+    const extensions = text.split(',').map(value => value.trim()).filter(Boolean);
+    file.allowed_extensions = extensions.length ? extensions : undefined;
+    this.changed.emit();
+  }
   private readonly auth = inject(AuthService);
   readonly connections = inject(HttpClient)
     .get<{ items: { id: string; provider: string }[] }>(

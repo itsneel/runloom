@@ -178,6 +178,10 @@ codeRunner:
 # Existing NFS PVCs exposed to file nodes on workers, isolated by team and mount name.
 # Example: [{team: team-uuid, name: invoices, claim: finance-pvc, readOnly: true}]
 fileStorageMounts: []
+
+# Maximum decoded bytes per file transfer, in decimal MB.
+fileOperations:
+  maxSizeMB: 100
 worker:
   replicas: 1
   resources:

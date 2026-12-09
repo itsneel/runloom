@@ -234,4 +234,4 @@ Open a saved workflow in Runloom Studio and select **History** in the builder he
 
 In Runloom Studio, open **Workflows → Details** for a saved workflow. As a team editor or admin, select **Edit workflow**, then **Retire workflow** in the editing banner and confirm. You can also open **History** and choose **Edit to retire workflow** while in preview. Retirement belongs to the team’s workflow ID. It blocks new runs of all versions, including draft tests and versions published later. Schedules that use the workflow directly or as a pinned child are paused. An existing Temporal run keeps its pinned definitions and can receive signals, complete approvals and finish. Viewers, editors and admins can open **Run history** for their team and inspect runs started by another member.
 
-A [File operation](file-operations.md) reads, writes, lists or deletes files through a team storage connection.
+A [File operation](file-operations.md) reads, writes, lists or deletes files through a team storage connection. Use `allowed_extensions` to restrict filenames and `max_size_bytes` to lower the per-file transfer limit.

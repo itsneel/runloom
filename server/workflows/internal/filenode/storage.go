@@ -2,9 +2,7 @@ package filenode
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
-	"io"
 	"io/fs"
 	"path"
 	"regexp"
@@ -50,25 +48,15 @@ func (c Connection) Validate() error {
 }
 
 type Result struct {
-	Path      string   `json:"path"`
-	Content   *string  `json:"content_base64,omitempty"`
-	Entries   []string `json:"entries,omitzero"`
-	Truncated bool     `json:"truncated"`
+	Path         string   `json:"path"`
+	ConnectionID string   `json:"connection_id,omitempty"`
+	SizeBytes    int64    `json:"size_bytes,omitempty"`
+	Content      *string  `json:"content_base64,omitempty"`
+	Entries      []string `json:"entries,omitzero"`
+	Truncated    bool     `json:"truncated"`
 }
 
-func ReadResult(name string, r io.ReadCloser) (Result, error) {
-	defer r.Close()
-	data, err := io.ReadAll(io.LimitReader(r, MaxBytes+1))
-	if err != nil {
-		return Result{}, err
-	}
-	if len(data) > MaxBytes {
-		return Result{}, errors.New("file exceeds 64 KiB")
-	}
-	encoded := base64.StdEncoding.EncodeToString(data)
-	return Result{Path: name, Content: &encoded}, nil
-}
-func Execute(ctx context.Context, c Connection, team, secret, root string, op Operation) (Result, error) {
+func Execute(ctx context.Context, c Connection, team, secret, root string, op Operation, deploymentLimit int64) (Result, error) {
 	if err := c.Validate(); err != nil {
 		return Result{}, err
 	}
@@ -78,17 +66,16 @@ func Execute(ctx context.Context, c Connection, team, secret, root string, op Op
 	if c.ID != op.ConnectionID || !c.Writable && (op.Action == "write" || op.Action == "delete") {
 		return Result{}, errors.New("operation is not permitted by this connection")
 	}
-	var data []byte
-	if op.Action == "write" {
-		var err error
-		data, err = base64.StdEncoding.DecodeString(op.Content)
-		if err != nil || len(data) > MaxBytes {
-			return Result{}, errors.New("write requires base64 content up to 64 KiB")
-		}
+	if deploymentLimit <= 0 {
+		return Result{}, errors.New("invalid deployment file limit")
+	}
+	limit := deploymentLimit
+	if op.MaxSizeBytes != nil {
+		limit = min(limit, *op.MaxSizeBytes)
 	}
 	key := path.Join(c.Prefix, op.Path)
 	if c.Provider == "nfs" {
-		return local(ctx, c, team, root, op, data)
+		return local(ctx, c, team, root, op, limit)
 	}
 	if op.Action == "list" {
 		if key == "." {
@@ -98,7 +85,7 @@ func Execute(ctx context.Context, c Connection, team, secret, root string, op Op
 		}
 	}
 	if c.Provider == "s3" {
-		return amazon(ctx, c, secret, key, op, data)
+		return amazon(ctx, c, secret, key, op, limit)
 	}
-	return azure(ctx, c, secret, key, op, data)
+	return azure(ctx, c, secret, key, op, limit)
 }

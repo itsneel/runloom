@@ -17,7 +17,7 @@ func TestScopedFileOperations(t *testing.T) {
 	}
 	c := Connection{ID: "archive", Provider: "nfs", Container: "docs", Prefix: "invoices", Writable: true}
 	call := func(action, path, content string) (Result, error) {
-		return Execute(context.Background(), c, "team", "", root, Operation{ConnectionID: c.ID, Action: action, Path: path, Content: content})
+		return Execute(context.Background(), c, "team", "", root, Operation{ConnectionID: c.ID, Action: action, Path: path, Content: content}, DefaultMaxBytes)
 	}
 	empty, err := call("list", ".", "")
 	if err != nil {
