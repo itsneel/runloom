@@ -20,7 +20,7 @@ metadata:
 data:
   account-settings.json: {{ include "runloom.accountSettings" . | quote }}
   consumer-api.json: {{ include "runloom.consumerApiSettings" . | quote }}
-  documentation.json: {{ dict "url" .Values.docs.publicURL | toJson | quote }}
+  documentation.json: {{ dict "url" .Values.docs.publicURL "reviewDashboardEnabled" .Values.reviewDashboard.enabled | toJson | quote }}
   studio.json: {{ dict "studioUrl" .Values.auth.publicURL | toJson | quote }}
 {{- if .Values.docs.enabled }}
 ---

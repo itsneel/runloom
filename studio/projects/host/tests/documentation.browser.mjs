@@ -19,7 +19,10 @@ try {
   for (const collapsed of [false, true]) {
     if (collapsed) await page.getByRole('button', {name: 'Collapse sidebar', exact: true}).click();
     assert.equal(await page.locator('.sidebar-navigation button[aria-label="Documentation"]').count(), 0);
-    assert.equal(await page.locator('.sidebar-footer .documentation-icon').count(), 2);
+    assert.equal(await page.locator('.sidebar-footer button .documentation-icon').count(), 2);
+    const review = page.getByRole('link', {name: 'Review dashboard', exact: true});
+    assert.equal(await review.getAttribute('href'), '/review/');
+    assert.equal(await review.getAttribute('target'), '_blank');
     const position = await button.evaluate(element => {
       const appearance = element.nextElementSibling;
       return {next: appearance?.tagName, docsBottom: element.getBoundingClientRect().bottom, appearanceTop: appearance?.getBoundingClientRect().top};

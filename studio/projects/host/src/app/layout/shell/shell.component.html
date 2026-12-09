@@ -197,6 +197,15 @@
           <path d="M9 2.5h4.5V7M13.5 2.5 7 9M6 3.5H4a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 4 13.5h7a1.5 1.5 0 0 0 1.5-1.5v-2" />
         </svg>
       </ng-template>
+      @if (documentation.reviewDashboardEnabled()) {
+        <a class="documentation-link" href="/review/" target="_blank" rel="noopener noreferrer"
+          aria-label="Review dashboard" title="Open the review dashboard in a new tab">
+          <svg class="documentation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m8.5 14 2.5 2.5 4.5-5"/>
+          </svg>
+          <span class="nav-text">Review dashboard<ng-container *ngTemplateOutlet="externalLinkIcon" /></span>
+        </a>
+      }
       <button type="button" class="documentation-link" aria-label="Consumer API documentation" title="Open Consumer API documentation in a new tab" (click)="openDocumentation('consumer')">
         <svg class="documentation-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z" />
