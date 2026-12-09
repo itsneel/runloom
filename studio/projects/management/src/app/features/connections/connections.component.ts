@@ -37,6 +37,13 @@ interface Table {
   columns: Array<{ name: string; type: string; nullable: boolean }>;
   inferred?: boolean;
 }
+const databaseNames = new Map([
+  ['postgres', 'PostgreSQL'],
+  ['mysql', 'MySQL'],
+  ['mongodb', 'MongoDB'],
+  ['supabase', 'Supabase'],
+]);
+
 const blank = (): Connection => ({
   id: '',
   name: '',
@@ -83,10 +90,23 @@ export class Connections implements OnChanges, OnDestroy {
   get dirty(): boolean {
     return this.formOpen && (JSON.stringify(this.draft) !== this.baseline || this.busy);
   }
-  get filtered(): Connection[] {
-    return this.items.filter((c) =>
-      `${c.name} ${c.provider} ${c.host}`.toLowerCase().includes(this.search.toLowerCase()),
-    );
+  providerName(provider: string): string {
+    return databaseNames.get(provider) ?? (provider === 'slack' ? 'Slack' : provider);
+  }
+  get sections() {
+    const query = this.search.trim().toLowerCase();
+    const databases: Connection[] = [];
+    const connectors: Connection[] = [];
+    for (const connection of this.items) {
+      const { name, provider, host } = connection;
+      if (![name, this.providerName(provider), host].some(value => value?.toLowerCase().includes(query))) continue;
+      const rows = databaseNames.has(provider) ? databases : connectors;
+      rows.push(connection);
+    }
+    return [
+      { title: 'Databases', database: true, rows: databases, empty: query ? 'No matching databases.' : 'No database connections yet.' },
+      { title: 'Other connectors', database: false, rows: connectors, empty: query ? 'No matching connectors.' : 'No other connectors yet.' },
+    ];
   }
   get endpoint(): string {
     return `/api/v1/studio/orgs/${encodeURIComponent(this.orgId)}/teams/${encodeURIComponent(this.teamId)}/connections`;

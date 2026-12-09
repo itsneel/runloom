@@ -26,59 +26,64 @@
       placeholder="Search connections"
       [(ngModel)]="search"
   /></label>
-  <div class="table-scroll">
-    <table>
-      <thead>
-        <tr>
-          <th>Connection</th>
-          <th>Provider</th>
-          <th>Access</th>
-          <th>Status</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (c of filtered; track c.id) {
-          <tr>
-            <td>
-              <strong>{{ c.name }}</strong
-              ><small>{{ c.id }}</small>
-            </td>
-            <td>
-              <span>{{ c.provider === 'slack' ? 'Slack' : c.provider }}</span
-              ><small *ngIf="c.provider !== 'slack'">{{ c.host }} · {{ c.database }}</small>
-            </td>
-            <td>
-              {{
-                c.provider === 'slack' ? 'Send messages' : c.access === 'schema'
-                  ? 'SQL & schema changes'
-                  : c.access === 'write'
-                    ? 'Read & write'
-                    : 'Read only'
-              }}
-            </td>
-            <td>
-              <span class="status">{{ c.enabled ? 'Enabled' : 'Disabled' }}</span>
-            </td>
-            <td>
-              <div class="row-actions">
-                <button type="button" [disabled]="busy || !c.enabled || !auth.canEdit()" (click)="test(c)" rlTableAction="plug" [actionLabel]="'Test connection ' + c.name"></button><button *ngIf="c.provider !== 'slack'" type="button" [disabled]="busy || !c.enabled || !auth.canEdit()" (click)="test(c, true)" rlTableAction="schema" [actionLabel]="'View schema for ' + c.name"></button>
-                @if (auth.teamAdmin()) {
-                  <button type="button" [disabled]="busy" (click)="edit(c)" rlTableAction="edit" [actionLabel]="'Edit connection ' + c.name"></button><button type="button" class="danger" [disabled]="busy" (click)="remove(c)" rlTableAction="trash" [actionLabel]="'Delete connection ' + c.name"></button>
-                }
-              </div>
-            </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="5" class="empty">
-              No matching connections. Add Slack or a database to get started.
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
+  @for (section of sections; track section.title) {
+    <section class="connection-group">
+      <h3>{{ section.title }}</h3>
+      <div class="table-scroll">
+        <table [attr.aria-label]="section.title">
+          <thead>
+            <tr>
+              <th>Connection</th>
+              <th>Provider</th>
+              <th>Access</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of section.rows; track c.id) {
+              <tr>
+                <td>
+                  <strong>{{ c.name }}</strong
+                  ><small>{{ c.id }}</small>
+                </td>
+                <td>
+                  <span>{{ providerName(c.provider) }}</span
+                  ><small *ngIf="section.database">{{ c.host }} · {{ c.database }}</small>
+                </td>
+                <td>
+                  {{
+                    c.provider === 'slack' ? 'Send messages' : !section.database ? '—' : c.access === 'schema'
+                      ? 'SQL & schema changes'
+                      : c.access === 'write'
+                        ? 'Read & write'
+                        : 'Read only'
+                  }}
+                </td>
+                <td>
+                  <span class="status">{{ c.enabled ? 'Enabled' : 'Disabled' }}</span>
+                </td>
+                <td>
+                  <div class="row-actions">
+                    <button type="button" [disabled]="busy || !c.enabled || !auth.canEdit()" (click)="test(c)" rlTableAction="plug" [actionLabel]="'Test connection ' + c.name"></button><button *ngIf="section.database" type="button" [disabled]="busy || !c.enabled || !auth.canEdit()" (click)="test(c, true)" rlTableAction="schema" [actionLabel]="'View schema for ' + c.name"></button>
+                    @if (auth.teamAdmin()) {
+                      <button type="button" [disabled]="busy" (click)="edit(c)" rlTableAction="edit" [actionLabel]="'Edit connection ' + c.name"></button><button type="button" class="danger" [disabled]="busy" (click)="remove(c)" rlTableAction="trash" [actionLabel]="'Delete connection ' + c.name"></button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty">
+                  {{ section.empty }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
   @if (formOpen) {
     <form class="connection-form" rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && save()">
       <header>

@@ -80,3 +80,18 @@ test('Slack stores only the provider credential and tests the saved connection',
   assert.equal(c.draft.password,'');
   assert.match(c.message,/Slack verified/);
 });
+
+test('databases and connectors stay in separate sections when searching', () => {
+  const { c } = fixture();
+  c.items = ['slack', 'postgres', 'mysql', 'mongodb', 'supabase'].map(provider => ({
+    provider, name: provider === 'slack' ? 'Alerts' : 'Orders', host: provider === 'slack' ? '' : 'db.example.test',
+  }));
+  const providers = () => Array.from(c.sections, section => Array.from(section.rows, row => row.provider));
+  assert.deepEqual(providers(), [['postgres', 'mysql', 'mongodb', 'supabase'], ['slack']]);
+  c.search = ' PostgreSQL ';
+  assert.deepEqual(providers(), [['postgres'], []]);
+  c.search = 'ALERTS';
+  assert.deepEqual(providers(), [[], ['slack']]);
+  c.search = 'missing';
+  assert.deepEqual(providers(), [[], []]);
+});
