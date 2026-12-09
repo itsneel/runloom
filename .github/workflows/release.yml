@@ -224,14 +224,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/helm-repository.sh dist/pages/charts
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
+        id: upload
         with:
           path: dist/pages
           name: helm-pages-${{ github.run_attempt }}
+      - name: Test Pages deployment handoff
+        run: bash scripts/tests/deploy-pages.sh
       - name: Deploy the Helm repository
         id: deploy
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
-        with:
-          artifact_name: helm-pages-${{ github.run_attempt }}
+        env:
+          PAGES_ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/deploy-pages.sh
       - name: Verify Helm can fetch both charts from the live index
         env:
           PAGE_URL: ${{ steps.deploy.outputs.page_url }}
