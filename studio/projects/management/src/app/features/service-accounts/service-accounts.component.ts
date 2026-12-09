@@ -34,6 +34,7 @@ interface Policy {
 interface Account extends Policy {
   client_id: string;
   status: string;
+  operation_at?: string;
   created_at: string;
 }
 interface Credentials {
@@ -251,8 +252,18 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
     if (generation !== this.generation) return;
     await this.mutate(`/${account.client_id}/rotate`, {});
   }
+  canRevoke(account: Account): boolean {
+    return !['revoked', 'revoking', 'cleanup_failed'].includes(account.status);
+  }
+  canRetryCleanup(account: Account): boolean {
+    return account.status === 'cleanup_failed' || (account.status === 'revoking' &&
+      Date.now() - Date.parse(account.operation_at || '') >= 60_000);
+  }
+  async retryCleanup(account: Account): Promise<void> {
+    if (this.canRetryCleanup(account)) await this.mutate(`/${account.client_id}/retry-cleanup`, {});
+  }
   async revoke(account: Account): Promise<void> {
-    if (this.busy || this.credentials) return;
+    if (this.busy || this.credentials || !this.canRevoke(account)) return;
     const generation = this.generation;
     if (
       !(await this.dialogs.confirm(
@@ -288,7 +299,7 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
         this.credentials = { client_id: result.client_id, client_secret: result.client_secret };
       this.notice =
         result.provider_disabled === false
-          ? 'Revoked in Runloom. Keycloak disable failed; retry revoke to finish provider cleanup.'
+          ? 'Revoked in Runloom. Keycloak disable failed; choose Retry Keycloak cleanup to finish.'
           : 'Service account updated.';
     } catch (error) {
       if (generation === this.generation) this.error = this.message(error);

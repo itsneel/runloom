@@ -13901,7 +13901,7 @@
           "Service accounts"
         ],
         "summary": "Rotate credentials or revoke account",
-        "description": "Required access: effective team admin. Rotate reveals secret once and invalidates prior generation. Revoke blocks subsequent requests but does not cancel runs; provider_disabled=false requires retrying provider cleanup.",
+        "description": "Required access: effective team admin. Rotate reveals secret once and invalidates prior generation. Revoke blocks subsequent requests but does not cancel runs; repeat revocation returns 409. If provider_disabled is false, retry-cleanup retries only the Keycloak disable operation.",
         "x-required-role": "effective team admin",
         "parameters": [
           {
@@ -13939,7 +13939,8 @@
               "type": "string",
               "enum": [
                 "rotate",
-                "revoke"
+                "revoke",
+                "retry-cleanup"
               ]
             },
             "description": ""

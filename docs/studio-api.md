@@ -174,7 +174,7 @@ Organization roles are owner/admin/member; team roles are admin/editor/viewer. R
 | GET | `/orgs/{org}/teams/{team}/service-accounts` | Account metadata, never client secrets |
 | POST | `/orgs/{org}/teams/{team}/service-accounts` | Policy/grants; 201 with account, client ID and one-time secret |
 | PUT | `/orgs/{org}/teams/{team}/service-accounts/{account}` | Update policy; 200 with `{updated:true}` |
-| POST | `/orgs/{org}/teams/{team}/service-accounts/{account}/{action}` | `rotate` or `revoke`; rotation reveals a replacement secret once |
+| POST | `/orgs/{org}/teams/{team}/service-accounts/{account}/{action}` | `rotate` returns a replacement secret once. `revoke` blocks access once. `retry-cleanup` retries an incomplete provider disable. Repeated revocations return 409. |
 | GET | `/orgs/{org}/teams/{team}/secrets` | Configuration state and secret metadata; never secret values |
 | PUT | `/orgs/{org}/teams/{team}/secrets/{name}` | `{"value":"<secret>"}`; no allowed-origin field |
 | DELETE | `/orgs/{org}/teams/{team}/secrets/{name}` | Remove stored secret |

@@ -1401,12 +1401,13 @@ export function studioSpec(workflow, schedule) {
       role: 'effective team admin',
       result: { oneOf: [ref('Credentials'), obj({ revoked: bool, provider_disabled: bool })] },
       description:
-        'Rotate reveals secret once and invalidates prior generation. Revoke blocks subsequent requests but does not cancel runs; provider_disabled=false requires retrying provider cleanup.',
+        'Rotate reveals secret once and invalidates prior generation. Revoke blocks subsequent requests but does not cancel runs; repeat revocation returns 409. If provider_disabled is false, retry-cleanup retries only the Keycloak disable operation.',
     },
   );
   accountAction.parameters.find((p) => p.name === 'action').schema = enumeration([
     'rotate',
     'revoke',
+    'retry-cleanup',
   ]);
   const secrets = '/orgs/{org}/teams/{team}/secrets';
   add('get', secrets, 'listSecrets', 'Secrets', 'List metadata, never values', {

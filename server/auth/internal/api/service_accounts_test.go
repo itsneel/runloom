@@ -3,12 +3,16 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/itsneel/runloom/auth/internal/consumer"
 	"github.com/itsneel/runloom/auth/internal/store"
 	"github.com/stretchr/testify/require"
@@ -78,4 +82,82 @@ func TestServiceAccountProvisioningDiagnostics(t *testing.T) {
 			}
 		})
 	}
+}
+
+type cleanupProvider struct {
+	consumer.Provider
+	calls   atomic.Int32
+	started chan struct{}
+	finish  chan struct{}
+}
+
+func (p *cleanupProvider) Disable(context.Context, string) error {
+	if p.calls.Add(1) == 1 {
+		close(p.started)
+		<-p.finish
+		return errors.New("provider unavailable")
+	}
+	return nil
+}
+
+func TestServiceAccountRevokesOnlyOnce(t *testing.T) {
+	g := membershipGateway(t)
+	provider := &cleanupProvider{started: make(chan struct{}), finish: make(chan struct{})}
+	g.ConsumerProvider = provider
+	const path = "/api/v1/studio/orgs/org/teams/team/service-accounts/test/"
+	require.NoError(t, g.Directory.UpdateModule(t.Context(), "consumers", func(s *access.State) error {
+		s.ServiceAccounts["test"] = consumer.Account{ClientID: "test", TeamID: "team", OrgID: "org", ProviderID: "provider", Generation: "initial", Status: "active"}
+		return nil
+	}))
+	call := func(action string) *httptest.ResponseRecorder {
+		return rosterRequest(g, "team-admin", "POST", path+action, "{}")
+	}
+	require.Equal(t, 409, call("retry-cleanup").Code)
+	first := make(chan *httptest.ResponseRecorder, 1)
+	go func() { first <- call("revoke") }()
+	t.Cleanup(func() {
+		select {
+		case <-provider.finish:
+		default:
+			close(provider.finish)
+		}
+	})
+	select {
+	case <-provider.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("revocation did not reach the provider")
+	}
+	require.Equal(t, 409, call("revoke").Code)
+	require.Equal(t, 409, call("retry-cleanup").Code)
+	close(provider.finish)
+	response := <-first
+	require.Equal(t, 200, response.Code)
+	require.Contains(t, response.Body.String(), `"provider_disabled":false`)
+	readAccount := func() consumer.Account {
+		s, _, err := g.Directory.Repo.Read(t.Context())
+		require.NoError(t, err)
+		count := 0
+		for _, e := range s.Events {
+			if e.Action == "service_account.revoke" && e.Target == "test" {
+				count++
+			}
+		}
+		require.Equal(t, 1, count)
+		return s.ServiceAccounts["test"]
+	}
+	failed := readAccount()
+	require.Equal(t, "cleanup_failed", failed.Status)
+	require.NotEqual(t, "initial", failed.Generation)
+	require.Equal(t, 409, call("revoke").Code)
+	require.Equal(t, 403, rosterRequest(g, "editor", "POST", path+"retry-cleanup", "{}").Code)
+	response = call("retry-cleanup")
+	require.Equal(t, 200, response.Code)
+	require.Contains(t, response.Body.String(), `"provider_disabled":true`)
+	done := readAccount()
+	require.Equal(t, "revoked", done.Status)
+	require.Equal(t, failed.Generation, done.Generation)
+	require.Equal(t, 409, call("revoke").Code)
+	require.Equal(t, 409, call("retry-cleanup").Code)
+	require.Equal(t, done, readAccount())
+	require.Equal(t, int32(2), provider.calls.Load())
 }

@@ -10,9 +10,9 @@ import (
 	"sort"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/itsneel/runloom/auth/internal/consumer"
-	"github.com/google/uuid"
 )
 
 func accountEvent(s *access.State, a consumer.Account, actor, action string) {
@@ -168,18 +168,19 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	action := r.PathValue("action")
-	if action != "rotate" && action != "revoke" {
+	if action == "revoke" || action == "retry-cleanup" {
+		g.revokeServiceAccount(w, r, a, u.ID, action == "retry-cleanup")
+		return
+	}
+	if action != "rotate" {
 		writeError(w, 404, fmt.Errorf("action not found"))
 		return
 	}
 	generation := uuid.NewString()
-	secret := ""
-	if action == "rotate" {
-		secret, err = newClientSecret()
-		if err != nil {
-			accessError(w, err)
-			return
-		}
+	secret, err := newClientSecret()
+	if err != nil {
+		accessError(w, err)
+		return
 	}
 	err = g.Directory.UpdateModule(ctx, "consumers", func(s *access.State) error {
 		current := s.ServiceAccounts[id]
@@ -188,15 +189,12 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 			return access.ErrForbidden
 		}
 		staleRotation := current.Status == "rotating" && time.Since(current.OperationAt) > time.Minute
-		if action == "rotate" && (current.ProviderID == "" || current.Subject == "" || (current.Status != "active" && current.Status != "rotation_failed" && !staleRotation)) {
+		if current.ProviderID == "" || current.Subject == "" || (current.Status != "active" && current.Status != "rotation_failed" && !staleRotation) {
 			return &access.ValidationError{Message: "account is not ready for rotation"}
 		}
 		current.Generation = generation
 		current.OperationAt = time.Now().UTC()
-		current.Status = "revoked"
-		if action == "rotate" {
-			current.Status = "rotating"
-		}
+		current.Status = "rotating"
 		s.ServiceAccounts[id] = current
 		a = current
 		accountEvent(s, a, u.ID, "service_account."+action)
@@ -204,14 +202,6 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		accessError(w, err)
-		return
-	}
-	if action == "revoke" {
-		providerDisabled := true
-		if a.ProviderID != "" {
-			providerDisabled = g.ConsumerProvider.Disable(ctx, a.ProviderID) == nil
-		}
-		writeJSON(w, 200, map[string]any{"revoked": true, "provider_disabled": providerDisabled})
 		return
 	}
 	providerErr := g.ConsumerProvider.Rotate(ctx, a.ProviderID, generation, secret, a.Scopes)
@@ -233,4 +223,69 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"account": a, "client_id": a.ClientID, "client_secret": secret})
+}
+
+func (g *Gateway) revokeServiceAccount(w http.ResponseWriter, r *http.Request, account consumer.Account, actor string, retry bool) {
+	ctx := r.Context()
+	conflict := errors.New("service account has already been revoked")
+	if retry {
+		conflict = errors.New("provider cleanup is complete or already in progress")
+	}
+	// The persisted lease permits recovery after a stopped process without two
+	// admins disabling the same client concurrently during normal operation.
+	started := time.Now().UTC().Truncate(time.Millisecond)
+	err := g.Directory.UpdateModule(ctx, "consumers", func(s *access.State) error {
+		current, ok := s.ServiceAccounts[account.ClientID]
+		if !ok || current.TeamID != account.TeamID {
+			return access.ErrNotFound
+		}
+		_, role := access.TeamRole(*s, current.TeamID, actor)
+		if role != "admin" {
+			return access.ErrForbidden
+		}
+		if retry {
+			stale := current.Status == "revoking" && started.Sub(current.OperationAt) >= time.Minute
+			if current.Status != "cleanup_failed" && !stale {
+				return conflict
+			}
+		} else {
+			switch current.Status {
+			case "revoked", "revoking", "cleanup_failed":
+				return conflict
+			}
+			current.Generation = uuid.NewString()
+			accountEvent(s, current, actor, "service_account.revoke")
+		}
+		current.OperationAt = started
+		current.Status = "revoking"
+		s.ServiceAccounts[current.ClientID] = current
+		account = current
+		return nil
+	})
+	if errors.Is(err, conflict) {
+		writeError(w, http.StatusConflict, err)
+		return
+	}
+	if err != nil {
+		accessError(w, err)
+		return
+	}
+	disabled := account.ProviderID == "" || g.ConsumerProvider.Disable(ctx, account.ProviderID) == nil
+	err = g.Directory.UpdateModule(ctx, "consumers", func(s *access.State) error {
+		current := s.ServiceAccounts[account.ClientID]
+		if current.Status != "revoking" || !current.OperationAt.Equal(started) || current.Generation != account.Generation {
+			return conflict
+		}
+		current.Status = "revoked"
+		if !disabled {
+			current.Status = "cleanup_failed"
+		}
+		s.ServiceAccounts[current.ClientID] = current
+		return nil
+	})
+	if err != nil {
+		accessError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"revoked": true, "provider_disabled": disabled})
 }
