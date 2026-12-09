@@ -4,6 +4,8 @@ import { CommonModule } from '@angular/common';
 import {
   Component,
   ChangeDetectorRef,
+  ElementRef,
+  ViewChild,
   HostListener,
   Input,
   OnChanges,
@@ -63,17 +65,19 @@ const blank = (): Connection => ({
   selector: 'runloom-connections',
   imports: [StorageConnections, FieldValidation, TableAction, CommonModule, FormsModule, Notice, UiIcon],
   templateUrl: './connections.component.html',
-  styleUrls: ['../../shared/styles/management-forms.scss', './connections.component.scss'],
+  styleUrls: ['../../shared/styles/management-forms.scss', './connections.component.scss', '../../shared/styles/credential-dialog.scss'],
 })
 export class Connections implements OnChanges, OnDestroy {
   @Input() orgId = '';
   @Input() teamId = '';
+  @ViewChild('editor') private editor?: ElementRef<HTMLDialogElement>;
   readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly cd = inject(ChangeDetectorRef);
   private readonly dialogs = injectDialogs();
   private generation = 0;
   private leaving = false;
+  private opener?: HTMLElement;
   items: Connection[] = [];
   tables: Table[] = [];
   draft = blank();
@@ -114,6 +118,7 @@ export class Connections implements OnChanges, OnDestroy {
   }
   ngOnChanges(): void {
     this.generation++;
+    this.editor?.nativeElement.close();
     this.draft = blank();
     this.baseline = JSON.stringify(this.draft);
     this.formOpen = false;
@@ -183,13 +188,26 @@ export class Connections implements OnChanges, OnDestroy {
     this.baseline = JSON.stringify(this.draft);
     this.editing = !!c;
     this.originalProvider = c?.provider ?? '';
+    this.opener = this.editor?.nativeElement.ownerDocument.activeElement as HTMLElement | undefined;
     this.formOpen = true;
     this.message = '';
+    this.cd.detectChanges();
+    this.editor?.nativeElement.showModal();
   }
   async close(): Promise<void> {
     if (this.busy || !(await this.confirmDiscard())) return;
+    this.dismissEditor();
+  }
+  private dismissEditor(): void {
+    this.editor?.nativeElement.close();
     this.draft.password = '';
     this.formOpen = false;
+    const opener = this.opener;
+    this.opener = undefined;
+    if (opener) requestAnimationFrame(() => {
+      if (!this.formOpen && opener.isConnected && !opener.ownerDocument.querySelector(':modal')) opener.focus();
+    });
+    this.cd.markForCheck();
   }
   providerChanged(): void {
     this.draft.password = '';
@@ -222,6 +240,7 @@ export class Connections implements OnChanges, OnDestroy {
       delete body.root_ca_pem;
     }
     this.draft.password = '';
+    let dismissOnSave = false;
     try {
       await firstValueFrom(this.http.put(endpoint, body));
       if (g !== this.generation) return;
@@ -237,16 +256,16 @@ export class Connections implements OnChanges, OnDestroy {
           await firstValueFrom(this.http.post(`${endpoint}/test`, {}));
           if (g !== this.generation) return;
           this.message = d.provider === 'slack' ? 'Connection saved and Slack verified the bot token.' : 'Connection saved and connection test passed. Query permissions are checked when you discover schemas or run database nodes.';
-          this.formOpen = false;
+          dismissOnSave = true;
         } catch (error) {
           if (g !== this.generation) return;
           this.failed = true;
-          this.message = `Connection saved, but its test failed. ${this.errorDetail(error, 'Could not reach the connection-test API. Check your session and try Test again.')} ${this.auth.teamAdmin() ? 'Edit the settings below and save to test again.' : 'Ask a team admin to change the saved settings.'}`;
-          this.formOpen = this.auth.teamAdmin();
+          this.message = `Connection saved, but its test failed. ${this.errorDetail(error, 'Could not reach the connection-test API. Check your session and try Test again.')} ${this.auth.teamAdmin() ? 'Update the settings and save to test again.' : 'Ask a team admin to change the saved settings.'}`;
+          dismissOnSave = !this.auth.teamAdmin();
         }
       } else {
         this.message = 'Connection saved as disabled. Enable it and save to test the credentials.';
-        this.formOpen = false;
+        dismissOnSave = true;
       }
       body.password = '';
       await this.load();
@@ -257,7 +276,14 @@ export class Connections implements OnChanges, OnDestroy {
       }
     } finally {
       body.password = '';
-      if (g === this.generation) { this.busy = false; this.testing = false; }
+      if (g === this.generation) {
+        this.busy = false;
+        this.testing = false;
+        if (dismissOnSave) {
+          this.cd.detectChanges();
+          this.dismissEditor();
+        }
+      }
       this.cd.markForCheck();
     }
   }

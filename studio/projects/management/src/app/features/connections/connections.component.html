@@ -84,15 +84,15 @@
       </div>
     </section>
   }
-  @if (formOpen) {
+  <dialog #editor class="credential-dialog" aria-labelledby="connection-heading" (cancel)="$event.preventDefault(); close()">
+    @if (formOpen) {
     <form class="connection-form" rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && save()">
       <header>
-        <h3>{{ editing ? 'Edit connection' : 'New connection' }}</h3>
-        <button type="button" [disabled]="busy" (click)="close()">Close</button>
+        <h2 id="connection-heading">{{ editing ? 'Edit connection' : 'New connection' }}</h2>
       </header>
       <fieldset [disabled]="busy">
         <div class="form-grid">
-          <label>Name<input name="name" pattern=".*\S.*" [(ngModel)]="draft.name" required maxlength="120" /></label>
+          <label>Name<input autofocus name="name" pattern=".*\S.*" [(ngModel)]="draft.name" required maxlength="120" /></label>
           <label
             >Provider<select
               name="provider" [disabled]="editing && originalProvider === 'slack'"
@@ -196,9 +196,13 @@
         <runloom-notice [tone]="failed ? 'error' : 'success'" [message]="message" (dismissed)="message = ''" />
       }
       <p>Saving an enabled connection automatically tests the credentials. A failed test leaves the settings saved for a team admin to correct.</p>
-      <button type="submit" [disabled]="busy">{{ testing ? 'Testing connection…' : busy ? 'Saving…' : 'Save connection' }}</button>
+      <footer>
+        <button type="button" [disabled]="busy" (click)="close()">Close</button>
+        <button type="submit" [disabled]="busy">{{ testing ? 'Testing connection…' : busy ? 'Saving…' : 'Save connection' }}</button>
+      </footer>
     </form>
-  }
+    }
+  </dialog>
   @if (tables.length) {
     <section class="schema">
       <h3>Schema · {{ schemaFor }}</h3>

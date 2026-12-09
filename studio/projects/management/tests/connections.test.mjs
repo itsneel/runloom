@@ -14,8 +14,8 @@ function fixture({ saveError, testError, enabled = true, pauseTest } = {}) {
     post: async (url) => { calls.push(['post', url]); if (pauseTest) await pauseTest; if (testError) throw testError; return {}; },
     get: async () => ({ configured: true, items: [] }),
   };
-  const values = { AuthService: { teamAdmin: () => true, canEdit: () => true }, HttpClient: http, ChangeDetectorRef: { markForCheck() {} } };
-  const core = { Component: () => value => value, HostListener: () => () => {}, Input: () => () => {}, inject: token => values[token], ChangeDetectorRef: 'ChangeDetectorRef' };
+  const values = { AuthService: { teamAdmin: () => true, canEdit: () => true }, HttpClient: http, ChangeDetectorRef: { markForCheck() {}, detectChanges() {} } };
+  const core = { Component: () => value => value, HostListener: () => () => {}, ViewChild: () => () => {}, Input: () => () => {}, inject: token => values[token], ChangeDetectorRef: 'ChangeDetectorRef' };
   const module = { exports: {} };
   runInNewContext(compiled, { crypto: globalThis.crypto, exports: module.exports, module, require: name => {
     if (name === '@angular/core') return core;

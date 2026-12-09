@@ -15,27 +15,33 @@ await page.route('**/api/**',async route=>{
  if(/\/connections\/[^/]+\/schema$/.test(url.pathname))return route.fulfill({json:{tables:[{schema:'public',name:'customers',columns:[{name:'email',type:'text',nullable:false}]}]}});
  const response=await route.fetch({url:backend+url.pathname+url.search,headers:{...req.headers(),authorization:'Bearer admin'}});return route.fulfill({response});
 });
-try{
- await page.goto(process.env.RUNLOOM_UI_URL||'http://127.0.0.1:4420');
+async function open(path){
+ await page.goto((process.env.RUNLOOM_UI_URL||'http://127.0.0.1:4420')+path);
  await page.waitForFunction(()=>window.ng?.getComponent(document.querySelector('app-root'))?.auth.ready());
  await page.evaluate(f=>{const s=window.ng.getComponent(document.querySelector('app-root')),a=s.auth;s.error='';a.bearer=async()=>'synthetic';a.profile.set({user:{id:'admin',email:'admin@example.test'},organizations:[{id:f.org,name:'Test org',role:'owner',teams:[{id:f.team,name:'General',role:'admin'}]}]});a.organizationId.set(f.org);a.teamId.set(f.team);a.signedIn.set(true)},fixture);
- await page.getByRole('button',{name:'Management',exact:true}).click();
- await page.getByRole('button',{name:'Connections',exact:true}).click();
- await page.waitForURL('**/management/connections');
+}
+try{
+ await open('/management/connections');
  const connections=page.locator('runloom-connections');
  await connections.getByRole('button',{name:'Add connection',exact:true}).click();
- await connections.locator('input[name="name"]').fill('Reporting');
+ const editorDialog=connections.getByRole('dialog',{name:'New connection'});
+ assert(await editorDialog.evaluate(el=>el.matches(':modal')));
+ await editorDialog.getByLabel('Name',{exact:true}).fill('Reporting');
  await connections.locator('input[name="host"]').fill('db.example.test');
  await connections.locator('input[name="database"]').fill('reporting');
  await connections.locator('input[name="username"]').fill('reader');
  await connections.locator('input[name="password"]').fill('synthetic-browser-password');
  await connections.getByRole('button',{name:'Save connection',exact:true}).click();
+ // The synthetic database host is unreachable. Settings are persisted and the admin can correct them.
+ const savedDialog=connections.getByRole('dialog',{name:'Edit connection'});
+ await savedDialog.getByText(/Connection saved, but its test failed/).waitFor();
+ await savedDialog.getByRole('button',{name:'Close',exact:true}).click();
  await connections.getByText('Reporting',{exact:true}).waitFor();
  assert.ok(!(await connections.innerText()).includes('synthetic-browser-password'));
  await connections.getByRole('button',{name:'Edit connection Reporting',exact:true}).click();
  assert.equal(await connections.locator('input[name="password"]').inputValue(),'');
  await connections.getByRole('button',{name:'Close',exact:true}).click();
- await page.getByRole('button',{name:'Workflows',exact:true}).click();
+ await open('/workflows');
  await page.getByRole('button',{name:'Details for Prompt test',exact:true}).click();
  await page.getByRole('button',{name:'Edit workflow',exact:true}).click();
  await page.getByRole('button',{name:'Add node',exact:true}).click();
