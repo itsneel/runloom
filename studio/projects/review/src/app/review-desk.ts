@@ -77,14 +77,16 @@ export class ReviewDesk implements OnInit {
   async ngOnInit() {
     await this.perform(async () => {
       await this.session.signIn();
-      const me = await this.session.call<{ teams: Team[]; subject: string }>(
-        "me",
-      );
-      this.subject = me.subject;
+      await this.loadTeams();
       this.signedIn.set(true);
-      this.teams.set(me.teams);
-      if (me.teams.length) await this.switchTeam(me.teams[0].id);
+      const first = this.teams()[0];
+      if (first) await this.switchTeam(first.id);
     });
+  }
+  private async loadTeams() {
+    const me = await this.session.call<{ teams: Team[]; subject: string }>("me");
+    this.subject = me.subject;
+    this.teams.set(me.teams);
   }
   async perform(action: () => Promise<void>) {
     if (this.busy()) return;
@@ -114,7 +116,7 @@ export class ReviewDesk implements OnInit {
     this.team.set(team);
     this.history.set(false);
     this.initialRun.set(undefined);
-    this.roster.set(!team.role);
+    this.roster.set(false);
     this.chosen.set(undefined);
     this.reason.set("");
     this.clearUpload();
@@ -126,12 +128,33 @@ export class ReviewDesk implements OnInit {
     void this.perform(async () => {
       this.history.set(false);
       this.initialRun.set(undefined);
-      this.roster.set(value);
+      if (!value) {
+        await this.reloadInbox();
+        return;
+      }
+      this.roster.set(true);
       await this.load();
     });
   }
   refresh() {
-    void this.perform(() => this.load());
+    void this.perform(() => this.roster() ? this.load() : this.reloadInbox());
+  }
+  private async reloadInbox() {
+    const selected = this.team()?.id;
+    await this.loadTeams();
+    const team = this.teams().find((item) => item.id === selected) ?? this.teams()[0];
+    if (team && team.id === selected && team.role === this.team()?.role && team.group === this.team()?.group) {
+      this.team.set(team);
+      this.roster.set(false);
+      await this.load();
+    } else if (team) {
+      await this.switchTeam(team.id);
+    } else {
+      this.team.set(undefined);
+      this.tasks.set([]);
+      this.chosen.set(undefined);
+      this.members.set([]);
+    }
   }
   private async load() {
     if (this.roster()) {
@@ -141,6 +164,7 @@ export class ReviewDesk implements OnInit {
       this.members.set(data.members);
       return;
     }
+    if (!this.team()?.role) return;
     const tasks: Task[] = [];
     let next = "";
     do {

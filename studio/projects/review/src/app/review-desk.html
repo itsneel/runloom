@@ -4,7 +4,7 @@
       <img src="favicon.svg" width="32" height="32" alt="" />Runloom
     </div>
     <nav aria-label="Review navigation">
-      @if(team(); as team) { @if(team.role) {
+      @if(team(); as team) {
       <button
         [attr.aria-current]="!roster() && !history()?'page':null"
         [disabled]="busy()"
@@ -12,6 +12,7 @@
       >
         <runloom-icon name="check" /> Inbox
       </button>
+      @if(team.role) {
       <button
         [attr.aria-current]="history()?'page':null"
         (click)="showHistory()"
@@ -71,7 +72,7 @@
           <h1>
             {{roster()?'Review team':history()?'Run history':'Review inbox'}}
           </h1>
-          <p>{{roster()?current.name:current.group}}</p>
+          <p>{{roster() || !current.role ? current.name : current.group}}</p>
         </div>
         @if(!history()){<button (click)="refresh()" [disabled]="busy()">
           Refresh</button
@@ -97,6 +98,13 @@
         [initial]="initialRun()"
         (review)="openTask($event)"
       />} @if(team() && !roster() && !history()){
+      @if (!team()?.role) {
+      <section class="card block">
+        <h2>Join a review group to receive tasks</h2>
+        <p>In Team members, import your sign-in email as a reviewer or review manager with the group used by your workflow’s Approval node. Then open Inbox to see that group’s tasks.</p>
+        <button (click)="showRoster(true)" [disabled]="busy()">Manage team members</button>
+      </section>
+      } @else {
       <div class="columns">
         <section class="card queue">
           <div class="card-head">
@@ -213,7 +221,7 @@
         </section>
         }
       </div>
-      } @if(team() && roster()){
+      } } @if(team() && roster()){
       <section class="card roster">
         <div class="card-head">
           <h2>Members</h2>
