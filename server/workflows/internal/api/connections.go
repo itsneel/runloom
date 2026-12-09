@@ -1,12 +1,14 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"sort"
 	"time"
 
 	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/activities"
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
 )
 
@@ -51,9 +53,11 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		c.ID = id
-		if err := dbnode.Configured().Network.Check(c.Host, c.Port, c.TLS); err != nil {
-			writeError(w, 400, err)
-			return
+		if c.Provider != "slack" {
+			if err := dbnode.Configured().Network.Check(c.Host, c.Port, c.TLS); err != nil {
+				writeError(w, 400, err)
+				return
+			}
 		}
 		err = g.Secrets.PutConnection(r.Context(), u, org, team, c)
 	case "DELETE":
@@ -74,6 +78,26 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 		if role != "admin" && role != "editor" {
 			accessError(w, access.ErrForbidden)
 			return
+		}
+		stored, ok := s.Connections[team+"/"+id]
+		if !ok || stored.TeamID != team {
+			writeError(w, 404, fmt.Errorf("connection is unavailable"))
+			return
+		}
+		if stored.Connection.Provider == "slack" {
+			if r.Method != "POST" || r.PathValue("action") != "test" {
+				writeError(w, 400, fmt.Errorf("select a database connection for schema discovery"))
+				return
+			}
+			if !stored.Connection.Enabled {
+				writeError(w, 400, fmt.Errorf("connection is disabled"))
+				return
+			}
+			ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+			defer cancel()
+			caller := activities.HTTP{SlackConnections: activities.SlackCredentials{Vault: g.Secrets}}
+			err = caller.TestSlack(ctx, team, id)
+			break
 		}
 		var c dbnode.Connection
 		c, err = g.Secrets.ResolveConnection(r.Context(), team, id)

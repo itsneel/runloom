@@ -442,7 +442,7 @@
           class="picker-row"
           type="button"
           *ngFor="let item of editor.filteredPalette"
-          (click)="editor.addStep(item.type)"
+          (click)="editor.addStep(item.type, item.operation)"
         >
           <runloom-workflow-node-icon [type]="item.type" /><span
             ><strong>{{ item.label }}</strong

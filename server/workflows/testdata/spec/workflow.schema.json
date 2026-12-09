@@ -120,8 +120,13 @@
         "id": {"$ref": "#/$defs/identifier"}, "name": {"type": "string", "maxLength": 120},
         "type": {"const": "integration"}, "output_schema": {"type": "object"},
         "integration": {
-          "type": "object", "additionalProperties": false, "required": ["operation", "secret", "parameters"],
+          "type": "object", "additionalProperties": false, "required": ["operation", "parameters"],
+          "oneOf": [
+            { "required": ["secret"], "not": { "required": ["connection_id"] } },
+            { "required": ["connection_id"], "not": { "required": ["secret"] }, "properties": { "operation": { "const": "slack-send" } } }
+          ],
           "properties": {
+            "connection_id": {"$ref": "#/$defs/identifier"},
             "operation": {"enum": ["sheets-read", "sheets-append", "drive-list", "gmail-list", "calendar-list", "slack-send", "teams-send", "outlook-send", "notion-search", "hubspot-contacts"]},
             "secret": {"$ref": "#/$defs/identifier"},
             "parameters": {"type": "object", "description": "Operation-specific typed fields from the Studio catalog. The backend rejects unknown fields."}

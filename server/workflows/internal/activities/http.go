@@ -24,7 +24,11 @@ import (
 type SecretResolver interface {
 	Resolve(context.Context, string, string) (string, error)
 }
-type HTTP struct{ Secrets SecretResolver }
+type HTTP struct {
+	Secrets          SecretResolver
+	SlackConnections SecretResolver
+	client           *http.Client
+}
 
 // Explicitly reject special-use networks as well as RFC1918 and loopback.
 func publicIP(ip netip.Addr) bool {
@@ -64,6 +68,9 @@ func publicDial(ctx context.Context, network, address string) (net.Conn, error) 
 }
 
 func (a *HTTP) Call(ctx context.Context, input model.HTTPActivityInput) (map[string]any, error) {
+	if a.client != nil {
+		return a.call(ctx, input, a.client)
+	}
 	transport := &http.Transport{DialContext: publicDial, TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 30 * time.Second, DisableCompression: true}
 	defer transport.CloseIdleConnections()
 	return a.call(ctx, input, &http.Client{Transport: transport, Timeout: 300 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }})

@@ -84,6 +84,9 @@ func configurePostgresTrust(c Connection, config *tls.Config) error {
 }
 
 func (e Executor) openSQL(c Connection) (*sql.DB, error) {
+	if c.Provider == "slack" {
+		return nil, fmt.Errorf("select a database connection")
+	}
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}

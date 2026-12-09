@@ -20,7 +20,7 @@ try{
  await page.waitForFunction(()=>window.ng?.getComponent(document.querySelector('app-root'))?.auth.ready());
  await page.evaluate(f=>{const s=window.ng.getComponent(document.querySelector('app-root')),a=s.auth;s.error='';a.bearer=async()=>'synthetic';a.profile.set({user:{id:'admin',email:'admin@example.test'},organizations:[{id:f.org,name:'Test org',role:'owner',teams:[{id:f.team,name:'General',role:'admin'}]}]});a.organizationId.set(f.org);a.teamId.set(f.team);a.signedIn.set(true)},fixture);
  await page.getByRole('button',{name:'Management',exact:true}).click();
- await page.getByRole('button',{name:'Database connections',exact:true}).click();
+ await page.getByRole('button',{name:'Connections',exact:true}).click();
  await page.waitForURL('**/management/connections');
  const connections=page.locator('runloom-connections');
  await connections.getByRole('button',{name:'Add connection',exact:true}).click();

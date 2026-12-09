@@ -1,7 +1,7 @@
 <section class="connections">
   <header class="toolbar">
     <div>
-      <h2>Database connections</h2>
+      <h2>Connections</h2>
       <p>Connect once. Reuse securely in your team's workflows.</p>
     </div>
     <button type="button" [disabled]="busy || !configured || !auth.canEdit()" (click)="edit()">
@@ -31,7 +31,7 @@
       <thead>
         <tr>
           <th>Connection</th>
-          <th>Database</th>
+          <th>Provider</th>
           <th>Access</th>
           <th>Status</th>
           <th>Actions</th>
@@ -45,12 +45,12 @@
               ><small>{{ c.id }}</small>
             </td>
             <td>
-              <span>{{ c.provider }}</span
-              ><small>{{ c.host }} · {{ c.database }}</small>
+              <span>{{ c.provider === 'slack' ? 'Slack' : c.provider }}</span
+              ><small *ngIf="c.provider !== 'slack'">{{ c.host }} · {{ c.database }}</small>
             </td>
             <td>
               {{
-                c.access === 'schema'
+                c.provider === 'slack' ? 'Send messages' : c.access === 'schema'
                   ? 'SQL & schema changes'
                   : c.access === 'write'
                     ? 'Read & write'
@@ -62,7 +62,7 @@
             </td>
             <td>
               <div class="row-actions">
-                <button type="button" [disabled]="busy || !c.enabled || !auth.canEdit()" (click)="test(c)" rlTableAction="plug" [actionLabel]="'Test connection ' + c.name"></button><button type="button" [disabled]="busy || !c.enabled || !auth.canEdit()" (click)="test(c, true)" rlTableAction="schema" [actionLabel]="'View schema for ' + c.name"></button>
+                <button type="button" [disabled]="busy || !c.enabled || !auth.canEdit()" (click)="test(c)" rlTableAction="plug" [actionLabel]="'Test connection ' + c.name"></button><button *ngIf="c.provider !== 'slack'" type="button" [disabled]="busy || !c.enabled || !auth.canEdit()" (click)="test(c, true)" rlTableAction="schema" [actionLabel]="'View schema for ' + c.name"></button>
                 @if (auth.teamAdmin()) {
                   <button type="button" [disabled]="busy" (click)="edit(c)" rlTableAction="edit" [actionLabel]="'Edit connection ' + c.name"></button><button type="button" class="danger" [disabled]="busy" (click)="remove(c)" rlTableAction="trash" [actionLabel]="'Delete connection ' + c.name"></button>
                 }
@@ -72,7 +72,7 @@
         } @empty {
           <tr>
             <td colspan="5" class="empty">
-              No matching connections. Add PostgreSQL, MySQL, MongoDB or Supabase to get started.
+              No matching connections. Add Slack or a database to get started.
             </td>
           </tr>
         }
@@ -99,8 +99,8 @@
             /><small>Lowercase letters, digits and hyphens. Referenced by workflows.</small></label
           >
           <label
-            >Database type<select
-              name="provider"
+            >Provider<select
+              name="provider" [disabled]="editing && originalProvider === 'slack'"
               [(ngModel)]="draft.provider"
               (ngModelChange)="providerChanged()"
             >
@@ -108,8 +108,13 @@
               <option value="mysql">MySQL</option>
               <option value="mongodb">MongoDB</option>
               <option value="supabase">Supabase (PostgreSQL)</option>
+              <option [disabled]="editing && originalProvider !== 'slack'" value="slack">Slack</option>
             </select></label
           >
+          @if (draft.provider === 'slack') {
+            <label>Bot token<input name="botToken" type="password" autocomplete="new-password"
+              [(ngModel)]="draft.password" [required]="!editing" /><small>{{ editing ? 'Leave blank to keep the saved token.' : 'Use the bot token from your installed Slack app.' }}</small></label>
+          } @else {
           <label
             >Permissions<select name="access" [(ngModel)]="draft.access">
               <option value="read">Read only</option>
@@ -163,8 +168,9 @@
           }
           <label class="check"
             ><input name="tls" type="checkbox" [(ngModel)]="draft.tls" /> Verify TLS
-            certificate</label
-          ><label class="check"
+            certificate</label>
+          }
+          <label class="check"
             ><input name="enabled" type="checkbox" [(ngModel)]="draft.enabled" /> Enabled</label
           >
         </div>
@@ -176,11 +182,15 @@
           </label>
         }
       </fieldset>
+      @if (draft.provider === 'slack') {
+        <p>Grant the Slack app <code>chat:write</code> and invite the bot to the destination channel. Testing verifies the token without posting a message.</p>
+      } @else {
       <p class="warning">
         Use a dedicated, least-privilege database user. All trusted editors in this team can use
         this connection. Database permissions remain authoritative. Private addresses require
         operator configuration.
       </p>
+      }
       @if (draft.provider === 'supabase') {
         <p>
           Use the PostgreSQL connection details from Supabase's Connect panel, not an API key.
@@ -190,7 +200,7 @@
       @if (message) {
         <runloom-notice [tone]="failed ? 'error' : 'success'" [message]="message" (dismissed)="message = ''" />
       }
-      <p>Saving an enabled connection automatically tests database access. A failed test leaves the settings saved for a team admin to correct.</p>
+      <p>Saving an enabled connection automatically tests the credentials. A failed test leaves the settings saved for a team admin to correct.</p>
       <button type="submit" [disabled]="busy">{{ testing ? 'Testing connection…' : busy ? 'Saving…' : 'Save connection' }}</button>
     </form>
   }

@@ -34,6 +34,9 @@ func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team strin
 		if actual != org || (role != "admin" && (role != "editor" || exists)) {
 			return ErrForbidden
 		}
+		if exists && (previous.Connection.Provider == "slack") != (c.Provider == "slack") {
+			return invalid("create a new connection to switch between Slack and a database")
+		}
 		if s.Connections == nil {
 			s.Connections = map[string]StoredConnection{}
 		}

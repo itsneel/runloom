@@ -13,11 +13,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/google/uuid"
 )
 
 const releaseFormat = "runloom.workflow-release/v1"
@@ -71,6 +71,9 @@ func allRefs(d model.Definition, visit func(string, string)) {
 			}
 			if step.Integration != nil && step.Integration.Secret != "" {
 				visit("secret", step.Integration.Secret)
+			}
+			if step.Integration != nil && step.Integration.ConnectionID != "" {
+				visit("slack connection", step.Integration.ConnectionID)
 			}
 			if step.Database != nil {
 				visit("connection", step.Database.ConnectionID)
@@ -212,8 +215,8 @@ func (g *Gateway) reviewTransferReferences(r *http.Request, s *Server, b transfe
 					if _, ok := refs.Secrets[key]; !ok {
 						problems["Missing secret "+name] = true
 					}
-				case "connection":
-					if c, ok := refs.Connections[key]; !ok || !c.Connection.Enabled {
+				case "connection", "slack connection":
+					if c, ok := refs.Connections[key]; !ok || !c.Connection.Enabled || (kind == "slack connection") != (c.Connection.Provider == "slack") {
 						problems["Missing or disabled connection "+name] = true
 					}
 				}

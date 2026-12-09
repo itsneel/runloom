@@ -68,6 +68,15 @@ func (c Connection) Validate() error {
 	if !ID.MatchString(c.ID) || len(strings.TrimSpace(c.Name)) == 0 || len(c.Name) > 120 {
 		return fmt.Errorf("connection ID or name is invalid")
 	}
+	if c.Provider == "slack" {
+		if c.Host != "" || c.Port != 0 || c.Database != "" || c.Username != "" || c.Access != "" || c.AuthSource != "" || c.SRV || c.RootCAPEM != nil {
+			return fmt.Errorf("Slack connections use a bot token and a fixed Slack endpoint")
+		}
+		if c.Password != "" && (len(c.Password) > 8192 || strings.ContainsAny(c.Password, " \t\r\n\x00") || !(strings.HasPrefix(c.Password, "xoxb-") || strings.HasPrefix(c.Password, "xoxe.xoxb-"))) {
+			return fmt.Errorf("enter a Slack bot access token")
+		}
+		return nil
+	}
 	if c.Provider != "postgres" && c.Provider != "mysql" && c.Provider != "mongodb" && c.Provider != "supabase" {
 		return fmt.Errorf("unsupported database provider")
 	}

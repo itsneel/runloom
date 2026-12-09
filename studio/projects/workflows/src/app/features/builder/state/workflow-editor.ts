@@ -159,7 +159,7 @@ export class WorkflowEditor {
     );
   }
 
-  addStep(type: StepType): void {
+  addStep(type: StepType, operation?: PaletteItem['operation']): void {
     if (!this.context.canEditWorkflow) return;
     const steps = this.nodeInsertSteps ?? this.context.definition.steps;
     if (
@@ -211,6 +211,10 @@ export class WorkflowEditor {
     ) {
       step.name = 'Return from handler';
       step.message = 'Return from signal handler';
+    }
+    if (operation === 'slack-send') {
+      step.name = 'Send Slack message';
+      step.integration = { operation, connection_id: '', parameters: { channel: '', text: '' } };
     }
     steps.splice(this.nodeInsertIndex, 0, step);
     this.selectedContainer = steps;

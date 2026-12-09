@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/activities"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/stretchr/testify/require"
 	"net/http/httptest"
@@ -56,6 +57,38 @@ func TestConnectionPermissionsEncryptionAndRotation(t *testing.T) {
 		g.ServeHTTP(w, r)
 		return w
 	}
+	t.Run("Slack connection lifecycle", func(t *testing.T) {
+		const token = "xoxb-synthetic-test-value"
+		slack := `{"name":"Notifications","provider":"slack","enabled":true,"password":"` + token + `"}`
+		path := endpoint + "/notify"
+		require.Equal(t, 403, call("PUT", path, "viewer", slack).Code)
+		require.Equal(t, 200, call("PUT", path, "editor", slack).Code)
+		require.Equal(t, 403, call("PUT", path, "editor", slack).Code)
+		for _, role := range []string{"admin", "editor", "viewer"} {
+			list := call("GET", endpoint, role, "")
+			require.Contains(t, list.Body.String(), "Notifications")
+			require.NotContains(t, list.Body.String(), token)
+		}
+		raw, err := os.ReadFile(filepath.Join(root, "_secrets.json"))
+		require.NoError(t, err)
+		require.NotContains(t, string(raw), token)
+		require.Equal(t, 400, call("GET", path+"/schema", "admin", "").Code)
+		require.Equal(t, 403, call("POST", path+"/test", "viewer", "").Code)
+		require.Equal(t, 200, call("PUT", path, "admin", `{"name":"Disabled","provider":"slack","enabled":false}`).Code)
+		require.Equal(t, 400, call("POST", path+"/test", "admin", "").Code)
+		creds := activities.SlackCredentials{Vault: g.Secrets}
+		_, err = creds.Resolve(ctx, team, "notify")
+		require.Error(t, err)
+		require.Equal(t, 200, call("PUT", path, "admin", `{"name":"Enabled","provider":"slack","enabled":true}`).Code)
+		value, err := creds.Resolve(ctx, team, "notify")
+		require.NoError(t, err)
+		require.Equal(t, token, value)
+		_, err = creds.Resolve(ctx, "another-team", "notify")
+		require.Error(t, err)
+		require.Equal(t, 400, call("PUT", path, "admin", `{"name":"Changed","provider":"postgres","host":"db.example.test","port":5432,"database":"db","username":"user","access":"read","tls":true}`).Code)
+		require.Equal(t, 403, call("DELETE", path, "editor", "").Code)
+		require.Equal(t, 200, call("DELETE", path, "admin", "").Code)
+	})
 	body := `{"name":"Reporting","provider":"postgres","host":"db.example.test","port":5432,"database":"reporting","username":"reader","password":"synthetic-connection-password","tls":true,"access":"read","enabled":true}`
 	require.Equal(t, 403, call("PUT", endpoint+"/reporting", "viewer", body).Code)
 	require.Equal(t, 403, call("GET", endpoint, "outsider", "").Code)

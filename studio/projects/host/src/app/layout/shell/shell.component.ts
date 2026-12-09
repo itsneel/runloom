@@ -138,7 +138,7 @@ export class Shell implements OnInit {
       organization: 'Organization',
       accounts: 'Service accounts',
       secrets: 'Secrets and variables',
-      connections: 'Database connections',
+      connections: 'Connections',
       analytics: 'Cost analytics',
       budgets: 'Soft and Hard Limit Policies',
       prompts: 'Prompt library',

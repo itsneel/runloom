@@ -34,7 +34,7 @@ var tools = []Tool{
 var configurationInput = map[string]string{
 	"variables":   "Use the variable key as name. Supply any JSON value on create or update.",
 	"secrets":     "Use the secret name and a string value on create or update. Listing returns metadata.",
-	"connections": "Use the connection ID as name. On create or update supply a connection object with name, provider, host, port, database, username, password, TLS settings and enabled status.",
+	"connections": "Use the connection ID as name. On create or update supply a connection object with name, provider and enabled status. For Slack use provider slack and put the bot token in password. Database providers require their host, port, database, username, password, access and TLS settings.",
 }
 
 func init() {

@@ -177,7 +177,18 @@ Data arrays are limited to 1,000 items and source/results to 256 KiB. For Each a
 
 ### Managed integration operations
 
-The `integration` node holds `{operation,secret,parameters}`. `secret` is a team-vault name containing a provider access token, never the token itself. Parameters accept workflow expressions. Operations and parameters come from the workflow API's `/api/v1/studio/catalog` response and are independently allowlisted by the worker.
+The `integration` node holds an operation, parameters and one credential reference. Slack accepts a saved team `connection_id` or an existing `secret` reference. Other operations require `secret`. `secret` is a team-vault name containing a provider access token, never the token itself. Parameters accept workflow expressions. Operations and parameters come from the workflow API's `/api/v1/studio/catalog` response and are independently allowlisted by the worker.
+
+To send a Slack message from Runloom Studio:
+
+1. Install a Slack app with the bot scope `chat:write` in the destination workspace and invite the bot to the channel. [Slack API permissions](https://docs.slack.dev/reference/methods/chat.postMessage/)
+2. In **Management → Connections → Add connection**, choose **Slack**, enter a name, connection ID and bot token, then save. Runloom encrypts the token and tests it with `auth.test`. Testing the connection does not post to a channel. [Slack authentication test](https://docs.slack.dev/reference/methods/auth.test/)
+3. In the workflow builder, add **Slack**, choose the saved connection and enter the channel ID and message. Both parameters accept workflow expressions. Running or testing this node posts a real message. Read the returned channel and message timestamp from `body.channel` and `body.ts`.
+
+```json
+{"id":"notify","type":"integration","integration":{"operation":"slack-send","connection_id":"team-slack","parameters":{"channel":"${input.channel}","text":"${input.message}"}}}
+```
+
 
 | Operation | Capability |
 | --- | --- |

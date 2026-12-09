@@ -149,10 +149,16 @@
           "additionalProperties": false,
           "required": [
             "operation",
-            "secret",
             "parameters"
           ],
+          "oneOf": [
+            { "required": ["secret"], "not": { "required": ["connection_id"] } },
+            { "required": ["connection_id"], "not": { "required": ["secret"] }, "properties": { "operation": { "const": "slack-send" } } }
+          ],
           "properties": {
+            "connection_id": {
+              "$ref": "#/$defs/identifier"
+            },
             "operation": {
               "enum": [
                 "sheets-read",

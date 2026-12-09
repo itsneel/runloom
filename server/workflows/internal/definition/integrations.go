@@ -79,7 +79,11 @@ func integrationRouteFor(id string) (integrationRoute, error) {
 	return integrationRoute{}, fmt.Errorf("unsupported integration operation")
 }
 func ValidateIntegration(in *model.Integration, resolved bool) error {
-	if in == nil || !idPattern.MatchString(in.Secret) {
+	if in != nil && in.ConnectionID != "" {
+		if in.Operation != "slack-send" || in.Secret != "" || !idPattern.MatchString(in.ConnectionID) {
+			return fmt.Errorf("use one saved Slack connection for slack-send")
+		}
+	} else if in == nil || !idPattern.MatchString(in.Secret) {
 		return fmt.Errorf("integration requires a named team secret, not a token value")
 	}
 	route, err := integrationRouteFor(in.Operation)
@@ -171,6 +175,10 @@ func BuildIntegration(in model.Integration) (model.HTTPRequest, error) {
 			fields["start_cursor"] = value
 		}
 	}
-	h := model.HTTPRequest{URL: parsed.String(), Method: route.method, Headers: route.headers, Body: body, SecretHeaders: map[string]model.SecretHeader{"Authorization": {Secret: in.Secret, Prefix: "Bearer "}}}
+	credential := in.Secret
+	if in.ConnectionID != "" {
+		credential = in.ConnectionID
+	}
+	h := model.HTTPRequest{URL: parsed.String(), Method: route.method, Headers: route.headers, Body: body, SecretHeaders: map[string]model.SecretHeader{"Authorization": {Secret: credential, Prefix: "Bearer "}}}
 	return h, ValidateHTTP(&h)
 }

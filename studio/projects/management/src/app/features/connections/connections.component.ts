@@ -71,6 +71,7 @@ export class Connections implements OnChanges, OnDestroy {
   draft = blank();
   baseline = JSON.stringify(this.draft);
   editing = false;
+  originalProvider = '';
   formOpen = false;
   busy = false;
   testing = false;
@@ -160,6 +161,7 @@ export class Connections implements OnChanges, OnDestroy {
     this.draft = c ? { ...c, password: '' } : blank();
     this.baseline = JSON.stringify(this.draft);
     this.editing = !!c;
+    this.originalProvider = c?.provider ?? '';
     this.formOpen = true;
     this.message = '';
   }
@@ -169,6 +171,7 @@ export class Connections implements OnChanges, OnDestroy {
     this.formOpen = false;
   }
   providerChanged(): void {
+    this.draft.password = '';
     this.draft.port =
       this.draft.provider === 'mysql' ? 3306 : this.draft.provider === 'mongodb' ? 27017 : 5432;
     this.draft.srv = false;
@@ -187,13 +190,11 @@ export class Connections implements OnChanges, OnDestroy {
     if (
       !/^[a-z][a-z0-9-]{0,63}$/.test(d.id) ||
       !d.name.trim() ||
-      !d.host.trim() ||
-      !d.database ||
-      !d.username ||
+      (d.provider !== 'slack' && (!d.host.trim() || !d.database || !d.username)) ||
       (!this.editing && !d.password)
     ) {
       this.message =
-        'Provide a lowercase connection ID, name, host, database, username and password.';
+        d.provider === 'slack' ? 'Provide a lowercase connection ID, name and bot token.' : 'Provide a lowercase connection ID, name, host, database, username and password.';
       this.failed = true;
       return;
     }
@@ -201,23 +202,28 @@ export class Connections implements OnChanges, OnDestroy {
     const endpoint = `${this.endpoint}/${encodeURIComponent(d.id)}`;
     this.busy = true;
     this.message = '';
-    const body = { ...d };
-    if (!d.tls || (d.provider !== 'postgres' && d.provider !== 'supabase')) delete body.root_ca_pem;
+    const body = d.provider === 'slack'
+      ? { id: d.id, name: d.name, provider: d.provider, enabled: d.enabled, password: d.password }
+      : { ...d };
+    if ('root_ca_pem' in body && (!d.tls || (d.provider !== 'postgres' && d.provider !== 'supabase'))) {
+      delete body.root_ca_pem;
+    }
     this.draft.password = '';
     try {
       await firstValueFrom(this.http.put(endpoint, body));
       if (g !== this.generation) return;
       this.editing = true;
+      this.originalProvider = d.provider;
       this.baseline = JSON.stringify(this.draft);
       this.failed = false;
       if (body.enabled) {
         this.testing = true;
-        this.message = 'Connection saved. Testing database access…';
+        this.message = 'Connection saved. Testing credentials…';
         this.cd.markForCheck();
         try {
           await firstValueFrom(this.http.post(`${endpoint}/test`, {}));
           if (g !== this.generation) return;
-          this.message = 'Connection saved and connection test passed. Query permissions are checked when you discover schemas or run database nodes.';
+          this.message = d.provider === 'slack' ? 'Connection saved and Slack verified the bot token.' : 'Connection saved and connection test passed. Query permissions are checked when you discover schemas or run database nodes.';
           this.formOpen = false;
         } catch (error) {
           if (g !== this.generation) return;
@@ -226,14 +232,14 @@ export class Connections implements OnChanges, OnDestroy {
           this.formOpen = this.auth.teamAdmin();
         }
       } else {
-        this.message = 'Connection saved as disabled. Enable it and save to test database access.';
+        this.message = 'Connection saved as disabled. Enable it and save to test the credentials.';
         this.formOpen = false;
       }
       body.password = '';
       await this.load();
     } catch (error) {
       if (g === this.generation) {
-        this.message = `${this.errorDetail(error, 'Could not save connection. Check your network connection and permissions.')} Re-enter the password if you were adding or replacing it.`;
+        this.message = `${this.errorDetail(error, 'Could not save connection. Check your network connection and permissions.')} Re-enter the credential if you were adding or replacing it.`;
         this.failed = true;
       }
     } finally {

@@ -31,9 +31,10 @@ type ForEach struct {
 }
 
 type Integration struct {
-	Operation  string         `json:"operation"`
-	Secret     string         `json:"secret"`
-	Parameters map[string]any `json:"parameters"`
+	Operation    string         `json:"operation"`
+	Secret       string         `json:"secret,omitempty"`
+	ConnectionID string         `json:"connection_id,omitempty"`
+	Parameters   map[string]any `json:"parameters"`
 }
 
 type IntegrationInput struct {

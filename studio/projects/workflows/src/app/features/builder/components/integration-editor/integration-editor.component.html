@@ -6,8 +6,22 @@
     <option *ngIf="config.operation && !selected" [value]="config.operation">{{config.operation}} · unavailable</option>
     <option *ngFor="let op of operations" [value]="op.id">{{op.provider}} · {{op.name}}</option>
   </select></label>
+  @if (config.operation === 'slack-send') {
+    <label>Slack connection<select aria-label="Slack connection" [ngModel]="config.connection_id || ''" (ngModelChange)="useConnection($event)">
+      <option value="">{{ config.secret ? 'Using team secret: ' + config.secret : 'Choose a Slack connection' }}</option>
+      <option *ngIf="missingConnection" [value]="config.connection_id">{{config.connection_id}} · unavailable</option>
+      <option *ngFor="let c of connections" [value]="c.id">{{c.name}}</option>
+    </select></label>
+    @if (config.secret !== undefined && config.connection_id === undefined) {
+      <label>Existing team secret<input aria-label="Existing Slack secret" [(ngModel)]="config.secret" (ngModelChange)="changed.emit()" /></label>
+    }
+    <p>Create a Slack connection in Management → Connections, then refresh the list.</p>
+    <p *ngIf="connectionError" role="alert">{{connectionError}}</p>
+    <button type="button" (click)="loadConnections()">Refresh connections</button>
+  } @else {
   <label>Team secret name<input aria-label="Integration secret" [(ngModel)]="config.secret" (ngModelChange)="changed.emit()" placeholder="provider-access-token" /></label>
   <p>Store the provider access token in Management → Secrets and variables and enter its name here. Never paste tokens into node fields. OAuth sign-in and automatic token refresh are not included; expired tokens must be replaced in the vault.</p>
+  }
   <ng-container *ngIf="selected as op">
     <p>{{op.description}}</p>
     <label *ngFor="let parameter of op.parameters">{{parameter.label}}

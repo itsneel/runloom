@@ -104,7 +104,7 @@ try {
   await variableRow.getByText('Example text').waitFor();
   assert.equal(await variableRow.getByRole('button').count(), 0);
   assert.equal(await page.getByRole('button', { name: 'Service accounts', exact: true }).count(), 0);
-  await page.getByRole('button', { name: 'Database connections', exact: true }).click();
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
   await page.getByRole('button', { name: 'Add connection' }).click();
   const form = page.locator('.connection-form');
   await form.locator('[name="name"]').fill('Editor reporting');

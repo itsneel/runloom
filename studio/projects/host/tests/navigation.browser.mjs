@@ -82,7 +82,7 @@ try {
     ['Workflow operations', ['Schedules', 'Prompt library', 'Run history']],
     ['Costs', ['Cost analytics', 'LLM budgets']],
     ['Organization', ['Teams & members', 'Organization']],
-    ['Secrets & access', ['Service accounts', 'Secrets and variables', 'Database connections']],
+    ['Secrets & access', ['Service accounts', 'Secrets and variables', 'Connections']],
   ]) {
     const group = page.getByRole('group', { name: heading, exact: true });
     assert.equal(await group.getByRole('heading', { name: heading, exact: true }).isVisible(), true);

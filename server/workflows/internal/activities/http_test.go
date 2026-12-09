@@ -106,3 +106,47 @@ func TestHandledHTTPConflictReturnsRedactedJSON(t *testing.T) {
 		require.ErrorContains(t, err, "handled_statuses")
 	}
 }
+
+func TestSlackConnectionTestAndSendUseFixedEndpoints(t *testing.T) {
+	const token = "synthetic-test-value"
+	var paths []string
+	ok := true
+	a := &HTTP{SlackConnections: testSecretResolver{}, client: &http.Client{Transport: httpTransport(func(req *http.Request) (*http.Response, error) {
+		require.Equal(t, "https", req.URL.Scheme)
+		require.Equal(t, "slack.com", req.URL.Host)
+		require.Equal(t, "POST", req.Method)
+		require.Equal(t, "Bearer "+token, req.Header.Get("Authorization"))
+		paths = append(paths, req.URL.Path)
+		if req.URL.Path == "/api/chat.postMessage" {
+			var body map[string]any
+			require.NoError(t, json.NewDecoder(req.Body).Decode(&body))
+			require.Equal(t, "C123", body["channel"])
+			require.Equal(t, "hello", body["text"])
+		}
+		body, _ := json.Marshal(map[string]any{"ok": ok, "channel": "C123", "ts": "1.2", "echo": token})
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(body)))}, nil
+	})}}
+	ctx := context.Background()
+	require.NoError(t, a.TestSlack(ctx, "team-a", "api-key"))
+	in := model.IntegrationInput{TeamID: "team-a", Integration: model.Integration{Operation: "slack-send", ConnectionID: "api-key", Parameters: map[string]any{"channel": "C123", "text": "hello"}}}
+	out, err := a.Integration(ctx, in)
+	require.NoError(t, err)
+	require.Equal(t, "1.2", out["body"].(map[string]any)["ts"])
+	require.Equal(t, "[REDACTED]", out["body"].(map[string]any)["echo"])
+	ok = false
+	require.ErrorContains(t, a.TestSlack(ctx, "team-a", "api-key"), "Slack rejected")
+	_, err = a.Integration(ctx, in)
+	require.ErrorContains(t, err, "Slack rejected")
+	in.TeamID = "another-team"
+	_, err = a.Integration(ctx, in)
+	require.Error(t, err)
+	in.TeamID = "team-a"
+	in.Integration.Operation = "teams-send"
+	_, err = a.Integration(ctx, in)
+	require.Error(t, err)
+	in.Integration.Operation = "slack-send"
+	in.Integration.Secret = "also-a-secret"
+	_, err = a.Integration(ctx, in)
+	require.Error(t, err)
+	require.Equal(t, []string{"/api/auth.test", "/api/chat.postMessage", "/api/auth.test", "/api/chat.postMessage"}, paths)
+}

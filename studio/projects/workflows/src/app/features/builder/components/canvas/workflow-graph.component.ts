@@ -217,6 +217,7 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
     });
   }
   labelForNode(step: WorkflowStep): string {
+    if (step.integration?.operation === 'slack-send') return 'Slack';
     return this.palette.find((item) => item.type === step.type)?.label || step.type;
   }
   readonly nodeAccent = workflowNodeAccent;

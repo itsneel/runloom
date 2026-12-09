@@ -15147,7 +15147,7 @@
                     "items": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/DatabaseConnection"
+                        "$ref": "#/components/schemas/TeamConnection"
                       }
                     }
                   }
@@ -15245,7 +15245,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DatabaseConnection"
+                "$ref": "#/components/schemas/TeamConnection"
               }
             }
           }
@@ -15256,7 +15256,7 @@
         "tags": [
           "Connections"
         ],
-        "summary": "Delete connection and encrypted password",
+        "summary": "Delete connection and encrypted credential",
         "description": "Required access: effective team admin to delete connections. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
         "x-required-role": "team admin",
         "parameters": [
@@ -15325,7 +15325,7 @@
         "tags": [
           "Connections"
         ],
-        "summary": "Test a saved connection",
+        "summary": "Test database access or verify a Slack bot token with auth.test",
         "description": "Required access: team editor/admin. Team-scoped. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
         "x-required-role": "team editor/admin",
         "parameters": [
@@ -15761,6 +15761,67 @@
             "readOnly": true
           }
         }
+      },
+      "SlackConnection": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "provider": {
+            "const": "slack"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "password": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "Slack bot token. Required on create; omit on update to retain the encrypted token."
+          },
+          "updated_at": {
+            "type": "string",
+            "readOnly": true
+          },
+          "host": {
+            "const": ""
+          },
+          "port": {
+            "const": 0
+          },
+          "database": {
+            "const": ""
+          },
+          "username": {
+            "const": ""
+          },
+          "tls": {
+            "type": "boolean"
+          },
+          "access": {
+            "const": ""
+          }
+        },
+        "required": [
+          "name",
+          "provider",
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
+      "TeamConnection": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/DatabaseConnection"
+          },
+          {
+            "$ref": "#/components/schemas/SlackConnection"
+          }
+        ]
       },
       "DatabaseOperation": {
         "type": "object",
@@ -16247,10 +16308,39 @@
                 "additionalProperties": false,
                 "required": [
                   "operation",
-                  "secret",
                   "parameters"
                 ],
+                "oneOf": [
+                  {
+                    "required": [
+                      "secret"
+                    ],
+                    "not": {
+                      "required": [
+                        "connection_id"
+                      ]
+                    }
+                  },
+                  {
+                    "required": [
+                      "connection_id"
+                    ],
+                    "not": {
+                      "required": [
+                        "secret"
+                      ]
+                    },
+                    "properties": {
+                      "operation": {
+                        "const": "slack-send"
+                      }
+                    }
+                  }
+                ],
                 "properties": {
+                  "connection_id": {
+                    "$ref": "#/components/schemas/WorkflowDefinition/$defs/identifier"
+                  },
                   "operation": {
                     "enum": [
                       "sheets-read",
@@ -17296,8 +17386,13 @@
               }
             },
             "dependentRequired": {
-              "review_upload": ["review_group"], "review_fields": ["review_group"],
-        "review_evidence": [
+              "review_upload": [
+                "review_group"
+              ],
+              "review_fields": [
+                "review_group"
+              ],
+              "review_evidence": [
                 "review_group"
               ]
             }

@@ -185,7 +185,7 @@
           >
             <runloom-icon name="shield" /><span class="nav-text">Secrets and variables</span>
           </button>
-          <button aria-label="Database connections" [class.active]="manage && managementSection === 'connections'" [attr.aria-current]="manage && managementSection === 'connections' ? 'page' : null" [disabled]="busy || !auth.team()" (click)="openManagement('connections')"><runloom-icon name="arrow" /><span class="nav-text">Connections</span></button>
+          <button aria-label="Connections" [class.active]="manage && managementSection === 'connections'" [attr.aria-current]="manage && managementSection === 'connections' ? 'page' : null" [disabled]="busy || !auth.team()" (click)="openManagement('connections')"><runloom-icon name="arrow" /><span class="nav-text">Connections</span></button>
           </div>
         }
         </div>

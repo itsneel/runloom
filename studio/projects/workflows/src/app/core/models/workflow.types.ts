@@ -33,7 +33,7 @@ export interface RetryPolicy {
 }
 
 export interface WorkflowStep {
-  integration?: { operation: string; secret: string; parameters: Record<string, unknown> };
+  integration?: { operation: string; secret?: string; connection_id?: string; parameters: Record<string, unknown> };
   llm_task?: {
     kind: 'extract' | 'classify' | 'summarize' | 'sentiment';
     labels?: string[];

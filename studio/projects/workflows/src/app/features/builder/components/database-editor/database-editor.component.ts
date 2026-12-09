@@ -94,7 +94,7 @@ export class DatabaseEditor implements OnChanges, OnDestroy {
     try {
       const r = await firstValueFrom(this.http.get<{ items: Connection[] }>(this.endpoint));
       if (g === this.generation) {
-        this.connections = r.items;
+        this.connections = r.items.filter(c => c.provider !== 'slack');
       }
     } catch {
       if (g === this.generation)

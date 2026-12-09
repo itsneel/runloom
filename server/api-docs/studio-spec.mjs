@@ -106,6 +106,14 @@ export function studioSpec(workflow, schedule) {
         updated_at: { type: 'string', readOnly: true },
       },
     },
+    SlackConnection: obj({
+      id: str(), name: {type: 'string', maxLength: 120}, provider: {const: 'slack'}, enabled: bool,
+      password: {type: 'string', writeOnly: true, description: 'Slack bot token. Required on create; omit on update to retain the encrypted token.'},
+      updated_at: {type: 'string', readOnly: true},
+      // The shared connection metadata envelope uses empty defaults for database-only fields.
+      host: {const: ''}, port: {const: 0}, database: {const: ''}, username: {const: ''}, tls: bool, access: {const: ''}
+    }, ['name', 'provider', 'enabled']),
+    TeamConnection: {oneOf: [ref('DatabaseConnection'), ref('SlackConnection')]},
     DatabaseOperation: {
       type: 'object',
       additionalProperties: false,
@@ -1513,7 +1521,7 @@ export function studioSpec(workflow, schedule) {
                   configured: { type: 'boolean' },
                   items: {
                     type: 'array',
-                    items: { $ref: '#/components/schemas/DatabaseConnection' },
+                    items: ref('TeamConnection'),
                   },
                 },
               },
@@ -1559,14 +1567,14 @@ export function studioSpec(workflow, schedule) {
       requestBody: {
         required: true,
         content: {
-          'application/json': { schema: { $ref: '#/components/schemas/DatabaseConnection' } },
+          'application/json': { schema: ref('TeamConnection') },
         },
       },
     },
     delete: {
       operationId: 'deleteConnection',
       tags: ['Connections'],
-      summary: 'Delete connection and encrypted password',
+      summary: 'Delete connection and encrypted credential',
       description:
         'Required access: effective team admin to delete connections. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.',
       'x-required-role': 'team admin',
@@ -1596,7 +1604,7 @@ export function studioSpec(workflow, schedule) {
     post: {
       operationId: 'testConnection',
       tags: ['Connections'],
-      summary: 'Test a saved connection',
+      summary: 'Test database access or verify a Slack bot token with auth.test',
       description:
         'Required access: team editor/admin. Team-scoped. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.',
       'x-required-role': 'team editor/admin',

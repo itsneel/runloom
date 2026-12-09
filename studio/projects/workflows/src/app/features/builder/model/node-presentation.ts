@@ -3,10 +3,12 @@ export interface PaletteItem {
   type: StepType;
   label: string;
   summary: string;
+  operation?: 'slack-send';
 }
 
 export const workflowPalette: PaletteItem[] = [
   { type: 'integration', label: 'Integration', summary: 'Google Sheets, Gmail, Drive, Calendar, Slack, Teams, Outlook, Notion and HubSpot' },
+  { type: 'integration', operation: 'slack-send', label: 'Slack', summary: 'Send a message to a Slack channel using a team connection' },
   { type: 'transform', label: 'Transform', summary: 'Map fields, apply defaults and convert types without code' },
   { type: 'collection', label: 'Collection', summary: 'Filter, sort, limit, deduplicate, split, compare, count or sum records' },
   { type: 'merge', label: 'Merge', summary: 'Append arrays or join records by matching fields' },
@@ -33,6 +35,7 @@ export const workflowPalette: PaletteItem[] = [
 ];
 
 export function stepLabel(step: WorkflowStep): string {
+  if (step.integration?.operation === 'slack-send') return 'Slack';
   return workflowPalette.find((item) => item.type === step.type)?.label ?? step.type;
 }
 
