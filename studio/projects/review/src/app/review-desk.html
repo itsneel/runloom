@@ -96,6 +96,7 @@
               ><runloom-icon name="workflow" />{{t.definition}}</span
             >
             <strong>{{t.prompt}}</strong>
+            @if(t.tags?.length){<span class="custom-tags">@for(tag of t.tags;track tag){<span>{{tag}}</span>}</span>}
             <span class="status" [class.claimed]="claimed(t)"
               >{{mine(t)?'Assigned to
               you':claimed(t)?'Claimed':'Available'}}</span

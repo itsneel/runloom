@@ -970,7 +970,7 @@
         }
       },
     "StartRequest": {
-      "example": {"definition_id":"invoice","version":1,"input":{"invoice_id":"INV-42"}},
+      "example": {"definition_id":"invoice","version":1,"input":{"invoice_id":"INV-42"},"tags":["billing","quarter-end"]},
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -978,6 +978,7 @@
           "version"
         ],
         "properties": {
+          "tags": {"type":"array","maxItems":3,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":64},"description":"Optional distinct labels. Surrounding whitespace is trimmed. Control characters are rejected."},
           "definition_id": {
             "type": "string"
           },

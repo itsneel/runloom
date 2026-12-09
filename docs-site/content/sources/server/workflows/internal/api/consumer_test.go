@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/consumer"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	commonpb "go.temporal.io/api/common/v1"
 	enumspb "go.temporal.io/api/enums/v1"
@@ -700,4 +700,27 @@ func TestCreateAllWorkflowsWithoutExplicitGrants(t *testing.T) {
 	f.verifier[a.ClientID] = consumer.Identity{ClientID: a.ClientID, Subject: a.Subject, Generation: a.Generation, Scopes: a.Scopes}
 	require.Equal(t, 200, f.call("GET", "/api/v1/workflows/main", a.ClientID, "", nil).Code)
 	require.Equal(t, 403, f.call("POST", "/api/v1/runs", a.ClientID, "read-only-start", startBody()).Code)
+}
+
+func TestConsumerCustomRunTags(t *testing.T) {
+	f := newConsumerFixture(t)
+	a := f.account()
+	body := startBody()
+	for _, tags := range [][]string{{"a", "b", "c", "d"}, {" "}, {"a", " a "}, {strings.Repeat("x", 65)}, {"a\nb"}} {
+		body["tags"] = tags
+		require.Equal(t, 422, f.call("POST", "/api/v1/runs", a.ClientID, "custom-tags", body).Code)
+	}
+	body["tags"] = []string{"customer", " east ", "invoice"}
+	w := f.call("POST", "/api/v1/runs", a.ClientID, "custom-tags", body)
+	require.Equal(t, 202, w.Code, w.Body.String())
+	id := responseID(t, w)
+	tenant, err := f.g.tenant(context.Background(), f.team)
+	require.NoError(t, err)
+	record, err := tenant.backend.GetRun(id)
+	require.NoError(t, err)
+	require.Equal(t, []string{"customer", "east", "invoice"}, record.Metadata.CustomTags())
+	body["tags"] = []string{"invoice", "east", "customer"}
+	require.Equal(t, 202, f.call("POST", "/api/v1/runs", a.ClientID, "custom-tags", body).Code)
+	body["tags"] = []string{"east"}
+	require.Equal(t, 409, f.call("POST", "/api/v1/runs", a.ClientID, "custom-tags", body).Code)
 }

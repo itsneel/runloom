@@ -12,6 +12,7 @@ interface Team {
   admin: boolean;
 }
 interface Task {
+  tags?: string[];
   workflow: string;
   run: string;
   task_id: string;

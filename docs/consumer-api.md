@@ -10,6 +10,8 @@ Runloom has two interfaces in the same Go backend. Studio and organization/team 
 
 Keycloak authenticates applications and issues OAuth client-credentials access tokens. Runloom owns team membership, workflow access policies, scopes, quotas, run ownership and credential revocation. Tokens alone never grant team-wide access. Browser applications must use interactive sign-in; never embed a client secret in Angular, JavaScript bundles, localStorage or sessionStorage. Browser-to-machine integration requires a trusted backend holding the credential. Human APIs are available under `/api/v1/studio`; Studio tokens are not accepted by the consumer execution endpoints.
 
+Consumer starts accept an optional `tags` array, for example `"tags":["billing","quarter-end"]`. Supply up to three distinct labels of 1–64 characters each. Runloom trims surrounding whitespace, rejects control characters and compares tags independent of order on idempotent retries. Labels appear in Studio run history and the review queue. Use labels suitable for everyone with access to the run.
+
 ## Access checks on every request
 
 Access requires all applicable checks, not just a valid token. Runloom does not accept a caller-supplied user ID or team role as a substitute for the authenticated service account.

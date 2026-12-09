@@ -17,9 +17,10 @@ import (
 
 type reviewTask struct {
 	model.ApprovalGate
-	Workflow   string `json:"workflow"`
-	Run        string `json:"run"`
-	Definition string `json:"definition"`
+	Tags       []string `json:"tags,omitempty"`
+	Workflow   string   `json:"workflow"`
+	Run        string   `json:"run"`
+	Definition string   `json:"definition"`
 }
 
 func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
@@ -80,7 +81,7 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 			}
 			for _, gate := range row.State.WaitingApprovals {
 				if gate.Group == member.Group && gate.TaskID != "" {
-					tasks = append(tasks, reviewTask{gate, row.WorkflowID, row.TemporalRunID, row.DefinitionID})
+					tasks = append(tasks, reviewTask{ApprovalGate: gate, Tags: row.Metadata.CustomTags(), Workflow: row.WorkflowID, Run: row.TemporalRunID, Definition: row.DefinitionID})
 				}
 			}
 		}

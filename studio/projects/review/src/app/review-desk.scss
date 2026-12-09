@@ -1,3 +1,5 @@
+.custom-tags { display: flex; flex-wrap: wrap; gap: .35rem; }
+.custom-tags > span { border: 1px solid currentColor; border-radius: .4rem; padding: .12rem .4rem; overflow-wrap: anywhere; }
 :host {
   display: block;
   --rl-icon-size: 17px;

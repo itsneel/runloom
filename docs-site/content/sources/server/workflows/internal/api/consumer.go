@@ -13,13 +13,15 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
+	"github.com/google/uuid"
 	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
 	"github.com/itsneel/runloom/workflows/internal/consumer"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/google/uuid"
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/api/workflowservice/v1"
@@ -304,10 +306,25 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 		DefinitionID string         `json:"definition_id"`
 		Version      int            `json:"version"`
 		Input        map[string]any `json:"input"`
+		Tags         []string       `json:"tags,omitempty"`
 	}
 	if decodeJSON(w, r, &body) != nil {
 		return cerror(422, "invalid_request", "Provide definition_id, published version and a JSON input object.")
 	}
+	if len(body.Tags) > 3 {
+		return cerror(422, "invalid_tags", "Provide at most three tags.")
+	}
+	for i, tag := range body.Tags {
+		if strings.IndexFunc(tag, unicode.IsControl) >= 0 {
+			return cerror(422, "invalid_tags", "Tags cannot contain control characters.")
+		}
+		tag = strings.TrimSpace(tag)
+		if tag == "" || utf8.RuneCountInString(tag) > 64 || slices.Contains(body.Tags[:i], tag) {
+			return cerror(422, "invalid_tags", "Each tag must be distinct and contain 1–64 characters.")
+		}
+		body.Tags[i] = tag
+	}
+	sort.Strings(body.Tags)
 	if body.Input == nil {
 		body.Input = map[string]any{}
 	}
@@ -354,6 +371,12 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 			return cerror(422, "invalid_workflow", err.Error())
 		}
 		return cerror(422, "invalid_workflow", "Workflow or pinned dependencies are invalid.")
+	}
+	if len(body.Tags) > 0 {
+		if prepared.Metadata == nil {
+			return fmt.Errorf("missing execution metadata")
+		}
+		prepared.Metadata.Tags = body.Tags
 	}
 	tagRun(&prepared, id, "consumer", false)
 	// Refresh active reservations before enforcing concurrency. Unknown executions
