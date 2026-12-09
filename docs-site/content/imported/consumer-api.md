@@ -34,7 +34,7 @@ For example, an account granted `invoice` v1 cannot start v2. A second account g
 
 ## Authentication and request conventions
 
-Base URL: `https://<your-api-origin>/api/v1`. Use the configured installation origin; local development can use HTTP. Obtain an access token from `{issuer}/protocol/openid-connect/token` using OAuth `client_credentials`, the client ID and the one-time-issued secret stored in your backend secret manager. Send only the access token to Runloom:
+Open **Service accounts** in Studio and copy **Consumer API base URL**. It shows the dedicated consumer hostname when configured and the Studio origin otherwise. Example: `https://<your-api-origin>/api/v1`. Use the configured installation origin; local development can use HTTP. Obtain an access token from `{issuer}/protocol/openid-connect/token` using OAuth `client_credentials`, the client ID and the one-time-issued secret stored in your backend secret manager. Send only the access token to Runloom:
 
 ```http
 Authorization: Bearer <consumer-access-token>

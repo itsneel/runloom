@@ -8,6 +8,8 @@ import {
   HostListener,
   Input,
   OnChanges,
+  OnInit,
+  signal,
   OnDestroy,
   inject,
 } from '@angular/core';
@@ -45,7 +47,7 @@ interface Credentials {
   styleUrls: ['../../shared/styles/management-forms.scss', './service-accounts.component.scss'],
   
 })
-export class ServiceAccounts implements OnChanges, OnDestroy {
+export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
   @Input({ required: true }) teamId = '';
   @Input({ required: true }) orgId = '';
   private readonly dialogs = injectDialogs();
@@ -62,6 +64,35 @@ export class ServiceAccounts implements OnChanges, OnDestroy {
   busy = false;
   error = '';
   notice = '';
+
+  readonly consumerApiUrl = signal('');
+  readonly endpointStatus = signal('');
+
+  async ngOnInit(): Promise<void> {
+    try {
+      const response = await fetch('/consumer-api.json', { cache: 'no-store', credentials: 'omit' });
+      if (!response.ok) throw new Error();
+      const { baseUrl } = await response.json();
+      if (typeof baseUrl !== 'string' || !baseUrl) throw new Error();
+      const url = new URL(baseUrl, location.origin);
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
+          url.pathname !== '/api/v1' || url.search || url.hash) throw new Error();
+      this.consumerApiUrl.set(url.href);
+    } catch {
+      this.endpointStatus.set('Could not load the consumer API URL. Reload the page to retry.');
+    }
+  }
+
+  async copyEndpoint(input: HTMLInputElement): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.consumerApiUrl());
+      this.endpointStatus.set('Copied to clipboard.');
+    } catch {
+      input.focus();
+      input.select();
+      this.endpointStatus.set('URL selected. Use your device’s copy command.');
+    }
+  }
 
   private emptyPolicy(): Policy {
     return {

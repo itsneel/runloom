@@ -61,3 +61,11 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
 {{- end -}}
 {{- dict "emailRecovery" $recovery | toJson -}}
 {{- end -}}
+
+{{- define "runloom.consumerApiSettings" -}}
+{{- $url := "/api/v1" -}}
+{{- if .Values.consumerIngress.enabled -}}
+{{- $url = printf "%s://%s/api/v1" .Values.consumerIngress.scheme (required "consumerIngress.host is required" .Values.consumerIngress.host) -}}
+{{- end -}}
+{{- dict "baseUrl" $url | toJson -}}
+{{- end -}}

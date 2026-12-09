@@ -342,6 +342,8 @@ ingress:
   tls: []
 
 consumerIngress:
+  # Public protocol clients use, including when TLS terminates upstream.
+  scheme: https
   enabled: false
   host: ""
   className: ""

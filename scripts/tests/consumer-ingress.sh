@@ -17,3 +17,12 @@ for resource in workflows runs; do
   grep -Fq "location ^~ /api/v1/$resource/ { return 404; }" "$work/cutover"
 done
 if helm template test "$chart" "${consumer[@]}" --set ingress.host=consumer.example.net >/dev/null 2>&1; then exit 1; fi
+
+settings() {
+  helm template test "$chart" -s templates/docs.yaml "$@" |
+    sed -n 's/^  consumer-api.json: //p' | jq -er 'fromjson | .baseUrl'
+}
+[[ $(settings) == /api/v1 ]]
+[[ $(settings "${consumer[@]}") == https://consumer.example.net/api/v1 ]]
+[[ $(settings "${consumer[@]}" --set consumerIngress.allowOnStudioHost=false) == https://consumer.example.net/api/v1 ]]
+[[ $(settings "${consumer[@]}" --set consumerIngress.scheme=http) == http://consumer.example.net/api/v1 ]]

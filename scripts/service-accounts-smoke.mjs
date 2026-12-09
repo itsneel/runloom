@@ -53,6 +53,19 @@ async function signIn() {
 try {
   await page.goto(new URL('/management/service-accounts', process.env.RUNLOOM_UI_URL || 'http://localhost:4200').href);
   await signIn();
+  const endpoint = page.getByRole('textbox', { name: 'Consumer API base URL', exact: true });
+  const copyEndpoint = page.getByRole('button', { name: 'Copy consumer API base URL' });
+  await page.waitForFunction(() => document.querySelector('#consumer-api-url')?.value);
+  assert.equal(await endpoint.inputValue(), new URL('/api/v1', page.url()).href);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
+  await copyEndpoint.click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await endpoint.inputValue());
+  await page.route('**/consumer-api.json', route => route.fulfill({ json: { baseUrl: 'https://consumer.example.test/api/v1' } }));
+  await page.reload();
+  await signIn();
+  await page.waitForFunction(() => document.querySelector('#consumer-api-url')?.value === 'https://consumer.example.test/api/v1');
+  await copyEndpoint.click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'https://consumer.example.test/api/v1');
   await page.getByRole('textbox', { name: 'Service account name', exact: true }).fill('Billing');
   const cancelScope = page.getByRole('checkbox', { name: 'runs:cancel', exact: true });
   assert.equal(await cancelScope.isEnabled(), true);

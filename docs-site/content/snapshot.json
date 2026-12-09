@@ -61,7 +61,7 @@
   },
   "docs/consumer-api.md": {
     "destination": "content/imported/consumer-api.md",
-    "sha256": "3fa5b3f1b065406edfa42126f84abee0a1f1f71de8a882ef18e05c31f4d06fa5"
+    "sha256": "def7c546e49ba52ce24717e474a05660ec2026a58c5bcc66f5ac29ea4fe90019"
   },
   "docs/studio-api.md": {
     "destination": "content/imported/studio-api.md",
@@ -161,7 +161,7 @@
   },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "4329ec4fb523af8636aeb26c54cdd2541d68cf5e8a3c1b7fc25e2ab74303461d"
+    "sha256": "bad1d7bacf267b7a003390bf8f027763b9728d3729aa9cde1c6b50704ee67bb7"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",

@@ -42,6 +42,7 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") $ | sha256sum }}
         {{- if eq $component "ui" }}
+        checksum/consumer-api: {{ include "runloom.consumerApiSettings" $ | sha256sum }}
         checksum/account-settings: {{ include "runloom.accountSettings" $ | sha256sum }}
         checksum/documentation: {{ $.Values.docs.publicURL | sha256sum }}
         {{- end }}
@@ -131,6 +132,10 @@ spec:
               readOnly: true
             {{- end }}
             {{- if eq $component "ui" }}
+            - name: documentation
+              mountPath: /usr/share/nginx/html/consumer-api.json
+              subPath: consumer-api.json
+              readOnly: true
             - name: documentation
               mountPath: /usr/share/nginx/html/account-settings.json
               subPath: account-settings.json
