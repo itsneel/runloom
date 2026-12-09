@@ -50,6 +50,8 @@ export class ReviewDesk implements OnInit {
   readonly notice = signal("");
   readonly roster = signal(false);
   readonly chosen = signal<Task | undefined>(undefined);
+  readonly fileName = signal("");
+  readonly dragging = signal(false);
   readonly csv = signal("");
   readonly reason = signal("");
   private readonly retries = new Map<string, string>();
@@ -93,7 +95,7 @@ export class ReviewDesk implements OnInit {
     this.roster.set(!team.role);
     this.chosen.set(undefined);
     this.reason.set("");
-    this.setCSV("");
+    this.clearUpload();
     this.tasks.set([]);
     this.members.set([]);
     await this.load();
@@ -185,16 +187,41 @@ export class ReviewDesk implements OnInit {
       }
     });
   }
-  setCSV(value: string) {
-    this.csv.set(value);
+  private clearUpload() {
+    this.fileName.set("");
+    this.csv.set("");
     this.preview.set([]);
+    this.dragging.set(false);
   }
-  async upload(file: File | undefined) {
-    if (file)
-      await this.perform(async () => {
-        if (file.size > 262144) throw new Error("Choose a CSV under 256 KiB.");
-        this.setCSV(await file.text());
-      });
+  dragOver(event: DragEvent) {
+    event.preventDefault();
+    const transfer = event.dataTransfer;
+    if (!transfer) return;
+    const allowed = !this.busy() && transfer.types.includes("Files");
+    transfer.dropEffect = allowed ? "copy" : "none";
+    this.dragging.set(allowed);
+  }
+  dropFile(event: DragEvent) {
+    event.preventDefault();
+    this.dragging.set(false);
+    void this.upload(event.dataTransfer?.files);
+  }
+  async upload(files: FileList | null | undefined) {
+    if (!files?.length) return;
+    const count = files.length;
+    const file = files[0];
+    await this.perform(async () => {
+      this.clearUpload();
+      if (count !== 1) throw new Error("Choose one CSV file at a time.");
+      if (!/\.csv$/i.test(file.name))
+        throw new Error("Choose a file with a .csv extension.");
+      if (file.size > 262144)
+        throw new Error("Choose a CSV of 256 KiB or less.");
+      const csv = await file.text();
+      if (!csv.trim()) throw new Error("The CSV file is empty.");
+      this.csv.set(csv);
+      this.fileName.set(file.name);
+    });
   }
   importMembers(apply: boolean) {
     void this.perform(async () => {
@@ -204,7 +231,7 @@ export class ReviewDesk implements OnInit {
         { csv: this.csv() },
       );
       if (apply) {
-        this.setCSV("");
+        this.clearUpload();
         await this.load();
         this.notice.set("Review membership updated.");
       } else this.preview.set(data.changes);

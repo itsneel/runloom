@@ -354,25 +354,36 @@ td:last-child {
 .import .block > p {
   color: var(--rl-secondary);
 }
-.import-inputs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-  margin: 16px 0 4px;
-}
-input[type="file"] {
-  display: block;
+.csv-drop {
   width: 100%;
-  margin-top: 7px;
-  padding: 7px;
-  font-size: 13px;
+  flex-direction: column;
+  gap: 5px;
+  margin: 16px 0 12px;
+  padding: 20px 14px;
+  border: 1px dashed var(--rl-border);
+  background: var(--rl-soft);
 }
-input::file-selector-button {
-  border: 0;
-  padding: 5px 9px;
-  border-radius: 4px;
-  color: var(--rl-accent);
+.csv-drop:hover:enabled,
+.csv-drop.dragging:enabled {
+  border-color: var(--rl-accent);
   background: var(--rl-accent-soft);
+}
+.csv-drop > * {
+  pointer-events: none;
+}
+.csv-drop runloom-icon,
+.browse {
+  color: var(--rl-accent);
+}
+.csv-drop small {
+  font-weight: 400;
+}
+.selected-file {
+  color: var(--rl-secondary);
+  overflow-wrap: anywhere;
+}
+.selected-file:not(:empty) {
+  margin-bottom: 12px;
 }
 .preview {
   margin: 16px 0;
@@ -419,8 +430,7 @@ input::file-selector-button {
   .sidebar {
     gap: 4px;
   }
-  .columns,
-  .import-inputs {
+  .columns {
     grid-template-columns: minmax(0, 1fr);
   }
   .topbar {

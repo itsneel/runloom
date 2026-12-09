@@ -224,25 +224,34 @@
             <code>reviewer</code> for reviewers.@if(team()?.admin){ Use
             <code>review_manager</code> for managers.}
           </p>
-          <div class="import-inputs">
-            <label
-              >Choose a CSV<input
-                type="file"
-                #file
-                accept=".csv,text/csv"
-                [disabled]="busy()"
-                (change)="upload(file.files?.[0])"
-            /></label>
-            <label
-              >Or paste CSV<textarea
-                #data
-                rows="3"
-                [disabled]="busy()"
-                [value]="csv()"
-                (input)="setCSV(data.value)"
-                placeholder="email,role,group"
-              ></textarea>
-            </label>
+          <input
+            #file
+            type="file"
+            hidden
+            accept=".csv,text/csv"
+            (change)="upload(file.files); file.value = ''"
+          />
+          <button
+            type="button"
+            class="csv-drop"
+            [class.dragging]="dragging()"
+            [disabled]="busy()"
+            (click)="file.click()"
+            (dragover)="dragOver($event)"
+            (dragleave)="dragging.set(false)"
+            (drop)="dropFile($event)"
+            aria-label="Choose a CSV file"
+            aria-describedby="csv-limit"
+          >
+            <runloom-icon name="folder" />
+            <span
+              >Drop a CSV here or
+              <span class="browse">choose a file</span></span
+            >
+            <small id="csv-limit">One .csv file, up to 256 KiB</small>
+          </button>
+          <div class="selected-file" role="status">
+            @if(fileName()){Selected file: {{fileName()}}}
           </div>
           <button
             (click)="importMembers(false)"
