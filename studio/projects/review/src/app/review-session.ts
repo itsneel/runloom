@@ -25,9 +25,23 @@ export class ReviewSession {
       cache: "no-store",
       headers: {
         Authorization: "Bearer " + this.client.token,
-        "Content-Type": "application/json",
+        ...(body instanceof File
+          ? {
+              "Content-Disposition":
+                "attachment; filename*=UTF-8''" + encodeURIComponent(body.name),
+            }
+          : {}),
+        "Content-Type":
+          body instanceof File
+            ? "application/octet-stream"
+            : "application/json",
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body:
+        body instanceof File
+          ? body
+          : body === undefined
+            ? undefined
+            : JSON.stringify(body),
     });
     if (!response.ok) {
       const problem = await response.json().catch(() => ({}));

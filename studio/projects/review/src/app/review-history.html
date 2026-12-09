@@ -1,0 +1,77 @@
+@if(error()){
+<p role="alert">{{error()}}</p>
+}
+<div class="layout">
+  <section aria-label="Runs">
+    <header class="list-heading">
+      <h2>Runs</h2>
+      <button (click)="page(0)" [disabled]="busy()">Refresh</button>
+    </header>
+    @for(r of rows();track r.run){<button
+      class="run"
+      [attr.aria-pressed]="detail()?.summary?.run===r.run"
+      (click)="open(r)"
+    >
+      <strong>{{r.definition}} · v{{r.version}}</strong
+      ><span>{{r.started_at|date:'medium'}} · {{r.status}}</span>
+      @if(r.tags?.length){<span>{{r.tags.join(' · ')}}</span>}</button
+    >}@empty{
+    <p>{{busy()?'Loading runs…':'No runs on this page involve your group.'}}</p>
+    } @if(next()){<button (click)="page(next())" [disabled]="busy()">
+      Load more runs</button
+    >}
+  </section>
+  @if(detail();as d){
+  <section aria-label="Run timeline">
+    <header>
+      <h2>{{d.summary.definition}} · v{{d.summary.version}}</h2>
+      <span>{{d.summary.status}} · {{d.summary.started_at|date:'medium'}}</span>
+    </header>
+    @for(t of d.tasks; track t.task_id){@if(!t.sequence){<button
+      class="action"
+      (click)="review.emit(t)"
+    >
+      Review {{t.prompt}}</button
+    >}}
+    <ol>
+      @for(n of d.nodes;track n.sequence){
+      <li [class.child]="n.parent" [attr.data-status]="n.status">
+        <strong>{{n.name||n.step_id}}</strong>
+        <span>{{n.type}} · {{n.status}}</span>
+        <small
+          >{{n.started_at|date:'mediumTime'}} @if(n.finished_at){ –
+          {{n.finished_at|date:'mediumTime'}}} @if(n.parent){ · inside step
+          {{n.parent}}}</small
+        >
+        @for(t of d.tasks; track t.task_id){@if(t.sequence===n.sequence){<button
+          class="action"
+          (click)="review.emit(t)"
+        >
+          Review {{t.prompt}}</button
+        >}} @for(e of d.decisions;track
+        e.sequence){@if(e.sequence===n.sequence){<small
+          >{{e.operation==='approve'?'Approved':'Rejected'}} by {{e.actor}} ·
+          {{e.at|date:'medium'}}</small
+        >}}
+      </li>
+      }@empty{
+      <li>Node progress has not been recorded for this run.</li>
+      }
+    </ol>
+    @if(d.unreached?.length){
+    <details>
+      <summary>Nodes not observed in this run</summary>
+      @for(step of d.unreached;track $index){
+      <p>{{step.name||step.id}} · {{step.type}}</p>
+      }
+    </details>
+    } @if(d.omitted){
+    <p>
+      {{d.omitted}} additional node executions are outside the timeline limit.
+    </p>
+    }
+  </section>
+  }@else{
+  <section><p>Select a run to see its timeline.</p></section>
+  }
+</div>

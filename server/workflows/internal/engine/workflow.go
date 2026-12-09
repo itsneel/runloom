@@ -105,9 +105,13 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 		Steps:             map[string]model.StepState{},
 		StartedAt:         workflow.Now(ctx).Format(time.RFC3339Nano),
 	}
+	trace := &executionTrace{ExecutionTrace: model.ExecutionTrace{Nodes: []*model.NodeExecution{}}}
 	budgetPauses := map[string]model.PauseGate{}
 	if err := workflow.SetQueryHandler(ctx, "status", func() (model.RunState, error) {
 		snapshot := *state
+		if len(state.ReviewGroups) > 0 {
+			snapshot.ReviewNodes, snapshot.ReviewOmitted = trace.reviewProgress()
+		}
 		if len(state.PausedSteps) > 0 && state.Status != "cancelled" && state.Status != "failed" && state.Status != "completed" {
 			ids := make([]string, 0, len(state.PausedSteps))
 			//workflowcheck:ignore read-only query; sorted before selecting a gate
@@ -133,7 +137,7 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 	}); err != nil {
 		return result, err
 	}
-	trace := &executionTrace{ExecutionTrace: model.ExecutionTrace{Nodes: []*model.NodeExecution{}}}
+
 	if err := workflow.SetQueryHandler(ctx, "execution_trace", func() (model.ExecutionTrace, error) { return trace.ExecutionTrace, nil }); err != nil {
 		return result, err
 	}
@@ -846,6 +850,25 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 		key = fmt.Sprintf("%s:%d", step.ID, *r.reviewSequence)
 		gate.TaskID = key
 		gate.Group = step.ReviewGroup
+		gate.Upload = step.ReviewUpload
+		if r.state.ReviewGroups == nil {
+			r.state.ReviewGroups = map[string]bool{}
+		}
+		r.state.ReviewGroups[gate.Group] = true
+		if node := currentNode(ctx); node != nil {
+			gate.Sequence = node.Sequence
+		}
+		for _, field := range step.ReviewFields {
+			if field.Source != "" {
+				v, err := definition.Resolve(field.Source, values.Value())
+				if err != nil || !field.Accepts(v) {
+					return nil, fmt.Errorf("review field %s has an invalid initial value", field.Key)
+				}
+				field.Value = v
+				field.Source = ""
+			}
+			gate.Fields = append(gate.Fields, field)
+		}
 		evidence, err := definition.Resolve(step.ReviewEvidence, values.Value())
 		if err != nil {
 			return nil, err
@@ -893,7 +916,14 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 		return nil, err
 	}
 	decision := r.approvals[key]
-	return map[string]any{"approved": decision.Approved, "comment": decision.Comment, "actor": decision.Actor}, nil
+	out := map[string]any{"approved": decision.Approved, "comment": decision.Comment, "actor": decision.Actor}
+	if gate.Group != "" && decision.File != nil {
+		out["file"] = decision.File
+	}
+	if gate.Group != "" && len(decision.Values) > 0 {
+		out["values"] = decision.Values
+	}
+	return out, nil
 }
 
 func (r *interpreter) executeParallel(ctx workflow.Context, step model.Step, values *definition.Context) (any, error) {

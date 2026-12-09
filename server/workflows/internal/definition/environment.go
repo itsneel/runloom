@@ -40,6 +40,9 @@ func EnvironmentRequest(root model.Definition, children map[string]model.Definit
 	var walk func([]model.Step)
 	walk = func(steps []model.Step) {
 		for _, s := range steps {
+			for _, field := range s.ReviewFields {
+				scan(field.Source, false)
+			}
 			for _, v := range []any{s.With, s.PromptInputs, s.Prompt, s.ReviewEvidence, s.SystemPrompt, s.Model} {
 				scan(v, false)
 			}

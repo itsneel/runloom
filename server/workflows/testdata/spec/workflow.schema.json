@@ -732,7 +732,8 @@
     },
     "approval": {
       "type": "object",
-      "dependentRequired": {"review_evidence":["review_group"]},
+      "dependentRequired": {"review_upload": ["review_group"], "review_fields": ["review_group"],
+        "review_evidence":["review_group"]},
       "additionalProperties": false,
       "required": [
         "id",
@@ -740,6 +741,64 @@
         "prompt"
       ],
       "properties": {
+        "review_upload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "extensions"
+          ],
+          "properties": {
+            "extensions": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "type": "string",
+                "pattern": "^\\.[a-z0-9]{1,12}(\\.[a-z0-9]{1,12})?$"
+              }
+            },
+            "max_size_bytes": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "review_fields": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "label",
+              "type"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "type": {
+                "enum": [
+                  "text",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "source": {
+                "type": "string",
+                "maxLength": 1024
+              }
+            }
+          }
+        },
         "review_group": {"$ref":"#/$defs/identifier"},
         "review_evidence": {"type":"string","maxLength":8192},
         "id": {

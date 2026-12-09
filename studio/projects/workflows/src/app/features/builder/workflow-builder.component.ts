@@ -810,6 +810,16 @@ export class App implements OnInit, OnDestroy {
     return true;
   }
 
+  setReviewGroup(step: WorkflowStep, group: string): void {
+    step.review_group = group || undefined;
+    if (!group) {
+      delete step.review_evidence;
+      delete step.review_fields;
+      delete step.review_upload;
+    }
+    this.markChanged();
+  }
+
   markChanged(): void {
     this.draftValidationError = '';
     this.definition.version = 0;

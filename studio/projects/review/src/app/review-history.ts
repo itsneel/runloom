@@ -1,0 +1,138 @@
+import {
+  Component,
+  input,
+  output,
+  signal,
+  OnInit,
+  OnDestroy,
+} from "@angular/core";
+import { DatePipe } from "@angular/common";
+import { ReviewSession } from "./review-session";
+import type { Task } from "./review-desk";
+
+interface Summary {
+  workflow: string;
+  run: string;
+  definition: string;
+  version: number;
+  status: string;
+  started_at: string;
+  tags?: string[];
+}
+interface Node {
+  sequence: number;
+  parent?: number;
+  step_id: string;
+  name?: string;
+  type: string;
+  status: string;
+  started_at: string;
+  finished_at?: string;
+}
+interface Detail {
+  unreached: { id: string; name?: string; type: string }[] | null;
+  summary: Summary;
+  nodes: Node[] | null;
+  omitted: number;
+  tasks: Task[];
+  decisions: {
+    sequence: number;
+    actor: string;
+    operation: string;
+    at: string;
+  }[];
+}
+
+@Component({
+  selector: "rl-review-history",
+  imports: [DatePipe],
+  templateUrl: "./review-history.html",
+  styleUrl: "./review-history.scss",
+})
+export class ReviewHistory implements OnInit, OnDestroy {
+  readonly session = input.required<ReviewSession>();
+  readonly team = input.required<string>();
+  readonly initial = input<Task>();
+  readonly review = output<Task>();
+  readonly rows = signal<Summary[]>([]);
+  readonly detail = signal<Detail | undefined>(undefined);
+  readonly error = signal("");
+  readonly busy = signal(false);
+  readonly next = signal(0);
+  private destroyed = false;
+  private timer?: ReturnType<typeof setInterval>;
+  private selected?: Pick<Summary, "workflow" | "run">;
+  private generation = 0;
+  async ngOnInit() {
+    await this.page(0);
+    const t = this.initial();
+    if (t) await this.open(t);
+    if (this.destroyed) return;
+    this.timer = setInterval(() => {
+      if (this.selected && !document.hidden && !this.busy())
+        void this.open(this.selected);
+    }, 5000);
+  }
+  ngOnDestroy() {
+    this.destroyed = true;
+    this.generation++;
+    this.selected = undefined;
+    clearInterval(this.timer);
+  }
+  private path() {
+    return "teams/" + encodeURIComponent(this.team()) + "/runs";
+  }
+  async page(offset: number) {
+    this.busy.set(true);
+    try {
+      const data = await this.session().call<{ runs: Summary[]; next: number }>(
+        this.path() + "?offset=" + offset,
+      );
+      this.rows.update((previous) =>
+        offset
+          ? [
+              ...previous,
+              ...data.runs.filter(
+                (r) => !previous.some((p) => p.run === r.run),
+              ),
+            ]
+          : data.runs,
+      );
+      this.next.set(data.next);
+      this.error.set("");
+    } catch (e) {
+      this.error.set(String(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+  async open(s: Pick<Summary, "workflow" | "run">) {
+    const id = ++this.generation;
+    if (this.selected?.run !== s.run) this.detail.set(undefined);
+    this.selected = s;
+    this.busy.set(true);
+    try {
+      const result = await this.session().call<Detail>(
+        this.path() +
+          "/" +
+          encodeURIComponent(s.workflow) +
+          "?run=" +
+          encodeURIComponent(s.run),
+      );
+      if (id === this.generation) {
+        this.detail.set(result);
+        this.error.set("");
+        this.rows.update((rows) =>
+          rows.map((row) => (row.run === s.run ? result.summary : row)),
+        );
+      }
+    } catch (e) {
+      if (id === this.generation) {
+        this.detail.set(undefined);
+        this.error.set(String(e));
+      }
+    } finally {
+      if (id === this.generation) this.busy.set(false);
+    }
+  }
+}

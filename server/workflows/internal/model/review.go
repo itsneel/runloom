@@ -1,0 +1,122 @@
+package model
+
+import (
+	"fmt"
+	"math"
+	"regexp"
+	"strings"
+)
+
+type ReviewField struct {
+	Key    string `json:"key"`
+	Label  string `json:"label"`
+	Type   string `json:"type"`
+	Source string `json:"source,omitempty"`
+	Value  any    `json:"value,omitempty"`
+}
+
+var reviewKey = regexp.MustCompile("^[a-z][a-z0-9_]{0,63}$")
+
+func ValidateReviewFields(fields []ReviewField, group string) error {
+	if len(fields) > 16 || len(fields) > 0 && group == "" {
+		return fmt.Errorf("review fields require a group and allow up to 16 fields")
+	}
+	seen := map[string]bool{}
+	for _, f := range fields {
+		if !reviewKey.MatchString(f.Key) || seen[f.Key] || strings.TrimSpace(f.Label) == "" || len(f.Label) > 120 || len(f.Source) > 1024 || f.Value != nil {
+			return fmt.Errorf("invalid or duplicate review field %q", f.Key)
+		}
+		switch f.Type {
+		case "text", "number", "boolean":
+		default:
+			return fmt.Errorf("unsupported review field type %q", f.Type)
+		}
+		seen[f.Key] = true
+	}
+	return nil
+}
+
+func (f ReviewField) Accepts(v any) bool {
+	switch f.Type {
+	case "text":
+		s, ok := v.(string)
+		return ok && len(s) <= 2000 && strings.TrimSpace(s) != ""
+	case "number":
+		switch n := v.(type) {
+		case float64:
+			return !math.IsInf(n, 0) && !math.IsNaN(n)
+		case int, int32, int64:
+			return true
+		}
+	case "boolean":
+		_, ok := v.(bool)
+		return ok
+	}
+	return false
+}
+func ValidReviewValues(fields []ReviewField, values map[string]any) bool {
+	if len(fields) != len(values) {
+		return false
+	}
+	for _, f := range fields {
+		if !f.Accepts(values[f.Key]) {
+			return false
+		}
+	}
+	return true
+}
+
+type ReviewNode struct {
+	Sequence   int    `json:"sequence"`
+	Parent     int    `json:"parent,omitempty"`
+	StepID     string `json:"step_id"`
+	Name       string `json:"name,omitempty"`
+	Type       string `json:"type"`
+	Status     string `json:"status"`
+	StartedAt  string `json:"started_at"`
+	FinishedAt string `json:"finished_at,omitempty"`
+}
+type ReviewEvent struct {
+	Task      string `json:"task"`
+	Group     string `json:"group"`
+	Sequence  int    `json:"sequence,omitempty"`
+	Operation string `json:"operation"`
+	Actor     string `json:"actor"`
+	At        string `json:"at"`
+}
+
+type ReviewUpload struct {
+	Extensions []string `json:"extensions"`
+	MaxBytes   int64    `json:"max_size_bytes,omitempty"`
+}
+type ReviewFile struct {
+	Name   string `json:"name"`
+	Path   string `json:"path"`
+	Size   int64  `json:"size_bytes"`
+	SHA256 string `json:"sha256"`
+}
+
+var extensionPattern = regexp.MustCompile(`^\.[a-z0-9]{1,12}(\.[a-z0-9]{1,12})?$`)
+
+func (u ReviewUpload) Valid() bool {
+	if len(u.Extensions) == 0 || len(u.Extensions) > 16 || u.MaxBytes < 0 {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, ext := range u.Extensions {
+		if !extensionPattern.MatchString(ext) || seen[ext] {
+			return false
+		}
+		seen[ext] = true
+	}
+	return true
+}
+func (u ReviewUpload) Extension(name string) string {
+	var longest string
+	for _, ext := range u.Extensions {
+		if len(ext) > len(longest) && len(name) > len(ext) && strings.HasSuffix(strings.ToLower(name), ext) {
+			longest = ext
+		}
+	}
+	return longest
+}

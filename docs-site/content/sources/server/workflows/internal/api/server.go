@@ -12,23 +12,24 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/google/uuid"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 )
 
 type Server struct {
-	orgID     string
-	namespace string
-	modules   store.Modules
-	temporal  client.Client
-	taskQueue string
-	mux       *http.ServeMux
-	done      chan struct{}
-	closeOnce sync.Once
+	reviewUploadsRoot string
+	orgID             string
+	namespace         string
+	modules           store.Modules
+	temporal          client.Client
+	taskQueue         string
+	mux               *http.ServeMux
+	done              chan struct{}
+	closeOnce         sync.Once
 }
 
 type runRequest struct {
@@ -679,7 +680,7 @@ func (s *Server) approveRun(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, err)
 		return
 	}
-	if decision.StepID == "" || len(decision.Comment) > 2000 || len(decision.Actor) > 200 {
+	if decision.File != nil || decision.Values != nil || decision.StepID == "" || len(decision.Comment) > 2000 || len(decision.Actor) > 200 {
 		writeError(w, http.StatusUnprocessableEntity, fmt.Errorf("approval fields are invalid"))
 		return
 	}

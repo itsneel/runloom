@@ -74,6 +74,8 @@ type Step struct {
 	Retry          *RetryPolicy         `json:"retry,omitempty"`
 	Seconds        int                  `json:"seconds,omitempty"`
 	Prompt         string               `json:"prompt,omitempty"`
+	ReviewUpload   *ReviewUpload        `json:"review_upload,omitempty"`
+	ReviewFields   []ReviewField        `json:"review_fields,omitempty"`
 	ReviewGroup    string               `json:"review_group,omitempty"`
 	ReviewEvidence string               `json:"review_evidence,omitempty"`
 	CallbackKey    string               `json:"callback_key,omitempty"`
@@ -197,10 +199,12 @@ type StepOutput struct {
 }
 
 type ApprovalDecision struct {
-	StepID   string `json:"step_id"`
-	Approved bool   `json:"approved"`
-	Comment  string `json:"comment"`
-	Actor    string `json:"actor"`
+	File     *ReviewFile    `json:"file,omitempty"`
+	Values   map[string]any `json:"values,omitempty"`
+	StepID   string         `json:"step_id"`
+	Approved bool           `json:"approved"`
+	Comment  string         `json:"comment"`
+	Actor    string         `json:"actor"`
 }
 
 type CurrentStep struct {
@@ -210,25 +214,33 @@ type CurrentStep struct {
 }
 
 type ReviewResult struct {
-	Applied    bool   `json:"applied"`
-	ClaimUntil string `json:"claim_until,omitempty"`
+	Fingerprint string `json:"fingerprint,omitempty"`
+	Applied     bool   `json:"applied"`
+	ClaimUntil  string `json:"claim_until,omitempty"`
 }
 type ReviewCommand struct {
-	TaskID    string `json:"task_id"`
-	Group     string `json:"group"`
-	Actor     string `json:"actor"`
-	Operation string `json:"operation"`
-	Reason    string `json:"reason"`
+	File        *ReviewFile    `json:"file,omitempty"`
+	Lease       string         `json:"lease,omitempty"`
+	Fingerprint string         `json:"fingerprint,omitempty"`
+	Values      map[string]any `json:"values,omitempty"`
+	TaskID      string         `json:"task_id"`
+	Group       string         `json:"group"`
+	Actor       string         `json:"actor"`
+	Operation   string         `json:"operation"`
+	Reason      string         `json:"reason"`
 }
 type ApprovalGate struct {
-	TaskID     string `json:"task_id,omitempty"`
-	Group      string `json:"group,omitempty"`
-	Evidence   string `json:"evidence,omitempty"`
-	ClaimedBy  string `json:"claimed_by,omitempty"`
-	ClaimUntil string `json:"claim_until,omitempty"`
-	ExpiresAt  string `json:"expires_at,omitempty"`
-	StepID     string `json:"step_id"`
-	Prompt     string `json:"prompt"`
+	Upload     *ReviewUpload `json:"upload,omitempty"`
+	Fields     []ReviewField `json:"fields,omitempty"`
+	Sequence   int           `json:"sequence,omitempty"`
+	TaskID     string        `json:"task_id,omitempty"`
+	Group      string        `json:"group,omitempty"`
+	Evidence   string        `json:"evidence,omitempty"`
+	ClaimedBy  string        `json:"claimed_by,omitempty"`
+	ClaimUntil string        `json:"claim_until,omitempty"`
+	ExpiresAt  string        `json:"expires_at,omitempty"`
+	StepID     string        `json:"step_id"`
+	Prompt     string        `json:"prompt"`
 }
 
 type CallbackGate struct {
@@ -263,6 +275,10 @@ type StepState struct {
 }
 
 type RunState struct {
+	ReviewGroups      map[string]bool               `json:"review_groups,omitempty"`
+	ReviewNodes       []ReviewNode                  `json:"review_nodes,omitempty"`
+	ReviewOmitted     int                           `json:"review_omitted,omitempty"`
+	ReviewDecisions   []ReviewEvent                 `json:"review_decisions,omitempty"`
 	SignalHandlers    map[string]SignalHandlerState `json:"signal_handlers,omitempty"`
 	Metadata          *ExecutionMetadata            `json:"metadata,omitempty"`
 	IsTest            bool                          `json:"is_test,omitempty"`

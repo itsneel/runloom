@@ -1,4 +1,10 @@
 {{- /* References only: never look up or print secret contents during rendering. */ -}}
+{{- $reviewTeams := dict -}}
+{{- $reviewClaims := dict -}}
+{{- range .Values.reviewDashboard.uploads.mounts -}}
+{{- if or (hasKey $reviewTeams .team) (hasKey $reviewClaims .claim) -}}{{- fail "Each review upload team requires a dedicated PVC" -}}{{- end -}}
+{{- $_ := set $reviewTeams .team true -}}{{- $_ := set $reviewClaims .claim true -}}
+{{- end -}}
 {{- if .Values.ingress.enabled -}}
 {{- if empty .Values.ingress.className -}}{{- fail "ingress.className is required when ingress.enabled=true; use the installed controller's class" -}}{{- end -}}
 {{- $host := regexReplaceAll ":[0-9]+$" (urlParse .Values.auth.publicURL).host "" -}}

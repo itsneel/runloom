@@ -37,9 +37,29 @@ func (r *interpreter) review(ctx workflow.Context, cmd model.ReviewCommand) (mod
 		if !active || g.ClaimedBy != cmd.Actor || strings.TrimSpace(cmd.Reason) == "" || len(cmd.Reason) > 2000 {
 			return model.ReviewResult{}, nil
 		}
-		r.approvals[g.TaskID] = model.ApprovalDecision{StepID: g.StepID, Actor: cmd.Actor, Approved: cmd.Operation == "approve", Comment: cmd.Reason}
+		if !validReviewSubmission(g, cmd) {
+			return model.ReviewResult{}, nil
+		}
+		if len(r.state.ReviewDecisions) < 1000 {
+			r.state.ReviewDecisions = append(r.state.ReviewDecisions, model.ReviewEvent{Task: g.TaskID, Group: g.Group, Actor: cmd.Actor, Operation: cmd.Operation, At: now.Format(time.RFC3339Nano), Sequence: g.Sequence})
+		}
+		r.approvals[g.TaskID] = model.ApprovalDecision{File: cmd.File, Values: cmd.Values, StepID: g.StepID, Actor: cmd.Actor, Approved: cmd.Operation == "approve", Comment: cmd.Reason}
 	default:
 		return model.ReviewResult{}, nil
 	}
-	return model.ReviewResult{Applied: true, ClaimUntil: g.ClaimUntil}, nil
+	return model.ReviewResult{Fingerprint: cmd.Fingerprint, Applied: true, ClaimUntil: g.ClaimUntil}, nil
+}
+
+func validReviewSubmission(g model.ApprovalGate, cmd model.ReviewCommand) bool {
+	if cmd.Operation == "reject" {
+		return len(cmd.Values) == 0 && cmd.File == nil
+	}
+	if !model.ValidReviewValues(g.Fields, cmd.Values) {
+		return false
+	}
+	if g.Upload == nil {
+		return cmd.File == nil
+	}
+	file := cmd.File
+	return file != nil && cmd.Lease == g.ClaimUntil && g.Upload.Extension(file.Name) != "" && file.Size > 0 && (g.Upload.MaxBytes == 0 || file.Size <= g.Upload.MaxBytes)
 }

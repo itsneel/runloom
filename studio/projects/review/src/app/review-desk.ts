@@ -1,6 +1,7 @@
 import { Component, OnInit, signal } from "@angular/core";
 import { ThemePicker, UiIcon } from "@runloom/studio-platform";
 import { DatePipe } from "@angular/common";
+import { ReviewHistory } from "./review-history";
 import { ReviewSession } from "./review-session";
 
 interface Team {
@@ -11,7 +12,15 @@ interface Team {
   manage: boolean;
   admin: boolean;
 }
-interface Task {
+export interface Task {
+  sequence?: number;
+  upload?: { extensions: string[]; max_size_bytes?: number };
+  fields?: {
+    key: string;
+    label: string;
+    type: "text" | "number" | "boolean";
+    value?: string | number | boolean;
+  }[];
   tags?: string[];
   workflow: string;
   run: string;
@@ -35,7 +44,7 @@ interface Change {
 
 @Component({
   selector: "rl-review",
-  imports: [DatePipe, ThemePicker, UiIcon],
+  imports: [ReviewHistory, DatePipe, ThemePicker, UiIcon],
   templateUrl: "./review-desk.html",
   styleUrl: "./review-desk.scss",
 })
@@ -49,12 +58,19 @@ export class ReviewDesk implements OnInit {
   readonly busy = signal(false);
   readonly error = signal("");
   readonly notice = signal("");
+  readonly history = signal(false);
+  readonly initialRun = signal<Task | undefined>(undefined);
+  readonly attachment = signal<File | undefined>(undefined);
+  readonly entries = signal<Partial<Record<string, string | number | boolean>>>(
+    {},
+  );
   readonly roster = signal(false);
   readonly chosen = signal<Task | undefined>(undefined);
   readonly fileName = signal("");
   readonly dragging = signal(false);
   readonly csv = signal("");
   readonly reason = signal("");
+  private stagedFile?: { file: File; run: string; task: string; lease: string };
   private readonly retries = new Map<string, string>();
   subject = "";
   signedIn = signal(false);
@@ -92,7 +108,12 @@ export class ReviewDesk implements OnInit {
   private async switchTeam(id: string) {
     const team = this.teams().find((t) => t.id === id);
     if (!team) return;
+    this.stagedFile = undefined;
+    this.attachment.set(undefined);
+    this.entries.set({});
     this.team.set(team);
+    this.history.set(false);
+    this.initialRun.set(undefined);
     this.roster.set(!team.role);
     this.chosen.set(undefined);
     this.reason.set("");
@@ -103,6 +124,8 @@ export class ReviewDesk implements OnInit {
   }
   showRoster(value: boolean) {
     void this.perform(async () => {
+      this.history.set(false);
+      this.initialRun.set(undefined);
       this.roster.set(value);
       await this.load();
     });
@@ -135,7 +158,55 @@ export class ReviewDesk implements OnInit {
       ),
     );
   }
+  showHistory(task?: Task) {
+    this.initialRun.set(task);
+    this.roster.set(false);
+    this.history.set(true);
+  }
+  openTask(task: Task) {
+    this.history.set(false);
+    this.roster.set(false);
+    this.pick(task);
+  }
+  editField(key: string, value: string, type: string) {
+    this.entries.update((entries) => {
+      const next = { ...entries };
+      if (value === "") {
+        delete next[key];
+      } else {
+        next[key] =
+          type === "number"
+            ? Number(value)
+            : type === "boolean"
+              ? value === "true"
+              : value;
+      }
+      return next;
+    });
+  }
+  complete(task: Task) {
+    return (
+      (!task.upload || !!this.attachment()) &&
+      (task.fields || []).every((f) => {
+        const v = this.entries()[f.key];
+        return (
+          v !== undefined &&
+          (typeof v !== "string" || v.trim() !== "") &&
+          (typeof v !== "number" || Number.isFinite(v))
+        );
+      })
+    );
+  }
   pick(task: Task) {
+    this.stagedFile = undefined;
+    this.attachment.set(undefined);
+    this.entries.set(
+      Object.fromEntries(
+        (task.fields || [])
+          .filter((f) => f.value !== undefined)
+          .map((f) => [f.key, f.value!]),
+      ),
+    );
     this.chosen.set(task);
     this.reason.set("");
   }
@@ -148,7 +219,48 @@ export class ReviewDesk implements OnInit {
   act(task: Task, operation: string) {
     void this.perform(async () => {
       const reason = operation === "claim" ? "" : this.reason().trim();
-      const key = JSON.stringify([task.run, task.task_id, operation, reason]);
+      const values = operation === "approve" ? this.entries() : undefined;
+      let file_lease: string | undefined;
+      if (operation === "approve" && task.upload) {
+        const file = this.attachment();
+        if (!file) throw new Error("Choose a file to continue.");
+        const staged = this.stagedFile;
+        if (
+          staged &&
+          staged.file === file &&
+          staged.run === task.run &&
+          staged.task === task.task_id &&
+          staged.lease === task.claim_until
+        ) {
+          file_lease = staged.lease;
+        } else {
+          const params = new URLSearchParams({
+            workflow: task.workflow,
+            run: task.run,
+            task: task.task_id,
+          });
+          const uploaded = await this.session.call<{ lease: string }>(
+            this.path("files?" + params),
+            "PUT",
+            file,
+          );
+          file_lease = uploaded.lease;
+          this.stagedFile = {
+            file,
+            run: task.run,
+            task: task.task_id,
+            lease: file_lease,
+          };
+        }
+      }
+      const key = JSON.stringify([
+        file_lease,
+        task.run,
+        task.task_id,
+        operation,
+        reason,
+        values,
+      ]);
       const request_id = this.retries.get(key) ?? crypto.randomUUID();
       this.retries.set(key, request_id);
       const result = await this.session.call<{ claim_until: string }>(
@@ -161,6 +273,8 @@ export class ReviewDesk implements OnInit {
           operation,
           reason,
           request_id,
+          values,
+          file_lease,
         },
       );
       this.retries.delete(key);

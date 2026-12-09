@@ -87,6 +87,8 @@ export interface WorkflowStep {
   seconds?: number;
   callback_key?: string;
   prompt?: string;
+  review_upload?: {extensions:string[];max_size_bytes?:number};
+  review_fields?: { key: string; label: string; type: "text" | "number" | "boolean"; source?: string }[];
   review_group?: string;
   review_evidence?: string;
   message?: string;

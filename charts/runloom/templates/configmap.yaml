@@ -58,6 +58,10 @@ data:
       {{- end }}
       {{- end }}
       location /api/ {
+        location ~ ^/api/v1/review/teams/[^/]+/files$ {
+          client_max_body_size {{ .Values.reviewDashboard.uploads.maxSizeMB }}m;
+          proxy_pass http://{{ include "runloom.fullname" . }}-api:8080;
+        }
         location /api/v1/studio/transfers/ {
           client_max_body_size 4m;
           proxy_pass http://{{ include "runloom.fullname" . }}-api:8080;

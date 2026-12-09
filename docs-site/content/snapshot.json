@@ -9,7 +9,7 @@
   },
   "docs/json-contract.md": {
     "destination": "content/imported/json-contract.md",
-    "sha256": "b90306350969c9cd8fe6d69a25ca7600601e590130dde943e42d404bb0401a2b"
+    "sha256": "7de686885a2982c931655e0156bde6100aa0065ef7efa5669ec875c0981c9805"
   },
   "docs/versioning.md": {
     "destination": "content/imported/versioning.md",
@@ -101,7 +101,7 @@
   },
   "docs/review-dashboard.md": {
     "destination": "content/sources/docs/review-dashboard.md",
-    "sha256": "cb05e200f124a48e385c20ac7be951ef71a3324dd59f6711ca8af0105c111cb0"
+    "sha256": "91257018da3dc913d2f17ebe202566cd8c3e6523cd45370c9684c0f36091899d"
   },
   "examples/typed-prompt.json": {
     "destination": "content/sources/examples/typed-prompt.json",
@@ -153,7 +153,7 @@
   },
   "spec/workflow.schema.json": {
     "destination": "content/contracts/workflow.schema.json",
-    "sha256": "c1f109d199b7f7a594229b020ec63b8305bad6a35f0f48ce46cdd6fe0994d160"
+    "sha256": "5b4a77509587a3f8c065322cbb048d4e7915709c070012864ab983a1c97eaaf5"
   },
   "examples/database-query.json": {
     "destination": "content/sources/examples/database-query.json",
@@ -193,7 +193,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "a83af04505c96919abd364a0ce462d07033c175e17f35d1ade435c3089bdbdd0"
+    "sha256": "66272c723de9035fd1b8ea1b88b0df102a240c9c4da1cc16dc9efec76e37f154"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
@@ -225,7 +225,7 @@
   },
   "server/workflows/internal/api/server.go": {
     "destination": "content/sources/server/workflows/internal/api/server.go",
-    "sha256": "f4ca4d2806c1a146436971339ae4e9457e18356dfa85cb44e51504e246f9a323"
+    "sha256": "4206829bfeb5c418f5ff0fdcf1cd42df2edf9b77fab96ba1c63039dd394d26be"
   },
   "server/workflows/internal/api/gateway_test.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway_test.go",

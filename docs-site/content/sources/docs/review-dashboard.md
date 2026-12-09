@@ -16,6 +16,29 @@ The review team signs in at `/review/` on the Runloom Studio host. This independ
 3. A reviewer selects a task and chooses **Claim review**. The claim lasts 15 minutes. When it expires, another group member can claim the task. A configured approval timeout can end the wait sooner.
 4. Enter a decision reason and choose **Approve** or **Reject**. The worker verifies the claim and the precise approval occurrence before accepting the decision. The node returns the decision, reason in `comment`, and authenticated subject in `actor`. A concurrent or late decision returns a conflict. Refresh the inbox to see the current state.
 
+## Follow a run and act at a node
+
+1. Open **Run history** to see runs that have reached a review for your group. Open a run to see the pinned workflow version, timestamps and node executions, including repeated steps and parallel branches. The open timeline refreshes every five seconds. **Nodes not observed in this run** includes conditional paths that might never execute. The timeline retains up to 1,000 node occurrences. Runs from before the upgrade can have an incomplete timeline. Reviewers see the consumer labels assigned at start.
+2. Choose **Review** on a waiting node. Claim the task to enter data. An author adds fields under **Reviewer inputs** in a grouped Approval node in Runloom Studio. Each field has an output key, a label, and a text, number, or yes/no type. An optional initial expression, such as `${steps.extract.output.invoice_total}`, shows the reviewer a value to verify or correct. Only place information intended for that review group in a field. The timeline exposes node labels and status. Raw node payloads are restricted to Studio.
+3. If the author selects **Require a file to approve**, they must specify allowed extensions and may set a lower size limit. Select the file, enter a decision reason, then confirm. **Reject** accepts the reason alone. One immutable file can be attached per claim. Retrying the same file is safe. If a different file was staged, let the lease expire and claim the task again.
+4. Downstream steps can use `${steps.verify.output.values.invoice_total}` after a node named `verify`. A completed file review also returns `file.path`, `file.name`, `file.size_bytes`, and `file.sha256` within the node output. The file path is relative to the team's upload volume. The decision also records the authenticated reviewer and comment. A rejection follows the existing approval contract, so the author can branch on `approved`.
+
+## Configure review uploads
+
+Mount a dedicated writable persistent volume claim (PVC) per team on the Workflows API. Use shared storage supporting atomic directory renames across replicas. For Helm, supply the following values, substituting the team ID and an existing claim in the release namespace.
+
+```yaml
+reviewDashboard:
+  enabled: true
+  uploads:
+    maxSizeMB: 100
+    mounts:
+      - team: "00000000-0000-0000-0000-000000000001"
+        claim: finance-review-files
+```
+
+The installation limit defaults to 100 MB (100,000,000 bytes). The smaller of the installation and node limits applies. Configure the external ingress or load balancer to accept the same request size. For Compose, mount the team's volume at `/var/run/runloom-review/<team-id>` in Workflows. The Workflows service account inside the container must be able to write to the mount. File bytes stay on the volume. Protect, back up and expire files according to your retention policy, including abandoned claims. Keep files for as long as downstream runs need them. A subsequent file-processing worker can consume the reference by mounting the same team volume read-only. Deploy compatible workers and the Workflows API before publishing a definition that requires reviewer fields or a file. Approvals and typed review fields work without upload storage.
+
 ## Deployment
 
 The Helm chart enables the dashboard by default. Set `reviewDashboard.enabled: false` in your values file to omit the review UI workload and return HTTP 404 for `/review` and `/review/` on the Studio host. Set it to `true` and upgrade to restore the dashboard with the existing roster. The switch controls the web application. Existing approval waits, their timeouts and the authenticated review API continue to operate. Coordinate any outstanding decisions before disabling reviewer access to the UI.

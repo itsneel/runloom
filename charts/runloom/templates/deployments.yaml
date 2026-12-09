@@ -100,6 +100,12 @@ spec:
           resources:
             {{- toYaml $settings.resources | nindent 12 }}
           volumeMounts:
+            {{- if eq $component "workflows" }}
+            {{- range $i,$mount := $.Values.reviewDashboard.uploads.mounts }}
+            - name: review-files-{{ $i }}
+              mountPath: /var/run/runloom-review/{{ $mount.team }}
+            {{- end }}
+            {{- end }}
             {{- if not $isUI }}
             - {name: configuration, mountPath: /etc/runloom, readOnly: true}
             {{- if not $gateway }}
@@ -175,6 +181,12 @@ spec:
             - {name: telemetry-logs, mountPath: /var/log/telemetry}
         {{- end }}
       volumes:
+        {{- if eq $component "workflows" }}
+        {{- range $i,$mount := $.Values.reviewDashboard.uploads.mounts }}
+        - name: review-files-{{ $i }}
+          persistentVolumeClaim: {claimName: {{ $mount.claim | quote }}}
+        {{- end }}
+        {{- end }}
         {{- if and $.Values.observability.enabled (not $isUI) }}
         - name: telemetry-config
           configMap:

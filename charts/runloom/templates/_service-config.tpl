@@ -18,6 +18,7 @@
 {{- $_ := set $c "RUNLOOM_SERVICE_TOKEN_FILE" "/var/run/runloom-service/token" -}}
 {{- $_ := set $c "RUNLOOM_SERVICE_TRUST_FILE" "/var/run/runloom-trust/trust.json" -}}
 {{- if not (has $component (list "workflows" "worker")) }}{{- $_ := unset $c "RUNLOOM_SECRETS_KEY_FILE" }}{{- end -}}
+{{- if eq $component "workflows" -}}{{- $_ := set $c "RUNLOOM_REVIEW_UPLOAD_MAX_MB" (toString $.Values.reviewDashboard.uploads.maxSizeMB) -}}{{- end -}}
 {{- if has $component (list "workflows" "worker") -}}
 {{- if gt (int $.Values.codeRunner.maxPerTeam) (int $.Values.codeRunner.maxConcurrent) }}{{ fail "codeRunner.maxPerTeam must not exceed maxConcurrent" }}{{ end -}}
 {{- $_ := set $c "RUNLOOM_CODE_MAX_CONCURRENT" (toString $.Values.codeRunner.maxConcurrent) -}}

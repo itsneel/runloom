@@ -203,6 +203,10 @@ management-ui:
 # Serve the independent human review dashboard at /review/ on the Studio host.
 reviewDashboard:
   enabled: true
+  uploads:
+    maxSizeMB: 100
+    # One dedicated writable PVC per review team, shared by Workflows replicas.
+    mounts: []
 
 review-ui:
   replicas: 1

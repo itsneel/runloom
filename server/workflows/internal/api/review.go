@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"crypto/sha256"
 	"fmt"
 	"github.com/google/uuid"
 	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
@@ -37,7 +36,7 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/review/"), "/")
-	if len(parts) != 3 || parts[0] != "teams" || parts[2] != "tasks" || (r.Method != "GET" && r.Method != "POST") {
+	if len(parts) < 3 || parts[0] != "teams" || !(parts[2] == "files" && len(parts) == 3 && r.Method == "PUT" || parts[2] == "tasks" && len(parts) == 3 && (r.Method == "GET" || r.Method == "POST") || parts[2] == "runs" && len(parts) <= 4 && r.Method == "GET") {
 		http.NotFound(w, r)
 		return
 	}
@@ -64,6 +63,14 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s := tenant.server
+	if parts[2] == "files" {
+		s.uploadReviewFile(ctx, w, r, team, u.ID, member.Group)
+		return
+	}
+	if parts[2] == "runs" {
+		s.reviewRuns(w, r, member.Group, parts[3:])
+		return
+	}
 	if r.Method == "GET" {
 		rows, err := s.modules.Runs.PendingRuns(ctx, r.URL.Query().Get("after"), 50)
 		if err != nil {
@@ -95,12 +102,14 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b struct {
-		Workflow  string `json:"workflow"`
-		Run       string `json:"run"`
-		Task      string `json:"task"`
-		Operation string `json:"operation"`
-		Reason    string `json:"reason"`
-		Request   string `json:"request_id"`
+		Workflow  string         `json:"workflow"`
+		Run       string         `json:"run"`
+		Task      string         `json:"task"`
+		Operation string         `json:"operation"`
+		Reason    string         `json:"reason"`
+		Lease     string         `json:"file_lease,omitempty"`
+		Request   string         `json:"request_id"`
+		Values    map[string]any `json:"values,omitempty"`
 	}
 	if err := decodeJSON(w, r, &b); err != nil {
 		writeError(w, 422, err)
@@ -112,12 +121,34 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	row, err := s.modules.Runs.GetRun(b.Workflow)
-	if err != nil || row.TemporalRunID != b.Run {
+	if err != nil || row.TemporalRunID != b.Run || !canReviewRun(row, member.Group) {
 		writeError(w, 404, fmt.Errorf("review unavailable"))
 		return
 	}
-	cmd := model.ReviewCommand{TaskID: b.Task, Group: member.Group, Actor: u.ID, Operation: b.Operation, Reason: b.Reason}
-	id := fmt.Sprintf("review-%x", sha256.Sum256([]byte(u.ID+"\x00"+b.Request+"\x00"+b.Task+"\x00"+b.Operation+"\x00"+b.Reason)))
+	cmd := model.ReviewCommand{TaskID: b.Task, Group: member.Group, Actor: u.ID, Operation: b.Operation, Reason: b.Reason, Values: b.Values}
+	if len(b.Values) > 16 || (b.Operation != "approve" && len(b.Values) > 0) {
+		writeError(w, 422, fmt.Errorf("invalid review fields"))
+		return
+	}
+	if gate, ok := row.State.WaitingApprovals[b.Task]; ok && b.Operation == "approve" && (gate.Group != member.Group || !model.ValidReviewValues(gate.Fields, b.Values)) {
+		writeError(w, 422, fmt.Errorf("provide all requested review fields using the displayed types"))
+		return
+	}
+	if b.Lease != "" {
+		if _, err := time.Parse(time.RFC3339Nano, b.Lease); err != nil || b.Operation != "approve" {
+			writeError(w, 422, fmt.Errorf("invalid file receipt"))
+			return
+		}
+		receipt, err := readReviewReceipt(s.reviewMount(team), reviewSlot(b.Workflow, b.Run, b.Task, member.Group, u.ID, b.Lease))
+		if err != nil {
+			writeError(w, 409, fmt.Errorf("upload the file before submitting"))
+			return
+		}
+		cmd.File = &receipt
+		cmd.Lease = b.Lease
+	}
+	cmd.Fingerprint = hashValue(cmd)
+	id := "review-" + hashValue([]string{u.ID, b.Request})
 	h, err := s.temporal.UpdateWorkflow(ctx, client.UpdateWorkflowOptions{WorkflowID: b.Workflow, RunID: b.Run, UpdateID: id, UpdateName: "review-task", Args: []any{cmd}, WaitForStage: client.WorkflowUpdateStageCompleted})
 	if err != nil {
 		writeTemporalError(w, err)
@@ -128,7 +159,7 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		writeTemporalError(w, err)
 		return
 	}
-	if !result.Applied {
+	if !result.Applied || result.Fingerprint != cmd.Fingerprint {
 		writeError(w, 409, fmt.Errorf("review expired, decided, or claimed by another reviewer"))
 		return
 	}

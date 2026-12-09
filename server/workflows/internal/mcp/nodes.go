@@ -17,7 +17,7 @@ var examples []byte
 
 var labels = map[string]string{"activity": "Activity", "approval": "Approval", "callback": "Callback", "code": "JavaScript", "collection": "Collection", "condition": "Condition", "database": "Database", "decision": "AI Decision", "email": "Email", "end": "End", "fail": "Fail", "guard": "Failure handler", "repeat": "Repeat until", "foreach": "For Each", "http": "External API", "integration": "Integration", "llm": "LLM", "merge": "Merge", "parallel": "Parallel", "pause": "Pause", "signal": "Signal", "subworkflow": "Subworkflow", "transform": "Transform", "wait": "Wait"}
 var expressions = map[string][]string{
-	"activity": {"with"}, "approval": {"prompt", "review_evidence"}, "callback": {"prompt"}, "code": {"with"},
+	"activity": {"with"}, "approval": {"prompt", "review_evidence", "review_fields[].source"}, "callback": {"prompt"}, "code": {"with"},
 	"collection": {"data.source", "data.predicate.left", "data.predicate.right"}, "condition": {"if.left", "if.right"},
 	"database": {"database.parameters", "database.values", "database.filter", "database.pipeline"},
 	"decision": {"model", "system_prompt", "prompt", "prompt_inputs"}, "email": {"email.to", "email.cc", "email.bcc", "email.reply_to", "email.subject", "email.text", "email.html"},

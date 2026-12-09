@@ -6,11 +6,18 @@
     <nav aria-label="Review navigation">
       @if(team(); as team) { @if(team.role) {
       <button
-        [attr.aria-current]="!roster()?'page':null"
+        [attr.aria-current]="!roster() && !history()?'page':null"
         [disabled]="busy()"
         (click)="showRoster(false)"
       >
         <runloom-icon name="check" /> Inbox
+      </button>
+      <button
+        [attr.aria-current]="history()?'page':null"
+        (click)="showHistory()"
+        [disabled]="busy()"
+      >
+        <runloom-icon name="workflow" /> Run history
       </button>
       } @if(team.manage) {
       <button
@@ -37,7 +44,9 @@
         <runloom-icon name="shield" /> Review desk @if(team()){<span
           aria-hidden="true"
           >/</span
-        ><strong>{{roster()?'Team members':'Inbox'}}</strong>}
+        ><strong
+          >{{roster()?'Team members':history()?'Run history':'Inbox'}}</strong
+        >}
       </div>
       @if(team();as current){
       <label class="team-select"
@@ -59,10 +68,14 @@
       @if(team();as current){
       <div class="heading">
         <div>
-          <h1>{{roster()?'Review team':'Review inbox'}}</h1>
+          <h1>
+            {{roster()?'Review team':history()?'Run history':'Review inbox'}}
+          </h1>
           <p>{{roster()?current.name:current.group}}</p>
         </div>
-        <button (click)="refresh()" [disabled]="busy()">Refresh</button>
+        @if(!history()){<button (click)="refresh()" [disabled]="busy()">
+          Refresh</button
+        >}
       </div>
       } @if(busy()){
       <div class="notice" role="status">Loading…</div>
@@ -78,7 +91,12 @@
           to the review team.
         </p>
       </section>
-      } @if(team() && !roster()){
+      } @if(history() && team();as current){<rl-review-history
+        [team]="current.id"
+        [session]="session"
+        [initial]="initialRun()"
+        (review)="openTask($event)"
+      />} @if(team() && !roster() && !history()){
       <div class="columns">
         <section class="card queue">
           <div class="card-head">
@@ -96,7 +114,9 @@
               ><runloom-icon name="workflow" />{{t.definition}}</span
             >
             <strong>{{t.prompt}}</strong>
-            @if(t.tags?.length){<span class="custom-tags">@for(tag of t.tags;track tag){<span>{{tag}}</span>}</span>}
+            @if(t.tags?.length){<span class="custom-tags"
+              >@for(tag of t.tags;track tag){<span>{{tag}}</span>}</span
+            >}
             <span class="status" [class.claimed]="claimed(t)"
               >{{mine(t)?'Assigned to
               you':claimed(t)?'Claimed':'Available'}}</span
@@ -113,6 +133,7 @@
               <runloom-icon name="workflow" />{{t.definition}}
             </div>
             <h2>{{t.prompt}}</h2>
+            <button (click)="showHistory(t)">View run progress</button>
             @if(t.expires_at){<small>Due {{t.expires_at|date:'medium'}}</small>}
           </div>
           @if(t.evidence){
@@ -122,7 +143,31 @@
           </div>
           }
           <div class="detail-section">
-            @if(mine(t)){
+            @if(mine(t)){ @if(t.upload;as upload){<label
+              >Required file ({{upload.extensions.join(', ')}})<input
+                type="file"
+                #attachment
+                [accept]="upload.extensions.join(',')"
+                (change)="this.attachment.set(attachment.files?.[0])" /></label
+            >} @for(f of t.fields; track f.key){
+            <label
+              >{{f.label}} @if(f.type==='boolean'){<select
+                #val
+                [value]="entries()[f.key] ?? ''"
+                (change)="editField(f.key,val.value,f.type)"
+              >
+                <option value="">Select an answer</option>
+                <option value="true">Yes</option>
+                <option value="false">No</option></select
+              >} @else{<input
+                #val
+                [type]="f.type==='number'?'number':'text'"
+                [value]="entries()[f.key] ?? ''"
+                maxlength="2000"
+                (input)="editField(f.key,val.value,f.type)"
+              />}
+            </label>
+            }
             <label
               >Decision reason<textarea
                 #note
@@ -136,9 +181,10 @@
               <button
                 class="primary"
                 (click)="act(t,'approve')"
-                [disabled]="busy()||!reason().trim()"
+                [disabled]="busy()||!reason().trim()||!complete(t)"
               >
-                <runloom-icon name="check" />Approve
+                <runloom-icon name="check" />{{t.fields?.length ? "Confirm and
+                resume" : "Approve"}}
               </button>
               <button
                 class="reject"
