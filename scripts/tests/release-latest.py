@@ -45,12 +45,21 @@ elif name == "gh":
         raise RuntimeError(args)
 elif name == "docker":
     assert args[:2] == ["buildx", "imagetools"]
-    if args[2] == "inspect":
+    if args[2:4] == ["inspect", "--raw"]:
+        assert args[-1].split("@")[-1] in state["tags"].values()
+        print(json.dumps({"manifests": [{"platform": {"os": "linux", "architecture": arch}}
+                                        for arch in ("amd64", "arm64")]}))
+    elif args[2] == "inspect":
         print("Digest:", state["tags"][args[-1]])
     elif args[2] == "create":
         target = args[args.index("--tag") + 1]
         if os.environ.get("FAIL_IMAGE") in (target,): sys.exit(1)
-        state["tags"][target] = args[-1].split("@", 1)[1]; save()
+        if len(args) == 7:
+            assert args[-2:] == [target.rsplit(":", 1)[0] + ":build-test-" + arch for arch in ("amd64", "arm64")]
+            state["tags"][target] = "sha256:" + "a" * 64
+        else:
+            state["tags"][target] = args[-1].split("@", 1)[1]
+        save()
     else: raise RuntimeError(args)
 elif name == "helm":
     if args[0] == "pull":
@@ -92,7 +101,8 @@ class LatestTests(unittest.TestCase):
                      GIT_CEILING_DIRECTORIES=str(self.root.parent), GIT_TERMINAL_PROMPT="0",
                      FIXTURE=str(self.root), RELEASE_DIR=str(self.root / "release"),
                      VERSION=self.version, REGISTRY="ghcr.io/test", GITHUB_REPOSITORY="test/runloom",
-                     PAGES_URL="https://example.test/", **env), capture_output=True, text=True, timeout=20)
+                     PAGES_URL="https://example.test/") |
+                {"GITHUB_REF": "refs/heads/master", "RELEASE_CHANNEL": "stable"} | env, capture_output=True, text=True, timeout=20)
         self.state = json.loads((self.root / "state.json").read_text())
         return result
 
@@ -116,9 +126,32 @@ class LatestTests(unittest.TestCase):
         self.assertTrue(all(c[-2].endswith(":latest") for c in updates))
 
     def test_prerelease_never_changes_latest(self):
-        self.version = "1.0.0-rc.1"
-        self.assertEqual(self.run_release().returncode, 0)
-        self.assertEqual(self.calls(), [])
+        for channel, branch in (("rc", "release"), ("preview", "master")):
+            self.version = f"1.0.0-{channel}.1"
+            for supplied_channel in (channel, "stable"):
+                with self.subTest(version=self.version, supplied_channel=supplied_channel):
+                    result = self.run_release(RELEASE_CHANNEL=supplied_channel, GITHUB_REF=f"refs/heads/{branch}")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(self.calls(), [])
+
+    def test_preview_and_rc_publish_only_versioned_image_tags(self):
+        for channel in ("preview", "rc"):
+            self.version = f"1.0.0-{channel}.1"
+            result = self.run_release("promote", GITHUB_RUN_ID="test")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for image in IMAGES:
+                self.assertEqual(self.state["tags"][f"ghcr.io/test/{image}:{self.version}"], DIGEST)
+                self.assertEqual(self.state["tags"][f"ghcr.io/test/{image}:latest"], OLD)
+            self.assertEqual(self.state["latest"], "v0.9.0")
+
+    def test_stable_version_cannot_promote_from_wrong_channel_or_ref(self):
+        for channel, ref in (("preview", "refs/heads/master"), ("rc", "refs/heads/release"),
+                             ("", "refs/heads/master"), ("stable", "refs/heads/release"),
+                             ("stable", "refs/tags/master")):
+            with self.subTest(channel=channel, ref=ref):
+                result = self.run_release(RELEASE_CHANNEL=channel, GITHUB_REF=ref)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(self.calls(), [])
 
     def test_older_release_cannot_move_latest_backwards(self):
         self.version = "0.9.0"
@@ -188,9 +221,11 @@ class LatestTests(unittest.TestCase):
                 (destination / f"{chart}-{version}.tgz").write_text("chart fixture")
             result = self.run_release("publish")
             self.assertEqual(result.returncode, 0, result.stderr)
-        updates = [c for c in self.calls() if c[:3] == ["gh", "release", "edit"]]
-        self.assertEqual(len(updates), 2)
-        self.assertTrue(all("--latest=false" in c for c in updates))
+        for command in ("create", "edit"):
+            updates = [c for c in self.calls() if c[:3] == ["gh", "release", command]]
+            self.assertEqual(len(updates), 2)
+            self.assertTrue(all("--latest=false" in c for c in updates))
+            self.assertIn("--prerelease=true", updates[1])
 
 
 if __name__ == "__main__":

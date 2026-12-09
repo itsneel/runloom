@@ -123,7 +123,7 @@ helm pull oci://$REGISTRY/charts/runloom-ingress --version $VERSION
 
 The application chart pins the Linux AMD64 and ARM64 image indexes. The attached image-digests.tsv lists each image and its digest.
 NOTES
-    gh release create "$tag" --verify-tag --draft --prerelease="$prerelease" --title "Runloom $VERSION" \
+    gh release create "$tag" --verify-tag --draft --latest=false --prerelease="$prerelease" --title "Runloom $VERSION" \
       --generate-notes --notes-file "$out/registry-notes.md"
   fi
   gh release upload "$tag" "$out/runloom-$VERSION.tgz" "$out/runloom-ingress-$VERSION.tgz" "$out/image-digests.tsv" --clobber
@@ -137,6 +137,8 @@ latest() {
     echo "Prerelease $tag does not update latest."
     return
   fi
+  [[ ${RELEASE_CHANNEL:-} == stable && ${GITHUB_REF:-} == refs/heads/master ]] ||
+    die 'Latest promotion requires the stable release channel on master.'
   # Compare numeric SemVer components, not release dates or lexical tag order.
   # Pagination includes older releases; drafts and prereleases are not candidates.
   newest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \

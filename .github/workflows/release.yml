@@ -254,7 +254,9 @@ jobs:
 
   latest:
     needs: [source, prepare, helm-repository]
-    if: ${{ !cancelled() && needs.helm-repository.result == 'success' && needs.source.outputs.channel == 'stable' }}
+    if: >-
+      ${{ !cancelled() && needs.helm-repository.result == 'success' &&
+      github.ref == 'refs/heads/master' && needs.source.outputs.channel == 'stable' }}
     runs-on: ubuntu-24.04
     # Serialize moving tags across versions, including retries of older runs.
     concurrency:
@@ -265,6 +267,7 @@ jobs:
       contents: write
       packages: write
     env:
+      RELEASE_CHANNEL: ${{ needs.source.outputs.channel }}
       REGISTRY: ${{ needs.prepare.outputs.registry }}
       GH_TOKEN: ${{ github.token }}
     steps:
