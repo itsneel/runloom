@@ -205,7 +205,7 @@
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
-    "sha256": "9bbadf77f5e93b02432dfe90c1468d0712db912f77f74350d0f16fd28b983737"
+    "sha256": "e513627d258888a04072e1e05ad4161cdbe550eae39217a536f9ed578c8e8ef4"
   },
   "server/workflows/internal/consumer/model.go": {
     "destination": "content/sources/server/workflows/internal/consumer/model.go",
@@ -221,7 +221,7 @@
   },
   "server/workflows/internal/api/consumer_test.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer_test.go",
-    "sha256": "f9f7bac46e71447d0ac92799623986019244bf1bfbbddb854184a86799abc248"
+    "sha256": "f9a5d6e30de22ac4628b352ba77501c6487a5487a597b671405c615c79fe3970"
   },
   "server/workflows/internal/api/server.go": {
     "destination": "content/sources/server/workflows/internal/api/server.go",

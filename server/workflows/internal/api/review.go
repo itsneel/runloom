@@ -81,7 +81,7 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 			}
 			for _, gate := range row.State.WaitingApprovals {
 				if gate.Group == member.Group && gate.TaskID != "" {
-					tasks = append(tasks, reviewTask{ApprovalGate: gate, Tags: row.Metadata.CustomTags(), Workflow: row.WorkflowID, Run: row.TemporalRunID, Definition: row.DefinitionID})
+					tasks = append(tasks, reviewTask{ApprovalGate: gate, Tags: row.Tags, Workflow: row.WorkflowID, Run: row.TemporalRunID, Definition: row.DefinitionID})
 				}
 			}
 		}

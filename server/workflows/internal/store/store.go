@@ -15,10 +15,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/usage"
-	"github.com/google/uuid"
 )
 
 // Compare the stored JSON contract, including authoring metadata. The server
@@ -49,6 +49,7 @@ type Summary struct {
 }
 
 type RunRecord struct {
+	Tags              []string                 `json:"tags,omitempty" bson:"tags,omitempty"`
 	MCPTestOwner      string                   `json:"mcp_test_owner,omitempty" bson:"mcp_test_owner,omitempty"`
 	Metadata          *model.ExecutionMetadata `json:"metadata,omitempty" bson:"metadata,omitempty"`
 	ObservedAt        time.Time                `json:"observed_at,omitempty" bson:"observed_at,omitempty"`

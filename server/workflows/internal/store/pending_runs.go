@@ -41,7 +41,7 @@ func (s *Store) PendingRuns(ctx context.Context, after string, limit int) ([]Run
 }
 
 func (s *PostgresStore) PendingRuns(ctx context.Context, after string, limit int) ([]RunRecord, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT workflow_id, temporal_run_id, definition_id, definition_version, trigger_type, input, temporal_status, state, output, created_at, updated_at, completed_at, metadata FROM runloom_runs WHERE workflow_id > $1 AND NOT (temporal_status = ANY($2)) ORDER BY workflow_id LIMIT $3`, after, terminalStatuses, pageLimit(limit))
+	rows, err := s.db.QueryContext(ctx, `SELECT workflow_id, temporal_run_id, definition_id, definition_version, trigger_type, input, temporal_status, state, output, created_at, updated_at, completed_at, metadata, tags FROM runloom_runs WHERE workflow_id > $1 AND NOT (temporal_status = ANY($2)) ORDER BY workflow_id LIMIT $3`, after, terminalStatuses, pageLimit(limit))
 	if err != nil {
 		return nil, err
 	}

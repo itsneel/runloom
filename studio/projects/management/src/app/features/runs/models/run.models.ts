@@ -1,6 +1,6 @@
 export interface RunRecord {
+  tags?: string[];
   metadata?: {
-    tags?: string[];
     namespace: string;
     org_id: string;
     team_id: string;

@@ -9,11 +9,11 @@ import (
 	"sort"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/protection"
 	"github.com/itsneel/runloom/workflows/internal/recordset"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 )
@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS runloom_runs (
 CREATE INDEX IF NOT EXISTS runloom_runs_definition_created_idx
   ON runloom_runs (definition_id, created_at DESC);
 ALTER TABLE runloom_runs ADD COLUMN IF NOT EXISTS metadata JSONB;
+ALTER TABLE runloom_runs ADD COLUMN IF NOT EXISTS tags JSONB;
 CREATE INDEX IF NOT EXISTS runloom_runs_created_id_idx ON runloom_runs (created_at DESC, workflow_id DESC);
 CREATE INDEX IF NOT EXISTS runloom_runs_project_tag_idx ON runloom_runs ((metadata->>'project_id'), created_at DESC, workflow_id DESC);
 CREATE INDEX IF NOT EXISTS runloom_runs_source_tag_idx ON runloom_runs ((metadata->>'source'), created_at DESC, workflow_id DESC);
@@ -391,6 +392,10 @@ DO UPDATE SET body=EXCLUDED.body, created_at=CURRENT_TIMESTAMP`, definitionID, b
 
 func (s *PostgresStore) RecordRunStart(value RunRecord) (RunRecord, error) {
 	value = normalizeRun(value)
+	tags, err := json.Marshal(value.Tags)
+	if err != nil {
+		return value, err
+	}
 	metadata, err := json.Marshal(value.Metadata)
 	if err != nil {
 		return value, err
@@ -407,10 +412,10 @@ func (s *PostgresStore) RecordRunStart(value RunRecord) (RunRecord, error) {
 	_, err = tx.Exec(`
 INSERT INTO runloom_runs (
  workflow_id, temporal_run_id, definition_id, definition_version, trigger_type,
- input, temporal_status, state, output, created_at, updated_at, completed_at, metadata
-) VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,NULL,$8,$9,NULL,$10)`,
+ input, temporal_status, state, output, created_at, updated_at, completed_at, metadata, tags
+) VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,NULL,$8,$9,NULL,$10,$11)`,
 		value.WorkflowID, value.TemporalRunID, value.DefinitionID, value.DefinitionVersion,
-		value.TriggerType, input, value.TemporalStatus, value.CreatedAt, value.UpdatedAt, metadata)
+		value.TriggerType, input, value.TemporalStatus, value.CreatedAt, value.UpdatedAt, metadata, tags)
 	if err != nil {
 		return value, err
 	}
@@ -491,7 +496,7 @@ completed_at=COALESCE(completed_at,$5), observed_at=$7 WHERE workflow_id=$6`,
 }
 
 func (s *PostgresStore) GetRun(workflowID string) (RunRecord, error) {
-	row := s.db.QueryRow(`SELECT workflow_id, temporal_run_id, definition_id, definition_version, trigger_type, input, temporal_status, state, output, created_at, updated_at, completed_at, metadata FROM runloom_runs WHERE workflow_id=$1`, workflowID)
+	row := s.db.QueryRow(`SELECT workflow_id, temporal_run_id, definition_id, definition_version, trigger_type, input, temporal_status, state, output, created_at, updated_at, completed_at, metadata, tags FROM runloom_runs WHERE workflow_id=$1`, workflowID)
 	value, err := scanRun(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return value, ErrNotFound
@@ -500,7 +505,7 @@ func (s *PostgresStore) GetRun(workflowID string) (RunRecord, error) {
 }
 
 func (s *PostgresStore) ListRuns(limit int) ([]RunRecord, error) {
-	rows, err := s.db.Query(`SELECT workflow_id, temporal_run_id, definition_id, definition_version, trigger_type, input, temporal_status, state, output, created_at, updated_at, completed_at, metadata FROM runloom_runs ORDER BY created_at DESC LIMIT $1`, limit)
+	rows, err := s.db.Query(`SELECT workflow_id, temporal_run_id, definition_id, definition_version, trigger_type, input, temporal_status, state, output, created_at, updated_at, completed_at, metadata, tags FROM runloom_runs ORDER BY created_at DESC LIMIT $1`, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -651,16 +656,21 @@ func scanPostgresCommit(scanner rowScanner) (DefinitionCommit, error) {
 
 func scanRun(scanner rowScanner) (RunRecord, error) {
 	var value RunRecord
-	var input, state, output, metadata []byte
+	var input, state, output, metadata, tags []byte
 	var created, updated time.Time
 	var completed sql.NullTime
 	err := scanner.Scan(&value.WorkflowID, &value.TemporalRunID, &value.DefinitionID, &value.DefinitionVersion,
-		&value.TriggerType, &input, &value.TemporalStatus, &state, &output, &created, &updated, &completed, &metadata)
+		&value.TriggerType, &input, &value.TemporalStatus, &state, &output, &created, &updated, &completed, &metadata, &tags)
 	if err != nil {
 		return value, err
 	}
 	if err := protection.Unmarshal("run/"+value.WorkflowID+"/input", input, &value.Input); err != nil {
 		return value, err
+	}
+	if len(tags) > 0 {
+		if err := json.Unmarshal(tags, &value.Tags); err != nil {
+			return value, err
+		}
 	}
 	if len(metadata) > 0 {
 		if err := json.Unmarshal(metadata, &value.Metadata); err != nil {

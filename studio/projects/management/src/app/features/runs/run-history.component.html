@@ -106,7 +106,7 @@
               ><small *ngIf="testRun(run)">Test execution</small>
             </td>
             <td>
-              <div class="run-tags" aria-label="Consumer tags" *ngIf="run.metadata?.tags?.length"><span class="run-tag" *ngFor="let tag of run.metadata?.tags">{{ tag }}</span></div>
+              <div class="run-tags" aria-label="Consumer tags" *ngIf="run.tags?.length"><span class="run-tag" *ngFor="let tag of run.tags">{{ tag }}</span></div>
           <div class="run-tags" *ngIf="tagsOf(run).length; else legacyTags">
                 <span *ngFor="let tag of tagsOf(run).slice(0, 4)" class="run-tag">
                   <span>{{ tag.label }}</span><strong>{{ tag.value }}</strong>
@@ -185,7 +185,7 @@
             Recorded {{ history.run.updated_at | date: 'medium' }} · Duration
             {{ durationLabel(history.run) }}
           </p>
-          <div class="run-tags" aria-label="Consumer tags" *ngIf="history.run.metadata?.tags?.length"><span class="run-tag" *ngFor="let tag of history.run.metadata?.tags">{{ tag }}</span></div>
+          <div class="run-tags" aria-label="Consumer tags" *ngIf="history.run.tags?.length"><span class="run-tag" *ngFor="let tag of history.run.tags">{{ tag }}</span></div>
           <div class="run-tags" aria-label="Run tags">
             <button
               *ngFor="let tag of tagsOf(history.run)"

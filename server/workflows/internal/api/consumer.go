@@ -372,12 +372,6 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 		}
 		return cerror(422, "invalid_workflow", "Workflow or pinned dependencies are invalid.")
 	}
-	if len(body.Tags) > 0 {
-		if prepared.Metadata == nil {
-			return fmt.Errorf("missing execution metadata")
-		}
-		prepared.Metadata.Tags = body.Tags
-	}
 	tagRun(&prepared, id, "consumer", false)
 	// Refresh active reservations before enforcing concurrency. Unknown executions
 	// retain their slot; an outage must never accidentally release quota.
@@ -495,7 +489,7 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 		}
 	}
 	if _, err = s.modules.Runs.GetRun(id); errors.Is(err, store.ErrNotFound) {
-		_, err = s.modules.Runs.RecordRunStart(store.RunRecord{Metadata: input.Metadata, WorkflowID: id, TemporalRunID: run.TemporalRunID, DefinitionID: body.DefinitionID, DefinitionVersion: body.Version, TriggerType: "consumer", Input: input.Input, TemporalStatus: run.Status})
+		_, err = s.modules.Runs.RecordRunStart(store.RunRecord{Tags: body.Tags, Metadata: input.Metadata, WorkflowID: id, TemporalRunID: run.TemporalRunID, DefinitionID: body.DefinitionID, DefinitionVersion: body.Version, TriggerType: "consumer", Input: input.Input, TemporalStatus: run.Status})
 		if err != nil {
 			if _, readErr := s.modules.Runs.GetRun(id); readErr != nil {
 				return err

@@ -718,7 +718,7 @@ func TestConsumerCustomRunTags(t *testing.T) {
 	require.NoError(t, err)
 	record, err := tenant.backend.GetRun(id)
 	require.NoError(t, err)
-	require.Equal(t, []string{"customer", "east", "invoice"}, record.Metadata.CustomTags())
+	require.Equal(t, []string{"customer", "east", "invoice"}, record.Tags)
 	body["tags"] = []string{"invoice", "east", "customer"}
 	require.Equal(t, 202, f.call("POST", "/api/v1/runs", a.ClientID, "custom-tags", body).Code)
 	body["tags"] = []string{"east"}

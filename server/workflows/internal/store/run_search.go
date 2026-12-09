@@ -126,7 +126,7 @@ func (s *PostgresStore) SearchRuns(ctx context.Context, f RunFilter) ([]RunRecor
 		conditions = append(conditions, fmt.Sprintf("metadata->>'%s' = $%d", f.TagKey, len(args)))
 	}
 	args = append(args, f.Limit, f.Offset)
-	query := `SELECT workflow_id, temporal_run_id, definition_id, definition_version, trigger_type, input, temporal_status, state, output, created_at, updated_at, completed_at, metadata FROM runloom_runs WHERE ` + strings.Join(conditions, " AND ") + fmt.Sprintf(" ORDER BY created_at DESC, workflow_id DESC LIMIT $%d OFFSET $%d", len(args)-1, len(args))
+	query := `SELECT workflow_id, temporal_run_id, definition_id, definition_version, trigger_type, input, temporal_status, state, output, created_at, updated_at, completed_at, metadata, tags FROM runloom_runs WHERE ` + strings.Join(conditions, " AND ") + fmt.Sprintf(" ORDER BY created_at DESC, workflow_id DESC LIMIT $%d OFFSET $%d", len(args)-1, len(args))
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
