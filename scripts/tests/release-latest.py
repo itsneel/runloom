@@ -84,8 +84,10 @@ class LatestTests(unittest.TestCase):
 
     def run_release(self, command="latest", **env):
         (self.root / "state.json").write_text(json.dumps(self.state))
-        result = subprocess.run(["bash", str(ROOT / "scripts/release.sh"), command], cwd=ROOT,
+        result = subprocess.run(["bash", str(ROOT / "scripts/release.sh"), command], cwd=self.root,
             env=dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ["PATH"],
+                     GIT_ALLOW_PROTOCOL="file", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                     GIT_CEILING_DIRECTORIES=str(self.root.parent), GIT_TERMINAL_PROMPT="0",
                      FIXTURE=str(self.root), RELEASE_DIR=str(self.root / "release"),
                      VERSION=self.version, REGISTRY="ghcr.io/test", GITHUB_REPOSITORY="test/runloom",
                      PAGES_URL="https://example.test/", **env), capture_output=True, text=True, timeout=20)

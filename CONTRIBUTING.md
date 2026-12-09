@@ -106,6 +106,12 @@ Image tag updates across repositories are not atomic. If promotion fails partway
 
 Release promotion behavior was checked on 2026-11-18 in the working tree using `python3 scripts/tests/release-latest.py`. These tests replace GitHub and registry commands with local fixtures; they cover version ordering, prereleases, failed lookups, digest validation and partial-update retries without publishing packages. GitHub's hosted execution and registry writes require verification on an actual release.
 
+### Go SDK tags in a manual release
+
+**Release Runloom** also publishes the versions of `sdk/go-auth` and `sdk/go-observability` pinned in the services’ `go.mod` files. Stable and release-candidate runs both use these SDK pins. For example, an application release of `1.2.3-rc.1` can publish `sdk/go-auth/v0.1.0` and reuse `sdk/go-observability/v0.2.0`.
+
+The workflow checks the tags before reserving the application version. After verifying the images and packaging and checking the charts, it creates missing SDK tags on the selected commit in one atomic Git push. It then uploads the charts and publishes the GitHub Release. If a later step fails, a retry reuses the published SDK tags. Each existing SDK tag must match the contents of its module directory. If those contents have changed, bump that SDK’s pin in its consumers, refresh the corresponding checksums and vendor snapshots, and rerun the release. Consumers can then install a published version with a command such as `go get github.com/itsneel/runloom/sdk/go-auth@v0.1.0`.
+
 ## Pull requests and review
 
 The independent documentation application lives in `docs-site/`. Run `make test-docs` and `make test-docs-browser` for changes to its UI or rendering. Existing guides remain canonical in `docs/`; `make sync-docs` explicitly refreshes packaged guide and OpenAPI snapshots, while `make check-docs-sync` detects drift. Ordinary documentation builds never read or build sibling projects. New introductory tutorials belong in `docs-site/content/`. See [documentation maintenance](docs-site/README.md).

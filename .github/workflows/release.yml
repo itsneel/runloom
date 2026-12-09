@@ -50,6 +50,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Test Go SDK tag publication and downloads
+        run: python3 scripts/tests/release-go-sdks.py
       - name: Test Helm repository indexing and downloads
         run: python3 scripts/tests/helm-repository.py
       - name: Test release latest promotion
@@ -62,6 +64,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          gh auth setup-git
+          python3 scripts/release-go-sdks.py check
           bash scripts/release.sh reserve
           echo "registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
 
@@ -121,7 +125,11 @@ jobs:
         run: |
           bash scripts/release.sh package
           bash scripts/tests/release-charts.sh
-      - name: Push charts, verify registry downloads, and publish GitHub Release
+      - name: Publish pinned Go SDK tags
+        run: |
+          gh auth setup-git
+          python3 scripts/release-go-sdks.py publish
+      - name: Push charts, verify registry downloads, and publish the GitHub Release
         env:
           PAGES_URL: ${{ needs.prepare.outputs.pages_url }}
         run: bash scripts/release.sh publish
