@@ -958,6 +958,15 @@ export class App implements OnInit, OnDestroy {
       this.notify('Keep or discard your node edits before saving or testing the workflow.', true);
       return false;
     }
+    const missingExtensions = allDefinitionSteps(this.definition).find(step => {
+      if (step.type !== 'file') return false;
+      const extensions = step.file?.allowed_extensions;
+      return !Array.isArray(extensions) || !extensions.some(ext => typeof ext === 'string' && ext.trim());
+    });
+    if (missingExtensions) {
+      this.notify(`Enter at least one allowed extension for File operation "${missingExtensions.name || missingExtensions.id}".`, true);
+      return false;
+    }
     if (
       !this.hasUnappliedJson &&
       this.editor.stepDataDrafts.size === 0 &&

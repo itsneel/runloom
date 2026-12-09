@@ -40,7 +40,7 @@ func TestFileSizeBoundariesAndAtomicCopy(t *testing.T) {
 	if err := os.WriteFile(file, []byte("input"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	read := Operation{Action: "read", Path: "input.csv"}
+	read := Operation{Action: "read", Path: "input.csv", AllowedExtensions: []string{".csv"}}
 	for _, size := range []int64{InlineBytes, InlineBytes + 1, DefaultMaxBytes} {
 		if err := os.Truncate(file, size); err != nil {
 			t.Fatal(err)
@@ -90,7 +90,7 @@ func TestFileSizeBoundariesAndAtomicCopy(t *testing.T) {
 	if data, err := os.ReadFile(dest); err != nil || string(data) != "original" {
 		t.Fatal("destination changed", err)
 	}
-	if _, err = run(Operation{Action: "write", Path: "result.csv", Content: "YWJjZA==", MaxSizeBytes: &nodeLimit}, DefaultMaxBytes); !errors.Is(err, ErrFileSize) {
+	if _, err = run(Operation{Action: "write", Path: "result.csv", Content: "YWJjZA==", MaxSizeBytes: &nodeLimit, AllowedExtensions: []string{".csv"}}, DefaultMaxBytes); !errors.Is(err, ErrFileSize) {
 		t.Fatal(err)
 	}
 }
@@ -106,6 +106,19 @@ func TestStreamRejectsOversizeBeforeDestinationWrite(t *testing.T) {
 		}, func(io.ReadSeeker) error { t.Fatal("published oversized stream"); return nil })
 		if !errors.Is(err, ErrFileSize) {
 			t.Fatal(action, err)
+		}
+	}
+}
+
+func TestFileOperationsRequireExtensions(t *testing.T) {
+	for _, action := range []string{"list", "read", "write", "delete"} {
+		for _, extensions := range [][]string{nil, {}, {""}, {" "}, {"*"}} {
+			op := Operation{ConnectionID: "docs", Action: action, Path: "report.csv", AllowedExtensions: extensions}
+			for _, resolved := range []bool{false, true} {
+				if op.Validate(resolved) == nil {
+					t.Errorf("%s accepted %q (resolved=%v)", action, extensions, resolved)
+				}
+			}
 		}
 	}
 }

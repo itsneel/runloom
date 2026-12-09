@@ -2233,7 +2233,8 @@
           "required": [
             "connection_id",
             "operation",
-            "path"
+            "path",
+            "allowed_extensions"
           ],
           "properties": {
             "connection_id": {
@@ -2270,9 +2271,10 @@
             },
             "allowed_extensions": {
               "type": "array",
+              "minItems": 1,
               "maxItems": 64,
               "items": {"type": "string", "maxLength": 32, "pattern": "^\\.[A-Za-z0-9]+(\\.[A-Za-z0-9]+)*$"},
-              "description": "Case-insensitive filename suffixes. Omit or leave empty to allow all extensions."
+              "description": "At least one case-insensitive filename suffix is required for every file operation."
             }
           }
         },

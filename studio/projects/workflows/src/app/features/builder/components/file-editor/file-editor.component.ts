@@ -22,7 +22,7 @@ export class FileEditor {
   updateExtensions(file: NonNullable<WorkflowStep['file']>, text: string): void {
     this.extensionText = text;
     const extensions = text.split(',').map(value => value.trim()).filter(Boolean);
-    file.allowed_extensions = extensions.length ? extensions : undefined;
+    file.allowed_extensions = extensions;
     this.changed.emit();
   }
   private readonly auth = inject(AuthService);

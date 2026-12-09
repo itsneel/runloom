@@ -13,3 +13,7 @@ textarea {
   border-radius: 6px;
   padding: 8px;
 }
+
+input[aria-invalid='true'] {
+  border-color: var(--rl-danger);
+}

@@ -50,7 +50,7 @@ export interface WorkflowStep {
     content?: string;
     source_path?: string;
     max_size_bytes?: number;
-    allowed_extensions?: string[];
+    allowed_extensions: string[];
   };
   database?: DatabaseOperation;
   prompt_template?: PromptTemplate;

@@ -86,6 +86,21 @@ test('node details remain readable for viewers and when another session holds th
   }
 });
 
+test('File nodes in a signal handler require an extension before Studio saves or tests', () => {
+  const {app} = builder();
+  const file = {connection_id: 'archive', operation: 'list', path: '.'};
+  app.replaceDefinition({...app.definition, signal_handlers: [{
+    name: 'incoming', steps: [{id: 'list-files', type: 'file', file}],
+  }]});
+  for (const extensions of [undefined, [], [' ']]) {
+    file.allowed_extensions = extensions;
+    assert.equal(app.canSaveEditors(), false);
+    assert.match(app.message, /allowed extension.*list-files/);
+  }
+  file.allowed_extensions = ['.csv'];
+  assert.equal(app.canSaveEditors(), true);
+});
+
 test('draft snapshots ignore publishing version and normalize empty condition paths', () => {
   const {app} = builder();
   const definition = {...app.definition, steps: [{id: 'condition', type: 'condition'}]};

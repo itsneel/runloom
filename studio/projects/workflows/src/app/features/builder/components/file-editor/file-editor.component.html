@@ -18,11 +18,15 @@
     </select></label
   >
   <label>Relative path<input [(ngModel)]="file.path" (ngModelChange)="changed.emit()" /></label>
-  <label>Allowed extensions (optional)
-    <input [ngModel]="extensionText ?? file.allowed_extensions?.join(', ')"
+  <label>Allowed extensions (required)
+    <input required [attr.aria-invalid]="!file.allowed_extensions?.length"
+      [attr.aria-describedby]="file.allowed_extensions?.length ? null : 'file-extensions-error'" [ngModel]="extensionText ?? file.allowed_extensions?.join(', ')"
       (ngModelChange)="updateExtensions(file, $event)" (blur)="extensionText = undefined"
       placeholder=".csv, .pdf, .tar.gz" />
   </label>
+  @if (!file.allowed_extensions?.length) {
+    <small id="file-extensions-error">Enter at least one file extension, such as .csv.</small>
+  }
   @if (file.operation === 'read' || file.operation === 'write') {
     <label>Maximum file size (MB)
       <input type="number" min="0.000001" step="0.000001"

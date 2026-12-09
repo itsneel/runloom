@@ -3,7 +3,7 @@
     "id": "list-receipts",
     "type": "file",
     "name": "List receipt files",
-    "file": {"connection_id": "receipts", "operation": "list", "path": "."}
+    "file": {"connection_id": "receipts", "operation": "list", "path": ".", "allowed_extensions": [".pdf"]}
   },
   "decision": {
     "id": "choose-one",

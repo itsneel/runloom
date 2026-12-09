@@ -20,7 +20,7 @@ var extension = regexp.MustCompile(`^\.[A-Za-z0-9]+(\.[A-Za-z0-9]+)*$`)
 
 type Operation struct {
 	MaxSizeBytes      *int64   `json:"max_size_bytes,omitempty"`
-	AllowedExtensions []string `json:"allowed_extensions,omitempty"`
+	AllowedExtensions []string `json:"allowed_extensions"`
 	SourcePath        string   `json:"source_path,omitempty"`
 	ConnectionID      string   `json:"connection_id"`
 	Action            string   `json:"operation"`
@@ -34,6 +34,9 @@ func (o Operation) Validate(resolved bool) error {
 	}
 	if o.MaxSizeBytes != nil && *o.MaxSizeBytes <= 0 {
 		return errors.New("maximum file size must be positive")
+	}
+	if len(o.AllowedExtensions) == 0 {
+		return errors.New("at least one allowed file extension is required")
 	}
 	if len(o.AllowedExtensions) > 64 {
 		return errors.New("use at most 64 file extensions")
@@ -68,9 +71,6 @@ func (o Operation) Validate(resolved bool) error {
 }
 
 func (o Operation) allows(name string) bool {
-	if len(o.AllowedExtensions) == 0 {
-		return true
-	}
 	name = strings.ToLower(name)
 	for _, ext := range o.AllowedExtensions {
 		if strings.HasSuffix(name, strings.ToLower(ext)) {
