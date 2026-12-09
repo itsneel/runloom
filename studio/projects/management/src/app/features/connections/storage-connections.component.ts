@@ -1,8 +1,8 @@
-import { Component, Input, OnChanges, inject, signal } from '@angular/core';
+import { Component, ElementRef, Input, OnChanges, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { AuthService, TableAction, injectDialogs } from '@runloom/studio-platform';
+import { AuthService, TableAction, UiIcon, injectDialogs } from '@runloom/studio-platform';
 
 interface StorageConnection {
   id: string;
@@ -29,13 +29,14 @@ const blank = (): StorageConnection => ({
 
 @Component({
   selector: 'runloom-storage-connections',
-  imports: [FormsModule, TableAction],
+  imports: [FormsModule, TableAction, UiIcon],
   templateUrl: './storage-connections.component.html',
-  styleUrls: ['../../shared/styles/management-forms.scss', './connections.component.scss'],
+  styleUrls: ['../../shared/styles/management-forms.scss', './connections.component.scss', '../../shared/styles/credential-dialog.scss'],
 })
 export class StorageConnections implements OnChanges {
   @Input() orgId = '';
   @Input() teamId = '';
+  @ViewChild('editor') private editor?: ElementRef<HTMLDialogElement>;
   readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly dialogs = injectDialogs();
@@ -72,7 +73,8 @@ export class StorageConnections implements OnChanges {
     }
   }
   draft = blank();
-  editing = false;
+  selectedId = '';
+  private savedDraft = '';
   get endpoint() {
     return (
       '/api/v1/studio/orgs/' +
@@ -86,8 +88,7 @@ export class StorageConnections implements OnChanges {
     this.items.set([]);
     this.secretNames.set([]);
     this.secretError.set('');
-    this.editing = false;
-    this.draft = blank();
+    this.close();
     this.message.set('');
     this.busy.set(false);
     if (this.teamId) void this.reload();
@@ -103,11 +104,26 @@ export class StorageConnections implements OnChanges {
   }
   edit(c?: StorageConnection) {
     this.draft = c ? { ...c, name: c.name || c.id } : { ...blank(), id: 'conn-' + crypto.randomUUID() };
-    this.editing = true;
+    this.selectedId = c?.id ?? '';
+    this.savedDraft = JSON.stringify(this.draft);
+    this.editor?.nativeElement.showModal();
     void this.loadSecretNames();
     this.message.set('');
   }
+  private close() {
+    this.editor?.nativeElement.close();
+    this.draft = blank();
+    this.selectedId = '';
+  }
+  async dismiss() {
+    if (this.busy()) return;
+    const url = this.endpoint;
+    if (JSON.stringify(this.draft) !== this.savedDraft &&
+      !(await this.dialogs.confirm('Discard the changes to this storage connection?', { title: 'Discard changes?', confirmText: 'Discard' }))) return;
+    if (url === this.endpoint) this.close();
+  }
   async save() {
+    if (this.busy()) return;
     const url = this.endpoint;
     this.busy.set(true);
     try {
@@ -115,7 +131,7 @@ export class StorageConnections implements OnChanges {
         this.http.put(url + '/' + encodeURIComponent(this.draft.id), this.draft),
       );
       if (url === this.endpoint) {
-        this.editing = false;
+        this.close();
         await this.reload();
       }
     } catch (e: any) {

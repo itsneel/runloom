@@ -1,57 +1,43 @@
 <section class="connections">
   <header class="toolbar">
-    <h2>Storage connections</h2>
+    <h2 id="storage-heading">Storage connections</h2>
     @if (auth.teamAdmin()) {
-      <button type="button" (click)="edit()">Add storage connection</button>
+      <button type="button" (click)="edit()" [disabled]="busy()"><runloom-icon name="plus" /> Add storage connection</button>
     }
   </header>
-  @if (message()) {
-    <p role="status">{{ message() }}</p>
-  }
-  <table>
-    <thead>
-      <tr>
-        <th>Connection</th>
-        <th>Provider</th>
-        <th>Location</th>
-        <th>Access</th>
-        <th>Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (c of items(); track c.id) {
-        <tr>
-          <td>{{ c.name || c.id }}</td>
-          <td>{{ c.provider }}</td>
-          <td>{{ c.container }}/{{ c.prefix }}</td>
-          <td>{{ c.writable ? 'Read and write' : 'Read only' }}</td>
-          <td>
+  @if (message() && !editor.open) { <p role="status">{{ message() }}</p> }
+  <div class="table-scroll">
+    <table aria-labelledby="storage-heading">
+      <thead><tr>
+        <th scope="col">Connection</th><th scope="col">Provider</th><th scope="col">Location</th><th scope="col">Access</th>
+        @if (auth.teamAdmin()) { <th scope="col">Actions</th> }
+      </tr></thead>
+      <tbody>
+        @for (c of items(); track c.id) {
+          <tr>
+            <th scope="row">{{ c.name || c.id }}</th>
+            <td>{{ c.provider === 'gcs' ? 'Google Cloud Storage' : c.provider === 's3' ? 'Amazon S3' : c.provider === 'azure' ? 'Azure Blob Storage' : 'Mounted NFS' }}</td>
+            <td>{{ c.container }}{{ c.prefix ? '/' + c.prefix : '' }}</td>
+            <td>{{ c.writable ? 'Read and write' : 'Read only' }}</td>
             @if (auth.teamAdmin()) {
-              <button
-                type="button"
-                rlTableAction="edit"
-                [actionLabel]="'Edit ' + (c.name || c.id)"
-                (click)="edit(c)"
-              ></button>
-              <button
-                type="button"
-                rlTableAction="trash"
-                [actionLabel]="'Delete ' + (c.name || c.id)"
-                (click)="remove(c)"
-              ></button>
+              <td><div class="row-actions">
+                <button type="button" rlTableAction="edit" [disabled]="busy()" [actionLabel]="'Edit ' + (c.name || c.id)" (click)="edit(c)"></button>
+                <button type="button" class="danger" rlTableAction="trash" [disabled]="busy()" [actionLabel]="'Delete ' + (c.name || c.id)" (click)="remove(c)"></button>
+              </div></td>
             }
-          </td>
-        </tr>
-      } @empty {
-        <tr>
-          <td colspan="5">No storage connections.</td>
-        </tr>
-      }
-    </tbody>
-  </table>
-  @if (editing && auth.teamAdmin()) {
-    <form #form="ngForm" (ngSubmit)="save()">
-      <fieldset [disabled]="busy()">
+          </tr>
+        } @empty {
+          <tr><td class="empty" [attr.colspan]="auth.teamAdmin() ? 5 : 4">No storage connections.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <dialog #editor class="credential-dialog" aria-labelledby="storage-editor-heading" (cancel)="$event.preventDefault(); dismiss()">
+    @if (auth.teamAdmin()) {
+      <form #form="ngForm" (ngSubmit)="form.valid && save()">
+        <header><h2 id="storage-editor-heading">{{ selectedId ? 'Edit storage connection' : 'Add storage connection' }}</h2></header>
+        @if (message()) { <p role="alert">{{ message() }}</p> }
+        <fieldset [disabled]="busy()">
         <label
           >Name<input
             required
@@ -114,13 +100,16 @@
               target="_blank" rel="noopener noreferrer">Open {{ draft.provider === 'nfs' ? 'mount setup' : 'credential setup' }} guide</a></p>
         }
         <label>Relative prefix (optional)<input name="prefix" [(ngModel)]="draft.prefix" /></label>
-        <label
+        <label class="check"
           ><input name="writable" type="checkbox" [(ngModel)]="draft.writable" />Allow writes and
           deletes</label
         >
-        <button type="submit" [disabled]="form.invalid">Save connection</button>
-        <button type="button" (click)="editing = false">Cancel</button>
-      </fieldset>
-    </form>
-  }
+        </fieldset>
+        <footer>
+          <button type="button" [disabled]="busy()" (click)="dismiss()">Cancel</button>
+          <button type="submit" [disabled]="busy() || form.invalid">Save connection</button>
+        </footer>
+      </form>
+    }
+  </dialog>
 </section>

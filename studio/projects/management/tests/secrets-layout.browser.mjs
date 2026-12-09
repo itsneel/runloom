@@ -27,6 +27,18 @@ try {
   });
   const vault = page.locator('runloom-workflow-secrets');
   await vault.getByRole('heading', { name: 'Saved secrets 2' }).waitFor();
+  await vault.getByRole('button', { name: 'Add secret', exact: true }).click();
+  const create = vault.getByRole('dialog', { name: 'Add secret', exact: true });
+  assert.equal(await create.getByLabel('Secret name').inputValue(), '');
+  await page.keyboard.press('Escape');
+  await create.waitFor({ state: 'hidden' });
+  await vault.getByRole('button', { name: 'Edit secret asg', exact: true }).click();
+  const edit = vault.getByRole('dialog', { name: 'Edit secret', exact: true });
+  assert.equal(await edit.getByLabel('Secret name').inputValue(), 'asg');
+  assert.equal(await edit.getByLabel('Secret value').inputValue(), '');
+  assert.equal(await edit.getByLabel('Secret name').evaluate(input => input.readOnly), true);
+  await edit.getByRole('button', { name: 'Cancel' }).click();
+  await edit.waitFor({ state: 'hidden' });
   for (const theme of ['light', 'dark']) {
     await page.evaluate(theme => document.documentElement.setAttribute('data-theme', theme), theme);
     for (const width of [1440, 768, 390]) {
@@ -35,7 +47,7 @@ try {
       assert.equal(await rows.count(), 2);
       for (const row of await rows.all()) {
         const name = await row.locator('.secret-name').boundingBox();
-        const button = await row.getByRole('button').boundingBox();
+        const button = await row.getByRole('button', {name: /^Delete secret /}).boundingBox();
         assert(name && button);
         assert(name.x + name.width + 10 <= button.x, 'Name and action need a visible gap');
         assert(button.height >= 44, 'Delete must have a touch-sized target');
@@ -53,7 +65,7 @@ try {
   await vault.getByRole('button', { name: 'Delete secret asg', exact: true }).click();
   await page.getByRole('dialog').getByTestId('dialog-confirm').click();
   await vault.getByRole('heading', { name: 'Saved secrets 1' }).waitFor();
-  await vault.locator('.secret-row').getByRole('button').click();
+  await vault.locator('.secret-row').getByRole('button', {name: /^Delete secret /}).click();
   await page.getByRole('dialog').getByTestId('dialog-confirm').click();
   await vault.getByText('No workflow secrets in this team.', { exact: true }).waitFor();
   await vault.getByRole('heading', { name: 'Saved secrets 0' }).waitFor();

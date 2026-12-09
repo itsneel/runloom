@@ -21,9 +21,10 @@ try {
   const endpoint = `/api/v1/studio/orgs/${org.id}/teams/${team.id}/secrets/${secret}`;
   cleanup = () => fetch(base + endpoint, {method: 'DELETE', headers: {Authorization: token}});
   const vault = page.locator('runloom-workflow-secrets');
+  await vault.getByRole('button', {name: 'Add secret'}).click();
   const name = vault.getByLabel('Secret name', {exact: true});
   const value = vault.getByLabel('Secret value', {exact: true});
-  const save = vault.getByRole('button', {name: 'Save / replace secret', exact: true});
+  const save = vault.getByRole('button', {name: 'Save secret', exact: true});
   let saves = 0;
   page.on('request', request => { if (request.method() === 'PUT' && request.url().includes('/secrets/')) saves++; });
   for (const theme of ['light', 'dark']) {

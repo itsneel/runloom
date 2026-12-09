@@ -63,7 +63,8 @@ try {
   assert.ok(await page.locator('form input[aria-invalid=true]').count() > 1);
 
   await open('secrets');
-  await button('Save / replace secret').click();
+  await button('Add secret').click();
+  await button('Save secret').click();
   await expectInvalid(page.getByLabel('Secret name', {exact: true}));
   await page.getByRole('tab', {name: 'Variables'}).click();
   await button('Add variable').click();
