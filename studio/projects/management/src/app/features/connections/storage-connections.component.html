@@ -67,12 +67,13 @@
           >
             <option value="s3">Amazon S3</option>
             <option value="azure">Azure Blob Storage</option>
+            <option value="gcs">Google Cloud Storage</option>
             <option value="nfs">Mounted NFS</option>
           </select></label
         >
         <label
           >{{
-            draft.provider === 's3'
+            (draft.provider === 's3' || draft.provider === 'gcs')
               ? 'Bucket'
               : draft.provider === 'azure'
                 ? 'Container'
@@ -89,9 +90,28 @@
           /></label>
         }
         @if (draft.provider !== 'nfs') {
-          <label
-            >Team secret name<input required name="secret" [(ngModel)]="draft.secret" />
-            <small>Enter the name saved in Secrets and variables for {{ draft.provider === 's3' ? 'your AWS access-key credentials' : 'your Azure storage account key' }}.</small></label>
+          <label>Team secret
+            <select required name="secret" [(ngModel)]="draft.secret">
+              <option value="">Choose a saved secret</option>
+              @if (draft.secret && !secretNames().includes(draft.secret)) {
+                <option [value]="draft.secret">{{ draft.secret }}</option>
+              }
+              @for (name of secretNames(); track name) {
+                <option [value]="name">{{ name }}</option>
+              }
+            </select>
+          </label>
+          <p>In <a href="/management/secrets" target="_blank" rel="noopener noreferrer">Secrets and variables</a>,
+            save {{ draft.provider === 'gcs' ? 'the single-line JSON key for your Google service account'
+              : draft.provider === 'azure' ? 'your Azure storage account key as the secret value'
+              : 'single-line JSON with access_key_id, secret_access_key and an optional session_token' }}.
+            Then refresh and select the secret here.</p>
+          <button type="button" (click)="loadSecretNames()">Refresh secret names</button>
+          @if (secretError()) { <p role="alert">{{ secretError() }}</p> }
+        }
+        @if (docsOrigin()) {
+          <p><a [href]="docsOrigin() + '/integrations/storage-credentials#' + guideSections[draft.provider]"
+              target="_blank" rel="noopener noreferrer">Open {{ draft.provider === 'nfs' ? 'mount setup' : 'credential setup' }} guide</a></p>
         }
         <label>Relative prefix (optional)<input name="prefix" [(ngModel)]="draft.prefix" /></label>
         <label

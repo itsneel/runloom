@@ -84,6 +84,14 @@
     "source": "docs/database-connections.md"
   },
   {
+    "slug": "integrations/storage-credentials",
+    "title": "Storage connection credentials",
+    "description": "Configure credentials and permissions for S3, Azure Blob Storage, Google Cloud Storage and mounted NFS.",
+    "group": "Connect",
+    "summary": "summaries/storage-credentials.md",
+    "source": "docs/storage-credentials.md"
+  },
+  {
     "slug": "integrations/secrets",
     "title": "External APIs & secrets",
     "description": "Call external services without putting credentials in definitions.",

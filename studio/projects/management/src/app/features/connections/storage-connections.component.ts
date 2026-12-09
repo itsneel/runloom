@@ -42,6 +42,35 @@ export class StorageConnections implements OnChanges {
   readonly items = signal<StorageConnection[]>([]);
   readonly message = signal('');
   readonly busy = signal(false);
+  readonly secretNames = signal<string[]>([]);
+  readonly secretError = signal('');
+  readonly docsOrigin = signal('');
+  readonly guideSections: Record<string, string> = {
+    s3: 'amazon-s3', azure: 'azure-blob-storage', gcs: 'google-cloud-storage', nfs: 'mounted-nfs',
+  };
+  constructor() {
+    void fetch('/documentation.json', { cache: 'no-store', credentials: 'omit' })
+      .then(response => response.ok ? response.json() : undefined)
+      .then(config => {
+        if (typeof config?.url !== 'string') return;
+        const url = new URL(config.url);
+        if (['http:', 'https:'].includes(url.protocol) && url.pathname === '/' &&
+            !url.username && !url.password && !url.search && !url.hash) this.docsOrigin.set(url.origin);
+      })
+      .catch(() => {});
+  }
+  async loadSecretNames() {
+    const url = this.endpoint.replace(/storage-connections$/, 'secrets');
+    const team = this.teamId;
+    const org = this.orgId;
+    this.secretError.set('');
+    try {
+      const data = await firstValueFrom(this.http.get<{ items: { name: string }[] }>(url));
+      if (team === this.teamId && org === this.orgId) this.secretNames.set(data.items.map(item => item.name).sort());
+    } catch {
+      if (team === this.teamId && org === this.orgId) this.secretError.set('Could not load team secret names. Try refreshing.');
+    }
+  }
   draft = blank();
   editing = false;
   get endpoint() {
@@ -55,6 +84,8 @@ export class StorageConnections implements OnChanges {
   }
   ngOnChanges() {
     this.items.set([]);
+    this.secretNames.set([]);
+    this.secretError.set('');
     this.editing = false;
     this.draft = blank();
     this.message.set('');
@@ -73,6 +104,7 @@ export class StorageConnections implements OnChanges {
   edit(c?: StorageConnection) {
     this.draft = c ? { ...c, name: c.name || c.id } : { ...blank(), id: 'conn-' + crypto.randomUUID() };
     this.editing = true;
+    void this.loadSecretNames();
     this.message.set('');
   }
   async save() {

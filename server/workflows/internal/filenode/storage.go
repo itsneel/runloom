@@ -22,6 +22,22 @@ type Connection struct {
 }
 
 var cloudName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$`)
+
+// Google permits dotted bucket names of up to 222 characters with 63-character labels.
+var googleBucketLabel = regexp.MustCompile(`^[a-z0-9_-]{1,63}$`)
+
+func validGoogleBucket(name string) bool {
+	if len(name) < 3 || len(name) > 222 || strings.Trim(name, "._-") != name {
+		return false
+	}
+	for _, label := range strings.Split(name, ".") {
+		if !googleBucketLabel.MatchString(label) {
+			return false
+		}
+	}
+	return true
+}
+
 var regionName = regexp.MustCompile(`^[a-z]{2}(-[a-z0-9]+)+-[0-9]+$`)
 var accountName = regexp.MustCompile(`^[a-z0-9]{3,24}$`)
 
@@ -33,6 +49,10 @@ func (c Connection) Validate() error {
 	case "s3":
 		if !cloudName.MatchString(c.Container) || !regionName.MatchString(c.Region) || c.Secret == "" {
 			return errors.New("S3 requires a bucket, region and credential secret")
+		}
+	case "gcs":
+		if !validGoogleBucket(c.Container) || c.Secret == "" {
+			return errors.New("Google Cloud Storage requires a bucket and a team credential secret")
 		}
 	case "azure":
 		if !cloudName.MatchString(c.Container) || !accountName.MatchString(c.Account) || c.Secret == "" {
@@ -87,6 +107,9 @@ func Execute(ctx context.Context, c Connection, team, secret, root string, op Op
 	}
 	if c.Provider == "s3" {
 		return amazon(ctx, c, secret, key, op, limit)
+	}
+	if c.Provider == "gcs" {
+		return googleStorage(ctx, c, secret, key, op, limit)
 	}
 	return azure(ctx, c, secret, key, op, limit)
 }
