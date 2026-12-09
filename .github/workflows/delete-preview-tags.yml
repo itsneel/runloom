@@ -1,0 +1,33 @@
+name: Delete preview tags
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  approval:
+    if: github.repository == 'itsneel/runloom' && github.ref == 'refs/heads/master' && github.actor_id == '6545006' && github.triggering_actor == 'itsneel'
+    uses: ./.github/workflows/owner-approval.yml
+    with:
+      operation: deletion of all preview Git tags
+    permissions:
+      actions: read
+
+  cleanup:
+    needs: approval
+    # Recheck the initiator on a retry of the deletion job.
+    if: github.repository == 'itsneel/runloom' && github.ref == 'refs/heads/master' && github.actor_id == '6545006' && github.triggering_actor == 'itsneel'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Delete preview Git tags from origin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          make delete-preview-tags

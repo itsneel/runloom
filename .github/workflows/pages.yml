@@ -3,13 +3,22 @@ name: Publish website
 on:
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pages: write
-  id-token: write
+permissions: {}
 
 jobs:
+  approval:
+    uses: ./.github/workflows/owner-approval.yml
+    permissions:
+      actions: read
+    with:
+      operation: website publication
+
   pages:
+    needs: approval
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
     runs-on: ubuntu-24.04
     # Serialize deployments to this repository’s Pages site.
     concurrency:
