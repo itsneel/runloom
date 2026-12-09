@@ -179,7 +179,7 @@ export class Connections implements OnChanges, OnDestroy {
   }
   async edit(c?: Connection): Promise<void> {
     if (this.busy || !this.auth.canEdit() || (c && !this.auth.teamAdmin()) || !(await this.confirmDiscard())) return;
-    this.draft = c ? { ...c, password: '' } : blank();
+    this.draft = c ? { ...c, password: '' } : { ...blank(), id: 'conn-' + crypto.randomUUID() };
     this.baseline = JSON.stringify(this.draft);
     this.editing = !!c;
     this.originalProvider = c?.provider ?? '';
@@ -197,17 +197,9 @@ export class Connections implements OnChanges, OnDestroy {
       this.draft.provider === 'mysql' ? 3306 : this.draft.provider === 'mongodb' ? 27017 : 5432;
     this.draft.srv = false;
   }
-  get duplicateID(): boolean {
-    return !this.editing && this.items.some(item => item.id === this.draft.id);
-  }
   async save(): Promise<void> {
     if (this.busy || !this.auth.canEdit() || (this.editing && !this.auth.teamAdmin()) || !this.configured) return;
     const d = this.draft;
-    if (this.duplicateID) {
-      this.message = 'This connection ID already exists.';
-      this.failed = true;
-      return;
-    }
     if (
       !/^[a-z][a-z0-9-]{0,63}$/.test(d.id) ||
       !d.name.trim() ||
@@ -215,7 +207,7 @@ export class Connections implements OnChanges, OnDestroy {
       (!this.editing && !d.password)
     ) {
       this.message =
-        d.provider === 'slack' ? 'Provide a lowercase connection ID, name and bot token.' : 'Provide a lowercase connection ID, name, host, database, username and password.';
+        d.provider === 'slack' ? 'Provide a name and bot token.' : 'Provide a name, host, database, username and password.';
       this.failed = true;
       return;
     }

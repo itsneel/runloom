@@ -21,7 +21,7 @@
     <tbody>
       @for (c of items(); track c.id) {
         <tr>
-          <td>{{ c.id }}</td>
+          <td>{{ c.name || c.id }}</td>
           <td>{{ c.provider }}</td>
           <td>{{ c.container }}/{{ c.prefix }}</td>
           <td>{{ c.writable ? 'Read and write' : 'Read only' }}</td>
@@ -30,14 +30,14 @@
               <button
                 type="button"
                 rlTableAction="edit"
-                [actionLabel]="'Edit ' + c.id"
+                [actionLabel]="'Edit ' + (c.name || c.id)"
                 (click)="edit(c)"
               ></button>
               <button
                 type="button"
                 rlTableAction="trash"
-                [actionLabel]="'Delete ' + c.id"
-                (click)="remove(c.id)"
+                [actionLabel]="'Delete ' + (c.name || c.id)"
+                (click)="remove(c)"
               ></button>
             }
           </td>
@@ -53,11 +53,11 @@
     <form #form="ngForm" (ngSubmit)="save()">
       <fieldset [disabled]="busy()">
         <label
-          >Connection ID<input
+          >Name<input
             required
-            pattern="[a-z][a-z0-9-]{0,63}"
-            name="id"
-            [(ngModel)]="draft.id"
+            pattern=".*\S.*" maxlength="120"
+            name="name"
+            [(ngModel)]="draft.name"
         /></label>
         <label
           >Provider<select
@@ -90,8 +90,8 @@
         }
         @if (draft.provider !== 'nfs') {
           <label
-            >Team credential secret name<input required name="secret" [(ngModel)]="draft.secret"
-          /></label>
+            >Team secret name<input required name="secret" [(ngModel)]="draft.secret" />
+            <small>Enter the name saved in Secrets and variables for {{ draft.provider === 's3' ? 'your AWS access-key credentials' : 'your Azure storage account key' }}.</small></label>
         }
         <label>Relative prefix (optional)<input name="prefix" [(ngModel)]="draft.prefix" /></label>
         <label

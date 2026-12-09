@@ -3,7 +3,7 @@
     >Storage connection<select [(ngModel)]="file.connection_id" (ngModelChange)="changed.emit()">
       <option value="">Choose a connection</option>
       @for (c of (connections | async)?.items; track c.id) {
-        <option [value]="c.id">{{ c.id }} · {{ c.provider }}</option>
+        <option [value]="c.id">{{ c.name || c.id }} · {{ c.provider }}</option>
       }
     </select></label
   >

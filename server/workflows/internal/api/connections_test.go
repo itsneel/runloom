@@ -57,6 +57,18 @@ func TestConnectionPermissionsEncryptionAndRotation(t *testing.T) {
 		g.ServeHTTP(w, r)
 		return w
 	}
+	t.Run("storage name is independent of the workflow reference", func(t *testing.T) {
+		collection := strings.TrimSuffix(endpoint, "/connections") + "/storage-connections"
+		path := collection + "/archive"
+		const legacy = `{"provider":"nfs","container":"reports"}`
+		const renamed = `{"name":"Finance reports","provider":"nfs","container":"reports"}`
+		require.Equal(t, 200, call("PUT", path, "admin", legacy).Code)
+		require.Equal(t, 403, call("PUT", path, "editor", renamed).Code)
+		require.Equal(t, 200, call("PUT", path, "admin", renamed).Code)
+		list := call("GET", collection, "viewer", "")
+		require.Equal(t, 200, list.Code)
+		require.JSONEq(t, `{"items":[{"id":"archive","name":"Finance reports","provider":"nfs","container":"reports","writable":false}]}`, list.Body.String())
+	})
 	t.Run("Slack connection lifecycle", func(t *testing.T) {
 		const token = "xoxb-synthetic-test-value"
 		slack := `{"name":"Notifications","provider":"slack","enabled":true,"password":"` + token + `"}`

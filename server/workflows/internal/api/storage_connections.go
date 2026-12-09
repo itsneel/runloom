@@ -7,7 +7,9 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"net/http"
 	"sort"
+	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
@@ -63,6 +65,11 @@ func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "PUT" {
 		if err := decodeJSON(w, r, &c); err != nil {
 			writeError(w, 400, fmt.Errorf("invalid storage connection"))
+			return
+		}
+		c.Name = strings.TrimSpace(c.Name)
+		if utf8.RuneCountInString(c.Name) > 120 {
+			writeError(w, 400, fmt.Errorf("storage connection name must be at most 120 characters"))
 			return
 		}
 		c.ID = id

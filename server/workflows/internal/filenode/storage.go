@@ -11,6 +11,7 @@ import (
 
 type Connection struct {
 	ID        string `json:"id"`
+	Name      string `json:"name,omitempty"`
 	Provider  string `json:"provider"`
 	Container string `json:"container"`
 	Region    string `json:"region,omitempty"`

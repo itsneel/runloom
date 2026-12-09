@@ -28,13 +28,13 @@ await page.route('**/api/**', (r) => {
     p = new URL(req.url()).pathname,
     reply = (json) => r.fulfill({ json });
   if (p.endsWith('/auth/config')) return r.fulfill({ status: 503, json: {} });
-  if (p.endsWith('/connections/team-slack') && req.method() === 'PUT') {
+  if (/\/connections\/conn-[a-f0-9-]+$/.test(p) && req.method() === 'PUT') {
     connection = req.postDataJSON();
     assert.equal(connection.password, 'xoxb-synthetic');
     delete connection.password;
     return reply({ ok: true });
   }
-  if (p.endsWith('/connections/team-slack/test')) {
+  if (connection && p.endsWith('/connections/' + connection.id + '/test')) {
     tests++;
     return reply({ ok: true });
   }
@@ -109,7 +109,7 @@ try {
   const form = page.locator('form.connection-form');
   await form.getByLabel('Provider').selectOption('slack');
   await form.locator('[name=name]').fill('Team Slack');
-  await form.locator('[name=id]').fill('team-slack');
+  assert.equal(await form.locator('[name=id]').count(), 0);
   await form.locator('[name=botToken]').fill('xoxb-synthetic');
   await form.getByRole('button', { name: 'Save connection' }).click();
   await page.getByText('Team Slack', { exact: true }).waitFor();
@@ -123,14 +123,14 @@ try {
     .filter({ hasText: 'Send a message to a Slack channel' })
     .click();
   const panel = page.getByRole('dialog', { name: 'Node configuration' });
-  await panel.getByLabel('Slack connection', { exact: true }).selectOption('team-slack');
+  await panel.getByLabel('Slack connection', { exact: true }).selectOption(connection.id);
   await panel.getByLabel('Channel ID', { exact: true }).fill('C123');
   await panel.getByLabel('Message', { exact: true }).fill('${input.message}');
   await panel.getByRole('button', { name: 'Save', exact: true }).click();
   await panel.waitFor({ state: 'detached' });
   assert.deepEqual(d.steps[0].integration, {
     operation: 'slack-send',
-    connection_id: 'team-slack',
+    connection_id: connection.id,
     parameters: { channel: 'C123', text: '${input.message}' },
   });
   assert.equal(JSON.stringify(d).includes('xoxb'), false);

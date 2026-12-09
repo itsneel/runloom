@@ -6,6 +6,7 @@ import { AuthService, TableAction, injectDialogs } from '@runloom/studio-platfor
 
 interface StorageConnection {
   id: string;
+  name?: string;
   provider: string;
   container: string;
   prefix: string;
@@ -16,6 +17,7 @@ interface StorageConnection {
 }
 const blank = (): StorageConnection => ({
   id: '',
+  name: '',
   provider: 's3',
   container: '',
   prefix: '',
@@ -69,7 +71,7 @@ export class StorageConnections implements OnChanges {
     }
   }
   edit(c?: StorageConnection) {
-    this.draft = c ? { ...c } : blank();
+    this.draft = c ? { ...c, name: c.name || c.id } : { ...blank(), id: 'conn-' + crypto.randomUUID() };
     this.editing = true;
     this.message.set('');
   }
@@ -91,15 +93,15 @@ export class StorageConnections implements OnChanges {
       if (url === this.endpoint) this.busy.set(false);
     }
   }
-  async remove(id: string) {
+  async remove(connection: StorageConnection) {
     const url = this.endpoint;
     if (
-      !(await this.dialogs.confirm('Delete storage connection ' + id + '?')) ||
+      !(await this.dialogs.confirm('Delete storage connection ' + (connection.name || connection.id) + '?')) ||
       url !== this.endpoint
     )
       return;
     try {
-      await firstValueFrom(this.http.delete(url + '/' + encodeURIComponent(id)));
+      await firstValueFrom(this.http.delete(url + '/' + encodeURIComponent(connection.id)));
       if (url === this.endpoint) await this.reload();
     } catch (e: any) {
       if (url === this.endpoint)

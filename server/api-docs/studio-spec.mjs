@@ -1468,7 +1468,7 @@ export function studioSpec(workflow, schedule) {
   );
   const storage = '/orgs/{org}/teams/{team}/storage-connections';
   const location = obj({
-    id: str(), provider: { enum: ['s3', 'azure', 'nfs'] }, container: str(),
+    id: str(), name: { type: 'string', maxLength: 120 }, provider: { enum: ['s3', 'azure', 'nfs'] }, container: str(),
     prefix: str(), region: str(), account: str(), secret: str('Team credential secret name'),
     writable: { type: 'boolean', default: false },
   }, ['provider', 'container']);

@@ -27,7 +27,7 @@ export class FileEditor {
   }
   private readonly auth = inject(AuthService);
   readonly connections = inject(HttpClient)
-    .get<{ items: { id: string; provider: string }[] }>(
+    .get<{ items: { id: string; name?: string; provider: string }[] }>(
       '/api/v1/studio/orgs/' +
         encodeURIComponent(this.auth.organizationId()) +
         '/teams/' +

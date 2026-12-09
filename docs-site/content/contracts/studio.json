@@ -14765,6 +14765,10 @@
                           "id": {
                             "type": "string"
                           },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 120
+                          },
                           "provider": {
                             "enum": [
                               "s3",
@@ -15094,6 +15098,10 @@
                 "properties": {
                   "id": {
                     "type": "string"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 120
                   },
                   "provider": {
                     "enum": [

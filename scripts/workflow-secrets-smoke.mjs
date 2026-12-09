@@ -108,7 +108,6 @@ try {
   await page.getByRole('button', { name: 'Add connection' }).click();
   const form = page.locator('.connection-form');
   await form.locator('[name="name"]').fill('Editor reporting');
-  await form.locator('[name="id"]').fill('editor-reporting');
   await form.locator('[name="host"]').fill('db.example.test');
   await form.locator('[name="database"]').fill('reporting');
   await form.locator('[name="username"]').fill('reporter');
