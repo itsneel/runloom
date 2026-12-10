@@ -1,7 +1,5 @@
-import { computed, inject } from '@angular/core';
+import { effect, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, of, startWith, switchMap } from 'rxjs';
 import { AuthService } from '@runloom/studio-platform';
 
 export interface StorageChoice {
@@ -19,27 +17,19 @@ interface StorageCatalog {
 export function injectTeamStorage() {
   const auth = inject(AuthService);
   const http = inject(HttpClient);
-  const endpoint = computed(() => {
+  const catalog = signal<StorageCatalog | null>(null);
+  effect((onCleanup) => {
     const org = auth.organizationId();
     const team = auth.teamId();
-    return org && team
-      ? '/api/v1/studio/orgs/' +
-          encodeURIComponent(org) +
-          '/teams/' +
-          encodeURIComponent(team) +
-          '/storage-connections'
-      : '';
+    catalog.set(null);
+    if (!org || !team) return;
+
+    const url = `/api/v1/studio/orgs/${encodeURIComponent(org)}/teams/${encodeURIComponent(team)}/storage-connections`;
+    const request = http.get<StorageCatalog>(url).subscribe({
+      next: (result) => catalog.set(result),
+      error: () => catalog.set(null),
+    });
+    onCleanup(() => request.unsubscribe());
   });
-  return toSignal(
-    toObservable(endpoint).pipe(
-      switchMap((url) =>
-        url
-          ? http.get<StorageCatalog>(url).pipe(
-              startWith(null),
-              catchError(() => of(null)),
-            )
-          : of(null),
-      ),
-    ),
-  );
+  return catalog.asReadonly();
 }
