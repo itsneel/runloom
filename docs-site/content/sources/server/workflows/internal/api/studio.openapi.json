@@ -19359,6 +19359,11 @@
             "minimum": 1,
             "maximum": 100
           },
+          "allow_draft_runs": {
+            "type": "boolean",
+            "default": false,
+            "description": "Allow saved main workflow drafts (version 0) within workflow access. Selected grants must explicitly include 0."
+          },
           "all_workflows": {
             "type": "boolean",
             "default": false,
@@ -19376,7 +19381,7 @@
                   "type": "array",
                   "items": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 0
                   },
                   "minItems": 1,
                   "maxItems": 100
@@ -19445,6 +19450,11 @@
             "items": {
               "type": "string"
             }
+          },
+          "allow_draft_runs": {
+            "type": "boolean",
+            "default": false,
+            "description": "Allow saved main workflow drafts (version 0) within workflow access. Selected grants must explicitly include 0."
           },
           "all_workflows": {
             "type": "boolean",

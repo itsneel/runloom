@@ -75,7 +75,7 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 			for _, version := range grant.Versions {
 				d, err := tenant.backend.Get(grant.DefinitionID, &version)
 				if err != nil || d.Kind == "child" {
-					writeError(w, 422, fmt.Errorf("grants must reference published main workflows in this team"))
+					writeError(w, 422, fmt.Errorf("grants must reference an available main workflow version in this team"))
 					return
 				}
 			}

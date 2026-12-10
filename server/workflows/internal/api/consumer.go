@@ -209,8 +209,12 @@ func publishedGrants(s *Server, account consumer.Account) ([]consumer.Grant, err
 	}
 	grants := make([]consumer.Grant, 0, len(items))
 	for _, item := range items {
-		if len(item.PublishedVersions) > 0 {
-			grants = append(grants, consumer.Grant{DefinitionID: item.ID, Versions: item.PublishedVersions, FullRunData: true})
+		versions := item.PublishedVersions
+		if account.AllowDraftRuns && item.HasDraft && item.DraftKind != "child" {
+			versions = append(slices.Clone(versions), 0)
+		}
+		if len(versions) > 0 {
+			grants = append(grants, consumer.Grant{DefinitionID: item.ID, Versions: versions, FullRunData: true})
 		}
 	}
 	return grants, nil
@@ -304,13 +308,14 @@ func hashValue(v any) string {
 func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Server, a consumer.Account) error {
 	var body struct {
 		DefinitionID string         `json:"definition_id"`
-		Version      int            `json:"version"`
+		Version      *int           `json:"version"`
 		Input        map[string]any `json:"input"`
 		Tags         []string       `json:"tags,omitempty"`
 	}
-	if decodeJSON(w, r, &body) != nil {
-		return cerror(422, "invalid_request", "Provide definition_id, published version and a JSON input object.")
+	if decodeJSON(w, r, &body) != nil || body.Version == nil {
+		return cerror(422, "invalid_request", "Provide definition_id, an explicit workflow version and a JSON input object.")
 	}
+	version := *body.Version
 	if len(body.Tags) > 3 {
 		return cerror(422, "invalid_tags", "Provide at most three tags.")
 	}
@@ -328,7 +333,7 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	if body.Input == nil {
 		body.Input = map[string]any{}
 	}
-	if _, ok := a.Grant(body.DefinitionID, body.Version); !ok {
+	if _, ok := a.Grant(body.DefinitionID, version); !ok {
 		return cerror(403, "workflow_forbidden", "Workflow version is not granted.")
 	}
 	key := r.Header.Get("Idempotency-Key")
@@ -344,35 +349,52 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	if existing, ok := l.Runs[id]; ok && existing.Fingerprint != fingerprint {
 		return cerror(409, "idempotency_conflict", "This key was already used for a different request.")
 	}
-	// Reject invalid definitions/input before reserving capacity or an idempotency key.
-	value, err := s.modules.Catalog.Get(body.DefinitionID, &body.Version)
-	if errors.Is(err, store.ErrNotFound) {
-		return cerror(404, "not_found", "Published workflow version not found.")
+	source := "consumer"
+	if version == 0 {
+		source = "consumer_draft"
+	}
+	// A retry after a draft edit must use the snapshot from the original admission.
+	var prepared model.RunInput
+	haveSnapshot := false
+	if version == 0 {
+		if _, exists := l.Runs[id]; exists {
+			_, err = g.ConsumerStore.Read(r.Context(), "payload_"+id, &prepared)
+			if err != nil && !errors.Is(err, consumer.ErrNotFound) {
+				return err
+			}
+			haveSnapshot = err == nil
+		}
+	}
+	if !haveSnapshot {
+		prepared, err = s.prepareConsumerInput(r, body.DefinitionID, version, body.Input)
+		if err == nil {
+			tagRun(&prepared, id, source, version == 0)
+		}
+	} else {
+		var retired map[string]time.Time
+		retired, err = s.modules.Catalog.Retirements(r.Context())
+		if err == nil {
+			if _, ok := retired[body.DefinitionID]; ok {
+				err = store.ErrRetired
+			}
+			for _, child := range prepared.Definitions {
+				if _, ok := retired[child.ID]; ok {
+					err = store.ErrRetired
+					break
+				}
+			}
+		}
+	}
+	if errors.Is(err, store.ErrRetired) {
+		if prior, ok := l.Runs[id]; ok && prior.TemporalRunID != "" {
+			writeJSON(w, 202, map[string]any{"id": id, "definition_id": body.DefinitionID, "version": version, "status": prior.Status})
+			return nil
+		}
+		return cerror(409, "workflow_retired", "The workflow or a pinned child is retired.")
 	}
 	if err != nil {
 		return err
 	}
-	if value.Kind == "child" {
-		return cerror(422, "child_only", "Child workflows require a parent.")
-	}
-	if definition.ValidateInput(value.InputSchema, body.Input) != nil {
-		return cerror(422, "invalid_input", "Input does not match the published schema.")
-	}
-	prepared, err := s.prepareRun(r, value, body.Input)
-	if err != nil {
-		if errors.Is(err, store.ErrRetired) {
-			if prior, ok := l.Runs[id]; ok && prior.TemporalRunID != "" {
-				writeJSON(w, 202, map[string]any{"id": id, "definition_id": body.DefinitionID, "version": body.Version, "status": prior.Status})
-				return nil
-			}
-			return cerror(409, "workflow_retired", "The workflow or a pinned child is retired.")
-		}
-		if errors.Is(err, definition.ErrMissingEnvironment) {
-			return cerror(422, "invalid_workflow", err.Error())
-		}
-		return cerror(422, "invalid_workflow", "Workflow or pinned dependencies are invalid.")
-	}
-	tagRun(&prepared, id, "consumer", false)
 	// Refresh active reservations before enforcing concurrency. Unknown executions
 	// retain their slot; an outage must never accidentally release quota.
 	l, _, err = g.ledger(r.Context(), a.ClientID)
@@ -404,7 +426,7 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 		if active >= a.MaxConcurrentRuns {
 			return cerror(429, "concurrency_limit", "Concurrent run quota exceeded.")
 		}
-		run = consumer.Run{ID: id, KeyHash: keyHash, Fingerprint: fingerprint, DefinitionID: body.DefinitionID, Version: body.Version, Sequence: len(l.Runs) + 1, CreatedAt: time.Now().UTC(), Status: "pending"}
+		run = consumer.Run{ID: id, KeyHash: keyHash, Fingerprint: fingerprint, DefinitionID: body.DefinitionID, Version: version, Sequence: len(l.Runs) + 1, CreatedAt: time.Now().UTC(), Status: "pending"}
 		l.Runs[id] = run
 		return nil
 	})
@@ -489,7 +511,7 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 		}
 	}
 	if _, err = s.modules.Runs.GetRun(id); errors.Is(err, store.ErrNotFound) {
-		_, err = s.modules.Runs.RecordRunStart(store.RunRecord{Tags: body.Tags, Metadata: input.Metadata, WorkflowID: id, TemporalRunID: run.TemporalRunID, DefinitionID: body.DefinitionID, DefinitionVersion: body.Version, TriggerType: "consumer", Input: input.Input, TemporalStatus: run.Status})
+		_, err = s.modules.Runs.RecordRunStart(store.RunRecord{Tags: body.Tags, Metadata: input.Metadata, WorkflowID: id, TemporalRunID: run.TemporalRunID, DefinitionID: body.DefinitionID, DefinitionVersion: version, TriggerType: source, Input: input.Input, TemporalStatus: run.Status})
 		if err != nil {
 			if _, readErr := s.modules.Runs.GetRun(id); readErr != nil {
 				return err
@@ -498,13 +520,50 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	} else if err != nil {
 		return err
 	}
-	_, err = s.modules.Audits.AppendAudit(store.AuditEvent{EventID: uuid.NewSHA1(uuid.NameSpaceOID, []byte(id+":consumer-started")).String(), WorkflowID: id, DefinitionID: body.DefinitionID, EventType: "workflow.started", Actor: requestActor(r, "service-account:"+a.ClientID), Payload: map[string]any{"client_id": a.ClientID, "definition_version": body.Version, "trigger_type": "consumer"}})
+	_, err = s.modules.Audits.AppendAudit(store.AuditEvent{EventID: uuid.NewSHA1(uuid.NameSpaceOID, []byte(id+":consumer-started")).String(), WorkflowID: id, DefinitionID: body.DefinitionID, EventType: "workflow.started", Actor: requestActor(r, "service-account:"+a.ClientID), Payload: map[string]any{"client_id": a.ClientID, "definition_version": version, "trigger_type": source}})
 	if err != nil {
 		return err
 	}
 	w.Header().Set("Location", "/api/v1/runs/"+id)
-	writeJSON(w, 202, map[string]any{"id": id, "definition_id": body.DefinitionID, "version": body.Version, "status": run.Status})
+	writeJSON(w, 202, map[string]any{"id": id, "definition_id": body.DefinitionID, "version": version, "status": run.Status})
 	return nil
+}
+
+func (s *Server) prepareConsumerInput(r *http.Request, id string, version int, fields map[string]any) (model.RunInput, error) {
+	var out model.RunInput
+	value, err := s.modules.Catalog.Get(id, &version)
+	if errors.Is(err, store.ErrNotFound) {
+		return out, cerror(404, "not_found", "Workflow version not found.")
+	}
+	if err != nil {
+		return out, err
+	}
+	if value.Kind == "child" {
+		return out, cerror(422, "child_only", "Child workflows require a parent.")
+	}
+	if version == 0 {
+		value, err = s.hydratePrompts(r, value)
+		if err == nil {
+			value, err = definition.NormalizeDraftSnapshot(value)
+		}
+		if err != nil {
+			return out, cerror(422, "invalid_workflow", "The saved workflow draft is invalid.")
+		}
+	}
+	if definition.ValidateInput(value.InputSchema, fields) != nil {
+		return out, cerror(422, "invalid_input", "Input does not match the workflow schema.")
+	}
+	out, err = s.runSnapshots(r, value, fields, false, version == 0)
+	if errors.Is(err, store.ErrRetired) {
+		return out, err
+	}
+	if errors.Is(err, definition.ErrMissingEnvironment) {
+		return out, cerror(422, "invalid_workflow", err.Error())
+	}
+	if err != nil {
+		return out, cerror(422, "invalid_workflow", "Workflow or pinned dependencies are invalid.")
+	}
+	return out, nil
 }
 
 func (g *Gateway) refreshConsumerRun(ctx context.Context, s *Server, a consumer.Account, run consumer.Run) error {

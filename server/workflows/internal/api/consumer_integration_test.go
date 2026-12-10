@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/activities"
 	"github.com/itsneel/runloom/workflows/internal/consumer"
 	"github.com/itsneel/runloom/workflows/internal/engine"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
@@ -57,6 +57,24 @@ func TestConsumerExecutionLive(t *testing.T) {
 	require.Equal(t, first.WorkflowExecutionInfo.Execution.RunId, next.WorkflowExecutionInfo.Execution.RunId)
 	draft, err := tenant.backend.Get("main", nil)
 	require.NoError(t, err)
+	// Start the saved draft through the consumer endpoint and verify the worker executed its snapshot.
+	draft.Version = 0
+	draft.Output = "${input.name}"
+	_, err = tenant.backend.SaveDraft(draft)
+	require.NoError(t, err)
+	policy := a.Policy
+	policy.AllowDraftRuns = true
+	policy.Grants[0].Versions = []int{0, 1}
+	response = f.call("PUT", f.adminPath()+"/"+a.ClientID, "admin", "", policy)
+	require.Equal(t, 200, response.Code, response.Body.String())
+	draftBody := startBody()
+	draftBody["version"] = 0
+	response = f.call("POST", "/api/v1/runs", a.ClientID, "real-consumer-draft", draftBody)
+	require.Equal(t, 202, response.Code, response.Body.String())
+	var draftResult model.RunResult
+	require.NoError(t, c.GetWorkflow(ctx, responseID(t, response), "").Get(ctx, &draftResult))
+	require.Equal(t, "Avery", draftResult.Output)
+	draft.Output = nil
 	draft.Version = 0
 	draft.Steps = []model.Step{{ID: "pause", Type: "pause", Message: "Await cancel"}}
 	_, err = tenant.backend.SaveDraft(draft)

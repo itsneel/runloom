@@ -1,6 +1,6 @@
 # Runloom consumer API reference
 
-This guide is for backend applications calling published workflows. It covers workflow discovery, run start/list/status/cancellation, callback delivery, authentication, access checks, retry safety and service-account operation. For Angular UI and human-authorized management requests, use the separate [Studio API reference](studio-api.md). See the [API index](api.md) for the interface comparison.
+This guide is for backend applications calling published workflows or explicitly authorized saved drafts. It covers workflow discovery, run start/list/status/cancellation, callback delivery, authentication, access checks, retry safety and service-account operation. For Angular UI and human-authorized management requests, use the separate [Studio API reference](studio-api.md). See the [API index](api.md) for the interface comparison.
 
 Interactive Swagger UI: `/api/docs/consumer/` on your API/Studio origin. Download the contract from `/api/v1/openapi.json`. The separate Studio Swagger page is `/api/docs/studio/`. Enter only a consumer access token in this page's Authorize control; never a client secret. Try it out performs real operations and keeps authorization in page memory only.
 
@@ -12,13 +12,21 @@ Keycloak authenticates applications and issues OAuth client-credentials access t
 
 Consumer starts accept an optional `tags` array, for example `"tags":["billing","quarter-end"]`. Supply up to three distinct labels of 1–64 characters each. Runloom trims surrounding whitespace, rejects control characters and compares tags independent of order on idempotent retries. Labels appear in Studio run history and the review queue. Use labels suitable for everyone with access to the run.
 
+## Run a saved draft from a service account
+
+1. In Runloom Studio, open **Management → Service accounts**. Create an account or select **Edit permissions** on an existing account with the `runs:start` scope.
+2. Enable **Allow draft runs**. Under **Selected workflows**, choose the parent workflow and check **Saved draft (version 0)**. **All workflows in this team** includes all saved main drafts when draft access is enabled. Save the permissions.
+3. Send `POST /api/v1/runs` with the consumer bearer token, an `Idempotency-Key` and a body such as `{"definition_id":"invoice","version":0,"input":{"invoice_id":"INV-42"}}`. A successful request returns HTTP 202 and a run ID.
+
+Draft access defaults to off. Version 0 executes the saved main draft and its resolved dependencies, including real external calls. Later draft edits apply to new starts. Retrying the original request with the same key retains its execution snapshot. Child workflows execute through their parent. Positive version numbers continue to select immutable published versions.
+
 ## Access checks on every request
 
 Access requires all applicable checks, not just a valid token. Runloom does not accept a caller-supplied user ID or team role as a substitute for the authenticated service account.
 
 | Operation | Token and account scope | Additional authorization |
 | --- | --- | --- |
-| List workflows or get available versions | `workflows:read` | Published main workflow versions covered by the account’s current policy |
+| List workflows or get available versions | `workflows:read` | Main workflow versions covered by the account’s current policy |
 | Start a run | `runs:start` | Exact definition/version grant; schema-valid input; request and concurrency quotas |
 | List runs | `runs:read` | Only the account's own root runs whose definition/version is still granted |
 | Get run status | `runs:read` | Same account owns the root run and retains its definition/version grant |
@@ -28,7 +36,7 @@ Access requires all applicable checks, not just a valid token. Runloom does not 
 1. The access token must pass issuer, signature, expiry, execution-audience and service-account identity checks. Its subject and credential generation must match an active registered account.
 2. The required operation scope must exist in both the token and the account's current policy. Scopes are account-wide; version grants apply to the workflows on which those operations can be used. Per-workflow operation scopes are not implemented. Use separate accounts if different workflow sets need different operation permissions.
 3. The account fixes the team. A conflicting `X-Runloom-Team` returns 403. Project folders are authoring organization, not consumer authorization boundaries.
-4. Selected-workflow grants name exact published versions. An all-workflows grant includes every current and future published main version in the account’s team. Drafts and child workflows are not directly callable; an allowed parent can execute its pinned child dependencies through the engine.
+4. Selected-workflow grants name exact published versions. An all-workflows grant includes every current and future published main version in the account’s team. With draft access enabled, version 0 selects the saved main draft. A child executes through its parent.
 5. Another account's run is inaccessible even if both accounts share a team and identical workflow grants. Studio tests and child runs are not listed. Inaccessible run IDs return 404 before any Temporal lookup/cancellation.
 6. Removing a version grant hides its earlier runs and denies status/cancellation. Revoking an account or rotating credentials invalidates subsequent requests under the old identity/generation; it does not stop accepted runs. Rotation with the same client ID preserves run ownership. A new account with the same display name does not inherit old runs.
 
@@ -49,7 +57,7 @@ Typed request bodies reject unknown fields and multiple JSON values; the request
 
 ## List and inspect accessible workflows
 
-`GET /api/v1/workflows?limit=50` returns one item per granted published main version. `GET /api/v1/workflows/invoice?limit=50` returns the same paginated envelope filtered to that definition, not a single workflow object. Both require `workflows:read`.
+`GET /api/v1/workflows?limit=50` returns one item per granted main version. `GET /api/v1/workflows/invoice?limit=50` returns the same paginated envelope filtered to that definition, not a single workflow object. Both require `workflows:read`.
 
 ```http
 GET /api/v1/workflows?limit=50 HTTP/1.1
@@ -84,8 +92,8 @@ Retired workflows disappear from the callable catalog. A new start against a gra
 | Body field | Contract |
 | --- | --- |
 | `definition_id` | Required granted main workflow ID |
-| `version` | Required explicit published version, at least 1; no implicit latest version |
-| `input` | JSON object satisfying the published input schema; omitted/null becomes `{}` |
+| `version` | Required. Use a positive published version or 0 for an authorized saved draft |
+| `input` | JSON object satisfying the selected version’s input schema; omitted/null becomes `{}` |
 
 ```http
 POST /api/v1/runs HTTP/1.1

@@ -19,9 +19,9 @@
     "/workflows": {
       "get": {
         "operationId": "listWorkflows",
-        "summary": "List granted published workflow versions",
+        "summary": "List granted workflow versions",
         "tags": ["Workflows"],
-        "description": "Requires workflows:read in token and account policy. One item per granted published main version; no workflow steps or credentials. Schema defaults/examples are stripped. limit defaults to 50 (1–100); pass next_cursor as after until empty. Restart pagination after grants change.",
+        "description": "Requires workflows:read in token and account policy. One item per granted main version, including version 0 for explicitly granted saved drafts; no workflow steps or credentials. Schema defaults/examples are stripped. limit defaults to 50 (1–100); pass next_cursor as after until empty. Restart pagination after grants change.",
         "x-required-scope": "workflows:read",
         "responses": {
           "200": {
@@ -166,7 +166,7 @@
         "operationId": "getWorkflowVersions",
         "summary": "Get accessible versions of one workflow",
         "tags": ["Workflows"],
-        "description": "Returns an items/next_cursor envelope, not a single object. Only published main versions covered by the account policy. Unknown/ungranted definitions return 404. All-workflows accounts automatically include newly published versions in their team.",
+        "description": "Returns an items/next_cursor envelope, not a single object. Returns permitted main workflow versions, including version 0 for a granted draft. Unknown/ungranted definitions return 404. All-workflows accounts automatically include newly published versions in their team.",
         "x-required-scope": "workflows:read",
         "responses": {
           "200": {
@@ -439,7 +439,7 @@
       },
       "post": {
         "operationId": "startRun",
-        "summary": "Start a granted published main workflow",
+        "summary": "Start a granted main workflow version",
         "tags": ["Runs"],
         "x-required-scope": "runs:start",
         "responses": {
@@ -532,7 +532,7 @@
             }
           }
         },
-        "description": "Exact published main version required. Same key and canonical request returns the same run; changed request gives 409. Retry lost responses only with the same key. After five minutes an uncertain start fails closed for operator review.",
+        "description": "An explicit version is required. Use version 0 for a granted saved main draft. Draft starts execute real actions. Same key and canonical request returns the same run; changed request gives 409. Retry lost responses only with the same key. After five minutes an uncertain start fails closed for operator review.",
         "parameters": [
           {
             "in": "header",
@@ -791,7 +791,7 @@
             }
           }
         },
-        "description": "Requires an active grant for the published version. The verified service account is recorded as actor. A 202 acknowledges signal delivery; check run status for subsequent execution.",
+        "description": "Requires an active grant for the run version. The verified service account is recorded as actor. A 202 acknowledges signal delivery; check run status for subsequent execution.",
         "requestBody": {
           "required": true,
           "content": {
@@ -984,7 +984,8 @@
           },
           "version": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 0,
+            "description": "Use a published version, or 0 for the saved main workflow draft when the account grants draft access."
           },
           "input": {
             "type": "object",

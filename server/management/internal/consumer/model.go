@@ -17,6 +17,7 @@ type Grant struct {
 	OutputFields []string `json:"output_fields"`
 }
 type Policy struct {
+	AllowDraftRuns    bool     `json:"allow_draft_runs,omitempty"`
 	AllWorkflows      bool     `json:"all_workflows,omitempty"`
 	Name              string   `json:"name"`
 	Scopes            []string `json:"scopes"`
@@ -68,8 +69,8 @@ func (p Policy) Validate() error {
 		}
 		seen[g.DefinitionID] = true
 		for _, v := range g.Versions {
-			if v < 1 {
-				return fmt.Errorf("only explicit published versions are allowed")
+			if v < 0 || (v == 0 && !p.AllowDraftRuns) {
+				return fmt.Errorf("draft version 0 requires allow_draft_runs; other versions must be positive")
 			}
 		}
 		for _, fields := range [][]string{g.InputFields, g.OutputFields} {
@@ -86,8 +87,11 @@ func (p Policy) Validate() error {
 	return nil
 }
 func (a Account) Grant(id string, version int) (Grant, bool) {
+	if version < 0 || (version == 0 && !a.AllowDraftRuns) {
+		return Grant{}, false
+	}
 	if a.AllWorkflows {
-		return Grant{DefinitionID: id, Versions: []int{version}, FullRunData: true}, id != "" && version > 0
+		return Grant{DefinitionID: id, Versions: []int{version}, FullRunData: true}, id != ""
 	}
 	for _, g := range a.Grants {
 		if g.DefinitionID == id && slices.Contains(g.Versions, version) {

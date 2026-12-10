@@ -467,13 +467,14 @@ export function studioSpec(workflow, schedule) {
         },
         requests_per_minute: integer(1, 10000),
         max_concurrent_runs: integer(1, 100),
+        allow_draft_runs: { type: 'boolean', default: false, description: 'Allow saved main workflow drafts (version 0) within workflow access. Selected grants must explicitly include 0.' },
         all_workflows: { type: 'boolean', default: false, description: 'Grant every current and future published main workflow version in the account team. Saving true replaces individual grants and their field restrictions.' },
         grants: {
           ...array(
             obj(
               {
                 definition_id: str(),
-                versions: { ...array(integer(1)), minItems: 1, maxItems: 100 },
+                versions: { ...array(integer(0)), minItems: 1, maxItems: 100 },
                 input_fields: { ...array(str()), deprecated: true, description: "Legacy input field restrictions. Omit both field lists on new grants for full redacted run data." },
                 output_fields: { ...array(str()), deprecated: true, description: "Legacy output field restrictions." },
                 full_run_data: { type: "boolean", readOnly: true, description: "New grants expose the full redacted run input and final output by default." },
@@ -495,6 +496,7 @@ export function studioSpec(workflow, schedule) {
         status: str(),
         name: str(),
         scopes: array(str()),
+        allow_draft_runs: { type: 'boolean', default: false, description: 'Allow saved main workflow drafts (version 0) within workflow access. Selected grants must explicitly include 0.' },
         all_workflows: { type: 'boolean', default: false },
         grants: array(object),
         requests_per_minute: integer(),

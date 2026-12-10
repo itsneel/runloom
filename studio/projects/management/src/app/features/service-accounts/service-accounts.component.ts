@@ -24,6 +24,7 @@ interface Grant {
 }
 interface Policy {
   all_workflows: boolean;
+  allow_draft_runs: boolean;
   name: string;
   scopes: string[];
   grants: Grant[];
@@ -56,7 +57,7 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
   private readonly cd = inject(ChangeDetectorRef);
   private generation = 0;
   accounts: Account[] = [];
-  definitions: { id: string; name: string; latest_version: number; published_versions: number[]; published_kind: string }[] = [];
+  definitions: { id: string; name: string; latest_version: number; published_versions: number[]; published_kind: string; has_draft: boolean; draft_kind?: string }[] = [];
   scopes = ['workflows:read', 'runs:start', 'runs:read', 'runs:cancel', 'runs:callback', 'mcp:access'];
   policy: Policy = this.emptyPolicy();
   editing = '';
@@ -98,6 +99,7 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
     return {
       name: '',
       all_workflows: false,
+      allow_draft_runs: false,
       scopes: new URLSearchParams(location.search).get('purpose') === 'mcp'
         ? ['mcp:access'] : ['workflows:read', 'runs:start', 'runs:read'],
       grants: [],
@@ -158,9 +160,7 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
       ]);
       if (generation !== this.generation) return;
       this.accounts = accounts;
-      this.definitions = definitions.filter(
-        (d) => d.latest_version > 0 && d.published_kind !== 'child',
-      );
+      this.definitions = definitions;
     } catch (error) {
       if (generation === this.generation) this.error = this.message(error);
     } finally {
@@ -176,6 +176,19 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
       ? [...this.policy.scopes, scope]
       : this.policy.scopes.filter((s) => s !== scope);
   }
+  get eligibleDefinitions() {
+    return this.definitions.filter(d => (d.latest_version > 0 && d.published_kind !== 'child') ||
+      (this.policy.allow_draft_runs && d.has_draft && d.draft_kind !== 'child'));
+  }
+  setDraftAccess(enabled: boolean): void {
+    this.policy.allow_draft_runs = enabled;
+    if (!enabled) {
+      for (const grant of this.policy.grants) {
+        grant.versions = grant.versions.filter(version => version > 0);
+        if (!this.eligibleDefinitions.some(d => d.id === grant.definition_id)) grant.definition_id = '';
+      }
+    }
+  }
   addGrant(): void {
     this.policy.grants.push({
       definition_id: '',
@@ -185,11 +198,13 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
   selectDefinition(grant: Grant, id: string): void {
     grant.definition_id = id;
     const definition = this.definitions.find(d => d.id === id);
-    grant.versions = definition ? [definition.latest_version] : [];
+    grant.versions = definition ? [definition.published_kind === 'child' ? 0 : definition.latest_version || 0] : [];
   }
   availableVersions(grant: Grant): number[] {
     const definition = this.definitions.find(d => d.id === grant.definition_id);
-    return [...new Set([...(definition?.published_versions || []), ...grant.versions])].sort((a, b) => b - a);
+    const drafts = this.policy.allow_draft_runs && definition?.has_draft && definition.draft_kind !== 'child' ? [0] : [];
+    const published = definition?.published_kind === 'child' ? [] : definition?.published_versions || [];
+    return [...new Set([...drafts, ...published, ...grant.versions])].sort((a, b) => b - a);
   }
   toggleVersion(grant: Grant, version: number, checked: boolean): void {
     grant.versions = checked ? [...grant.versions, version].sort((a, b) => a - b) : grant.versions.filter(v => v !== version);
@@ -202,6 +217,7 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
       name,
       scopes,
       grants: grants ?? [],
+      allow_draft_runs: account.allow_draft_runs === true,
       all_workflows: account.all_workflows === true,
       requests_per_minute,
       max_concurrent_runs,

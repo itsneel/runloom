@@ -724,3 +724,60 @@ func TestConsumerCustomRunTags(t *testing.T) {
 	body["tags"] = []string{"east"}
 	require.Equal(t, 409, f.call("POST", "/api/v1/runs", a.ClientID, "custom-tags", body).Code)
 }
+
+func TestConsumerDraftRunAccess(t *testing.T) {
+	f := newConsumerFixture(t)
+	a := f.account()
+	admin := f.adminPath() + "/" + a.ClientID
+	body := startBody()
+	body["version"] = 0
+	start := func(key string) *httptest.ResponseRecorder {
+		return f.call("POST", "/api/v1/runs", a.ClientID, key, body)
+	}
+	require.Equal(t, 403, start("default-denied").Code)
+	policy := a.Policy
+	policy.AllowDraftRuns = true
+	update := func() {
+		t.Helper()
+		w := f.call("PUT", admin, "admin", "", policy)
+		require.Equal(t, 200, w.Code, w.Body.String())
+	}
+	update()
+	require.Equal(t, 403, start("unlisted-draft").Code)
+	policy.Grants[0].Versions = []int{0, 1}
+	update()
+	delete(body, "version")
+	require.Equal(t, 422, start("missing-version").Code)
+	body["version"] = 0
+	started := start("draft-original")
+	require.Equal(t, 202, started.Code, started.Body.String())
+	id := responseID(t, started)
+	tenant, err := f.g.tenant(context.Background(), f.team)
+	require.NoError(t, err)
+	record, err := tenant.backend.GetRun(id)
+	require.NoError(t, err)
+	require.Equal(t, "consumer_draft", record.TriggerType)
+	zero := 0
+	draft, err := tenant.backend.Get("main", &zero)
+	require.NoError(t, err)
+	draft.InputSchema = map[string]any{"type": "object", "required": []string{"new_field"}}
+	_, err = tenant.backend.SaveDraft(draft)
+	require.NoError(t, err)
+	retry := start("draft-original")
+	require.Equal(t, 202, retry.Code, retry.Body.String())
+	require.Equal(t, id, responseID(t, retry))
+	require.Equal(t, 422, start("draft-after-edit").Code)
+	policy.AllWorkflows = true
+	policy.Grants = nil
+	update()
+	listed := f.call("GET", "/api/v1/workflows/main", a.ClientID, "", nil)
+	require.Equal(t, 200, listed.Code, listed.Body.String())
+	require.Contains(t, listed.Body.String(), `"version":0`)
+	body["definition_id"] = "child"
+	require.Equal(t, 422, start("direct-child").Code)
+	body["definition_id"] = "main"
+	policy.AllowDraftRuns = false
+	update()
+	require.Equal(t, 403, start("disabled-draft").Code)
+	require.Equal(t, 404, f.call("GET", "/api/v1/runs/"+id, a.ClientID, "", nil).Code)
+}
