@@ -1,5 +1,7 @@
 # Storage connection credentials
 
+To let team admins add storage connections in Runloom Studio, set `fileOperations.showAddStorageConnection: true` in your Helm values and upgrade the release. The default is `false`. This setting controls creation in Studio. Admins can still manage existing connections and use the API.
+
 A Runloom team editor or admin can create a secret. A team admin configures the storage connection. Choose your provider below. The File node uses the saved connection when it runs.
 
 ## Amazon S3

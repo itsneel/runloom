@@ -48,7 +48,7 @@ spec:
         {{- if eq $component "ui" }}
         checksum/consumer-api: {{ include "runloom.consumerApiSettings" $ | sha256sum }}
         checksum/account-settings: {{ include "runloom.accountSettings" $ | sha256sum }}
-        checksum/documentation: {{ $.Values.docs.publicURL | sha256sum }}
+        checksum/documentation: {{ include "runloom.documentationSettings" $ | sha256sum }}
         {{- end }}
         {{- if and $.Values.observability.enabled (not $isUI) }}
         checksum/observability: {{ include (print $.Template.BasePath "/observability.yaml") $ | sha256sum }}

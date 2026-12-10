@@ -484,6 +484,7 @@
     "fileOperations": {
       "type": "object", "additionalProperties": false, "required": ["maxSizeMB"],
       "properties": {"maxSizeMB": {"type": "integer", "minimum": 1, "maximum": 9223372036854},
+        "showAddStorageConnection": {"type":"boolean","default":false,"description":"Show the team-admin creation control in Studio."},
         "identityServiceAccountAnnotations": {"type":"object","additionalProperties":{"type":"string"}},
         "azureWorkloadIdentity": {"type":"boolean"},
         "identityGrants": {"type":"array","items":{"type":"object","additionalProperties":false,

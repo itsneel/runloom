@@ -1,7 +1,7 @@
 <section class="connections">
   <header class="toolbar">
     <h2 id="storage-heading">Storage connections <runloom-credential-usage [usage]="usage()" /></h2>
-    @if (auth.teamAdmin()) {
+    @if (auth.teamAdmin() && showAddStorageConnection()) {
       <button type="button" (click)="edit()" [disabled]="busy()"><runloom-icon name="plus" /> Add storage connection</button>
     }
   </header>
@@ -37,7 +37,7 @@
     </table>
   </div>
   <dialog #editor class="credential-dialog" aria-labelledby="storage-editor-heading" (cancel)="$event.preventDefault(); dismiss()">
-    @if (auth.teamAdmin()) {
+    @if (auth.teamAdmin() && (selectedId || showAddStorageConnection())) {
       <form #form="ngForm" (ngSubmit)="form.valid && save()">
         <header><h2 id="storage-editor-heading">{{ selectedId ? 'Edit storage connection' : 'Add storage connection' }}</h2></header>
         @if (message()) { <p role="alert">{{ message() }}</p> }

@@ -38,3 +38,17 @@ test('Compose mounts public destination files and binds the independent docs por
   assert(output.services.ui.configs.some(item => item.target === '/usr/share/nginx/html/documentation.json'));
   assert.doesNotMatch(readFileSync('studio/projects/host/nginx.conf', 'utf8'), /location \/docs\//);
 });
+
+test('Studio storage creation is opt-in and changing it rolls the UI pods', () => {
+  function settings(...args) {
+    const manifest = render(...args);
+    const value = manifest.match(/^  documentation\.json: (.+)$/m)[1];
+    const checksum = manifest.match(/^        checksum\/documentation: (\w+)$/m)[1];
+    return { enabled: JSON.parse(JSON.parse(value)).showAddStorageConnection, checksum };
+  }
+  const defaults = settings();
+  const enabled = settings('--set', 'fileOperations.showAddStorageConnection=true');
+  assert.equal(defaults.enabled, false);
+  assert.equal(enabled.enabled, true);
+  assert.notEqual(defaults.checksum, enabled.checksum);
+});

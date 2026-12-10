@@ -181,6 +181,8 @@ fileStorageMounts: []
 
 # Maximum decoded bytes per file transfer, in decimal MB.
 fileOperations:
+  # Show the Add storage connection control to team admins in Studio.
+  showAddStorageConnection: false
   maxSizeMB: 100
   # Workload identity is available only at locations granted to the named team.
   identityGrants: []
