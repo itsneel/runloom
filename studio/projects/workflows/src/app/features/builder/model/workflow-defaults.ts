@@ -219,7 +219,7 @@ export function makeStep(
         name: 'Call subworkflow',
         type,
         definition_id: target?.id || '',
-        version: target?.latest_version || 1,
+        version: target?.latest_version || 0,
         with: {},
         timeout_seconds: 3600,
       };

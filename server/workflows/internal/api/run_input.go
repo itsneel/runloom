@@ -19,6 +19,10 @@ func (s *Server) prepareRun(r *http.Request, value model.Definition, input map[s
 }
 
 func (s *Server) prepareRunSnapshots(r *http.Request, value model.Definition, input map[string]any, scheduled bool) (model.RunInput, error) {
+	return s.runSnapshots(r, value, input, scheduled, false)
+}
+
+func (s *Server) runSnapshots(r *http.Request, value model.Definition, input map[string]any, scheduled, draft bool) (model.RunInput, error) {
 	retired, err := s.modules.Catalog.Retirements(r.Context())
 	if err != nil {
 		return model.RunInput{}, err
@@ -26,7 +30,12 @@ func (s *Server) prepareRunSnapshots(r *http.Request, value model.Definition, in
 	if _, ok := retired[value.ID]; ok {
 		return model.RunInput{}, store.ErrRetired
 	}
-	dependencies, err := definition.ResolveDependencies(value, s.modules.Catalog.Get)
+	var dependencies map[string]model.Definition
+	if draft {
+		dependencies, err = definition.ResolveDraftDependencies(value, s.draftChildLookup(r, nil), nil)
+	} else {
+		dependencies, err = definition.ResolveDependencies(value, s.modules.Catalog.Get)
+	}
 	if err != nil {
 		return model.RunInput{}, err
 	}

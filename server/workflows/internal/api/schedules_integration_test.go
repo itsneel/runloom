@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/activities"
 	"github.com/itsneel/runloom/workflows/internal/engine"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	enumspb "go.temporal.io/api/enums/v1"
 	historypb "go.temporal.io/api/history/v1"
@@ -74,6 +74,32 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 		call("POST", "/api/v1/studio/definitions", value, 200)
 		call("POST", "/api/v1/studio/definitions/"+value.ID+"/publish", map[string]any{}, 200)
 	}
+	// Execute the parent's unsaved test snapshot while the child is still a draft.
+	// Use a terminal child for this probe so the test needs no external callback.
+	draftChild := child
+	draftChild.ID = "saved-child"
+	draftChild.Steps = []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo", With: map[string]any{"value": "${input.value}"}}}
+	draftChild.Output = "${steps.echo.output}"
+	draftParent := parent
+	draftParent.ID = "saved-parent"
+	draftParent.Steps = []model.Step{{ID: "call", Type: "subworkflow", DefinitionID: draftChild.ID, Version: 0, With: map[string]any{"value": "${input.value}"}}}
+	draftParent.Output = "${steps.call.output}"
+	call("POST", "/api/v1/studio/definitions", draftChild, 200)
+	call("POST", "/api/v1/studio/definitions", draftParent, 200)
+	testResponseDraft := call("POST", "/api/v1/studio/definitions/saved-parent/test", map[string]any{"definition": draftParent, "input": map[string]any{"value": "draft-child-ok"}}, 201)
+	var draftRun struct {
+		ID string `json:"workflow_id"`
+	}
+	require.NoError(t, json.Unmarshal(testResponseDraft.Body.Bytes(), &draftRun))
+	var draftResult model.RunResult
+	require.NoError(t, c.GetWorkflow(ctx, draftRun.ID, "").Get(ctx, &draftResult))
+	require.Equal(t, "draft-child-ok", draftResult.Output.(map[string]any)["value"])
+	_, err = b.Get(draftChild.ID, nil)
+	require.ErrorIs(t, err, store.ErrNotFound)
+	call("POST", "/api/v1/studio/definitions/saved-parent/publish", map[string]any{}, 200)
+	pinned, err := b.Get(draftParent.ID, nil)
+	require.NoError(t, err)
+	require.Equal(t, 1, pinned.Steps[0].Version)
 	publish(child)
 	publish(parent)
 	call("POST", "/api/v1/studio/runs", map[string]any{"definition_id": "child", "input": map[string]any{"value": "blocked"}}, 422)

@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/google/uuid"
 	"go.temporal.io/sdk/client"
 )
 
@@ -51,7 +51,7 @@ func (s *Server) testWorkflow(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 422, err)
 			return
 		}
-		value, err = definition.Normalize(value)
+		value, err = definition.NormalizeDraftSnapshot(value)
 		if err != nil {
 			writeError(w, 422, err)
 			return
@@ -68,7 +68,7 @@ func (s *Server) testWorkflow(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 422, err)
 		return
 	}
-	input, err := s.prepareRunSnapshots(r, value, body.Input, false)
+	input, err := s.runSnapshots(r, value, body.Input, false, body.Definition != nil)
 	if err != nil {
 		writeError(w, 422, err)
 		return

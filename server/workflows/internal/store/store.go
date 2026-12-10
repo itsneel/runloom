@@ -36,6 +36,7 @@ func samePublication(candidate, previous model.Definition) bool {
 var ErrNotFound = errors.New("definition not found")
 
 type Summary struct {
+	DraftKind            string `json:"draft_kind,omitempty"`
 	SchedulePausePending bool   `json:"schedule_pause_pending,omitempty"`
 	Retired              bool   `json:"retired,omitempty"`
 	PublishedKind        string `json:"published_kind,omitempty"`
@@ -80,13 +81,14 @@ type AuditEvent struct {
 }
 
 type CommitMeta struct {
-	Origin        string
-	newDefinition bool
-	ActorName     string
-	Source        string
-	Renames       map[string]string
-	Actor         string
-	Message       string
+	DraftChildVersions map[string]int `json:"-" bson:"-"`
+	Origin             string
+	newDefinition      bool
+	ActorName          string
+	Source             string
+	Renames            map[string]string
+	Actor              string
+	Message            string
 }
 
 type DefinitionCommit struct {
@@ -180,7 +182,7 @@ func (s *Store) PublishWithCommit(id string, meta CommitMeta) (model.Definition,
 		next = versions[len(versions)-1] + 1
 	}
 	draft.Version = next
-	normalized, err := definition.Normalize(draft)
+	normalized, err := meta.normalizePublication(draft)
 	if err != nil {
 		return normalized, false, err
 	}
@@ -285,7 +287,7 @@ func (s *Store) listSnapshots() ([]Summary, error) {
 				publishedKind = "main"
 			}
 		}
-		items = append(items, Summary{PublishedKind: publishedKind, ID: value.ID, Name: value.Name, Description: value.Description, HasDraft: hasDraft, PublishedVersions: versions, LatestVersion: latest})
+		items = append(items, Summary{DraftKind: value.Kind, PublishedKind: publishedKind, ID: value.ID, Name: value.Name, Description: value.Description, HasDraft: hasDraft, PublishedVersions: versions, LatestVersion: latest})
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
 	return items, nil
@@ -756,4 +758,19 @@ func finished(status string) bool {
 	default:
 		return false
 	}
+}
+
+func (meta CommitMeta) normalizePublication(value model.Definition) (model.Definition, error) {
+	if len(meta.DraftChildVersions) > 0 {
+		err := definition.VisitChildReferences(value, func(s *model.Step) error {
+			if s.Version == 0 {
+				s.Version = meta.DraftChildVersions[s.DefinitionID]
+			}
+			return nil
+		})
+		if err != nil {
+			return value, err
+		}
+	}
+	return definition.Normalize(value)
 }

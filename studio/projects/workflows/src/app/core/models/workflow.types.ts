@@ -172,6 +172,7 @@ export type WorkflowTrigger =
 export interface DefinitionSummary {
   retired?: boolean;
   published_versions?: number[];
+  draft_kind?: 'main' | 'child';
   published_kind?: 'main' | 'child';
   project_id: string;
   id: string;

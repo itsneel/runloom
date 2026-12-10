@@ -17,6 +17,7 @@ import (
 var ErrNotFound = errors.New("definition not found")
 
 type Summary struct {
+	DraftKind         string `json:"draft_kind,omitempty"`
 	PublishedKind     string `json:"published_kind,omitempty"`
 	ProjectID         string `json:"project_id"`
 	ID                string `json:"id"`

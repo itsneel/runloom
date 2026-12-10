@@ -610,7 +610,7 @@ export class WorkflowEditor {
     if (!this.selectedStep) return;
     this.selectedStep.definition_id = id;
     this.selectedStep.version =
-      this.context.definitions.find((item) => item.id === id)?.latest_version || 1;
+      this.context.definitions.find((item) => item.id === id)?.latest_version || 0;
     this.context.markChanged();
   }
 

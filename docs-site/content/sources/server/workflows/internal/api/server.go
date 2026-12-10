@@ -185,7 +185,7 @@ func (s *Server) validateDefinition(w http.ResponseWriter, r *http.Request) {
 				return step, err
 			}
 			if step.Type == "subworkflow" {
-				_, err = definition.ResolveDependencies(resolved, s.modules.Catalog.Get)
+				_, err = definition.ResolveDraftDependencies(resolved, s.draftChildLookup(r, nil), nil)
 			}
 			return resolved.Steps[0], err
 		})
@@ -196,12 +196,12 @@ func (s *Server) validateDefinition(w http.ResponseWriter, r *http.Request) {
 		invalid(err)
 		return
 	}
-	value, err = definition.Normalize(value)
+	value, err = definition.NormalizeDraftSnapshot(value)
 	if err != nil {
 		invalid(err)
 		return
 	}
-	if _, err := definition.ResolveDependencies(value, s.modules.Catalog.Get); err != nil {
+	if _, err := definition.ResolveDraftDependencies(value, s.draftChildLookup(r, nil), nil); err != nil {
 		invalid(err)
 		return
 	}
@@ -507,24 +507,77 @@ func (s *Server) publishDefinition(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	if _, err := definition.ResolveDependencies(draft, s.modules.Catalog.Get); err != nil {
+	s.publishDraftGraph(w, r, draft, message)
+}
+
+func (s *Server) publishDraftGraph(w http.ResponseWriter, r *http.Request, draft model.Definition, message string) {
+	// The root is reserved by publishDefinition. Reserve each mutable child
+	// before reading it and keep the reservations until the parent is durable.
+	held := map[string]bool{draft.ID: true}
+	var releases []func() error
+	defer func() {
+		for i := len(releases) - 1; i >= 0; i-- {
+			_ = releases[i]()
+		}
+	}()
+	var lockedID string
+	reserve := func(id string) error {
+		if held[id] {
+			return nil
+		}
+		finish, err := s.modules.Projects.BeginDefinitionWrite(r.Context(), id, requestActor(r, "api-user"), "")
+		if err != nil {
+			lockedID = id
+			return err
+		}
+		releases = append(releases, finish)
+		held[id] = true
+		return nil
+	}
+	var children []model.Definition
+	_, err := definition.ResolveDraftDependencies(draft, s.draftChildLookup(r, reserve), func(d model.Definition) { children = append(children, d) })
+	if err != nil {
+		if lockedID != "" {
+			s.editLockError(w, r, lockedID, err)
+		} else {
+			writeError(w, 422, err)
+		}
+		return
+	}
+	if _, err = s.hydratePrompts(r, draft); err != nil {
 		writeError(w, 422, err)
 		return
 	}
-	// Drafts may contain unresolved/invalid library references. Publication must
-	// verify team ownership even when the submitted snapshot has a plausible hash.
-	if _, err := s.hydratePrompts(r, draft); err != nil {
-		writeError(w, 422, err)
-		return
+	if len(children) > 0 {
+		retired, e := s.modules.Catalog.Retirements(r.Context())
+		if e != nil {
+			writeStoreError(w, e)
+			return
+		}
+		for _, child := range children {
+			if _, ok := retired[child.ID]; ok {
+				writeError(w, 409, store.ErrRetired)
+				return
+			}
+		}
 	}
 	actor := requestActor(r, "api-user")
-	value, created, err := s.modules.Catalog.PublishWithCommit(r.PathValue("id"), store.CommitMeta{Actor: actor, ActorName: actorDisplayName(r), Message: message})
-	if err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	if created {
-		s.audit(store.AuditEvent{DefinitionID: value.ID, EventType: "definition.published", Actor: actor, Payload: map[string]any{"version": value.Version}})
+	meta := store.CommitMeta{Actor: actor, ActorName: actorDisplayName(r), Message: message, DraftChildVersions: map[string]int{}}
+	var value model.Definition
+	for _, d := range append(children, draft) {
+		if _, ok := meta.DraftChildVersions[d.ID]; ok {
+			continue
+		}
+		var created bool
+		value, created, err = s.modules.Catalog.PublishWithCommit(d.ID, meta)
+		if err != nil {
+			writeStoreError(w, err)
+			return
+		}
+		if created {
+			s.audit(store.AuditEvent{DefinitionID: d.ID, EventType: "definition.published", Actor: actor, Payload: map[string]any{"version": value.Version}})
+		}
+		meta.DraftChildVersions[d.ID] = value.Version
 	}
 	writeJSON(w, http.StatusOK, value)
 }

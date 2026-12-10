@@ -11,8 +11,8 @@ For a parallel child-workflow demo, open **Workflows**, select **Example → Par
 Manual imports use [parallel-greeting.json](../examples/parallel-greeting.json) and [parent-with-parallel-subworkflows.json](../examples/parent-with-parallel-subworkflows.json).
 
 1. Create a workflow in any project, set **Workflow kind → Child — parent calls only**, save it as a draft and use **Test child workflow** without publishing. Publish it when a parent needs to reference it. Tests execute real activities, not a sandbox.
-2. Open a parent workflow, choose **Add node → Subworkflow**, select the published child, and choose its exact version. Map input using JSON values and references such as `${input.customer}`. The parent reads the child's result through `${steps.call-child.output}`.
-3. Save and publish the parent. Missing child versions, cross-team references, and circular dependencies are rejected. You can reuse workflows across projects within the same team; projects remain authoring folders, not execution boundaries.
+2. Open a parent workflow, choose **Add node → Subworkflow**, select the child, and choose **Saved draft · publish with parent** or an exact published version. Map input using JSON values and references such as `${input.customer}`. The parent reads the child's result through `${steps.call-child.output}`.
+3. Save and publish the parent. Runloom validates the dependency graph and reserves referenced child drafts before publishing them from leaves to root. The published parent pins their immutable versions. Repeating a publish reuses unchanged versions. If storage fails after a child publishes, retry the parent publish to reuse that child version. A child being edited by another session blocks publication. Missing children, missing pins on already-published children, cross-team references, and circular dependencies are rejected. You can reuse workflows across projects within the same team; projects remain authoring folders, not execution boundaries.
 4. Open **Management → Schedules → New schedule**. Select a published main workflow/version and choose an interval, five-field calendar cron with an IANA time zone, or a one-time local date/time. Supply saved input and optionally create the schedule paused. The builder's **Manage schedules** shortcut opens this Management page and checks for unsaved workflow edits first.
 5. Search, filter by active/paused status, or sort by name. Use **Pause**, **Resume**, **Run now**, **Delete**, and **Refresh schedules** to manage team schedules. Recent-run links open the separate Management run-history dashboard. Unsaved schedule edits are protected when closing the editor, switching teams, navigating away, signing out, or closing the browser.
 
@@ -42,7 +42,7 @@ Schedules are stored in Temporal, not the project catalog. Metadata includes sav
 
 ## Subworkflow JSON
 
-Publish [reusable-greeting.json](../examples/reusable-greeting.json) before saving/publishing [parent-with-subworkflow.json](../examples/parent-with-subworkflow.json). The child node is:
+Publish [reusable-greeting.json](../examples/reusable-greeting.json) before pinning an existing published version in [parent-with-subworkflow.json](../examples/parent-with-subworkflow.json). The child node is:
 
 ```json
 {
@@ -90,7 +90,7 @@ Run status includes `state.child_workflows` (node ID to child run ID), `state.pa
 
 ## Independent child tests
 
-An editor/admin can open a main or child draft and choose **Test workflow** or **Test child workflow**, enter input, and select **Start new test**. Publishing is not required. Save a brand-new workflow once to establish its team/project identity. Studio submits the current builder snapshot, including unsaved edits; testing does not save, commit or publish. Later edits do not change an active test. Referenced subworkflows still use their pinned published versions; the root test has no parent. Normal API, webhook and schedule starts of child definitions remain blocked. Neither a caller-supplied parent ID nor an `is_test` flag bypasses the normal start API or worker guard.
+An editor/admin can open a main or child draft and choose **Test workflow** or **Test child workflow**, enter input, and select **Start new test**. Publishing is not required. Save a brand-new workflow once to establish its team/project identity. Studio submits the current builder snapshot, including unsaved edits; testing does not save, commit or publish. Later edits do not change an active test. References set to Saved draft use the child snapshot saved at test start. Positive pins use the published child version, except a first pending v1 on a never-published child; the root test has no parent. Normal API, webhook and schedule starts of child definitions remain blocked. Neither a caller-supplied parent ID nor an `is_test` flag bypasses the normal start API or worker guard.
 
 Studio calls `POST /api/v1/studio/definitions/{id}/test` with `definition` (the complete current JSON snapshot) and `input`. The route ID must match an existing team-local draft. The older published `version` request remains supported for child tests only. The gateway applies the same authenticated team/editor permissions as other mutations. Clients with valid editor credentials can also call this endpoint; HTTP cannot securely distinguish a Studio click from the same authorized request made elsewhere. This is a separate test capability, not a UI-origin security boundary.
 

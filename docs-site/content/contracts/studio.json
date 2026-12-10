@@ -81,7 +81,7 @@
       "post": {
         "operationId": "applyReviewedAuthoring",
         "summary": "Apply a reviewed child attachment or selected-workflow draft update",
-        "description": "Required access: team editor/admin. Explicit approval and exact graph revision required. Durable request_id binds actor, root and proposal. Replays return the same receipt. Reserves all mutable graph definitions. PostgreSQL or replica-set MongoDB required. Writes drafts, commit history, project assignment and audit atomically. Does not publish or execute. Child version 0 must be explicitly published and pinned before parent execution. With proposal.operation=update and a complete proposal.definition, replaces only the selected root draft while preserving its identity, kind and project. The existing child-attachment shape remains supported. Published snapshots and run histories are unchanged. restore=true restores a prior root draft (including incomplete node configuration) and requires expected_parent_hash, or expected_definition for older receipts. The owner compares the applied draft under the edit reservation before writing; newer saved drafts return 409. Restore writes a new history/audit entry. For fingerprint-anchored retries, request identity excludes the freshly read graph revision, but still binds the actor, root, expected draft and exact restoration content. Receipts include parent_hash for subsequent restoration. Request bodies are bounded to 128 KiB.",
+        "description": "Required access: team editor/admin. Explicit approval and exact graph revision required. Durable request_id binds actor, root and proposal. Replays return the same receipt. Reserves all mutable graph definitions. PostgreSQL or replica-set MongoDB required. Writes drafts, commit history, project assignment and audit atomically. Does not publish or execute. Child version 0 follows the saved draft for testing and is published and pinned when publishing the parent. With proposal.operation=update and a complete proposal.definition, replaces only the selected root draft while preserving its identity, kind and project. The existing child-attachment shape remains supported. Published snapshots and run histories are unchanged. restore=true restores a prior root draft (including incomplete node configuration) and requires expected_parent_hash, or expected_definition for older receipts. The owner compares the applied draft under the edit reservation before writing; newer saved drafts return 409. Restore writes a new history/audit entry. For fingerprint-anchored retries, request identity excludes the freshly read graph revision, but still binds the actor, root, expected draft and exact restoration content. Receipts include parent_hash for subsequent restoration. Request bodies are bounded to 128 KiB.",
         "parameters": [
           {
             "name": "id",
@@ -4072,7 +4072,7 @@
           "Definitions"
         ],
         "summary": "Validate and publish immutable version",
-        "description": "Required access: team editor/admin. Invalid drafts return 422. Publication validates nodes, schemas, mappings, child dependencies and team-local prompt references. An unchanged definition returns the latest published version without a new publish commit or event. Failure leaves previous published versions intact and creates no new published version.",
+        "description": "Required access: team editor/admin. Invalid drafts return 422. Publishing first publishes referenced child drafts and pins their versions in the parent release. Publication validates nodes, schemas, mappings, child dependencies and team-local prompt references. An unchanged definition returns the latest published version without a new publish commit or event. Validation failures leave all existing versions intact. After a storage interruption, retry to reuse any already-published child versions.",
         "x-required-role": "team editor/admin",
         "parameters": [
           {
@@ -4261,7 +4261,7 @@
           "Definitions"
         ],
         "summary": "Test an unpublished main or child snapshot",
-        "description": "Required access: team editor/admin. Existing team-local draft required. Current snapshot runs as version 0 without saving/publishing. Pinned children remain published versions. Legacy version/input body tests published children only. Real side effects and costs apply; not idempotent.",
+        "description": "Required access: team editor/admin. Existing team-local draft required. Current snapshot runs as version 0 without saving/publishing. Draft references use saved team-local child snapshots. Positive pins use immutable versions, except a first pending v1 on a never-published child. Legacy version/input body tests published children only. Real side effects and costs apply; not idempotent.",
         "x-required-role": "team editor/admin",
         "parameters": [
           {
@@ -17021,8 +17021,7 @@
             "required": [
               "id",
               "type",
-              "definition_id",
-              "version"
+              "definition_id"
             ],
             "properties": {
               "id": {
@@ -17040,7 +17039,8 @@
               },
               "version": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 0,
+                "description": "In a draft, zero or omitted follows the saved child draft. Published parents always pin a positive version."
               },
               "with": {
                 "type": "object",
@@ -18719,6 +18719,9 @@
             "type": "string"
           },
           "description": {
+            "type": "string"
+          },
+          "draft_kind": {
             "type": "string"
           },
           "published_kind": {

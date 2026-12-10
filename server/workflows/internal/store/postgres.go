@@ -217,7 +217,7 @@ func (s *PostgresStore) PublishWithCommit(id string, meta CommitMeta) (model.Def
 		return value, false, err
 	}
 	value.Version = previous.Version + 1
-	value, err = definition.Normalize(value)
+	value, err = meta.normalizePublication(value)
 	if err != nil {
 		return value, false, err
 	}
@@ -745,7 +745,7 @@ func summarizeDefinitions(records []definitionRecord) []Summary {
 		if latest != nil && publishedKind == "" {
 			publishedKind = "main"
 		}
-		items = append(items, Summary{PublishedKind: publishedKind, ID: id, Name: source.Name, Description: source.Description, HasDraft: hasDraft, PublishedVersions: versions, LatestVersion: latest})
+		items = append(items, Summary{DraftKind: source.Kind, PublishedKind: publishedKind, ID: id, Name: source.Name, Description: source.Description, HasDraft: hasDraft, PublishedVersions: versions, LatestVersion: latest})
 	}
 	return items
 }

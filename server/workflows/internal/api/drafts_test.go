@@ -87,3 +87,60 @@ func TestInvalidDraftSavePublishAndTest(t *testing.T) {
 	d.ID = "../escape"
 	call("/api/v1/studio/definitions", d, 422)
 }
+
+func TestPublishParentWithDraftChildren(t *testing.T) {
+	for _, pin := range []int{0, 1} {
+		b, err := store.New(t.TempDir())
+		require.NoError(t, err)
+		c := &childTestClient{}
+		s := New(b, c, "test")
+		defer s.Close()
+		child := model.Definition{SchemaVersion: "1.0", Kind: "child", ID: "leaf", Name: "Leaf", Steps: []model.Step{{ID: "done", Type: "end"}}}
+		parent := model.Definition{SchemaVersion: "1.0", Kind: "main", ID: "root", Name: "Root", Steps: []model.Step{{ID: "call", Type: "subworkflow", DefinitionID: child.ID, Version: pin}}}
+		for _, d := range []model.Definition{child, parent} {
+			_, err = b.SaveDraft(d)
+			require.NoError(t, err)
+		}
+		call := func(path string, body any, want int) {
+			t.Helper()
+			raw, err := json.Marshal(body)
+			require.NoError(t, err)
+			r := httptest.NewRequest("POST", "/api/v1/studio/definitions/"+path, strings.NewReader(string(raw)))
+			r.Header.Set("X-Runloom-Team", "team")
+			w := httptest.NewRecorder()
+			s.Handler().ServeHTTP(w, r)
+			require.Equal(t, want, w.Code, w.Body.String())
+		}
+		call("validate", parent, 200)
+		call("root/test", map[string]any{"definition": parent}, 201)
+		_, err = b.Get("leaf", nil)
+		require.ErrorIs(t, err, store.ErrNotFound)
+		token := "5e7ceeff-fc5b-4234-82ca-8ed248fb0f55"
+		_, err = b.ChangeEditLock(t.Context(), "leaf", "other", "Other", token, "acquire")
+		require.NoError(t, err)
+		call("root/publish", nil, 423)
+		_, err = b.ChangeEditLock(t.Context(), "leaf", "other", "Other", token, "release")
+		require.NoError(t, err)
+		call("root/publish", nil, 200)
+		call("root/publish", nil, 200)
+		root, err := b.Get("root", nil)
+		require.NoError(t, err)
+		require.Equal(t, 1, root.Version)
+		require.Equal(t, 1, root.Steps[0].Version)
+		leaf, err := b.Get("leaf", nil)
+		require.NoError(t, err)
+		require.Equal(t, 1, leaf.Version)
+		child.Name = "Changed"
+		_, err = b.SaveDraft(child)
+		require.NoError(t, err)
+		call("root/publish", nil, 200)
+		latest, err := b.Get("root", nil)
+		require.NoError(t, err)
+		if pin == 0 {
+			require.Equal(t, 2, latest.Version)
+			require.Equal(t, 2, latest.Steps[0].Version)
+		} else {
+			require.Equal(t, 1, latest.Version)
+		}
+	}
+}

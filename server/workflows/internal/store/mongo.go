@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/recordset"
-	"github.com/google/uuid"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -185,7 +185,7 @@ func (s *MongoStore) publishWithCommit(ctx context.Context, id string, meta Comm
 		return value, false, err
 	}
 	value.Version = latest + 1
-	value, err = definition.Normalize(value)
+	value, err = meta.normalizePublication(value)
 	if err != nil {
 		return value, false, err
 	}

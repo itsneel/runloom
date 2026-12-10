@@ -1224,8 +1224,12 @@ export class App implements OnInit, OnDestroy {
     return this.definitions.filter((item) => item.latest_version > 0);
   }
 
+  childVersions(id?: string): number[] {
+    return this.definitions.find(item => item.id === id)?.published_versions ?? [];
+  }
+
   get publishedChildren(): DefinitionSummary[] {
-    return this.publishedDefinitions.filter((item) => item.published_kind === 'child');
+    return this.definitions.filter((item) => item.id !== this.definition.id && !item.retired && (item.published_kind === 'child' || (item.has_draft && item.draft_kind === 'child')));
   }
 
   async openSchedules(): Promise<void> {

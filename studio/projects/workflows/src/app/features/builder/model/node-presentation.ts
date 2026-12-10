@@ -56,7 +56,7 @@ export function stepSummary(step: WorkflowStep): string {
     case 'activity': return step.activity ?? 'Choose an action';
     case 'llm': return `${step.model || 'default'} · ${step.prompt || 'Add a prompt'}`;
     case 'decision': return `${step.decision?.mode === 'agent' ? 'Decide repeatedly' : step.decision?.mode === 'multiple' ? 'Choose several' : 'Choose one'} · ${step.branches?.length ?? 0} actions`;
-    case 'subworkflow': return `${step.definition_id || 'Choose a workflow'} · ${step.version ? 'v' + step.version : 'Draft — publish and pin'}`;
+    case 'subworkflow': return `${step.definition_id || 'Choose a workflow'} · ${step.version ? 'v' + step.version : 'Saved draft'}`;
     case 'wait': return `Continue automatically after ${step.seconds ?? 0} seconds`;
     case 'callback': return `Wait for “${step.callback_key ?? 'external.event'}”`;
     case 'signal': return `Wait for signal “${step.signal_name ?? 'event.ready'}”`;

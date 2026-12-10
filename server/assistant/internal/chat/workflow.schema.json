@@ -839,8 +839,7 @@
       "required": [
         "id",
         "type",
-        "definition_id",
-        "version"
+        "definition_id"
       ],
       "properties": {
         "id": {
@@ -858,7 +857,8 @@
         },
         "version": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 0,
+          "description": "In a draft, zero or omitted follows the saved child draft. Published parents always pin a positive version."
         },
         "with": {
           "type": "object",

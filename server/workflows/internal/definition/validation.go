@@ -30,7 +30,7 @@ var (
 	}
 )
 
-func Normalize(value model.Definition) (model.Definition, error) {
+func NormalizeDraftSnapshot(value model.Definition) (model.Definition, error) {
 	encoded, err := json.Marshal(value)
 	if err != nil {
 		return value, fmt.Errorf("definition must contain only JSON values: %w", err)
@@ -398,7 +398,7 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 			}
 		}
 	case "subworkflow":
-		if !idPattern.MatchString(step.DefinitionID) || step.Version < 1 {
+		if !idPattern.MatchString(step.DefinitionID) || step.Version < 0 {
 			return step, fmt.Errorf("%s requires definition_id and a published version >= 1", stepPath)
 		}
 		if step.Activity != "" || hasLLMFields(step) || step.Seconds != 0 || step.Prompt != "" || step.CallbackKey != "" || step.Message != "" || step.SignalName != "" || step.OnTimeout != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 || step.Retry != nil {

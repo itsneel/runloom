@@ -247,6 +247,7 @@ export function studioSpec(workflow, schedule) {
         id: str(),
         name: str(),
         description: str(),
+        draft_kind: str(),
         published_kind: str(),
         latest_version: { type: ['integer', 'null'], minimum: 1 },
         retired: { type: 'boolean' },
@@ -942,7 +943,7 @@ export function studioSpec(workflow, schedule) {
       result: ref('WorkflowDefinition'),
       parameters: [edit, commit],
       description:
-        'Invalid drafts return 422. Publication validates nodes, schemas, mappings, child dependencies and team-local prompt references. An unchanged definition returns the latest published version without a new publish commit or event. Failure leaves previous published versions intact and creates no new published version.',
+        'Invalid drafts return 422. Publishing first publishes referenced child drafts and pins their versions in the parent release. Publication validates nodes, schemas, mappings, child dependencies and team-local prompt references. An unchanged definition returns the latest published version without a new publish commit or event. Validation failures leave all existing versions intact. After a storage interruption, retry to reuse any already-published child versions.',
     },
   );
   add(
@@ -957,7 +958,7 @@ export function studioSpec(workflow, schedule) {
       code: 201,
       example: { definition: example, input: {} },
       description:
-        'Existing team-local draft required. Current snapshot runs as version 0 without saving/publishing. Pinned children remain published versions. Legacy version/input body tests published children only. Real side effects and costs apply; not idempotent.',
+        'Existing team-local draft required. Current snapshot runs as version 0 without saving/publishing. Draft references use saved team-local child snapshots. Positive pins use immutable versions, except a first pending v1 on a never-published child. Legacy version/input body tests published children only. Real side effects and costs apply; not idempotent.',
     },
   );
   for (const [method, action] of [

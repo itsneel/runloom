@@ -872,34 +872,14 @@
                         (ngModelChange)="editor.selectSubworkflow($event)"
                       >
                         <option value="">Choose a child workflow</option>
-                        <option
-                          *ngIf="step.definition_id && !step.version"
-                          [value]="step.definition_id"
-                        >
-                          {{ step.definition_id }} · Draft reference
-                        </option>
-                        <option *ngFor="let item of publishedChildren" [value]="item.id">
-                          {{ item.name }}
-                        </option>
-                      </select></label
-                    >
-                    <p class="empty-copy" *ngIf="step.definition_id && !step.version">
-                      This child is attached as a draft. Publish the child, then select its
-                      published version here before publishing or running the parent.
-                    </p>
-                    <p class="empty-copy" *ngIf="publishedChildren.length === 0">
-                      Create a workflow, set its kind to Child, then publish it before adding a
-                      Subworkflow node.
-                    </p>
-                    <label class="field"
-                      ><span>Pinned version</span
-                      ><input
-                        aria-label="Subworkflow version"
-                        type="number"
-                        min="1"
-                        [(ngModel)]="step.version"
-                        (ngModelChange)="markChanged()"
-                    /></label>
+                        <option *ngFor="let item of publishedChildren" [value]="item.id">{{ item.name }}</option>
+                      </select></label>
+                    <label class="field"><span>Child version</span>
+                      <select aria-label="Subworkflow version" [ngModel]="step.version ?? 0" (ngModelChange)="step.version = $event; markChanged()">
+                        <option [ngValue]="0">Saved draft · publish with parent</option>
+                        <option *ngFor="let v of childVersions(step.definition_id)" [ngValue]="v">Version {{ v }}</option>
+                      </select>
+                    </label>
                     <label class="field"
                       ><span>Mapped input</span
                       ><textarea
@@ -922,7 +902,7 @@
                     <div class="rule-note violet">
                       <strong>Reusable, versioned workflow</strong>
                       <p>
-                        Publish the child first, then select its version here. The parent waits for
+                        Choose a saved draft to test it and publish it with the parent, or pin a published version. The parent waits for
                         its result. Child failures fail the parent; canceling the parent cancels its
                         children. Send callbacks, signals and resumes to the child run itself.
                       </p>
