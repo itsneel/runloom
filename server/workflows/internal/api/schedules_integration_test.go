@@ -324,6 +324,7 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 	t.Run("retirement blocks new executions and preserves existing runs", func(t *testing.T) {
 		gate := model.Definition{SchemaVersion: "1.0", ID: "retirement-review", Name: "Retirement review", Steps: []model.Step{{ID: "review", Type: "callback", CallbackKey: "ready", Prompt: "Ready?", OnTimeout: "fail"}}}
 		publish(gate)
+		gate.Name = "Retirement review v2"
 		publish(gate)
 		queued := create(scheduleRequest{Name: "Retirement verification", DefinitionID: gate.ID, Version: 1, IntervalSeconds: 3600})
 		defer c.ScheduleClient().GetHandle(ctx, queued.ID).Delete(ctx)
@@ -347,7 +348,8 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 		for _, action := range []string{"trigger", "resume"} {
 			call("POST", "/api/v1/studio/schedules/"+queued.ID+"/"+action, nil, 409)
 		}
-		call("POST", path+"/publish", map[string]any{}, 200)
+		gate.Name = "Retirement review v3"
+		publish(gate)
 		for _, v := range []int{1, 2, 3} {
 			result := call("POST", "/api/v1/studio/runs", map[string]any{"definition_id": gate.ID, "version": v}, 422)
 			require.Contains(t, result.Body.String(), "retired")
