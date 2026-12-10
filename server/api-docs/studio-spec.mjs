@@ -1353,6 +1353,7 @@ export function studioSpec(workflow, schedule) {
     role: 'organization owner/admin',
     result: array(object),
   });
+  const credentialUsage = obj({ used: integer(0), limit: integer(1) }, ['used', 'limit']);
   const accounts = '/orgs/{org}/teams/{team}/service-accounts';
   add(
     'get',
@@ -1360,7 +1361,11 @@ export function studioSpec(workflow, schedule) {
     'listServiceAccounts',
     'Service accounts',
     'List account metadata without secrets',
-    { role: 'effective team admin', result: array(ref('ServiceAccount')) },
+    {
+      role: 'effective team admin',
+      parameters: [query('include_usage', bool, 'Return items and team credential usage. Fully revoked accounts are excluded from the used count.')],
+      result: { oneOf: [array(ref('ServiceAccount')), obj({ items: array(ref('ServiceAccount')), usage: credentialUsage }, ['items', 'usage'])] },
+    },
   );
   add(
     'post',
@@ -1412,7 +1417,7 @@ export function studioSpec(workflow, schedule) {
   const secrets = '/orgs/{org}/teams/{team}/secrets';
   add('get', secrets, 'listSecrets', 'Secrets', 'List metadata, never values', {
     role: 'team viewer/editor/admin',
-    result: obj({ configured: bool, items: array(obj({ name: str(), updated_at: date })) }),
+    result: obj({ configured: bool, items: array(obj({ name: str(), updated_at: date })), usage: credentialUsage }),
   });
   add(
     'put',
@@ -1480,7 +1485,7 @@ export function studioSpec(workflow, schedule) {
     writable: { type: 'boolean', default: false },
   }, ['provider', 'container']);
   add('get', storage, 'listStorageConnections', 'Connections', 'List team storage connections', {
-    result: obj({ items: array(location) }),
+    result: obj({ items: array(location), usage: credentialUsage }),
   });
   add('put', storage + '/{connection}', 'saveStorageConnection', 'Connections', 'Save storage connection settings', {
     role: 'team admin', body: location, result: obj({ ok: { type: 'boolean' } }),
@@ -1547,6 +1552,7 @@ export function studioSpec(workflow, schedule) {
                 type: 'object',
                 properties: {
                   configured: { type: 'boolean' },
+                  usage: obj({ databases: credentialUsage, slack: credentialUsage }, ['databases', 'slack']),
                   items: {
                     type: 'array',
                     items: ref('TeamConnection'),

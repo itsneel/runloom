@@ -348,7 +348,7 @@ Set `fileOperations.maxSizeMB` to the maximum decoded size per file read or writ
 
 ## Team credential limits
 
-Each team has five independent limits. Set a positive integer in the Helm values file for each category you want to change. For native deployments, set the corresponding key in the owning service’s configuration and restart that service.
+Runloom Studio shows the team’s used slots and configured limit beside each credential section in Management. Searching connections filters the rows and keeps the team total visible. Each team has five independent limits. Set a positive integer in the Helm values file for each category you want to change. For native deployments, set the corresponding key in the owning service’s configuration and restart that service.
 
 | Helm value | Default | Service | Configuration key |
 | --- | ---: | --- | --- |

@@ -35,7 +35,12 @@ func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
-		writeJSON(w, 200, map[string]any{"items": items})
+		usage, err := teamCredentialUsage("RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM", len(items))
+		if err != nil {
+			accessError(w, err)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"items": items, "usage": usage})
 		return
 	}
 	if role != "admin" {

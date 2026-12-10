@@ -47,6 +47,21 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		sort.Slice(items, func(i, j int) bool { return items[i].CreatedAt < items[j].CreatedAt })
+		if r.URL.Query().Get("include_usage") == "true" {
+			used := 0
+			for _, a := range items {
+				if a.Status != "revoked" {
+					used++
+				}
+			}
+			usage, err := teamCredentialUsage("RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM", used)
+			if err != nil {
+				accessError(w, err)
+				return
+			}
+			writeJSON(w, 200, map[string]any{"items": items, "usage": usage})
+			return
+		}
 		writeJSON(w, 200, items)
 		return
 	}

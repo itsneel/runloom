@@ -87,7 +87,7 @@ Existing origin-bound records remain decryptable using their legacy encryption m
 
 ## API and verification
 
-`GET /api/v1/studio/orgs/{org}/teams/{team}/secrets` returns `{configured, items:[{name, updated_at}]}`. `PUT .../secrets/{name}` accepts `{value}` and returns only `{saved:true}`. `DELETE .../secrets/{name}` removes an unused entry. Names start with a lowercase letter and contain up to 64 lowercase letters, digits or hyphens. Values are 1–8192 bytes, without CR, LF or NUL (they are injected into HTTP headers). Existing Studio bearer authentication is required. Responses are `Cache-Control: no-store`.
+`GET /api/v1/studio/orgs/{org}/teams/{team}/secrets` returns `{configured, items:[{name, updated_at}], usage:{used, limit}}`. `PUT .../secrets/{name}` accepts `{value}` and returns only `{saved:true}`. `DELETE .../secrets/{name}` removes an unused entry. Names start with a lowercase letter and contain up to 64 lowercase letters, digits or hyphens. Values are 1–8192 bytes, without CR, LF or NUL (they are injected into HTTP headers). Existing Studio bearer authentication is required. Responses are `Cache-Control: no-store`.
 
 Studio highlights invalid fields and shows an inline explanation as you edit. Spaces, including leading/trailing spaces, are not allowed in secret names; use a hyphen instead. Spaces in secret values are allowed and preserved exactly. Fixing an invalid field clears its error; a successful save clears the value and resets validation feedback. Invalid forms never submit a save request.
 

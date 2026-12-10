@@ -1,3 +1,4 @@
+import { CredentialUsage, CredentialUsageComponent } from '../../shared/components/credential-usage/credential-usage.component';
 import { Component, ElementRef, Input, OnChanges, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -31,7 +32,7 @@ const blank = (): StorageConnection => ({
 
 @Component({
   selector: 'runloom-storage-connections',
-  imports: [FormsModule, TableAction, UiIcon],
+  imports: [CredentialUsageComponent, FormsModule, TableAction, UiIcon],
   templateUrl: './storage-connections.component.html',
   styleUrls: ['../../shared/styles/management-forms.scss', './connections.component.scss', '../../shared/styles/credential-dialog.scss'],
 })
@@ -42,6 +43,7 @@ export class StorageConnections implements OnChanges {
   readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly dialogs = injectDialogs();
+  readonly usage = signal<CredentialUsage | undefined>(undefined);
   readonly items = signal<StorageConnection[]>([]);
   readonly message = signal('');
   readonly busy = signal(false);
@@ -88,6 +90,7 @@ export class StorageConnections implements OnChanges {
   }
   ngOnChanges() {
     this.items.set([]);
+    this.usage.set(undefined);
     this.secretNames.set([]);
     this.secretError.set('');
     this.close();
@@ -98,8 +101,11 @@ export class StorageConnections implements OnChanges {
   async reload() {
     const url = this.endpoint;
     try {
-      const data = await firstValueFrom(this.http.get<{ items: StorageConnection[] }>(url));
-      if (url === this.endpoint) this.items.set(data.items);
+      const data = await firstValueFrom(this.http.get<{ items: StorageConnection[]; usage?: CredentialUsage }>(url));
+      if (url === this.endpoint) {
+        this.items.set(data.items);
+        this.usage.set(data.usage);
+      }
     } catch {
       if (url === this.endpoint) this.message.set('Could not load storage connections.');
     }

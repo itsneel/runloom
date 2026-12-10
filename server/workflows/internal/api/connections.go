@@ -32,13 +32,27 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == "GET" && id == "" {
 		items := []dbnode.Connection{}
+		slackCount := 0
 		for _, item := range s.Connections {
 			if item.TeamID == team {
 				items = append(items, item.Connection.Public())
+				if item.Connection.Provider == "slack" {
+					slackCount++
+				}
 			}
 		}
 		sort.Slice(items, func(i, j int) bool { return items[i].Name < items[j].Name })
-		writeJSON(w, 200, map[string]any{"configured": g.Secrets != nil, "items": items})
+		databases, err := teamCredentialUsage("RUNLOOM_MAX_DATABASE_CONNECTIONS_PER_TEAM", len(items)-slackCount)
+		if err != nil {
+			accessError(w, err)
+			return
+		}
+		slack, err := teamCredentialUsage("RUNLOOM_MAX_SLACK_CONNECTIONS_PER_TEAM", slackCount)
+		if err != nil {
+			accessError(w, err)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"configured": g.Secrets != nil, "items": items, "usage": map[string]credentialUsage{"databases": databases, "slack": slack}})
 		return
 	}
 	if g.Secrets == nil {

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -55,6 +56,28 @@ func TestTeamCredentialLimits(t *testing.T) {
 	revoked := f.call("POST", f.adminPath()+"/"+a.ClientID+"/revoke", "admin", "", nil)
 	require.Equal(t, 200, revoked.Code, revoked.Body.String())
 	require.NotEqual(t, a.ClientID, f.account().ClientID)
+	t.Setenv("RUNLOOM_MAX_SLACK_CONNECTIONS_PER_TEAM", "7")
+	t.Setenv("RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM", "9")
+	teamPath := strings.TrimSuffix(f.adminPath(), "/service-accounts")
+	for _, tc := range []struct{ path, usage string }{
+		{teamPath + "/secrets", `{"used":1,"limit":1}`},
+		{teamPath + "/storage-connections", `{"used":1,"limit":1}`},
+		{teamPath + "/connections", `{"databases":{"used":1,"limit":1},"slack":{"used":1,"limit":7}}`},
+		{f.adminPath() + "?include_usage=true", `{"used":1,"limit":9}`},
+	} {
+		res := f.call("GET", tc.path, "admin", "", nil)
+		require.Equal(t, 200, res.Code)
+		var data struct {
+			Usage json.RawMessage `json:"usage"`
+		}
+		require.NoError(t, json.Unmarshal(res.Body.Bytes(), &data))
+		require.JSONEq(t, tc.usage, string(data.Usage))
+	}
+	var accounts []map[string]any
+	res := f.call("GET", f.adminPath(), "admin", "", nil)
+	require.NoError(t, json.Unmarshal(res.Body.Bytes(), &accounts))
+	require.Len(t, accounts, 2)
+
 }
 
 func TestRacingSecretCreatesShareLastSlot(t *testing.T) {

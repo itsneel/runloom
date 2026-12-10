@@ -9,7 +9,7 @@ let items = ['asg', 'billing-' + 'a'.repeat(56)].map(name => ({ name, updated_at
 await page.route('**/api/**', route => {
   const path = new URL(route.request().url()).pathname;
   if (path.endsWith('/auth/config')) return route.fulfill({ status: 503, json: {} });
-  if (path.endsWith('/secrets')) return route.fulfill({ json: { configured: true, items } });
+  if (path.endsWith('/secrets')) return route.fulfill({ json: { configured: true, items, usage: { used: items.length, limit: 7 } } });
   if (path.includes('/secrets/') && route.request().method() === 'DELETE') {
     items = items.filter(item => item.name !== decodeURIComponent(path.split('/').at(-1)));
     return route.fulfill({ json: {} });
@@ -26,7 +26,7 @@ try {
     auth.organizationId.set('org'); auth.teamId.set('team'); auth.signedIn.set(true);
   });
   const vault = page.locator('runloom-workflow-secrets');
-  await vault.getByRole('heading', { name: 'Saved secrets 2' }).waitFor();
+  await vault.getByRole('heading', { name: 'Saved secrets 2 of 7 used' }).waitFor();
   await vault.getByRole('button', { name: 'Add secret', exact: true }).click();
   const create = vault.getByRole('dialog', { name: 'Add secret', exact: true });
   assert.equal(await create.getByLabel('Secret name').inputValue(), '');
@@ -64,11 +64,11 @@ try {
   assert.equal(items.length, 2);
   await vault.getByRole('button', { name: 'Delete secret asg', exact: true }).click();
   await page.getByRole('dialog').getByTestId('dialog-confirm').click();
-  await vault.getByRole('heading', { name: 'Saved secrets 1' }).waitFor();
+  await vault.getByRole('heading', { name: 'Saved secrets 1 of 7 used' }).waitFor();
   await vault.locator('.secret-row').getByRole('button', {name: /^Delete secret /}).click();
   await page.getByRole('dialog').getByTestId('dialog-confirm').click();
   await vault.getByText('No workflow secrets in this team.', { exact: true }).waitFor();
-  await vault.getByRole('heading', { name: 'Saved secrets 0' }).waitFor();
+  await vault.getByRole('heading', { name: 'Saved secrets 0 of 7 used' }).waitFor();
   assert.deepEqual(errors, []);
   console.log('PASS secret rows, long names, light/dark, desktop/tablet/mobile, delete confirmation and empty state');
 } finally {

@@ -1,6 +1,6 @@
 <section class="connections">
   <header class="toolbar">
-    <h2 id="storage-heading">Storage connections</h2>
+    <h2 id="storage-heading">Storage connections <runloom-credential-usage [usage]="usage()" /></h2>
     @if (auth.teamAdmin()) {
       <button type="button" (click)="edit()" [disabled]="busy()"><runloom-icon name="plus" /> Add storage connection</button>
     }

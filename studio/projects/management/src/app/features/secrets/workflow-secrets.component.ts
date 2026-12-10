@@ -1,3 +1,4 @@
+import { CredentialUsage, CredentialUsageComponent } from '../../shared/components/credential-usage/credential-usage.component';
 import { injectDialogs } from '@runloom/studio-platform';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -20,7 +21,7 @@ import { secretNameError, secretValueError } from './secret-validation';
 
 @Component({
   selector: 'runloom-workflow-secrets',
-  imports: [CommonModule, FormsModule, Notice, UiIcon, TableAction],
+  imports: [CredentialUsageComponent, CommonModule, FormsModule, Notice, UiIcon, TableAction],
   styleUrls: ['../../shared/styles/management-forms.scss', './workflow-secrets.component.scss', '../../shared/styles/credential-dialog.scss'],
   templateUrl: './workflow-secrets.component.html',
 })
@@ -43,6 +44,7 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
   configured = false;
   busy = false;
   loaded = false;
+  usage?: CredentialUsage;
   messageError = false;
   items: Array<{ name: string; updated_at: string }> = [];
   get nameError(): string {
@@ -125,6 +127,7 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
     this.message = '';
     this.busy = false;
     this.configured = false;
+    this.usage = undefined;
     this.loaded = false;
     void this.load();
   }
@@ -140,12 +143,13 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
     const generation = this.generation;
     try {
       const result = await firstValueFrom(
-        this.http.get<{ configured: boolean; items: Array<{ name: string; updated_at: string }> }>(
+        this.http.get<{ usage?: CredentialUsage; configured: boolean; items: Array<{ name: string; updated_at: string }> }>(
           this.endpoint,
         ),
       );
       if (generation !== this.generation) return;
       this.items = Array.isArray(result.items) ? result.items : [];
+      this.usage = result.usage;
       this.configured = result.configured === true;
       this.loaded = true;
     } catch {

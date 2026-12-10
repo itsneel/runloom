@@ -1,3 +1,4 @@
+import { CredentialUsage, CredentialUsageComponent } from '../../shared/components/credential-usage/credential-usage.component';
 import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import { injectDialogs } from '@runloom/studio-platform';
 import { CommonModule } from '@angular/common';
@@ -44,7 +45,7 @@ interface Credentials {
 
 @Component({
   selector: 'runloom-service-accounts',
-  imports: [FieldValidation, CommonModule, FormsModule, Notice],
+  imports: [CredentialUsageComponent, FieldValidation, CommonModule, FormsModule, Notice],
   templateUrl: './service-accounts.component.html',
   styleUrls: ['../../shared/styles/management-forms.scss', './service-accounts.component.scss'],
   
@@ -58,6 +59,7 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
   private readonly cd = inject(ChangeDetectorRef);
   private generation = 0;
   accounts: Account[] = [];
+  usage?: CredentialUsage;
   definitions: { id: string; name: string; latest_version: number; published_versions: number[]; published_kind: string; has_draft: boolean; draft_kind?: string }[] = [];
   scopes = ['workflows:read', 'runs:start', 'runs:read', 'runs:cancel', 'runs:callback', 'mcp:access'];
   policy: Policy = this.emptyPolicy();
@@ -149,10 +151,11 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
     this.busy = true;
     this.error = '';
     this.accounts = [];
+    this.usage = undefined;
     this.definitions = [];
     try {
       const [accounts, definitions] = await Promise.all([
-        this.auth.request<Account[]>(this.path()),
+        this.auth.request<Account[] | { items: Account[]; usage: CredentialUsage }>(this.path() + '?include_usage=true'),
         firstValueFrom(
           this.http.get<typeof this.definitions>('/api/v1/studio/definitions', {
             headers: { 'X-Runloom-Team': this.teamId },
@@ -160,7 +163,8 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
         ),
       ]);
       if (generation !== this.generation) return;
-      this.accounts = accounts;
+      this.accounts = Array.isArray(accounts) ? accounts : accounts.items;
+      this.usage = Array.isArray(accounts) ? undefined : accounts.usage;
       this.definitions = definitions;
     } catch (error) {
       if (generation === this.generation) this.error = this.message(error);

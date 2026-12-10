@@ -1,3 +1,4 @@
+import { CredentialUsage, CredentialUsageComponent } from '../../shared/components/credential-usage/credential-usage.component';
 import { StorageConnections } from './storage-connections.component';
 import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import { CommonModule } from '@angular/common';
@@ -63,7 +64,7 @@ const blank = (): Connection => ({
 
 @Component({
   selector: 'runloom-connections',
-  imports: [StorageConnections, FieldValidation, TableAction, CommonModule, FormsModule, Notice, UiIcon],
+  imports: [CredentialUsageComponent, StorageConnections, FieldValidation, TableAction, CommonModule, FormsModule, Notice, UiIcon],
   templateUrl: './connections.component.html',
   styleUrls: ['../../shared/styles/management-forms.scss', './connections.component.scss', '../../shared/styles/credential-dialog.scss'],
 })
@@ -79,6 +80,7 @@ export class Connections implements OnChanges, OnDestroy {
   private leaving = false;
   private opener?: HTMLElement;
   items: Connection[] = [];
+  usage?: { databases: CredentialUsage; slack: CredentialUsage };
   tables: Table[] = [];
   draft = blank();
   baseline = JSON.stringify(this.draft);
@@ -123,6 +125,7 @@ export class Connections implements OnChanges, OnDestroy {
     this.baseline = JSON.stringify(this.draft);
     this.formOpen = false;
     this.items = [];
+    this.usage = undefined;
     this.tables = [];
     this.busy = false;
     this.testing = false;
@@ -167,10 +170,11 @@ export class Connections implements OnChanges, OnDestroy {
     const g = this.generation;
     try {
       const r = await firstValueFrom(
-        this.http.get<{ configured: boolean; items: Connection[] }>(this.endpoint),
+        this.http.get<{ configured: boolean; items: Connection[]; usage?: Connections['usage'] }>(this.endpoint),
       );
       if (g === this.generation) {
         this.items = r.items;
+        this.usage = r.usage;
         this.configured = r.configured;
       }
     } catch {

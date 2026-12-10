@@ -32,7 +32,12 @@ func (g *Gateway) secrets(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		sort.Slice(items, func(i, j int) bool { return items[i]["name"] < items[j]["name"] })
-		writeJSON(w, 200, map[string]any{"configured": g.Secrets != nil, "items": items})
+		usage, err := teamCredentialUsage("RUNLOOM_MAX_SECRETS_PER_TEAM", len(items))
+		if err != nil {
+			accessError(w, err)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"configured": g.Secrets != nil, "items": items, "usage": usage})
 		return
 	}
 	if r.Method == "DELETE" {

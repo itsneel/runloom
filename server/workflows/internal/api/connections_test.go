@@ -80,7 +80,7 @@ func TestConnectionPermissionsEncryptionAndRotation(t *testing.T) {
 		require.Empty(t, entries)
 		list := call("GET", collection, "viewer", "")
 		require.Equal(t, 200, list.Code)
-		require.JSONEq(t, `{"items":[{"id":"archive","name":"Finance reports","provider":"nfs","container":"reports","writable":false}]}`, list.Body.String())
+		require.JSONEq(t, `{"usage":{"used":1,"limit":512},"items":[{"id":"archive","name":"Finance reports","provider":"nfs","container":"reports","writable":false}]}`, list.Body.String())
 	})
 	t.Run("Slack connection lifecycle", func(t *testing.T) {
 		const token = "xoxb-synthetic-test-value"

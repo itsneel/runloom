@@ -28,7 +28,7 @@
   /></label>
   @for (section of sections; track section.title) {
     <section class="connection-group">
-      <h3>{{ section.title }}</h3>
+      <h3>{{ section.title }} <runloom-credential-usage [usage]="section.database ? usage?.databases : usage?.slack" [label]="section.database ? '' : 'Slack · '" /></h3>
       <div class="table-scroll">
         <table [attr.aria-label]="section.title">
           <thead>
