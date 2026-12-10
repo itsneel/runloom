@@ -33,7 +33,7 @@
   },
   "docs/api-nodes-and-secrets.md": {
     "destination": "content/imported/api-nodes-and-secrets.md",
-    "sha256": "09cf0739d8a87b9a25c9f95104ab767b7cc6d23a9dd9cfcff76c616f8f9c1eb2"
+    "sha256": "5f231140173fe767254571c254379e1d8096cb6cf2a82b3f96f36a4d2eb678e1"
   },
   "docs/email-node.md": {
     "destination": "content/imported/email-node.md",
@@ -173,7 +173,7 @@
   },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "8a07799b1494e272ce8b429e2ea8cc861d97b639042e78fda77c1f21b2259297"
+    "sha256": "656f347c775e7435af60b4d122829a89b833bf0ee3f490330cd815cb7d36f53c"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",

@@ -283,11 +283,11 @@
       "additionalProperties": false,
       "required": ["secrets", "databaseConnections", "slackConnections", "storageConnections", "serviceAccounts"],
       "properties": {
-        "secrets": { "type": "integer", "minimum": 1, "default": 1000 },
-        "databaseConnections": { "type": "integer", "minimum": 1, "default": 1000 },
-        "slackConnections": { "type": "integer", "minimum": 1, "default": 1000 },
-        "storageConnections": { "type": "integer", "minimum": 1, "default": 1000 },
-        "serviceAccounts": { "type": "integer", "minimum": 1, "default": 1000 }
+        "secrets": { "type": "integer", "minimum": 1, "default": 512 },
+        "databaseConnections": { "type": "integer", "minimum": 1, "default": 512 },
+        "slackConnections": { "type": "integer", "minimum": 1, "default": 512 },
+        "storageConnections": { "type": "integer", "minimum": 1, "default": 512 },
+        "serviceAccounts": { "type": "integer", "minimum": 1, "default": 512 }
       }
     },
     "workflowSecrets": {

@@ -352,10 +352,10 @@ Each team has five independent limits. Set a positive integer in the Helm values
 
 | Helm value | Default | Service | Configuration key |
 | --- | ---: | --- | --- |
-| `credentialLimits.secrets` | 1,000 | Workflows | `RUNLOOM_MAX_SECRETS_PER_TEAM` |
-| `credentialLimits.databaseConnections` | 1,000 | Workflows | `RUNLOOM_MAX_DATABASE_CONNECTIONS_PER_TEAM` |
-| `credentialLimits.slackConnections` | 1,000 | Workflows | `RUNLOOM_MAX_SLACK_CONNECTIONS_PER_TEAM` |
-| `credentialLimits.storageConnections` | 1,000 | Workflows | `RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM` |
-| `credentialLimits.serviceAccounts` | 1,000 | Auth | `RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM` |
+| `credentialLimits.secrets` | 512 | Workflows | `RUNLOOM_MAX_SECRETS_PER_TEAM` |
+| `credentialLimits.databaseConnections` | 512 | Workflows | `RUNLOOM_MAX_DATABASE_CONNECTIONS_PER_TEAM` |
+| `credentialLimits.slackConnections` | 512 | Workflows | `RUNLOOM_MAX_SLACK_CONNECTIONS_PER_TEAM` |
+| `credentialLimits.storageConnections` | 512 | Workflows | `RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM` |
+| `credentialLimits.serviceAccounts` | 512 | Auth | `RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM` |
 
 Lowering a limit preserves existing entries and allows updates and rotations. Creating another entry requires the team to be below that category’s limit. All database providers share the database connection allowance. All storage providers share the storage connection allowance. Service accounts reserve a slot before provisioning and release it once revocation finishes. Historical revoked accounts remain visible.

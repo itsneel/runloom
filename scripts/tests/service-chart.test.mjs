@@ -179,7 +179,7 @@ test('credential limits are independently configurable and rendered for the owni
   const custom = render(limits.flatMap(([name], i) => ['--set', `credentialLimits.${name}=${i + 2}`]));
   for (const [i, [, key, owner]] of limits.entries()) {
     const field = `RUNLOOM_MAX_${key}_PER_TEAM`;
-    assert.ok(config(defaults, owner).includes(`${field}: "1000"`));
+    assert.ok(config(defaults, owner).includes(`${field}: "512"`));
     assert.ok(config(custom, owner).includes(`${field}: "${i + 2}"`));
     for (const other of ['worker', 'auth', 'workflows', 'management'].filter(role => role !== owner)) {
       assert.ok(!config(custom, other).includes(field));

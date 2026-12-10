@@ -93,7 +93,7 @@ func TestCredentialLimitConfiguration(t *testing.T) {
 	if err := Initialize(); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := TeamLimit(key); n != 1000 || err != nil {
+	if n, err := TeamLimit(key); n != 512 || err != nil {
 		t.Fatalf("default: %d, %v", n, err)
 	}
 	fixture(t, key+": 7\n")

@@ -130,7 +130,7 @@ func TeamLimit(key string) (int, error) { return parseTeamLimit(key, Value(key))
 
 func parseTeamLimit(key, value string) (int, error) {
 	if value == "" {
-		return 1000, nil
+		return 512, nil
 	}
 	limit, err := strconv.Atoi(value)
 	if err != nil || limit < 1 {
