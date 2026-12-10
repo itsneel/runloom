@@ -64,6 +64,8 @@ func NewServiceGateway(role string, base *Server, d *access.Directory, v access.
 	g.management = http.NewServeMux()
 	g.management.HandleFunc("POST /api/v1/studio/transfers/preview", g.transfer)
 	g.management.HandleFunc("POST /api/v1/studio/transfers/apply", g.transfer)
+	g.management.HandleFunc("GET /api/v1/studio/platform-storage", g.platformStorage)
+	g.management.HandleFunc("PUT /api/v1/studio/platform-storage/{connection}", g.platformStorage)
 	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/teams/{team}/storage-connections", g.storageConnections)
 	g.management.HandleFunc("PUT /api/v1/studio/orgs/{org}/teams/{team}/storage-connections/{connection}", g.storageConnections)
 	g.management.HandleFunc("POST /api/v1/studio/orgs/{org}/teams/{team}/storage-connections/{connection}/test", g.storageConnections)
@@ -251,6 +253,14 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r = r.WithContext(context.WithValue(r.Context(), principalKey{}, u))
+	if r.URL.Path == "/api/v1/studio/platform-storage" || strings.HasPrefix(r.URL.Path, "/api/v1/studio/platform-storage/") {
+		if s.PlatformRoles[u.ID] != "platform_admin" {
+			accessError(w, access.ErrForbidden)
+			return
+		}
+		g.management.ServeHTTP(w, r)
+		return
+	}
 	if r.URL.Path == "/api/v1/studio/me" || r.URL.Path == "/api/v1/studio/orgs" || strings.HasPrefix(r.URL.Path, "/api/v1/studio/orgs/") {
 		g.management.ServeHTTP(w, r)
 		return

@@ -60,3 +60,10 @@ fileOperations:
       basePath: reports
       writable: false
 ```
+
+## Default and assigned cloud storage
+
+1. A platform administrator opens **Platform → Workflow storage → Add storage location**. Choose **All teams · default workflow storage**, enter the S3 bucket and region, Azure storage account and container, or Google Cloud Storage bucket, then save. The Workflows API and worker each need cloud identity and network access to that location. Platform-managed connections require no Helm storage grant.
+2. Each current and future team sees the connection in **Management → Connections**. New File nodes preselect the default. The server scopes every operation to `<base path>/<team ID>/<run ID>/`. A team cannot change its assigned location. To test with the API’s identity, a team admin clicks **Test storage connection**. This lists the team folder and does not create an object.
+3. To add a second bucket, choose **Assign to one team** and select the team by name. Teams can have multiple connections. Choose separate buckets or non-overlapping folders when assigning locations to different teams. **Use as this team's default** overrides the instance default in the node picker. Existing nodes keep their selected connection ID. Assigned connections normally use `<base path>/<run ID>/`. For a read-only inbound feed, select **Read existing files directly under the base path** to list and read files already there.
+4. To revoke a location, edit it and select **Disable this connection**. Subsequent operations, including run-history file downloads, check the current assignment. Restoring access to historical files requires the same location and object to remain available.

@@ -1,5 +1,8 @@
 # File operations
 
+New File nodes preselect the team’s default when one is configured. Select another connection to use a different bucket. The instance default adds a team folder before the run folder. Read-only connections assigned for existing files use the assigned base path directly. See [default and assigned cloud storage](storage-credentials.md#default-and-assigned-cloud-storage).
+
+
 1. Follow the [storage credential setup guide](storage-credentials.md) to save a team secret for Amazon S3, Azure Blob Storage or Google Cloud Storage.
 2. In **Management → Connections → Storage connections**, a team admin chooses a name, provider, bucket or container, and **Base path**. The default `/` is the root of the bucket, container or mounted volume. For example, `/orders` selects the orders directory. Select the saved team secret. For S3 enter the region. For Azure enter the storage account. Use **Test storage connection** in the saved row to check list access from the Workflows API at the configured base path. This read-only check does not verify file writes or deletes. Connections default to read-only. Renaming a connection preserves workflow references.
 3. For NFS, provision an existing persistent volume claim backed by the share and add an entry to the Helm value `fileStorageMounts` with the team ID, mount name, claim name and `readOnly`. The worker mounts it under `/var/run/runloom-storage/<team>/<name>`. Register that mount name in Studio. Both the mount and the connection must allow writes for a write or delete.

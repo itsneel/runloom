@@ -20,6 +20,11 @@ func amazon(ctx context.Context, c Connection, secret, key string, op Operation,
 	if err != nil {
 		return Result{}, err
 	}
+	if op.probe && c.AuthMode == WorkloadIdentity {
+		if _, err := client.Options().Credentials.Retrieve(ctx); err != nil {
+			return Result{}, errors.Join(errAWSCredentials, err)
+		}
+	}
 	result := Result{Path: op.Path}
 	switch op.Action {
 	case "read", "write":

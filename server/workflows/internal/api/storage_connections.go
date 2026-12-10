@@ -28,19 +28,36 @@ func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
-		items := []filenode.Connection{}
-		for _, c := range state.StorageConnections {
-			if c.TeamID == team {
-				items = append(items, c.Connection)
+		items := []storageListItem{}
+		count := 0
+		defaultID := ""
+		for _, record := range state.StorageConnections {
+			if record.TeamID == team {
+				count++
+			}
+			if record.TeamID != team && !(record.PlatformManaged && record.TeamID == "") {
+				continue
+			}
+			c, ok := state.ResolveStorage(team, record.Connection.ID)
+			if !ok {
+				continue
+			}
+			items = append(items, storageListItem{Connection: c.Connection, PlatformManaged: c.PlatformManaged, ExistingFiles: c.ExistingFiles})
+			if record.Default && (defaultID == "" || record.TeamID == team) {
+				defaultID = c.Connection.ID
 			}
 		}
 		sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
-		usage, err := teamCredentialUsage("RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM", len(items))
+		usage, err := teamCredentialUsage("RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM", count)
 		if err != nil {
 			accessError(w, err)
 			return
 		}
-		writeJSON(w, 200, map[string]any{"items": items, "usage": usage})
+		response := map[string]any{"items": items, "usage": usage}
+		if defaultID != "" {
+			response["default_id"] = defaultID
+		}
+		writeJSON(w, 200, response)
 		return
 	}
 	if role != "admin" {
@@ -48,7 +65,7 @@ func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodPost {
-		stored, ok := state.StorageConnections[team+"/"+id]
+		stored, ok := state.ResolveStorage(team, id)
 		if !ok || stored.TeamID != team {
 			accessError(w, access.ErrNotFound)
 			return
@@ -73,10 +90,14 @@ func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := filenode.Probe(ctx, stored.Connection, team, secret, t.server.fileStorage.root); err != nil {
-			writeError(w, 422, fmt.Errorf("could not list the storage base path; check the location, connectivity and list permissions"))
+			writeError(w, 422, filenode.ProbeError(err, stored.Connection.Provider))
 			return
 		}
 		writeJSON(w, 200, map[string]bool{"ok": true})
+		return
+	}
+	if strings.HasPrefix(id, access.PlatformStoragePrefix) {
+		accessError(w, access.ErrForbidden)
 		return
 	}
 	if r.Method == "DELETE" {

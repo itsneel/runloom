@@ -26,7 +26,7 @@ func PlatformPermissions(role string) []string {
 		p = append(p, "platform.organizations.read", "platform.health.read")
 	}
 	if role == PlatformAdmin {
-		p = append(p, "platform.staff.manage", "platform.audit.read", "platform.organizations.configure")
+		p = append(p, "platform.staff.manage", "platform.audit.read", "platform.organizations.configure", "platform.storage.manage")
 	}
 	return p
 }

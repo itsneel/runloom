@@ -359,3 +359,18 @@ test('labeled test fields validate and preserve typed values and extra JSON keys
   ctx.definition.input_schema.properties.items = {type:'array'};
   assert.equal(run.fields.length, 0);
 });
+
+test('new File nodes pin the team default and allow a different connection', () => {
+  const ctx = context({defaultStorageID:'uploads'});
+  const editor = new WorkflowEditor(ctx);
+  editor.openNodePicker();
+  editor.addStep('file');
+  const first = editor.selectedStep;
+  assert.equal(first.file.connection_id,'uploads');
+  first.file.connection_id='archive';
+  ctx.defaultStorageID='reports';
+  editor.openNodePicker();
+  editor.addStep('file');
+  assert.equal(editor.selectedStep.file.connection_id,'reports');
+  assert.equal(first.file.connection_id,'archive');
+});

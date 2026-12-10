@@ -1,0 +1,149 @@
+<section>
+  <header>
+    <p>
+      Set default storage for every team or assign additional buckets and containers to one team.
+    </p>
+    <button type="button" [disabled]="busy()" (click)="open()">Add storage location</button>
+  </header>
+  @if (message()) {
+    <p role="status">{{ message() }}</p>
+  }
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Connection</th>
+          <th>Available to</th>
+          <th>Location</th>
+          <th>Access</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of catalog().items; track item.connection.id) {
+          <tr>
+            <th scope="row">
+              {{ item.connection.name }}<small>{{ item.connection.id }}</small>
+            </th>
+            <td>
+              {{ item.team_id ? teamName(item.team_id) : 'All teams · separate folders' }}
+              @if (item.disabled) {
+                <small>Disabled</small>
+              } @else if (item.default) {
+                <small>Default</small>
+              }
+            </td>
+            <td>{{ item.connection.container }}/{{ item.connection.prefix }}</td>
+            <td>{{ item.connection.writable ? 'Read and write' : 'Read only' }}</td>
+            <td>
+              <button
+                type="button"
+                rlTableAction="edit"
+                [actionLabel]="'Edit ' + item.connection.name"
+                (click)="open(item)"
+              ></button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5">
+              {{ busy() ? 'Loading storage locations…' : 'No platform storage locations.' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+<dialog
+  #editor
+  aria-labelledby="storage-location-heading"
+  (cancel)="$event.preventDefault(); dismiss()"
+>
+  @if (draft; as d) {
+    <form #form="ngForm" (ngSubmit)="form.valid && save()">
+      <h2 id="storage-location-heading">{{ editing ? 'Edit' : 'Add' }} storage location</h2>
+      @if (formError()) {
+        <p role="alert">{{ formError() }}</p>
+      }
+      <fieldset [disabled]="busy()">
+        <label
+          >Name<input name="name" required maxlength="120" [(ngModel)]="d.connection.name"
+        /></label>
+        <label
+          >Available to<select name="scope" [disabled]="editing" [(ngModel)]="scope">
+            <option value="instance">All teams · default workflow storage</option>
+            <option value="team">Assign to one team</option>
+          </select></label
+        >
+        @if (scope === 'team') {
+          <label
+            >Team<select name="team" required [disabled]="editing" [(ngModel)]="d.team_id">
+              <option value="">Select a team</option>
+              @for (t of catalog().teams; track t.id) {
+                <option [value]="t.id">{{ t.label }}</option>
+              }
+            </select></label
+          >
+          <label class="check"
+            ><input type="checkbox" name="preferred" [(ngModel)]="d.default" />Use as this team's
+            default</label
+          >
+        }
+        <label
+          >Provider<select name="provider" [(ngModel)]="d.connection.provider">
+            <option value="s3">Amazon S3</option>
+            <option value="azure">Azure Blob Storage</option>
+            <option value="gcs">Google Cloud Storage</option>
+          </select></label
+        >
+        @if (d.connection.provider === 's3') {
+          <label>Region<input required name="region" [(ngModel)]="d.connection.region" /></label>
+        }
+        @if (d.connection.provider === 'azure') {
+          <label
+            >Storage account<input required name="account" [(ngModel)]="d.connection.account"
+          /></label>
+        }
+        <label
+          >{{ d.connection.provider === 'azure' ? 'Container' : 'Bucket'
+          }}<input required name="container" [(ngModel)]="d.connection.container"
+        /></label>
+        <label
+          >Base path<input name="prefix" placeholder="/" [(ngModel)]="d.connection.prefix"
+        /></label>
+        @if (scope === 'instance') {
+          <small
+            >Each team gets its own folder under this path. Each workflow run gets a folder inside
+            it.</small
+          >
+        }
+        <label class="check"
+          ><input
+            type="checkbox"
+            name="writable"
+            [(ngModel)]="d.connection.writable"
+            (ngModelChange)="d.existing_files = false"
+          />Allow writes</label
+        >
+        @if (scope === 'team' && !d.connection.writable) {
+          <label class="check"
+            ><input type="checkbox" name="existing" [(ngModel)]="d.existing_files" />Read existing
+            files directly under the base path</label
+          >
+        }
+        @if (editing) {
+          <label class="check"
+            ><input type="checkbox" name="disabled" [(ngModel)]="d.disabled" />Disable this
+            connection</label
+          >
+        }
+        <small>Uses the cloud identities configured for the Workflows API and worker.</small>
+      </fieldset>
+      <footer>
+        <button type="button" [disabled]="busy()" (click)="dismiss()">Cancel</button
+        ><button type="submit" [disabled]="busy() || form.invalid">Save location</button>
+      </footer>
+    </form>
+  }
+</dialog>

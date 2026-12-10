@@ -59,10 +59,15 @@ type Event struct {
 	CreatedAt string `json:"created_at"`
 }
 type StoredStorageConnection struct {
-	TeamID     string              `json:"team_id"`
-	Connection filenode.Connection `json:"connection"`
+	PlatformManaged bool                `json:"platform_managed,omitempty"`
+	Default         bool                `json:"default,omitempty"`
+	ExistingFiles   bool                `json:"existing_files,omitempty"`
+	Disabled        bool                `json:"disabled,omitempty"`
+	TeamID          string              `json:"team_id"`
+	Connection      filenode.Connection `json:"connection"`
 }
 type State struct {
+	PlatformRoles      map[string]string                  `json:"platform_roles,omitempty"`
 	StorageConnections map[string]StoredStorageConnection `json:"storage_connections,omitempty"`
 	Connections        map[string]StoredConnection        `json:"connections,omitempty"`
 	Secrets            map[string]StoredSecret            `json:"secrets,omitempty"`
@@ -116,6 +121,7 @@ func (d *Directory) UpdateModule(ctx context.Context, scope string, fn func(*Sta
 			if err != nil {
 				return err
 			}
+			s.PlatformRoles = identity.PlatformRoles
 			s.Orgs = identity.Orgs
 			s.Users = identity.Users
 		}
@@ -129,10 +135,12 @@ func (d *Directory) UpdateModule(ctx context.Context, scope string, fn func(*Sta
 			s.Secrets = nil
 			s.ServiceAccounts = nil
 		case "secrets":
+			s.PlatformRoles = nil
 			s.Users = nil
 			s.Orgs = nil
 			s.ServiceAccounts = nil
 		case "consumers":
+			s.PlatformRoles = nil
 			s.StorageConnections = nil
 			s.Connections = nil
 			s.Users = nil

@@ -6,11 +6,12 @@ import { PlatformAccess } from '../../core/api/platform-access.service';
 import { PlatformApi } from './services/platform-api';
 import { PlatformConsoleState } from './state/platform-console';
 import { OrganizationLimit } from './components/organization-limit/organization-limit.component';
+import { WorkflowStorage } from './components/workflow-storage/workflow-storage.component';
 import { PlatformNavigation } from './components/platform-navigation/platform-navigation.component';
 
 @Component({
   selector: 'runloom-platform-console',
-  imports: [CommonModule, FormsModule, Notice, OrganizationLimit, PlatformNavigation],
+  imports: [CommonModule, FormsModule, Notice, OrganizationLimit, PlatformNavigation, WorkflowStorage],
   templateUrl: './platform-console.component.html',
   styleUrl: './platform-console.component.scss',
 })
@@ -49,6 +50,7 @@ export class PlatformConsole {
       icon: 'building',
     },
     { id: 'staff', label: 'Staff & access', permission: 'platform.staff.manage', icon: 'team' },
+    { id: 'storage', label: 'Workflow storage', permission: 'platform.storage.manage', icon: 'database' },
     { id: 'audit', label: 'Platform audit', permission: 'platform.audit.read', icon: 'shield' },
   ];
   constructor() {
@@ -70,6 +72,7 @@ export class PlatformConsole {
     try {
       await this.access.refresh();
       if (generation !== this.generation) return;
+      if (this.section() === 'storage') return;
       if (this.allowed()) {
         await this.state.load(
           this.section(),

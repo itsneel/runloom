@@ -29,6 +29,7 @@ function builder(overrides = {}, confirm = async () => true) {
     modules: {
       '@angular/core': core, '@angular/common': {}, '@angular/forms': {}, '@angular/router': {Router: 'router'},
       '@runloom/studio-platform': {AuthService: 'auth', WorkspaceBridge: 'bridge', injectDialogs: () => ({confirm})},
+      './state/team-storage': {injectTeamStorage: () => () => ({items: []})},
       '../../core/api/workflow-api.service': {WorkflowApiService: 'api'},
     },
     globals: {

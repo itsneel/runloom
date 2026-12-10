@@ -24,6 +24,12 @@ type identityGrant struct {
 // AuthorizeIdentity checks the operator's grant at save time and again on every
 // operation, including probes and downloads of files from older runs.
 func (c Connection) AuthorizeIdentity(team string) error {
+	if c.managedTeam != "" {
+		if c.managedTeam != team {
+			return errIdentityGrant
+		}
+		return nil
+	}
 	if c.AuthMode != WorkloadIdentity {
 		return nil
 	}
@@ -44,5 +50,5 @@ func (c Connection) AuthorizeIdentity(team string) error {
 			return nil
 		}
 	}
-	return errors.New("no workload identity grant for this team, storage location and access level")
+	return errIdentityGrant
 }

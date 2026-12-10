@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthService, TableAction, injectDialogs } from '@runloom/studio-platform';
 
 interface StorageConnection {
+  platform_managed?: boolean;
   id: string;
   name?: string;
   provider: string;
@@ -44,6 +45,7 @@ export class StorageConnections implements OnChanges {
   private readonly http = inject(HttpClient);
   private readonly dialogs = injectDialogs();
   readonly usage = signal<CredentialUsage | undefined>(undefined);
+  readonly defaultId = signal('');
   readonly items = signal<StorageConnection[]>([]);
   readonly message = signal('');
   readonly busy = signal(false);
@@ -101,9 +103,10 @@ export class StorageConnections implements OnChanges {
   async reload() {
     const url = this.endpoint;
     try {
-      const data = await firstValueFrom(this.http.get<{ items: StorageConnection[]; usage?: CredentialUsage }>(url));
+      const data = await firstValueFrom(this.http.get<{ items: StorageConnection[]; default_id?:string; usage?: CredentialUsage }>(url));
       if (url === this.endpoint) {
         this.items.set(data.items);
+        this.defaultId.set(data.default_id ?? '');
         this.usage.set(data.usage);
       }
     } catch {

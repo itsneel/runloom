@@ -1,3 +1,4 @@
+import { injectTeamStorage } from './state/team-storage';
 import { PublishDialog } from './components/publish-dialog/publish-dialog.component';
 import { PublishHistoryComponent } from '../../shared/components/publish-history/publish-history.component';
 import type { WorkflowStep } from '../../core/models/workflow.types';
@@ -202,6 +203,7 @@ export class App implements OnInit, OnDestroy {
   projectsError = '';
   private readonly dialogs = injectDialogs();
   readonly auth = inject(AuthService);
+  readonly storageCatalog = injectTeamStorage();
   private readonly api = inject(WorkflowApiService);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private destroyed = false;
@@ -1551,6 +1553,7 @@ export class App implements OnInit, OnDestroy {
       get definitions() {
         return app.definitions;
       },
+      get defaultStorageID() { return app.storageCatalog()?.default_id; },
       get publishedChildren() {
         return app.publishedChildren;
       },

@@ -43,10 +43,12 @@ func TestKeylessS3ProbeAndFileRead(t *testing.T) {
 	}))
 	defer provider.Close()
 	requests := 0
+	var prefixes []string
 	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Contains(t, r.Header.Get("Authorization"), "Credential=local-test/")
 		requests++
 		if r.URL.Query().Get("list-type") == "2" {
+			prefixes = append(prefixes, r.URL.Query().Get("prefix"))
 			w.Header().Set("Content-Type", "application/xml")
 			w.Write([]byte("<ListBucketResult/>"))
 			return
@@ -69,4 +71,16 @@ func TestKeylessS3ProbeAndFileRead(t *testing.T) {
 	require.Equal(t, "YWJj", *result.Content)
 	require.Error(t, Probe(context.Background(), c, "other", "", ""))
 	require.Equal(t, 2, requests)
+	// Platform-owned records authorize just the saved location, even with no Helm grants.
+	t.Setenv("RUNLOOM_STORAGE_IDENTITY_GRANTS", "")
+	c.Prefix = "incoming"
+	managed, ok := c.ForManagedTeam("finance", true, false)
+	require.True(t, ok)
+	require.NoError(t, Probe(t.Context(), managed, "finance", "", ""))
+	require.Equal(t, "incoming/finance/", prefixes[len(prefixes)-1])
+	require.ErrorIs(t, Probe(t.Context(), managed, "other", "", ""), errIdentityGrant)
+	scoped, err := managed.ForRun("00000000-0000-4000-8000-000000000001")
+	require.NoError(t, err)
+	require.NoError(t, Probe(t.Context(), scoped, "finance", "", ""))
+	require.Equal(t, "incoming/finance/00000000-0000-4000-8000-000000000001/", prefixes[len(prefixes)-1])
 }

@@ -15131,6 +15131,495 @@
         }
       }
     },
+    "/platform-storage": {
+      "get": {
+        "operationId": "listPlatformStorage",
+        "tags": [
+          "Connections"
+        ],
+        "summary": "List platform-managed cloud storage locations and destination teams",
+        "description": "Required access: platform admin. ",
+        "x-required-role": "platform admin",
+        "parameters": [
+          {
+            "name": "X-Runloom-Team",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Select an authorized team; cross-team run IDs are rejected before engine access."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "team_id": {
+                            "type": "string",
+                            "description": "Empty for the instance default; otherwise the target team ID"
+                          },
+                          "default": {
+                            "type": "boolean"
+                          },
+                          "disabled": {
+                            "type": "boolean"
+                          },
+                          "existing_files": {
+                            "type": "boolean"
+                          },
+                          "platform_managed": {
+                            "type": "boolean"
+                          },
+                          "connection": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 120
+                              },
+                              "provider": {
+                                "enum": [
+                                  "s3",
+                                  "azure",
+                                  "gcs",
+                                  "nfs"
+                                ]
+                              },
+                              "container": {
+                                "type": "string"
+                              },
+                              "prefix": {
+                                "type": "string",
+                                "description": "Storage base path. An empty value or / selects the storage root. File nodes run underneath the execution ID directory."
+                              },
+                              "region": {
+                                "type": "string"
+                              },
+                              "account": {
+                                "type": "string"
+                              },
+                              "auth_mode": {
+                                "enum": [
+                                  "secret",
+                                  "workload_identity"
+                                ],
+                                "description": "Cloud authentication. Defaults to team secret. Workload identity requires an operator grant for the team and location."
+                              },
+                              "secret": {
+                                "type": "string",
+                                "description": "Team credential secret name for secret authentication only"
+                              },
+                              "writable": {
+                                "type": "boolean",
+                                "default": false
+                              }
+                            },
+                            "required": [
+                              "provider",
+                              "container"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "team_id",
+                          "connection"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "teams": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Human Studio access token required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Team/role denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource missing or not in authorized team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; refresh state before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid workflow, input or event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Competing or expired edit lease",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Code preview capacity exceeded (code/test only)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Execution dependency failed; mutation may be ambiguous",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Directory/storage/dependency unavailable; reconcile before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/platform-storage/{connection}": {
+      "put": {
+        "operationId": "savePlatformStorage",
+        "tags": [
+          "Connections"
+        ],
+        "summary": "Configure a team or instance workflow storage location",
+        "description": "Required access: platform admin. ",
+        "x-required-role": "platform admin",
+        "parameters": [
+          {
+            "name": "connection",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": ""
+          },
+          {
+            "name": "X-Runloom-Team",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Select an authorized team; cross-team run IDs are rejected before engine access."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Human Studio access token required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Team/role denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource missing or not in authorized team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; refresh state before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid workflow, input or event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Competing or expired edit lease",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Code preview capacity exceeded (code/test only)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Execution dependency failed; mutation may be ambiguous",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Directory/storage/dependency unavailable; reconcile before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "team_id": {
+                    "type": "string",
+                    "description": "Empty for the instance default; otherwise the target team ID"
+                  },
+                  "default": {
+                    "type": "boolean"
+                  },
+                  "disabled": {
+                    "type": "boolean"
+                  },
+                  "existing_files": {
+                    "type": "boolean"
+                  },
+                  "platform_managed": {
+                    "type": "boolean"
+                  },
+                  "connection": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "provider": {
+                        "enum": [
+                          "s3",
+                          "azure",
+                          "gcs",
+                          "nfs"
+                        ]
+                      },
+                      "container": {
+                        "type": "string"
+                      },
+                      "prefix": {
+                        "type": "string",
+                        "description": "Storage base path. An empty value or / selects the storage root. File nodes run underneath the execution ID directory."
+                      },
+                      "region": {
+                        "type": "string"
+                      },
+                      "account": {
+                        "type": "string"
+                      },
+                      "auth_mode": {
+                        "enum": [
+                          "secret",
+                          "workload_identity"
+                        ],
+                        "description": "Cloud authentication. Defaults to team secret. Workload identity requires an operator grant for the team and location."
+                      },
+                      "secret": {
+                        "type": "string",
+                        "description": "Team credential secret name for secret authentication only"
+                      },
+                      "writable": {
+                        "type": "boolean",
+                        "default": false
+                      }
+                    },
+                    "required": [
+                      "provider",
+                      "container"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "team_id",
+                  "connection"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/orgs/{org}/teams/{team}/storage-connections": {
       "get": {
         "operationId": "listStorageConnections",
@@ -15215,6 +15704,12 @@
                           "writable": {
                             "type": "boolean",
                             "default": false
+                          },
+                          "platform_managed": {
+                            "type": "boolean"
+                          },
+                          "existing_files": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -15223,6 +15718,9 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "default_id": {
+                      "type": "string"
                     },
                     "usage": {
                       "type": "object",

@@ -23,7 +23,7 @@ func (f *Files) Execute(ctx context.Context, team string, op filenode.Operation)
 	if err != nil {
 		return empty, temporal.NewNonRetryableApplicationError("storage settings unavailable", "FileError", nil)
 	}
-	stored, ok := state.StorageConnections[team+"/"+op.ConnectionID]
+	stored, ok := state.ResolveStorage(team, op.ConnectionID)
 	if !ok || team == "" || stored.TeamID != team {
 		return empty, temporal.NewNonRetryableApplicationError("storage connection unavailable", "FileError", nil)
 	}

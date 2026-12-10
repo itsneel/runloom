@@ -2,7 +2,7 @@
   <label
     >Storage connection<select [(ngModel)]="file.connection_id" (ngModelChange)="changed.emit()">
       <option value="">Choose a connection</option>
-      @for (c of (connections | async)?.items; track c.id) {
+      @for (c of connections; track c.id) {
         <option [value]="c.id">{{ c.name || c.id }} · {{ c.provider }}</option>
       }
     </select></label
@@ -18,7 +18,7 @@
     </select></label
   >
   <label>Relative path<input [(ngModel)]="file.path" (ngModelChange)="changed.emit()" /></label>
-  <small>Paths start inside this workflow run’s folder under the connection base path. A write keeps the folder and extension and returns the UUID filename in output.path.</small>
+  @if (existingFiles) {<small>Paths start at this read-only connection’s base path.</small>} @else {<small>Paths start inside this workflow run’s folder under the connection base path. A write keeps the folder and extension and returns the UUID filename in output.path.</small>}
   <label>Allowed extensions (required)
     <input required [attr.aria-invalid]="!file.allowed_extensions?.length"
       [attr.aria-describedby]="file.allowed_extensions?.length ? null : 'file-extensions-error'" [ngModel]="extensionText ?? file.allowed_extensions?.join(', ')"

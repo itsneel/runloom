@@ -1492,8 +1492,11 @@ export function studioSpec(workflow, schedule) {
     prefix: str("Storage base path. An empty value or / selects the storage root. File nodes run underneath the execution ID directory."), region: str(), account: str(), auth_mode: {enum: ['secret', 'workload_identity'], description: 'Cloud authentication. Defaults to team secret. Workload identity requires an operator grant for the team and location.'}, secret: str('Team credential secret name for secret authentication only'),
     writable: { type: 'boolean', default: false },
   }, ['provider', 'container']);
+  const managedLocation = obj({team_id: str('Empty for the instance default; otherwise the target team ID'), default: bool, disabled: bool, existing_files: bool, platform_managed: bool, connection: location}, ['team_id','connection']);
+  add('get','/platform-storage','listPlatformStorage','Connections','List platform-managed cloud storage locations and destination teams',{role:'platform admin',result:obj({items:array(managedLocation),teams:array(obj({id:str(),label:str()}))})});
+  add('put','/platform-storage/{connection}','savePlatformStorage','Connections','Configure a team or instance workflow storage location',{role:'platform admin',body:managedLocation,result:obj({ok:bool})});
   add('get', storage, 'listStorageConnections', 'Connections', 'List team storage connections', {
-    result: obj({ items: array(location), usage: credentialUsage }),
+    result: obj({ items: array({...location,properties:{...location.properties,platform_managed:bool,existing_files:bool}}), default_id:str(), usage: credentialUsage }),
   });
   add('put', storage + '/{connection}', 'saveStorageConnection', 'Connections', 'Save storage connection settings', {
     role: 'team admin', body: location, result: obj({ ok: { type: 'boolean' } }),

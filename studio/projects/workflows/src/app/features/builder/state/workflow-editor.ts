@@ -24,6 +24,7 @@ interface WorkflowEditorContext extends BuilderFeedback {
   readonly saving: boolean;
   readonly documentGeneration: number;
   readonly definitions: DefinitionSummary[];
+  readonly defaultStorageID?: string;
   readonly publishedChildren: DefinitionSummary[];
   readonly webhookUrl: string;
   markChanged(): void;
@@ -212,6 +213,7 @@ export class WorkflowEditor {
       step.name = 'Return from handler';
       step.message = 'Return from signal handler';
     }
+    if (step.file && this.context.defaultStorageID) step.file.connection_id = this.context.defaultStorageID;
     if (operation === 'slack-send') {
       step.name = 'Send Slack message';
       step.integration = { operation, connection_id: '', parameters: { channel: '', text: '' } };

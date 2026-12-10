@@ -82,10 +82,10 @@ func (a *runArchive) storageFiles(ctx context.Context, service *runFileStorage, 
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		c := state.StorageConnections[team+"/"+ref.ConnectionID]
+		c, ok := state.ResolveStorage(team, ref.ConnectionID)
 		scoped, err := c.Connection.ForRun(run)
 		name := "storage/" + ref.ConnectionID + "/" + ref.Path
-		if c.TeamID != team || err != nil || scoped.Location() != ref.Location {
+		if !ok || c.TeamID != team || err != nil || scoped.Location() != ref.Location {
 			a.unavailable = append(a.unavailable, name)
 			continue
 		}

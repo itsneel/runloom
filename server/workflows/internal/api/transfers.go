@@ -219,7 +219,7 @@ func (g *Gateway) reviewTransferReferences(r *http.Request, s *Server, b transfe
 						problems["Missing secret "+name] = true
 					}
 				case "storage":
-					if _, ok := refs.StorageConnections[key]; !ok {
+					if _, ok := refs.ResolveStorage(b.Team, name); !ok {
 						problems["Missing storage connection "+name] = true
 					}
 				case "connection", "slack connection":

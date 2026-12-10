@@ -48,6 +48,8 @@
                 do not grant platform access.
               </p>
             </section>
+          } @else if (section() === 'storage') {
+            <runloom-workflow-storage />
           } @else {
             <div class="toolbar">
               <p>

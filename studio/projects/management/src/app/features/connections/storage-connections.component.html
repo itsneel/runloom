@@ -11,7 +11,7 @@
         @for (c of items(); track c.id) {
           <tr>
             <th scope="row">
-              {{ c.name || c.id }}
+              {{ c.name || c.id }} @if(c.id===defaultId()){<small>Default workflow storage</small>}
               @if (c.name) { <small>{{ c.id }}</small> }
             </th>
             <td>{{ c.provider === 'gcs' ? 'Google Cloud Storage' : c.provider === 's3' ? 'Amazon S3' : c.provider === 'azure' ? 'Azure Blob Storage' : 'Mounted NFS' }}</td>
@@ -20,8 +20,8 @@
             @if (auth.teamAdmin()) {
               <td><div class="row-actions">
                 <button type="button" rlTableAction="plug" [disabled]="busy()" [actionLabel]="'Test storage connection ' + (c.name || c.id)" (click)="test(c)"></button>
-                <button type="button" rlTableAction="edit" [disabled]="busy()" [actionLabel]="'Edit ' + (c.name || c.id)" (click)="edit(c)"></button>
-                <button type="button" class="danger" rlTableAction="trash" [disabled]="busy()" [actionLabel]="'Delete ' + (c.name || c.id)" (click)="remove(c)"></button>
+                @if (!c.platform_managed) {<button type="button" rlTableAction="edit" [disabled]="busy()" [actionLabel]="'Edit ' + (c.name || c.id)" (click)="edit(c)"></button>
+                <button type="button" class="danger" rlTableAction="trash" [disabled]="busy()" [actionLabel]="'Delete ' + (c.name || c.id)" (click)="remove(c)"></button>}
               </div></td>
             }
           </tr>
