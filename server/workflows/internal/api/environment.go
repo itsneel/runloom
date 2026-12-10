@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
@@ -15,12 +17,19 @@ type teamRoleKey struct{}
 func (s *Server) environment(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if r.Method == http.MethodGet {
-		values, err := s.modules.Projects.Environment(ctx)
+		values, hosts, err := s.modules.Projects.EnvironmentSettings(ctx)
 		if err != nil {
 			writeError(w, 500, err)
 			return
 		}
-		writeJSON(w, 200, values)
+		if r.URL.Query().Get("include_private_access") == "true" {
+			if hosts == nil {
+				hosts = map[string]string{}
+			}
+			writeJSON(w, 200, map[string]any{"$version": 1, "values": values, "private_http_hosts": hosts})
+		} else {
+			writeJSON(w, 200, values)
+		}
 		return
 	}
 	role := ctx.Value(teamRoleKey{})
@@ -75,5 +84,44 @@ func (s *Server) environment(w http.ResponseWriter, r *http.Request) {
 	default:
 		s.audit(store.AuditEvent{EventType: event, Actor: requestActor(r, "studio-user"), Payload: map[string]string{"name": name}})
 		writeJSON(w, 200, map[string]string{"name": name})
+	}
+}
+
+func (s *Server) privateVariableAccess(w http.ResponseWriter, r *http.Request) {
+	if r.Context().Value(teamRoleKey{}) != "admin" {
+		writeError(w, 403, fmt.Errorf("team admin access required"))
+		return
+	}
+	var body struct {
+		Enabled *bool  `json:"enabled"`
+		Host    string `json:"host"`
+	}
+	if decodeJSON(w, r, &body) != nil || body.Enabled == nil || body.Host == "" {
+		writeError(w, 400, fmt.Errorf("provide the variable hostname and private-access setting"))
+		return
+	}
+	if *body.Enabled {
+		grants, err := privatehttp.Parse(config.Value("RUNLOOM_PRIVATE_HTTP_GRANTS"))
+		if err != nil {
+			writeError(w, 503, err)
+			return
+		}
+		if len(grants.Networks(r.Header.Get("X-Runloom-Team"), body.Host)) == 0 {
+			writeError(w, 403, fmt.Errorf("an operator must approve this HTTPS hostname for your team before enabling private access"))
+			return
+		}
+	}
+	name := r.PathValue("name")
+	err := s.modules.Projects.SetPrivateHTTPHost(r.Context(), name, body.Host, *body.Enabled)
+	switch {
+	case errors.Is(err, store.ErrEnvironmentHostChanged):
+		writeError(w, 409, err)
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, 404, err)
+	case err != nil:
+		writeError(w, 500, err)
+	default:
+		s.audit(store.AuditEvent{EventType: "environment.private_access_changed", Actor: requestActor(r, "studio-user"), Payload: map[string]any{"name": name, "host": body.Host, "enabled": *body.Enabled}})
+		writeJSON(w, 200, map[string]bool{"enabled": *body.Enabled})
 	}
 }

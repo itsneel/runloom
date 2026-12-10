@@ -3,7 +3,7 @@ import { Component, ElementRef, Input, OnChanges, ViewChild, inject, signal } fr
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { AuthService, TableAction, UiIcon, injectDialogs } from '@runloom/studio-platform';
+import { AuthService, TableAction, injectDialogs } from '@runloom/studio-platform';
 
 interface StorageConnection {
   id: string;
@@ -32,7 +32,7 @@ const blank = (): StorageConnection => ({
 
 @Component({
   selector: 'runloom-storage-connections',
-  imports: [CredentialUsageComponent, FormsModule, TableAction, UiIcon],
+  imports: [CredentialUsageComponent, FormsModule, TableAction],
   templateUrl: './storage-connections.component.html',
   styleUrls: ['../../shared/styles/management-forms.scss', './connections.component.scss', '../../shared/styles/credential-dialog.scss'],
 })
@@ -49,7 +49,6 @@ export class StorageConnections implements OnChanges {
   readonly busy = signal(false);
   readonly secretNames = signal<string[]>([]);
   readonly secretError = signal('');
-  readonly showAddStorageConnection = signal(false);
   readonly docsOrigin = signal('');
   readonly guideSections: Record<string, string> = {
     s3: 'amazon-s3', azure: 'azure-blob-storage', gcs: 'google-cloud-storage', nfs: 'mounted-nfs',
@@ -58,7 +57,6 @@ export class StorageConnections implements OnChanges {
     void fetch('/documentation.json', { cache: 'no-store', credentials: 'omit' })
       .then(response => response.ok ? response.json() : undefined)
       .then(config => {
-        this.showAddStorageConnection.set(config?.showAddStorageConnection === true);
         if (typeof config?.url !== 'string') return;
         const url = new URL(config.url);
         if (['http:', 'https:'].includes(url.protocol) && url.pathname === '/' &&
@@ -113,7 +111,6 @@ export class StorageConnections implements OnChanges {
     }
   }
   edit(c?: StorageConnection) {
-    if (!c && !this.showAddStorageConnection()) return;
     this.draft = c ? { ...c, auth_mode: c.auth_mode || 'secret', name: c.name || c.id, prefix: '/' + (c.prefix || '') } : { ...blank(), id: 'conn-' + crypto.randomUUID() };
     this.selectedId = c?.id ?? '';
     this.savedDraft = JSON.stringify(this.draft);
@@ -134,7 +131,7 @@ export class StorageConnections implements OnChanges {
     if (url === this.endpoint) this.close();
   }
   async save() {
-    if (this.busy() || (!this.selectedId && !this.showAddStorageConnection())) return;
+    if (this.busy()) return;
     const url = this.endpoint;
     this.busy.set(true);
     try {

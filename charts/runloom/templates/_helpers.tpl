@@ -69,7 +69,3 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
 {{- end -}}
 {{- dict "baseUrl" $url | toJson -}}
 {{- end -}}
-
-{{- define "runloom.documentationSettings" -}}
-{{- dict "url" .Values.docs.publicURL "reviewDashboardEnabled" .Values.reviewDashboard.enabled "showAddStorageConnection" (.Values.fileOperations.showAddStorageConnection | default false) | toJson -}}
-{{- end -}}

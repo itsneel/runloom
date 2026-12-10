@@ -81,6 +81,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/studio/prompts/preview", s.previewPrompt)
 	s.mux.HandleFunc("POST /api/v1/studio/prompts/test", s.testPrompt)
 	s.mux.HandleFunc("GET /api/v1/studio/environment", s.environment)
+	s.mux.HandleFunc("PUT /api/v1/studio/environment/{name}/private-access", s.privateVariableAccess)
 	s.mux.HandleFunc("PUT /api/v1/studio/environment/{name}", s.environment)
 	s.mux.HandleFunc("DELETE /api/v1/studio/environment/{name}", s.environment)
 	s.mux.HandleFunc("POST /api/v1/studio/variables", s.variableHints)

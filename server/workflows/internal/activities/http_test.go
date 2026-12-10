@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 	"io"
 	"net/http"
 	"net/netip"
@@ -59,7 +60,7 @@ func TestHTTPNetworkPolicy(t *testing.T) {
 		require.False(t, publicIP(netip.MustParseAddr(raw)), raw)
 	}
 	require.True(t, publicIP(netip.MustParseAddr("8.8.8.8")))
-	_, err := publicDial(context.Background(), "tcp", "127.0.0.1:443")
+	_, err := (&HTTP{}).dial(context.Background(), model.HTTPActivityInput{}, "tcp", "127.0.0.1:443")
 	require.ErrorContains(t, err, "not a public")
 	_, err = (&HTTP{}).Call(context.Background(), model.HTTPActivityInput{Request: model.HTTPRequest{URL: "https://127.0.0.1/secret", Method: "GET"}})
 	require.Error(t, err)
@@ -149,4 +150,31 @@ func TestSlackConnectionTestAndSendUseFixedEndpoints(t *testing.T) {
 	_, err = a.Integration(ctx, in)
 	require.Error(t, err)
 	require.Equal(t, []string{"/api/auth.test", "/api/chat.postMessage", "/api/auth.test", "/api/chat.postMessage"}, paths)
+}
+
+func TestPrivateHTTPRequiresVariableAndExactOperatorGrant(t *testing.T) {
+	grants, err := privatehttp.Parse(`[{"team":"team","host":"orders.example.test","cidrs":["10.20.0.0/24"]}]`)
+	require.NoError(t, err)
+	a := HTTP{PrivateGrants: grants, PrivateVariableHost: func(_ context.Context, team, name string) (string, error) {
+		if team == "team" && name == "ORDERS" {
+			return "orders.example.test", nil
+		}
+		return "", nil
+	}}
+	check := func(team, variable, host string, ips ...string) error {
+		input := model.HTTPActivityInput{TeamID: team, BaseVariable: variable, Request: model.HTTPRequest{URL: "https://" + host + "/orders"}}
+		var addresses []netip.Addr
+		for _, raw := range ips {
+			addresses = append(addresses, netip.MustParseAddr(raw))
+		}
+		return a.checkDestination(t.Context(), input, host, addresses)
+	}
+	require.NoError(t, check("team", "ORDERS", "orders.example.test", "10.20.0.8", "10.20.0.7"))
+	require.NoError(t, check("team", "", "public.example.test", "8.8.8.8"))
+	require.ErrorIs(t, check("team", "", "orders.example.test", "10.20.0.8"), errPrivateDestination)
+	require.ErrorIs(t, check("other", "ORDERS", "orders.example.test", "10.20.0.8"), errPrivateDestination)
+	require.ErrorIs(t, check("team", "UNMARKED", "orders.example.test", "10.20.0.8"), errPrivateDestination)
+	require.ErrorIs(t, check("team", "ORDERS", "other.example.test", "10.20.0.8"), errPrivateDestination)
+	require.ErrorIs(t, check("team", "ORDERS", "orders.example.test", "10.20.0.8", "10.20.1.1"), errPrivateDestination)
+	require.ErrorIs(t, check("team", "ORDERS", "orders.example.test", "10.20.0.8", "169.254.169.254"), errPrivateDestination)
 }

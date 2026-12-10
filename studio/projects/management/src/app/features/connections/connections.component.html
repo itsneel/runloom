@@ -4,9 +4,16 @@
       <h2>Connections</h2>
       <p>Connect once. Reuse securely in your team's workflows.</p>
     </div>
-    <button type="button" [disabled]="busy || !configured || !auth.canEdit()" (click)="edit()">
-      <runloom-icon name="plus" /> Add connection
-    </button>
+    <div class="connection-actions">
+      <button type="button" [disabled]="busy || !configured || !auth.canEdit()" (click)="edit()">
+        <runloom-icon name="plus" /> Add connection
+      </button>
+      @if (auth.teamAdmin()) {
+        <button type="button" [disabled]="storage.busy()" (click)="storage.edit()">
+          <runloom-icon name="plus" /> Add storage connection
+        </button>
+      }
+    </div>
   </header>
   @if (message && !formOpen) {
     <runloom-notice
@@ -84,6 +91,7 @@
       </div>
     </section>
   }
+  <runloom-storage-connections #storage [orgId]="orgId" [teamId]="teamId" />
   <dialog #editor class="credential-dialog" aria-labelledby="connection-heading" (cancel)="$event.preventDefault(); close()">
     @if (formOpen) {
     <form class="connection-form" rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && save()">
@@ -237,5 +245,3 @@
     </section>
   }
 </section>
-
-<runloom-storage-connections [orgId]="orgId" [teamId]="teamId" />

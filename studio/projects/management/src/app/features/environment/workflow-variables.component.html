@@ -28,6 +28,7 @@
           <col class="name-col" />
           <col />
           <col class="type-col" />
+          @if (supportsPrivateAccess()) { <col class="private-col" /> }
           @if (auth.teamAdmin()) { <col class="action-col" /> }
         </colgroup>
         <thead>
@@ -35,6 +36,7 @@
             <th scope="col">Name</th>
             <th scope="col">Value</th>
             <th scope="col" class="type-cell">Type</th>
+            @if (supportsPrivateAccess()) { <th scope="col">Private access</th> }
             @if (auth.teamAdmin()) { <th scope="col"><span class="sr-only">Actions</span></th> }
           </tr>
         </thead>
@@ -49,6 +51,15 @@
                 <pre>{{ row.display }}</pre>
               </td>
               <td class="type-cell">{{ row.type }}</td>
+              @if (supportsPrivateAccess()) {
+                <td>
+                  @if (row.host) {
+                    <input type="checkbox" [checked]="privateHosts()[row.name] === row.host"
+                      [attr.aria-label]="'Private access for ' + row.name" [disabled]="busy() || !auth.teamAdmin()"
+                      (click)="$event.preventDefault(); togglePrivate(row.name, row.host)" />
+                  } @else { <span aria-label="Not applicable">—</span> }
+                </td>
+              }
               @if (auth.teamAdmin()) {
               <td class="row-action">
                 <button type="button" [disabled]="busy()" (click)="openEditor(row.name)" rlTableAction="edit" [actionLabel]="'Edit ' + row.name"></button>

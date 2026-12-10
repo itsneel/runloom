@@ -133,8 +133,9 @@ type HTTPRequest struct {
 	Body            any                     `json:"body,omitempty"`
 }
 type HTTPActivityInput struct {
-	TeamID  string      `json:"team_id"`
-	Request HTTPRequest `json:"request"`
+	BaseVariable string      `json:"base_variable,omitempty"`
+	TeamID       string      `json:"team_id"`
+	Request      HTTPRequest `json:"request"`
 }
 
 type RetryPolicy struct {

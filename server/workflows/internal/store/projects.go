@@ -11,10 +11,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/budget"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/recordset"
-	"github.com/google/uuid"
 )
 
 const DefaultProjectID = "default"
@@ -46,6 +46,7 @@ type ProjectCatalog struct {
 	PendingSchedulePauses map[string]bool          `json:"pending_schedule_pauses,omitempty" bson:"pending_schedule_pauses,omitempty"`
 	Retirements           map[string]time.Time     `json:"retirements,omitempty" bson:"retirements,omitempty"`
 	ReleaseTargets        map[string]ReleaseTarget `json:"release_targets,omitempty" bson:"release_targets,omitempty"`
+	PrivateHTTPHosts      map[string]string        `json:"private_http_hosts,omitempty" bson:"private_http_hosts,omitempty"`
 	Environment           map[string]any           `json:"environment,omitempty" bson:"environment,omitempty"`
 	BudgetPolicies        map[string]budget.Policy `json:"budget_policies,omitempty" bson:"budget_policies,omitempty"`
 	BudgetChanges         []budget.Change          `json:"budget_changes,omitempty" bson:"budget_changes,omitempty"`

@@ -15,6 +15,7 @@ try {
     EMPTY_TEXT: '',
     ZERO: 0,
   };
+  const privateHosts = {};
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/api/**', async (route) => {
@@ -24,7 +25,13 @@ try {
     if (path.endsWith('/secrets')) return route.fulfill({ json: { configured: true, items: [] } });
     if (path.includes('/studio/environment')) {
       assert.equal(request.headers()['x-runloom-team'], 'team');
-      if (request.method() === 'GET') return route.fulfill({ json: variables });
+      if (request.method() === 'GET') return route.fulfill({ json: { $version: 1, values: variables, private_http_hosts: privateHosts } });
+      if (path.endsWith('/private-access')) {
+        const {host, enabled} = request.postDataJSON();
+        assert.equal(host, 'sandbox.example.com');
+        if (enabled) privateHosts.ORDERS_API_URL = host; else delete privateHosts.ORDERS_API_URL;
+        return route.fulfill({json:{enabled}});
+      }
       const name = decodeURIComponent(path.split('/').at(-1));
       if (request.method() === 'PUT') variables[name] = request.postDataJSON().value;
       if (request.method() === 'DELETE') delete variables[name];
@@ -74,6 +81,15 @@ try {
   })) {
     assert.equal(await row(key).locator('pre').textContent(), display);
   }
+  const toggle = row('ORDERS_API_URL').getByRole('checkbox', {name: 'Private access for ORDERS_API_URL'});
+  assert.equal(await toggle.isChecked(), false);
+  assert.equal(await row('SETTINGS').getByRole('checkbox').count(), 0);
+  await toggle.click();
+  await panel.getByText('Private access enabled for ORDERS_API_URL.').waitFor();
+  assert.equal(await toggle.isChecked(), true);
+  await toggle.click();
+  await panel.getByText('Private access disabled for ORDERS_API_URL.').waitFor();
+  assert.equal(await toggle.isChecked(), false);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     if (process.env.RUNLOOM_SCREENSHOT_DIR) {

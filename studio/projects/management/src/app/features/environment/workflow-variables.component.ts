@@ -15,6 +15,20 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { TableAction, AuthService, injectDialogs, UiIcon } from '@runloom/studio-platform';
 
+// Only whole string values that can supply an HTTPS DNS origin are eligible.
+function privateHost(value: unknown): string {
+  if (typeof value !== 'string' || !/^https:\/\//i.test(value) || /[\s\\#]/.test(value)) return '';
+  try {
+    const url = new URL(value);
+    const authority = value.slice(8).split(/[/?]/, 1)[0].toLowerCase();
+    if (authority !== url.hostname && authority !== url.hostname + ':443') return '';
+    if (url.username || url.password || url.port || url.hostname.length > 253 ||
+        /^\d+\.\d+\.\d+\.\d+$/.test(url.hostname) ||
+        !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(url.hostname)) return '';
+    return url.hostname;
+  } catch { return ''; }
+}
+
 @Component({
   selector: 'runloom-workflow-variables',
   imports: [FieldValidation, TableAction, FormsModule, UiIcon],
@@ -29,6 +43,8 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
   private readonly endpoint = '/api/v1/studio/environment';
   private generation = 0;
   readonly variables = signal<Record<string, unknown>>({});
+  readonly privateHosts = signal<Record<string, string>>({});
+  readonly supportsPrivateAccess = signal(false);
   readonly rows = computed(() => {
     const variables = this.variables();
     return Object.keys(variables)
@@ -38,6 +54,7 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
         const type = value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
         return {
           name,
+          host: privateHost(value),
           type,
           display: typeof value === 'string' ? value || '""' : JSON.stringify(value, null, 2),
         };
@@ -55,6 +72,8 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
   ngOnChanges(): void {
     this.generation++;
     this.variables.set({});
+    this.privateHosts.set({});
+    this.supportsPrivateAccess.set(false);
     this.editor?.nativeElement.close();
     this.message.set('');
     this.loaded.set(false);
@@ -72,14 +91,44 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
     this.message.set('');
     try {
       const data = await firstValueFrom(
-        this.http.get<Record<string, unknown>>(this.endpoint, this.options),
+        this.http.get<Record<string, unknown>>(this.endpoint + '?include_private_access=true', this.options),
       );
       if (generation === this.generation) {
-        this.variables.set(data);
+        const settings = data as { values?: Record<string, unknown>; private_http_hosts?: Record<string, string> };
+        const supported = data['$version'] === 1 && settings.values != null && typeof settings.values === 'object' &&
+          settings.private_http_hosts != null && typeof settings.private_http_hosts === 'object';
+        this.supportsPrivateAccess.set(supported);
+        this.variables.set(supported ? settings.values! : data);
+        this.privateHosts.set(supported ? settings.private_http_hosts! : {});
         this.loaded.set(true);
       }
     } catch (error) {
       if (generation === this.generation) this.message.set(this.errorMessage(error));
+    } finally {
+      if (generation === this.generation) this.busy.set(false);
+    }
+  }
+  async togglePrivate(name: string, host: string): Promise<void> {
+    if (!this.auth.teamAdmin() || this.busy() || !host || !this.supportsPrivateAccess()) return;
+    const generation = this.generation;
+    const enabled = this.privateHosts()[name] !== host;
+    this.busy.set(true);
+    this.message.set('');
+    try {
+      await firstValueFrom(this.http.put(this.endpoint + '/' + encodeURIComponent(name) + '/private-access',
+        { host, enabled }, this.options));
+      if (generation === this.generation) {
+        const next = { ...this.privateHosts() };
+        if (enabled) next[name] = host;
+        else delete next[name];
+        this.privateHosts.set(next);
+        this.message.set('Private access ' + (enabled ? 'enabled' : 'disabled') + ' for ' + name + '.');
+      }
+    } catch (error) {
+      if (generation === this.generation) {
+        if (error instanceof HttpErrorResponse && error.status === 409) await this.load();
+        if (generation === this.generation) this.message.set(this.errorMessage(error));
+      }
     } finally {
       if (generation === this.generation) this.busy.set(false);
     }
@@ -154,6 +203,11 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
       const next = { ...this.variables(), [name]: body?.value };
       if (!body) delete next[name];
       this.variables.set(next);
+      if (this.privateHosts()[name] && this.privateHosts()[name] !== privateHost(body?.value)) {
+        const hosts = { ...this.privateHosts() };
+        delete hosts[name];
+        this.privateHosts.set(hosts);
+      }
       this.editor?.nativeElement.close();
       this.message.set(body ? 'Variable saved.' : 'Variable deleted.');
     } catch (error) {

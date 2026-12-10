@@ -481,10 +481,20 @@
         }
       }
     },
+    "privateHttpDestinations": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["team", "host", "cidrs"],
+        "properties": {
+          "team": {"type":"string","minLength":1},
+          "host": {"type":"string","maxLength":253,"pattern":"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"},
+          "cidrs": {"type":"array","minItems":1,"items":{"type":"string","minLength":1}}
+        }
+      }
+    },
     "fileOperations": {
       "type": "object", "additionalProperties": false, "required": ["maxSizeMB"],
       "properties": {"maxSizeMB": {"type": "integer", "minimum": 1, "maximum": 9223372036854},
-        "showAddStorageConnection": {"type":"boolean","default":false,"description":"Show the team-admin creation control in Studio."},
         "identityServiceAccountAnnotations": {"type":"object","additionalProperties":{"type":"string"}},
         "azureWorkloadIdentity": {"type":"boolean"},
         "identityGrants": {"type":"array","items":{"type":"object","additionalProperties":false,

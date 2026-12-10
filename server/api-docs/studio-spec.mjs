@@ -762,7 +762,15 @@ export function studioSpec(workflow, schedule) {
       'Requires an existing team workflow draft. Runs one LLM node under that workflow project budget, run history and usage accounting. Real model cost; not retry-safe. Does not execute decision actions.',
   });
   add('get', '/environment', 'listEnvironment', 'Definitions', 'Read team workflow variables', {
+    parameters: [query('include_private_access', bool, 'Include saved private HTTPS hostname approvals for the Variables table.')],
     result: object,
+    description: 'The default response is a map of variable values. With include_private_access=true the response contains $version (1), values, and private_http_hosts. The latter two fields are maps keyed by variable name.',
+  });
+  add('put', '/environment/{name}/private-access', 'setVariablePrivateAccess', 'Definitions', 'Set private HTTPS access for a team URL variable', {
+    role: 'effective team admin',
+    body: obj({host: str(), enabled: bool}, ['host','enabled']),
+    result: obj({enabled: bool}),
+    description: 'The hostname must match the saved HTTPS URL. Enabling requires an exact operator grant for this team. A stale hostname returns 409.',
   });
   add(
     'put',

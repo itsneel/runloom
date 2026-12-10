@@ -18,6 +18,7 @@ import (
 
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 	"go.temporal.io/sdk/temporal"
 )
 
@@ -25,6 +26,9 @@ type SecretResolver interface {
 	Resolve(context.Context, string, string) (string, error)
 }
 type HTTP struct {
+	PrivateGrants       privatehttp.Grants
+	PrivateVariableHost func(context.Context, string, string) (string, error)
+
 	Secrets          SecretResolver
 	SlackConnections SecretResolver
 	client           *http.Client
@@ -49,7 +53,7 @@ func publicIP(ip netip.Addr) bool {
 
 var errPrivateDestination = errors.New("API destination is not a public address")
 
-func publicDial(ctx context.Context, network, address string) (net.Conn, error) {
+func (a *HTTP) dial(ctx context.Context, input model.HTTPActivityInput, network, address string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
 		return nil, fmt.Errorf("invalid API address")
@@ -58,20 +62,53 @@ func publicDial(ctx context.Context, network, address string) (net.Conn, error) 
 	if err != nil || len(ips) == 0 {
 		return nil, fmt.Errorf("API DNS lookup failed")
 	}
-	for _, ip := range ips {
-		if !publicIP(ip) {
-			return nil, errPrivateDestination
-		}
+	if err := a.checkDestination(ctx, input, host, ips); err != nil {
+		return nil, err
 	}
 	// Dial the validated address directly: no second DNS lookup / rebinding window.
 	return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, network, net.JoinHostPort(ips[0].String(), port))
+}
+
+// Authorize the resolved addresses before dialing any of them. A URL-variable
+// grant is checked at use time so revoking it also affects waiting runs.
+func (a *HTTP) checkDestination(ctx context.Context, input model.HTTPActivityInput, host string, ips []netip.Addr) error {
+	private := false
+	for _, ip := range ips {
+		if !publicIP(ip) {
+			private = true
+			break
+		}
+	}
+	if !private {
+		return nil
+	}
+	origin := privatehttp.Host(input.Request.URL)
+	if input.BaseVariable == "" || origin == "" || !strings.EqualFold(origin, host) || a.PrivateVariableHost == nil {
+		return errPrivateDestination
+	}
+	networks := a.PrivateGrants.Networks(input.TeamID, origin)
+	for _, ip := range ips {
+		if !publicIP(ip) && !privatehttp.PermittedIP(ip, networks) {
+			return errPrivateDestination
+		}
+	}
+	approved, err := a.PrivateVariableHost(ctx, input.TeamID, input.BaseVariable)
+	if err != nil {
+		return err
+	}
+	if approved != origin {
+		return errPrivateDestination
+	}
+	return nil
 }
 
 func (a *HTTP) Call(ctx context.Context, input model.HTTPActivityInput) (map[string]any, error) {
 	if a.client != nil {
 		return a.call(ctx, input, a.client)
 	}
-	transport := &http.Transport{DialContext: publicDial, TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 30 * time.Second, DisableCompression: true}
+	transport := &http.Transport{DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+		return a.dial(ctx, input, network, address)
+	}, TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 30 * time.Second, DisableCompression: true}
 	defer transport.CloseIdleConnections()
 	return a.call(ctx, input, &http.Client{Transport: transport, Timeout: 300 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }})
 }

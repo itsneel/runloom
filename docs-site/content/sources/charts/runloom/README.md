@@ -344,8 +344,6 @@ Set `reviewDashboard.enabled: false` to disable the review dashboard at `/review
 
 ## File transfer size
 
-Set `fileOperations.showAddStorageConnection: true` to let team admins use **Add storage connection** in Studio. It defaults to `false`. Existing storage connections remain available to manage and use.
-
 Set `fileOperations.maxSizeMB` to the maximum decoded size per file read or write. The default is 100 decimal MB. Individual File operation nodes can set a lower limit. The chart mounts each configured NFS claim read-only on the Workflows API for run downloads and with the configured access on the worker. For multi-node clusters use a claim whose access mode supports mounting from both pods. The API stages ZIP downloads on its temporary disk. Allow enough temporary space for the complete archive plus its largest entry and configure the external proxy timeout for your transfer sizes. See [File operations](../../docs/file-operations.md).
 
 ## Team credential limits
@@ -361,3 +359,7 @@ Runloom Studio shows the team’s used slots and configured limit beside each cr
 | `credentialLimits.serviceAccounts` | 512 | Auth | `RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM` |
 
 Lowering a limit preserves existing entries and allows updates and rotations. Creating another entry requires the team to be below that category’s limit. All database providers share the database connection allowance. All storage providers share the storage connection allowance. Service accounts reserve a slot before provisioning and release it once revocation finishes. Historical revoked accounts remain visible.
+
+## Private HTTP destinations
+
+`privateHttpDestinations` defaults to an empty list. Each grant binds a team ID and an exact DNS hostname to private destination CIDRs for the External API node. A team admin enables each URL variable in the Variables table. See the [values example and Studio steps](../../docs/api-nodes-and-secrets.md#private-https-url-variables).

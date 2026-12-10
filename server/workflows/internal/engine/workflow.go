@@ -592,7 +592,7 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, values 
 		retry := step.Retry
 		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: time.Duration(*step.TimeoutSeconds) * time.Second, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: int32(retry.MaximumAttempts), InitialInterval: time.Duration(retry.InitialInterval * float64(time.Second)), BackoffCoefficient: retry.BackoffCoefficient, MaximumInterval: time.Duration(retry.MaximumInterval * float64(time.Second))}})
 		var output any
-		err = workflow.ExecuteActivity(activityCtx, "runloom.internal.http", model.HTTPActivityInput{TeamID: r.input.TeamID, Request: request}).Get(activityCtx, &output)
+		err = workflow.ExecuteActivity(activityCtx, "runloom.internal.http", model.HTTPActivityInput{TeamID: r.input.TeamID, BaseVariable: definition.HTTPBaseVariable(step.HTTP.URL), Request: request}).Get(activityCtx, &output)
 		return output, err
 	case "subworkflow":
 		child, ok := r.input.Definitions[definition.DefinitionKey(step.DefinitionID, step.Version)]

@@ -26,6 +26,13 @@ func HTTPOrigin(raw string) (string, error) {
 // Only team-managed base URLs can supply an origin. Runtime activity validation still checks the resolved request.
 var environmentBase = regexp.MustCompile(`^\$\{(env\.[A-Za-z_][A-Za-z0-9_]*)\}([/?]|$)`)
 
+func HTTPBaseVariable(template string) string {
+	if m := environmentBase.FindStringSubmatch(template); m != nil {
+		return strings.TrimPrefix(m[1], "env.")
+	}
+	return ""
+}
+
 func ValidateHTTPTemplate(h *model.HTTPRequest) error {
 	if h == nil {
 		return ValidateHTTP(h)

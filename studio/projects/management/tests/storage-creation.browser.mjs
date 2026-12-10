@@ -6,13 +6,8 @@ const browser = await chromium.launch({
   ...(process.env.RUNLOOM_CHROME ? { executablePath: process.env.RUNLOOM_CHROME } : {}),
 });
 try {
-  for (const [setting, role, canAdd] of [
-    [undefined, 'admin', false], [false, 'admin', false], [true, 'admin', true], [true, 'editor', false],
-  ]) {
+  for (const role of ['admin', 'editor']) {
     const page = await browser.newPage();
-    await page.route('**/documentation.json', route => route.fulfill({
-      json: { url: 'https://docs.example.test', showAddStorageConnection: setting },
-    }));
     await page.route('**/api/**', route => {
       const path = new URL(route.request().url()).pathname;
       if (path.endsWith('/auth/config')) return route.fulfill({ status: 503, json: {} });
@@ -35,20 +30,21 @@ try {
     }, role);
     const storage = page.locator('runloom-storage-connections');
     await storage.getByRole('rowheader', { name: /Archive/ }).waitFor();
-    // Both settings come from the same response. Wait for it before checking absence.
-    await page.waitForFunction(() => window.ng.getComponent(document.querySelector('runloom-storage-connections')).docsOrigin() === 'https://docs.example.test');
-    const add = storage.getByRole('button', { name: 'Add storage connection', exact: true });
-    assert.equal(await add.count(), Number(canAdd));
-    if (canAdd) {
+    await storage.getByRole('heading', { name: 'Storage connections', level: 3 }).waitFor();
+    const toolbar = page.locator('runloom-connections > section > header');
+    await toolbar.getByRole('button', { name: 'Add connection', exact: true }).waitFor();
+    const add = toolbar.getByRole('button', { name: 'Add storage connection', exact: true });
+    assert.equal(await add.count(), Number(role === 'admin'));
+    if (role === 'admin') {
       await add.click();
       await storage.getByRole('dialog', { name: 'Add storage connection' }).waitFor();
-    } else if (role === 'admin') {
+      await page.keyboard.press('Escape');
       await storage.getByRole('button', { name: 'Edit Archive' }).click();
       await storage.getByRole('dialog', { name: 'Edit storage connection' }).waitFor();
     }
     await page.close();
   }
-  console.log('PASS storage creation settings and existing connection editing');
+  console.log('PASS storage heading, toolbar placement, permissions and existing connection editing');
 } finally {
   await browser.close();
 }

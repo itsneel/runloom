@@ -51,6 +51,23 @@ func TestEnvironmentAPIAndRunSnapshot(t *testing.T) {
 	require.JSONEq(t, "{}", call("GET", "", "", "admin", 200))
 	call("GET", "", "", "editor", 403)
 	team = f.team
+	call("PUT", "/SERVICE", `{"value":"https://orders.example.test/api"}`, "editor", 200)
+	const toggle = "/SERVICE/private-access"
+	const enable = `{"host":"orders.example.test","enabled":true}`
+	call("PUT", toggle, enable, "admin", 403)
+	t.Setenv("RUNLOOM_PRIVATE_HTTP_GRANTS", `[{"team":"`+team+`","host":"orders.example.test","cidrs":["10.1.1.0/24"]}]`)
+	call("PUT", toggle, enable, "editor", 403)
+	call("PUT", toggle, enable, "admin", 200)
+	call("PUT", "/SERVICE", `{"value":"https://orders.example.test/new"}`, "admin", 200)
+	require.Contains(t, call("GET", "?include_private_access=true", "", "editor", 200), `"private_http_hosts":{"SERVICE":"orders.example.test"}`)
+	require.NotContains(t, call("GET", "", "", "editor", 200), "private_http_hosts")
+	call("PUT", toggle, `{"host":"orders.example.test","enabled":false}`, "admin", 200)
+	require.Contains(t, call("GET", "?include_private_access=true", "", "admin", 200), `"private_http_hosts":{}`)
+	call("PUT", toggle, enable, "admin", 200)
+	call("PUT", "/SERVICE", `{"value":"https://other.example.test"}`, "admin", 200)
+	call("PUT", toggle, enable, "admin", 409)
+	require.Contains(t, call("GET", "?include_private_access=true", "", "admin", 200), `"private_http_hosts":{}`)
+	call("DELETE", "/SERVICE", "", "admin", 200)
 	request := httptest.NewRequest("POST", "/", nil)
 	def := model.Definition{SchemaVersion: "1.0", ID: "orders", Name: "Orders", Steps: []model.Step{{ID: "wait", Type: "wait", Seconds: 1}}, Output: "${env.SIZE}"}
 	first, err := s.prepareRun(request, def, map[string]any{"env": map[string]any{"SIZE": 999}})
