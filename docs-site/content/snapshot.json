@@ -93,7 +93,7 @@
   },
   "docs/observability.md": {
     "destination": "content/imported/observability.md",
-    "sha256": "e7d01dc0db64c240e6e40985d62887fd67d92726b23f1ab24e76dab7eee72443"
+    "sha256": "09fdf5e64ba557de701fd6cdd639e62471316ae399927bf471285c7341531cb9"
   },
   "docs/signal-handlers.md": {
     "destination": "content/sources/docs/signal-handlers.md",

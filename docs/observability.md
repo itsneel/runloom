@@ -11,6 +11,17 @@ Runloom can run an OpenTelemetry Collector alongside each Go service and worker,
 5. Log queues hold 1,024 records and exports have one-second timeouts without retries. Shutdown flush is bounded to three seconds. A missing collector or unavailable sink does not block HTTP handling, but telemetry can be lost. Kubernetes container failures can still affect overall pod readiness. This is not an audit/compliance guarantee.
 6. Collector files rotate at 10 MB with three backups, inside a 64 MiB ephemeral volume. Logs are lost when that volume/pod is removed; they are not a centralized searchable log store. Sampled detailed records also appear in collector stdout for diagnostics. Prometheus defaults to seven days or 3 GB retention, whichever limit is reached, with a 5 GiB retained PVC on Helm or a named Compose volume. Leave storage headroom when overriding limits.
 
+## Temporal worker CPU and memory
+
+In Temporal UI, select the organization’s namespace, open **Workers**, and select a Runloom worker to see its latest CPU and memory utilization. The Go worker includes these readings in its periodic worker heartbeats independently of the OpenTelemetry sidecars. On Linux, the provider uses container resource limits when available and falls back to host readings. Organization workers sharing a container can therefore show the same utilization.
+
+To inspect the same heartbeat with the Temporal CLI, run the following commands against your Temporal endpoint. Use the worker instance key from the first command in the second. Worker visibility requires Temporal Cloud or a compatible self-hosted server. [Temporal worker visibility](https://docs.temporal.io/develop/worker-performance#visualize-workers-in-the-ui)
+
+```sh
+temporal worker list --namespace <organization-namespace>
+temporal worker describe --namespace <organization-namespace> --worker-instance-key <worker-instance-key>
+```
+
 ## Local Compose
 
 ```sh

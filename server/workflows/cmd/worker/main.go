@@ -26,6 +26,7 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/usage"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/contrib/sysinfo"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
@@ -127,7 +128,10 @@ func main() {
 	}
 	defer pool.Close()
 	fleet := &tenancy.Workers{Pool: pool, Build: func(c client.Client) worker.Worker {
-		w := worker.New(c, settings.TaskQueue, worker.Options{WorkerStopTimeout: 30 * time.Second})
+		w := worker.New(c, settings.TaskQueue, worker.Options{
+			WorkerStopTimeout: 30 * time.Second,
+			SysInfoProvider:   sysinfo.SysInfoProvider(),
+		})
 		meteredLLM := &activities.MeteredLLM{Prices: prices, Provider: provider, Ancestors: activities.LLMAncestors(c), OpenTeam: func(ctx context.Context, team string) (activities.MeteringStore, error) {
 			return teamStores.Acquire(ctx, team)
 		}}
