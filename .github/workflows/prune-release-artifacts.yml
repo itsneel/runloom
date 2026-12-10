@@ -1,0 +1,98 @@
+name: Prune release artifacts
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        type: choice
+        description: Release channel
+        options: [preview, rc, stable]
+        required: true
+      keep:
+        type: number
+        description: Number of newest versions to retain in this channel
+        default: 5
+        required: true
+      apply:
+        type: boolean
+        description: Delete eligible artifacts and rebuild the Helm catalog
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: runloom-release-artifacts
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  approval:
+    if: github.repository == 'itsneel/runloom' && github.ref == 'refs/heads/master' && github.actor_id == '6545006' && github.triggering_actor == 'itsneel'
+    uses: ./.github/workflows/owner-approval.yml
+    permissions:
+      actions: read
+    with:
+      operation: release artifact retention
+
+  prune:
+    needs: approval
+    if: github.actor_id == '6545006' && github.triggering_actor == 'itsneel'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: python3 scripts/tests/prune-release-artifacts.py
+      - name: Plan or apply retention
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ inputs.channel }}
+          KEEP: ${{ inputs.keep }}
+          APPLY: ${{ inputs.apply }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(--channel "$CHANNEL" --keep "$KEEP")
+          if [[ "$APPLY" == true ]]; then args+=(--apply); fi
+          python3 scripts/prune-release-artifacts.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  catalog:
+    needs: prune
+    if: inputs.apply && inputs.channel != 'preview' && github.triggering_actor == 'itsneel'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: runloom-helm-pages
+      cancel-in-progress: false
+      queue: max
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Restore website and index remaining chart assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          bash scripts/pages-website-snapshot.sh restore dist/pages
+          bash scripts/helm-repository.sh dist/pages/charts
+      - id: upload
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
+        with:
+          path: dist/pages
+          name: pruned-pages-${{ github.run_attempt }}
+      - name: Deploy updated catalog
+        id: deploy
+        env:
+          PAGES_ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/deploy-pages.sh

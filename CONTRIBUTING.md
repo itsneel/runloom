@@ -129,7 +129,14 @@ To remove all preview Git tags through GitHub Actions, sign in as `@itsneel`, op
 
 Run `make list-preview-tags` to list the matching tags on `origin`. After active preview builds have finished, run `make delete-preview-tags` to delete all matching remote Git tags in one atomic push. This requires Git tag deletion permission. Local tags and GHCR packages have independent lifecycles. Use a fresh preview number even after cleanup to avoid reusing a package version.
 
-### Go SDK tags in a manual release
+### Prune older release artifacts
+
+1. In GitHub Actions, open **Prune release artifacts** on protected `master`. Select stable, RC, or preview and enter how many newest semantic versions to keep in that channel (default five, minimum one). Run with **apply** unchecked. The repository owner approves the run through the release environment.
+2. Review the job summary before applying. Deleting an image or chart can prevent an older deployment from being installed again or pulling an uncached image. The plan protects GitHub Latest, versions tagged `latest`, immutable and draft releases, and package versions that share a retained tag. The workflow inventories the Runloom images and both OCI chart packages. Architecture build tags and untagged layers are retained because other indexes can use them.
+3. Run again with the same settings and **apply** checked to delete eligible package versions and the two versioned Helm archives from GitHub Release assets. Each package must grant the repository Actions access with admin rights for deletion. The Git tags, SDK tags, release notes, and digest inventory remain available. Preview packages can be pruned even after their Git tags are gone.
+4. For stable and RC cleanup the workflow rebuilds the live Pages Helm index from the remaining assets and restores the saved website. Check the catalog with `helm repo update` and `helm search repo runloom --versions --devel`. If a cleanup stops partway, rerun with the same settings to reconcile the remaining artifacts. To recover a removed version, use GitHub Packages restoration where available and restore the original chart archives before rebuilding Pages.
+
+## Go SDK tags in a manual release
 
 **Release Runloom** also publishes the versions of `sdk/go-auth` and `sdk/go-observability` pinned in the services’ `go.mod` files. Stable and release-candidate runs both use these SDK pins. For example, an application release of `1.2.3-rc.1` can publish `sdk/go-auth/v0.1.0` and reuse `sdk/go-observability/v0.2.0`.
 

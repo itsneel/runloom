@@ -17,8 +17,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: runloom-release-${{ inputs.version }}
+  group: runloom-release-artifacts
   cancel-in-progress: false
+  queue: max
 
 env:
   VERSION: ${{ inputs.version }}
