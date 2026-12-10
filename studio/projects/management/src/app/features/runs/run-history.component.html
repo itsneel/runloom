@@ -139,7 +139,7 @@
     <div class="pagination">
       <span>Page {{ page + 1 }} of {{ pages }}</span
       ><button [disabled]="page === 0" (click)="page = page - 1">Previous runs</button
-      ><button [disabled]="page + 1 >= pages" (click)="page = page + 1">Next runs</button>
+      ><button [disabled]="busy || (page + 1 >= pages && !hasMore)" (click)="nextPage()">Next runs</button>
       <button *ngIf="hasMore" [disabled]="busy" (click)="load(true)">
         {{ busy ? 'Loading…' : 'Load older matches' }}
       </button>

@@ -60,6 +60,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   sort: 'started' | 'workflow' | 'status' | 'duration' = 'started';
   ascending = false;
   page = 0;
+  readonly pageSize = 10;
   readonly statusOf = runStatus;
   readonly testRun = isTest;
   get workflows(): string[] {
@@ -89,10 +90,10 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     );
   }
   get rows(): RunRecord[] {
-    return this.filtered.slice(this.page * 20, this.page * 20 + 20);
+    return this.filtered.slice(this.page * this.pageSize, (this.page + 1) * this.pageSize);
   }
   get pages(): number {
-    return Math.max(1, Math.ceil(this.filtered.length / 20));
+    return Math.max(1, Math.ceil(this.filtered.length / this.pageSize));
   }
   get completed(): number {
     return this.filtered.filter((r) => r.temporal_status === 'completed').length;
@@ -102,6 +103,11 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   }
   get failed(): number {
     return this.filtered.filter((r) => ['failed', 'timedout'].includes(r.temporal_status)).length;
+  }
+  // Fetch the next batch from the server once the loaded runs run out.
+  async nextPage(): Promise<void> {
+    if (this.page + 1 >= this.pages && this.hasMore) await this.load(true);
+    if (this.page + 1 < this.pages) this.page++;
   }
   setSort(sort: typeof this.sort): void {
     this.ascending = this.sort === sort ? !this.ascending : ['workflow', 'status'].includes(sort);
@@ -168,7 +174,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
         throw new Error('Choose a tag and enter its exact value, or clear both fields.');
       }
       const query = new URLSearchParams({
-        limit: '200',
+        limit: String(this.pageSize),
         offset: String(more ? this.offset : 0),
         search: this.search.trim(),
       });
@@ -179,7 +185,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       const runs = await this.api.get<RunRecord[]>(this.teamId, `runs?${query}`);
       if (generation !== this.generation || request !== this.requestGeneration) return;
       this.offset = (more ? this.offset : 0) + runs.length;
-      this.hasMore = runs.length === 200 && this.offset <= 1000000;
+      this.hasMore = runs.length === this.pageSize && this.offset <= 1000000;
       this.runs = more
         ? [...new Map([...this.runs, ...runs].map((run) => [run.workflow_id, run])).values()]
         : runs;
