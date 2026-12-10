@@ -40,3 +40,23 @@ Ask the operator for the mount name provisioned for your team. In **Connections 
 Enter a display name, set **Base path** (default `/`, the storage location root), and select **Save connection**. Enable **Allow writes and deletes** only if the workflow needs those operations. In a **File operation** node, select the connection, operation, relative path and allowed extensions. The worker inserts the Temporal run ID between the base path and the node path. A draft test calls the storage provider and can create or delete real files.
 
 If a secret is missing from the selector, confirm you saved it in the same team and select **Refresh secret names**. A team admin can rotate credentials using **Edit secret** in the saved secrets table, entering a new value and confirming **Replace secret**. An access error at runtime can also indicate missing provider permissions, expired credentials, an incorrect bucket or account, or a read-only connection.
+
+## Workload identity (keyless)
+
+A team admin can select **Workload identity (keyless)** under **Authentication** for Amazon S3, Azure Blob Storage or Google Cloud Storage. Configure the location, base path and write access, save, then use **Test storage connection**. The test lists the base path using the Workflows API identity. File nodes use the worker identity. Run-history downloads use the API identity.
+
+1. Configure a cloud identity for **both** the Workflows API and worker Kubernetes service accounts. Grant the required cloud storage permissions at the intended location. Use [EKS Pod Identity or IAM roles for service accounts](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html), [Microsoft Entra Workload ID on AKS](https://learn.microsoft.com/en-us/azure/aks/workload-identity-overview), or [Workload Identity Federation for GKE](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/workload-identity). Amazon S3 uses the AWS SDK credential chain. Google uses Application Default Credentials. On those platforms, remove static credentials from the pod environment when using federation.
+2. In Helm values, add a grant to `fileOperations.identityGrants` for the actual team ID, cloud location, base path and allowed access. Include `region` for S3 or `account` for Azure. The example below permits read-only access to the named directory and its descendants. Set `basePath: /` only to grant the whole location. A connection requesting writes requires `writable: true` in its grant and cloud permissions for writing and deleting.
+3. For chart-created service accounts, put identity annotations in `fileOperations.identityServiceAccountAnnotations` to target the worker and Workflows API. EKS Pod Identity uses associations for the two accounts. For Azure, set `fileOperations.azureWorkloadIdentity: true` and use the `azure.workload.identity/client-id` service-account annotation with the federated identity's client ID. Apply the Helm upgrade after configuring the cloud trust relationship. If the service accounts have changed annotations, restart the two workloads so admission can inject their identity.
+4. In Studio choose **Management → Connections → Add storage connection**, select the provider and workload identity, then save and test. If saving is denied, check the team ID, location, path and write access against the Helm grant. If testing fails, check that the API pod can obtain a cloud token and list the location. A successful listing verifies read/list access only.
+
+```yaml
+fileOperations:
+  identityGrants:
+    - team: "00000000-0000-4000-8000-000000000001"
+      provider: s3
+      region: us-east-1
+      container: example-team-files
+      basePath: reports
+      writable: false
+```

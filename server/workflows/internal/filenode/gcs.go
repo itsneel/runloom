@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"golang.org/x/oauth2/google"
 	"golang.org/x/oauth2/jwt"
 )
 
@@ -19,25 +20,14 @@ const googleTokenURL = "https://oauth2.googleapis.com/token"
 const googleStorageURL = "https://storage.googleapis.com"
 
 func googleStorage(ctx context.Context, c Connection, secret, key string, op Operation, limit int64) (Result, error) {
-	var serviceAccount struct {
-		Type     string `json:"type"`
-		Email    string `json:"client_email"`
-		Key      string `json:"private_key"`
-		KeyID    string `json:"private_key_id"`
-		TokenURI string `json:"token_uri"`
-		Universe string `json:"universe_domain"`
-	}
-	if err := json.Unmarshal([]byte(secret), &serviceAccount); err != nil || serviceAccount.Type != "service_account" ||
-		serviceAccount.Email == "" || serviceAccount.Key == "" || serviceAccount.TokenURI != googleTokenURL ||
-		(serviceAccount.Universe != "" && serviceAccount.Universe != "googleapis.com") {
-		return Result{}, errors.New("invalid Google Cloud service account credential")
-	}
 	scope := "https://www.googleapis.com/auth/devstorage.read_only"
 	if op.Action == "write" || op.Action == "delete" {
 		scope = "https://www.googleapis.com/auth/devstorage.read_write"
 	}
-	config := jwt.Config{Email: serviceAccount.Email, PrivateKey: []byte(serviceAccount.Key), PrivateKeyID: serviceAccount.KeyID, TokenURL: googleTokenURL, Scopes: []string{scope}}
-	client := config.Client(ctx)
+	client, err := googleClient(ctx, c, secret, scope)
+	if err != nil {
+		return Result{}, err
+	}
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	objects := "/storage/v1/b/" + url.PathEscape(c.Container) + "/o"
 	request := func(method, endpoint string, body io.Reader) (*http.Response, error) {
@@ -122,4 +112,25 @@ func googleStorage(ctx context.Context, c Connection, secret, key string, op Ope
 			params.Set("pageToken", page.Next)
 		}
 	}
+}
+
+func googleClient(ctx context.Context, c Connection, secret, scope string) (*http.Client, error) {
+	if c.AuthMode == WorkloadIdentity {
+		return google.DefaultClient(ctx, scope)
+	}
+	var serviceAccount struct {
+		Type     string `json:"type"`
+		Email    string `json:"client_email"`
+		Key      string `json:"private_key"`
+		KeyID    string `json:"private_key_id"`
+		TokenURI string `json:"token_uri"`
+		Universe string `json:"universe_domain"`
+	}
+	if err := json.Unmarshal([]byte(secret), &serviceAccount); err != nil || serviceAccount.Type != "service_account" ||
+		serviceAccount.Email == "" || serviceAccount.Key == "" || serviceAccount.TokenURI != googleTokenURL ||
+		(serviceAccount.Universe != "" && serviceAccount.Universe != "googleapis.com") {
+		return nil, errors.New("invalid Google Cloud service account credential")
+	}
+	config := jwt.Config{Email: serviceAccount.Email, PrivateKey: []byte(serviceAccount.Key), PrivateKeyID: serviceAccount.KeyID, TokenURL: googleTokenURL, Scopes: []string{scope}}
+	return config.Client(ctx), nil
 }

@@ -111,6 +111,10 @@ func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		c.Prefix = strings.Trim(c.Prefix, "/")
+		if err := c.AuthorizeIdentity(team); err != nil {
+			writeError(w, 403, err)
+			return
+		}
 		if err := c.Validate(); err != nil {
 			writeError(w, 400, err)
 			return

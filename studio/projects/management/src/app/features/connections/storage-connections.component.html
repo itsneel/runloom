@@ -53,7 +53,7 @@
           >Provider<select
             name="provider"
             [(ngModel)]="draft.provider"
-            (ngModelChange)="draft.secret = ''; draft.region = ''; draft.account = ''"
+            (ngModelChange)="draft.auth_mode = 'secret'; draft.secret = ''; draft.region = ''; draft.account = ''"
           >
             <option value="s3">Amazon S3</option>
             <option value="azure">Azure Blob Storage</option>
@@ -80,6 +80,16 @@
           /></label>
         }
         @if (draft.provider !== 'nfs') {
+          <label>Authentication<select name="auth_mode" [(ngModel)]="draft.auth_mode"
+              (ngModelChange)="draft.secret = ''; $event === 'secret' && loadSecretNames()">
+            <option value="secret">Team secret</option>
+            <option value="workload_identity">Workload identity (keyless)</option>
+          </select></label>
+          @if (draft.auth_mode === 'workload_identity') {
+            <p>Uses the cloud identity assigned to Runloom. Your operator must grant this team access to the storage location.</p>
+          }
+        }
+        @if (draft.provider !== 'nfs' && draft.auth_mode !== 'workload_identity') {
           <label>Team secret
             <select required name="secret" [(ngModel)]="draft.secret">
               <option value="">Choose a saved secret</option>

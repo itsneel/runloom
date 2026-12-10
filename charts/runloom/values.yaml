@@ -182,6 +182,10 @@ fileStorageMounts: []
 # Maximum decoded bytes per file transfer, in decimal MB.
 fileOperations:
   maxSizeMB: 100
+  # Workload identity is available only at locations granted to the named team.
+  identityGrants: []
+  identityServiceAccountAnnotations: {}
+  azureWorkloadIdentity: false
 worker:
   replicas: 1
   resources:

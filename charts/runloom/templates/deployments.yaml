@@ -40,6 +40,9 @@ spec:
       labels:
         {{- include "runloom.labels" $ | nindent 8 }}
         app.kubernetes.io/component: {{ $component }}
+        {{- if and (has $component (list "workflows" "worker")) $.Values.fileOperations.azureWorkloadIdentity }}
+        azure.workload.identity/use: "true"
+        {{- end }}
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") $ | sha256sum }}
         {{- if eq $component "ui" }}

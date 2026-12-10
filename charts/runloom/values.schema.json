@@ -471,7 +471,15 @@
     },
     "fileOperations": {
       "type": "object", "additionalProperties": false, "required": ["maxSizeMB"],
-      "properties": {"maxSizeMB": {"type": "integer", "minimum": 1, "maximum": 9223372036854}}
+      "properties": {"maxSizeMB": {"type": "integer", "minimum": 1, "maximum": 9223372036854},
+        "identityServiceAccountAnnotations": {"type":"object","additionalProperties":{"type":"string"}},
+        "azureWorkloadIdentity": {"type":"boolean"},
+        "identityGrants": {"type":"array","items":{"type":"object","additionalProperties":false,
+          "required":["team","provider","container","basePath"],"properties":{
+            "team":{"type":"string","minLength":1},"provider":{"enum":["s3","azure","gcs"]},
+            "container":{"type":"string","minLength":1},"account":{"type":"string"},"region":{"type":"string"},
+            "basePath":{"type":"string","minLength":1},"writable":{"type":"boolean"}
+          }}}}
     },
     "fileStorageMounts": {
       "type": "array", "items": {"type": "object", "additionalProperties": false,

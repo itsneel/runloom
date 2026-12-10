@@ -96,3 +96,15 @@ test('only the worker and workflows API receive the file transfer ceiling in dec
   }
   render(['--set', 'fileOperations.maxSizeMB=0'], false);
 });
+
+test('cloud storage identity goes only to the Workflows API and worker', () => {
+  const docs = render(['--set', 'fileOperations.azureWorkloadIdentity=true',
+    '--set-json', 'fileOperations.identityServiceAccountAnnotations={"azure.workload.identity/client-id":"cloud-id"}',
+    '--set-json', 'fileOperations.identityGrants=[{"provider":"azure","team":"example","account":"storage","container":"files","basePath":"/"}]']);
+  for (const role of roles) {
+    const storage = role === 'workflows' || role === 'worker';
+    assert.equal(find(docs, 'ServiceAccount', role).includes('azure.workload.identity/client-id'), storage);
+    assert.equal(find(docs, 'Deployment', role).includes('azure.workload.identity/use'), storage);
+  }
+  assert.equal(docs.join('\n').match(/RUNLOOM_STORAGE_IDENTITY_GRANTS:/g)?.length, 2);
+});

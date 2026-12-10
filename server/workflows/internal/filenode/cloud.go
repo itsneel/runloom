@@ -8,23 +8,18 @@ import (
 	"path"
 	"strings"
 
+	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob"
 	"github.com/aws/aws-sdk-go-v2/aws"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 )
 
 func amazon(ctx context.Context, c Connection, secret, key string, op Operation, limit int64) (Result, error) {
-	var cred struct {
-		AccessKey string `json:"access_key_id"`
-		SecretKey string `json:"secret_access_key"`
-		Token     string `json:"session_token"`
+	client, err := amazonClient(ctx, c, secret)
+	if err != nil {
+		return Result{}, err
 	}
-	if json.Unmarshal([]byte(secret), &cred) != nil || cred.AccessKey == "" || cred.SecretKey == "" {
-		return Result{}, errors.New("invalid S3 credential")
-	}
-	client := s3.New(s3.Options{Region: c.Region, Credentials: aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
-		return aws.Credentials{AccessKeyID: cred.AccessKey, SecretAccessKey: cred.SecretKey, SessionToken: cred.Token}, nil
-	})})
 	result := Result{Path: op.Path}
 	switch op.Action {
 	case "read", "write":
@@ -69,11 +64,7 @@ func amazon(ctx context.Context, c Connection, secret, key string, op Operation,
 	}
 }
 func azure(ctx context.Context, c Connection, secret, key string, op Operation, limit int64) (Result, error) {
-	cred, err := azblob.NewSharedKeyCredential(c.Account, secret)
-	if err != nil {
-		return Result{}, errors.New("invalid Azure storage credential")
-	}
-	client, err := azblob.NewClientWithSharedKeyCredential("https://"+c.Account+".blob.core.windows.net/", cred, nil)
+	client, err := azureClient(c, secret)
 	if err != nil {
 		return Result{}, err
 	}
@@ -119,4 +110,41 @@ func azure(ctx context.Context, c Connection, secret, key string, op Operation, 
 		}
 		return result, nil
 	}
+}
+
+func amazonClient(ctx context.Context, c Connection, secret string) (*s3.Client, error) {
+	if c.AuthMode == WorkloadIdentity {
+		cfg, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(c.Region))
+		if err != nil {
+			return nil, err
+		}
+		return s3.NewFromConfig(cfg), nil
+	}
+	var cred struct {
+		AccessKey string `json:"access_key_id"`
+		SecretKey string `json:"secret_access_key"`
+		Token     string `json:"session_token"`
+	}
+	if json.Unmarshal([]byte(secret), &cred) != nil || cred.AccessKey == "" || cred.SecretKey == "" {
+		return nil, errors.New("invalid S3 credential")
+	}
+	return s3.New(s3.Options{Region: c.Region, Credentials: aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
+		return aws.Credentials{AccessKeyID: cred.AccessKey, SecretAccessKey: cred.SecretKey, SessionToken: cred.Token}, nil
+	})}), nil
+}
+
+func azureClient(c Connection, secret string) (*azblob.Client, error) {
+	endpoint := "https://" + c.Account + ".blob.core.windows.net/"
+	if c.AuthMode == WorkloadIdentity {
+		cred, err := azidentity.NewWorkloadIdentityCredential(nil)
+		if err != nil {
+			return nil, err
+		}
+		return azblob.NewClient(endpoint, cred, nil)
+	}
+	cred, err := azblob.NewSharedKeyCredential(c.Account, secret)
+	if err != nil {
+		return nil, errors.New("invalid Azure storage credential")
+	}
+	return azblob.NewClientWithSharedKeyCredential(endpoint, cred, nil)
 }

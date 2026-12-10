@@ -15,6 +15,7 @@ import (
 )
 
 type Connection struct {
+	AuthMode  string `json:"auth_mode,omitempty"`
 	ID        string `json:"id"`
 	Name      string `json:"name,omitempty"`
 	Provider  string `json:"provider"`
@@ -50,18 +51,27 @@ func (c Connection) Validate() error {
 	if !connectionID.MatchString(c.ID) || (c.Prefix != "" && (!fs.ValidPath(c.Prefix) || strings.ContainsAny(c.Prefix, "\\\x00") || c.Prefix == ".")) {
 		return errors.New("invalid connection ID or base path")
 	}
+	if c.AuthMode == WorkloadIdentity {
+		if c.Provider == "nfs" || c.Secret != "" {
+			return errors.New("workload identity requires cloud storage without a team secret")
+		}
+	} else if c.AuthMode != "" && c.AuthMode != "secret" {
+		return errors.New("unknown storage authentication mode")
+	} else if c.Provider != "nfs" && c.Secret == "" {
+		return errors.New("select a team credential secret or workload identity")
+	}
 	switch c.Provider {
 	case "s3":
-		if !cloudName.MatchString(c.Container) || !regionName.MatchString(c.Region) || c.Secret == "" {
-			return errors.New("S3 requires a bucket, region and credential secret")
+		if !cloudName.MatchString(c.Container) || !regionName.MatchString(c.Region) {
+			return errors.New("S3 requires a bucket and region")
 		}
 	case "gcs":
-		if !validGoogleBucket(c.Container) || c.Secret == "" {
-			return errors.New("Google Cloud Storage requires a bucket and a team credential secret")
+		if !validGoogleBucket(c.Container) {
+			return errors.New("Google Cloud Storage requires a bucket")
 		}
 	case "azure":
-		if !cloudName.MatchString(c.Container) || !accountName.MatchString(c.Account) || c.Secret == "" {
-			return errors.New("Azure requires a storage account, container and credential secret")
+		if !cloudName.MatchString(c.Container) || !accountName.MatchString(c.Account) {
+			return errors.New("Azure requires a storage account and container")
 		}
 	case "nfs":
 		if !connectionID.MatchString(c.Container) || c.Secret != "" {
@@ -135,6 +145,9 @@ type Result struct {
 
 func Execute(ctx context.Context, c Connection, team, secret, root string, op Operation, deploymentLimit int64) (Result, error) {
 	if err := c.Validate(); err != nil {
+		return Result{}, err
+	}
+	if err := c.AuthorizeIdentity(team); err != nil {
 		return Result{}, err
 	}
 	if err := op.Validate(true); err != nil {

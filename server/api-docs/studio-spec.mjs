@@ -1476,7 +1476,7 @@ export function studioSpec(workflow, schedule) {
   const storage = '/orgs/{org}/teams/{team}/storage-connections';
   const location = obj({
     id: str(), name: { type: 'string', maxLength: 120 }, provider: { enum: ['s3', 'azure', 'gcs', 'nfs'] }, container: str(),
-    prefix: str("Storage base path. An empty value or / selects the storage root. File nodes run underneath the execution ID directory."), region: str(), account: str(), secret: str('Team credential secret name'),
+    prefix: str("Storage base path. An empty value or / selects the storage root. File nodes run underneath the execution ID directory."), region: str(), account: str(), auth_mode: {enum: ['secret', 'workload_identity'], description: 'Cloud authentication. Defaults to team secret. Workload identity requires an operator grant for the team and location.'}, secret: str('Team credential secret name for secret authentication only'),
     writable: { type: 'boolean', default: false },
   }, ['provider', 'container']);
   add('get', storage, 'listStorageConnections', 'Connections', 'List team storage connections', {

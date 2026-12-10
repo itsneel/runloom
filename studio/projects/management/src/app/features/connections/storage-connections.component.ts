@@ -12,6 +12,7 @@ interface StorageConnection {
   prefix: string;
   region: string;
   account: string;
+  auth_mode?: 'secret' | 'workload_identity';
   secret: string;
   writable: boolean;
 }
@@ -23,6 +24,7 @@ const blank = (): StorageConnection => ({
   prefix: '/',
   region: '',
   account: '',
+  auth_mode: 'secret',
   secret: '',
   writable: false,
 });
@@ -103,11 +105,11 @@ export class StorageConnections implements OnChanges {
     }
   }
   edit(c?: StorageConnection) {
-    this.draft = c ? { ...c, name: c.name || c.id, prefix: '/' + (c.prefix || '') } : { ...blank(), id: 'conn-' + crypto.randomUUID() };
+    this.draft = c ? { ...c, auth_mode: c.auth_mode || 'secret', name: c.name || c.id, prefix: '/' + (c.prefix || '') } : { ...blank(), id: 'conn-' + crypto.randomUUID() };
     this.selectedId = c?.id ?? '';
     this.savedDraft = JSON.stringify(this.draft);
     this.editor?.nativeElement.showModal();
-    void this.loadSecretNames();
+    if (this.draft.provider !== 'nfs' && this.draft.auth_mode === 'secret') void this.loadSecretNames();
     this.message.set('');
   }
   private close() {

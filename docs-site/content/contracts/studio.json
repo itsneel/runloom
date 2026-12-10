@@ -14945,9 +14945,16 @@
                           "account": {
                             "type": "string"
                           },
+                          "auth_mode": {
+                            "enum": [
+                              "secret",
+                              "workload_identity"
+                            ],
+                            "description": "Cloud authentication. Defaults to team secret. Workload identity requires an operator grant for the team and location."
+                          },
                           "secret": {
                             "type": "string",
-                            "description": "Team credential secret name"
+                            "description": "Team credential secret name for secret authentication only"
                           },
                           "writable": {
                             "type": "boolean",
@@ -15281,9 +15288,16 @@
                   "account": {
                     "type": "string"
                   },
+                  "auth_mode": {
+                    "enum": [
+                      "secret",
+                      "workload_identity"
+                    ],
+                    "description": "Cloud authentication. Defaults to team secret. Workload identity requires an operator grant for the team and location."
+                  },
                   "secret": {
                     "type": "string",
-                    "description": "Team credential secret name"
+                    "description": "Team credential secret name for secret authentication only"
                   },
                   "writable": {
                     "type": "boolean",
