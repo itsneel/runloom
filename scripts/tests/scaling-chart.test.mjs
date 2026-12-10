@@ -87,12 +87,12 @@ test('review dashboard switch controls resources and Studio routes even with pro
   }
 });
 
-test('only the worker receives the file transfer ceiling in decimal MB', () => {
+test('only the worker and workflows API receive the file transfer ceiling in decimal MB', () => {
   for (const [args, mb] of [[[], 100], [['--set', 'fileOperations.maxSizeMB=8'], 8]]) {
     const config = find(render(args), 'ConfigMap', 'config');
     const line = 'RUNLOOM_FILE_MAX_SIZE_MB: "' + mb + '"';
-    assert.equal(config.split(line).length - 1, 1);
-    assert.ok(config.split('worker.yaml:')[1].split(/\n  \S+\.yaml:/)[0].includes(line));
+    assert.equal(config.split(line).length - 1, 2);
+    for (const service of ['worker', 'workflows']) assert.ok(config.split(service + '.yaml:')[1].split(/\n  \S+\.yaml:/)[0].includes(line));
   }
   render(['--set', 'fileOperations.maxSizeMB=0'], false);
 });

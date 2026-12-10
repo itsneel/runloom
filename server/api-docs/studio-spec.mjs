@@ -1485,6 +1485,9 @@ export function studioSpec(workflow, schedule) {
   add('put', storage + '/{connection}', 'saveStorageConnection', 'Connections', 'Save storage connection settings', {
     role: 'team admin', body: location, result: obj({ ok: { type: 'boolean' } }),
   });
+  add('post', storage + '/{connection}/test', 'testStorageConnection', 'Connections', 'Test listing the saved storage base path', {
+    role: 'team admin', result: obj({ ok: bool }),
+  });
   add('delete', storage + '/{connection}', 'deleteStorageConnection', 'Connections', 'Delete an unused storage connection', {
     role: 'team admin', result: obj({ ok: { type: 'boolean' } }),
   });

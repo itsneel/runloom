@@ -20,6 +20,7 @@ var connectionID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 var extension = regexp.MustCompile(`^\.[A-Za-z0-9]+(\.[A-Za-z0-9]+)*$`)
 
 type Operation struct {
+	probe             bool
 	download          io.Writer
 	MaxSizeBytes      *int64   `json:"max_size_bytes,omitempty"`
 	AllowedExtensions []string `json:"allowed_extensions"`

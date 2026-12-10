@@ -30,7 +30,7 @@ func local(ctx context.Context, c Connection, team, root string, op Operation, l
 			}
 		}
 		info, err := volume.Lstat(c.Prefix)
-		if errors.Is(err, os.ErrNotExist) && op.Action == "list" && op.Path == "." {
+		if errors.Is(err, os.ErrNotExist) && op.Action == "list" && op.Path == "." && !op.probe {
 			result.Entries = []string{}
 			return result, nil
 		}
@@ -98,6 +98,9 @@ func local(ctx context.Context, c Connection, team, root string, op Operation, l
 				return result, err
 			}
 			entries, err := d.ReadDir(MaxEntries)
+			if op.probe && (err == nil || errors.Is(err, io.EOF)) {
+				return result, nil
+			}
 			for _, entry := range entries {
 				if !result.addEntry(op, path.Join(op.Path, entry.Name())) {
 					return result, nil

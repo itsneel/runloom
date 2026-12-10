@@ -24,6 +24,7 @@
             <td>{{ c.writable ? 'Read and write' : 'Read only' }}</td>
             @if (auth.teamAdmin()) {
               <td><div class="row-actions">
+                <button type="button" rlTableAction="plug" [disabled]="busy()" [actionLabel]="'Test storage connection ' + (c.name || c.id)" (click)="test(c)"></button>
                 <button type="button" rlTableAction="edit" [disabled]="busy()" [actionLabel]="'Edit ' + (c.name || c.id)" (click)="edit(c)"></button>
                 <button type="button" class="danger" rlTableAction="trash" [disabled]="busy()" [actionLabel]="'Delete ' + (c.name || c.id)" (click)="remove(c)"></button>
               </div></td>

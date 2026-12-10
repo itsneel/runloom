@@ -74,7 +74,7 @@ func TestRunFilesLive(t *testing.T) {
 	w.RegisterActivityWithOptions(files.Execute, activity.RegisterOptions{Name: "runloom.internal.file"})
 	require.NoError(t, w.Start())
 	defer w.Stop()
-	var firstID, firstRun string
+	var firstID, firstRun, firstPath string
 	for _, value := range []string{"first", "second"} {
 		id := f.team + "-" + uuid.NewString()
 		path := "out/report.txt"
@@ -97,14 +97,16 @@ func TestRunFilesLive(t *testing.T) {
 		res := httptest.NewRecorder()
 		f.g.ServeHTTP(res, req)
 		require.Equal(t, 200, res.Code, res.Body.String())
-		require.Equal(t, map[string]string{"storage/reports/out/report.txt": value}, downloadArchive(t, f, id))
+		storedPath := out.Steps["save"].Output.(map[string]any)["path"].(string)
+		require.Regexp(t, "^out/[0-9a-f-]{36}\\.txt$", storedPath)
+		require.Equal(t, map[string]string{"storage/reports/" + storedPath: value}, downloadArchive(t, f, id))
 		if firstID == "" {
-			firstID, firstRun = id, run.GetRunID()
+			firstID, firstRun, firstPath = id, run.GetRunID(), storedPath
 		}
 	}
-	p := filepath.Join(root, f.team, "volume", "orders", firstRun, "out", "report.txt")
+	p := filepath.Join(root, f.team, "volume", "orders", firstRun, firstPath)
 	require.NoError(t, os.WriteFile(p, []byte("updated"), 0600))
-	require.Equal(t, "updated", downloadArchive(t, f, firstID)["storage/reports/out/report.txt"])
+	require.Equal(t, "updated", downloadArchive(t, f, firstID)["storage/reports/"+firstPath])
 	// An upload remains independently downloadable when a storage object disappears.
 	tenant.server.reviewUploadsRoot = t.TempDir()
 	reviewRoot := tenant.server.reviewMount(f.team)
@@ -114,7 +116,7 @@ func TestRunFilesLive(t *testing.T) {
 	require.NoError(t, os.Remove(p))
 	remaining := downloadArchive(t, f, firstID)
 	require.Equal(t, "invoice", remaining["review/"+filepath.Base(uploaded.Path)])
-	require.Contains(t, remaining["unavailable-files.json"], "storage/reports/out/report.txt")
+	require.Contains(t, remaining["unavailable-files.json"], "storage/reports/"+firstPath)
 	require.Len(t, remaining, 2)
 
 }

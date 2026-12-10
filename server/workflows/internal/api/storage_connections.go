@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/filenode"
@@ -39,6 +40,38 @@ func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
 	}
 	if role != "admin" {
 		accessError(w, access.ErrForbidden)
+		return
+	}
+	if r.Method == http.MethodPost {
+		stored, ok := state.StorageConnections[team+"/"+id]
+		if !ok || stored.TeamID != team {
+			accessError(w, access.ErrNotFound)
+			return
+		}
+		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		var secret string
+		if stored.Connection.Secret != "" {
+			if g.Secrets == nil {
+				writeError(w, 503, fmt.Errorf("storage credentials unavailable"))
+				return
+			}
+			secret, err = g.Secrets.Resolve(ctx, team, stored.Connection.Secret)
+			if err != nil {
+				writeError(w, 422, fmt.Errorf("could not read the saved storage credential"))
+				return
+			}
+		}
+		t, err := g.tenant(ctx, team)
+		if err != nil {
+			accessError(w, err)
+			return
+		}
+		if err := filenode.Probe(ctx, stored.Connection, team, secret, t.server.fileStorage.root); err != nil {
+			writeError(w, 422, fmt.Errorf("could not list the storage base path; check the location, connectivity and list permissions"))
+			return
+		}
+		writeJSON(w, 200, map[string]bool{"ok": true})
 		return
 	}
 	if r.Method == "DELETE" {

@@ -97,6 +97,9 @@ func googleStorage(ctx context.Context, c Connection, secret, key string, op Ope
 			if err != nil {
 				return result, err
 			}
+			if op.probe {
+				return result, resp.Body.Close()
+			}
 			var page struct {
 				Items []struct {
 					Name string `json:"name"`

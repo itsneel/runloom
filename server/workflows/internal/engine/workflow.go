@@ -17,6 +17,7 @@ import (
 )
 
 type interpreter struct {
+	filePaths      map[[2]string]string
 	fileRefs       map[filenode.Reference]bool
 	reviewSequence *uint64
 	trace          *executionTrace
@@ -187,6 +188,7 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 		input.ScheduledEnvironment = nil
 	}
 	runner := &interpreter{
+		filePaths:      map[[2]string]string{},
 		fileRefs:       map[filenode.Reference]bool{},
 		reviewSequence: new(uint64),
 		trace:          trace,
@@ -470,9 +472,22 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, values 
 			return nil, err
 		}
 		r.recordInput(ctx, map[string]any{"connection_id": op.ConnectionID, "operation": op.Action, "path": op.Path})
+		logical := [2]string{op.ConnectionID, op.Path}
+		if stored := r.filePaths[[2]string{op.ConnectionID, op.SourcePath}]; stored != "" {
+			op.SourcePath = stored
+		}
+		if stored := r.filePaths[logical]; stored != "" && op.Action != "list" {
+			op.Path = stored
+		} else if op.Action == "write" && workflow.GetVersion(ctx, "uuid-file-names", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+			op.Path = op.WritePath(workflow.GetInfo(ctx).WorkflowExecution.RunID)
+		}
 		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: time.Minute, ScheduleToCloseTimeout: 2 * time.Minute, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1}})
 		var result map[string]any
 		err := workflow.ExecuteActivity(activityCtx, "runloom.internal.file", r.input.TeamID, op).Get(activityCtx, &result)
+		if err == nil && op.Action == "write" {
+			r.filePaths[logical] = op.Path
+			r.filePaths[[2]string{op.ConnectionID, op.Path}] = op.Path
+		}
 		if location, ok := result["storage_location"].(string); err == nil && ok && location != "" {
 			delete(result, "storage_location")
 			for _, ref := range op.References(location, result) {

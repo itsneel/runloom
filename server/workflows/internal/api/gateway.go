@@ -66,6 +66,7 @@ func NewServiceGateway(role string, base *Server, d *access.Directory, v access.
 	g.management.HandleFunc("POST /api/v1/studio/transfers/apply", g.transfer)
 	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/teams/{team}/storage-connections", g.storageConnections)
 	g.management.HandleFunc("PUT /api/v1/studio/orgs/{org}/teams/{team}/storage-connections/{connection}", g.storageConnections)
+	g.management.HandleFunc("POST /api/v1/studio/orgs/{org}/teams/{team}/storage-connections/{connection}/test", g.storageConnections)
 	g.management.HandleFunc("DELETE /api/v1/studio/orgs/{org}/teams/{team}/storage-connections/{connection}", g.storageConnections)
 	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/teams/{team}/connections", g.connections)
 	g.management.HandleFunc("PUT /api/v1/studio/orgs/{org}/teams/{team}/connections/{connection}", g.connections)

@@ -73,6 +73,13 @@ func (c Connection) Validate() error {
 	return nil
 }
 
+// Probe lists at most one page at the configured base path without returning object names.
+func Probe(ctx context.Context, c Connection, team, secret, root string) error {
+	op := Operation{ConnectionID: c.ID, Action: "list", Path: ".", AllowedExtensions: []string{".probe"}, probe: true}
+	_, err := Execute(ctx, c, team, secret, root, op, DefaultMaxBytes)
+	return err
+}
+
 // ForRun confines every provider to the server-issued execution ID.
 func (c Connection) ForRun(run string) (Connection, error) {
 	if err := c.Validate(); err != nil {
@@ -84,6 +91,19 @@ func (c Connection) ForRun(run string) (Connection, error) {
 	}
 	c.Prefix = path.Join(c.Prefix, run)
 	return c, nil
+}
+
+// WritePath generates a stable UUID filename for the same destination in one run.
+// Preserve the longest allowed suffix so compound extensions still validate.
+func (o Operation) WritePath(run string) string {
+	extension := ""
+	for _, ext := range o.AllowedExtensions {
+		if len(ext) > len(extension) && strings.HasSuffix(strings.ToLower(o.Path), strings.ToLower(ext)) {
+			extension = o.Path[len(o.Path)-len(ext):]
+		}
+	}
+	name := uuid.NewSHA1(uuid.NameSpaceURL, []byte(run+"\x00"+o.ConnectionID+"\x00"+o.Path))
+	return path.Join(path.Dir(o.Path), name.String()+extension)
 }
 
 // Location identifies a physical destination without binding it to a display name or credential.

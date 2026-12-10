@@ -141,6 +141,21 @@ export class StorageConnections implements OnChanges {
       if (url === this.endpoint) this.busy.set(false);
     }
   }
+  async test(connection: StorageConnection) {
+    if (this.busy()) return;
+    const url = this.endpoint;
+    const name = connection.name || connection.id;
+    this.busy.set(true);
+    this.message.set('Testing ' + name + '…');
+    try {
+      await firstValueFrom(this.http.post(url + '/' + encodeURIComponent(connection.id) + '/test', {}));
+      if (url === this.endpoint) this.message.set(name + ': base path listing succeeded.');
+    } catch (e: any) {
+      if (url === this.endpoint) this.message.set(e.error?.detail || 'Storage connection test failed.');
+    } finally {
+      if (url === this.endpoint) this.busy.set(false);
+    }
+  }
   async remove(connection: StorageConnection) {
     const url = this.endpoint;
     if (

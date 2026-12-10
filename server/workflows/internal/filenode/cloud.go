@@ -56,6 +56,9 @@ func amazon(ctx context.Context, c Connection, secret, key string, op Operation,
 			if err != nil {
 				return result, err
 			}
+			if op.probe {
+				return result, nil
+			}
 			for _, o := range out.Contents {
 				if !result.addEntry(op, strings.TrimPrefix(aws.ToString(o.Key), c.Prefix+"/")) {
 					return result, nil
@@ -104,6 +107,9 @@ func azure(ctx context.Context, c Connection, secret, key string, op Operation, 
 			out, err := pages.NextPage(ctx)
 			if err != nil {
 				return result, err
+			}
+			if op.probe {
+				return result, nil
 			}
 			for _, b := range out.Segment.BlobItems {
 				if b.Name != nil && !result.addEntry(op, strings.TrimPrefix(*b.Name, c.Prefix+"/")) {
