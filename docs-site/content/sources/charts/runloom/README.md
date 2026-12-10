@@ -345,3 +345,17 @@ Set `reviewDashboard.enabled: false` to disable the review dashboard at `/review
 ## File transfer size
 
 Set `fileOperations.maxSizeMB` to the maximum decoded size per file read or write. The default is 100 decimal MB. Individual File operation nodes can set a lower limit. The chart mounts each configured NFS claim read-only on the Workflows API for run downloads and with the configured access on the worker. For multi-node clusters use a claim whose access mode supports mounting from both pods. The API stages ZIP downloads on its temporary disk. Allow enough temporary space for the complete archive plus its largest entry and configure the external proxy timeout for your transfer sizes. See [File operations](../../docs/file-operations.md).
+
+## Team credential limits
+
+Each team has five independent limits. Set a positive integer in the Helm values file for each category you want to change. For native deployments, set the corresponding key in the owning service’s configuration and restart that service.
+
+| Helm value | Default | Service | Configuration key |
+| --- | ---: | --- | --- |
+| `credentialLimits.secrets` | 1,000 | Workflows | `RUNLOOM_MAX_SECRETS_PER_TEAM` |
+| `credentialLimits.databaseConnections` | 1,000 | Workflows | `RUNLOOM_MAX_DATABASE_CONNECTIONS_PER_TEAM` |
+| `credentialLimits.slackConnections` | 1,000 | Workflows | `RUNLOOM_MAX_SLACK_CONNECTIONS_PER_TEAM` |
+| `credentialLimits.storageConnections` | 1,000 | Workflows | `RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM` |
+| `credentialLimits.serviceAccounts` | 1,000 | Auth | `RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM` |
+
+Lowering a limit preserves existing entries and allows updates and rotations. Creating another entry requires the team to be below that category’s limit. All database providers share the database connection allowance. All storage providers share the storage connection allowance. Service accounts reserve a slot before provisioning and release it once revocation finishes. Historical revoked accounts remain visible.

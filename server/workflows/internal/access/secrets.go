@@ -73,8 +73,10 @@ func (v *SecretVault) Put(ctx context.Context, actor User, org, team, name, valu
 		if s.Secrets == nil {
 			s.Secrets = map[string]StoredSecret{}
 		}
-		if !exists && len(s.Secrets) >= 500 {
-			return invalid("secret directory limit reached (500)")
+		if !exists {
+			if err := CheckCredentialLimit("RUNLOOM_MAX_SECRETS_PER_TEAM", "secrets", s.Secrets, func(saved StoredSecret) bool { return saved.TeamID == team }); err != nil {
+				return err
+			}
 		}
 		now := time.Now().UTC().Format(time.RFC3339Nano)
 		s.Secrets[key] = StoredSecret{Name: name, TeamID: team, UpdatedAt: now, Ciphertext: base64.StdEncoding.EncodeToString(sealed)}

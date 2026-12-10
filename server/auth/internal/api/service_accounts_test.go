@@ -161,3 +161,18 @@ func TestServiceAccountRevokesOnlyOnce(t *testing.T) {
 	require.Equal(t, done, readAccount())
 	require.Equal(t, int32(2), provider.calls.Load())
 }
+
+func TestServiceAccountLimitStopsProvisioning(t *testing.T) {
+	t.Setenv("RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM", "1")
+	g := membershipGateway(t)
+	g.OpenTeam = func(context.Context, string) (store.Backend, error) { return workflowReferences{}, nil }
+	g.ConsumerProvider = &cleanupProvider{} // Create must never be called for this request.
+	require.NoError(t, g.Directory.UpdateModule(t.Context(), "consumers", func(s *access.State) error {
+		s.ServiceAccounts["pending"] = consumer.Account{TeamID: "team", OrgID: "org", Status: "provisioning"}
+		return nil
+	}))
+	const policy = `{"name":"New","scopes":["mcp:access"],"grants":[],"requests_per_minute":60,"max_concurrent_runs":1}`
+	res := rosterRequest(g, "team-admin", "POST", "/api/v1/studio/orgs/org/teams/team/service-accounts", policy)
+	require.Equal(t, 400, res.Code, res.Body.String())
+	require.Contains(t, res.Body.String(), "service accounts (1)")
+}

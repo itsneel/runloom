@@ -95,6 +95,11 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 			if role != "admin" {
 				return access.ErrForbidden
 			}
+			if err := access.CheckCredentialLimit("RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM", "service accounts", s.ServiceAccounts, func(existing consumer.Account) bool {
+				return existing.TeamID == team && existing.Status != "revoked"
+			}); err != nil {
+				return err
+			}
 			s.ServiceAccounts[a.ClientID] = a
 			accountEvent(s, a, u.ID, "service_account.created")
 			return nil

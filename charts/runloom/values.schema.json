@@ -278,6 +278,18 @@
         "keyringSecretKey": {"type":"string","minLength":1}
       }
     },
+    "credentialLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["secrets", "databaseConnections", "slackConnections", "storageConnections", "serviceAccounts"],
+      "properties": {
+        "secrets": { "type": "integer", "minimum": 1, "default": 1000 },
+        "databaseConnections": { "type": "integer", "minimum": 1, "default": 1000 },
+        "slackConnections": { "type": "integer", "minimum": 1, "default": 1000 },
+        "storageConnections": { "type": "integer", "minimum": 1, "default": 1000 },
+        "serviceAccounts": { "type": "integer", "minimum": 1, "default": 1000 }
+      }
+    },
     "workflowSecrets": {
       "type": "object",
       "description": "Shared vault encryption key mounted read-only into Workflows and worker, never Auth, Management, gateway or UI.",

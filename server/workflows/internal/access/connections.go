@@ -40,8 +40,17 @@ func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team strin
 		if s.Connections == nil {
 			s.Connections = map[string]StoredConnection{}
 		}
-		if !exists && len(s.Connections) >= 500 {
-			return invalid("connection limit reached")
+		if !exists {
+			slack := c.Provider == "slack"
+			setting, resource := "RUNLOOM_MAX_DATABASE_CONNECTIONS_PER_TEAM", "database connections"
+			if slack {
+				setting, resource = "RUNLOOM_MAX_SLACK_CONNECTIONS_PER_TEAM", "Slack connections"
+			}
+			if err := CheckCredentialLimit(setting, resource, s.Connections, func(saved StoredConnection) bool {
+				return saved.TeamID == team && (saved.Connection.Provider == "slack") == slack
+			}); err != nil {
+				return err
+			}
 		}
 		ciphertext := previous.Ciphertext
 		if c.Password != "" || !exists {

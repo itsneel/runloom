@@ -99,3 +99,28 @@ func TestMountedLocalOrganizationBootstrapPending(t *testing.T) {
 		})
 	}
 }
+
+func TestCredentialLimitConfiguration(t *testing.T) {
+	const key = "RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM"
+	t.Setenv(key, "")
+	t.Setenv("RUNLOOM_CONFIG_FILE", "")
+	if err := Initialize(); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := TeamLimit(key); n != 1000 || err != nil {
+		t.Fatalf("default: %d, %v", n, err)
+	}
+	fixture(t, key+": 7\n")
+	if err := Initialize(); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := TeamLimit(key); n != 7 || err != nil {
+		t.Fatalf("override: %d, %v", n, err)
+	}
+	for _, invalid := range []string{"0", "-1", "3.5"} {
+		fixture(t, key+": "+invalid+"\n")
+		if Initialize() == nil {
+			t.Errorf("accepted %q", invalid)
+		}
+	}
+}

@@ -142,6 +142,13 @@ func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
 					return &access.ValidationError{Message: "credential secret does not exist"}
 				}
 			}
+			if _, exists := s.StorageConnections[key]; !exists {
+				if err := access.CheckCredentialLimit("RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM", "storage connections", s.StorageConnections, func(saved access.StoredStorageConnection) bool {
+					return saved.TeamID == team
+				}); err != nil {
+					return err
+				}
+			}
 			s.StorageConnections[key] = access.StoredStorageConnection{TeamID: team, Connection: c}
 		}
 		s.Events = append(s.Events, access.Event{OrgID: org, Actor: actor, Action: action, Target: key, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})

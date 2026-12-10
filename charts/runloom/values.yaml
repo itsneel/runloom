@@ -312,6 +312,14 @@ executionSecurity:
   existingKeyringSecret: ""
   keyringSecretKey: keyring.json
 
+# Independent per-team limits for new credentials. Fully revoked service accounts free a slot.
+credentialLimits:
+  secrets: 1000
+  databaseConnections: 1000
+  slackConnections: 1000
+  storageConnections: 1000
+  serviceAccounts: 1000
+
 workflowSecrets:
   # Development creates/reuses a retained encryption-key Secret when this is empty.
   # Hosted deployments must provision their own persistent 32-byte key.

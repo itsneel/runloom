@@ -3,9 +3,11 @@ package config
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 
@@ -24,6 +26,7 @@ RUNLOOM_OIDC_REALM RUNLOOM_GOOGLE_LOGIN_ENABLED RUNLOOM_EXECUTION_AUDIENCE
 RUNLOOM_OIDC_REQUIRED_ACR RUNLOOM_OIDC_MAX_AUTH_AGE RUNLOOM_SENSITIVE_RUN_ROLES
 RUNLOOM_KEYCLOAK_ADMIN_URL RUNLOOM_KEYCLOAK_PROVISIONER_CLIENT_ID
 RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE RUNLOOM_SECRETS_KEY_FILE
+RUNLOOM_MAX_SECRETS_PER_TEAM RUNLOOM_MAX_DATABASE_CONNECTIONS_PER_TEAM RUNLOOM_MAX_SLACK_CONNECTIONS_PER_TEAM RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM
 RUNLOOM_LLM_BASE_URL RUNLOOM_LLM_DEFAULT_MODEL RUNLOOM_LLM_PROVIDER
 RUNLOOM_LLM_API_KEY_FILE RUNLOOM_LLM_PRICING_FILE RUNLOOM_SMTP_HOST
 RUNLOOM_SMTP_PORT RUNLOOM_SMTP_FROM RUNLOOM_SMTP_TLS RUNLOOM_SMTP_USERNAME
@@ -38,7 +41,7 @@ func Initialize() error {
 	path := os.Getenv("RUNLOOM_CONFIG_FILE")
 	if path == "" {
 		mounted.Store(nil)
-		return nil
+		return validateTeamLimits(os.Getenv)
 	}
 	values := map[string]string{}
 	if err := readConfig(path, values); err != nil {
@@ -62,6 +65,9 @@ func Initialize() error {
 	}
 	if driver := values["RUNLOOM_DATABASE_DRIVER"]; driver != "" && driver != "file" && values["RUNLOOM_DATABASE_URL"] == "" {
 		return errors.New("database configuration requires RUNLOOM_DATABASE_URL_FILE")
+	}
+	if err := validateTeamLimits(func(key string) string { return values[key] }); err != nil {
+		return err
 	}
 	mounted.Store(&values)
 	return nil
@@ -107,4 +113,26 @@ func Value(name string) string {
 		return (*values)[name]
 	}
 	return os.Getenv(name)
+}
+
+func validateTeamLimits(value func(string) string) error {
+	for _, key := range []string{"RUNLOOM_MAX_SECRETS_PER_TEAM", "RUNLOOM_MAX_DATABASE_CONNECTIONS_PER_TEAM", "RUNLOOM_MAX_SLACK_CONNECTIONS_PER_TEAM", "RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM", "RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM"} {
+		if _, err := parseTeamLimit(key, value(key)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func TeamLimit(key string) (int, error) { return parseTeamLimit(key, Value(key)) }
+
+func parseTeamLimit(key, value string) (int, error) {
+	if value == "" {
+		return 1000, nil
+	}
+	limit, err := strconv.Atoi(value)
+	if err != nil || limit < 1 {
+		return 0, fmt.Errorf("%s must be a positive integer", key)
+	}
+	return limit, nil
 }

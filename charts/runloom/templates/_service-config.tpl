@@ -18,6 +18,15 @@
 {{- $_ := set $c "RUNLOOM_SERVICE_TOKEN_FILE" "/var/run/runloom-service/token" -}}
 {{- $_ := set $c "RUNLOOM_SERVICE_TRUST_FILE" "/var/run/runloom-trust/trust.json" -}}
 {{- if not (has $component (list "workflows" "worker")) }}{{- $_ := unset $c "RUNLOOM_SECRETS_KEY_FILE" }}{{- end -}}
+{{- if eq $component "workflows" -}}
+{{- $_ := set $c "RUNLOOM_MAX_SECRETS_PER_TEAM" (toString $.Values.credentialLimits.secrets) -}}
+{{- $_ := set $c "RUNLOOM_MAX_DATABASE_CONNECTIONS_PER_TEAM" (toString $.Values.credentialLimits.databaseConnections) -}}
+{{- $_ := set $c "RUNLOOM_MAX_SLACK_CONNECTIONS_PER_TEAM" (toString $.Values.credentialLimits.slackConnections) -}}
+{{- $_ := set $c "RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM" (toString $.Values.credentialLimits.storageConnections) -}}
+{{- end -}}
+{{- if eq $component "auth" -}}
+{{- $_ := set $c "RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM" (toString $.Values.credentialLimits.serviceAccounts) -}}
+{{- end -}}
 {{- if eq $component "workflows" -}}{{- $_ := set $c "RUNLOOM_REVIEW_UPLOAD_MAX_MB" (toString $.Values.reviewDashboard.uploads.maxSizeMB) -}}{{- end -}}
 {{- if has $component (list "workflows" "worker") -}}
 {{- $_ := set $c "RUNLOOM_FILE_MAX_SIZE_MB" (printf "%d" (int64 $.Values.fileOperations.maxSizeMB)) -}}
