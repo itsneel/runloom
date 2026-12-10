@@ -81,7 +81,7 @@ Existing origin-bound records remain decryptable using their legacy encryption m
 
 1. Team members can list names and update timestamps through the API. Editors and admins can create secrets. Replacing or deleting a secret requires effective team admin access. No endpoint returns plaintext or ciphertext. Consumer credentials cannot access these management endpoints. Save/delete audits contain identity and secret name, never value.
 2. HTTP and secret I/O happen only inside `runloom.internal.http`. Definitions cannot invoke internal activities directly. Temporal activity inputs contain secret references, not stored values. Published definitions remain immutable; existing node paths do not add new replay commands.
-3. External API requests use HTTPS on port 443. Public DNS addresses are required by default. For a base URL supplied by an explicitly approved team variable, the worker also accepts addresses in the operator’s private network grant. Every resolved address is checked before the worker dials a validated IP directly. TLS hostname verification stays enabled. Redirects and environment proxy discovery are disabled.
+3. External API requests use HTTPS on port 443. Public DNS addresses are required by default. For a base URL supplied by an explicitly approved team variable, the worker also accepts private addresses for that variable’s saved hostname. Every resolved address is checked before the worker dials a validated IP directly. TLS hostname verification stays enabled. Redirects and environment proxy discovery are disabled.
 4. Requests and responses are bounded to 256 KiB. Returned JSON redacts known credential strings, common encodings, and sensitive key names before reaching Temporal history. This is not a universal data-loss-prevention system: a trusted provider could transform/encode values in other ways, and responses can contain business or personal data. Only use trusted destinations and review returned data. A secret is not restricted to a destination; all team editors must be trusted with its use. Do not use credential/token issuance endpoints as ordinary workflow data sources.
 5. Each team can save 512 named secrets by default. Database, Slack and storage connections each have their own per-team allowance. Operators can configure these and the service-account allowance using the [Helm credential limits](../charts/runloom/README.md#team-credential-limits). Filesystem deployments support one writer API process; hosted replicas should use PostgreSQL or MongoDB. Administrative database/worker access and the encryption key remain privileged. TLS is required for hosted Studio/API traffic; proxies/APM must not record secret request bodies or Authorization headers.
 
@@ -103,17 +103,8 @@ Once it reports ready on `127.0.0.1:17290`, run `make test-ui-secrets` at the re
 
 ## Private HTTPS URL variables
 
-1. An operator adds the team ID, exact lowercase DNS hostname and private destination subnets to the Helm values, then upgrades the Workflows API and worker. Use the internal load balancer’s actual subnets. This example uses synthetic values.
+1. Save a team variable such as `ORDERS_API_URL` with value `https://orders.staging.example.com`. In **Management → Secrets and variables → Variables**, a team admin checks **Private access** on that row. Eligible values are literal HTTPS URLs with a DNS hostname and default TLS port. Existing variables start with private access off.
+2. Set the External API node URL to `${env.ORDERS_API_URL}/orders/${input.order_id}`. Each node using that variable as its base gets the same authorization. Literal URLs, values copied into run inputs, and nested object properties use the public-only rule.
+3. To revoke access, uncheck the box. Changing the hostname or deleting the variable also clears its approval. Values are snapshotted for each run. The worker checks authorization at connection time, including for waiting runs and retries. An established request can finish.
 
-   ```yaml
-   privateHttpDestinations:
-     - team: "example-team-id"
-       host: "orders.staging.example.com"
-       cidrs: ["10.20.8.0/24", "10.20.9.0/24"]
-   ```
-
-2. Save a team variable such as `ORDERS_API_URL` with value `https://orders.staging.example.com`. In **Management → Secrets and variables → Variables**, a team admin checks **Private access** on that row. Eligible values are literal HTTPS URLs with a DNS hostname and default TLS port. Existing variables start with private access off.
-3. Set the External API node URL to `${env.ORDERS_API_URL}/orders/${input.order_id}`. Each node using that variable as its base gets the same authorization. Literal URLs, values copied into run inputs, and nested object properties use the public-only rule.
-4. To revoke access, uncheck the box. Changing the hostname or deleting the variable also clears its approval. Values are snapshotted for each run. The worker checks authorization at connection time, including for waiting runs and retries. An established request can finish.
-
-The default grant list is empty. Native deployments use the same JSON list in `RUNLOOM_PRIVATE_HTTP_GRANTS` on Workflows and its worker. The operator grant admits private IPv4 or IPv6 unique-local ranges only. Loopback, link-local addresses, the AWS infrastructure IPv6 range and other special-use destinations stay blocked. Network routing, security groups, TLS trust and service authentication must also permit the request.
+The checkbox takes effect on the next connection, without a Helm change or worker restart. It permits private IPv4 and unique-local IPv6 addresses for the approved hostname. Loopback, link-local addresses, the AWS infrastructure IPv6 range and other special-use destinations stay blocked. Network routing, security groups, TLS trust and service authentication must also permit the request.

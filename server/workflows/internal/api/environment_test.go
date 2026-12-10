@@ -54,8 +54,7 @@ func TestEnvironmentAPIAndRunSnapshot(t *testing.T) {
 	call("PUT", "/SERVICE", `{"value":"https://orders.example.test/api"}`, "editor", 200)
 	const toggle = "/SERVICE/private-access"
 	const enable = `{"host":"orders.example.test","enabled":true}`
-	call("PUT", toggle, enable, "admin", 403)
-	t.Setenv("RUNLOOM_PRIVATE_HTTP_GRANTS", `[{"team":"`+team+`","host":"orders.example.test","cidrs":["10.1.1.0/24"]}]`)
+	call("PUT", toggle, enable, "viewer", 403)
 	call("PUT", toggle, enable, "editor", 403)
 	call("PUT", toggle, enable, "admin", 200)
 	call("PUT", "/SERVICE", `{"value":"https://orders.example.test/new"}`, "admin", 200)

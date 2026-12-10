@@ -26,7 +26,6 @@ type SecretResolver interface {
 	Resolve(context.Context, string, string) (string, error)
 }
 type HTTP struct {
-	PrivateGrants       privatehttp.Grants
 	PrivateVariableHost func(context.Context, string, string) (string, error)
 
 	Secrets          SecretResolver
@@ -86,9 +85,8 @@ func (a *HTTP) checkDestination(ctx context.Context, input model.HTTPActivityInp
 	if input.BaseVariable == "" || origin == "" || !strings.EqualFold(origin, host) || a.PrivateVariableHost == nil {
 		return errPrivateDestination
 	}
-	networks := a.PrivateGrants.Networks(input.TeamID, origin)
 	for _, ip := range ips {
-		if !publicIP(ip) && !privatehttp.PermittedIP(ip, networks) {
+		if !publicIP(ip) && !privatehttp.PermittedIP(ip) {
 			return errPrivateDestination
 		}
 	}

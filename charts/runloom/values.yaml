@@ -179,11 +179,8 @@ codeRunner:
 # Example: [{team: team-uuid, name: invoices, claim: finance-pvc, readOnly: true}]
 fileStorageMounts: []
 
-# Approved private HTTPS destinations for team URL variables. Use exact DNS names
-# and the private load balancer subnet(s). Team admins opt individual variables in.
-privateHttpDestinations: []
+# Maximum decoded bytes per file transfer, in decimal MB.
 fileOperations:
-  # Maximum decoded bytes per file transfer, in decimal MB.
   maxSizeMB: 100
   # Workload identity is available only at locations granted to the named team.
   identityGrants: []

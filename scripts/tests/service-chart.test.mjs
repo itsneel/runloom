@@ -187,13 +187,3 @@ test('credential limits are independently configurable and rendered for the owni
   }
   render(['--set', 'credentialLimits.secrets=0'], false);
 });
-
-test('private HTTP grants are empty by default and scoped to Workflows and its worker', () => {
-  const defaults = render();
-  assert.ok(!defaults.includes('RUNLOOM_PRIVATE_HTTP_GRANTS'));
-  const output = render(['--set-json', 'privateHttpDestinations=[{"team":"test-team","host":"orders.example.test","cidrs":["10.20.0.0/24"]}]']);
-  for (const role of ['workflows', 'worker', 'auth', 'management', 'api']) {
-    assert.equal(config(output, role).includes('RUNLOOM_PRIVATE_HTTP_GRANTS'), role === 'workflows' || role === 'worker');
-  }
-  render(['--set-json', 'privateHttpDestinations=[{"team":"test-team","host":"*.example.test","cidrs":["10.20.0.0/24"]}]'], false);
-});

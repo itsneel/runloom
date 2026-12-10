@@ -77,11 +77,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	grants, err := privatehttp.Parse(config.Value("RUNLOOM_PRIVATE_HTTP_GRANTS"))
-	if err != nil {
-		log.Fatal(err)
-	}
-	httpActivity := &activities.HTTP{PrivateGrants: grants, Secrets: vault, SlackConnections: activities.SlackCredentials{Vault: vault}}
+	httpActivity := &activities.HTTP{Secrets: vault, SlackConnections: activities.SlackCredentials{Vault: vault}}
 	databaseActivity := &activities.Database{Vault: vault, Executor: dbnode.Configured()}
 	emailConfig, err := mailnode.FromEnv()
 	if err != nil {

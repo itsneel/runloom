@@ -11,7 +11,6 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 	"gopkg.in/yaml.v3"
 )
 
@@ -21,7 +20,7 @@ var mounted atomic.Pointer[map[string]string]
 var allowed = strings.Fields(`TEMPORAL_ADDRESS TEMPORAL_NAMESPACE TEMPORAL_NAMESPACE_PREFIX TEMPORAL_RETENTION_DAYS RUNLOOM_TASK_QUEUE
 TEMPORAL_TLS_ENABLED TEMPORAL_TLS_CA_FILE TEMPORAL_TLS_CERT_FILE TEMPORAL_TLS_KEY_FILE TEMPORAL_TLS_SERVER_NAME
 RUNLOOM_TELEMETRY_ENDPOINT RUNLOOM_DATA_DIR RUNLOOM_API_ADDRESS RUNLOOM_API_PORT RUNLOOM_DATABASE_DRIVER
-RUNLOOM_DATABASE_NAME RUNLOOM_DATABASE_URL_FILE RUNLOOM_WORKER_HEALTH_ADDRESS RUNLOOM_FILE_MAX_SIZE_MB RUNLOOM_STORAGE_IDENTITY_GRANTS RUNLOOM_PRIVATE_HTTP_GRANTS RUNLOOM_DATABASE_NODE_ALLOWED_ADDRESSES
+RUNLOOM_DATABASE_NAME RUNLOOM_DATABASE_URL_FILE RUNLOOM_WORKER_HEALTH_ADDRESS RUNLOOM_FILE_MAX_SIZE_MB RUNLOOM_STORAGE_IDENTITY_GRANTS RUNLOOM_DATABASE_NODE_ALLOWED_ADDRESSES
 RUNLOOM_OIDC_URL RUNLOOM_OIDC_ISSUER RUNLOOM_OIDC_JWKS_URL RUNLOOM_OIDC_CLIENT_ID
 RUNLOOM_OIDC_REALM RUNLOOM_GOOGLE_LOGIN_ENABLED RUNLOOM_EXECUTION_AUDIENCE
 RUNLOOM_OIDC_REQUIRED_ACR RUNLOOM_OIDC_MAX_AUTH_AGE RUNLOOM_SENSITIVE_RUN_ROLES
@@ -42,7 +41,7 @@ func Initialize() error {
 	path := os.Getenv("RUNLOOM_CONFIG_FILE")
 	if path == "" {
 		mounted.Store(nil)
-		return validateSettings(os.Getenv)
+		return validateTeamLimits(os.Getenv)
 	}
 	values := map[string]string{}
 	if err := readConfig(path, values); err != nil {
@@ -67,7 +66,7 @@ func Initialize() error {
 	if driver := values["RUNLOOM_DATABASE_DRIVER"]; driver != "" && driver != "file" && values["RUNLOOM_DATABASE_URL"] == "" {
 		return errors.New("database configuration requires RUNLOOM_DATABASE_URL_FILE")
 	}
-	if err := validateSettings(func(key string) string { return values[key] }); err != nil {
+	if err := validateTeamLimits(func(key string) string { return values[key] }); err != nil {
 		return err
 	}
 	mounted.Store(&values)
@@ -116,10 +115,7 @@ func Value(name string) string {
 	return os.Getenv(name)
 }
 
-func validateSettings(value func(string) string) error {
-	if _, err := privatehttp.Parse(value("RUNLOOM_PRIVATE_HTTP_GRANTS")); err != nil {
-		return err
-	}
+func validateTeamLimits(value func(string) string) error {
 	for _, key := range []string{"RUNLOOM_MAX_SECRETS_PER_TEAM", "RUNLOOM_MAX_DATABASE_CONNECTIONS_PER_TEAM", "RUNLOOM_MAX_SLACK_CONNECTIONS_PER_TEAM", "RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM", "RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM"} {
 		if _, err := parseTeamLimit(key, value(key)); err != nil {
 			return err

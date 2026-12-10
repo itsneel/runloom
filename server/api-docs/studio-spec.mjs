@@ -770,7 +770,7 @@ export function studioSpec(workflow, schedule) {
     role: 'effective team admin',
     body: obj({host: str(), enabled: bool}, ['host','enabled']),
     result: obj({enabled: bool}),
-    description: 'The hostname must match the saved HTTPS URL. Enabling requires an exact operator grant for this team. A stale hostname returns 409.',
+    description: 'The hostname must match the saved HTTPS URL. Team admins control approval for this variable directly in Studio. A stale hostname returns 409.',
   });
   add(
     'put',

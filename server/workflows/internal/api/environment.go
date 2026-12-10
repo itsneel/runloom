@@ -6,9 +6,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/definition"
-	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
@@ -99,17 +97,6 @@ func (s *Server) privateVariableAccess(w http.ResponseWriter, r *http.Request) {
 	if decodeJSON(w, r, &body) != nil || body.Enabled == nil || body.Host == "" {
 		writeError(w, 400, fmt.Errorf("provide the variable hostname and private-access setting"))
 		return
-	}
-	if *body.Enabled {
-		grants, err := privatehttp.Parse(config.Value("RUNLOOM_PRIVATE_HTTP_GRANTS"))
-		if err != nil {
-			writeError(w, 503, err)
-			return
-		}
-		if len(grants.Networks(r.Header.Get("X-Runloom-Team"), body.Host)) == 0 {
-			writeError(w, 403, fmt.Errorf("an operator must approve this HTTPS hostname for your team before enabling private access"))
-			return
-		}
 	}
 	name := r.PathValue("name")
 	err := s.modules.Projects.SetPrivateHTTPHost(r.Context(), name, body.Host, *body.Enabled)

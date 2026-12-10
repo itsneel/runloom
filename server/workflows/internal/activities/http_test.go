@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 	"io"
 	"net/http"
 	"net/netip"
@@ -152,10 +151,8 @@ func TestSlackConnectionTestAndSendUseFixedEndpoints(t *testing.T) {
 	require.Equal(t, []string{"/api/auth.test", "/api/chat.postMessage", "/api/auth.test", "/api/chat.postMessage"}, paths)
 }
 
-func TestPrivateHTTPRequiresVariableAndExactOperatorGrant(t *testing.T) {
-	grants, err := privatehttp.Parse(`[{"team":"team","host":"orders.example.test","cidrs":["10.20.0.0/24"]}]`)
-	require.NoError(t, err)
-	a := HTTP{PrivateGrants: grants, PrivateVariableHost: func(_ context.Context, team, name string) (string, error) {
+func TestPrivateHTTPRequiresTeamVariableAndExactHostname(t *testing.T) {
+	a := HTTP{PrivateVariableHost: func(_ context.Context, team, name string) (string, error) {
 		if team == "team" && name == "ORDERS" {
 			return "orders.example.test", nil
 		}
@@ -175,6 +172,6 @@ func TestPrivateHTTPRequiresVariableAndExactOperatorGrant(t *testing.T) {
 	require.ErrorIs(t, check("other", "ORDERS", "orders.example.test", "10.20.0.8"), errPrivateDestination)
 	require.ErrorIs(t, check("team", "UNMARKED", "orders.example.test", "10.20.0.8"), errPrivateDestination)
 	require.ErrorIs(t, check("team", "ORDERS", "other.example.test", "10.20.0.8"), errPrivateDestination)
-	require.ErrorIs(t, check("team", "ORDERS", "orders.example.test", "10.20.0.8", "10.20.1.1"), errPrivateDestination)
+	require.NoError(t, check("team", "ORDERS", "orders.example.test", "10.20.0.8", "10.20.1.1"))
 	require.ErrorIs(t, check("team", "ORDERS", "orders.example.test", "10.20.0.8", "169.254.169.254"), errPrivateDestination)
 }

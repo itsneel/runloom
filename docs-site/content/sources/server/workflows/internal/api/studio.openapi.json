@@ -1566,7 +1566,7 @@
           "Definitions"
         ],
         "summary": "Set private HTTPS access for a team URL variable",
-        "description": "Required access: effective team admin. The hostname must match the saved HTTPS URL. Enabling requires an exact operator grant for this team. A stale hostname returns 409.",
+        "description": "Required access: effective team admin. The hostname must match the saved HTTPS URL. Team admins control approval for this variable directly in Studio. A stale hostname returns 409.",
         "x-required-role": "effective team admin",
         "parameters": [
           {

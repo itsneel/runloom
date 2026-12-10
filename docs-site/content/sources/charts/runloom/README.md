@@ -359,7 +359,3 @@ Runloom Studio shows the team’s used slots and configured limit beside each cr
 | `credentialLimits.serviceAccounts` | 512 | Auth | `RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM` |
 
 Lowering a limit preserves existing entries and allows updates and rotations. Creating another entry requires the team to be below that category’s limit. All database providers share the database connection allowance. All storage providers share the storage connection allowance. Service accounts reserve a slot before provisioning and release it once revocation finishes. Historical revoked accounts remain visible.
-
-## Private HTTP destinations
-
-`privateHttpDestinations` defaults to an empty list. Each grant binds a team ID and an exact DNS hostname to private destination CIDRs for the External API node. A team admin enables each URL variable in the Variables table. See the [values example and Studio steps](../../docs/api-nodes-and-secrets.md#private-https-url-variables).
