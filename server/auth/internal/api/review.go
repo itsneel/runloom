@@ -1,9 +1,10 @@
 package api
 
 import (
-	"github.com/itsneel/runloom/auth/internal/access"
 	"net/http"
 	"strings"
+
+	"github.com/itsneel/runloom/auth/internal/access"
 )
 
 func (g *Gateway) reviewMe(w http.ResponseWriter, r *http.Request) {
@@ -17,17 +18,33 @@ func (g *Gateway) reviewMe(w http.ResponseWriter, r *http.Request) {
 		accessError(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"teams": access.ReviewTeams(s, u), "subject": u.ID})
+	writeJSON(w, 200, map[string]any{"teams": access.ReviewTeams(s, u), "subject": u.ID, "user": u})
 }
 func (g *Gateway) reviewMembers(w http.ResponseWriter, r *http.Request) {
 	op := r.PathValue("operation")
 	var rows []access.ReviewMember
-	switch r.Method {
-	case "GET":
+	switch {
+	case r.Method == http.MethodGet:
 		op = "list"
-	case "DELETE":
+	case r.Method == http.MethodDelete:
 		op = "remove"
 		rows = []access.ReviewMember{{Email: strings.ToLower(r.PathValue("email"))}}
+	case r.Method == http.MethodPost && op == "add":
+		var body struct {
+			Email string `json:"email"`
+			Role  string `json:"role"`
+			Group string `json:"group"`
+		}
+		if err := decodeJSON(w, r, &body); err != nil {
+			writeError(w, 400, err)
+			return
+		}
+		member, err := access.NewReviewMember(body.Email, body.Role, body.Group)
+		if err != nil {
+			accessError(w, err)
+			return
+		}
+		rows = []access.ReviewMember{member}
 	default:
 		if op != "preview" && op != "import" {
 			http.NotFound(w, r)

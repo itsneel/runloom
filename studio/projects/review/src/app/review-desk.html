@@ -33,9 +33,40 @@
     <div class="sidebar-foot">
       <runloom-theme-picker [compact]="true" />
       @if(signedIn()) {
-      <button class="signout" (click)="session.signOut()">
-        <runloom-icon name="logout" />Sign out
-      </button>
+      <div class="account-row">
+        <button type="button" class="profile-button" aria-label="My account" title="My account" (click)="profile.showModal()">
+          <span class="avatar" aria-hidden="true">{{ initials }}</span>
+          <span class="profile-name">
+            <strong>{{ accountName }}</strong>
+            <small>{{ user().email }}</small>
+          </span>
+        </button>
+        <button type="button" class="signout" aria-label="Sign out" title="Sign out" (click)="session.signOut()">
+          <runloom-icon name="logout" />
+        </button>
+      </div>
+      <dialog #profile class="profile-dialog" aria-labelledby="review-profile-title">
+        <header>
+          <h2 id="review-profile-title">My account</h2>
+          <form method="dialog">
+            <button type="submit" aria-label="Close profile" autofocus>Close</button>
+          </form>
+        </header>
+        <dl>
+          <dt>Name</dt><dd>{{ accountName }}</dd>
+          <dt>Email</dt><dd>{{ user().email || 'Unavailable' }}</dd>
+          @if (team(); as t) {
+          <dt>Team</dt><dd>{{ t.name }}</dd>
+          <dt>Review access</dt><dd>{{ roleLabel(t) }}</dd>
+          @if (t.group) {
+          <dt>Review group</dt><dd>{{ t.group }}</dd>
+          }
+          }
+        </dl>
+        @if (session.accountUrl; as url) {
+        <a [href]="url">Manage sign-in settings</a>
+        }
+      </dialog>
       }
     </div>
   </aside>
@@ -101,7 +132,7 @@
       @if (!team()?.role) {
       <section class="card block">
         <h2>Join a review group to receive tasks</h2>
-        <p>In Team members, import your sign-in email as a reviewer or review manager with the group used by your workflow’s Approval node. Then open Inbox to see that group’s tasks.</p>
+        <p>In Team members, add your sign-in email as a reviewer or review manager with the group used by your workflow’s Approval node. Then open Inbox to see that group’s tasks.</p>
         <button (click)="showRoster(true)" [disabled]="busy()">Manage team members</button>
       </section>
       } @else {
@@ -271,6 +302,31 @@
           </table>
         </div>
       </section>
+      <div class="member-intake">
+      <section class="card">
+        <div class="card-head"><h2>Add a member</h2></div>
+        <form #single class="block single-member" (submit)="$event.preventDefault(); addMember(single, email.value, role.value, group.value)">
+          <label>
+            Verified sign-in email
+            <input #email name="email" type="email" required autocomplete="off" />
+          </label>
+          <label>
+            Review role
+            <select #role name="role">
+              <option value="reviewer">Reviewer</option>
+              @if (team()?.admin) {
+              <option value="review_manager">Review manager</option>
+              }
+            </select>
+          </label>
+          <label>
+            Review group
+            <input #group name="group" required maxlength="64" pattern="[a-z][a-z0-9\-]{0,63}" aria-describedby="review-group-hint" />
+          </label>
+          <small id="review-group-hint">Use the group from the workflow’s Approval node, such as claims.</small>
+          <button type="submit" class="primary" [disabled]="busy()">Add member</button>
+        </form>
+      </section>
       <section class="card import">
         <div class="card-head"><h2>Import members</h2></div>
         <div class="block">
@@ -331,6 +387,7 @@
           }
         </div>
       </section>
+      </div>
       }
     </main>
   </div>

@@ -72,6 +72,25 @@ export class ReviewDesk implements OnInit {
   readonly reason = signal("");
   private stagedFile?: { file: File; run: string; task: string; lease: string };
   private readonly retries = new Map<string, string>();
+  readonly user = signal<{ name: string; email: string }>({
+    name: "",
+    email: "",
+  });
+  get accountName() {
+    return this.user().name || this.user().email || "My account";
+  }
+  get initials() {
+    const parts = this.accountName.trim().split(/\s+/);
+    return (
+      parts[0].slice(0, 1) +
+      (parts.length > 1 ? parts[parts.length - 1].slice(0, 1) : "")
+    ).toUpperCase();
+  }
+  roleLabel(team: Team) {
+    if (team.role === "review_manager") return "Review manager";
+    if (team.role === "reviewer") return "Reviewer";
+    return team.admin ? "Team admin" : "Team member";
+  }
   subject = "";
   signedIn = signal(false);
   async ngOnInit() {
@@ -84,8 +103,13 @@ export class ReviewDesk implements OnInit {
     });
   }
   private async loadTeams() {
-    const me = await this.session.call<{ teams: Team[]; subject: string }>("me");
+    const me = await this.session.call<{
+      teams: Team[];
+      subject: string;
+      user?: { name: string; email: string };
+    }>("me");
     this.subject = me.subject;
+    if (me.user) this.user.set(me.user);
     this.teams.set(me.teams);
   }
   async perform(action: () => Promise<void>) {
@@ -137,13 +161,19 @@ export class ReviewDesk implements OnInit {
     });
   }
   refresh() {
-    void this.perform(() => this.roster() ? this.load() : this.reloadInbox());
+    void this.perform(() => (this.roster() ? this.load() : this.reloadInbox()));
   }
   private async reloadInbox() {
     const selected = this.team()?.id;
     await this.loadTeams();
-    const team = this.teams().find((item) => item.id === selected) ?? this.teams()[0];
-    if (team && team.id === selected && team.role === this.team()?.role && team.group === this.team()?.group) {
+    const team =
+      this.teams().find((item) => item.id === selected) ?? this.teams()[0];
+    if (
+      team &&
+      team.id === selected &&
+      team.role === this.team()?.role &&
+      team.group === this.team()?.group
+    ) {
       this.team.set(team);
       this.roster.set(false);
       await this.load();
@@ -374,6 +404,24 @@ export class ReviewDesk implements OnInit {
         await this.load();
         this.notice.set("Review membership updated.");
       } else this.preview.set(data.changes);
+    });
+  }
+  addMember(form: HTMLFormElement, email: string, role: string, group: string) {
+    void this.perform(async () => {
+      const result = await this.session.call<{ changes: Change[] }>(
+        this.path("members/add"),
+        "POST",
+        { email: email.trim(), role, group: group.trim() },
+      );
+      // A change to the roster invalidates any earlier bulk preview.
+      this.preview.set([]);
+      form.reset();
+      await this.load();
+      this.notice.set(
+        result.changes[0]?.action === "unchanged"
+          ? "This person is already a review team member."
+          : "Review team member added.",
+      );
     });
   }
   remove(member: Member) {

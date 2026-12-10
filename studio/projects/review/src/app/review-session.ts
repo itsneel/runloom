@@ -12,6 +12,11 @@ export class ReviewSession {
       checkLoginIframe: false,
     });
   }
+  get accountUrl(): string | undefined {
+    return this.client?.createAccountUrl({
+      redirectUri: new URL("/review/", location.origin).href,
+    });
+  }
   async signOut() {
     await this.client?.logout({
       redirectUri: new URL("/review/", location.origin).href,

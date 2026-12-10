@@ -25,6 +25,14 @@ func (k *KeycloakDirectory) load(ctx context.Context, base State) (State, map[st
 			return base, nil, err
 		}
 		org := Organization{ID: id, Name: o.Name, ParentID: attribute(o, "runloom.parent_id"), CreatedBy: attribute(o, "runloom.created_by"), Members: map[string]Member{}, Teams: map[string]Team{}}
+		for _, domain := range o.Domains {
+			name, ok := domain["name"].(string)
+			if !ok || strings.TrimSpace(name) == "" {
+				return base, nil, fmt.Errorf("invalid organization domain in Keycloak")
+			}
+			org.Domains = append(org.Domains, strings.ToLower(strings.TrimSpace(name)))
+		}
+		sort.Strings(org.Domains)
 		roles := map[string]string{}
 		for _, u := range o.Attributes["runloom.admins"] {
 			roles[u] = "admin"

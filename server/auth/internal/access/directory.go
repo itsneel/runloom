@@ -48,6 +48,7 @@ type Team struct {
 	Members   map[string]Member       `json:"members"`
 }
 type Organization struct {
+	Domains   []string          `json:"domains,omitempty"`
 	ID        string            `json:"id"`
 	Name      string            `json:"name"`
 	ParentID  string            `json:"parent_id,omitempty"`

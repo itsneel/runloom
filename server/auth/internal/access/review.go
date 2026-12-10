@@ -81,6 +81,15 @@ func (d *Directory) BindReview(ctx context.Context, u User) error {
 	})
 }
 
+func NewReviewMember(email, role, group string) (ReviewMember, error) {
+	email, err := cleanEmail(email)
+	role, group = strings.TrimSpace(role), strings.TrimSpace(group)
+	if err != nil || !reviewGroup.MatchString(group) || (role != "reviewer" && role != "review_manager") {
+		return ReviewMember{}, invalid("enter a valid email, role and review group")
+	}
+	return ReviewMember{Email: email, Role: role, Group: group}, nil
+}
+
 func ParseReviewCSV(raw string) ([]ReviewMember, error) {
 	if len(raw) > 256*1024 {
 		return nil, invalid("CSV exceeds 256 KiB")
@@ -101,13 +110,11 @@ func ParseReviewCSV(raw string) ([]ReviewMember, error) {
 		if e != nil || len(row) != 3 {
 			return nil, invalid("invalid CSV row")
 		}
-		email, e := cleanEmail(row[0])
-		role := strings.TrimSpace(row[1])
-		group := strings.TrimSpace(row[2])
-		if e != nil || !reviewGroup.MatchString(group) || (role != "reviewer" && role != "review_manager") {
-			return nil, invalid("each row needs a valid email, role and group")
+		m, e := NewReviewMember(row[0], row[1], row[2])
+		if e != nil {
+			return nil, e
 		}
-		m := ReviewMember{Email: email, Role: role, Group: group}
+		email := m.Email
 		if prev, ok := seen[email]; ok {
 			if prev != m {
 				return nil, invalid("conflicting rows for an email")
@@ -129,6 +136,19 @@ func ParseReviewCSV(raw string) ([]ReviewMember, error) {
 type ReviewChange struct {
 	Email  string `json:"email"`
 	Action string `json:"action"`
+}
+
+func checkReviewDomain(org Organization, email string) error {
+	if len(org.Domains) == 0 {
+		return nil
+	}
+	domain := email[strings.LastIndexByte(email, '@')+1:]
+	for _, allowed := range org.Domains {
+		if strings.EqualFold(domain, allowed) {
+			return nil
+		}
+	}
+	return invalid("email domain " + domain + " is outside this organization’s allowed domains")
 }
 
 func ManageReview(s *State, u User, team, op string, rows []ReviewMember) ([]ReviewMember, []ReviewChange, error) {
@@ -155,6 +175,13 @@ func ManageReview(s *State, u User, team, op string, rows []ReviewMember) ([]Rev
 		sort.Slice(members, func(i, j int) bool { return members[i].Email < members[j].Email })
 		return members, changes, nil
 	}
+	if op == "add" || op == "preview" || op == "import" {
+		for _, member := range rows {
+			if err := checkReviewDomain(o, member.Email); err != nil {
+				return nil, nil, err
+			}
+		}
+	}
 	if t.Reviewers == nil {
 		t.Reviewers = map[string]ReviewMember{}
 	}
@@ -162,6 +189,9 @@ func ManageReview(s *State, u User, team, op string, rows []ReviewMember) ([]Rev
 		old, ok := t.Reviewers[m.Email]
 		if !admin && (m.Role == "review_manager" || old.Role == "review_manager") {
 			return nil, nil, ErrForbidden
+		}
+		if op == "add" && ok && !old.Disabled && (m.Role != old.Role || m.Group != old.Group) {
+			return nil, nil, invalid("this member already belongs to this review team; use import to change their role or group")
 		}
 		action := "added"
 		if ok {

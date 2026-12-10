@@ -1,5 +1,14 @@
-.custom-tags { display: flex; flex-wrap: wrap; gap: .35rem; }
-.custom-tags > span { border: 1px solid currentColor; border-radius: .4rem; padding: .12rem .4rem; overflow-wrap: anywhere; }
+.custom-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.custom-tags > span {
+  border: 1px solid currentColor;
+  border-radius: 0.4rem;
+  padding: 0.12rem 0.4rem;
+  overflow-wrap: anywhere;
+}
 :host {
   display: block;
   --rl-icon-size: 17px;
@@ -65,7 +74,8 @@ nav button[aria-current="page"] {
   color: var(--rl-accent);
 }
 .sidebar-foot {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 5px;
   padding-top: 12px;
@@ -350,8 +360,116 @@ td:last-child {
   min-width: 36px;
   padding: 7px;
 }
-.import {
+.member-intake {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
   margin-top: 18px;
+  align-items: stretch;
+}
+.single-member,
+.single-member label {
+  display: grid;
+  gap: 6px;
+}
+.single-member {
+  gap: 12px;
+}
+.single-member button {
+  justify-self: start;
+}
+.single-member small {
+  color: var(--rl-secondary);
+}
+.single-member input,
+.single-member select {
+  width: 100%;
+  min-width: 0;
+}
+.account-row,
+.profile-button,
+.profile-dialog header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.account-row {
+  min-width: 0;
+}
+.profile-button {
+  text-align: left;
+  min-width: 0;
+  flex: 1;
+  justify-content: flex-start;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--rl-nav-text);
+}
+.profile-name {
+  min-width: 0;
+}
+.profile-name strong,
+.profile-name small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-name small {
+  font-weight: 400;
+  color: var(--rl-secondary);
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--rl-accent);
+  background: var(--rl-accent-soft);
+}
+.signout {
+  padding: 6px;
+}
+.profile-dialog {
+  width: min(26rem, 90vw);
+  max-height: 85vh;
+  padding: 1.25rem;
+  border-radius: 12px;
+  border: 1px solid var(--rl-border);
+  background: var(--rl-surface);
+  color: var(--rl-ink);
+}
+.profile-dialog::backdrop {
+  background: #0008;
+}
+.profile-dialog header {
+  justify-content: space-between;
+}
+.profile-dialog h2 {
+  margin: 0;
+}
+.profile-dialog dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+}
+.profile-dialog dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.profile-dialog dt {
+  color: var(--rl-secondary);
+}
+.profile-dialog a {
+  color: var(--rl-accent);
+}
+@media (max-width: 760px) {
+  .member-intake {
+    grid-template-columns: 1fr;
+  }
 }
 .import .block > p {
   color: var(--rl-secondary);
@@ -401,9 +519,20 @@ td:last-child {
   overflow: hidden;
   clip-path: inset(50%);
 }
+@media (min-width: 901px) {
+  .sidebar {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    box-sizing: border-box;
+    height: 100dvh;
+    overflow-y: auto;
+  }
+}
 @media (max-width: 900px) {
   .workspace {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
   }
   .sidebar {
     flex-direction: row;
@@ -419,12 +548,16 @@ td:last-child {
     margin: 0;
   }
   .sidebar-foot {
+    display: flex;
     margin: 0 0 0 auto;
     border: 0;
     padding: 0;
   }
 }
 @media (max-width: 680px) {
+  .profile-name {
+    display: none;
+  }
   nav {
     order: 1;
     width: 100%;

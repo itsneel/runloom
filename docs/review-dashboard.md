@@ -4,10 +4,14 @@ The review team signs in at `/review/` on the Runloom Studio host. This independ
 
 ## Set up a review team
 
-1. As a Studio team admin, open `/review/`, select the team, and open **Team members**. Inbox is visible even before you join a review group. To receive tasks, import your own verified sign-in email with the group used by the workflow’s Approval node, then open **Inbox**.
-2. Drop a CSV into **Import members** or select **choose a file**. The file must have the header `email,role,group`. Use the verified sign-in email, either `reviewer` or `review_manager`, and a group such as `claims`. Only Studio team admins can grant or remove the review manager role.
-3. Select **Preview import**, check each addition or change, and select **Apply import**. An import accepts up to 1,000 distinct emails and 256 KiB. Reimporting the same rows preserves membership. The roster grants access when a person signs in through the identity provider. Arrange identity-provider access for anyone who cannot already sign in.
+1. As a Studio team admin, open `/review/`, select the team, and open **Team members**. Inbox is visible even before you join a review group. To receive tasks, add your own verified sign-in email with the group used by the workflow’s Approval node, then open **Inbox**.
+2. To add one person, enter their verified sign-in email, review role and group under **Add a member**, then select **Add member**. For bulk changes, drop a CSV into **Import members** or select **choose a file**. The file must have the header `email,role,group`. Use the verified sign-in email, either `reviewer` or `review_manager`, and a group such as `claims`. Only Studio team admins can grant or remove the review manager role.
+3. For a CSV, select **Preview import**, check each addition or change, and select **Apply import**. An import accepts up to 1,000 distinct emails and 256 KiB. Reimporting the same rows preserves membership. The roster grants access when a person signs in through the identity provider. Arrange identity-provider access for anyone who cannot already sign in.
 4. To revoke review access, select **Remove** on the team roster. Independent Studio permissions are managed in Studio.
+
+Individual adds, CSV previews and CSV imports use the email domains assigned to the team’s organization in Keycloak. A domain must match exactly (case-insensitive). A disallowed address rejects the entire batch. Organizations without assigned domains accept any valid email address.
+
+Select your name or initials at the bottom of the sidebar to open **My account**. It shows your email, selected team and review access. **Manage sign-in settings** opens your identity provider’s account page. Theme and sign-out controls are available in the sidebar.
 
 ## Request and complete a review
 
