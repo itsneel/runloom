@@ -339,24 +339,6 @@ runloom-assistant.navigation-covered {
   font-size: 12px;
   font-weight: 500;
 }
-.sidebar-navigation button,
-.resources-trigger,
-.sidebar-footer runloom-theme-picker,
-.sidebar-profile {
-  position: relative;
-}
-.sidebar-navigation button::before,
-.resources-trigger::before,
-.sidebar-footer runloom-theme-picker::before,
-.sidebar-profile::before {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-  inset-inline-start: 38px;
-  inset-block: 0;
-  border-inline-start: 1px solid var(--rl-nav-border);
-}
-.sidebar-profile::before { inset-block-start: 13px; }
 .sidebar-navigation button.active { font-weight: 650; }
 .primary-navigation runloom-icon,
 .admin-navigation runloom-icon {
@@ -466,10 +448,6 @@ runloom-assistant.navigation-covered {
     grid-template-columns: 64px minmax(0, 1fr);
   }
   .sidebar-collapsed .sidebar-navigation { scrollbar-gutter: auto; }
-  .sidebar-collapsed .sidebar-navigation button::before,
-  .sidebar-collapsed .resources-trigger::before,
-  .sidebar-collapsed .sidebar-footer runloom-theme-picker::before,
-  .sidebar-collapsed .sidebar-profile::before { content: none; }
   .sidebar-collapsed .workspace-sidebar {
     padding: 16px 8px 10px;
     scrollbar-width: thin;
@@ -534,10 +512,6 @@ runloom-assistant.navigation-covered {
   }
   .workspace-sidebar,
   .sidebar-collapsed .sidebar-navigation { scrollbar-gutter: auto; }
-  .sidebar-collapsed .sidebar-navigation button::before,
-  .sidebar-collapsed .resources-trigger::before,
-  .sidebar-collapsed .sidebar-footer runloom-theme-picker::before,
-  .sidebar-collapsed .sidebar-profile::before { content: none; }
   .sidebar-collapsed .workspace-sidebar {
     position: fixed;
     inset: 0 auto 0 0;

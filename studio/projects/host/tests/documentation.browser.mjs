@@ -24,7 +24,7 @@ try {
     assert.equal(await selected.getAttribute('aria-current'), 'page');
     const background = el => getComputedStyle(el).backgroundColor;
     assert.notEqual(await projects.evaluate(background), await selected.evaluate(background));
-    assert.equal(await selected.evaluate(el => getComputedStyle(el, '::before').content), collapsed ? 'none' : '""');
+    assert.equal(await selected.evaluate(el => getComputedStyle(el, '::before').content), 'none');
     if (collapsed) await page.getByRole('tooltip').filter({hasText: 'Projects'}).waitFor();
     const appearance = page.getByRole('button', {name: /^Appearance/});
     const before = await appearance.boundingBox();

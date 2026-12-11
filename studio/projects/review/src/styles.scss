@@ -11,3 +11,18 @@ input,
 textarea {
   font: inherit;
 }
+
+rl-review .sidebar-foot runloom-theme-picker > button.trigger {
+  --rl-icon-size: 18px;
+  min-height: 34px;
+  gap: 20px;
+  padding: 7px 10px;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+@media (pointer: coarse) {
+  rl-review .sidebar-foot runloom-theme-picker > button.trigger {
+    min-height: 44px;
+  }
+}
