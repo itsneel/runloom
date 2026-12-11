@@ -138,12 +138,12 @@ small {
 .sidebar-footer {
   flex: none;
 }
-.documentation-link {
+.resources-trigger {
   text-decoration: none;
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 20px;
   width: 100%;
   min-height: 34px;
   padding: 7px 10px;
@@ -155,9 +155,43 @@ small {
   font-weight: 500;
   text-align: left;
 }
-.documentation-link:hover {
+.resources-trigger:hover {
   background: var(--rl-nav-hover);
 }
+.resource-chevron { margin-inline-start: auto; }
+.resource-menu {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: min(244px, calc(100vw - 16px));
+  margin: 0;
+  padding: 5px;
+  overflow-y: auto;
+  border: 1px solid var(--rl-border);
+  border-radius: 9px;
+  background: var(--rl-surface);
+  color: var(--rl-ink);
+  box-shadow: var(--rl-shadow-overlay);
+}
+.resource-menu :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: none;
+}
+.resource-menu :is(a, button):hover, .resources-trigger:has(+ :popover-open) { background: var(--rl-soft); }
+.resource-menu hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--rl-divider); }
+.resource-menu .external-link-icon { margin-inline-start: auto; }
 .external-link-icon {
   width: 12px;
   height: 12px;
@@ -173,13 +207,13 @@ small {
   color: var(--rl-nav-muted);
 }
 @media (min-width: 900px) {
-  .sidebar-collapsed .documentation-link {
+  .sidebar-collapsed .resources-trigger {
     justify-content: center;
     gap: 0;
   }
 }
 @media (pointer: coarse) {
-  .documentation-link { min-height: 44px; }
+  .resources-trigger, .resource-menu :is(a, button) { min-height: 44px; }
 }
 runloom-assistant.navigation-covered {
   visibility: hidden;
@@ -296,7 +330,7 @@ runloom-assistant.navigation-covered {
 .admin-navigation button {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 18px;
   min-height: 38px;
   padding: 9px 10px;
   border: 0;
@@ -305,16 +339,25 @@ runloom-assistant.navigation-covered {
   font-size: 12px;
   font-weight: 500;
 }
-.primary-navigation button:hover,
-.admin-navigation button:hover {
-  background: var(--rl-divider);
+.sidebar-navigation button,
+.resources-trigger,
+.sidebar-footer runloom-theme-picker,
+.sidebar-profile {
+  position: relative;
 }
-.primary-navigation button.active,
-.admin-navigation button.active {
-  background: var(--rl-divider);
-  color: var(--rl-ink);
-  font-weight: 650;
+.sidebar-navigation button::before,
+.resources-trigger::before,
+.sidebar-footer runloom-theme-picker::before,
+.sidebar-profile::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset-inline-start: 38px;
+  inset-block: 0;
+  border-inline-start: 1px solid var(--rl-nav-border);
 }
+.sidebar-profile::before { inset-block-start: 13px; }
+.sidebar-navigation button.active { font-weight: 650; }
 .primary-navigation runloom-icon,
 .admin-navigation runloom-icon {
   width: 20px;
@@ -353,10 +396,10 @@ runloom-assistant.navigation-covered {
   font-weight: 700;
 }
 .profile-button {
-  display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0;
+  display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0;
   padding: 4px; border: 0; background: transparent; text-align: start;
 }
-.profile-button:hover, .profile-button[aria-current] { background: var(--rl-nav-hover); }
+.profile-button:hover { background: var(--rl-nav-hover); }
 .profile-name {
   flex: 1;
   min-width: 0;
@@ -422,6 +465,11 @@ runloom-assistant.navigation-covered {
   .sidebar-collapsed {
     grid-template-columns: 64px minmax(0, 1fr);
   }
+  .sidebar-collapsed .sidebar-navigation { scrollbar-gutter: auto; }
+  .sidebar-collapsed .sidebar-navigation button::before,
+  .sidebar-collapsed .resources-trigger::before,
+  .sidebar-collapsed .sidebar-footer runloom-theme-picker::before,
+  .sidebar-collapsed .sidebar-profile::before { content: none; }
   .sidebar-collapsed .workspace-sidebar {
     padding: 16px 8px 10px;
     scrollbar-width: thin;
@@ -463,8 +511,14 @@ runloom-assistant.navigation-covered {
 .workspace-sidebar { background: var(--rl-nav); color: var(--rl-nav-text); border-color: var(--rl-nav-border); color-scheme: inherit; }
 .sidebar-brand .brand { background: var(--rl-accent); color: var(--rl-on-accent); }
 .workspace-sidebar .icon-button, .workspace-sidebar small, .nav-label, .primary-navigation runloom-icon, .admin-navigation runloom-icon { color: var(--rl-nav-muted); }
-.workspace-sidebar .icon-button:hover, .primary-navigation button:hover, .admin-navigation button:hover { background: var(--rl-nav-hover); }
-.primary-navigation button.active, .admin-navigation button.active { background: var(--rl-nav-selected); color: var(--rl-nav-text); box-shadow: inset 2px 0 0 var(--rl-accent-line); }
+.workspace-sidebar .icon-button:hover, .sidebar-navigation button:enabled:hover { background: var(--rl-nav-hover); }
+.workspace-sidebar .sidebar-navigation button.active,
+.workspace-sidebar .profile-button[aria-current="page"] {
+  background: var(--rl-nav-selected);
+  color: var(--rl-accent);
+  box-shadow: inset 3px 0 var(--rl-accent);
+}
+.sidebar-navigation button.active :is(runloom-icon, .mcp-icon) { color: inherit; }
 .admin-navigation, .sidebar-profile { border-color: var(--rl-nav-border); }
 .sidebar-profile .avatar { background: var(--rl-nav-selected); color: var(--rl-nav-text); border: 1px solid var(--rl-nav-border); }
 .workspace-sidebar button:focus-visible { outline-color: var(--rl-accent); }
@@ -479,6 +533,11 @@ runloom-assistant.navigation-covered {
     grid-template-columns: minmax(0, 1fr);
   }
   .workspace-sidebar,
+  .sidebar-collapsed .sidebar-navigation { scrollbar-gutter: auto; }
+  .sidebar-collapsed .sidebar-navigation button::before,
+  .sidebar-collapsed .resources-trigger::before,
+  .sidebar-collapsed .sidebar-footer runloom-theme-picker::before,
+  .sidebar-collapsed .sidebar-profile::before { content: none; }
   .sidebar-collapsed .workspace-sidebar {
     position: fixed;
     inset: 0 auto 0 0;

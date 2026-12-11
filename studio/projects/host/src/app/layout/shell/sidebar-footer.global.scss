@@ -8,6 +8,10 @@ app-root .sidebar-footer runloom-theme-picker > button.trigger {
   line-height: 16px;
 }
 
+app-root .sidebar-footer runloom-theme-picker > button.trigger:not(.compact) {
+  gap: 20px;
+}
+
 @media (pointer: coarse) {
   app-root .sidebar-footer runloom-theme-picker > button.trigger {
     min-height: 44px;

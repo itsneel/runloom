@@ -5,22 +5,14 @@ import { loadTypeScript } from './helpers/load-typescript.mjs';
 
 const shellFile = name => readFileSync(new URL(`../src/app/layout/shell/shell.component.${name}`, import.meta.url), 'utf8');
 
-test('Documentation sits in the footer immediately above Appearance and opens a protected new tab', () => {
+test('resource links share one popover above the existing Appearance and profile controls', () => {
   const template = shellFile('html');
-  const navigation = template.slice(template.indexOf('<div class="sidebar-navigation"'), template.indexOf('<div class="sidebar-footer">'));
-  const footer = template.slice(template.indexOf('<div class="sidebar-footer">'));
-  assert.doesNotMatch(navigation, /aria-label="(?:Documentation|Consumer API documentation)"/);
-  assert.match(footer, /aria-label="Consumer API documentation"[\s\S]*?openDocumentation\('consumer'\)[\s\S]*?aria-label="Documentation"/);
-  assert.match(footer, /aria-label="Documentation"[\s\S]*?<\/button>\s*<runloom-theme-picker/);
-  assert.match(footer, /<svg class="documentation-icon"[^>]*aria-hidden="true"[^>]*focusable="false"/);
-  for (const label of ['Consumer API docs', 'Documentation']) {
-    assert.ok(footer.includes(`<span class="nav-text">${label}<ng-container *ngTemplateOutlet="externalLinkIcon" /></span>`));
-  }
-  assert.match(shellFile('scss'), /\.sidebar-collapsed \.documentation-link\s*\{\s*justify-content: center;/);
-  assert.equal(template.match(/aria-label="Documentation"/g)?.length, 1);
-  assert.match(template, /\(click\)="openDocumentation\(\)"/);
-  assert.match(shellFile('ts'), /page === 'consumer' \? `\$\{this\.documentation\.url\(\)\}\/api\/consumer` : this\.documentation\.url\(\)/);
-  assert.match(shellFile('ts'), /window\.open\(url, '_blank', 'noopener,noreferrer'\)/);
+  const footer = template.split('<div class="sidebar-footer">')[1];
+  assert.match(footer, /popovertarget="studio-resources"[\s\S]*?id="studio-resources"[^>]*popover="auto"/);
+  assert.match(footer, /<\/nav>\s*<runloom-theme-picker[^>]*\/>\s*<div class="sidebar-profile">/);
+  assert.match(footer, /<a href="\/review\/">/);
+  assert.equal((footer.match(/target="_blank" rel="noopener noreferrer"/g) || []).length, 2);
+  assert.match(footer, /documentation.url\(\) \+ '\/api\/consumer'/);
 });
 
 test('Management is a static heading with permanently rendered navigation', () => {
@@ -45,13 +37,25 @@ test('the primary navigation exposes one Workflows action', () => {
   assert.match(template, /<span class="nav-text">Workflows<\/span>/);
 });
 
-test('Platform console uses the standard navigation row rather than an unstyled footer button', () => {
-  const template = shellFile('html');
-  const primary = template.match(/<nav class="primary-navigation"[\s\S]*?<\/nav>/)[0];
-  assert.match(primary, /aria-label="Platform console"/);
-  assert.equal(template.match(/aria-label="Platform console"/g).length, 1);
-  assert.doesNotMatch(template.slice(template.indexOf('<div class="sidebar-footer">')), /aria-label="Platform console"/);
-  assert.match(template, /!startupReady\(\).*auth.signedIn\(\).* !initialRouteReady\(\)/);
+test('resource destinations use the selected workspace roles and independent review membership', () => {
+  for (const [orgAdmin, teamAdmin, platformRole, reviewTeam, review, platform] of [
+    [true, false, '', '', true, true],
+    [false, true, '', '', true, false],
+    [false, false, 'platform_admin', '', true, true],
+    [false, false, 'platform_staff', '', false, true],
+    [false, false, '', 'selected', true, false],
+    [false, false, '', 'other', false, false],
+  ]) {
+    const { app } = shell();
+    app.auth = { orgAdmin: () => orgAdmin, teamAdmin: () => teamAdmin, teamId: () => 'selected', profile: () => ({user:{id:'actor'}}) };
+    app.platformAccess = {identity: () => ({role:platformRole})};
+    app.reviewMembership = () => ({user:'actor',team:reviewTeam});
+    app.documentation = {reviewDashboardEnabled: () => true};
+    assert.equal(app.showReviewResource, review);
+    assert.equal(app.showPlatformResource, platform);
+    app.documentation = {reviewDashboardEnabled: () => false};
+    assert.equal(app.showReviewResource, false);
+  }
 });
 
 test('sidebar contains no route-dependent library or spacer and scrolls independently of its footer', () => {

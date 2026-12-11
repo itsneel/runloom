@@ -177,7 +177,7 @@
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
-    "sha256": "db4ec0c71610362fec01efc1291ebd1d3e8b8617810ad64348648e85189ef423"
+    "sha256": "e11c89ed67ac30061daf6855b1d4c0ec29d57cf3740b149b488ba8878dffe30d"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",

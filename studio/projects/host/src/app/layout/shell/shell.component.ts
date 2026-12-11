@@ -149,10 +149,34 @@ export class Shell implements OnInit {
   initials(value: string): string {
     return value.trim().slice(0, 2).toUpperCase();
   }
-  openDocumentation(page?: 'consumer'): void {
-    const url = page === 'consumer' ? `${this.documentation.url()}/api/consumer` : this.documentation.url();
-    window.open(url, '_blank', 'noopener,noreferrer');
-    this.closeMobile();
+  private readonly reviewMembership = signal<{ user: string; team: string } | undefined>(undefined);
+  get showPlatformResource(): boolean {
+    return this.auth.orgAdmin() || !!this.platformAccess.identity().role;
+  }
+  private get reviewAdmin(): boolean {
+    return this.auth.orgAdmin() || this.auth.teamAdmin() || this.platformAccess.identity().role === 'platform_admin';
+  }
+  get showReviewResource(): boolean {
+    const membership = this.reviewMembership();
+    return this.documentation.reviewDashboardEnabled() && (this.reviewAdmin ||
+      (!!membership && membership.user === this.auth.profile()?.user.id && membership.team === this.auth.teamId()));
+  }
+  async prepareResources(event: Event, trigger: HTMLElement, panel: HTMLElement): Promise<void> {
+    if ((event as ToggleEvent).newState !== 'open') return;
+    const rect = trigger.getBoundingClientRect();
+    panel.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 252)) + 'px';
+    panel.style.bottom = window.innerHeight - rect.top + 4 + 'px';
+    panel.style.maxHeight = Math.max(0, rect.top - 12) + 'px';
+    this.reviewMembership.set(undefined);
+    const user = this.auth.profile()?.user.id;
+    const team = this.auth.teamId();
+    if (!user || !team || this.reviewAdmin || !this.documentation.reviewDashboardEnabled()) return;
+    try {
+      const result = await this.auth.request<{teams: {id: string; role: string}[]}>('/api/v1/review/me');
+      if (result.teams.some(t => t.id === team && !!t.role)) this.reviewMembership.set({user, team});
+    } catch {
+      // Documentation remains available when review membership cannot be loaded.
+    }
   }
   get organizationChoices(): Array<{id: string; label: string}> { return organizationOptions(this.auth.organizations(), this.auth.organizationId()); }
   toggleSidebar(): void {
@@ -236,6 +260,7 @@ export class Shell implements OnInit {
     }
   }
   closeMobile(): void {
+    this.sidebar?.nativeElement.querySelector<HTMLElement>('#studio-resources:popover-open')?.hidePopover();
     if (this.mobileOpen) {
       this.mobileOpen = false;
       afterNextRender(
@@ -249,6 +274,7 @@ export class Shell implements OnInit {
     }
   }
   @HostListener('window:resize') resize(): void {
+    this.sidebar?.nativeElement.querySelector<HTMLElement>('#studio-resources:popover-open')?.hidePopover();
     this.hideRailTooltip();
     this.mobileViewport = window.innerWidth < 900;
     if (!this.mobileViewport) this.mobileOpen = false;
@@ -263,7 +289,7 @@ export class Shell implements OnInit {
     if (document.querySelector('#assistant-panel[open]')) return;
     if (event.key === 'Escape') this.hideRailTooltip();
     // Native popovers own Escape before the navigation drawer does.
-    if (event.key === 'Escape' && document.querySelector('runloom-theme-picker [popover]:popover-open')) return;
+    if (event.key === 'Escape' && document.querySelector('#workspace-sidebar [popover]:popover-open')) return;
     if (event.key === 'Escape' && this.workspaceSwitcherOpen && !document.querySelector('runloom-dialogs dialog[open]')) {
       this.workspaceSwitcherOpen = false;
       this.switcherToggle?.nativeElement.focus();

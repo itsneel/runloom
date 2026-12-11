@@ -52,21 +52,14 @@ try {
           await page.waitForURL(url => url.pathname === '/platform/health');
           await page.getByRole('heading', {name: 'Service health', exact: true}).waitFor();
           await page.getByRole('link', {name: 'Back to Studio'}).click();
-          const navigation = page.locator('.primary-navigation');
-          const consoleButton = navigation.getByRole('button', {name: 'Platform console', exact: true});
+          const resources = page.getByRole('button', {name: 'Resources', exact: true});
+          const consoleButton = page.getByRole('button', {name: 'Platform admin', exact: true});
+          await resources.click();
           await consoleButton.waitFor();
-          phase = `sidebar alignment for ${email}`;
-          const styles = await navigation.evaluate(nav => [...nav.querySelectorAll('button')].map(button => {
-            const style = getComputedStyle(button);
-            return [style.display, style.alignItems, style.padding, style.gap, style.minHeight, style.borderWidth];
-          }));
-          assert.deepEqual(styles.at(-1), styles[0], 'Platform entry must use standard sidebar row alignment and spacing');
+          await page.keyboard.press('Escape');
           phase = `collapsed sidebar for ${email}`;
           await page.getByRole('button', {name: 'Collapse sidebar'}).click();
-          await consoleButton.locator('.nav-text').waitFor({state: 'hidden'});
-          await consoleButton.hover();
-          await page.getByRole('tooltip', {name: 'Platform console', exact: true}).waitFor();
-          await page.getByRole('button', {name: 'Expand sidebar'}).click();
+          await resources.click();
           await consoleButton.click();
           await page.getByRole('heading', {name: 'Service health', exact: true}).waitFor();
           phase = `platform authorization for ${email}`;

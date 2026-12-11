@@ -13,25 +13,31 @@ try {
   await page.locator('#username').fill(process.env.RUNLOOM_TEST_EMAIL || 'admin@runloom.test');
   await page.locator('#password').fill(process.env.RUNLOOM_TEST_PASSWORD || 'RunloomLocal!123');
   await page.locator('#kc-login').click();
-  const button = page.getByRole('button', {name: 'Documentation', exact: true});
-  await button.waitFor();
+  const resources = page.getByRole('button', {name: 'Resources', exact: true});
+  await resources.waitFor();
   const original = page.url();
   for (const collapsed of [false, true]) {
     if (collapsed) await page.getByRole('button', {name: 'Collapse sidebar', exact: true}).click();
-    assert.equal(await page.locator('.sidebar-navigation button[aria-label="Documentation"]').count(), 0);
-    assert.equal(await page.locator('.sidebar-footer button .documentation-icon').count(), 2);
-    const review = page.getByRole('link', {name: 'Review dashboard', exact: true});
+    const selected = page.getByRole('button', {name: 'Workflows', exact: true});
+    const projects = page.getByRole('button', {name: 'Projects', exact: true});
+    await projects.hover();
+    assert.equal(await selected.getAttribute('aria-current'), 'page');
+    const background = el => getComputedStyle(el).backgroundColor;
+    assert.notEqual(await projects.evaluate(background), await selected.evaluate(background));
+    assert.equal(await selected.evaluate(el => getComputedStyle(el, '::before').content), collapsed ? 'none' : '""');
+    if (collapsed) await page.getByRole('tooltip').filter({hasText: 'Projects'}).waitFor();
+    const appearance = page.getByRole('button', {name: /^Appearance/});
+    const before = await appearance.boundingBox();
+    await resources.click();
+    const review = page.getByRole('link', {name:'Review dashboard', exact:true});
     assert.equal(await review.getAttribute('href'), '/review/');
-    assert.equal(await review.getAttribute('target'), '_blank');
-    const position = await button.evaluate(element => {
-      const appearance = element.nextElementSibling;
-      return {next: appearance?.tagName, docsBottom: element.getBoundingClientRect().bottom, appearanceTop: appearance?.getBoundingClientRect().top};
-    });
-    assert.equal(position.next, 'RUNLOOM-THEME-PICKER');
-    assert.ok(position.docsBottom <= position.appearanceTop);
-    for (const [label, path] of [['Documentation', '/'], ['Consumer API documentation', '/api/consumer']]) {
+    assert.equal(await review.getAttribute('target'), null);
+    assert.deepEqual(await appearance.boundingBox(), before);
+    await page.keyboard.press('Escape');
+    for (const [label, path] of [['Documentation', '/'], ['Consumer API docs', '/api/consumer']]) {
+      await resources.click();
       const opened = context.waitForEvent('page');
-      await page.getByRole('button', {name: label, exact: true}).click();
+      await page.getByRole('link', {name: label, exact: true}).click();
       const documentation = await opened;
       await documentation.waitForURL(url => url.origin === docs && url.pathname === path);
       await documentation.getByRole('heading', {level: 1}).waitFor();
@@ -41,5 +47,5 @@ try {
       await documentation.close();
     }
   }
-  console.log('PASS: Documentation and Consumer API docs sit above Appearance in the footer and open protected new tabs in expanded/collapsed layouts; Studio remains unchanged.');
+  console.log('PASS: Resources opens above Appearance and open protected new tabs in expanded/collapsed layouts; Studio remains unchanged.');
 } finally { await browser.close(); }
