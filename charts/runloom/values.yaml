@@ -401,7 +401,7 @@ observability:
     limits: {cpu: 200m, memory: 128Mi}
   prometheus:
     enabled: true
-    image: prom/prometheus:v3.10.0
+    image: prom/prometheus:v3.16.0
     retention: 7d
     storageSize: 5Gi
     storageClass: ""
