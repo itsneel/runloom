@@ -15,7 +15,7 @@ on:
         required: true
       apply:
         type: boolean
-        description: Delete eligible artifacts and rebuild the Helm catalog
+        description: Delete eligible releases and their architecture images, then update the Helm catalog
         default: false
 
 permissions: {}
@@ -55,6 +55,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           args=(--channel "$CHANNEL" --keep "$KEEP")
           if [[ "$APPLY" == true ]]; then args+=(--apply); fi
           python3 scripts/prune-release-artifacts.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"

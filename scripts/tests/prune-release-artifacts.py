@@ -2,6 +2,7 @@
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import sys
 import unittest
@@ -18,7 +19,7 @@ def release(tag, **overrides):
 
 
 def image(id_, *tags):
-    return {"id": id_, "metadata": {"container": {"tags": list(tags)}}}
+    return {"id": id_, "name": f"sha256:{id_:064x}", "metadata": {"container": {"tags": list(tags)}}}
 
 
 class RetentionTest(unittest.TestCase):
@@ -45,6 +46,33 @@ class RetentionTest(unittest.TestCase):
         self.assertEqual(expired, {p+"1"})
         self.assertEqual(delete, [("charts/runloom", 1, [p+"1"])])
 
+    def test_expired_index_only_loses_exclusive_builds(self):
+        versions = [image(1, "1.0.0-preview.1"), image(2, "build-123-amd64"),
+                    image(3, "build-123-arm64"), image(4, "2.0.0-rc.1"),
+                    image(5), image(6, "build-999-amd64"),
+                    image(7, "build-123-arm64", "manual-pin")]
+        digests = {v["id"]: v["name"] for v in versions}
+        graph = {digests[1]: {digests[2], digests[3], digests[7]},
+                 digests[4]: {digests[5]}, digests[5]: {digests[3]}}
+        deleting = [("app", 1, ["1.0.0-preview.1"])]
+        with patch.object(prune, "manifest_children", side_effect=lambda _, d: graph.get(d, set())):
+            self.assertEqual(prune.include_builds("app", versions, deleting),
+                             [("app", 2, ["build-123-amd64"]), *deleting])
+            # A retained index can also refer to the expired index itself.
+            graph[digests[5]].add(digests[1])
+            self.assertEqual(prune.include_builds("app", versions, deleting), [])
+
+    def test_manifest_reader_fails_closed_and_accepts_both_index_formats(self):
+        digest = image(1)["name"]
+        for media in prune.INDEX_TYPES:
+            manifest = {"mediaType": media, "manifests": [{"digest": digest}]}
+            with patch.object(prune.subprocess, "check_output", return_value=json.dumps(manifest)):
+                self.assertEqual(prune.manifest_children("app", digest), {digest})
+        for manifest in [{"mediaType": "unknown"}, {"mediaType": next(iter(prune.INDEX_TYPES))}]:
+            with patch.object(prune.subprocess, "check_output", return_value=json.dumps(manifest)):
+                with self.assertRaises(ValueError):
+                    prune.manifest_children("app", digest)
+
     def test_cli_removes_only_selected_artifacts_and_retries(self):
         releases = [release("1.0.0"), release("2.0.0", id=20)]
         assets = [{"id": 6, "name": "runloom-1.0.0.tgz"},
@@ -54,6 +82,10 @@ class RetentionTest(unittest.TestCase):
         pkgs = {f"users/itsneel/packages/container/{name}/versions":
                 [image(1, "1.0.0"), image(2, "2.0.0", "latest")]
                 for name in ["runloom-worker", "charts%2Frunloom", "charts%2Frunloom-ingress"]}
+
+        worker = pkgs["users/itsneel/packages/container/runloom-worker/versions"]
+        worker.extend([image(3, "build-123-amd64"), image(4, "build-123-arm64")])
+        graph = {image(1)["name"]: {image(3)["name"], image(4)["name"]}}
 
         def api(path, pages=False):
             url = path.split("?")[0]
@@ -70,6 +102,7 @@ class RetentionTest(unittest.TestCase):
             items[:] = [v for v in items if v["id"] != int(id_)]
 
         with patch.object(prune, "api", api), patch.object(prune, "delete", side_effect=delete) as remove, \
+             patch.object(prune, "manifest_children", side_effect=lambda _, d: graph.get(d, set())), \
              patch.object(prune.subprocess, "check_output", return_value="runloom-worker\n"), \
              patch.dict(os.environ, GITHUB_REPOSITORY="itsneel/runloom"), contextlib.redirect_stdout(io.StringIO()):
             args = ["prune", "--channel", "stable", "--keep", "1"]
@@ -77,9 +110,32 @@ class RetentionTest(unittest.TestCase):
                 prune.main()
             remove.assert_not_called()
             with patch.object(sys, "argv", args + ["--apply"]):
+                worker_list = "users/itsneel/packages/container/runloom-worker/versions"
+                reads = 0
+                def changed_inventory(path, pages=False):
+                    nonlocal reads
+                    if pages and path.split("?")[0] == worker_list:
+                        reads += 1
+                        if reads == 2:
+                            return [*worker, image(99, "new-pin")]
+                    return api(path, pages)
+                with patch.object(prune, "api", changed_inventory):
+                    with self.assertRaisesRegex(SystemExit, "Package versions changed"):
+                        prune.main()
+                remove.assert_not_called()
+                # An interrupted apply leaves the index available to identify the second build.
+                def interrupt(path):
+                    if path.endswith("/4"):
+                        raise RuntimeError("interrupted")
+                    delete(path)
+                remove.side_effect = interrupt
+                with self.assertRaisesRegex(RuntimeError, "interrupted"):
+                    prune.main()
+                self.assertEqual({v["id"] for v in worker}, {1, 2, 4})
+                remove.side_effect = delete
                 prune.main()
                 prune.main()
-            self.assertEqual(remove.call_count, 5)
+            self.assertEqual(remove.call_count, 8)
             self.assertEqual([a["id"] for a in assets], [8])
             self.assertEqual(len(releases), 2)
 
