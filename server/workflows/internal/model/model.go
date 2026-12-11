@@ -41,55 +41,56 @@ type Trigger struct {
 
 type Repeat struct {
 	Until         *ConditionExpression `json:"until"`
-	MaxIterations int                  `json:"max_iterations"`
-	WaitSeconds   int                  `json:"wait_seconds"`
+	MaxIterations any                  `json:"max_iterations"`
+	WaitSeconds   any                  `json:"wait_seconds,omitempty"`
 	Output        any                  `json:"output,omitempty"`
 }
 type Step struct {
-	File           *filenode.Operation  `json:"file,omitempty"`
-	Repeat         *Repeat              `json:"repeat,omitempty"`
-	Integration    *Integration         `json:"integration,omitempty"`
-	LLMTask        *llmcontract.Task    `json:"llm_task,omitempty"`
-	Data           *DataOperation       `json:"data,omitempty"`
-	ForEach        *ForEach             `json:"foreach,omitempty"`
-	Database       *dbnode.Operation    `json:"database,omitempty"`
-	PromptTemplate *prompts.Template    `json:"prompt_template,omitempty"`
-	PromptRef      *prompts.Reference   `json:"prompt_ref,omitempty"`
-	PromptInputs   map[string]any       `json:"prompt_inputs,omitempty"`
-	OutputSchema   map[string]any       `json:"output_schema,omitempty"`
-	Decision       *DecisionConfig      `json:"decision,omitempty"`
-	Email          *EmailMessage        `json:"email,omitempty"`
-	Code           *JavaScriptCode      `json:"code,omitempty"`
-	HTTP           *HTTPRequest         `json:"http,omitempty"`
-	DefinitionID   string               `json:"definition_id,omitempty"`
-	Version        int                  `json:"version,omitempty"`
-	ID             string               `json:"id"`
-	Name           string               `json:"name,omitempty"`
-	Type           string               `json:"type"`
-	Activity       string               `json:"activity,omitempty"`
-	With           map[string]any       `json:"with,omitempty"`
-	Model          string               `json:"model,omitempty"`
-	SystemPrompt   string               `json:"system_prompt,omitempty"`
-	Temperature    *float64             `json:"temperature,omitempty"`
-	MaxTokens      *int                 `json:"max_tokens,omitempty"`
-	TimeoutSeconds *int                 `json:"timeout_seconds,omitempty"`
-	Retry          *RetryPolicy         `json:"retry,omitempty"`
-	Seconds        int                  `json:"seconds,omitempty"`
-	Prompt         string               `json:"prompt,omitempty"`
-	ReviewUpload   *ReviewUpload        `json:"review_upload,omitempty"`
-	ReviewForm     *ReviewForm          `json:"review_form,omitempty"`
-	ReviewFields   []ReviewField        `json:"review_fields,omitempty"`
-	ReviewDeadline *ReviewDeadline      `json:"review_deadline,omitempty"`
-	ReviewGroup    string               `json:"review_group,omitempty"`
-	ReviewEvidence string               `json:"review_evidence,omitempty"`
-	CallbackKey    string               `json:"callback_key,omitempty"`
-	Message        string               `json:"message,omitempty"`
-	SignalName     string               `json:"signal_name,omitempty"`
-	OnTimeout      string               `json:"on_timeout,omitempty"`
-	If             *ConditionExpression `json:"if,omitempty"`
-	Then           []Step               `json:"then,omitempty"`
-	Else           []Step               `json:"else,omitempty"`
-	Branches       []Branch             `json:"branches,omitempty"`
+	File            *filenode.Operation  `json:"file,omitempty"`
+	Repeat          *Repeat              `json:"repeat,omitempty"`
+	Integration     *Integration         `json:"integration,omitempty"`
+	LLMTask         *llmcontract.Task    `json:"llm_task,omitempty"`
+	Data            *DataOperation       `json:"data,omitempty"`
+	ForEach         *ForEach             `json:"foreach,omitempty"`
+	Database        *dbnode.Operation    `json:"database,omitempty"`
+	PromptTemplate  *prompts.Template    `json:"prompt_template,omitempty"`
+	PromptRef       *prompts.Reference   `json:"prompt_ref,omitempty"`
+	PromptInputs    map[string]any       `json:"prompt_inputs,omitempty"`
+	OutputSchema    map[string]any       `json:"output_schema,omitempty"`
+	Decision        *DecisionConfig      `json:"decision,omitempty"`
+	Email           *EmailMessage        `json:"email,omitempty"`
+	Code            *JavaScriptCode      `json:"code,omitempty"`
+	HTTP            *HTTPRequest         `json:"http,omitempty"`
+	DefinitionID    string               `json:"definition_id,omitempty"`
+	Version         int                  `json:"version,omitempty"`
+	ID              string               `json:"id"`
+	Name            string               `json:"name,omitempty"`
+	Type            string               `json:"type"`
+	Activity        string               `json:"activity,omitempty"`
+	With            map[string]any       `json:"with,omitempty"`
+	Model           string               `json:"model,omitempty"`
+	SystemPrompt    string               `json:"system_prompt,omitempty"`
+	Temperature     *float64             `json:"temperature,omitempty"`
+	MaxTokens       *int                 `json:"max_tokens,omitempty"`
+	TimeoutSeconds  *int                 `json:"timeout_seconds,omitempty"`
+	Retry           *RetryPolicy         `json:"retry,omitempty"`
+	Seconds         int                  `json:"seconds,omitempty"`
+	Prompt          string               `json:"prompt,omitempty"`
+	ReviewUpload    *ReviewUpload        `json:"review_upload,omitempty"`
+	ReviewForm      *ReviewForm          `json:"review_form,omitempty"`
+	ReviewFields    []ReviewField        `json:"review_fields,omitempty"`
+	ReviewDeadline  *ReviewDeadline      `json:"review_deadline,omitempty"`
+	ReviewGroup     string               `json:"review_group,omitempty"`
+	ReviewEvidence  string               `json:"review_evidence,omitempty"`
+	CallbackKey     string               `json:"callback_key,omitempty"`
+	Message         string               `json:"message,omitempty"`
+	SignalName      string               `json:"signal_name,omitempty"`
+	OnTimeout       string               `json:"on_timeout,omitempty"`
+	ContinueOnError bool                 `json:"continue_on_error,omitempty"`
+	If              *ConditionExpression `json:"if,omitempty"`
+	Then            []Step               `json:"then,omitempty"`
+	Else            []Step               `json:"else,omitempty"`
+	Branches        []Branch             `json:"branches,omitempty"`
 }
 
 // SMTP connection, sender identity and credentials are worker configuration,
@@ -123,8 +124,9 @@ type CodeActivityInput struct {
 
 // Secret values are resolved only inside the worker activity, never in workflow history.
 type SecretHeader struct {
-	Secret string `json:"secret"`
-	Prefix string `json:"prefix,omitempty"`
+	Secret         string   `json:"secret"`
+	Prefix         string   `json:"prefix,omitempty"`
+	AllowedSecrets []string `json:"allowed_secrets,omitempty"`
 }
 type HTTPRequest struct {
 	HandledStatuses []int                   `json:"handled_statuses,omitempty"`
@@ -132,6 +134,7 @@ type HTTPRequest struct {
 	Method          string                  `json:"method"`
 	Headers         map[string]string       `json:"headers,omitempty"`
 	SecretHeaders   map[string]SecretHeader `json:"secret_headers,omitempty"`
+	ResponseHeaders []string                `json:"response_headers,omitempty"`
 	Body            any                     `json:"body,omitempty"`
 }
 type HTTPActivityInput struct {
