@@ -61,6 +61,8 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   sort: 'started' | 'workflow' | 'status' | 'duration' = 'started';
   ascending = false;
   readonly pager = new RunPages(10);
+  // State of the latest Next runs fetch, shown beside the page buttons where the user clicked.
+  olderRuns: '' | 'loading' | 'failed' = '';
   readonly statusOf = runStatus;
   readonly testRun = isTest;
   get workflows(): string[] {
@@ -91,6 +93,13 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
               : r.created_at,
       this.ascending,
     );
+  }
+  get olderRunsMessage(): string {
+    return this.olderRuns === 'loading'
+      ? 'Loading older runs…'
+      : this.olderRuns === 'failed'
+        ? 'Couldn’t load older runs. Select Next runs to try again.'
+        : '';
   }
   get page(): number {
     return this.pager.page;
@@ -175,6 +184,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     const request = ++this.requestGeneration;
     this.busy = true;
     this.error = '';
+    this.olderRuns = more ? 'loading' : '';
     try {
       if (Boolean(this.tagKey) !== Boolean(this.tagValue.trim())) {
         throw new Error('Choose a tag and enter its exact value, or clear both fields.');
@@ -196,12 +206,15 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       const loaded = new Set(this.runs.map((run) => run.workflow_id));
       this.runs = more ? [...this.runs, ...runs.filter((run) => !loaded.has(run.workflow_id))] : runs;
       this.refreshed = new Date().toISOString();
+      this.olderRuns = '';
       if (!more) this.pager.reset();
       if (this.selectedId && !more) await this.open(this.selectedId);
       return true;
     } catch (e) {
-      if (generation === this.generation && request === this.requestGeneration)
+      if (generation === this.generation && request === this.requestGeneration) {
         this.error = errorMessage(e);
+        this.olderRuns = more ? 'failed' : '';
+      }
     } finally {
       if (generation === this.generation && request === this.requestGeneration) this.busy = false;
       this.cd.markForCheck();

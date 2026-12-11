@@ -92,11 +92,16 @@ try {
  // A failed fetch leaves the page as shown and the next click retries the same offset.
  assert.deepEqual(await refresh(),firstFailed);
  runsHook=()=>{runsHook=null;return {status:503,json:{detail:'Run history is temporarily unavailable.'}};};
+ const olderStatus=runs.locator('.pagination [role="status"]');
  await next.click();await runs.getByText('Run history is temporarily unavailable.').waitFor();assert.deepEqual(await pageRows(1),firstFailed);
+ // The failure is also reported beside the buttons the user just used, not only in the notice at the top.
+ await olderStatus.filter({hasText:'Couldn’t load older runs. Select Next runs to try again.'}).waitFor();
  assert(!(await next.isDisabled()));await next.click();assert.deepEqual(await pageRows(2),olderFailed);
  // Clearing the filter while Next is still fetching keeps the new first page instead of advancing past it.
  await refresh();let release;const held=new Promise(arrived=>{runsHook=()=>{runsHook=null;arrived();return new Promise(resolve=>release=resolve);};});
  await next.click();await held;
+ await olderStatus.filter({hasText:'Loading older runs…'}).waitFor();
+ assert(await runs.getByRole('button',{name:'Refresh runs',exact:true}).isDisabled(),'Refresh keeps its label while Next loads');
  await status.selectOption('');release();assert.equal((await pageRows(1)).length,10);
  await runs.locator('.pagination span').filter({hasText:'Page 1 of 2'}).waitFor();
  await runs.getByRole('button',{name:'Clear filters',exact:true}).click();await pageRows(1);
