@@ -1287,11 +1287,25 @@
                           type="checkbox"
                           [ngModel]="!!step.review_upload"
                           (ngModelChange)="
-                            step.review_upload = $event ? { extensions: [] } : undefined;
+                            step.review_upload = $event ? newReviewUpload() : undefined;
                             markChanged()
                           "
                       /></label>
                       @if (step.review_upload; as upload) {
+                        <label class="field"><span>Upload destination</span>
+                          <select [ngModel]="upload.connection_id || ''" (ngModelChange)="upload.connection_id = $event || undefined; upload.folder = undefined; markChanged()">
+                            <option value="">Team review volume</option>
+                            @if (upload.connection_id && !hasWritableUploadDestination(upload.connection_id)) {
+                              <option [value]="upload.connection_id" disabled>{{upload.connection_id}} · unavailable</option>
+                            }
+                            @for (connection of storageCatalog()?.items; track connection.id) {
+                              @if (connection.writable) {<option [value]="connection.id">{{connection.name || connection.id}}</option>}
+                            }
+                          </select>
+                        </label>
+                        @if (upload.connection_id) {
+                          <label class="field"><span>Folder within the run (optional)</span><input [ngModel]="upload.folder" (ngModelChange)="upload.folder = $event || undefined; markChanged()" placeholder="receipts" /></label>
+                        } @else {<small>Requires a review upload volume mounted for this team.</small>}
                         <label class="field"
                           ><span>Allowed extensions, comma separated</span
                           ><input

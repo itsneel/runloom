@@ -42,6 +42,20 @@ func copyLimited(dst io.Writer, src io.Reader, limit int64) (int64, error) {
 
 func transfer(ctx context.Context, op Operation, limit int64, open func(string) (io.ReadCloser, error), put func(io.ReadSeeker) error) (Result, error) {
 	result := Result{Path: op.Path}
+	if op.Action == "write" && op.upload != nil {
+		info, err := op.upload.Stat()
+		if err != nil {
+			return result, err
+		}
+		if info.Size() < 1 || info.Size() > limit {
+			return result, ErrFileSize
+		}
+		if _, err := op.upload.Seek(0, io.SeekStart); err != nil {
+			return result, err
+		}
+		result.SizeBytes = info.Size()
+		return result, put(op.upload)
+	}
 	if op.Action == "write" && op.SourcePath == "" {
 		data, err := base64.StdEncoding.DecodeString(op.Content)
 		if err != nil {

@@ -217,20 +217,22 @@ type CurrentStep struct {
 }
 
 type ReviewResult struct {
+	FileReady   bool   `json:"file_ready,omitempty"`
 	Fingerprint string `json:"fingerprint,omitempty"`
 	Applied     bool   `json:"applied"`
 	ClaimUntil  string `json:"claim_until,omitempty"`
 }
 type ReviewCommand struct {
-	File        *ReviewFile    `json:"file,omitempty"`
-	Lease       string         `json:"lease,omitempty"`
-	Fingerprint string         `json:"fingerprint,omitempty"`
-	Values      map[string]any `json:"values,omitempty"`
-	TaskID      string         `json:"task_id"`
-	Group       string         `json:"group"`
-	Actor       string         `json:"actor"`
-	Operation   string         `json:"operation"`
-	Reason      string         `json:"reason"`
+	StorageLocation string         `json:"storage_location,omitempty"`
+	File            *ReviewFile    `json:"file,omitempty"`
+	Lease           string         `json:"lease,omitempty"`
+	Fingerprint     string         `json:"fingerprint,omitempty"`
+	Values          map[string]any `json:"values,omitempty"`
+	TaskID          string         `json:"task_id"`
+	Group           string         `json:"group"`
+	Actor           string         `json:"actor"`
+	Operation       string         `json:"operation"`
+	Reason          string         `json:"reason"`
 }
 type ApprovalGate struct {
 	Upload     *ReviewUpload `json:"upload,omitempty"`

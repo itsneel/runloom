@@ -493,7 +493,7 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		}
 	case "approval":
 		if step.ReviewUpload != nil && (step.ReviewGroup == "" || !step.ReviewUpload.Valid()) {
-			return step, fmt.Errorf("%s requires a group, a positive optional byte limit and allowed file extensions", stepPath)
+			return step, fmt.Errorf("%s requires a group, valid file extensions and byte limit, and a valid connection ID when setting an upload folder", stepPath)
 		}
 		if err := model.ValidateReviewFields(step.ReviewFields, step.ReviewGroup); err != nil {
 			return step, fmt.Errorf("%s: %w", stepPath, err)

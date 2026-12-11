@@ -175,7 +175,8 @@ api:
 codeRunner:
   maxConcurrent: 2
   maxPerTeam: 1
-# Existing NFS PVCs for workers and read-only run downloads on the Workflows API, scoped by team and mount name.
+# Existing NFS PVCs for workers, run downloads, and reviewer uploads, scoped by team and mount name.
+# Set readOnly to true to prevent writes from both Workflows and workers.
 # Example: [{team: team-uuid, name: invoices, claim: finance-pvc, readOnly: true}]
 fileStorageMounts: []
 

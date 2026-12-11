@@ -3,6 +3,7 @@ package filenode
 import (
 	"context"
 	"encoding/json"
+	"github.com/stretchr/testify/require"
 	"os"
 	"path/filepath"
 	"strings"
@@ -86,4 +87,26 @@ func TestRunFolderBoundary(t *testing.T) {
 	if _, err = Execute(context.Background(), scoped, "team", "", root, op, 100); err == nil {
 		t.Fatal("accepted a symlink as the run folder")
 	}
+}
+
+func TestStagedReviewFileRespectsConnectionAndLimit(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "team", "volume"), 0700))
+	c := Connection{ID: "receipts", Provider: "nfs", Container: "volume", Writable: true}
+	c, err := c.ForRun("728f0de8-394c-4d7d-b602-56fc4b8df5a4")
+	require.NoError(t, err)
+	payload := strings.Repeat("a", InlineBytes+1)
+	source, err := os.CreateTemp(t.TempDir(), "receipt")
+	require.NoError(t, err)
+	defer source.Close()
+	_, err = source.WriteString(payload)
+	require.NoError(t, err)
+	op := Operation{Action: "write", ConnectionID: c.ID, Path: "receipts/attachment.csv", AllowedExtensions: []string{".csv"}}
+	require.ErrorIs(t, Upload(t.Context(), c, "team", "", root, op, InlineBytes, source), ErrFileSize)
+	require.NoError(t, Upload(t.Context(), c, "team", "", root, op, int64(len(payload)), source))
+	got, err := os.ReadFile(filepath.Join(root, "team", "volume", c.Prefix, op.Path))
+	require.NoError(t, err)
+	require.Equal(t, payload, string(got))
+	c.Writable = false
+	require.Error(t, Upload(t.Context(), c, "team", "", root, op, int64(len(payload)), source))
 }

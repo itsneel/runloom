@@ -225,7 +225,11 @@ func StepOutputSchema(s model.Step) map[string]any {
 			properties["values"] = map[string]any{"type": "object", "properties": values}
 		}
 		if s.ReviewUpload != nil {
-			properties["file"] = map[string]any{"type": "object", "properties": map[string]any{"path": map[string]any{"type": "string"}, "name": map[string]any{"type": "string"}, "size_bytes": map[string]any{"type": "integer"}, "sha256": map[string]any{"type": "string"}}}
+			fileFields := map[string]any{"path": map[string]any{"type": "string"}, "name": map[string]any{"type": "string"}, "size_bytes": map[string]any{"type": "integer"}, "sha256": map[string]any{"type": "string"}}
+			if s.ReviewUpload.ConnectionID != "" {
+				fileFields["connection_id"] = map[string]any{"type": "string"}
+			}
+			properties["file"] = map[string]any{"type": "object", "properties": fileFields}
 		}
 	}
 	return map[string]any{"type": "object", "properties": properties, "required": required}

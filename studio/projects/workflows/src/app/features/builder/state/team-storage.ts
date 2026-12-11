@@ -7,6 +7,7 @@ export interface StorageChoice {
   name?: string;
   provider: string;
   existing_files?: boolean;
+  writable?: boolean;
 }
 interface StorageCatalog {
   items: StorageChoice[];

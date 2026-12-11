@@ -31,7 +31,11 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 401, fmt.Errorf("sign in required"))
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	timeout := 12 * time.Second
+	if r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/files") {
+		timeout = 15 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), timeout)
 	defer cancel()
 	u, err := g.Verifier.Verify(ctx, token)
 	if err != nil {
@@ -142,16 +146,19 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 422, fmt.Errorf("invalid file receipt"))
 			return
 		}
-		slot := reviewSlot(b.Workflow, b.Run, b.Task, member.Group, u.ID, b.Lease)
-		receipt, err := readReviewReceipt(s.reviewMount(team), filepath.Join(b.Run, slot))
-		if errors.Is(err, os.ErrNotExist) {
-			receipt, err = readReviewReceipt(s.reviewMount(team), slot)
+		gate := row.State.WaitingApprovals[b.Task]
+		if gate.Upload == nil || gate.Upload.ConnectionID == "" {
+			// Legacy volume uploads keep their receipt beside the file. The worker
+			// validates connection-backed receipts from its own execution history.
+			slot := reviewSlot(b.Workflow, b.Run, b.Task, member.Group, u.ID, b.Lease)
+			receipt, err := readReviewReceipt(s.reviewMount(team), filepath.Join(b.Run, slot))
+			if errors.Is(err, os.ErrNotExist) {
+				receipt, err = readReviewReceipt(s.reviewMount(team), slot)
+			}
+			if err == nil {
+				cmd.File = &receipt
+			}
 		}
-		if err != nil {
-			writeError(w, 409, fmt.Errorf("upload the file before submitting"))
-			return
-		}
-		cmd.File = &receipt
 		cmd.Lease = b.Lease
 	}
 	cmd.Fingerprint = hashValue(cmd)

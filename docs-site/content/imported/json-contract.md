@@ -24,7 +24,7 @@ Use `${env.BATCH_SIZE}` for a typed value, `${env.SETTINGS.region}` for a nested
 
 Use the same keys in staging and production teams. Each new run captures its referenced values before executing nodes, including references in signal handlers and pinned children. A missing required path identifies the variable. Draft tests use the selected team and each scheduled firing takes a fresh snapshot. An in-flight run keeps its values through waits and retries. The existing 1 MiB run input limit includes the snapshot.
 
-Approval nodes can route work to a [review group in the review dashboard](review-dashboard.md) with `review_group` and optional `review_evidence`. Use `review_fields` for required typed responses and `review_upload` to require a file before approval. The review dashboard guide describes the returned values and storage configuration.
+Approval nodes can route work to a [review group in the review dashboard](review-dashboard.md) with `review_group` and optional `review_evidence`. Use `review_fields` for required typed responses and `review_upload` to require a file before approval. Set `review_upload.connection_id` to a writable team storage connection and optionally set `review_upload.folder` to a relative folder within the run. Omitting the connection uses the team review volume.
 
 ## Triggers
 

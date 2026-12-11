@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"io/fs"
 	"math"
 	"regexp"
 	"strings"
@@ -86,19 +87,31 @@ type ReviewEvent struct {
 }
 
 type ReviewUpload struct {
-	Extensions []string `json:"extensions"`
-	MaxBytes   int64    `json:"max_size_bytes,omitempty"`
+	ConnectionID string   `json:"connection_id,omitempty"`
+	Folder       string   `json:"folder,omitempty"`
+	Extensions   []string `json:"extensions"`
+	MaxBytes     int64    `json:"max_size_bytes,omitempty"`
 }
 type ReviewFile struct {
-	Name   string `json:"name"`
-	Path   string `json:"path"`
-	Size   int64  `json:"size_bytes"`
-	SHA256 string `json:"sha256"`
+	ConnectionID string `json:"connection_id,omitempty"`
+	Name         string `json:"name"`
+	Path         string `json:"path"`
+	Size         int64  `json:"size_bytes"`
+	SHA256       string `json:"sha256"`
 }
 
 var extensionPattern = regexp.MustCompile(`^\.[a-z0-9]{1,12}(\.[a-z0-9]{1,12})?$`)
 
+var uploadConnectionID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
+
 func (u ReviewUpload) Valid() bool {
+	if u.ConnectionID != "" && !uploadConnectionID.MatchString(u.ConnectionID) {
+		return false
+	}
+	if u.Folder != "" && (u.ConnectionID == "" || len(u.Folder) > 900 || !fs.ValidPath(u.Folder) || strings.ContainsAny(u.Folder, "\\\x00") || strings.Contains(u.Folder, "${")) {
+		return false
+	}
+
 	if len(u.Extensions) == 0 || len(u.Extensions) > 16 || u.MaxBytes < 0 {
 		return false
 	}

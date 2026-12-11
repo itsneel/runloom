@@ -109,7 +109,7 @@ func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
 		release, ok := tenant.server.guardConfigurationDelete(w, r, "storage connection", id, func(d model.Definition, id string) bool {
 			used := false
 			allRefs(d, func(kind, name string) {
-				if kind == "storage" && name == id {
+				if (kind == "storage" || kind == "review storage") && name == id {
 					used = true
 				}
 			})

@@ -204,6 +204,14 @@ export class App implements OnInit, OnDestroy {
   private readonly dialogs = injectDialogs();
   readonly auth = inject(AuthService);
   readonly storageCatalog = injectTeamStorage();
+  hasWritableUploadDestination(id: string) {
+    return this.storageCatalog()?.items.some(connection => connection.id === id && connection.writable);
+  }
+  newReviewUpload() {
+    const catalog = this.storageCatalog();
+    const connection = catalog?.items.find(item => item.id === catalog.default_id && item.writable);
+    return { extensions: [], connection_id: connection?.id };
+  }
   private readonly api = inject(WorkflowApiService);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private destroyed = false;

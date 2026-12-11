@@ -146,6 +146,10 @@ func (s *Server) uploadReviewFile(ctx context.Context, w http.ResponseWriter, r 
 		writeError(w, 413, errUploadSize)
 		return
 	}
+	if gate.Upload.ConnectionID != "" {
+		s.uploadToReviewConnection(ctx, w, r, team, id, run, gate, name, ext, limit)
+		return
+	}
 	root := s.reviewMount(team)
 	slot := reviewSlot(id, run, task, group, actor, gate.ClaimUntil)
 	if _, err := readReviewReceipt(root, slot); errors.Is(err, os.ErrNotExist) {

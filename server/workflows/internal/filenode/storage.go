@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"io"
 	"io/fs"
+	"os"
 	"path"
 	"regexp"
 	"strings"
@@ -145,6 +146,16 @@ func Download(ctx context.Context, c Connection, team, secret, root string, op O
 		return errors.New("expected a file read")
 	}
 	op.download = dst
+	_, err := Execute(ctx, c, team, secret, root, op, limit)
+	return err
+}
+
+// Upload writes a staged reviewer file through the same provider and scope checks as a File node.
+func Upload(ctx context.Context, c Connection, team, secret, root string, op Operation, limit int64, file *os.File) error {
+	if file == nil || op.Action != "write" || op.SourcePath != "" || op.Content != "" {
+		return errors.New("expected a file upload")
+	}
+	op.upload = file
 	_, err := Execute(ctx, c, team, secret, root, op, limit)
 	return err
 }

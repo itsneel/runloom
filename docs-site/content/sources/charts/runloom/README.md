@@ -344,7 +344,7 @@ Set `reviewDashboard.enabled: false` to disable the review dashboard at `/review
 
 ## File transfer size
 
-Set `fileOperations.maxSizeMB` to the maximum decoded size per file read or write. The default is 100 decimal MB. Individual File operation nodes can set a lower limit. The chart mounts each configured NFS claim read-only on the Workflows API for run downloads and with the configured access on the worker. For multi-node clusters use a claim whose access mode supports mounting from both pods. The API stages ZIP downloads on its temporary disk. Allow enough temporary space for the complete archive plus its largest entry and configure the external proxy timeout for your transfer sizes. See [File operations](../../docs/file-operations.md).
+Set `fileOperations.maxSizeMB` to the maximum decoded size per file read or write. The default is 100 decimal MB. Individual File operation nodes can set a lower limit. The Workflows API and worker both use the mount’s `readOnly` setting. Set it to `false` for NFS connections used by Approval nodes to store reviewer uploads. For multi-node clusters use a claim whose access mode supports mounting from both pods. The API stages ZIP downloads and incoming connection-backed uploads on its temporary disk. Allow enough temporary space for the complete archive plus its largest entry and configure the external proxy timeout for your transfer sizes. See [File operations](../../docs/file-operations.md).
 
 ## Team credential limits
 

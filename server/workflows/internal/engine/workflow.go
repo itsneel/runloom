@@ -17,6 +17,7 @@ import (
 )
 
 type interpreter struct {
+	reviewFiles    map[string]claimedFile
 	filePaths      map[[2]string]string
 	fileRefs       map[filenode.Reference]bool
 	reviewSequence *uint64
@@ -188,6 +189,7 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 		input.ScheduledEnvironment = nil
 	}
 	runner := &interpreter{
+		reviewFiles:    map[string]claimedFile{},
 		filePaths:      map[[2]string]string{},
 		fileRefs:       map[filenode.Reference]bool{},
 		reviewSequence: new(uint64),
@@ -945,6 +947,7 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 		delete(r.state.WaitingApprovals, key)
 		if gate.TaskID != "" {
 			delete(r.approvals, key)
+			delete(r.reviewFiles, key)
 		}
 		if trackState {
 			r.state.WaitingApproval = nil
@@ -972,7 +975,14 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 	decision := r.approvals[key]
 	out := map[string]any{"approved": decision.Approved, "comment": decision.Comment, "actor": decision.Actor}
 	if gate.Group != "" && decision.File != nil {
-		out["file"] = decision.File
+		file := decision.File
+		if file.ConnectionID == "" {
+			out["file"] = file
+		} else {
+			// Expression lookup traverses maps. Keep the legacy receipt representation
+			// for replay of workflows published before connection-backed uploads.
+			out["file"] = map[string]any{"connection_id": file.ConnectionID, "path": file.Path, "name": file.Name, "size_bytes": file.Size, "sha256": file.SHA256}
+		}
 	}
 	if gate.Group != "" && len(decision.Values) > 0 {
 		out["values"] = decision.Values

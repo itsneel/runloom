@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"mime"
 	"net/http/httptest"
@@ -15,9 +16,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/activities"
 	"github.com/itsneel/runloom/workflows/internal/engine"
+	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 )
@@ -48,6 +52,12 @@ func TestReviewRunJourneyLive(t *testing.T) {
 	if addr == "" {
 		t.Skip("requires disposable Temporal server")
 	}
+	for _, dest := range []string{"volume", "connection"} {
+		t.Run(dest, func(t *testing.T) { testReviewRunJourney(t, addr, dest == "connection") })
+	}
+}
+
+func testReviewRunJourney(t *testing.T, addr string, connected bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 	c, err := client.Dial(client.Options{HostPort: addr})
@@ -59,9 +69,26 @@ func TestReviewRunJourneyLive(t *testing.T) {
 	require.NoError(t, err)
 	tenant.server.reviewUploadsRoot = t.TempDir()
 	root := tenant.server.reviewMount(f.team)
-	require.NoError(t, os.Mkdir(root, 0700))
+	if connected {
+		tenant.server.fileStorage.root = t.TempDir()
+		root = filepath.Join(tenant.server.fileStorage.root, f.team, "invoices")
+		require.NoError(t, os.MkdirAll(root, 0700))
+		require.NoError(t, f.directory.UpdateModule(ctx, "secrets", func(s *access.State) error {
+			if s.StorageConnections == nil {
+				s.StorageConnections = map[string]access.StoredStorageConnection{}
+			}
+			s.StorageConnections[f.team+"/receipts"] = access.StoredStorageConnection{TeamID: f.team, Connection: filenode.Connection{ID: "receipts", Provider: "nfs", Container: "invoices", Writable: true}}
+			return nil
+		}))
+	} else {
+		require.NoError(t, os.Mkdir(root, 0700))
+	}
 	w := worker.New(c, queue, worker.Options{})
 	w.RegisterWorkflow(engine.RunloomWorkflow)
+	if connected {
+		files := &activities.Files{MountRoot: tenant.server.fileStorage.root, Directory: f.directory.Repo, MaxBytes: filenode.DefaultMaxBytes}
+		w.RegisterActivityWithOptions(files.Execute, activity.RegisterOptions{Name: "runloom.internal.file"})
+	}
 	require.NoError(t, w.Start())
 	defer w.Stop()
 	account := f.account()
@@ -69,6 +96,11 @@ func TestReviewRunJourneyLive(t *testing.T) {
 	require.NoError(t, err)
 	draft.Version = 0
 	draft.Steps = []model.Step{{ID: "verify", Type: "approval", Prompt: "Verify invoice", ReviewGroup: "finance", ReviewFields: []model.ReviewField{{Key: "contact", Label: "Contact", Type: "text", Source: "${input.name}"}}, ReviewUpload: &model.ReviewUpload{Extensions: []string{".csv"}, MaxBytes: 16}}}
+	if connected {
+		draft.Steps[0].ReviewUpload.ConnectionID = "receipts"
+		draft.Steps[0].ReviewUpload.Folder = "incoming"
+		draft.Steps = append(draft.Steps, model.Step{ID: "read-receipt", Type: "file", File: &filenode.Operation{ConnectionID: "receipts", Action: "read", Path: "${steps.verify.output.file.path}", AllowedExtensions: []string{".csv"}}})
+	}
 	draft.Output = "${steps.verify.output}"
 	_, err = tenant.backend.SaveDraft(draft)
 	require.NoError(t, err)
@@ -141,6 +173,8 @@ func TestReviewRunJourneyLive(t *testing.T) {
 	require.Equal(t, 409, f.call("POST", base+"tasks", "finance", "", act).Code)
 	res = upload("invoice.csv", "finance", "id,amount")
 	require.Equal(t, 200, res.Code, res.Body.String())
+	require.Equal(t, 200, upload("invoice.csv", "finance", "id,amount").Code)
+	require.Equal(t, 409, upload("invoice.csv", "finance", "replacement").Code)
 	act["file_lease"] = claim.ClaimUntil
 	act["request_id"] = uuid.NewString()
 	res = f.call("POST", base+"tasks", "finance", "", act)
@@ -153,13 +187,22 @@ func TestReviewRunJourneyLive(t *testing.T) {
 	value := result.Output.(map[string]any)
 	require.Equal(t, "Alex", value["values"].(map[string]any)["contact"])
 	ref := value["file"].(map[string]any)
-	require.Equal(t, map[string]string{"review/" + filepath.Base(ref["path"].(string)): "id,amount"}, downloadArchive(t, f, id))
-	data, err := os.ReadFile(filepath.Join(root, ref["path"].(string)))
-	require.NoError(t, err)
-	require.Equal(t, "id,amount", string(data))
 	require.Eventually(t, func() bool {
 		return bytes.Contains(f.call("GET", detail, "finance", "", nil).Body.Bytes(), []byte(`"status":"completed"`))
 	}, 10*time.Second, 100*time.Millisecond)
+	archivePath := "review/" + filepath.Base(ref["path"].(string))
+	if connected {
+		require.Equal(t, base64.StdEncoding.EncodeToString([]byte("id,amount")), result.Steps["read-receipt"].Output.(map[string]any)["content_base64"])
+		require.Equal(t, "receipts", ref["connection_id"])
+		require.Equal(t, "incoming", filepath.Dir(ref["path"].(string)))
+		archivePath = "storage/receipts/" + ref["path"].(string)
+		root = filepath.Join(root, task.Run)
+	}
+	require.Equal(t, map[string]string{archivePath: "id,amount"}, downloadArchive(t, f, id))
+	data, err := os.ReadFile(filepath.Join(root, ref["path"].(string)))
+	require.NoError(t, err)
+	require.Equal(t, "id,amount", string(data))
+
 	res = f.call("GET", detail, "finance", "", nil)
 	require.Contains(t, res.Body.String(), `"operation":"approve"`)
 	require.NotContains(t, res.Body.String(), "id,amount")
