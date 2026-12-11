@@ -16,6 +16,7 @@ type claimedFile struct {
 }
 
 func (r *interpreter) review(ctx workflow.Context, cmd model.ReviewCommand) (model.ReviewResult, error) {
+	r.escalateReview(cmd.TaskID, workflow.Now(ctx))
 	g, ok := r.state.WaitingApprovals[cmd.TaskID]
 	if !ok || g.Group == "" || g.Group != cmd.Group || g.TaskID != cmd.TaskID || cmd.Actor == "" {
 		return model.ReviewResult{}, nil

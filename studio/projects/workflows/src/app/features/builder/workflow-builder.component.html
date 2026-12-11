@@ -1281,6 +1281,15 @@
                     <label class="field"><span>Review group <i>optional</i></span><input [ngModel]="step.review_group" (ngModelChange)="setReviewGroup(step, $event)" placeholder="claims-review" /></label>
                     <label class="field" *ngIf="step.review_group"><span>Evidence shown to reviewers</span><textarea rows="3" [ngModel]="step.review_evidence" (ngModelChange)="step.review_evidence = $event || undefined; markChanged()"></textarea></label>
                     @if (step.review_group) {
+                      <label class="field"><span>Business deadline</span><select [ngModel]="!!step.review_deadline" (ngModelChange)="step.review_deadline = $event ? {due_seconds: 3600} : undefined; markChanged()"><option [ngValue]="false">None</option><option [ngValue]="true">Set a deadline</option></select></label>
+                      @if (step.review_deadline; as d) {
+                        <label class="field"><span>Due after (seconds)</span><input type="number" min="1" max="31536000" [(ngModel)]="d.due_seconds" (ngModelChange)="markChanged()" /><small>Starts when this review opens. Set it before the approval timeout.</small></label>
+                        <label class="field"><span>Remind before due (seconds)</span><input type="number" min="1" [max]="d.due_seconds-1" [ngModel]="d.remind_before_seconds" (ngModelChange)="d.remind_before_seconds = $event ?? undefined; d.remind_who = $event ? (d.remind_who || 'group') : undefined; markChanged()" placeholder="No reminder" /></label>
+                        @if(d.remind_before_seconds) {
+                          <label class="field"><span>In-app reminder recipient</span><select [ngModel]="d.remind_who || 'group'" (ngModelChange)="d.remind_who=$event; markChanged()"><option value="group">Assigned review group</option><option value="claimant">Claimant, or group if unclaimed</option></select></label>
+                        }
+                        <label class="field"><span>Hand off at deadline to review group</span><input list="deadline-groups" (focus)="loadDeadlineGroups()" [ngModel]="d.escalate_to" (ngModelChange)="d.escalate_to=$event.trim() || undefined; markChanged()" placeholder="Optional group name" /><datalist id="deadline-groups">@for (group of deadlineGroups; track group) {@if (group !== step.review_group) {<option [value]="group"></option>}}</datalist><small>Use another group in this team. Its reviewers claim the overdue task with a fresh draft.</small></label>
+                      }
                       <label class="field"
                         ><span>Require supporting file</span
                         ><input

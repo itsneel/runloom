@@ -908,6 +908,17 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 		key = fmt.Sprintf("%s:%d", step.ID, *r.reviewSequence)
 		gate.TaskID = key
 		gate.Group = step.ReviewGroup
+		if d := step.ReviewDeadline; d != nil {
+			due := workflow.Now(ctx).Add(time.Duration(d.DueSeconds) * time.Second)
+			gate.DueAt, gate.EscalateTo = due.Format(time.RFC3339Nano), d.EscalateTo
+			if d.RemindBeforeSeconds > 0 {
+				gate.RemindAt = due.Add(-time.Duration(d.RemindBeforeSeconds) * time.Second).Format(time.RFC3339Nano)
+				gate.RemindWho = d.RemindWho
+				if gate.RemindWho == "" {
+					gate.RemindWho = "group"
+				}
+			}
+		}
 		gate.Upload = step.ReviewUpload
 		gate.Form = step.ReviewForm
 		if r.state.ReviewGroups == nil {
@@ -943,6 +954,10 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 	}
 	r.recordInput(ctx, gate)
 	r.state.WaitingApprovals[key] = gate
+	if gate.EscalateTo != "" {
+		cancel := r.scheduleReviewHandoff(ctx, key, step.ReviewDeadline.DueSeconds)
+		defer cancel()
+	}
 	if trackState {
 		r.state.WaitingApproval = &gate
 	}

@@ -168,7 +168,7 @@
           <div class="card-head">
             <h2>Review queue</h2>
             <span class="count"
-              >{{view()==='Completed'?completed().length:visibleTasks().length}}</span
+              >{{managerFilter()?summaries().length:view()==='Completed'?completed().length:visibleTasks().length}}</span
             >
           </div>
           <nav aria-label="Queue filter" class="queue-tabs">
@@ -180,7 +180,19 @@
               {{tab}}</button
             >}
           </nav>
-          @if(view()==='Completed'){ @for(t of completed();track
+          @if(team()?.role==='review_manager'){
+            <nav aria-label="Team deadline queues" class="queue-tabs">
+              @for(tab of managerTabs;track tab){<button [attr.aria-pressed]="view()===tab" [disabled]="busy()" (click)="changeView(tab)">{{tab}}</button>}
+            </nav>
+          }
+          @if(managerFilter()){
+            <p class="empty">{{view()==='Due soon'?'Due within 24 hours across this team.':'Across this team.'}}</p>
+            @for(row of summaries();track row.workflow+':'+row.task){
+              <article class="task"><strong>{{row.workflow}}</strong><span>{{row.task}} · {{row.group}} · {{row.assigned?'Claimed':'Unassigned'}}</span>
+              @if(row.due_at){<small>Due {{row.due_at|date:'medium'}}</small>}
+              @if(row.escalated_from){<small>Handed off from {{row.escalated_from}}</small>}</article>
+            } @empty {<p class="empty">No matching tasks.</p>}
+          } @else if(view()==='Completed'){ @for(t of completed();track
           t.run+':'+t.task){<button class="task" (click)="showHistory(t)">
             <strong>{{t.definition}}</strong
             ><span>{{outcome[t.operation]}} · {{t.actor}}</span
@@ -204,6 +216,9 @@
               ><runloom-icon name="workflow" />{{t.definition}}</span
             >
             <strong>{{t.prompt}}</strong>
+            @if(t.due_at){<small>Due {{t.due_at|date:'medium'}}</small>}
+            @if(reminded(t)){<small>Review reminder</small>}
+            @if(t.escalated_from){<small>Overdue · handed off from {{t.escalated_from}}</small>}
             @if(t.tags?.length){<span class="custom-tags"
               >@for(tag of t.tags;track tag){<span>{{tag}}</span>}</span
             >}
@@ -233,7 +248,8 @@
                 [initial]="item"
               />}}
             </details>
-            @if(t.expires_at){<small>Due {{t.expires_at|date:'medium'}}</small>}
+            @if(t.due_at){<small>Review due {{t.due_at|date:'medium'}}</small>}
+            @if(t.expires_at){<small>Approval expires {{t.expires_at|date:'medium'}}</small>}
           </div>
           @if(t.evidence){
           <div class="detail-section">

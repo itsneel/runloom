@@ -12094,6 +12094,162 @@
         }
       }
     },
+    "/orgs/{org}/teams/{team}/review-groups": {
+      "get": {
+        "operationId": "getTeamReviewGroups",
+        "tags": [
+          "Teams"
+        ],
+        "summary": "List active review groups for workflow authoring",
+        "description": "Required access: team editor or admin. Returns distinct group names in this team. Use them to assign reviewers or configure a deadline handoff.",
+        "x-required-role": "team editor or admin",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": ""
+          },
+          {
+            "name": "team",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Human Studio access token required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Team/role denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource missing or not in authorized team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; refresh state before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid workflow, input or event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Competing or expired edit lease",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Code preview capacity exceeded (code/test only)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal storage error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Execution dependency failed; mutation may be ambiguous",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Directory/storage/dependency unavailable; reconcile before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/orgs/{org}/teams/{team}/member-candidates": {
       "get": {
         "operationId": "getTeamMemberCandidates",
@@ -19243,6 +19399,39 @@
                     }
                   }
                 }
+              },
+              "review_deadline": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "due_seconds"
+                ],
+                "properties": {
+                  "due_seconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31536000
+                  },
+                  "remind_before_seconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31535999
+                  },
+                  "remind_who": {
+                    "enum": [
+                      "group",
+                      "claimant"
+                    ]
+                  },
+                  "escalate_to": {
+                    "$ref": "#/components/schemas/WorkflowDefinition/$defs/identifier"
+                  }
+                },
+                "dependentRequired": {
+                  "remind_who": [
+                    "remind_before_seconds"
+                  ]
+                }
               }
             },
             "dependentRequired": {
@@ -19256,6 +19445,9 @@
                 "review_group"
               ],
               "review_form": [
+                "review_group"
+              ],
+              "review_deadline": [
                 "review_group"
               ]
             }

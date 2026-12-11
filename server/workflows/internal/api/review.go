@@ -80,6 +80,14 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
+		if view := r.URL.Query().Get("view"); slices.Contains([]string{"unassigned", "due-soon", "overdue"}, view) {
+			if member.Role != "review_manager" {
+				accessError(w, access.ErrForbidden)
+				return
+			}
+			s.reviewDeadlines(w, r.WithContext(ctx), view)
+			return
+		}
 		if r.URL.Query().Get("view") == "completed" {
 			s.completedReviews(w, r, member.Group)
 			return

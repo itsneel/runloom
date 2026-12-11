@@ -38,7 +38,7 @@ func (s *Server) completedReviews(w http.ResponseWriter, r *http.Request, group 
 			continue
 		}
 		for _, e := range row.State.ReviewDecisions {
-			if e.Group == group {
+			if e.Group == group && e.Operation != "escalate" {
 				tasks = append(tasks, completedReview{e, row.WorkflowID, row.TemporalRunID, row.DefinitionID, reviewSummary(row).Status, row.Tags})
 			}
 		}

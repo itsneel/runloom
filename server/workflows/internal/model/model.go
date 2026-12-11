@@ -79,6 +79,7 @@ type Step struct {
 	ReviewUpload   *ReviewUpload        `json:"review_upload,omitempty"`
 	ReviewForm     *ReviewForm          `json:"review_form,omitempty"`
 	ReviewFields   []ReviewField        `json:"review_fields,omitempty"`
+	ReviewDeadline *ReviewDeadline      `json:"review_deadline,omitempty"`
 	ReviewGroup    string               `json:"review_group,omitempty"`
 	ReviewEvidence string               `json:"review_evidence,omitempty"`
 	CallbackKey    string               `json:"callback_key,omitempty"`
@@ -240,18 +241,23 @@ type ReviewCommand struct {
 	Reason          string         `json:"reason"`
 }
 type ApprovalGate struct {
-	Form       *ReviewForm   `json:"form,omitempty"`
-	Upload     *ReviewUpload `json:"upload,omitempty"`
-	Fields     []ReviewField `json:"fields,omitempty"`
-	Sequence   int           `json:"sequence,omitempty"`
-	TaskID     string        `json:"task_id,omitempty"`
-	Group      string        `json:"group,omitempty"`
-	Evidence   string        `json:"evidence,omitempty"`
-	ClaimedBy  string        `json:"claimed_by,omitempty"`
-	ClaimUntil string        `json:"claim_until,omitempty"`
-	ExpiresAt  string        `json:"expires_at,omitempty"`
-	StepID     string        `json:"step_id"`
-	Prompt     string        `json:"prompt"`
+	DueAt         string        `json:"due_at,omitempty"`
+	RemindAt      string        `json:"remind_at,omitempty"`
+	RemindWho     string        `json:"remind_who,omitempty"`
+	EscalateTo    string        `json:"escalate_to,omitempty"`
+	EscalatedFrom string        `json:"escalated_from,omitempty"`
+	Form          *ReviewForm   `json:"form,omitempty"`
+	Upload        *ReviewUpload `json:"upload,omitempty"`
+	Fields        []ReviewField `json:"fields,omitempty"`
+	Sequence      int           `json:"sequence,omitempty"`
+	TaskID        string        `json:"task_id,omitempty"`
+	Group         string        `json:"group,omitempty"`
+	Evidence      string        `json:"evidence,omitempty"`
+	ClaimedBy     string        `json:"claimed_by,omitempty"`
+	ClaimUntil    string        `json:"claim_until,omitempty"`
+	ExpiresAt     string        `json:"expires_at,omitempty"`
+	StepID        string        `json:"step_id"`
+	Prompt        string        `json:"prompt"`
 }
 
 type CallbackGate struct {

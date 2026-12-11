@@ -828,9 +828,24 @@ export class App implements OnInit, OnDestroy {
     return true;
   }
 
+  deadlineGroups: string[] = [];
+  async loadDeadlineGroups() {
+    const team = this.auth.teamId();
+    this.deadlineGroups = [];
+    try {
+      const groups = await this.api.reviewGroups();
+      if (this.auth.teamId() === team) this.deadlineGroups = groups;
+    } catch {
+      // Existing configurations can still be edited if discovery is unavailable.
+    } finally {
+      this.changeDetector.markForCheck();
+    }
+  }
+
   setReviewGroup(step: WorkflowStep, group: string): void {
     step.review_group = group || undefined;
     if (!group) {
+      delete step.review_deadline;
       delete step.review_evidence;
       delete step.review_form;
       delete step.review_fields;

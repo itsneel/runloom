@@ -1309,6 +1309,10 @@ export function studioSpec(workflow, schedule) {
     result: obj({ saved: bool }),
     description: 'Changes the display name and records the old and new names in the organization audit log. Repeating the same name succeeds without another event.',
   });
+  add('get', '/orgs/{org}/teams/{team}/review-groups', 'getTeamReviewGroups', 'Teams', 'List active review groups for workflow authoring', {
+    role: 'team editor or admin', result: array(str()),
+    description: 'Returns distinct group names in this team. Use them to assign reviewers or configure a deadline handoff.',
+  });
   add('get', '/orgs/{org}/teams/{team}/member-candidates', 'getTeamMemberCandidates', 'Teams', 'List eligible organization member emails', {
     role: 'effective team admin', result: obj({ emails: array(str()) }),
   });

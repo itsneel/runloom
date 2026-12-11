@@ -102,6 +102,7 @@ export interface WorkflowStep {
   review_fields?: ReviewField[];
   review_form?: ReviewForm;
   review_group?: string;
+  review_deadline?: { due_seconds: number; remind_before_seconds?: number; remind_who?: 'claimant' | 'group'; escalate_to?: string };
   review_evidence?: string;
   message?: string;
   signal_name?: string;

@@ -49,7 +49,7 @@ func (s *Server) reviewRuns(w http.ResponseWriter, r *http.Request, group string
 		}
 		decisions := []model.ReviewEvent{}
 		for _, event := range row.State.ReviewDecisions {
-			if event.Group == group {
+			if event.Group == group || event.FromGroup == group {
 				decisions = append(decisions, event)
 			}
 		}

@@ -39,6 +39,8 @@ interface Detail {
     sequence: number;
     actor: string;
     operation: string;
+    from_group?: string;
+    group?: string;
     at: string;
   }[];
 }

@@ -1314,6 +1314,39 @@
               }
             }
           }
+        },
+        "review_deadline": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "due_seconds"
+          ],
+          "properties": {
+            "due_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31536000
+            },
+            "remind_before_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31535999
+            },
+            "remind_who": {
+              "enum": [
+                "group",
+                "claimant"
+              ]
+            },
+            "escalate_to": {
+              "$ref": "#/$defs/identifier"
+            }
+          },
+          "dependentRequired": {
+            "remind_who": [
+              "remind_before_seconds"
+            ]
+          }
         }
       },
       "dependentRequired": {
@@ -1327,6 +1360,9 @@
           "review_group"
         ],
         "review_form": [
+          "review_group"
+        ],
+        "review_deadline": [
           "review_group"
         ]
       }

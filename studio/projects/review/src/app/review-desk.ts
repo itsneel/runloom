@@ -38,7 +38,13 @@ export interface Task {
   claimed_by?: string;
   claim_until?: string;
   expires_at?: string;
+  due_at?: string;
+  remind_at?: string;
+  remind_who?: "group" | "claimant";
+  escalated_from?: string;
 }
+interface QueueSummary { workflow: string; task: string; group: string; due_at?: string; escalated_from?: string; assigned: boolean }
+type QueueView = "Available" | "Mine" | "Reminders" | "Completed" | "Unassigned" | "Due soon" | "Overdue";
 interface CompletedTask {
   workflow: string;
   run: string;
@@ -72,8 +78,23 @@ export class ReviewDesk implements OnInit {
   readonly teams = signal<Team[]>([]);
   readonly team = signal<Team | undefined>(undefined);
   readonly tasks = signal<Task[]>([]);
-  readonly view = signal<"Available" | "Mine" | "Completed">("Available");
-  readonly tabs = ["Available", "Mine", "Completed"] as const;
+  readonly view = signal<QueueView>("Available");
+  readonly tabs = ["Available", "Mine", "Reminders", "Completed"] as const;
+  readonly managerTabs = ["Unassigned", "Due soon", "Overdue"] as const;
+  readonly summaries = signal<QueueSummary[]>([]);
+  managerFilter() {
+    switch(this.view()) {
+      case "Unassigned": return "unassigned";
+      case "Due soon": return "due-soon";
+      case "Overdue": return "overdue";
+      default: return "";
+    }
+  }
+  reminded(t: Task) {
+    const now = Date.now();
+    return !!t.remind_at && Date.parse(t.remind_at) <= now && !!t.due_at && now < Date.parse(t.due_at) &&
+      (t.remind_who !== "claimant" || !this.claimed(t) || this.mine(t));
+  }
   readonly completed = signal<CompletedTask[]>([]);
   readonly next = signal(0);
   readonly timelineOpen=signal(false);
@@ -96,16 +117,17 @@ export class ReviewDesk implements OnInit {
       !this.dirty() || window.confirm("Leave without saving your review draft?")
     );
   }
-  changeView(view: (typeof this.tabs)[number]) {
+  changeView(view: QueueView) {
     if (this.busy() || !this.leave()) return;
     this.dirty.set(false);
     this.chosen.set(undefined);
+    this.summaries.set([]);
     this.view.set(view);
     this.refresh();
   }
   visibleTasks() {
     return this.tasks().filter((t) =>
-      this.view() === "Mine" ? this.mine(t) : !this.claimed(t),
+      this.view() === "Reminders" ? this.reminded(t) : this.view() === "Mine" ? this.mine(t) : !this.claimed(t),
     );
   }
   async loadCompleted(offset: number) {
@@ -215,6 +237,7 @@ export class ReviewDesk implements OnInit {
     this.completed.set([]);
     this.next.set(0);
     this.view.set("Available");
+    this.summaries.set([]);
     this.team.set(team);
     this.history.set(false);
     this.initialRun.set(undefined);
@@ -278,6 +301,18 @@ export class ReviewDesk implements OnInit {
     if (!this.team()?.role) return;
     if (this.view() === "Completed") {
       await this.loadCompleted(0);
+      return;
+    }
+    const filter = this.managerFilter();
+    if (filter && this.team()?.role === "review_manager") {
+      const rows: QueueSummary[] = [];
+      let after = "";
+      do {
+        const page = await this.session.call<{tasks: QueueSummary[]; next: string}>(this.path("tasks?view="+filter+"&after="+encodeURIComponent(after)));
+        rows.push(...page.tasks);
+        after = page.next;
+      } while (after);
+      this.summaries.set(rows.sort((a,b)=>(a.due_at ? Date.parse(a.due_at) : Infinity)-(b.due_at ? Date.parse(b.due_at) : Infinity)));
       return;
     }
     const tasks: Task[] = [];

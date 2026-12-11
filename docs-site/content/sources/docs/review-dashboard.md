@@ -63,3 +63,10 @@ For a grouped form, **Save draft** preserves partial answers and the reason for 
 2. Select **Discrepant totals** and click **Try a new workflow**. Studio creates a draft in the selected project. Open **Test workflow** to run it. The supplied invoice totals 120 against a purchase order of 100.
 3. In the Review application, open **Available** and claim **Reconcile invoice INV-1042**. Set **Verified total** to 100, explain the correction, select a category and approve. The run returns the approved amount and category. On another fresh run, choose **Reject** and enter a reason to see the rejection path.
 4. To exercise automatic completion, test with matching totals. The result is `matched` and the run finishes without creating a review task.
+
+## Review deadlines and escalation
+
+1. In an Approval node with a **Review group**, select **Set a deadline**. **Due after** starts when that particular task opens. If the node has an approval timeout, the business deadline must come first. Reaching the business deadline keeps the task open.
+2. Optionally set **Remind before due** and choose the recipient. A reminder appears in the Review inbox’s **Reminders** view until the task is due or completed. The claimant option falls back to the group when the claim expires. Delivery is in-app.
+3. Set **Hand off at deadline to review group** to a different group within the team. Ensure someone belongs to that group. An open task moves once, including when it has an active claim. The new group claims it and supplies its own answers and attachment. The previous claimant’s draft and file receipt cannot be submitted after handoff.
+4. A review manager can open **Unassigned**, **Due soon** (the next 24 hours) or **Overdue** in the inbox to see task IDs, responsible groups, claim status and due times across the team. These queues expose operational metadata. Evidence and decisions still require membership in the responsible group. Approval timeout and cancellation follow the node’s existing rules.

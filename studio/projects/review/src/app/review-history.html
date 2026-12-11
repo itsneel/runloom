@@ -51,8 +51,8 @@
         >
           Review {{t.prompt}}</button
         >}} @for(e of d.decisions;track
-        e.sequence){@if(e.sequence===n.sequence){<small
-          >{{outcome[e.operation] || e.operation}} by {{e.actor}} ·
+        e.sequence + e.operation){@if(e.sequence===n.sequence){<small
+          >{{e.operation === "escalate" ? "Handed off from " + e.from_group + " to " + e.group : (outcome[e.operation] || e.operation) + " by " + e.actor}} ·
           {{e.at|date:'medium'}}</small
         >}}
       </li>

@@ -232,7 +232,7 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 	if *count > MaxSteps {
 		return step, fmt.Errorf("definition cannot exceed %d total steps", MaxSteps)
 	}
-	if step.Type != "approval" && (step.ReviewForm != nil || step.ReviewUpload != nil || len(step.ReviewFields) > 0 || step.ReviewGroup != "" || step.ReviewEvidence != "") {
+	if step.Type != "approval" && (step.ReviewDeadline != nil || step.ReviewForm != nil || step.ReviewUpload != nil || len(step.ReviewFields) > 0 || step.ReviewGroup != "" || step.ReviewEvidence != "") {
 		return step, fmt.Errorf("%s review routing is supported only on approval", stepPath)
 	}
 	if len(step.Name) > 120 {
@@ -494,6 +494,17 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 	case "approval":
 		if step.ReviewUpload != nil && (step.ReviewGroup == "" || !step.ReviewUpload.Valid()) {
 			return step, fmt.Errorf("%s requires a group, valid file extensions and byte limit, and a valid connection ID when setting an upload folder", stepPath)
+		}
+		if d := step.ReviewDeadline; d != nil {
+			if step.ReviewGroup == "" || d.DueSeconds < 1 || d.DueSeconds > 31536000 || step.TimeoutSeconds != nil && d.DueSeconds >= *step.TimeoutSeconds {
+				return step, fmt.Errorf("%s.review_deadline requires a review group and a due time of 1–31536000 seconds before the approval timeout", stepPath)
+			}
+			if d.RemindBeforeSeconds < 0 || d.RemindBeforeSeconds >= d.DueSeconds || (d.RemindWho != "" && (d.RemindBeforeSeconds == 0 || d.RemindWho != "group" && d.RemindWho != "claimant")) {
+				return step, fmt.Errorf("%s.review_deadline has an invalid reminder interval or recipient", stepPath)
+			}
+			if d.EscalateTo != "" && (!idPattern.MatchString(d.EscalateTo) || d.EscalateTo == step.ReviewGroup) {
+				return step, fmt.Errorf("%s.review_deadline requires a different valid escalation group", stepPath)
+			}
 		}
 		if err := model.ValidateReviewForm(step); err != nil {
 			return step, fmt.Errorf("%s: %w", stepPath, err)

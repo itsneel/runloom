@@ -46,7 +46,11 @@ func TestReviewClaimsAndExpiry(t *testing.T) {
 }
 
 // Opt-in integration against a disposable local Temporal development server.
-func TestReviewLiveWorker(t *testing.T) {
+func TestReviewLiveWorker(t *testing.T)         { testReviewLiveWorker(t, false) }
+func TestReviewDeadlineLiveReplay(t *testing.T) { testReviewLiveWorker(t, true) }
+
+func testReviewLiveWorker(t *testing.T, withDeadline bool) {
+	t.Helper()
 	addr := os.Getenv("RUNLOOM_REVIEW_TEST_TEMPORAL")
 	if addr == "" {
 		t.Skip("set RUNLOOM_REVIEW_TEST_TEMPORAL to a local development server")
@@ -61,7 +65,11 @@ func TestReviewLiveWorker(t *testing.T) {
 	w.RegisterWorkflow(RunloomWorkflow)
 	require.NoError(t, w.Start())
 	defer w.Stop()
-	run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{TaskQueue: queue}, RunloomWorkflow, reviewInput())
+	input := reviewInput()
+	if withDeadline {
+		input.Definition.Steps[0].ReviewDeadline = &model.ReviewDeadline{DueSeconds: 3, EscalateTo: "leads"}
+	}
+	run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{TaskQueue: queue}, RunloomWorkflow, input)
 	require.NoError(t, err)
 	var gate model.ApprovalGate
 	require.Eventually(t, func() bool {
@@ -86,6 +94,16 @@ func TestReviewLiveWorker(t *testing.T) {
 	}
 	update("first", "claim", "one", true)
 	update("other", "claim", "two", false)
+	if withDeadline {
+		require.Eventually(t, func() bool {
+			result, err := c.QueryWorkflow(ctx, run.GetID(), run.GetRunID(), "status")
+			var state model.RunState
+			return err == nil && result.Get(&state) == nil && state.WaitingApproval != nil && state.WaitingApproval.Group == "leads"
+		}, 8*time.Second, 100*time.Millisecond)
+		update("stale", "approve", "one", false)
+		gate.Group = "leads"
+		update("new-group", "claim", "one", true)
+	}
 	update("decision", "approve", "one", true)
 	update("decision", "approve", "one", true)
 	var result model.RunResult

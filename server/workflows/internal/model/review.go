@@ -9,6 +9,13 @@ import (
 	"strings"
 )
 
+type ReviewDeadline struct {
+	DueSeconds          int    `json:"due_seconds"`
+	RemindBeforeSeconds int    `json:"remind_before_seconds,omitempty"`
+	RemindWho           string `json:"remind_who,omitempty"`
+	EscalateTo          string `json:"escalate_to,omitempty"`
+}
+
 type ReviewField struct {
 	Section  string           `json:"section,omitempty"`
 	Optional bool             `json:"optional,omitempty"`
@@ -87,6 +94,7 @@ type ReviewNode struct {
 	FinishedAt string `json:"finished_at,omitempty"`
 }
 type ReviewEvent struct {
+	FromGroup string   `json:"from_group,omitempty"`
 	Changed   []string `json:"changed_fields,omitempty"`
 	Task      string   `json:"task"`
 	Group     string   `json:"group"`

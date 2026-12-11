@@ -10,6 +10,7 @@
   "get /orgs/{org}/members",
   "get /orgs/{org}/teams/{team}/member-candidates",
   "get /orgs/{org}/teams/{team}/members",
+  "get /orgs/{org}/teams/{team}/review-groups",
   "get /orgs/{org}/teams/{team}/service-accounts",
   "patch /orgs/{org}",
   "patch /orgs/{org}/teams/{team}",
