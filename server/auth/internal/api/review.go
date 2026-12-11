@@ -95,9 +95,11 @@ func (g *Gateway) authoringReviewGroups(w http.ResponseWriter, r *http.Request) 
 	groups := []string{}
 	seen := map[string]bool{}
 	for _, member := range s.Orgs[org].Teams[team].Reviewers {
-		if !member.Disabled && member.Group != "" && !seen[member.Group] {
-			seen[member.Group] = true
-			groups = append(groups, member.Group)
+		for _, group := range member.Groups() {
+			if !seen[group] {
+				seen[group] = true
+				groups = append(groups, group)
+			}
 		}
 	}
 	sort.Strings(groups)

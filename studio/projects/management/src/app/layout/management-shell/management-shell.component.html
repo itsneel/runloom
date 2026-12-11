@@ -254,7 +254,7 @@
     <runloom-prompt-library [teamId]="auth.teamId()" />
   }
   @if (managementSection === 'runs') {
-    <runloom-run-history [teamId]="auth.teamId()" />
+    <runloom-run-history [teamId]="auth.teamId()" [canTerminate]="auth.canEdit()" />
   }
   @if (managementSection === 'schedules') {
     <runloom-schedules [teamId]="auth.teamId()" (viewRun)="openScheduledRun($event)" />

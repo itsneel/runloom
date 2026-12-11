@@ -19,6 +19,7 @@ import (
 )
 
 type reviewTask struct {
+	DraftRun bool `json:"draft_run,omitempty"`
 	model.ApprovalGate
 	Tags       []string `json:"tags,omitempty"`
 	Workflow   string   `json:"workflow"`
@@ -65,6 +66,13 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		accessError(w, access.ErrForbidden)
 		return
 	}
+	if selected := r.Header.Get("X-Runloom-Review-Group"); selected != "" {
+		if !slices.Contains(member.Groups(), selected) {
+			accessError(w, access.ErrForbidden)
+			return
+		}
+		member.Group = selected
+	}
 	tenant, err := g.tenant(ctx, team)
 	if err != nil {
 		writeError(w, 503, fmt.Errorf("team unavailable"))
@@ -108,7 +116,7 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 			}
 			for _, gate := range row.State.WaitingApprovals {
 				if gate.Group == member.Group && gate.TaskID != "" {
-					tasks = append(tasks, reviewTask{ApprovalGate: gate, Tags: row.Tags, Workflow: row.WorkflowID, Run: row.TemporalRunID, Definition: row.DefinitionID})
+					tasks = append(tasks, reviewTask{DraftRun: row.DefinitionVersion == 0, ApprovalGate: gate, Tags: row.Tags, Workflow: row.WorkflowID, Run: row.TemporalRunID, Definition: row.DefinitionID})
 				}
 			}
 		}

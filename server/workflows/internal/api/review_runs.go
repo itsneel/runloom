@@ -55,8 +55,8 @@ func (s *Server) reviewRuns(w http.ResponseWriter, r *http.Request, group string
 		}
 		tasks := []reviewTask{}
 		for _, gate := range row.State.WaitingApprovals {
-			if gate.Group == group && gate.TaskID != "" {
-				tasks = append(tasks, reviewTask{ApprovalGate: gate, Tags: row.Tags, Workflow: row.WorkflowID, Run: row.TemporalRunID, Definition: row.DefinitionID})
+			if row.TemporalStatus == "running" && gate.Group == group && gate.TaskID != "" {
+				tasks = append(tasks, reviewTask{DraftRun: row.DefinitionVersion == 0, ApprovalGate: gate, Tags: row.Tags, Workflow: row.WorkflowID, Run: row.TemporalRunID, Definition: row.DefinitionID})
 			}
 		}
 		var upcoming []model.CurrentStep

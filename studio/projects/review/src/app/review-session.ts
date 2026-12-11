@@ -2,6 +2,7 @@ import Keycloak from "keycloak-js";
 
 export class ReviewSession {
   private client?: Keycloak;
+  reviewGroup = "";
   async signIn() {
     const response = await fetch("/api/v1/auth/config", { cache: "no-store" });
     if (!response.ok) throw new Error("Sign-in configuration is unavailable.");
@@ -29,6 +30,7 @@ export class ReviewSession {
       method,
       cache: "no-store",
       headers: {
+        ...(this.reviewGroup ? { "X-Runloom-Review-Group": this.reviewGroup } : {}),
         Authorization: "Bearer " + this.client.token,
         ...(body instanceof File
           ? {

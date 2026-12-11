@@ -124,6 +124,7 @@ Schedule bodies choose an interval, cron expression or one-time timestamp; see t
 | POST | `/runs/{id}/signals/{signal}` | `{"payload":{"ready":true}}`; named signal comes from the URL |
 | POST | `/runs/{id}/resume` | `{"step_id":"paused-step","payload":{}}` |
 | POST | `/runs/{id}/cancel` | Request cancellation, 200 |
+| POST | `/runs/{id}/terminate` | Immediately terminate a specific open execution with a reason, 200 |
 | POST | `/webhooks/{definition}/{path}` | JSON input object; start the configured published main workflow |
 
 Approvals, callbacks, signals and resumes return HTTP 200 with `{"accepted":true}` when the event is accepted. Acceptance does not mean the workflow has consumed it or completed. Despite the callback/webhook names, these routes are **not anonymous**: they require the human token, team scope and write permission. Cross-team run IDs are rejected before Temporal lookups/signals. There is no consumer event-delivery endpoint in v1. Named signals also target [independent Temporal handler paths](signal-handlers.md); an optional UUID `event_id` deduplicates handler invocations with the same sender and payload. Handler acceptance is not action completion.
@@ -132,7 +133,7 @@ A hard LLM budget limit pauses a workflow rather than completing/cancelling it. 
 
 ### Stop and resume semantics
 
-There is no general-purpose `/stop`, `/pause` or `/terminate` run endpoint. To stop permanently, request cancellation; this does not undo completed side effects and a canceled run cannot be resumed. To wait and later continue, design a Pause node into the workflow. Pausing a **schedule** prevents future scheduled starts; it does not pause an existing execution.
+Team admins and editors can request cooperative cancellation or immediately terminate an open team run from Run history. Termination requires the exact Temporal run ID and a reason. To wait and later continue, design a Pause node into the workflow. Pausing a **schedule** prevents future scheduled starts; it does not pause an existing execution.
 
 An editor/admin resumes an existing pause using its run ID and the step reported in `state.paused_step` or `state.paused_steps`:
 

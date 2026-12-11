@@ -69,11 +69,11 @@
   },
   "docs/studio-api.md": {
     "destination": "content/imported/studio-api.md",
-    "sha256": "5eb38df2161d112ac19245680926a70e519d24d17ec960690b7861536f5f37c7"
+    "sha256": "399aebcc56329ed366bb673250847cc54a37228a223fd313ec0b2fed90610fab"
   },
   "docs/workflow-api.md": {
     "destination": "content/imported/workflow-api.md",
-    "sha256": "85296ab759ae70005cf981cd44c6c8044944f2f73c983d07b4c6461eb600ebb4"
+    "sha256": "c7352dea0e735e7ebffdd625ff4dc81a64a3bbafc6f192d3f10a91929e3cb767"
   },
   "docs/deployment.md": {
     "destination": "content/imported/deployment.md",
@@ -105,7 +105,7 @@
   },
   "docs/review-dashboard.md": {
     "destination": "content/sources/docs/review-dashboard.md",
-    "sha256": "2c64833c6964489b36afbfa56e709c37c9b61d4611dfb60ba6980d2668d296f5"
+    "sha256": "f19f9d83db20022a59e4fcc9b0a74c10208a2e21d438982741e34c3c95366275"
   },
   "examples/typed-prompt.json": {
     "destination": "content/sources/examples/typed-prompt.json",
@@ -201,7 +201,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "b6de7314e79751177da04b00b23f83d00469a22c021129be381f0d962c7b26aa"
+    "sha256": "ec2e5aa814b8ace2d83ab3db064bb019132206c061080294c6a5529ac38952d4"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
@@ -233,11 +233,11 @@
   },
   "server/workflows/internal/api/server.go": {
     "destination": "content/sources/server/workflows/internal/api/server.go",
-    "sha256": "6b463094e432c7cb7994dbce12ccc7dc5926a6cc807994167cdd456091cf7ab6"
+    "sha256": "385259c576c3ecda8e15025b61b8208f1152ff055a791348aeaa12917a1593ca"
   },
   "server/workflows/internal/api/gateway_test.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway_test.go",
-    "sha256": "43ed680698b24d06da6e648727e6f7bb416f63437c22cc681b6e1171f5164b2e"
+    "sha256": "ccd3618076a802cf49f2b12304608123312b30e2b6abf053f75dc07d7df37be3"
   },
   "server/workflows/internal/api/api_version_test.go": {
     "destination": "content/sources/server/workflows/internal/api/api_version_test.go",

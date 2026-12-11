@@ -131,6 +131,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/studio/runs/{id}/signals/{signal}", s.signalRun)
 	s.mux.HandleFunc("POST /api/v1/studio/runs/{id}/resume", s.resumeRun)
 	s.mux.HandleFunc("POST /api/v1/studio/runs/{id}/cancel", s.cancelRun)
+	s.mux.HandleFunc("POST /api/v1/studio/runs/{id}/terminate", s.terminateRun)
 	s.mux.HandleFunc("POST /api/v1/studio/webhooks/{definition}/{path}", s.webhookRun)
 }
 

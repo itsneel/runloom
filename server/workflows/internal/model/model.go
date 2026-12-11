@@ -241,6 +241,7 @@ type ReviewCommand struct {
 	Reason          string         `json:"reason"`
 }
 type ApprovalGate struct {
+	HasDraft      bool          `json:"has_draft,omitempty"`
 	DueAt         string        `json:"due_at,omitempty"`
 	RemindAt      string        `json:"remind_at,omitempty"`
 	RemindWho     string        `json:"remind_who,omitempty"`

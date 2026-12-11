@@ -24,6 +24,7 @@ func (r *interpreter) escalateReview(key string, now time.Time) {
 	}
 	g.EscalatedFrom, g.Group = g.Group, g.EscalateTo
 	g.ClaimedBy, g.ClaimUntil = "", ""
+	g.HasDraft = false
 	delete(r.reviewDrafts, key)
 	delete(r.reviewFiles, key)
 	r.state.ReviewGroups[g.Group] = true

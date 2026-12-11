@@ -158,7 +158,7 @@ The API describes the execution in Temporal, then attempts its `status` query. `
 | `completed` | Execution finished successfully |
 | `failed` | Execution failed |
 | `canceled` | Execution acknowledged cancellation; single `l` in this field |
-| `terminated` | Execution was forcibly terminated externally; this API exposes cancellation, not termination |
+| `terminated` | Execution was forcibly terminated |
 | `timedout` | Execution timed out; the current wire value has no underscore |
 | `continuedasnew` | The described execution continued as a new run; not a normal result of the current JSON interpreter |
 
@@ -235,7 +235,11 @@ Resume does not satisfy approvals, callbacks or named-signal waits. Those use th
 
 ## Stop and pause distinctions
 
-There is no Runloom run `/stop`, `/pause` or `/terminate` endpoint. For permanent stopping, request cancellation and observe the final status. For planned suspension, define a Pause node or rely on the applicable hard-budget policy, then use resume when appropriate. Cancel is not a reversible pause. The schedule `/pause` and `/resume` actions only govern future scheduled triggers and do not suspend or resume an existing run.
+In Runloom Studio, open **Run history**, open the run, choose **Terminate run**, enter a reason and select **Confirm termination**. Team editors and admins can immediately terminate any open execution in their team, including a paused run or a run waiting for review. The audit trail records the actor and reason. Termination is permanent. External actions already performed remain in effect.
+
+The Studio API accepts `POST /api/v1/studio/runs/{workflow_id}/terminate` with the team header and JSON body `{"temporal_run_id":"<run ID from history>","reason":"Duplicate invoice run"}`. A nonblank reason of up to 500 characters is required. A successful response contains `{"terminated":true}`. A closed or superseded execution returns HTTP 409. After an interrupted request, refresh run history before trying again.
+
+For planned suspension, define a Pause node or rely on the applicable hard-budget policy, then use resume when appropriate. Cancel is not a reversible pause. The schedule `/pause` and `/resume` actions only govern future scheduled triggers and do not suspend or resume an existing run.
 
 ## Errors and retry safety
 

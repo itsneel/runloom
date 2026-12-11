@@ -4,12 +4,14 @@ The review team signs in at `/review/` on the Runloom Studio host. This independ
 
 ## Set up a review team
 
-1. As a Studio team admin, open `/review/`, select the team, and open **Team members**. Inbox is visible even before you join a review group. To receive tasks, add your own verified sign-in email with the group used by the workflow’s Approval node, then open **Inbox**.
+1. As a Studio team admin, open `/review/`, select the team, and open **Team members**. Inbox is visible even before you join a review group. When you add the first reviewer to a new group, Runloom enrolls you in that group too, provided your verified sign-in email meets the organization’s domain rule. Adding the first members by CSV has the same effect when you select **Apply import**. This applies to the person creating the group. For an existing group, confirm that your own email appears on the roster.
 2. To add one person, enter their verified sign-in email, review role and group under **Add a member**, then select **Add member**. For bulk changes, drop a CSV into **Import members** or select **choose a file**. The file must have the header `email,role,group`. Use the verified sign-in email, either `reviewer` or `review_manager`, and a group such as `claims`. Only Studio team admins can grant or remove the review manager role.
 3. For a CSV, select **Preview import**, check each addition or change, and select **Apply import**. An import accepts up to 1,000 distinct emails and 256 KiB. Reimporting the same rows preserves membership. The roster grants access when a person signs in through the identity provider. Arrange identity-provider access for anyone who cannot already sign in.
 4. To revoke review access, select **Remove** on the team roster. Independent Studio permissions are managed in Studio.
 
 Individual adds, CSV previews and CSV imports use the email domains assigned to the team’s organization in Keycloak. A domain must match exactly (case-insensitive). A disallowed address rejects the entire batch. Organizations without assigned domains accept any valid email address.
+
+If you belong to several groups, select **Review group** at the top of the inbox to switch between them.
 
 Select your name or initials at the bottom of the sidebar to open **My account**. It shows your email, selected team and review access. **Manage sign-in settings** opens your identity provider’s account page. Theme and sign-out controls are available in the sidebar.
 
@@ -22,7 +24,7 @@ Select your name or initials at the bottom of the sidebar to open **My account**
 
 ## Follow a run and act at a node
 
-1. Open **Run history** to see runs that have reached a review for your group. Open a run to see the pinned workflow version, timestamps and node executions, including repeated steps and parallel branches. The open timeline refreshes every five seconds. **Nodes not observed in this run** includes conditional paths that might never execute. The timeline retains up to 1,000 node occurrences. Runs from before the upgrade can have an incomplete timeline. Reviewers see the consumer labels assigned at start.
+1. In **Inbox**, select **Run history** to see runs that have reached a review for your group. Open a run to see the pinned workflow version, timestamps and node executions, including repeated steps and parallel branches. The open timeline refreshes every five seconds. **Nodes not observed in this run** includes conditional paths that might never execute. The timeline retains up to 1,000 node occurrences. Runs from before the upgrade can have an incomplete timeline. Reviewers see the consumer labels assigned at start.
 2. Choose **Review** on a waiting node. Claim the task to enter data. An author adds fields under **Reviewer inputs** in a grouped Approval node in Runloom Studio. Each field has an output key, a label, and a text, number, or yes/no type. An optional initial expression, such as `${steps.extract.output.invoice_total}`, shows the reviewer a value to verify or correct. Only place information intended for that review group in a field. The timeline exposes node labels and status. Raw node payloads are restricted to Studio.
 3. If the author selects **Require a file to approve**, they must specify allowed extensions and may set a lower size limit. Select the file, enter a decision reason, then confirm. **Reject** accepts the reason alone. One immutable file can be attached per claim. Retrying the same file is safe. If a different file was staged, let the lease expire and claim the task again.
 4. Downstream steps can use `${steps.verify.output.values.invoice_total}` after a node named `verify`. A completed file review also returns `file.path`, `file.name`, `file.size_bytes`, and `file.sha256` within the node output. For a storage connection, the receipt also includes `file.connection_id`. Its `file.path` is relative to the run folder and can be passed to a File node using the same connection. For **Team review volume**, the path is relative to the team’s upload volume. New uploads are stored under the run ID with a server-generated UUID and the allowed extension. The receipt preserves the original display name. Team members can download these uploads from **Workflow run history → Run details → Download all files**. The decision also records the authenticated reviewer and comment. A rejection follows the existing approval contract, so the author can branch on `approved`.
@@ -53,6 +55,8 @@ Upgrade Auth, Workflows, all workers, the Studio host, and the review UI image t
 
 ### Working through a review form
 
+The Inbox uses blue for **Available**, purple for **Mine**, orange for **Reminders**, and green for **Completed**. Yellow **Draft workflow** and **Saved draft** labels distinguish a draft test run from a reviewer’s saved answers.
+
 Choose **Available** to claim a task for your review group or **Mine** to reopen a claim. Expand **View run progress** to see the execution timeline beside the task. The workflow author chooses which sections, questions and evidence the reviewer sees. A correction can reveal a follow-up question or require a file. Read-only values come from the run.
 
 For a grouped form, **Save draft** preserves partial answers and the reason for the current claimant. Re-select local attachments after reopening. The final action depends on the node: approve or reject a decision, submit inputs, confirm verified values, or submit a file. **Completed** shows decisions for the group and links to their run timelines.
@@ -63,6 +67,8 @@ For a grouped form, **Save draft** preserves partial answers and the reason for 
 2. Select **Discrepant totals** and click **Try a new workflow**. Studio creates a draft in the selected project. Open **Test workflow** to run it. The supplied invoice totals 120 against a purchase order of 100.
 3. In the Review application, open **Available** and claim **Reconcile invoice INV-1042**. Set **Verified total** to 100, explain the correction, select a category and approve. The run returns the approved amount and category. On another fresh run, choose **Reject** and enter a reason to see the rejection path.
 4. To exercise automatic completion, test with matching totals. The result is `matched` and the run finishes without creating a review task.
+
+If the sample is running at **Review invoice discrepancy** and your inbox is empty, open the same run in Studio **Run history** and expand **Execution state & pause reasons**. Look in `waiting_approvals` for the entry with `step_id` equal to `invoice-review`. Its `group` and `task_id` identify the review for this execution. In the Review application, select the same team and open **My account** to compare your review group. A team admin can enroll your verified email in **Team members**. Refresh **Available** for unclaimed tasks or **Mine** for your active claims. If the saved state has a matching group and task ID but the task is absent in both views, check whether another reviewer has claimed it. An approval entry without a group uses the Studio approval flow.
 
 ## Review deadlines and escalation
 

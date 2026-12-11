@@ -19,11 +19,12 @@ func (c mcpCall) reviewGroups() ([]string, error) {
 	groups := []string{}
 	seen := map[string]bool{}
 	for _, member := range team.Reviewers {
-		if member.Disabled || member.Group == "" || seen[member.Group] {
-			continue
+		for _, group := range member.Groups() {
+			if !seen[group] {
+				seen[group] = true
+				groups = append(groups, group)
+			}
 		}
-		seen[member.Group] = true
-		groups = append(groups, member.Group)
 	}
 	sort.Strings(groups)
 	return groups, nil

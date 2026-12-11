@@ -6,21 +6,13 @@
     <nav aria-label="Review navigation">
       @if(team(); as team) {
       <button
-        [attr.aria-current]="!roster() && !history()?'page':null"
+        [attr.aria-current]="!roster()?'page':null"
         [disabled]="busy()"
         (click)="showRoster(false)"
       >
         <runloom-icon name="check" /> Inbox
       </button>
-      @if(team.role) {
-      <button
-        [attr.aria-current]="history()?'page':null"
-        (click)="showHistory()"
-        [disabled]="busy()"
-      >
-        <runloom-icon name="workflow" /> Run history
-      </button>
-      } @if(team.manage) {
+      @if(team.manage) {
       <button
         [attr.aria-current]="roster()?'page':null"
         [disabled]="busy()"
@@ -82,7 +74,7 @@
           <dd>{{ roleLabel(t) }}</dd>
           @if (t.group) {
           <dt>Review group</dt>
-          <dd>{{ t.group }}</dd>
+          <dd>{{ (t.groups ?? [t.group]).join(', ') }}</dd>
           } }
         </dl>
         @if (session.accountUrl; as url) {
@@ -99,10 +91,17 @@
           aria-hidden="true"
           >/</span
         ><strong
-          >{{roster()?'Team members':history()?'Run history':'Inbox'}}</strong
+          >{{roster()?'Team members':'Inbox'}}</strong
         >}
       </div>
       @if(team();as current){
+      @if(!roster() && (current.groups?.length ?? 0) > 1){
+      <label class="team-select">Review group
+        <select #groupSelect [value]="session.reviewGroup" [disabled]="busy()" (change)="selectGroup(groupSelect.value);groupSelect.value=session.reviewGroup">
+          @for(group of current.groups;track group){<option [value]="group">{{group}}</option>}
+        </select>
+      </label>
+      }
       <label class="team-select"
         >Team
         <select
@@ -123,9 +122,9 @@
       <div class="heading">
         <div>
           <h1>
-            {{roster()?'Review team':history()?'Run history':'Review inbox'}}
+            {{roster()?'Review team':'Review inbox'}}
           </h1>
-          <p>{{roster() || !current.role ? current.name : current.group}}</p>
+          <p>{{roster() || !current.role ? current.name : session.reviewGroup}}</p>
         </div>
         @if(!history()){<button (click)="refresh()" [disabled]="busy()">
           Refresh</button
@@ -145,7 +144,21 @@
           to the review team.
         </p>
       </section>
-      } @if(history() && team();as current){<rl-review-history
+      }
+      @if(!roster() && team()?.role){
+        <nav aria-label="Review inbox views" class="queue-tabs">
+          @for(tab of tabs;track tab){
+            <button [attr.data-queue]="tab" [attr.aria-pressed]="!history() && view()===tab" [disabled]="busy()" (click)="changeView(tab)">{{tab}}</button>
+          }
+          <button data-queue="History" [attr.aria-pressed]="history()" [disabled]="busy()" (click)="showHistory()">Run history</button>
+        </nav>
+        @if(team()?.role==='review_manager'){
+          <nav aria-label="Team deadline queues" class="queue-tabs manager-queues">
+            @for(tab of managerTabs;track tab){<button [attr.data-queue]="tab" [attr.aria-pressed]="!history() && view()===tab" [disabled]="busy()" (click)="changeView(tab)">{{tab}}</button>}
+          </nav>
+        }
+      }
+      @if(history() && team();as current){<rl-review-history
         [team]="current.id"
         [session]="session"
         [initial]="initialRun()"
@@ -171,20 +184,6 @@
               >{{managerFilter()?summaries().length:view()==='Completed'?completed().length:visibleTasks().length}}</span
             >
           </div>
-          <nav aria-label="Queue filter" class="queue-tabs">
-            @for(tab of tabs;track tab){<button
-              [attr.aria-pressed]="view()===tab"
-              [disabled]="busy()"
-              (click)="changeView(tab)"
-            >
-              {{tab}}</button
-            >}
-          </nav>
-          @if(team()?.role==='review_manager'){
-            <nav aria-label="Team deadline queues" class="queue-tabs">
-              @for(tab of managerTabs;track tab){<button [attr.aria-pressed]="view()===tab" [disabled]="busy()" (click)="changeView(tab)">{{tab}}</button>}
-            </nav>
-          }
           @if(managerFilter()){
             <p class="empty">{{view()==='Due soon'?'Due within 24 hours across this team.':'Across this team.'}}</p>
             @for(row of summaries();track row.workflow+':'+row.task){
@@ -194,8 +193,9 @@
             } @empty {<p class="empty">No matching tasks.</p>}
           } @else if(view()==='Completed'){ @for(t of completed();track
           t.run+':'+t.task){<button class="task" (click)="showHistory(t)">
-            <strong>{{t.definition}}</strong
-            ><span>{{outcome[t.operation]}} · {{t.actor}}</span
+            <strong>{{t.definition}}</strong>
+            @if(t.draft_run){<small class="draft-chip">Draft workflow</small>}
+            <span>{{outcome[t.operation]}} · {{t.actor}}</span
             ><small>{{t.at|date:'medium'}} · {{t.status}}</small
             >@if(t.tags?.length){<small>{{t.tags.join(' · ')}}</small>}</button
           >}@empty{
@@ -216,6 +216,8 @@
               ><runloom-icon name="workflow" />{{t.definition}}</span
             >
             <strong>{{t.prompt}}</strong>
+            @if(t.draft_run){<small class="draft-chip">Draft workflow</small>}
+            @if(t.has_draft && mine(t)){<small class="draft-chip">Saved draft</small>}
             @if(t.due_at){<small>Due {{t.due_at|date:'medium'}}</small>}
             @if(reminded(t)){<small>Review reminder</small>}
             @if(t.escalated_from){<small>Overdue · handed off from {{t.escalated_from}}</small>}
@@ -238,6 +240,8 @@
               <runloom-icon name="workflow" />{{t.definition}}
             </div>
             <h2>{{t.prompt}}</h2>
+            @if(t.draft_run){<small class="draft-chip">Draft workflow</small>}
+            @if(t.has_draft && mine(t)){<small class="draft-chip">Saved draft</small>}
             <details #timeline (toggle)="timelineOpen.set(timeline.open)">
               <summary>View run progress</summary>
               @if(timelineOpen()){@for(item of [t];track
@@ -348,7 +352,7 @@
                     manager':'Reviewer'}}</span
                   >
                 </td>
-                <td>{{m.group}}</td>
+                <td>{{ [m.group].concat(m.additional_groups ?? []).join(', ') }}</td>
                 <td>
                   @if(team()?.admin||m.role==='reviewer'){
                   <button

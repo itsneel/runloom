@@ -3,6 +3,7 @@ package access
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -94,4 +95,55 @@ func TestReviewEnrollmentKeepsStudioRolesIndependent(t *testing.T) {
 	if role != "editor" {
 		t.Fatal("removal revoked Studio role")
 	}
+}
+
+func TestGroupCreatorKeepsBothGroupsAndPreviewDoesNotEnroll(t *testing.T) {
+	ctx := t.Context()
+	repo, err := Open(ctx, "file", "", "", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close(ctx)
+	d := Directory{Repo: repo}
+	u := User{ID: "owner", Email: "owner@example.org"}
+	if _, err = d.Bind(ctx, u); err != nil {
+		t.Fatal(err)
+	}
+	org, err := d.CreateOrg(ctx, u, "Example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	team, err := d.CreateTeam(ctx, u, org, "Review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	update := func(op, group string) {
+		t.Helper()
+		row, err := NewReviewMember(group+"@example.org", "reviewer", group)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = d.Update(ctx, func(s *State) error { _, _, err := ManageReview(s, u, team, op, []ReviewMember{row}); return err })
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(want ...string) {
+		t.Helper()
+		s, _, err := repo.Read(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := s.Orgs[org].Teams[team].Reviewers[u.Email]
+		if !slices.Equal(m.Groups(), want) || len(want) > 0 && (m.Subject != u.ID || m.Role != "reviewer") {
+			t.Fatalf("unexpected creator membership: %+v", m)
+		}
+	}
+	update("preview", "finance")
+	check()
+	update("add", "finance")
+	check("finance")
+	update("import", "billing")
+	update("import", "billing")
+	check("finance", "billing")
 }

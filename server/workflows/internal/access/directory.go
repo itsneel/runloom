@@ -33,12 +33,22 @@ type Member struct {
 	Role   string `json:"role"`
 }
 type ReviewMember struct {
-	Email    string `json:"email"`
-	Subject  string `json:"subject,omitempty"`
-	Role     string `json:"role"`
-	Group    string `json:"group"`
-	Disabled bool   `json:"disabled,omitempty"`
+	AdditionalGroups []string `json:"additional_groups,omitempty"`
+	Email            string   `json:"email"`
+	Subject          string   `json:"subject,omitempty"`
+	Role             string   `json:"role"`
+	Group            string   `json:"group"`
+	Disabled         bool     `json:"disabled,omitempty"`
 }
+
+// Groups includes the primary roster assignment and groups this member also created.
+func (m ReviewMember) Groups() []string {
+	if m.Disabled || m.Group == "" {
+		return nil
+	}
+	return append([]string{m.Group}, m.AdditionalGroups...)
+}
+
 type Team struct {
 	Reviewers map[string]ReviewMember `json:"reviewers,omitempty"`
 	ID        string                  `json:"id"`

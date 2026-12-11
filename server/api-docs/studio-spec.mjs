@@ -586,7 +586,7 @@ export function studioSpec(workflow, schedule) {
       title: 'Runloom Studio API',
       version: '1.0.0',
       description:
-        'APIs for the Angular host, workflow builder and management application. Verified human Studio access tokens only; machine tokens are rejected. Team viewers read; editors/admins author and operate team runs. Organization owners/admins have effective team-admin access. Project folders do not grant execution permissions. Try it out sends REAL requests. There is no general run pause/stop/terminate endpoint. Resume targets a designed or budget pause. Studio starts/tests/webhooks have NO durable Idempotency-Key guarantee.',
+        'APIs for the Angular host, workflow builder and management application. Verified human Studio access tokens only; machine tokens are rejected. Team viewers read; editors/admins author and operate team runs. Organization owners/admins have effective team-admin access. Project folders do not grant execution permissions. Try it out sends REAL requests. Team editors and admins can terminate an open execution. Resume targets a designed or budget pause. Studio starts/tests/webhooks have NO durable Idempotency-Key guarantee.',
     },
     servers: [{ url: '/api/v1/studio' }],
     security: [{ studioBearer: [] }],
@@ -1219,10 +1219,15 @@ export function studioSpec(workflow, schedule) {
     description:
       'Deliver to a declared independent signal handler or an inline named-signal wait. Human editor/admin authentication and team scope required. With event_id, known handler payloads are prevalidated; 409 means closed and 429 means a queue/event limit. Accepted does not mean processed. Consumer service-account delivery is not provided.',
   });
+  add('post', '/runs/{id}/terminate', 'terminateRun', 'Runs', 'Immediately terminate an open team run', {
+    body: obj({ temporal_run_id: str(), reason: { type: 'string', minLength: 1, maxLength: 500 } }, ['temporal_run_id', 'reason']),
+    result: obj({ terminated: bool }),
+    description: 'Requires a team editor or admin. Applies to running, waiting and paused executions. The reason and authenticated actor are recorded. A closed or superseded execution returns 409.',
+  });
   add('post', '/runs/{id}/cancel', 'cancelRun', 'Runs', 'Request cooperative cancellation', {
     result: obj({ cancelled: bool }),
     description:
-      '200 acknowledges the request, not completed cancellation. Poll temporal_status. Cannot undo effects or resume a canceled run. No force termination or general pause endpoint.',
+      '200 acknowledges the request, not completed cancellation. Poll temporal_status. Cannot undo effects or resume a canceled run. For immediate termination, use the separate terminate endpoint.',
   });
   add(
     'post',
@@ -1544,7 +1549,7 @@ export function studioSpec(workflow, schedule) {
   );
   // Keep generated documentation aligned with execution identity/visibility.
   spec.info.description =
-    'APIs for the Angular host, workflow builder and management application. Verified human Studio access tokens only; machine tokens are rejected. Viewers read authoring resources; editors/admins author and operate workflows. Team viewers, editors and admins can inspect all runs in their team. Schedule and standalone audit reads require an authorized sensitive-data role. Organization owners/admins have effective team-admin access. Configured authentication-strength/freshness checks also apply. Workflow operations return X-Runloom-Request-ID audit receipts; a 503 may mean an operation completed but its outcome receipt could not be persisted. Project folders do not grant execution permissions. Try it out sends REAL requests. There is no general run pause/stop/terminate endpoint. Resume targets a designed or budget pause. Studio starts/tests/webhooks have NO durable Idempotency-Key guarantee: do not blindly retry uncertain starts.';
+    'APIs for the Angular host, workflow builder and management application. Verified human Studio access tokens only; machine tokens are rejected. Viewers read authoring resources; editors/admins author and operate workflows. Team viewers, editors and admins can inspect all runs in their team. Schedule and standalone audit reads require an authorized sensitive-data role. Organization owners/admins have effective team-admin access. Configured authentication-strength/freshness checks also apply. Workflow operations return X-Runloom-Request-ID audit receipts; a 503 may mean an operation completed but its outcome receipt could not be persisted. Project folders do not grant execution permissions. Try it out sends REAL requests. Team editors and admins can terminate an open execution. Resume targets a designed or budget pause. Studio starts/tests/webhooks have NO durable Idempotency-Key guarantee: do not blindly retry uncertain starts.';
   spec.tags.push({ name: 'Connections' });
   paths['/orgs/{org}/teams/{team}/connections'] = {
     get: {

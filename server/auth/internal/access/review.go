@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -34,12 +35,13 @@ func reviewOnly(s State, u User) bool {
 }
 
 type ReviewTeam struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Role   string `json:"role"`
-	Group  string `json:"group,omitempty"`
-	Manage bool   `json:"manage"`
-	Admin  bool   `json:"admin"`
+	Groups []string `json:"groups,omitempty"`
+	ID     string   `json:"id"`
+	Name   string   `json:"name"`
+	Role   string   `json:"role"`
+	Group  string   `json:"group,omitempty"`
+	Manage bool     `json:"manage"`
+	Admin  bool     `json:"admin"`
 }
 
 func ReviewTeams(s State, u User) []ReviewTeam {
@@ -53,7 +55,7 @@ func ReviewTeams(s State, u User) []ReviewTeam {
 				m = ReviewMember{}
 			}
 			if admin || m.Role != "" {
-				teams = append(teams, ReviewTeam{t.ID, t.Name, m.Role, m.Group, admin || m.Role == "review_manager", admin})
+				teams = append(teams, ReviewTeam{ID: t.ID, Name: t.Name, Role: m.Role, Group: m.Group, Groups: m.Groups(), Manage: admin || m.Role == "review_manager", Admin: admin})
 			}
 		}
 	}
@@ -116,7 +118,7 @@ func ParseReviewCSV(raw string) ([]ReviewMember, error) {
 		}
 		email := m.Email
 		if prev, ok := seen[email]; ok {
-			if prev != m {
+			if prev.Role != m.Role || prev.Group != m.Group {
 				return nil, invalid("conflicting rows for an email")
 			}
 			continue
@@ -185,7 +187,18 @@ func ManageReview(s *State, u User, team, op string, rows []ReviewMember) ([]Rev
 	if t.Reviewers == nil {
 		t.Reviewers = map[string]ReviewMember{}
 	}
+	known := map[string]bool{}
+	for _, member := range t.Reviewers {
+		for _, group := range member.Groups() {
+			known[group] = true
+		}
+	}
+	var created []string
 	for _, m := range rows {
+		if op != "remove" && !known[m.Group] {
+			known[m.Group] = true
+			created = append(created, m.Group)
+		}
 		old, ok := t.Reviewers[m.Email]
 		if !admin && (m.Role == "review_manager" || old.Role == "review_manager") {
 			return nil, nil, ErrForbidden
@@ -197,6 +210,9 @@ func ManageReview(s *State, u User, team, op string, rows []ReviewMember) ([]Rev
 		if ok {
 			action = "updated"
 			m.Subject = old.Subject
+			if !old.Disabled && m.Group == old.Group {
+				m.AdditionalGroups = old.AdditionalGroups
+			}
 		}
 		if op == "remove" {
 			if !ok || old.Disabled {
@@ -206,13 +222,34 @@ func ManageReview(s *State, u User, team, op string, rows []ReviewMember) ([]Rev
 			m.Disabled = true
 			action = "removed"
 		}
-		if m == old {
+		if ok && m.Disabled == old.Disabled && m.Role == old.Role && m.Group == old.Group && slices.Equal(m.AdditionalGroups, old.AdditionalGroups) {
 			action = "unchanged"
 		}
 		changes = append(changes, ReviewChange{m.Email, action})
 		if op != "preview" && action != "unchanged" {
 			t.Reviewers[m.Email] = m
 			audit(s, org, u.ID, "review.member."+action, team+"/"+m.Email)
+		}
+	}
+	// A group first exists when its first roster row is applied.
+	email, err := cleanEmail(u.Email)
+	if len(created) > 0 && op != "preview" && err == nil && checkReviewDomain(o, email) == nil {
+		creator := t.Reviewers[email]
+		if creator.Subject != "" && creator.Subject != u.ID {
+			return nil, nil, ErrForbidden
+		}
+		for _, group := range created {
+			if slices.Contains(creator.Groups(), group) {
+				continue
+			}
+			if creator.Disabled || creator.Group == "" {
+				creator = ReviewMember{Email: email, Subject: u.ID, Role: "reviewer", Group: group}
+			} else {
+				creator.AdditionalGroups = append(creator.AdditionalGroups, group)
+			}
+			creator.Subject = u.ID
+			t.Reviewers[email] = creator
+			audit(s, org, u.ID, "review.group.creator_enrolled", team+"/"+group)
 		}
 	}
 	o.Teams[team] = t

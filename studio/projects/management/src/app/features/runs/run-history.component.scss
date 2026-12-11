@@ -85,3 +85,14 @@ td .run-tag { align-items: center; }
     }
   }
 }
+
+.terminate-action { color: var(--rl-danger); }
+.terminate-form {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--rl-danger);
+  border-radius: 8px;
+  h3, p { margin: 0; }
+  label { display: grid; gap: 4px; }
+}

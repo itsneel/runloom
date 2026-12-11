@@ -25,6 +25,7 @@ import type { RunHistory, RunRecord } from './models/run.models';
 })
 export class RunHistoryDashboard implements OnChanges, OnDestroy {
   @Input() teamId = '';
+  @Input() canTerminate = false;
   private readonly api = inject(DashboardApi);
   private readonly cd = inject(ChangeDetectorRef);
   @ViewChild('detailsDialog') private detailsDialog?: ElementRef<HTMLDialogElement>;
@@ -53,6 +54,11 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   detailBusy = false;
   downloading = false;
   downloadMessage = '';
+  terminationOpen = false;
+  terminationBusy = false;
+  terminationReason = '';
+  terminationMessage = '';
+  private terminationGeneration = 0;
   private downloadGeneration = 0;
   error = '';
   detailError = '';
@@ -200,7 +206,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       detailGeneration = ++this.detailGeneration;
     const reveal = this.selectedId !== id;
     this.selectedId = id;
-    if (reveal) { this.detail = undefined; this.resetDownload(); }
+    if (reveal) { this.detail = undefined; this.resetDownload(); this.resetTermination(); }
     this.detailError = '';
     this.detailBusy = true;
     const dialog = this.detailsDialog?.nativeElement;
@@ -258,7 +264,41 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
+  private resetTermination(): void {
+    this.terminationGeneration++;
+    this.terminationOpen = false;
+    this.terminationBusy = false;
+    this.terminationReason = '';
+    this.terminationMessage = '';
+  }
+  async terminate(): Promise<void> {
+    const run = this.detail?.run;
+    const reason = this.terminationReason.trim();
+    if (!this.canTerminate || !this.terminationOpen || this.terminationBusy || !reason ||
+        !run?.temporal_run_id || run.temporal_status !== 'running') return;
+    const generation = ++this.terminationGeneration;
+    this.terminationBusy = true;
+    this.terminationMessage = '';
+    try {
+      await this.api.post(this.teamId, `runs/${encodeURIComponent(run.workflow_id)}/terminate`, {
+        temporal_run_id: run.temporal_run_id, reason,
+      });
+      if (generation !== this.terminationGeneration) return;
+      this.terminationOpen = false;
+      this.terminationReason = '';
+      this.terminationMessage = 'Run terminated.';
+      await this.load();
+    } catch (error) {
+      if (generation !== this.terminationGeneration) return;
+      this.terminationMessage = errorMessage(error);
+      await this.open(run.workflow_id);
+    } finally {
+      if (generation === this.terminationGeneration) this.terminationBusy = false;
+      this.cd.markForCheck();
+    }
+  }
   close(): void {
+    this.resetTermination();
     this.resetDownload();
     this.detailsDialog?.nativeElement.close();
     clearTimeout(this.detailTimer);

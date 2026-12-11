@@ -26,3 +26,16 @@ rl-review .sidebar-foot runloom-theme-picker > button.trigger {
     min-height: 44px;
   }
 }
+
+.draft-chip {
+  display: inline-block;
+  align-self: start;
+  width: fit-content;
+  padding: .12rem .5rem;
+  border: 1px solid #c69622;
+  border-radius: .4rem;
+  background: #fff2b8;
+  color: #624400;
+  font-size: .75rem;
+  font-weight: 650;
+}

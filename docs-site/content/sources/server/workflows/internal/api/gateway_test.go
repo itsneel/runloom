@@ -99,6 +99,7 @@ func TestGatewayTenantAndRoleBoundaries(t *testing.T) {
 		{"GET", "/api/v1/studio/audit", "viewer", teamA, "", 403},
 		{"GET", "/api/v1/studio/schedules", "viewer", teamA, "", 403},
 		{"POST", "/api/v1/studio/code/test", "viewer", teamA, `{}`, 403},
+		{"POST", "/api/v1/studio/runs/another-members-run/terminate", "viewer", teamA, `{}`, 403},
 		{"POST", "/api/v1/studio/code/test", "", teamA, `{}`, 401},
 		{"POST", "/api/v1/studio/code/test", "bob", teamA, `{}`, 403},
 		{"POST", "/api/v1/studio/code/test", "alice", teamA, `{}`, 422},
@@ -193,7 +194,7 @@ func TestGatewayTenantAndRoleBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, test := range []struct{ method, path string }{{"GET", "/api/v1/studio/runs/other-team-run"}, {"GET", "/api/v1/studio/runs/other-team-run/llm-usage"}, {"GET", "/api/v1/studio/runs/other-team-run/history"}, {"GET", "/api/v1/studio/runs/other-team-run/files.zip"}, {"POST", "/api/v1/studio/runs/other-team-run/cancel"}, {"POST", "/api/v1/studio/callbacks/other-team-run/echo"}, {"POST", "/api/v1/studio/runs/other-team-run/signals/ready"}} {
+	for _, test := range []struct{ method, path string }{{"GET", "/api/v1/studio/runs/other-team-run"}, {"GET", "/api/v1/studio/runs/other-team-run/llm-usage"}, {"GET", "/api/v1/studio/runs/other-team-run/history"}, {"GET", "/api/v1/studio/runs/other-team-run/files.zip"}, {"POST", "/api/v1/studio/runs/other-team-run/cancel"}, {"POST", "/api/v1/studio/runs/other-team-run/terminate"}, {"POST", "/api/v1/studio/callbacks/other-team-run/echo"}, {"POST", "/api/v1/studio/runs/other-team-run/signals/ready"}} {
 		if w := call(test.method, test.path, "alice", teamA, `{}`); w.Code != 404 {
 			t.Fatal("cross-team Temporal operation accepted", test.path, w.Code)
 		}

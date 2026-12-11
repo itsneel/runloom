@@ -53,6 +53,16 @@ try {
     });
   };
   await signIn();
+  const views = page.getByRole("navigation", { name: "Review inbox views" });
+  assert.equal(await page.getByRole("navigation", { name: "Review navigation" }).getByText("Run history").count(), 0);
+  const colors = [];
+  for (const name of ["Available", "Mine", "Reminders", "Completed"]) {
+    colors.push(await views.getByRole("button", { name, exact: true }).evaluate(button => getComputedStyle(button, "::before").backgroundColor));
+  }
+  assert.equal(new Set(colors).size, 4);
+  await views.getByRole("button", { name: "Run history" }).click();
+  await page.getByRole("region", { name: "Runs", exact: true }).waitFor();
+  await views.getByRole("button", { name: "Available", exact: true }).click();
   await page
     .getByRole("button", { name: /Reconcile invoice INV-1042/ })
     .click();
@@ -67,6 +77,7 @@ try {
     .selectOption("Incorrect charge");
   await page.getByRole("button", { name: "Save draft" }).click();
   await page.getByText(/Draft saved\./).waitFor();
+  await page.getByText("Saved draft", { exact: true }).first().waitFor();
   await page.reload();
   await signIn();
   await page.getByRole("button", { name: "Mine", exact: true }).click();

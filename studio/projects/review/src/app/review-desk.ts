@@ -16,6 +16,7 @@ import { ReviewHistory } from "./review-history";
 import { ReviewSession } from "./review-session";
 
 interface Team {
+  groups?: string[];
   id: string;
   name: string;
   role: string;
@@ -24,6 +25,8 @@ interface Team {
   admin: boolean;
 }
 export interface Task {
+  has_draft?: boolean;
+  draft_run?: boolean;
   sequence?: number;
   upload?: { extensions: string[]; max_size_bytes?: number };
   fields?: ReviewField[];
@@ -46,6 +49,7 @@ export interface Task {
 interface QueueSummary { workflow: string; task: string; group: string; due_at?: string; escalated_from?: string; assigned: boolean }
 type QueueView = "Available" | "Mine" | "Reminders" | "Completed" | "Unassigned" | "Due soon" | "Overdue";
 interface CompletedTask {
+  draft_run?: boolean;
   workflow: string;
   run: string;
   task: string;
@@ -58,6 +62,7 @@ interface CompletedTask {
   changed_fields?: string[];
 }
 interface Member {
+  additional_groups?: string[];
   email: string;
   role: string;
   group: string;
@@ -122,6 +127,8 @@ export class ReviewDesk implements OnInit {
     this.dirty.set(false);
     this.chosen.set(undefined);
     this.summaries.set([]);
+    this.history.set(false);
+    this.initialRun.set(undefined);
     this.view.set(view);
     this.refresh();
   }
@@ -227,7 +234,12 @@ export class ReviewDesk implements OnInit {
     if (!this.leave()) return;
     void this.perform(() => this.switchTeam(id));
   }
-  private async switchTeam(id: string) {
+  selectGroup(group: string) {
+    const team = this.team();
+    if (!team?.groups?.includes(group) || !this.leave()) return;
+    void this.perform(() => this.switchTeam(team.id, group));
+  }
+  private async switchTeam(id: string, group?: string) {
     const team = this.teams().find((t) => t.id === id);
     if (!team) return;
     this.stagedFile = undefined;
@@ -238,6 +250,7 @@ export class ReviewDesk implements OnInit {
     this.next.set(0);
     this.view.set("Available");
     this.summaries.set([]);
+    this.session.reviewGroup = group || team.group || "";
     this.team.set(team);
     this.history.set(false);
     this.initialRun.set(undefined);
@@ -276,7 +289,8 @@ export class ReviewDesk implements OnInit {
       team &&
       team.id === selected &&
       team.role === this.team()?.role &&
-      team.group === this.team()?.group
+      team.group === this.team()?.group &&
+      (!this.session.reviewGroup || (team.groups ?? [team.group]).includes(this.session.reviewGroup))
     ) {
       this.team.set(team);
       this.roster.set(false);
@@ -284,6 +298,7 @@ export class ReviewDesk implements OnInit {
     } else if (team) {
       await this.switchTeam(team.id);
     } else {
+      this.session.reviewGroup = "";
       this.team.set(undefined);
       this.tasks.set([]);
       this.chosen.set(undefined);
@@ -348,6 +363,7 @@ export class ReviewDesk implements OnInit {
     this.history.set(true);
   }
   openTask(task: Task) {
+    this.view.set(this.mine(task) ? "Mine" : "Available");
     this.history.set(false);
     this.roster.set(false);
     this.pick(task);
@@ -523,6 +539,9 @@ export class ReviewDesk implements OnInit {
         await this.restoreDraft(claimed);
         this.notice.set("Claimed for 15 minutes.");
       } else if (operation === "save-draft") {
+        const saved = { ...task, has_draft: true };
+        this.chosen.set(saved);
+        this.tasks.update(rows => rows.map(row => row.run === task.run && row.task_id === task.task_id ? saved : row));
         this.dirty.set(false);
         this.notice.set(
           "Draft saved. Attachments must be selected again when you reopen it.",
@@ -574,6 +593,22 @@ export class ReviewDesk implements OnInit {
       this.fileName.set(file.name);
     });
   }
+  private async reloadRoster(preferredGroup?: string) {
+    const id = this.team()?.id;
+    await this.loadTeams();
+    const team = this.teams().find(t => t.id === id);
+    if (!team) {
+      this.team.set(undefined);
+      this.members.set([]);
+      this.session.reviewGroup = "";
+      return;
+    }
+    const groups = team.groups ?? [team.group];
+    if (preferredGroup && groups.includes(preferredGroup)) this.session.reviewGroup = preferredGroup;
+    else if (!groups.includes(this.session.reviewGroup)) this.session.reviewGroup = team.group || "";
+    this.team.set(team);
+    await this.load();
+  }
   importMembers(apply: boolean) {
     void this.perform(async () => {
       const data = await this.session.call<{ changes: Change[] }>(
@@ -583,7 +618,7 @@ export class ReviewDesk implements OnInit {
       );
       if (apply) {
         this.clearUpload();
-        await this.load();
+        await this.reloadRoster();
         this.notice.set("Review membership updated.");
       } else this.preview.set(data.changes);
     });
@@ -598,7 +633,7 @@ export class ReviewDesk implements OnInit {
       // A change to the roster invalidates any earlier bulk preview.
       this.preview.set([]);
       form.reset();
-      await this.load();
+      await this.reloadRoster(group.trim());
       this.notice.set(
         result.changes[0]?.action === "unchanged"
           ? "This person is already a review team member."
@@ -613,7 +648,7 @@ export class ReviewDesk implements OnInit {
         this.path("members/" + encodeURIComponent(member.email)),
         "DELETE",
       );
-      await this.load();
+      await this.reloadRoster();
     });
   }
 }

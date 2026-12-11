@@ -13,7 +13,7 @@
       [attr.aria-pressed]="detail()?.summary?.run===r.run"
       (click)="open(r)"
     >
-      <strong>{{r.definition}} · v{{r.version}}</strong
+      <strong>{{r.definition}} @if(r.version){ · v{{r.version}} } @else { <small class="draft-chip">Draft workflow</small> }</strong
       ><span>{{r.started_at|date:'medium'}} · {{r.status}}</span>
       @if(r.tags?.length){<span>{{r.tags.join(' · ')}}</span>}</button
     >}@empty{
@@ -25,7 +25,7 @@
   } @if(detail();as d){
   <section aria-label="Run timeline">
     <header>
-      <h2>{{d.summary.definition}} · v{{d.summary.version}}</h2>
+      <h2>{{d.summary.definition}} @if(d.summary.version){ · v{{d.summary.version}} } @else { <small class="draft-chip">Draft workflow</small> }</h2>
       <span>{{d.summary.status}} · {{d.summary.started_at|date:'medium'}}</span>
     </header>
     @for(t of d.tasks; track t.task_id){@if(!embedded() && !t.sequence){<button

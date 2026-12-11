@@ -9,6 +9,7 @@ import (
 )
 
 type completedReview struct {
+	DraftRun bool `json:"draft_run,omitempty"`
 	model.ReviewEvent
 	Workflow   string   `json:"workflow"`
 	Run        string   `json:"run"`
@@ -39,7 +40,7 @@ func (s *Server) completedReviews(w http.ResponseWriter, r *http.Request, group 
 		}
 		for _, e := range row.State.ReviewDecisions {
 			if e.Group == group && e.Operation != "escalate" {
-				tasks = append(tasks, completedReview{e, row.WorkflowID, row.TemporalRunID, row.DefinitionID, reviewSummary(row).Status, row.Tags})
+				tasks = append(tasks, completedReview{DraftRun: row.DefinitionVersion == 0, ReviewEvent: e, Workflow: row.WorkflowID, Run: row.TemporalRunID, Definition: row.DefinitionID, Status: reviewSummary(row).Status, Tags: row.Tags})
 			}
 		}
 	}

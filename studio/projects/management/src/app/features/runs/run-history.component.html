@@ -160,6 +160,8 @@
       </div>
       <div class="actions">
         <button *ngIf="detail" (click)="downloadFiles()" [disabled]="downloading">{{ downloading ? 'Preparing ZIP…' : 'Download all files' }}</button>
+        <button *ngIf="canTerminate && detail?.run?.temporal_status === 'running' && !terminationOpen"
+          class="terminate-action" (click)="terminationOpen = true; terminationMessage = ''">Terminate run</button>
         <button autofocus (click)="close()">Close details</button>
       </div>
     </div>
@@ -168,6 +170,18 @@
       <p class="empty error" role="alert" *ngIf="detailError">
         {{ detailError }} <button (click)="open(selectedId)">Retry details</button>
       </p>
+      <form class="terminate-form" *ngIf="canTerminate && terminationOpen && detail?.run?.temporal_status === 'running'" (ngSubmit)="terminate()">
+        <h3>Terminate this run?</h3>
+        <p>This permanently stops the execution, including any pending review. Completed external actions cannot be undone.</p>
+        <label>Termination reason
+          <textarea name="terminationReason" [(ngModel)]="terminationReason" required maxlength="500" rows="2" [disabled]="terminationBusy"></textarea>
+        </label>
+        <div class="actions">
+          <button type="button" [disabled]="terminationBusy" (click)="terminationOpen = false; terminationReason = ''; terminationMessage = ''">Keep running</button>
+          <button type="submit" class="terminate-action" [disabled]="terminationBusy || !terminationReason.trim()">{{ terminationBusy ? 'Terminating…' : 'Confirm termination' }}</button>
+        </div>
+      </form>
+      <p *ngIf="terminationMessage" role="status">{{ terminationMessage }}</p>
       <p *ngIf="downloadMessage" role="status">{{ downloadMessage }}</p>
       <runloom-execution-timeline *ngIf="detail as history" [history]="history" />
       <div class="detail-grid" *ngIf="detail as history">

@@ -38,6 +38,7 @@ func (r *interpreter) review(ctx workflow.Context, cmd model.ReviewCommand) (mod
 		}
 		if g.ClaimedBy != cmd.Actor {
 			delete(r.reviewDrafts, g.TaskID)
+			g.HasDraft = false
 		}
 		delete(r.reviewFiles, g.TaskID)
 		g.ClaimedBy = cmd.Actor
@@ -59,6 +60,11 @@ func (r *interpreter) review(ctx workflow.Context, cmd model.ReviewCommand) (mod
 				return model.ReviewResult{Invalid: "reason is too long"}, nil
 			}
 			r.reviewDrafts[g.TaskID] = model.ReviewDraft{Values: answers, Reason: cmd.Reason}
+			g.HasDraft = true
+			r.state.WaitingApprovals[g.TaskID] = g
+			if r.state.WaitingApproval != nil && r.state.WaitingApproval.TaskID == g.TaskID {
+				r.state.WaitingApproval = &g
+			}
 		}
 		result := model.ReviewResult{Fingerprint: cmd.Fingerprint, Applied: true, ClaimUntil: g.ClaimUntil}
 		if draft, ok := r.reviewDrafts[g.TaskID]; ok {
