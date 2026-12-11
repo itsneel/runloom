@@ -67,10 +67,19 @@ try {
  await library.getByRole('searchbox',{name:'Search prompts',exact:true}).fill('');
  await page.getByRole('button',{name:'Run history',exact:true}).click();
  await runs.locator('tbody tr').first().waitFor();
- assert.equal(await runs.locator('tbody tr').count(),20);
- await runs.getByRole('button',{name:'Next runs',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('runloom-run-history tbody tr').length===12);
- await runs.getByRole('combobox',{name:'Status',exact:true}).selectOption('failed');await page.waitForFunction(()=>document.querySelectorAll('runloom-run-history tbody tr').length===11);
- await runs.getByRole('button',{name:'Clear filters',exact:true}).click();
+ const next=runs.getByRole('button',{name:'Next runs',exact:true});
+ const pageRows=async n=>{await runs.locator('.pagination span').filter({hasText:`Page ${n} of`}).waitFor();await page.waitForFunction(()=>!window.ng.getComponent(document.querySelector('runloom-run-history')).busy);return runs.locator('small.run-id').allTextContents();};
+ // 32 seeded runs load 10 at a time: pages of 10, 10, 10 and 2.
+ for(const [n,size] of [[1,10],[2,10],[3,10],[4,2]]){if(n>1)await next.click();assert.equal((await pageRows(n)).length,size);}
+ assert(await next.isDisabled());
+ // 11 of the loaded runs failed: a filtered page of 10, then 1.
+ await runs.getByRole('combobox',{name:'Status',exact:true}).selectOption('failed');assert.equal((await pageRows(1)).length,10);
+ await next.click();assert.equal((await pageRows(2)).length,1);
+ await runs.getByRole('button',{name:'Clear filters',exact:true}).click();assert.equal((await pageRows(1)).length,10);
+ // Oldest first from a fresh 10-run load: Next fetches older runs without repeating any.
+ await runs.getByRole('button',{name:'Sort by started'}).click();await runs.locator('th[aria-sort="ascending"]').filter({hasText:'Started'}).waitFor();
+ const seen=[];for(let n=1;;n++){const ids=await pageRows(n);assert.deepEqual(ids,[...ids].sort());seen.push(...ids);if(await next.isDisabled())break;await next.click();}
+ assert.equal(seen.length,32);assert.equal(new Set(seen).size,32);
  await runs.getByRole('button',{name:'Sort by duration'}).click();await runs.locator('th[aria-sort="descending"]').filter({hasText:'Duration'}).waitFor();
  await runs.getByRole('button',{name:/^Open run /}).first().click();
  await runs.getByRole('region',{name:'Run details'}).locator('pre').filter({hasText:'Test customer'}).waitFor();

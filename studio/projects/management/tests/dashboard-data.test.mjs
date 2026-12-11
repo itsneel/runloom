@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sorted, withinDates } from '../src/app/shared/utils/dashboard-data.ts';
+import { sorted, sortedPage, withinDates } from '../src/app/shared/utils/dashboard-data.ts';
 import {
   runStatus,
   isTest,
@@ -56,4 +56,19 @@ test('duration and inclusive UTC dates avoid guessing live completion', () => {
   );
   assert(withinDates('2026-10-01T23:59:59.999Z', '2026-10-01', '2026-10-01'));
   assert(!withinDates('2026-10-02T00:00:00Z', '2026-10-01', '2026-10-01'));
+});
+
+test('ascending pages stay stable while older runs are fetched', () => {
+  // Server pages are newest first: run-20 … run-01.
+  const all = Array.from({ length: 20 }, (_, i) => ({
+    id: 'run-' + String(20 - i).padStart(2, '0'),
+  }));
+  const key = (r) => r.id;
+  const first = sortedPage(all.slice(0, 10), 0, 10, key, true);
+  const second = sortedPage(all, 1, 10, key, true);
+  assert.deepEqual(
+    first.map(key),
+    ['11', '12', '13', '14', '15', '16', '17', '18', '19', '20'].map((n) => 'run-' + n),
+  );
+  assert.equal(new Set([...first, ...second].map(key)).size, 20);
 });

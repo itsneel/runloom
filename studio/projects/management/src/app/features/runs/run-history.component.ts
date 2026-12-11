@@ -13,7 +13,7 @@ import { ExecutionTimelineComponent } from './components/execution-timeline/exec
 import { FormsModule } from '@angular/forms';
 import { TableAction, Notice, WorkspaceBridge } from '@runloom/studio-platform';
 import { DashboardApi } from '../../core/api/dashboard-api.service';
-import { errorMessage, sorted, withinDates } from '../../shared/utils/dashboard-data';
+import { errorMessage, sortedPage, withinDates } from '../../shared/utils/dashboard-data';
 import { duration, isTest, runStatus, runTagFields, runTags } from './utils/run-history.utils';
 import type { RunHistory, RunRecord } from './models/run.models';
 
@@ -70,14 +70,19 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     return [...new Set(this.runs.map(runStatus))].sort();
   }
   get filtered(): RunRecord[] {
-    return sorted(
-      this.runs.filter(
-        (r) =>
-          (!this.workflow || r.definition_id === this.workflow) &&
-          (!this.status || runStatus(r) === this.status) &&
-          (!this.classification || isTest(r) === (this.classification === 'test')) &&
-          withinDates(r.created_at, this.from, this.to),
-      ),
+    return this.runs.filter(
+      (r) =>
+        (!this.workflow || r.definition_id === this.workflow) &&
+        (!this.status || runStatus(r) === this.status) &&
+        (!this.classification || isTest(r) === (this.classification === 'test')) &&
+        withinDates(r.created_at, this.from, this.to),
+    );
+  }
+  get rows(): RunRecord[] {
+    return sortedPage(
+      this.filtered,
+      this.page,
+      this.pageSize,
       (r) =>
         this.sort === 'workflow'
           ? r.definition_id
@@ -88,9 +93,6 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
               : r.created_at,
       this.ascending,
     );
-  }
-  get rows(): RunRecord[] {
-    return this.filtered.slice(this.page * this.pageSize, (this.page + 1) * this.pageSize);
   }
   get pages(): number {
     return Math.max(1, Math.ceil(this.filtered.length / this.pageSize));
