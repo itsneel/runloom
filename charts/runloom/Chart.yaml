@@ -1,7 +1,22 @@
 apiVersion: v2
 name: runloom
-description: Angular Studio, independent Auth/Workflows/Management services, gateway and Temporal worker
+description: Self-host a visual workflow builder on Kubernetes. Coordinate human approvals and API callbacks, then follow each run from request to outcome.
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
 kubeVersion: ">=1.26.0-0"
+home: https://itsneel.github.io/runloom/
+icon: https://itsneel.github.io/runloom/favicon.svg
+sources:
+  - https://github.com/itsneel/runloom
+keywords:
+  - workflow-automation
+  - human-approval
+  - orchestration
+  - temporal
+annotations:
+  artifacthub.io/links: |
+    - name: Interactive workflow demo
+      url: https://itsneel.github.io/runloom/#playground
+    - name: Helm configuration guide
+      url: https://github.com/itsneel/runloom/blob/master/docs/helm-values.md
