@@ -78,3 +78,32 @@ test('failure path ends separately while repeat has a continuation', () => {
   assert.equal(repeat.branches[0].id, 'body');
   assert.ok(buildCanvas([repeat]).nodes.some(node => node.label === 'Continue when condition is met'));
 });
+
+test('DataEditor continue_on_error toggle omits false to keep workflow JSON clean', () => {
+  const {DataEditor} = loadTypeScript(new URL('components/data-editor/data-editor.component.ts', base), {modules: {'@angular/core': decorators, '@angular/common': {}, '@angular/forms': {}}});
+  const editor = new DataEditor();
+  editor.editable = true; editor.step = makeStep('foreach', emptyDefinition(), []);
+  editor.setContinueOnError(true);
+  assert.equal(editor.step.continue_on_error, true);
+  editor.setContinueOnError(false);
+  assert.equal('continue_on_error' in editor.step, false);
+});
+
+test('WorkflowEditor setAPISecret clears allowed_secrets when switching to a fixed secret', () => {
+  const {WorkflowEditor} = loadTypeScript(new URL('state/workflow-editor.ts', base), {modules: {}});
+  const step = {id: 'call', type: 'http', http: {method: 'GET', url: 'https://api.example.com', secret_headers: {Authorization: {secret: '${input.auth_secret}', prefix: 'Bearer ', allowed_secrets: ['alpha', 'beta']}}}};
+  const editor = new WorkflowEditor({definition: {steps: [step]}, canEditWorkflow: true, markChanged() {}});
+  editor.selectedIndex = 0;
+  editor.setAPISecret('$');
+  assert.deepEqual(step.http.secret_headers.Authorization.allowed_secrets, ['alpha', 'beta']);
+  editor.setAPISecret('${input.other_secret}');
+  assert.deepEqual(step.http.secret_headers.Authorization.allowed_secrets, ['alpha', 'beta']);
+  editor.setAPISecret('alpha');
+  assert.equal(step.http.secret_headers.Authorization.secret, 'alpha');
+  assert.equal('allowed_secrets' in step.http.secret_headers.Authorization, false);
+
+  const readonly = new WorkflowEditor({definition: {steps: [step]}, canEditWorkflow: false, markChanged() {}});
+  readonly.selectedIndex = 0;
+  readonly.setAPISecret('beta');
+  assert.equal(step.http.secret_headers.Authorization.secret, 'alpha');
+});

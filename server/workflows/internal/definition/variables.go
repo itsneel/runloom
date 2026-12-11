@@ -43,6 +43,15 @@ func VariableHints(d model.Definition, target string) ([]VariableHint, error) {
 		return nil, fmt.Errorf("variable analysis supports at most 500 nodes and 20 nesting levels")
 	}
 	base := []VariableHint{{Path: "env", Type: "object", Dynamic: true, Description: "Team variables captured when the run starts"}}
+	flattenSchema("run", map[string]any{
+		"type":        "object",
+		"description": "Active workflow run metadata",
+		"properties": map[string]any{
+			"id":      map[string]any{"type": "string", "description": "Active workflow run identifier"},
+			"root_id": map[string]any{"type": "string", "description": "Top-level root workflow run identifier"},
+		},
+		"required": []string{"id", "root_id"},
+	}, false, &base, 0)
 	flattenSchema("input", d.InputSchema, false, &base, 0)
 	var result []VariableHint
 	found := false
@@ -65,7 +74,7 @@ func VariableHints(d model.Definition, target string) ([]VariableHint, error) {
 			if s.Type == "parallel" {
 				prior := append([]VariableHint{}, visible...)
 				for _, b := range s.Branches {
-					after := walk(b.Steps, prior, optional)
+					after := walk(b.Steps, prior, optional || s.ContinueOnError)
 					visible = append(visible, after[len(prior):]...)
 				}
 			}
@@ -164,8 +173,55 @@ func StepOutputSchema(s model.Step) map[string]any {
 		fields = map[string]string{"completed": "boolean"}
 	case "repeat":
 		fields = map[string]string{"iterations": "integer", "result": "unknown"}
-	case "foreach", "merge":
+	case "foreach":
+		if s.ContinueOnError {
+			return map[string]any{
+				"type": "array",
+				"items": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"status": map[string]any{"type": "string"},
+						"output": map[string]any{"type": "unknown"},
+						"error": map[string]any{
+							"type": "object",
+							"properties": map[string]any{
+								"type": map[string]any{"type": "string"},
+							},
+							"required": []string{"type"},
+						},
+					},
+					"required": []string{"status"},
+				},
+			}
+		}
 		return map[string]any{"type": "array"}
+	case "merge":
+		return map[string]any{"type": "array"}
+	case "parallel":
+		if s.ContinueOnError {
+			branches := map[string]any{}
+			req := make([]string, 0, len(s.Branches))
+			for _, b := range s.Branches {
+				branches[b.ID] = map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"status": map[string]any{"type": "string"},
+						"steps":  map[string]any{"type": "array"},
+						"error": map[string]any{
+							"type": "object",
+							"properties": map[string]any{
+								"type": map[string]any{"type": "string"},
+							},
+							"required": []string{"type"},
+						},
+					},
+					"required": []string{"status", "steps"},
+				}
+				req = append(req, b.ID)
+			}
+			return map[string]any{"type": "object", "properties": branches, "required": req}
+		}
+		return map[string]any{}
 	case "collection":
 		if s.Data != nil && s.Data.Operation == "count" {
 			return map[string]any{"type": "object", "properties": map[string]any{"count": map[string]any{"type": "integer"}}, "required": []string{"count"}}
@@ -217,6 +273,13 @@ func StepOutputSchema(s model.Step) map[string]any {
 	for name, kind := range fields {
 		properties[name] = map[string]any{"type": kind}
 		required = append(required, name)
+	}
+	if s.Type == "http" && s.HTTP != nil && len(s.HTTP.ResponseHeaders) > 0 {
+		headers := map[string]any{}
+		for _, name := range s.HTTP.ResponseHeaders {
+			headers[strings.ToLower(name)] = map[string]any{"type": "string"}
+		}
+		properties["headers"] = map[string]any{"type": "object", "properties": headers}
 	}
 	if s.Type == "approval" {
 		if s.ReviewForm != nil && s.ReviewForm.Mode == "verify" {

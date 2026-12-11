@@ -42,11 +42,30 @@ export class DataEditor {
     if (!this.editable) return;
     this.data.fields?.splice(index, 1); this.changed.emit();
   }
+  setContinueOnError(enabled: boolean): void {
+    if (!this.editable) return;
+    if (enabled) this.step.continue_on_error = true;
+    else delete this.step.continue_on_error;
+    this.changed.emit();
+  }
   display(value: unknown): string {
     return typeof value === 'string' ? value : JSON.stringify(value) ?? '';
   }
   value(text: string): unknown {
     try { return JSON.parse(text); } catch { return text; }
+  }
+  repeatBound(text: string): number | string {
+    const trimmed = text.trim();
+    if (/^-?\d+$/.test(trimmed)) return Number(trimmed);
+    return text;
+  }
+  normalizeRepeatWait(): void {
+    const loop = this.step.repeat;
+    if (!this.editable || !loop) return;
+    if (typeof loop.wait_seconds === 'string' && loop.wait_seconds.trim() === '') {
+      loop.wait_seconds = 0;
+      this.changed.emit();
+    }
   }
   get json(): string {
     return this.draft ?? JSON.stringify(this.step.repeat ?? this.step.foreach ?? this.step.data, null, 2);
