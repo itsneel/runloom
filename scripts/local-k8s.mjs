@@ -171,10 +171,12 @@ export function execute(action, c = configuration(), run = command, log = consol
     const preserved = [];
     temporary = mkdtempSync(resolve(tmpdir(), 'runloom-helm-values-'));
     if (release) {
-      const upgraded = structuredClone(values);
-      for (const key of ['name', 'existingSecret', 'secretKey']) delete upgraded.database[key];
+      // Helm's computed values include defaults from the previous chart.
+      // Carry forward only values explicitly supplied to that release.
+      const upgraded = JSON.parse(run(c.helm, ['get', 'values', c.release, ...helm, '--output', 'json'], true)) ?? {};
+      for (const key of ['name', 'existingSecret', 'secretKey']) delete upgraded.database?.[key];
       if (upgraded.images) delete upgraded.images.backend;
-      delete upgraded.development.mongodbImage;
+      delete upgraded.development?.mongodbImage;
       const path = resolve(temporary, 'values.json');
       writeFileSync(path, JSON.stringify(upgraded), {mode: 0o600});
       preserved.push('-f', path);

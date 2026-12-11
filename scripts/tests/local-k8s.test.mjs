@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { command, configuration, execute, executeAction, localOrigin } from '../local-k8s.mjs';
 
-function harness({ present = true, installed = false, values = {}, endpoint = 'https://127.0.0.1:6443', docker = 'unix:///var/run/docker.sock', fail } = {}) {
+function harness({ present = true, installed = false, values = {}, overrides = values, endpoint = 'https://127.0.0.1:6443', docker = 'unix:///var/run/docker.sock', fail } = {}) {
   const calls = [];
   const effective = { images: {localAdmin: {repository: 'custom-admin', tag: 'verified', pullPolicy: 'Never'}}, development: { enabled: true }, splitServices: { enabled: true }, database: { driver: 'mongodb' }, auth: { publicURL: 'http://localhost:4200' }, ...values };
   const run = (tool, args, capture) => {
@@ -19,7 +19,7 @@ function harness({ present = true, installed = false, values = {}, endpoint = 'h
     if (tool === 'kind' && args[0] === 'get') return present ? 'runloom-local' : '';
     if (tool === 'kubectl' && args.includes('view')) return JSON.stringify({ clusters: [{ cluster: { server: endpoint } }] });
     if (tool === 'helm' && args[0] === 'list' && capture) return JSON.stringify(installed ? [{ name: 'runloom', chart: 'runloom-0.1.0' }] : []);
-    if (tool === 'helm' && args[0] === 'get') return JSON.stringify(effective);
+    if (tool === 'helm' && args[0] === 'get') return JSON.stringify(args.includes('--all') ? effective : overrides);
     return '';
   };
   return { calls, run, invoke: (action, env = {}) => execute(action, configuration(env), run, () => {}, {databases: () => calls.push({tool: 'database-setup', args: []})}) };
@@ -30,7 +30,7 @@ test('fresh up orders cluster, independent builds, install, provisioning and con
   const h = harness({ present: false });
   await executeAction('up', configuration({K8S_SERVICE_VALUES:'/local/service-values.yaml'}), { run: h.run, log: () => {}, provision: async () => h.calls.push({ tool: 'provision', args: [] }) });
   assert.equal(of(h, 'kind', 'create').length, 1);
-  assert.deepEqual(of(h, 'docker', 'build').map(c => c.args.at(-1)), ['server/assistant','server/auth','server/auth','server/workflows','server/workflows','server/management','server/gateway','studio/projects/host','studio/projects/workflows','studio/projects/management', 'studio/projects/platform-admin', 'docs-site']);
+  assert.deepEqual(of(h, 'docker', 'build').map(c => c.args.at(-1)), ['server/assistant','server/auth','server/auth','server/workflows','server/workflows','server/management','server/gateway','studio/projects/host','studio/projects/workflows','studio/projects/management', 'studio/projects/review', 'studio/projects/platform-admin', 'docs-site']);
   assert(of(h, 'docker', 'build').some(c => c.args.includes('server/auth/Dockerfile.local-admin')));
   assert(of(h, 'docker', 'build').some(c => c.args.includes('server/workflows/Dockerfile.worker')));
   const images = of(h, 'docker', 'build').map(c => c.args[c.args.indexOf('--tag') + 1]);
@@ -65,7 +65,7 @@ test('plain k8s-up bootstraps databases, consumer provisioning and admin before 
         ...Object.fromEntries(['platform_admin', 'platform_staff'].map(role => [role, {email: role + '@example.test', role, created: false, default_password: 'synthetic'}]))};
     },
   });
-  assert.equal(of(h, 'docker', 'build').length, 13);
+  assert.equal(of(h, 'docker', 'build').length, 14);
   const index = tool => h.calls.findIndex(c => c.tool === tool);
   const install = h.calls.indexOf(of(h, 'helm', 'install')[0]);
   assert.ok(index('databases') < install);
@@ -122,6 +122,16 @@ test('upgrade preserves installed values and origin and uses fresh image tags ea
   }
   const images = of(h, 'docker', 'build').map(c => c.args[c.args.indexOf('--tag') + 1]);
   assert.notEqual(images[0], images[4]);
+});
+
+test('upgrade refreshes chart defaults and retains explicit image pins', () => {
+  const image = 'example.test/prometheus:previous';
+  const values = { observability: { prometheus: { image } } };
+  for (const overrides of [{}, values]) {
+    const h = harness({ installed: true, values, overrides });
+    h.invoke('upgrade');
+    assert.deepEqual(of(h, 'helm', 'upgrade')[0].preserved, overrides);
+  }
 });
 
 test('split upgrades remove obsolete database defaults but preserve service references', () => {
