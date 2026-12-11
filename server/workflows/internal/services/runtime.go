@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"time"
 
@@ -14,8 +15,8 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/consumer"
 	"github.com/itsneel/runloom/workflows/internal/mcp"
 	"github.com/itsneel/runloom/workflows/internal/protection"
-	"github.com/itsneel/runloom/workflows/internal/tenancy"
 	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/tenancy"
 	"go.temporal.io/sdk/client"
 )
 
@@ -125,6 +126,67 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		}
 		gateway.ConsumerStore = ledger
 		cleanups = append(cleanups, func() { _ = ledger.Close(context.Background()) })
+		recCtx, cancelRec := context.WithCancel(context.Background())
+		recDone := make(chan struct{})
+		go func() {
+			defer close(recDone)
+			ticker := time.NewTicker(time.Minute)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-recCtx.Done():
+					return
+				case <-ticker.C:
+					sweepCtx, cancel := context.WithTimeout(recCtx, 30*time.Second)
+					gateway.ReconcileActiveAccounts(sweepCtx)
+					cancel()
+				}
+			}
+		}()
+		cleanups = append(cleanups, func() {
+			cancelRec()
+			<-recDone
+		})
+		if cfg.ConsumerRunRetentionDays > 0 {
+			pruneCtx, cancelPrune := context.WithCancel(context.Background())
+			pruneDone := make(chan struct{})
+			retention := time.Duration(cfg.ConsumerRunRetentionDays) * 24 * time.Hour
+			pruneOnce := func() {
+				cutoff := time.Now().UTC().Add(-retention)
+				for {
+					stepCtx, cancel := context.WithTimeout(pruneCtx, 30*time.Second)
+					n, pruneErr := ledger.Prune(stepCtx, cutoff, 1000)
+					cancel()
+					if pruneErr != nil {
+						if pruneCtx.Err() == nil {
+							log.Printf("consumer admission prune failed: %v", pruneErr)
+						}
+						return
+					}
+					if n < 1000 || pruneCtx.Err() != nil {
+						return
+					}
+				}
+			}
+			go func() {
+				defer close(pruneDone)
+				pruneOnce()
+				ticker := time.NewTicker(10 * time.Minute)
+				defer ticker.Stop()
+				for {
+					select {
+					case <-pruneCtx.Done():
+						return
+					case <-ticker.C:
+						pruneOnce()
+					}
+				}
+			}()
+			cleanups = append(cleanups, func() {
+				cancelPrune()
+				<-pruneDone
+			})
+		}
 	}
 	audience := config.Value("RUNLOOM_EXECUTION_AUDIENCE")
 	if audience == "" {
