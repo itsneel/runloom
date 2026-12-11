@@ -1,7 +1,7 @@
 # Enable using SERVICES_OBSERVABILITY=1 with the independent-services helper.
 # These companions share each app's network namespace, like Kubernetes sidecars.
 x-collector: &collector
-  image: otel/opentelemetry-collector-contrib:0.162.0
+  image: otel/opentelemetry-collector-contrib:0.166.0
   user: "65532:65532"
   command: ["--config=/etc/otel/config.yaml"]
   restart: unless-stopped
@@ -39,7 +39,7 @@ services:
     network_mode: service:assistant
     depends_on: {assistant: {condition: service_started}}
   prometheus:
-    image: prom/prometheus:v3.10.0
+    image: prom/prometheus:v3.16.0
     user: "65534:65534"
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=7d", "--storage.tsdb.retention.size=3GB"]
     restart: unless-stopped
