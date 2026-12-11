@@ -159,12 +159,23 @@
     }
   },
   "approval": {
-    "id": "manager-approval",
-    "name": "Manager approval",
+    "id": "review-invoice",
+    "name": "Review invoice",
     "type": "approval",
-    "prompt": "Approve account setup for ${input.employee_name}?",
-    "timeout_seconds": 86400,
-    "on_timeout": "reject"
+    "prompt": "Check the invoice amount and supporting evidence.",
+    "review_group": "finance",
+    "review_form": {
+      "mode": "approval",
+      "sections": ["Invoice", "Evidence"],
+      "reason_on": ["reject"],
+      "upload_when": {"field": "attach", "test": "checked"}
+    },
+    "review_fields": [
+      {"key": "amount", "label": "Verified amount", "type": "number", "section": "Invoice", "source": "${input.amount}"},
+      {"key": "correction", "label": "Reason for correction", "type": "multiline", "section": "Invoice", "when": {"field": "amount", "test": "changed"}},
+      {"key": "attach", "label": "Attach evidence", "type": "boolean", "section": "Evidence"}
+    ],
+    "review_upload": {"connection_id": "invoice-evidence", "extensions": [".pdf"], "max_size_bytes": 1048576}
   },
   "condition": {
     "id": "route",

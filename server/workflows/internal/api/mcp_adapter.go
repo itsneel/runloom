@@ -10,10 +10,10 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/mcp"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/google/uuid"
 )
 
 // MCP translates a verified connection into a narrow set of domain operations.
@@ -151,6 +151,10 @@ func (c mcpCall) execute() (any, error) {
 	switch c.tool.Name {
 	case "get_workflow_contract", "list_node_types", "get_node_definition":
 		return c.g.mcpNodes.Tool(c.tool.Name, c.a.Type)
+	case "list_review_groups":
+		return c.reviewGroups()
+	case "list_storage_connections":
+		return c.storageConnections()
 	case "preview_transfer", "apply_transfer":
 		return c.transfer()
 	case "list_published", "list_runs", "start_run", "get_run", "cancel_run":

@@ -10,6 +10,8 @@ var tools = []Tool{
 	{"get_workflow_contract", "", "Get the installed workflow JSON Schema including triggers, signal handlers, input schema and nested steps.", nil},
 	{"list_node_types", "", "List installed workflow step types.", nil},
 	{"get_node_definition", "", "Inspect a step type's fields, input expressions, example and output.", []string{"type"}},
+	{"list_review_groups", "drafts:read", "List the active review group names in this team. Use a returned name as an Approval node's review_group.", nil},
+	{"list_storage_connections", "connections:read", "List available team storage connections with IDs, names, providers and write access. For a review_upload.connection_id choose an item with writable=true.", nil},
 	{"list_projects", "drafts:read", "List accessible projects with IDs and names.", nil},
 	{"list_workflows", "drafts:read", "List draft and published workflows by project. Select matching names; ask when ambiguous.", []string{"project?"}},
 	{"get_draft", "drafts:read", "Read a saved draft and its revision for subsequent edits.", []string{"workflow"}},

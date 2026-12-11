@@ -124,5 +124,9 @@ func (n *Nodes) Tool(name, kind string) (any, error) {
 		return nil, err
 	}
 	// Include reference definitions so recursive and nested schemas resolve locally.
-	return map[string]any{"type": kind, "name": labels[kind], "schema": map[string]any{"$ref": "#/$defs/" + key, "$defs": n.defs}, "example": raw, "expression_fields": expressions[kind], "expression_roots": []string{"input", "steps", "env"}, "expression_examples": []string{"${input.order_id}", "${steps.lookup.output}", "${env.ORDERS_API_URL}"}, "contextual_roots": map[string]string{"signal": "inside a signal handler", "item": "inside collection expressions", "loop": "inside iteration bodies; loop.index starts at zero", "failure": "inside the failure handler path"}, "example_output_schema": definition.StepOutputSchema(example)}, nil
+	result := map[string]any{"type": kind, "name": labels[kind], "schema": map[string]any{"$ref": "#/$defs/" + key, "$defs": n.defs}, "example": raw, "expression_fields": expressions[kind], "expression_roots": []string{"input", "steps", "env"}, "expression_examples": []string{"${input.order_id}", "${steps.lookup.output}", "${env.ORDERS_API_URL}"}, "contextual_roots": map[string]string{"signal": "inside a signal handler", "item": "inside collection expressions", "loop": "inside iteration bodies; loop.index starts at zero", "failure": "inside the failure handler path"}, "example_output_schema": definition.StepOutputSchema(example)}
+	if kind == "approval" {
+		result["authoring_hints"] = []string{"Replace the example review_group with a name returned by list_review_groups.", "For a connection-backed upload, replace the example review_upload.connection_id with a writable ID returned by list_storage_connections. Omit review_upload for a review without files."}
+	}
+	return result, nil
 }

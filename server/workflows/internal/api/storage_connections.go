@@ -13,6 +13,29 @@ import (
 	"unicode/utf8"
 )
 
+// teamStorageList applies the same visibility and default selection to Studio and MCP.
+func teamStorageList(state access.State, team string) (items []storageListItem, defaultID string, count int) {
+	items = []storageListItem{}
+	for _, record := range state.StorageConnections {
+		if record.TeamID == team {
+			count++
+		}
+		if record.TeamID != team && !(record.PlatformManaged && record.TeamID == "") {
+			continue
+		}
+		c, ok := state.ResolveStorage(team, record.Connection.ID)
+		if !ok {
+			continue
+		}
+		items = append(items, storageListItem{Connection: c.Connection, PlatformManaged: c.PlatformManaged, ExistingFiles: c.ExistingFiles})
+		if record.Default && (defaultID == "" || record.TeamID == team) {
+			defaultID = c.Connection.ID
+		}
+	}
+	sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
+	return items, defaultID, count
+}
+
 func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	org, team, id := r.PathValue("org"), r.PathValue("team"), r.PathValue("connection")
@@ -28,26 +51,7 @@ func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
-		items := []storageListItem{}
-		count := 0
-		defaultID := ""
-		for _, record := range state.StorageConnections {
-			if record.TeamID == team {
-				count++
-			}
-			if record.TeamID != team && !(record.PlatformManaged && record.TeamID == "") {
-				continue
-			}
-			c, ok := state.ResolveStorage(team, record.Connection.ID)
-			if !ok {
-				continue
-			}
-			items = append(items, storageListItem{Connection: c.Connection, PlatformManaged: c.PlatformManaged, ExistingFiles: c.ExistingFiles})
-			if record.Default && (defaultID == "" || record.TeamID == team) {
-				defaultID = c.Connection.ID
-			}
-		}
-		sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
+		items, defaultID, count := teamStorageList(state, team)
 		usage, err := teamCredentialUsage("RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM", count)
 		if err != nil {
 			accessError(w, err)

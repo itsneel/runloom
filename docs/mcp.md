@@ -19,6 +19,13 @@ The Model Context Protocol (MCP) lets a client discover Runloom node types, deve
 5. Call `publish_draft` with `workflows:publish` and the exact reviewed revision. Publishing creates an immutable version. Starting that version is a separate action.
 6. To promote a version between installations, use `export_release` in the source and `preview_transfer` in the destination. Select `mode: import` and `destination_action: create` or `upgrade`. Import requires administrator access. For a same-team copy select `mode: duplicate`. Review the candidate, then call `apply_transfer` with the proposed ID and expected fingerprint. The result is a draft. See the [workflow release guide](projects.md).
 
+## Build a grouped approval without supplying IDs
+
+1. Call `list_projects` to find the destination project. Call `list_review_groups` with `drafts:read` to discover active group names in the connection's team. The result is an array of distinct names.
+2. Call `get_node_definition` with `{"type":"approval"}`. Its example groups invoice and evidence fields. Replace the example's `review_group` with the chosen group name. The example prefills the amount from the numeric workflow input `amount`.
+3. For connection-backed evidence uploads, call `list_storage_connections` with `connections:read`. Match the desired name in `items`, check `writable`, and copy its returned `id` to `review_upload.connection_id`. The optional `default_id` follows the team's storage settings. An empty result means there is no configured destination visible to this team. If several destinations fit, ask the author to choose by name.
+4. Call `create_draft` with the discovered project and workflow definition. Use the returned workflow ID in `get_draft`, then pass the saved definition to `validate_draft`. If there are no active groups, add a reviewer to a group before creating a group-routed draft.
+
 ## Connect a service account
 
 1. In **MCP → Service accounts**, a team administrator selects **Create MCP service account**. The creation form preselects `mcp:access`. For execution, choose **All workflows in this team** or select published versions in **Allowed versions**. For an existing account whose immutable scopes omit MCP, create a separate account. Published execution also requires the corresponding consumer scopes and a matching workflow access policy. An authoring-only account may have zero published grants.
