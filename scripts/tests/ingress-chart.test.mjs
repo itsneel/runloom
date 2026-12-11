@@ -19,7 +19,7 @@ test('controller and app ingress default off; the app never owns a controller', 
 });
 test('optional pinned F5 controller has its own non-default class and no snippets', () => {
   const text = render('runloom-ingress', ['--set', 'nginx.enabled=true']);
-  assert(text.includes('image: nginx/nginx-ingress:5.7.0'));
+  assert(text.includes('image: nginx/nginx-ingress:5.8.1'));
   assert(text.includes('kind: IngressClass'));
   assert(text.includes('name: runloom-nginx'));
   assert(text.includes('-enable-custom-resources=false'));

@@ -56,7 +56,7 @@ The installed packages contain their respective license texts. Production UI bui
 
 ## Database servers and containers
 
-The optional independent `charts/runloom-ingress` chart vendors the unmodified F5 NGINX Ingress Controller Helm chart 2.8.0 (controller 5.7.0), from `oci://ghcr.io/nginx/charts/nginx-ingress`. Upstream source is [nginx/kubernetes-ingress](https://github.com/nginx/kubernetes-ingress/tree/v5.7.0), licensed Apache-2.0. Runloom's Apache 2.0 license applies only to the wrapper and original configuration. Keep the upstream archive and Apache license when distributing the wrapper. Controller and NGINX container dependencies retain their own licenses.
+The optional independent `charts/runloom-ingress` chart vendors the unmodified F5 NGINX Ingress Controller Helm chart 2.9.1 (controller 5.8.1), from `oci://ghcr.io/nginx/charts/nginx-ingress`. Upstream source is [nginx/kubernetes-ingress](https://github.com/nginx/kubernetes-ingress/tree/v5.8.1), licensed Apache-2.0. Runloom's Apache 2.0 license applies only to the wrapper and original configuration. Keep the upstream archive and Apache license when distributing the wrapper. Controller and NGINX container dependencies retain their own licenses.
 
 PostgreSQL uses the [PostgreSQL License](https://www.postgresql.org/about/licence/).
 
