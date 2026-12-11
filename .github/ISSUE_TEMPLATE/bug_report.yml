@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a defect or accessibility barrier in Runloom.
+body:
+  - type: markdown
+    attributes:
+      value: For potential vulnerabilities, follow the [security policy](https://github.com/itsneel/runloom/security/policy). Use synthetic examples and redact secrets and personal data.
+  - type: input
+    id: environment
+    attributes:
+      label: Affected version and environment
+      description: Include the release or commit and where you saw the issue, such as Studio, the API, or the product website.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to observe the problem
+      description: Describe the task, starting point, and actions you took.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true
