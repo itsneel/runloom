@@ -65,7 +65,7 @@
   <p class="notice">
     Search and exact tag filters query all stored runs in this team. Loaded {{ runs.length }}
     matches, newest first. Workflow, status, run type, dates and totals apply to loaded matches;
-    load older matches to expand them. Sorting orders the current page. Open runs include paused and waiting workflows.
+    Next runs loads older matches. Sorting orders the current page. Open runs include paused and waiting workflows.
   </p>
   <section class="panel" [attr.aria-busy]="busy">
     <div class="panel-heading">
@@ -140,9 +140,6 @@
       <span>Page {{ page + 1 }} of {{ pages }}</span
       ><button [disabled]="page === 0" (click)="page = page - 1">Previous runs</button
       ><button [disabled]="busy || (page + 1 >= pages && !hasMore)" (click)="nextPage()">Next runs</button>
-      <button *ngIf="hasMore" [disabled]="busy" (click)="load(true)">
-        {{ busy ? 'Loading…' : 'Load older matches' }}
-      </button>
     </div>
   </section>
   <dialog

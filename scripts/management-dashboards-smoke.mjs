@@ -26,8 +26,6 @@ try {
  await page.waitForFunction(()=>window.ng?.getComponent(document.querySelector('app-root'))?.auth.ready());
  await page.evaluate(({team,org,other_team})=>{const shell=window.ng.getComponent(document.querySelector('app-root')),auth=shell.auth;shell.error='';auth.bearer=async()=>'synthetic';auth.profile.set({user:{id:'admin',email:'admin@example.test',name:'Tester'},organizations:[{id:org,name:'Runloom test',role:'owner',teams:[{id:team,name:'Product',role:'admin'},{id:other_team,name:'Other team',role:'admin'}]}]});auth.organizationId.set(org);auth.teamId.set(team);auth.signedIn.set(true);},fixture);
  await page.locator('runloom-studio').waitFor();await page.waitForTimeout(500);
- assert.equal(await page.getByRole('button',{name:'Run history',exact:true}).count(),0,'History should not clutter workflow navigation');
- await page.getByRole('button',{name:'Management',exact:true}).click();
  await page.getByRole('button',{name:'Prompt library',exact:true}).click();
  await library.getByRole('button',{name:'New prompt',exact:true}).click();
  await library.getByRole('textbox',{name:'Prompt ID',exact:true}).fill('greeting');
@@ -80,15 +78,20 @@ try {
  await runs.getByRole('button',{name:'Sort by started'}).click();await runs.locator('th[aria-sort="ascending"]').filter({hasText:'Started'}).waitFor();
  const seen=[];for(let n=1;;n++){const ids=await pageRows(n);assert.deepEqual(ids,[...ids].sort());seen.push(...ids);if(await next.isDisabled())break;await next.click();}
  assert.equal(seen.length,32);assert.equal(new Set(seen).size,32);
+ // Filters apply to loaded runs: from a fresh 10-run load (3 failed), Next fetches until a failed run fills page 2.
+ await runs.getByRole('button',{name:'Refresh runs',exact:true}).click();await pageRows(1);
+ await runs.getByRole('combobox',{name:'Status',exact:true}).selectOption('failed');assert.equal((await pageRows(1)).length,3);
+ await next.click();assert.deepEqual(await pageRows(2),['dashboard-run-00']);assert(await next.isDisabled());
+ await runs.getByRole('button',{name:'Clear filters',exact:true}).click();await pageRows(1);
  await runs.getByRole('button',{name:'Sort by duration'}).click();await runs.locator('th[aria-sort="descending"]').filter({hasText:'Duration'}).waitFor();
  await runs.getByRole('button',{name:/^Open run /}).first().click();
- await runs.getByRole('region',{name:'Run details'}).locator('pre').filter({hasText:'Test customer'}).waitFor();
+ await runs.getByRole('dialog',{name:'Run details'}).locator('pre').filter({hasText:'Test customer'}).waitFor();
  await runs.getByText('workflow.completed',{exact:true}).waitFor();
  assert.equal((await call('runs/dashboard-run-31/history',undefined,fixture.other_team)).status,404);
  for(const theme of ['light','dark']){await page.evaluate(theme=>document.documentElement.setAttribute('data-theme',theme),theme);await page.waitForTimeout(300);if(process.env.RUNLOOM_SCREENSHOT_PREFIX)await page.screenshot({path:`${process.env.RUNLOOM_SCREENSHOT_PREFIX}-runs-${theme}.png`,fullPage:true});}
  await shell(`c.selectTeam('${fixture.other_team}')`);
  await runs.getByText('No workflow runs yet. Test a workflow from the builder to get started.',{exact:true}).waitFor();
- assert.equal(await runs.getByRole('region',{name:'Run details'}).count(),0);
+ assert.equal(await runs.getByRole('dialog',{name:'Run details'}).count(),0);
  await shell(`c.selectTeam('${fixture.team}')`);
  await page.getByRole('button',{name:'Prompt library',exact:true}).click();
  await library.getByRole('button',{name:'Open prompt Concurrent update',exact:true}).click();

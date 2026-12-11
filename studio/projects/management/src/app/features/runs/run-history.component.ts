@@ -106,10 +106,15 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   get failed(): number {
     return this.filtered.filter((r) => ['failed', 'timedout'].includes(r.temporal_status)).length;
   }
-  // Fetch the next batch from the server once the loaded runs run out.
+  // Filters apply to loaded runs, so keep fetching until the next page has a match.
+  // shortcut: stops after 20 fetches (200 runs) per click; move filters to the server if that is too few.
   async nextPage(): Promise<void> {
-    if (this.page + 1 >= this.pages && this.hasMore) await this.load(true);
-    if (this.page + 1 < this.pages) this.page++;
+    const from = this.page;
+    for (let i = 0; i < 20 && this.page + 1 >= this.pages && this.hasMore && !this.error; i++) {
+      await this.load(true);
+    }
+    // A filter change while fetching resets the page; don't skip past it.
+    if (this.page === from && this.page + 1 < this.pages) this.page++;
   }
   setSort(sort: typeof this.sort): void {
     this.ascending = this.sort === sort ? !this.ascending : ['workflow', 'status'].includes(sort);

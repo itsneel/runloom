@@ -7,7 +7,7 @@ Each organization uses its own Temporal namespace. Runloom provisions namespaces
 1. Open run history for an authorized team.
 2. Search run/workflow IDs or tag values.
 3. Select a tag and exact value to narrow results.
-4. Load older matches when needed.
+4. Choose **Next runs** to load older matches.
 
 Tags identify context such as organization, team, workflow version and test status. Search does not inspect workflow inputs or outputs.
 
