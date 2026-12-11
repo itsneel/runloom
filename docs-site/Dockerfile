@@ -12,7 +12,7 @@ COPY --chown=node:node content ./content
 COPY --chown=node:node scripts/build-content.mjs scripts/markdown.mjs ./scripts/
 RUN --network=none npm run build -- --configuration production --source-map=false
 
-FROM nginx:1.30.6-alpine-slim@sha256:3028fc1419f99b95c1c69f844bbaf49dc1b881750c51b497fc721ac4f02a14e6
+FROM nginx:1.31.0-alpine-slim@sha256:241b0d0fe06250e026e7a35a008d022c9a1d3bec19442d65cc33b84d0b5dd64d
 LABEL org.opencontainers.image.licenses="MIT"
 COPY --chmod=0444 nginx-main.conf /etc/nginx/nginx.conf
 COPY --chmod=0444 nginx.conf /etc/nginx/conf.d/default.conf
