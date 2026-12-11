@@ -101,7 +101,7 @@ services:
       retries: 30
 
   temporal:
-    image: temporalio/temporal:1.8.3
+    image: temporalio/temporal:1.10.2
     restart: unless-stopped
     command:
       - server
