@@ -18683,6 +18683,10 @@
               "output_schema": {
                 "type": "object"
               },
+              "continue_on_error": {
+                "type": "boolean",
+                "description": "When true, an item failure records a failed item envelope instead of cancelling sibling items."
+              },
               "foreach": {
                 "type": "object",
                 "additionalProperties": false,
@@ -20108,6 +20112,10 @@
               "output_schema": {
                 "type": "object",
                 "description": "Validates the entire node output at runtime before downstream nodes execute."
+              },
+              "continue_on_error": {
+                "type": "boolean",
+                "description": "When true, a branch failure records a failed branch entry instead of cancelling sibling branches."
               }
             }
           },
@@ -20570,22 +20578,37 @@
                 "additionalProperties": false,
                 "required": [
                   "until",
-                  "max_iterations",
-                  "wait_seconds"
+                  "max_iterations"
                 ],
                 "properties": {
                   "until": {
                     "$ref": "#/components/schemas/WorkflowDefinition/$defs/condition-expression"
                   },
                   "max_iterations": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 100
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^\\$\\{[a-zA-Z0-9_.-]+\\}$"
+                      }
+                    ]
                   },
                   "wait_seconds": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 86400
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 86400
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^\\$\\{[a-zA-Z0-9_.-]+\\}$"
+                      }
+                    ]
                   },
                   "output": {}
                 }

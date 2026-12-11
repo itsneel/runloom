@@ -22,7 +22,7 @@ var expressions = map[string][]string{
 	"file":     {"file.path", "file.content", "file.source_path"},
 	"database": {"database.parameters", "database.values", "database.filter", "database.pipeline"},
 	"decision": {"model", "system_prompt", "prompt", "prompt_inputs"}, "email": {"email.to", "email.cc", "email.bcc", "email.reply_to", "email.subject", "email.text", "email.html"},
-	"end": {"with"}, "fail": {"message"}, "foreach": {"foreach.items", "foreach.output"}, "repeat": {"repeat.until.left", "repeat.until.right", "repeat.output"}, "http": {"http.url", "http.headers", "http.body"},
+	"end": {"with"}, "fail": {"message"}, "foreach": {"foreach.items", "foreach.output"}, "repeat": {"repeat.until.left", "repeat.until.right", "repeat.max_iterations", "repeat.wait_seconds", "repeat.output"}, "http": {"http.url", "http.headers", "http.body"},
 	"integration": {"integration.parameters"}, "llm": {"model", "system_prompt", "prompt", "prompt_inputs"}, "merge": {"data.source", "data.other"},
 	"pause": {"message"}, "signal": {"prompt"}, "subworkflow": {"with"}, "transform": {"data.source", "data.fields[].value", "data.fields[].default"},
 }
@@ -124,7 +124,7 @@ func (n *Nodes) Tool(name, kind string) (any, error) {
 		return nil, err
 	}
 	// Include reference definitions so recursive and nested schemas resolve locally.
-	result := map[string]any{"type": kind, "name": labels[kind], "schema": map[string]any{"$ref": "#/$defs/" + key, "$defs": n.defs}, "example": raw, "expression_fields": expressions[kind], "expression_roots": []string{"input", "steps", "env"}, "expression_examples": []string{"${input.order_id}", "${steps.lookup.output}", "${env.ORDERS_API_URL}"}, "contextual_roots": map[string]string{"signal": "inside a signal handler", "item": "inside collection expressions", "loop": "inside iteration bodies; loop.index starts at zero", "failure": "inside the failure handler path"}, "example_output_schema": definition.StepOutputSchema(example)}
+	result := map[string]any{"type": kind, "name": labels[kind], "schema": map[string]any{"$ref": "#/$defs/" + key, "$defs": n.defs}, "example": raw, "expression_fields": expressions[kind], "expression_roots": []string{"input", "steps", "env", "run"}, "expression_examples": []string{"${input.order_id}", "${steps.lookup.output}", "${env.ORDERS_API_URL}", "${run.id}", "${run.root_id}"}, "contextual_roots": map[string]string{"signal": "inside a signal handler", "item": "inside collection expressions", "loop": "inside iteration bodies; loop.index starts at zero", "failure": "inside the failure handler path"}, "example_output_schema": definition.StepOutputSchema(example)}
 	if kind == "approval" {
 		result["authoring_hints"] = []string{"Replace the example review_group with a name returned by list_review_groups.", "For an optional deadline handoff, use a different active team group from list_review_groups in review_deadline.escalate_to.", "For a connection-backed upload, replace the example review_upload.connection_id with a writable ID returned by list_storage_connections. Omit review_upload for a review without files."}
 	}

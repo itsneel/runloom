@@ -42,7 +42,7 @@ export interface WorkflowStep {
     fields?: Array<{ name: string; type: string; description?: string }>;
   };
   data?: DataOperation;
-  repeat?: { until: NonNullable<WorkflowStep['if']>; max_iterations: number; wait_seconds: number; output?: unknown };
+  repeat?: { until: NonNullable<WorkflowStep['if']>; max_iterations: number | string; wait_seconds?: number | string; output?: unknown };
   foreach?: { items: unknown; output: unknown; concurrency: number };
   file?: {
     connection_id: string;
@@ -107,6 +107,7 @@ export interface WorkflowStep {
   message?: string;
   signal_name?: string;
   on_timeout?: 'reject' | 'fail' | 'continue' | 'resume';
+  continue_on_error?: boolean;
   if?: { left: unknown; operator: string; right?: unknown };
   then?: WorkflowStep[];
   else?: WorkflowStep[];
