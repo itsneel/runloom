@@ -13,14 +13,30 @@ class WorkflowApprovalTest < Minitest::Test
     YAML.load_file(File.join(DIR, file))
   end
 
-  def test_every_entry_point_starts_with_owner_approval
+  def test_every_operational_entry_point_starts_with_owner_approval
     Dir.glob(File.join(DIR, '*.{yml,yaml}')).each do |file|
-      next if File.basename(file) == 'owner-approval.yml'
+      next if %w[owner-approval.yml pr-unit-tests.yml].include?(File.basename(file))
       jobs = workflow(File.basename(file)).fetch('jobs')
       roots = jobs.select { |_, job| Array(job['needs']).empty? }
       assert_equal ['approval'], roots.keys, file
       assert_equal GATE, roots.fetch('approval').fetch('uses'), file
       assert_equal({ 'actions' => 'read' }, roots.fetch('approval').fetch('permissions'), file)
+    end
+  end
+
+  def test_unit_tests_are_an_unprivileged_pull_request_workflow
+    ci = workflow('pr-unit-tests.yml')
+    # Psych versions that implement YAML 1.1 parse the key "on" as true.
+    trigger = ci['on'] || ci.fetch(true)
+    assert_equal({ 'pull_request' => { 'types' => %w[opened synchronize reopened] } }, trigger)
+    assert_equal({ 'contents' => 'read' }, ci.fetch('permissions'))
+    ci.fetch('jobs').each_value do |job|
+      assert_equal 'ubuntu-24.04', job.fetch('runs-on')
+      refute job.key?('permissions')
+      refute job.key?('environment')
+      refute job.key?('secrets')
+      checkout = job.fetch('steps').find { |step| step['uses'].to_s.start_with?('actions/checkout@') }
+      assert_equal false, checkout.fetch('with').fetch('persist-credentials')
     end
   end
 
