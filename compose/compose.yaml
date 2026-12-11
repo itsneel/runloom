@@ -29,13 +29,13 @@ services:
       retries: 30
 
   mailpit:
-    image: axllent/mailpit:v1.27
+    image: axllent/mailpit:v1.34
     restart: unless-stopped
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.4.7
+    image: quay.io/keycloak/keycloak:26.8.2-4
     command: ["start-dev", "--import-realm"]
     restart: unless-stopped
     environment:
@@ -101,7 +101,7 @@ services:
       retries: 30
 
   temporal:
-    image: temporalio/temporal:1.8.3
+    image: temporalio/temporal:1.10.2
     restart: unless-stopped
     command:
       - server
