@@ -1,0 +1,53 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: gomod
+    directories:
+      - /sdk/go-*
+      - /server/assistant
+      - /server/auth
+      - /server/gateway
+      - /server/management
+      - /server/workflows
+      - /tools/database-setup
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: npm
+    directories:
+      - /Website
+      - /docs-site
+      - /server/api-docs
+      - /studio/libraries/platform
+      - /studio/projects/*
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: docker
+    directories:
+      - /docs-site
+      - /server/assistant
+      - /server/auth
+      - /server/gateway
+      - /server/management
+      - /server/workflows
+      - /studio/projects/*
+      - /tools/database-setup
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: docker-compose
+    directory: /compose
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: helm
+    directories:
+      - /charts/runloom
+      - /charts/runloom-ingress
+    schedule:
+      interval: monthly
