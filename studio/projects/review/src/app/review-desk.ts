@@ -76,6 +76,7 @@ export class ReviewDesk implements OnInit {
   readonly tabs = ["Available", "Mine", "Completed"] as const;
   readonly completed = signal<CompletedTask[]>([]);
   readonly next = signal(0);
+  readonly timelineOpen=signal(false);
   readonly submitted = signal(false);
   readonly dirty = signal(false);
   readonly actionLabels = reviewActionLabels;
@@ -159,6 +160,8 @@ export class ReviewDesk implements OnInit {
   }
   subject = "";
   signedIn = signal(false);
+  private inboxTimer?: ReturnType<typeof setInterval>;
+  ngOnDestroy(){clearInterval(this.inboxTimer)}
   async ngOnInit() {
     await this.perform(async () => {
       await this.session.signIn();
@@ -166,6 +169,11 @@ export class ReviewDesk implements OnInit {
       this.signedIn.set(true);
       const first = this.teams()[0];
       if (first) await this.switchTeam(first.id);
+      clearInterval(this.inboxTimer);
+      this.inboxTimer=setInterval(()=>{
+        if(!document.hidden && this.team() && !this.busy() && !this.chosen() && !this.roster() && !this.history() && this.view()!=="Completed")
+          void this.perform(()=>this.reloadInbox(),true);
+      },3000);
     });
   }
   private async loadTeams() {
@@ -178,10 +186,9 @@ export class ReviewDesk implements OnInit {
     if (me.user) this.user.set(me.user);
     this.teams.set(me.teams);
   }
-  async perform(action: () => Promise<void>) {
+  async perform(action: () => Promise<void>, quiet=false) {
     if (this.busy()) return;
-    this.error.set("");
-    this.notice.set("");
+    if(!quiet){this.error.set("");this.notice.set("")}
     this.busy.set(true);
     try {
       await action();
@@ -310,6 +317,7 @@ export class ReviewDesk implements OnInit {
     this.roster.set(false);
     this.pick(task);
   }
+  editAnswer(){this.dirty.set(true);this.error.set("")}
   action(task: Task) {
     return reviewActions[task.form?.mode || "approval"];
   }

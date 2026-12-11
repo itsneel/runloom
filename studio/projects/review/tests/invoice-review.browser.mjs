@@ -1,0 +1,94 @@
+// Runs from TestInvoiceReviewJourneyLive against a local Angular dev server.
+// The fixture supplies the identity. Tasks, claims, draft answers and decisions
+// go through the Go API and a real Temporal worker.
+import assert from "node:assert/strict";
+const { chromium } = await import(
+  process.env.RUNLOOM_PLAYWRIGHT_MODULE || "playwright"
+);
+const [ui, api, team] = process.argv.slice(2);
+for (const url of [ui, api]) assert.equal(new URL(url).hostname, "127.0.0.1");
+const browser = await chromium.launch({
+  headless: true,
+  ...(process.env.RUNLOOM_CHROME
+    ? { executablePath: process.env.RUNLOOM_CHROME }
+    : {}),
+});
+const page = await browser.newPage({ viewport: { width: 1440, height: 1050 } });
+try {
+  page.setDefaultTimeout(9000);
+  await page.route("**/api/v1/auth/config", (route) =>
+    route.fulfill({ status: 503, body: "Test identity" }),
+  );
+  await page.route("**/api/v1/review/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/v1/review/me")
+      return route.fulfill({
+        json: {
+          teams: [
+            { id: team, name: "Finance", role: "reviewer", group: "finance" },
+          ],
+          subject: "finance-reviewer",
+          user: { name: "Demo Reviewer", email: "finance@example.test" },
+        },
+      });
+    await route.fulfill({
+      response: await route.fetch({
+        url: api + path + new URL(route.request().url()).search,
+      }),
+    });
+  });
+  await page.goto(new URL("/review/", ui).href);
+  const signIn = async () => {
+    await page.getByText("Sign-in configuration is unavailable.").waitFor();
+    await page.evaluate(async () => {
+      const desk = window.ng.getComponent(document.querySelector("rl-review"));
+      desk.session.signIn = async () => {};
+      desk.session.client = {
+        authenticated: true,
+        token: "reviewer",
+        updateToken: async () => false,
+        createAccountUrl: () => undefined,
+      };
+      await desk.ngOnInit();
+    });
+  };
+  await signIn();
+  await page
+    .getByRole("button", { name: /Reconcile invoice INV-1042/ })
+    .click();
+  await page.getByRole("button", { name: "Claim review" }).click();
+  const amount = page.getByRole("spinbutton", { name: /Verified total/ });
+  assert.equal(await amount.inputValue(), "120");
+  await amount.fill("100");
+  const note = page.getByRole("textbox", { name: /Explain the correction/ });
+  await note.waitFor();
+  await page
+    .getByRole("combobox", { name: /Discrepancy category/ })
+    .selectOption("Incorrect charge");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await page.getByText(/Draft saved\./).waitFor();
+  await page.reload();
+  await signIn();
+  await page.getByRole("button", { name: "Mine", exact: true }).click();
+  await page
+    .getByRole("button", { name: /Reconcile invoice INV-1042/ })
+    .click();
+  await page.waitForFunction(
+    () => document.querySelector("input[type=number]")?.value === "100",
+  );
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await page.getByText(/Complete the required fields/).waitFor();
+  await note.fill("Duplicate fee removed");
+  await page.getByText("View run progress", { exact: true }).click();
+  await page.getByRole("region", { name: "Run timeline" }).waitFor();
+  if (process.env.RUNLOOM_REVIEW_SCREENSHOT)
+    await page.screenshot({
+      path: process.env.RUNLOOM_REVIEW_SCREENSHOT,
+      fullPage: true,
+    });
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await page.getByText("Decision recorded.").waitFor();
+} finally {
+  await page.unrouteAll({ behavior: "wait" });
+  await browser.close();
+}

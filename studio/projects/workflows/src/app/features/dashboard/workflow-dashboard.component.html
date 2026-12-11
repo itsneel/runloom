@@ -11,8 +11,13 @@
     <button *ngIf="projectName.toLowerCase() !== 'shared' && (canCreate || hasSharedProject)" type="button" (click)="shared.emit()" [disabled]="busy">Shared workflows</button>
     <label class="status-filter"><span>Project</span><select aria-label="Browse project" [ngModel]="projectId" [disabled]="loading || !!openingId" (ngModelChange)="selectProject.emit($event)"><option *ngFor="let project of projects" [value]="project.id">{{ project.name }}</option></select></label>
     <button *ngIf="canCreate" type="button" [disabled]="loading || !!openingId" (click)="renameProject.emit()">Rename project</button>
-    <label *ngIf="canCreate" class="status-filter"><span>Example</span><select aria-label="Guided example" [(ngModel)]="selectedExample" [disabled]="busy || loading || !!openingId"><option value="review">Callback and review</option><option value="parallel-subworkflows">Parallel child workflows</option></select></label>
-    <button *ngIf="canCreate" type="button" [disabled]="busy || loading || !!openingId" (click)="example.emit(selectedExample)">Try a guided example</button>
+    <label *ngIf="canCreate" class="status-filter"><span>Example</span><select aria-label="Guided example" [ngModel]="selectedExample" (ngModelChange)="selectExample($event)" [disabled]="busy || loading || !!openingId"><option value="review">Callback and review</option><option *ngIf="projectName.toLowerCase()!=='shared'" value="invoice">Invoice discrepancy review</option><option value="parallel-subworkflows">Parallel child workflows</option></select></label>
+    @if(canCreate && selectedExample==='invoice'){
+      <label class="status-filter"><span>Review group</span><select [(ngModel)]="group" [disabled]="groupLoading()"><option *ngFor="let name of groups()" [value]="name">{{name}}</option></select></label>
+      <label class="status-filter"><span>Test input</span><select [(ngModel)]="matched"><option [ngValue]="false">Discrepant totals</option><option [ngValue]="true">Matching totals</option></select></label>
+      @if(groupLoading()){<span role="status">Loading groups…</span>}@else if(groupStatus()){<span>{{groupStatus()}}</span><button (click)="selectExample('invoice')">Refresh groups</button>}
+    }
+    <button *ngIf="canCreate" type="button" [disabled]="busy || loading || !!openingId || (selectedExample==='invoice' && (!group || projectName.toLowerCase()==='shared'))" (click)="tryExample()">Try a new workflow</button>
   </div>
 
   <p *ngIf="projectName.toLowerCase() === 'shared'">Publish a child workflow here, then select its version in a Subworkflow node from any project in this team.</p>

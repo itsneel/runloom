@@ -1,7 +1,8 @@
+import {WorkflowApiService} from '../../core/api/workflow-api.service';
 import { WorkflowHistoryDialog } from './workflow-history-dialog.component';
 import { WorkflowTransfer } from './workflow-transfer.component';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, inject, signal, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TableAction, UiIcon } from '@runloom/studio-platform';
 import { DefinitionSummary, WorkflowProject } from '../../core/models/workflow.types';
@@ -41,7 +42,26 @@ export class WorkflowDashboard {
   draftOnly(item: DefinitionSummary): boolean { return item.has_draft && !(item.latest_version > 0) && !item.published_versions?.length; }
   historyWorkflow?: DefinitionSummary;
   search = '';
-  selectedExample: 'review' | 'parallel-subworkflows' = 'review';
+  readonly api=inject(WorkflowApiService);
+  @Output() invoice=new EventEmitter<{group:string,matched:boolean}>();
+  selectedExample:'review'|'parallel-subworkflows'|'invoice'='review';
+  groups=signal<string[]>([]); group=''; matched=false;
+  groupStatus=signal(''); groupLoading=signal(false); private request=0;
+  async selectExample(kind:typeof this.selectedExample){
+    this.selectedExample=kind;const request=++this.request;
+    if(kind!=='invoice')return;
+    this.groups.set([]);this.group='';this.groupLoading.set(true);this.groupStatus.set('');
+    try{
+      const names=await this.api.reviewGroups();if(request!==this.request)return;
+      this.groups.set(names);this.group=names[0]||'';
+      if(!names.length)this.groupStatus.set('Add a reviewer to a group in Review → Team members, then refresh groups.');
+    }catch{if(request===this.request)this.groupStatus.set('Review groups could not be loaded.')}
+    finally{if(request===this.request)this.groupLoading.set(false)}
+  }
+  tryExample(){
+    if(this.selectedExample==='invoice'){if(this.group)this.invoice.emit({group:this.group,matched:this.matched})}
+    else this.example.emit(this.selectedExample);
+  }
   status: WorkflowStatusFilter = 'all';
   get hasSharedProject(): boolean { return this.projects.some(p => p.name.toLowerCase() === 'shared'); }
   get visibleWorkflows(): DefinitionSummary[] { return filterWorkflows(this.workflows, this.search, this.status); }

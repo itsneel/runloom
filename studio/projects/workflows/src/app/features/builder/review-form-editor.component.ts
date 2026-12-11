@@ -1,6 +1,11 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ReviewFields, reviewActions, reviewActionLabels } from '@runloom/studio-platform';
+import {
+  ReviewFields,
+  reviewActions,
+  reviewActionLabels,
+  reviewVisible,
+} from '@runloom/studio-platform';
 import type {
   ReviewAnswers,
   ReviewCondition,
@@ -22,6 +27,14 @@ export class ReviewFormEditor {
   @Output() changed = new EventEmitter<void>();
   @Output() requireUpload = new EventEmitter<void>();
   preview = false;
+  previewPrompt = '';
+  previewEvidence = '';
+  previewNeedsFile() {
+    return (
+      !!this.step.review_upload &&
+      reviewVisible(this.step.review_form?.upload_when, this.previewFields, this.answers)
+    );
+  }
   answers: ReviewAnswers = {};
   previewFields: ReviewField[] = [];
   modes: ReviewMode[] = ['approval', 'input', 'verify', 'file'];
@@ -100,17 +113,30 @@ export class ReviewFormEditor {
     } catch {
       input = {};
     }
-    this.previewFields = (this.step.review_fields || []).map((f) => {
-      const path = f.source?.match(/^\$\{input\.([\w.]+)\}$/)?.[1];
-      const value = path
-        ?.split('.')
+    const lookup = (path: string) =>
+      path
+        .split('.')
         .reduce<unknown>(
           (o, k) =>
-            o && typeof o === 'object'
-              ? Object.entries(o).find(([key]) => key === k)?.[1]
+            o && typeof o === 'object' && Object.hasOwn(o, k)
+              ? (o as Record<string, unknown>)[k]
               : undefined,
           input,
         );
+    const render = (text: string) =>
+      text.replace(/\$\{input\.([\w.-]+)\}/g, (expression, path: string) => {
+        const value = lookup(path);
+        return value === undefined ? expression : String(value);
+      });
+    this.previewPrompt = render(this.step.prompt || '');
+    this.previewEvidence = render(this.step.review_evidence || '');
+    this.previewFields = (this.step.review_fields || []).map((f) => {
+      const path = f.source?.match(/^\$\{input\.([\w.-]+)\}$/)?.[1];
+      const value = path
+        ? lookup(path)
+        : f.source && !f.source.includes('${steps.')
+          ? render(f.source)
+          : undefined;
       return {
         ...f,
         value: ['string', 'number', 'boolean'].includes(typeof value)

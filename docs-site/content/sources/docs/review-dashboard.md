@@ -56,3 +56,10 @@ Upgrade Auth, Workflows, all workers, the Studio host, and the review UI image t
 Choose **Available** to claim a task for your review group or **Mine** to reopen a claim. Expand **View run progress** to see the execution timeline beside the task. The workflow author chooses which sections, questions and evidence the reviewer sees. A correction can reveal a follow-up question or require a file. Read-only values come from the run.
 
 For a grouped form, **Save draft** preserves partial answers and the reason for the current claimant. Re-select local attachments after reopening. The final action depends on the node: approve or reject a decision, submit inputs, confirm verified values, or submit a file. **Completed** shows decisions for the group and links to their run timelines.
+
+### Try the invoice review sample
+
+1. In Runloom Studio, open a project, choose **Invoice discrepancy review** under **Example**, and select an existing review group. If the group list is empty, add a reviewer to a group in the Review application, then choose **Refresh groups**.
+2. Select **Discrepant totals** and click **Try a new workflow**. Studio creates a draft in the selected project. Open **Test workflow** to run it. The supplied invoice totals 120 against a purchase order of 100.
+3. In the Review application, open **Available** and claim **Reconcile invoice INV-1042**. Set **Verified total** to 100, explain the correction, select a category and approve. The run returns the approved amount and category. On another fresh run, choose **Reject** and enter a reason to see the rejection path.
+4. To exercise automatic completion, test with matching totals. The result is `matched` and the run finishes without creating a review task.

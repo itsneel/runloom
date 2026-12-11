@@ -13,8 +13,8 @@ select {
   width: 100%;
   box-sizing: border-box;
   color: inherit;
-  background: var(--surface, #202635);
-  border: 1px solid var(--border, #637085);
+  background: var(--rl-surface);
+  border: 1px solid var(--rl-border);
   border-radius: 6px;
   padding: 0.5rem;
 }
@@ -22,13 +22,13 @@ fieldset {
   min-width: 0;
   display: grid;
   gap: 0.55rem;
-  border: 1px solid var(--border, #637085);
+  border: 1px solid var(--rl-border);
   border-radius: 8px;
   padding: 0.8rem;
 }
 legend,
 small {
-  color: var(--text-muted, inherit);
+  color: var(--rl-secondary);
 }
 .row {
   display: flex;
@@ -42,6 +42,13 @@ small {
 }
 button {
   justify-self: start;
+  font: inherit;
+  color: var(--rl-ink);
+  background: var(--rl-surface);
+  border: 1px solid var(--rl-border);
+  border-radius: 0.45rem;
+  padding: 0.4rem 0.7rem;
+  cursor: pointer;
 }
 h4,
 p {

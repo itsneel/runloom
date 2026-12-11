@@ -223,9 +223,9 @@
               <runloom-icon name="workflow" />{{t.definition}}
             </div>
             <h2>{{t.prompt}}</h2>
-            <details #timeline>
+            <details #timeline (toggle)="timelineOpen.set(timeline.open)">
               <summary>View run progress</summary>
-              @if(timeline.open){@for(item of [t];track
+              @if(timelineOpen()){@for(item of [t];track
               item.workflow+item.run){<rl-review-history
                 [team]="team()!.id"
                 [session]="session"
@@ -248,14 +248,14 @@
               [sections]="t.form?.sections||[]"
               [values]="entries()"
               [errors]="submitted()"
-              (valuesChange)="entries.set($event);dirty.set(true)"
+              (valuesChange)="entries.set($event);editAnswer()"
             />
             @if(needsFile(t) && t.upload;as upload){<label
               >Supporting file ({{upload.extensions.join(', ')}})<input
                 type="file"
                 #file
                 [accept]="upload.extensions.join(',')"
-                (change)="attachment.set(file.files?.[0]);dirty.set(true)" /></label
+                (change)="attachment.set(file.files?.[0]);editAnswer()" /></label
             >}
             <label
               >Decision reason<textarea
@@ -263,7 +263,7 @@
                 rows="3"
                 maxlength="2000"
                 [value]="reason()"
-                (input)="reason.set(note.value);dirty.set(true)"
+                (input)="reason.set(note.value);editAnswer()"
               ></textarea>
             </label>
             <div class="actions">

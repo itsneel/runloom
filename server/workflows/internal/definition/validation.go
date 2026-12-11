@@ -510,7 +510,14 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		if step.TimeoutSeconds != nil && (*step.TimeoutSeconds < 1 || *step.TimeoutSeconds > 31536000) {
 			return step, fmt.Errorf("%s.timeout_seconds is invalid", stepPath)
 		}
-		if step.OnTimeout == "" {
+		if step.ReviewForm != nil && step.ReviewForm.Mode != "approval" {
+			if step.OnTimeout == "reject" {
+				return step, fmt.Errorf("%s.on_timeout: only approval decisions can reject on timeout", stepPath)
+			}
+			if step.OnTimeout == "" {
+				step.OnTimeout = "fail"
+			}
+		} else if step.OnTimeout == "" {
 			step.OnTimeout = "reject"
 		}
 		if step.OnTimeout != "reject" && step.OnTimeout != "fail" {

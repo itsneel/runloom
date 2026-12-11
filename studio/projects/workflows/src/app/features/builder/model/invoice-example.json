@@ -1,0 +1,152 @@
+{
+  "schema_version": "1.0",
+  "kind": "main",
+  "id": "invoice-review-example",
+  "version": 0,
+  "name": "Invoice discrepancy review",
+  "description": "Compare an invoice against its purchase order. Send discrepancies to a human reviewer.",
+  "trigger": {
+    "type": "manual"
+  },
+  "input_schema": {
+    "type": "object",
+    "required": [
+      "invoice_id",
+      "amount",
+      "expected"
+    ],
+    "properties": {
+      "invoice_id": {
+        "type": "string"
+      },
+      "amount": {
+        "type": "number"
+      },
+      "expected": {
+        "type": "number"
+      }
+    }
+  },
+  "steps": [
+    {
+      "id": "compare",
+      "name": "Compare totals",
+      "type": "condition",
+      "if": {
+        "left": "${input.amount}",
+        "operator": "equals",
+        "right": "${input.expected}"
+      },
+      "then": [
+        {
+          "id": "matched",
+          "name": "Record matching invoice",
+          "type": "end",
+          "with": {
+            "status": "matched",
+            "amount": "${input.amount}"
+          }
+        }
+      ],
+      "else": []
+    },
+    {
+      "id": "invoice-review",
+      "name": "Review invoice discrepancy",
+      "type": "approval",
+      "prompt": "Reconcile invoice ${input.invoice_id}",
+      "review_group": "finance",
+      "review_evidence": "Invoice total ${input.amount}. Purchase order total ${input.expected}.",
+      "review_form": {
+        "mode": "approval",
+        "sections": [
+          "Invoice details",
+          "Reconciliation"
+        ],
+        "reason_on": [
+          "reject"
+        ]
+      },
+      "review_fields": [
+        {
+          "key": "invoice",
+          "label": "Invoice number",
+          "type": "text",
+          "source": "${input.invoice_id}",
+          "read_only": true,
+          "section": "Invoice details"
+        },
+        {
+          "key": "expected",
+          "label": "Purchase order total",
+          "type": "number",
+          "source": "${input.expected}",
+          "read_only": true,
+          "section": "Invoice details"
+        },
+        {
+          "key": "amount",
+          "label": "Verified total",
+          "type": "number",
+          "source": "${input.amount}",
+          "section": "Reconciliation"
+        },
+        {
+          "key": "explanation",
+          "label": "Explain the correction",
+          "type": "multiline",
+          "when": {
+            "field": "amount",
+            "test": "changed"
+          },
+          "section": "Reconciliation"
+        },
+        {
+          "key": "category",
+          "label": "Discrepancy category",
+          "type": "choice",
+          "choices": [
+            "Rounding",
+            "Incorrect charge",
+            "Other"
+          ],
+          "section": "Reconciliation"
+        }
+      ]
+    },
+    {
+      "id": "decision",
+      "name": "Record review outcome",
+      "type": "condition",
+      "if": {
+        "left": "${steps.invoice-review.output.approved}",
+        "operator": "equals",
+        "right": true
+      },
+      "then": [
+        {
+          "id": "approved",
+          "name": "Record verified total",
+          "type": "end",
+          "with": {
+            "status": "approved",
+            "amount": "${steps.invoice-review.output.values.amount}",
+            "category": "${steps.invoice-review.output.values.category}"
+          }
+        }
+      ],
+      "else": [
+        {
+          "id": "rejected",
+          "name": "Record rejection",
+          "type": "end",
+          "with": {
+            "status": "rejected",
+            "reason": "${steps.invoice-review.output.comment}"
+          }
+        }
+      ]
+    }
+  ],
+  "output": null
+}

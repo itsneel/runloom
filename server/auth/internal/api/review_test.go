@@ -59,3 +59,19 @@ func TestReviewEnrollmentUsesTeamOrganizationDomains(t *testing.T) {
 	}
 	require.Equal(t, 200, rosterRequest(g, "team-admin", "POST", path+"/add", `{"email":"person@PARTNER.TEST","role":"reviewer","group":"claims"}`).Code)
 }
+
+func TestAuthoringReviewGroupNames(t *testing.T) {
+	g := membershipGateway(t)
+	res := rosterRequest(g, "team-admin", "POST", "/api/v1/review/teams/team/members/add", `{"email":"new-user@example.test","role":"reviewer","group":"finance"}`)
+	require.Equal(t, 200, res.Code, res.Body.String())
+	path := "/api/v1/studio/orgs/org/teams/team/review-groups"
+	for _, actor := range []string{"editor", "team-admin"} {
+		response := rosterRequest(g, actor, "GET", path, "")
+		require.Equal(t, 200, response.Code, response.Body.String())
+		require.JSONEq(t, `["finance"]`, response.Body.String())
+	}
+	for _, actor := range []string{"viewer", "other-team"} {
+		require.Equal(t, 403, rosterRequest(g, actor, "GET", path, "").Code)
+	}
+	require.Equal(t, 403, rosterRequest(g, "editor", "GET", "/api/v1/studio/orgs/other/teams/team/review-groups", "").Code)
+}

@@ -714,6 +714,10 @@ export class App implements OnInit, OnDestroy {
     this.notify('Started a clean workflow draft.');
   }
 
+  async createInvoiceExample(options:{group:string,matched:boolean}){
+    if(this.projectBusy || !this.auth.canEdit() || this.projectName(this.activeProjectId).toLowerCase()==='shared' || !(await this.confirmDiscardChanges()))return;
+    await this.examples.createInvoice(options.group,options.matched);
+  }
   async loadExample(
     kind: 'greeting' | 'review' | 'parallel-subworkflows' = 'review',
   ): Promise<void> {

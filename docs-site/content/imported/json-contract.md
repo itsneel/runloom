@@ -26,6 +26,14 @@ Use the same keys in staging and production teams. Each new run captures its ref
 
 Approval nodes can route work to a [review group in the review dashboard](review-dashboard.md) with `review_group` and optional `review_evidence`. Use `review_fields` for required typed responses and `review_upload` to require a file before approval. Set `review_upload.connection_id` to a writable team storage connection and optionally set `review_upload.folder` to a relative folder within the run. Omitting the connection uses the team review volume.
 
+### Grouped human review
+
+Set `review_form.mode` to `approval`, `input`, `verify` or `file` on a group-routed Approval node. Define ordered section names in `review_form.sections` and assign each field a `section`. Up to 16 fields can capture text, multiline text, a number, a boolean or a single choice. A field can be optional or read-only. Read-only fields require a prefill expression. A choice requires a list of allowed strings.
+
+A field's `when` or the form's `upload_when` can reference an unconditional field using `{"field":"amount","test":"changed"}` for a prefilled value or `{"field":"attach","test":"checked"}` for a boolean. Field dependencies must appear earlier in the definition. Use `reason_on` to require a reason on selected actions. File collection always requires an upload. Only approval decisions can reject on timeout.
+
+Following nodes can read `action`, `actor` and `comment`. Approved or submitted fields are available under `values`, for example `${steps.invoice-review.output.values.amount}`. Approval exposes `approved`, verification exposes `changed_fields`, and an uploaded file returns its receipt under `file`. Rejection skips field and file requirements.
+
 ## Triggers
 
 `kind` is `main` by default, or `child` for parent-only production execution. Child definitions cannot configure a webhook trigger. Their manual/default trigger is just a schema placeholder, not permission for normal API starts. Studio editors/admins may independently test a published child through the separate authenticated test endpoint; tests execute real activities and are labeled in history. Normal API, webhook and schedule starts stay blocked. Main workflows cannot be selected as subworkflow targets. The kind is part of each immutable published version.

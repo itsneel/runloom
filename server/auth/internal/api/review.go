@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"sort"
 	"strings"
 
 	"github.com/itsneel/runloom/auth/internal/access"
@@ -76,4 +77,29 @@ func (g *Gateway) reviewMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"members": members, "changes": changes})
+}
+
+// Only group names are needed for authoring. Roster emails stay on the management route.
+func (g *Gateway) authoringReviewGroups(w http.ResponseWriter, r *http.Request) {
+	s, _, err := g.Directory.Repo.Module("identity").ReadOwned(r.Context())
+	if err != nil {
+		accessError(w, err)
+		return
+	}
+	team := r.PathValue("team")
+	org, role := access.TeamRole(s, team, principal(r).ID)
+	if org != r.PathValue("org") || (role != "admin" && role != "editor") {
+		accessError(w, access.ErrForbidden)
+		return
+	}
+	groups := []string{}
+	seen := map[string]bool{}
+	for _, member := range s.Orgs[org].Teams[team].Reviewers {
+		if !member.Disabled && member.Group != "" && !seen[member.Group] {
+			seen[member.Group] = true
+			groups = append(groups, member.Group)
+		}
+	}
+	sort.Strings(groups)
+	writeJSON(w, 200, groups)
 }

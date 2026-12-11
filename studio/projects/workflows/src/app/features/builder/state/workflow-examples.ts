@@ -14,6 +14,8 @@ interface WorkflowExamplesContext extends BuilderFeedback {
   accept(definition: WorkflowDefinition, input: Record<string, unknown>, projectId: string): void | Promise<void>;
 }
 
+import invoiceTemplate from '../model/invoice-example.json';
+
 export class WorkflowExamples {
   constructor(private readonly api: WorkflowApiService, private readonly context: WorkflowExamplesContext) {}
 
@@ -47,7 +49,26 @@ export class WorkflowExamples {
     }
   }
 
-  private async saveNew(value: WorkflowDefinition, projectId: string, publish: boolean, current: () => boolean): Promise<WorkflowDefinition | undefined> {
+  async createInvoice(group:string, matched:boolean):Promise<void>{
+    if(!group || this.context.busy || !this.context.canCreate())return;
+    const generation=this.context.generation,project=this.context.projectId;
+    const current=()=>!this.context.destroyed && generation===this.context.generation && project===this.context.projectId;
+    this.context.busy=true;this.context.markForCheck();
+    try{
+      const sample=structuredClone(invoiceTemplate) as WorkflowDefinition;
+      sample.id='invoice-'+crypto.randomUUID();
+      sample.steps.find(s=>s.id==='invoice-review')!.review_group=group;
+      const saved=await this.saveNew(sample,project,false,current,'Create invoice discrepancy review example');
+      if(!saved || !current())return;
+      await this.context.reload();if(!current())return;
+      this.context.busy=false;
+      await this.context.accept(saved,{invoice_id:'INV-1042',amount:matched?100:120,expected:100},project);
+      if(current())this.context.notify(matched?'Choose Test workflow to see matching totals complete automatically.':'Choose Test workflow, then claim the discrepancy in the Review inbox.');
+    }catch(error){if(current())this.context.notify(this.context.errorText(error),true)}
+    finally{this.context.busy=false;this.context.markForCheck()}
+  }
+
+  private async saveNew(value: WorkflowDefinition, projectId: string, publish: boolean, current: () => boolean, message='Create parallel child-workflow example'): Promise<WorkflowDefinition | undefined> {
     const token = crypto.randomUUID();
     try {
       await this.api.editLock(value.id, 'POST', token);
@@ -61,7 +82,7 @@ export class WorkflowExamples {
       }
       if (!current()) return;
       this.api.setEditToken(value.id, token);
-      const saved = await this.api.save(value, 'Create parallel child-workflow example', projectId);
+      const saved = await this.api.save(value, message, projectId);
       if (!publish || !current()) return saved;
       return await this.api.publish(saved.id, 'Publish demo child for parallel example');
     } finally {

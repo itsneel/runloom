@@ -23,6 +23,7 @@ export function loadTypeScript(entry, {modules = {}, globals = {}} = {}) {
       require: name => {
         if (name in modules) return modules[name];
         if (name.startsWith('.')) {
+          if (name.endsWith('.json')) return {__esModule:true,default: JSON.parse(readFileSync(resolve(dirname(file),name),'utf8'))};
           if (name.endsWith('.component')) return {};
           return load(resolve(dirname(file), name + '.ts'));
         }

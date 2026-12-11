@@ -126,3 +126,15 @@ test('first workflow example only echoes the declared name locally', () => {
   assert.equal(example.steps[0].with.message, 'Hello, ${input.name}!');
   assert.equal(example.output, '${steps.greeting.output.message}');
 });
+
+test('invoice example saves a new draft in the selected project and targets the selected review group', async () => {
+  for (const matched of [false,true]) {
+    const f=fixture();
+    await f.controller.createInvoice('audit', matched);
+    assert.equal(f.saved.length,1,JSON.stringify(f.notices));
+    assert.equal(f.saved[0].steps.find(s=>s.type==='approval').review_group,'audit');
+    assert.ok(!f.calls.some(c=>c[0]==='publish'));
+    const input=f.calls.find(c=>c[0]==='accept')[2];
+    assert.equal(input.expected===input.amount,matched);
+  }
+});
