@@ -1,0 +1,51 @@
+package api
+
+import (
+	"fmt"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
+	"net/http"
+	"strconv"
+)
+
+type completedReview struct {
+	model.ReviewEvent
+	Workflow   string   `json:"workflow"`
+	Run        string   `json:"run"`
+	Definition string   `json:"definition"`
+	Status     string   `json:"status"`
+	Tags       []string `json:"tags,omitempty"`
+}
+
+func (s *Server) completedReviews(w http.ResponseWriter, r *http.Request, group string) {
+	offset := 0
+	if raw := r.URL.Query().Get("offset"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 || n > 1000000 {
+			writeError(w, 422, fmt.Errorf("invalid offset"))
+			return
+		}
+		offset = n
+	}
+	rows, err := s.modules.Runs.SearchRuns(r.Context(), store.RunFilter{Offset: offset, Limit: 50})
+	if err != nil {
+		writeError(w, 503, fmt.Errorf("review history unavailable"))
+		return
+	}
+	tasks := []completedReview{}
+	for _, row := range rows {
+		if !canReviewRun(row, group) {
+			continue
+		}
+		for _, e := range row.State.ReviewDecisions {
+			if e.Group == group {
+				tasks = append(tasks, completedReview{e, row.WorkflowID, row.TemporalRunID, row.DefinitionID, reviewSummary(row).Status, row.Tags})
+			}
+		}
+	}
+	next := 0
+	if len(rows) == 50 {
+		next = offset + 50
+	}
+	writeJSON(w, 200, map[string]any{"tasks": tasks, "next": next})
+}

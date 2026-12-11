@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -79,6 +80,10 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
+		if r.URL.Query().Get("view") == "completed" {
+			s.completedReviews(w, r, member.Group)
+			return
+		}
 		rows, err := s.modules.Runs.PendingRuns(ctx, r.URL.Query().Get("after"), 50)
 		if err != nil {
 			writeError(w, 503, fmt.Errorf("review inbox unavailable"))
@@ -114,6 +119,7 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		Task      string         `json:"task"`
 		Operation string         `json:"operation"`
 		Reason    string         `json:"reason"`
+		Claim     string         `json:"claim_until,omitempty"`
 		Lease     string         `json:"file_lease,omitempty"`
 		Request   string         `json:"request_id"`
 		Values    map[string]any `json:"values,omitempty"`
@@ -123,7 +129,7 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, err = uuid.Parse(b.Request)
-	if err != nil || b.Workflow == "" || b.Run == "" || b.Task == "" || len(b.Task) > 140 || (b.Operation != "claim" && b.Operation != "approve" && b.Operation != "reject") || len(b.Reason) > 2000 || b.Operation != "claim" && strings.TrimSpace(b.Reason) == "" {
+	if err != nil || b.Workflow == "" || b.Run == "" || b.Task == "" || len(b.Task) > 140 || !slices.Contains([]string{"claim", "approve", "reject", "submit", "confirm", "submit_file", "open-draft", "save-draft"}, b.Operation) || len(b.Reason) > 2000 {
 		writeError(w, 422, fmt.Errorf("invalid review request or decision reason"))
 		return
 	}
@@ -132,17 +138,17 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 404, fmt.Errorf("review unavailable"))
 		return
 	}
-	cmd := model.ReviewCommand{TaskID: b.Task, Group: member.Group, Actor: u.ID, Operation: b.Operation, Reason: b.Reason, Values: b.Values}
-	if len(b.Values) > 16 || (b.Operation != "approve" && len(b.Values) > 0) {
+	cmd := model.ReviewCommand{TaskID: b.Task, Group: member.Group, Actor: u.ID, Operation: b.Operation, Lease: b.Claim, Reason: b.Reason, Values: b.Values}
+	if len(b.Values) > 16 || (slices.Contains([]string{"claim", "reject", "open-draft"}, b.Operation) && len(b.Values) > 0) {
 		writeError(w, 422, fmt.Errorf("invalid review fields"))
 		return
 	}
-	if gate, ok := row.State.WaitingApprovals[b.Task]; ok && b.Operation == "approve" && (gate.Group != member.Group || !model.ValidReviewValues(gate.Fields, b.Values)) {
+	if gate, ok := row.State.WaitingApprovals[b.Task]; ok && gate.Form == nil && b.Operation == "approve" && (gate.Group != member.Group || !model.ValidReviewValues(gate.Fields, b.Values)) {
 		writeError(w, 422, fmt.Errorf("provide all requested review fields using the displayed types"))
 		return
 	}
 	if b.Lease != "" {
-		if _, err := time.Parse(time.RFC3339Nano, b.Lease); err != nil || b.Operation != "approve" {
+		if _, err := time.Parse(time.RFC3339Nano, b.Lease); err != nil || !slices.Contains([]string{"approve", "confirm", "submit", "submit_file"}, b.Operation) || b.Claim != "" && b.Claim != b.Lease {
 			writeError(w, 422, fmt.Errorf("invalid file receipt"))
 			return
 		}
@@ -171,6 +177,10 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 	var result model.ReviewResult
 	if err = h.Get(ctx, &result); err != nil {
 		writeTemporalError(w, err)
+		return
+	}
+	if result.Invalid != "" {
+		writeError(w, 422, fmt.Errorf("%s", result.Invalid))
 		return
 	}
 	if !result.Applied || result.Fingerprint != cmd.Fingerprint {

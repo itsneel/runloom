@@ -203,6 +203,8 @@ type StepOutput struct {
 }
 
 type ApprovalDecision struct {
+	Action   string         `json:"action,omitempty"`
+	Changed  []string       `json:"changed_fields,omitempty"`
 	File     *ReviewFile    `json:"file,omitempty"`
 	Values   map[string]any `json:"values,omitempty"`
 	StepID   string         `json:"step_id"`
@@ -218,10 +220,12 @@ type CurrentStep struct {
 }
 
 type ReviewResult struct {
-	FileReady   bool   `json:"file_ready,omitempty"`
-	Fingerprint string `json:"fingerprint,omitempty"`
-	Applied     bool   `json:"applied"`
-	ClaimUntil  string `json:"claim_until,omitempty"`
+	Draft       *ReviewDraft `json:"draft,omitempty"`
+	Invalid     string       `json:"invalid,omitempty"`
+	FileReady   bool         `json:"file_ready,omitempty"`
+	Fingerprint string       `json:"fingerprint,omitempty"`
+	Applied     bool         `json:"applied"`
+	ClaimUntil  string       `json:"claim_until,omitempty"`
 }
 type ReviewCommand struct {
 	StorageLocation string         `json:"storage_location,omitempty"`
@@ -236,6 +240,7 @@ type ReviewCommand struct {
 	Reason          string         `json:"reason"`
 }
 type ApprovalGate struct {
+	Form       *ReviewForm   `json:"form,omitempty"`
 	Upload     *ReviewUpload `json:"upload,omitempty"`
 	Fields     []ReviewField `json:"fields,omitempty"`
 	Sequence   int           `json:"sequence,omitempty"`

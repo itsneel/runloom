@@ -219,6 +219,9 @@ func StepOutputSchema(s model.Step) map[string]any {
 		required = append(required, name)
 	}
 	if s.Type == "approval" {
+		if s.ReviewForm != nil && s.ReviewForm.Mode == "verify" {
+			properties["changed_fields"] = map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
+		}
 		if len(s.ReviewFields) > 0 {
 			values := map[string]any{}
 			for _, field := range s.ReviewFields {

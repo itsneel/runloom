@@ -17,6 +17,7 @@ import (
 )
 
 type interpreter struct {
+	reviewDrafts   map[string]model.ReviewDraft
 	reviewFiles    map[string]claimedFile
 	filePaths      map[[2]string]string
 	fileRefs       map[filenode.Reference]bool
@@ -189,6 +190,7 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 		input.ScheduledEnvironment = nil
 	}
 	runner := &interpreter{
+		reviewDrafts:   map[string]model.ReviewDraft{},
 		reviewFiles:    map[string]claimedFile{},
 		filePaths:      map[[2]string]string{},
 		fileRefs:       map[filenode.Reference]bool{},
@@ -907,6 +909,7 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 		gate.TaskID = key
 		gate.Group = step.ReviewGroup
 		gate.Upload = step.ReviewUpload
+		gate.Form = step.ReviewForm
 		if r.state.ReviewGroups == nil {
 			r.state.ReviewGroups = map[string]bool{}
 		}
@@ -948,6 +951,7 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 		if gate.TaskID != "" {
 			delete(r.approvals, key)
 			delete(r.reviewFiles, key)
+			delete(r.reviewDrafts, key)
 		}
 		if trackState {
 			r.state.WaitingApproval = nil
@@ -963,10 +967,14 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 		var met bool
 		met, err = workflow.AwaitWithTimeout(ctx, time.Duration(*step.TimeoutSeconds)*time.Second, condition)
 		if err == nil && !met {
-			if step.OnTimeout == "fail" {
+			if step.OnTimeout == "fail" || gate.Form != nil && gate.Form.Mode != "approval" {
 				return nil, temporal.NewNonRetryableApplicationError("approval timed out: "+step.ID, "ApprovalTimeout", nil)
 			}
-			return map[string]any{"approved": false, "comment": "approval timed out", "actor": "system"}, nil
+			out := map[string]any{"approved": false, "comment": "approval timed out", "actor": "system"}
+			if gate.Form != nil {
+				out["action"] = "timeout"
+			}
+			return out, nil
 		}
 	}
 	if err != nil {
@@ -974,9 +982,18 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 	}
 	decision := r.approvals[key]
 	out := map[string]any{"approved": decision.Approved, "comment": decision.Comment, "actor": decision.Actor}
+	if gate.Form != nil {
+		out["action"] = decision.Action
+		if gate.Form.Mode != "approval" {
+			delete(out, "approved")
+		}
+		if gate.Form.Mode == "verify" {
+			out["changed_fields"] = decision.Changed
+		}
+	}
 	if gate.Group != "" && decision.File != nil {
 		file := decision.File
-		if file.ConnectionID == "" {
+		if file.ConnectionID == "" && gate.Form == nil {
 			out["file"] = file
 		} else {
 			// Expression lookup traverses maps. Keep the legacy receipt representation

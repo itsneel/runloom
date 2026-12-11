@@ -87,12 +87,13 @@ type ReviewNode struct {
 	FinishedAt string `json:"finished_at,omitempty"`
 }
 type ReviewEvent struct {
-	Task      string `json:"task"`
-	Group     string `json:"group"`
-	Sequence  int    `json:"sequence,omitempty"`
-	Operation string `json:"operation"`
-	Actor     string `json:"actor"`
-	At        string `json:"at"`
+	Changed   []string `json:"changed_fields,omitempty"`
+	Task      string   `json:"task"`
+	Group     string   `json:"group"`
+	Sequence  int      `json:"sequence,omitempty"`
+	Operation string   `json:"operation"`
+	Actor     string   `json:"actor"`
+	At        string   `json:"at"`
 }
 
 type ReviewUpload struct {
