@@ -1,3 +1,4 @@
+import {ReviewFormEditor} from './review-form-editor.component';
 import { injectTeamStorage } from './state/team-storage';
 import { PublishDialog } from './components/publish-dialog/publish-dialog.component';
 import { PublishHistoryComponent } from '../../shared/components/publish-history/publish-history.component';
@@ -60,7 +61,7 @@ import {
 } from '../../core/models/workflow.types';
 
 @Component({
-  imports: [
+  imports: [ReviewFormEditor,
     PublishDialog,
     PublishHistoryComponent,
     SignalHandlers,
@@ -207,6 +208,7 @@ export class App implements OnInit, OnDestroy {
   hasWritableUploadDestination(id: string) {
     return this.storageCatalog()?.items.some(connection => connection.id === id && connection.writable);
   }
+  clearUnusedUploadCondition(step:WorkflowStep){ if(!step.review_upload && step.review_form) delete step.review_form.upload_when; }
   newReviewUpload() {
     const catalog = this.storageCatalog();
     const connection = catalog?.items.find(item => item.id === catalog.default_id && item.writable);
@@ -826,6 +828,7 @@ export class App implements OnInit, OnDestroy {
     step.review_group = group || undefined;
     if (!group) {
       delete step.review_evidence;
+      delete step.review_form;
       delete step.review_fields;
       delete step.review_upload;
     }

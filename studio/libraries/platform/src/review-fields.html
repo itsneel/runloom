@@ -1,0 +1,18 @@
+@for(group of groups();track group.name){
+ <fieldset><legend>{{group.name || 'Reviewer inputs'}}</legend>
+ @for(f of group.fields;track f.key){
+  <label><span>{{f.label}} <small>{{f.read_only?'Read only':f.optional?'Optional':'Required'}}</small></span>
+  @if(f.read_only){<output>{{f.value}}</output>}
+  @else if(f.type==='boolean' || f.type==='choice'){
+    <select #select [value]="values()[f.key] ?? ''" [required]="!f.optional" [attr.aria-invalid]="errors() && invalid(f)" (change)="edit(f,select.value)">
+      <option value="">Select an answer</option>
+      @if(f.type==='boolean'){<option value="true">Yes</option><option value="false">No</option>}
+      @else{@for(choice of f.choices;track choice){<option [value]="choice">{{choice}}</option>}}
+    </select>
+  }@else if(f.type==='multiline'){<textarea #area rows="3" maxlength="2000" [value]="values()[f.key] ?? ''" [required]="!f.optional" [attr.aria-invalid]="errors() && invalid(f)" (input)="edit(f,area.value)"></textarea>}
+  @else{<input #box [type]="f.type==='number'?'number':'text'" step="any" maxlength="2000" [value]="values()[f.key] ?? ''" [required]="!f.optional" [attr.aria-invalid]="errors() && invalid(f)" (input)="edit(f,box.value)">}
+  @if(errors() && invalid(f)){<small role="alert">Enter {{f.label}}.</small>}
+  </label>
+ }
+ </fieldset>
+}

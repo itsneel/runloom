@@ -1282,12 +1282,13 @@
                     <label class="field" *ngIf="step.review_group"><span>Evidence shown to reviewers</span><textarea rows="3" [ngModel]="step.review_evidence" (ngModelChange)="step.review_evidence = $event || undefined; markChanged()"></textarea></label>
                     @if (step.review_group) {
                       <label class="field"
-                        ><span>Require a file to approve</span
+                        ><span>Require supporting file</span
                         ><input
                           type="checkbox"
-                          [ngModel]="!!step.review_upload"
+                          [disabled]="step.review_form?.mode === 'file'" [ngModel]="!!step.review_upload"
                           (ngModelChange)="
                             step.review_upload = $event ? newReviewUpload() : undefined;
+                            clearUnusedUploadCondition(step);
                             markChanged()
                           "
                       /></label>
@@ -1330,60 +1331,7 @@
                             "
                         /></label>
                       }
-                      <h4>Reviewer inputs</h4>
-                      @for (field of step.review_fields; track $index) {
-                        <fieldset>
-                          <legend>Field {{ $index + 1 }}</legend>
-                          <label class="field"
-                            ><span>Output key</span
-                            ><input
-                              [(ngModel)]="field.key"
-                              (ngModelChange)="markChanged()"
-                              maxlength="64"
-                          /></label>
-                          <label class="field"
-                            ><span>Label</span
-                            ><input
-                              [(ngModel)]="field.label"
-                              (ngModelChange)="markChanged()"
-                              maxlength="120"
-                          /></label>
-                          <label class="field"
-                            ><span>Type</span
-                            ><select [(ngModel)]="field.type" (ngModelChange)="markChanged()">
-                              <option value="text">Text</option>
-                              <option value="number">Number</option>
-                              <option value="boolean">Yes or no</option>
-                            </select></label
-                          >
-                          <label class="field"
-                            ><span>Initial value or expression to verify</span
-                            ><input
-                              [ngModel]="field.source"
-                              (ngModelChange)="field.source = $event || undefined; markChanged()"
-                          /></label>
-                          <button
-                            type="button"
-                            (click)="step.review_fields?.splice($index, 1); markChanged()"
-                          >
-                            Remove field
-                          </button>
-                        </fieldset>
-                      }
-                      <button
-                        type="button"
-                        [disabled]="(step.review_fields?.length || 0) >= 16"
-                        (click)="
-                          step.review_fields = (step.review_fields || []).concat({
-                            key: '',
-                            label: '',
-                            type: 'text',
-                          });
-                          markChanged()
-                        "
-                      >
-                        Add reviewer input
-                      </button>
+                      <rl-review-form-editor [step]="step" [sampleInput]="testRun.runInput" (requireUpload)="step.review_upload=newReviewUpload()" (changed)="markChanged()" />
                     }
                     <label class="field"
                       ><span>Question for approver</span
@@ -1403,7 +1351,7 @@
                     ><label class="field"
                       ><span>On timeout</span
                       ><select [(ngModel)]="step.on_timeout" (ngModelChange)="markChanged()">
-                        <option value="reject">Record rejection</option>
+                        <option *ngIf="!step.review_form || step.review_form.mode === 'approval'" value="reject">Record rejection</option>
                         <option value="fail">Fail the run</option>
                       </select></label
                     >

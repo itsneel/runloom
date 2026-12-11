@@ -1,0 +1,49 @@
+:host {
+  display: grid;
+  gap: 0.7rem;
+}
+label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+}
+input:not([type='checkbox']),
+textarea,
+select {
+  width: 100%;
+  box-sizing: border-box;
+  color: inherit;
+  background: var(--surface, #202635);
+  border: 1px solid var(--border, #637085);
+  border-radius: 6px;
+  padding: 0.5rem;
+}
+fieldset {
+  min-width: 0;
+  display: grid;
+  gap: 0.55rem;
+  border: 1px solid var(--border, #637085);
+  border-radius: 8px;
+  padding: 0.8rem;
+}
+legend,
+small {
+  color: var(--text-muted, inherit);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+.row label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+}
+button {
+  justify-self: start;
+}
+h4,
+p {
+  margin: 0.25rem 0;
+}

@@ -1,3 +1,4 @@
+import type {ReviewForm, ReviewField} from '@runloom/studio-platform';
 import type { PromptTemplate } from './prompt.types';
 export type StepType =
   | 'transform'
@@ -98,7 +99,8 @@ export interface WorkflowStep {
   callback_key?: string;
   prompt?: string;
   review_upload?: {extensions:string[];max_size_bytes?:number;connection_id?:string;folder?:string};
-  review_fields?: { key: string; label: string; type: "text" | "number" | "boolean"; source?: string }[];
+  review_fields?: ReviewField[];
+  review_form?: ReviewForm;
   review_group?: string;
   review_evidence?: string;
   message?: string;

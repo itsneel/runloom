@@ -1,0 +1,155 @@
+<h4>Reviewer inputs</h4>
+<label
+  >Review interaction
+  <select [ngModel]="step.review_form?.mode || ''" (ngModelChange)="mode($event)">
+    @if (!step.review_form) {
+      <option value="">Classic approval</option>
+    }
+    @for (m of modes; track m) {
+      <option [value]="m">{{ labels[m] }}</option>
+    }
+  </select></label
+>
+@if (step.review_form; as form) {
+  <label>Sections</label>
+  <div class="row">
+    @for (s of form.sections; track s) {
+      <button type="button" (click)="removeSection(s)" [attr.aria-label]="'Remove section ' + s">
+        {{ s }} ×
+      </button>
+    }
+    <input #section placeholder="Section name" maxlength="80" aria-label="Section name" />
+    <button
+      type="button"
+      [disabled]="(form.sections?.length || 0) >= 16"
+      (click)="addSection(section.value); section.value = ''"
+    >
+      Add section
+    </button>
+  </div>
+}
+@for (f of step.review_fields; track f; let i = $index) {
+  <fieldset>
+    <legend>{{ f.label || 'New reviewer input' }}</legend>
+    <div class="row">
+      <label>Field key<input [(ngModel)]="f.key" (ngModelChange)="update()" /></label>
+      <label>Label<input [(ngModel)]="f.label" (ngModelChange)="update()" /></label>
+      <label
+        >Type<select [ngModel]="f.type" (ngModelChange)="type(f, $event)">
+          <option value="text">Text</option>
+          <option value="number">Number</option>
+          <option value="boolean">Yes / No</option>
+          @if (step.review_form) {
+            <option value="choice">Single choice</option>
+            <option value="multiline">Long text</option>
+          }
+        </select></label
+      >
+    </div>
+    <label
+      >Prefill expression<input
+        [ngModel]="f.source"
+        (ngModelChange)="f.source = $event || undefined; update()"
+        placeholder="${input.amount}"
+    /></label>
+    @if (step.review_form; as form) {
+      <div class="row">
+        <label
+          >Section<select
+            [ngModel]="f.section || ''"
+            (ngModelChange)="f.section = $event || undefined; update()"
+          >
+            <option value="">Ungrouped</option>
+            @for (s of form.sections; track s) {
+              <option [value]="s">{{ s }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Show when<select
+            [ngModel]="f.when ? f.when.field + ' ' + f.when.test : ''"
+            (ngModelChange)="f.when = condition($event); update()"
+          >
+            <option value="">Always</option>
+            @for (o of options(i); track o) {
+              <option>{{ o }}</option>
+            }
+          </select></label
+        >
+      </div>
+      @if (f.type === 'choice') {
+        <label
+          >Choices, one per line<textarea
+            [ngModel]="f.choices?.join('\n')"
+            (ngModelChange)="f.choices = $event.split('\n'); update()"
+          ></textarea>
+        </label>
+      }
+      <div class="row">
+        <label
+          ><input
+            type="checkbox"
+            [(ngModel)]="f.optional"
+            (ngModelChange)="update()"
+          />Optional</label
+        ><label
+          ><input type="checkbox" [(ngModel)]="f.read_only" (ngModelChange)="update()" />Read
+          only</label
+        >
+      </div>
+    }
+    <button type="button" (click)="step.review_fields?.splice(i, 1); update()">Remove field</button>
+  </fieldset>
+}
+<button type="button" [disabled]="(step.review_fields?.length || 0) >= 16" (click)="add()">
+  Add reviewer input
+</button>
+@if (step.review_form; as form) {
+  @if (step.review_upload && form.mode !== 'file') {
+    <label
+      >Require upload when<select
+        [ngModel]="form.upload_when ? form.upload_when.field + ' ' + form.upload_when.test : ''"
+        (ngModelChange)="form.upload_when = condition($event); update()"
+      >
+        <option value="">Always</option>
+        @for (o of options(16); track o) {
+          <option>{{ o }}</option>
+        }
+      </select></label
+    >
+  }
+  <label>Require a reason for</label>
+  <div class="row">
+    @for (
+      action of form.mode === 'approval' ? ['approve', 'reject'] : [actions[form.mode]];
+      track action
+    ) {
+      <label
+        ><input
+          type="checkbox"
+          [ngModel]="form.reason_on?.includes(action)"
+          (ngModelChange)="requireReason(action, $event)"
+        />{{ actionLabels[action] }}</label
+      >
+    }
+  </div>
+  <button type="button" (click)="togglePreview()">
+    {{ preview ? 'Close preview' : 'Preview reviewer form' }}
+  </button>
+  @if (preview) {
+    <fieldset>
+      <legend>Reviewer preview</legend>
+      <p>{{ step.prompt }}</p>
+      <rl-review-fields
+        [fields]="previewFields"
+        [sections]="form.sections || []"
+        [values]="answers"
+        (valuesChange)="answers = $event"
+      />
+      <small
+        >Input prefills use the draft test input. Prior-step values are available during a
+        run.</small
+      >
+    </fieldset>
+  }
+}

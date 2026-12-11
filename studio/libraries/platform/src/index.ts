@@ -12,3 +12,4 @@ export * from './remote-landing';
 export * from './table-action';
 export * from './workflow-node-icon';
 export * from './workflow-node-colors';
+export * from './review-fields';
