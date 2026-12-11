@@ -10,8 +10,11 @@ const page=await browser.newPage({viewport:{width:1600,height:1050}});
 page.setDefaultTimeout(15000);
 let token='admin';const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const call=(path,body,team=fixture.team,credential=token)=>fetch(backend+'/api/v1/studio/'+path,{method:body===undefined?'GET':'POST',headers:{authorization:'Bearer '+credential,'X-Runloom-Team':team,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+// Set runsHook to delay or fail the next older-runs request (offset > 0); it can return a response to send instead.
+let runsHook=null;
 await page.route('**/api/**',async route=>{
  const url=new URL(route.request().url());
+ if(runsHook&&url.pathname.endsWith('/runs')&&url.searchParams.get('offset')!=='0'){const replacement=await runsHook();if(replacement)return route.fulfill(replacement);}
  if(url.pathname.endsWith('/auth/config'))return route.fulfill({status:503,json:{}});
  if(url.pathname.endsWith('/health'))return route.fulfill({json:{temporal:true,database:true}});
  const response=await route.fetch({url:backend+url.pathname+url.search,headers:{...route.request().headers(),authorization:'Bearer '+token}});
@@ -78,10 +81,24 @@ try {
  await runs.getByRole('button',{name:'Sort by started'}).click();await runs.locator('th[aria-sort="ascending"]').filter({hasText:'Started'}).waitFor();
  const seen=[];for(let n=1;;n++){const ids=await pageRows(n);assert.deepEqual(ids,[...ids].sort());seen.push(...ids);if(await next.isDisabled())break;await next.click();}
  assert.equal(seen.length,32);assert.equal(new Set(seen).size,32);
- // Filters apply to loaded runs: from a fresh 10-run load (3 failed), Next fetches until a failed run fills page 2.
- await runs.getByRole('button',{name:'Refresh runs',exact:true}).click();await pageRows(1);
- await runs.getByRole('combobox',{name:'Status',exact:true}).selectOption('failed');assert.equal((await pageRows(1)).length,3);
- await next.click();assert.deepEqual(await pageRows(2),['dashboard-run-00']);assert(await next.isDisabled());
+ // Filters apply to loaded runs. From a fresh 10-run load (3 failed), Next fills page 2 with the 8 older failures:
+ // forward navigation shows all 11 failed runs exactly once, and Previous shows page 1 unchanged.
+ const refresh=async()=>{await runs.getByRole('button',{name:'Refresh runs',exact:true}).click();return pageRows(1);};
+ const status=runs.getByRole('combobox',{name:'Status',exact:true});
+ await refresh();await status.selectOption('failed');const firstFailed=await pageRows(1);assert.equal(firstFailed.length,3);
+ await next.click();const olderFailed=await pageRows(2);assert.equal(olderFailed.length,8);assert(await next.isDisabled());
+ assert.equal(new Set([...firstFailed,...olderFailed]).size,11);
+ await runs.getByRole('button',{name:'Previous runs',exact:true}).click();assert.deepEqual(await pageRows(1),firstFailed);
+ // A failed fetch leaves the page as shown and the next click retries the same offset.
+ assert.deepEqual(await refresh(),firstFailed);
+ runsHook=()=>{runsHook=null;return {status:503,json:{detail:'Run history is temporarily unavailable.'}};};
+ await next.click();await runs.getByText('Run history is temporarily unavailable.').waitFor();assert.deepEqual(await pageRows(1),firstFailed);
+ assert(!(await next.isDisabled()));await next.click();assert.deepEqual(await pageRows(2),olderFailed);
+ // Clearing the filter while Next is still fetching keeps the new first page instead of advancing past it.
+ await refresh();let release;const held=new Promise(arrived=>{runsHook=()=>{runsHook=null;arrived();return new Promise(resolve=>release=resolve);};});
+ await next.click();await held;
+ await status.selectOption('');release();assert.equal((await pageRows(1)).length,10);
+ await runs.locator('.pagination span').filter({hasText:'Page 1 of 2'}).waitFor();
  await runs.getByRole('button',{name:'Clear filters',exact:true}).click();await pageRows(1);
  await runs.getByRole('button',{name:'Sort by duration'}).click();await runs.locator('th[aria-sort="descending"]').filter({hasText:'Duration'}).waitFor();
  await runs.getByRole('button',{name:/^Open run /}).first().click();

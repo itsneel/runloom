@@ -21,19 +21,19 @@
         maxlength="256"
         placeholder="Search run IDs or tag values" /></label
     ><label
-      >Workflow<select [(ngModel)]="workflow" (ngModelChange)="page = 0">
+      >Workflow<select [(ngModel)]="workflow" (ngModelChange)="pager.reset()">
         <option value="">All workflows</option>
         <option *ngFor="let id of workflows" [value]="id">{{ id }}</option>
       </select></label
     ><label
-      >Status<select [(ngModel)]="status" (ngModelChange)="page = 0">
+      >Status<select [(ngModel)]="status" (ngModelChange)="pager.reset()">
         <option value="">All statuses</option>
         <option *ngFor="let value of statuses" [value]="value">
           {{ value.replaceAll('_', ' ') }}
         </option>
       </select></label
     ><label
-      >Run type<select [(ngModel)]="classification" (ngModelChange)="page = 0">
+      >Run type<select [(ngModel)]="classification" (ngModelChange)="pager.reset()">
         <option value="">All runs</option>
         <option value="test">Test runs</option>
         <option value="other">Other runs</option>
@@ -56,8 +56,8 @@
     /></label>
   </div>
   <div class="toolbar">
-    <label>From (UTC)<input type="date" [(ngModel)]="from" (ngModelChange)="page = 0" /></label
-    ><label>Through (UTC)<input type="date" [(ngModel)]="to" (ngModelChange)="page = 0" /></label
+    <label>From (UTC)<input type="date" [(ngModel)]="from" (ngModelChange)="pager.reset()" /></label
+    ><label>Through (UTC)<input type="date" [(ngModel)]="to" (ngModelChange)="pager.reset()" /></label
     ><button (click)="resetFilters()">Clear filters</button
     ><button [disabled]="busy" (click)="load()">{{ busy ? 'Refreshing…' : 'Refresh runs' }}</button
     ><button (click)="bridge.host?.openManagement('analytics')">View cost analytics</button>
@@ -138,7 +138,7 @@
     </p>
     <div class="pagination">
       <span>Page {{ page + 1 }} of {{ pages }}</span
-      ><button [disabled]="page === 0" (click)="page = page - 1">Previous runs</button
+      ><button [disabled]="page === 0" (click)="pager.previous()">Previous runs</button
       ><button [disabled]="busy || (page + 1 >= pages && !hasMore)" (click)="nextPage()">Next runs</button>
     </div>
   </section>
