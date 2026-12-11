@@ -1,5 +1,16 @@
-import { Component, OnInit, signal } from "@angular/core";
-import { ThemePicker, UiIcon } from "@runloom/studio-platform";
+import { Component, HostListener, OnInit, signal } from "@angular/core";
+import {
+  ThemePicker,
+  UiIcon,
+  ReviewFields,
+  reviewVisible,
+  reviewValues,
+  reviewActions,
+  reviewActionLabels,
+  type ReviewForm,
+  type ReviewField,
+  type ReviewAnswers,
+} from "@runloom/studio-platform";
 import { DatePipe } from "@angular/common";
 import { ReviewHistory } from "./review-history";
 import { ReviewSession } from "./review-session";
@@ -15,12 +26,8 @@ interface Team {
 export interface Task {
   sequence?: number;
   upload?: { extensions: string[]; max_size_bytes?: number };
-  fields?: {
-    key: string;
-    label: string;
-    type: "text" | "number" | "boolean";
-    value?: string | number | boolean;
-  }[];
+  fields?: ReviewField[];
+  form?: ReviewForm;
   tags?: string[];
   workflow: string;
   run: string;
@@ -31,6 +38,18 @@ export interface Task {
   claimed_by?: string;
   claim_until?: string;
   expires_at?: string;
+}
+interface CompletedTask {
+  workflow: string;
+  run: string;
+  task: string;
+  definition: string;
+  operation: string;
+  actor: string;
+  at: string;
+  status: string;
+  tags?: string[];
+  changed_fields?: string[];
 }
 interface Member {
   email: string;
@@ -44,7 +63,7 @@ interface Change {
 
 @Component({
   selector: "rl-review",
-  imports: [ReviewHistory, DatePipe, ThemePicker, UiIcon],
+  imports: [ReviewFields, ReviewHistory, DatePipe, ThemePicker, UiIcon],
   templateUrl: "./review-desk.html",
   styleUrl: "./review-desk.scss",
 })
@@ -53,13 +72,60 @@ export class ReviewDesk implements OnInit {
   readonly teams = signal<Team[]>([]);
   readonly team = signal<Team | undefined>(undefined);
   readonly tasks = signal<Task[]>([]);
+  readonly view = signal<"Available" | "Mine" | "Completed">("Available");
+  readonly tabs = ["Available", "Mine", "Completed"] as const;
+  readonly completed = signal<CompletedTask[]>([]);
+  readonly next = signal(0);
+  readonly submitted = signal(false);
+  readonly dirty = signal(false);
+  readonly actionLabels = reviewActionLabels;
+  readonly outcome: Record<string, string> = {
+    approve: "Approved",
+    reject: "Rejected",
+    confirm: "Confirmed",
+    submit: "Submitted",
+    submit_file: "File submitted",
+  };
+  @HostListener("window:beforeunload", ["$event"])
+  beforeUnload(event: BeforeUnloadEvent) {
+    if (this.dirty()) event.preventDefault();
+  }
+  private leave() {
+    return (
+      !this.dirty() || window.confirm("Leave without saving your review draft?")
+    );
+  }
+  changeView(view: (typeof this.tabs)[number]) {
+    if (this.busy() || !this.leave()) return;
+    this.dirty.set(false);
+    this.chosen.set(undefined);
+    this.view.set(view);
+    this.refresh();
+  }
+  visibleTasks() {
+    return this.tasks().filter((t) =>
+      this.view() === "Mine" ? this.mine(t) : !this.claimed(t),
+    );
+  }
+  async loadCompleted(offset: number) {
+    const page = await this.session.call<{
+      tasks: CompletedTask[];
+      next: number;
+    }>(this.path("tasks?view=completed&offset=" + offset));
+    this.completed.set(
+      offset ? [...this.completed(), ...page.tasks] : page.tasks,
+    );
+    this.next.set(page.next);
+  }
   readonly members = signal<Member[]>([]);
   readonly preview = signal<Change[]>([]);
   readonly busy = signal(false);
   readonly error = signal("");
   readonly notice = signal("");
   readonly history = signal(false);
-  readonly initialRun = signal<Task | undefined>(undefined);
+  readonly initialRun = signal<Pick<Task, "workflow" | "run"> | undefined>(
+    undefined,
+  );
   readonly attachment = signal<File | undefined>(undefined);
   readonly entries = signal<Partial<Record<string, string | number | boolean>>>(
     {},
@@ -129,6 +195,7 @@ export class ReviewDesk implements OnInit {
     return "teams/" + encodeURIComponent(this.team()!.id) + "/" + suffix;
   }
   selectTeam(id: string) {
+    if (!this.leave()) return;
     void this.perform(() => this.switchTeam(id));
   }
   private async switchTeam(id: string) {
@@ -137,6 +204,10 @@ export class ReviewDesk implements OnInit {
     this.stagedFile = undefined;
     this.attachment.set(undefined);
     this.entries.set({});
+    this.dirty.set(false);
+    this.completed.set([]);
+    this.next.set(0);
+    this.view.set("Available");
     this.team.set(team);
     this.history.set(false);
     this.initialRun.set(undefined);
@@ -149,6 +220,9 @@ export class ReviewDesk implements OnInit {
     await this.load();
   }
   showRoster(value: boolean) {
+    if (this.busy() || !this.leave()) return;
+    this.dirty.set(false);
+    this.chosen.set(undefined);
     void this.perform(async () => {
       this.history.set(false);
       this.initialRun.set(undefined);
@@ -195,6 +269,10 @@ export class ReviewDesk implements OnInit {
       return;
     }
     if (!this.team()?.role) return;
+    if (this.view() === "Completed") {
+      await this.loadCompleted(0);
+      return;
+    }
     const tasks: Task[] = [];
     let next = "";
     do {
@@ -206,13 +284,23 @@ export class ReviewDesk implements OnInit {
     } while (next);
     this.tasks.set(tasks);
     const selected = this.chosen();
-    this.chosen.set(
-      tasks.find(
-        (t) => t.run === selected?.run && t.task_id === selected.task_id,
-      ),
+    const fresh = tasks.find(
+      (t) => t.run === selected?.run && t.task_id === selected.task_id,
     );
+    this.chosen.set(fresh);
+    if (
+      !fresh ||
+      !this.mine(fresh) ||
+      fresh.claim_until !== selected?.claim_until
+    ) {
+      this.entries.set({});
+      this.reason.set("");
+      this.dirty.set(false);
+    }
   }
-  showHistory(task?: Task) {
+  showHistory(task?: Pick<Task, "workflow" | "run">) {
+    if (!this.leave()) return;
+    this.dirty.set(false);
     this.initialRun.set(task);
     this.roster.set(false);
     this.history.set(true);
@@ -222,36 +310,64 @@ export class ReviewDesk implements OnInit {
     this.roster.set(false);
     this.pick(task);
   }
-  editField(key: string, value: string, type: string) {
-    this.entries.update((entries) => {
-      const next = { ...entries };
-      if (value === "") {
-        delete next[key];
-      } else {
-        next[key] =
-          type === "number"
-            ? Number(value)
-            : type === "boolean"
-              ? value === "true"
-              : value;
-      }
-      return next;
-    });
+  action(task: Task) {
+    return reviewActions[task.form?.mode || "approval"];
+  }
+  needsFile(task: Task) {
+    return (
+      !!task.upload &&
+      reviewVisible(task.form?.upload_when, task.fields || [], this.entries())
+    );
+  }
+  needReason(task: Task, op: string) {
+    return task.form ? !!task.form.reason_on?.includes(op) : true;
   }
   complete(task: Task) {
+    const answers = reviewValues(task.fields || [], this.entries());
     return (
-      (!task.upload || !!this.attachment()) &&
+      (!this.needsFile(task) || !!this.attachment()) &&
       (task.fields || []).every((f) => {
-        const v = this.entries()[f.key];
+        if (
+          f.optional ||
+          !reviewVisible(f.when, task.fields || [], this.entries())
+        )
+          return true;
+        const v = answers[f.key];
         return (
           v !== undefined &&
-          (typeof v !== "string" || v.trim() !== "") &&
+          (typeof v !== "string" || !!v.trim()) &&
           (typeof v !== "number" || Number.isFinite(v))
         );
       })
     );
   }
   pick(task: Task) {
+    if (!this.leave()) return;
+    void this.perform(async () => {
+      this.selectTask(task);
+      await this.restoreDraft(task);
+    });
+  }
+  private async restoreDraft(task: Task) {
+    if (!task.form || !this.mine(task)) return;
+    const result = await this.session.call<{
+      draft?: { values?: ReviewAnswers; reason?: string };
+    }>(this.path("tasks"), "POST", {
+      workflow: task.workflow,
+      run: task.run,
+      task: task.task_id,
+      operation: "open-draft",
+      request_id: crypto.randomUUID(),
+      claim_until: task.claim_until,
+    });
+    if (result.draft) {
+      this.entries.set(result.draft.values || {});
+      this.reason.set(result.draft.reason || "");
+    }
+  }
+  private selectTask(task: Task) {
+    this.submitted.set(false);
+    this.dirty.set(false);
     this.stagedFile = undefined;
     this.attachment.set(undefined);
     this.entries.set(
@@ -273,9 +389,20 @@ export class ReviewDesk implements OnInit {
   act(task: Task, operation: string) {
     void this.perform(async () => {
       const reason = operation === "claim" ? "" : this.reason().trim();
-      const values = operation === "approve" ? this.entries() : undefined;
+      const submit = operation === this.action(task);
+      if (submit || operation === "reject") {
+        this.submitted.set(true);
+        if (this.needReason(task, operation) && !reason)
+          throw new Error("Enter a reason for this action.");
+        if (submit && !this.complete(task))
+          throw new Error("Complete the required fields and attachments.");
+      }
+      const values =
+        submit || operation === "save-draft"
+          ? reviewValues(task.fields || [], this.entries())
+          : undefined;
       let file_lease: string | undefined;
-      if (operation === "approve" && task.upload) {
+      if (submit && this.needsFile(task)) {
         const file = this.attachment();
         if (!file) throw new Error("Choose a file to continue.");
         const staged = this.stagedFile;
@@ -309,6 +436,7 @@ export class ReviewDesk implements OnInit {
       }
       const key = JSON.stringify([
         file_lease,
+        task.claim_until,
         task.run,
         task.task_id,
         operation,
@@ -327,6 +455,8 @@ export class ReviewDesk implements OnInit {
           operation,
           reason,
           request_id,
+          claim_until:
+            task.form && operation !== "claim" ? task.claim_until : undefined,
           values,
           file_lease,
         },
@@ -345,14 +475,23 @@ export class ReviewDesk implements OnInit {
               : item,
           ),
         );
-        this.chosen.set(claimed);
+        this.view.set("Mine");
+        this.selectTask(claimed);
+        await this.restoreDraft(claimed);
         this.notice.set("Claimed for 15 minutes.");
+      } else if (operation === "save-draft") {
+        this.dirty.set(false);
+        this.notice.set(
+          "Draft saved. Attachments must be selected again when you reopen it.",
+        );
       } else {
+        this.dirty.set(false);
         this.chosen.set(undefined);
         this.tasks.update((list) =>
           list.filter((t) => t.run !== task.run || t.task_id !== task.task_id),
         );
         this.notice.set("Decision recorded.");
+        if (task.form) this.showHistory(task);
       }
     });
   }

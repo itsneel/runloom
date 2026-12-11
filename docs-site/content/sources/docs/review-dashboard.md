@@ -50,3 +50,9 @@ The installation limit defaults to 100 MB (100,000,000 bytes). The smaller of th
 The Helm chart enables the dashboard by default. Set `reviewDashboard.enabled: false` in your values file to omit the review UI workload and return HTTP 404 for `/review` and `/review/` on the Studio host. Set it to `true` and upgrade to restore the dashboard with the existing roster. The switch controls the web application. Existing approval waits, their timeouts and the authenticated review API continue to operate. Coordinate any outstanding decisions before disabling reviewer access to the UI.
 
 Upgrade Auth, Workflows, all workers, the Studio host, and the review UI image together before assigning review groups. The chart and Compose serve the new application under the existing Studio origin. The review API uses the same configured human sign-in and a separate review roster. An application upgrade adds the roster fields as people are enrolled. Finish outstanding group reviews before rolling workers back to a release that does not recognize review tasks.
+
+### Working through a review form
+
+Choose **Available** to claim a task for your review group or **Mine** to reopen a claim. Expand **View run progress** to see the execution timeline beside the task. The workflow author chooses which sections, questions and evidence the reviewer sees. A correction can reveal a follow-up question or require a file. Read-only values come from the run.
+
+For a grouped form, **Save draft** preserves partial answers and the reason for the current claimant. Re-select local attachments after reopening. The final action depends on the node: approve or reject a decision, submit inputs, confirm verified values, or submit a file. **Completed** shows decisions for the group and links to their run timelines.

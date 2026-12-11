@@ -584,3 +584,6 @@ td:last-child {
     padding: 8px;
   }
 }
+
+.queue-tabs {display:flex; flex-wrap:wrap; gap:.3rem; padding:.65rem 1rem}
+.queue-tabs button[aria-pressed=true] {font-weight:650; border-color:var(--accent); text-decoration:underline; text-underline-offset:.25em}

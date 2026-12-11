@@ -1,7 +1,8 @@
 @if(error()){
 <p role="alert">{{error()}}</p>
 }
-<div class="layout">
+<div [class.layout]="!embedded()">
+  @if(!embedded()){
   <section aria-label="Runs">
     <header class="list-heading">
       <h2>Runs</h2>
@@ -21,13 +22,13 @@
       Load more runs</button
     >}
   </section>
-  @if(detail();as d){
+  } @if(detail();as d){
   <section aria-label="Run timeline">
     <header>
       <h2>{{d.summary.definition}} · v{{d.summary.version}}</h2>
       <span>{{d.summary.status}} · {{d.summary.started_at|date:'medium'}}</span>
     </header>
-    @for(t of d.tasks; track t.task_id){@if(!t.sequence){<button
+    @for(t of d.tasks; track t.task_id){@if(!embedded() && !t.sequence){<button
       class="action"
       (click)="review.emit(t)"
     >
@@ -43,14 +44,15 @@
           {{n.finished_at|date:'mediumTime'}}} @if(n.parent){ · inside step
           {{n.parent}}}</small
         >
-        @for(t of d.tasks; track t.task_id){@if(t.sequence===n.sequence){<button
+        @for(t of d.tasks; track t.task_id){@if(!embedded() &&
+        t.sequence===n.sequence){<button
           class="action"
           (click)="review.emit(t)"
         >
           Review {{t.prompt}}</button
         >}} @for(e of d.decisions;track
         e.sequence){@if(e.sequence===n.sequence){<small
-          >{{e.operation==='approve'?'Approved':'Rejected'}} by {{e.actor}} ·
+          >{{outcome[e.operation] || e.operation}} by {{e.actor}} ·
           {{e.at|date:'medium'}}</small
         >}}
       </li>

@@ -34,34 +34,56 @@
       <runloom-theme-picker />
       @if(signedIn()) {
       <div class="account-row">
-        <button type="button" class="profile-button" aria-label="My account" title="My account" (click)="profile.showModal()">
+        <button
+          type="button"
+          class="profile-button"
+          aria-label="My account"
+          title="My account"
+          (click)="profile.showModal()"
+        >
           <span class="avatar" aria-hidden="true">{{ initials }}</span>
           <span class="profile-name">
             <strong>{{ accountName }}</strong>
             <small>{{ user().email }}</small>
           </span>
         </button>
-        <button type="button" class="signout" aria-label="Sign out" title="Sign out" (click)="session.signOut()">
+        <button
+          type="button"
+          class="signout"
+          aria-label="Sign out"
+          title="Sign out"
+          (click)="session.signOut()"
+        >
           <runloom-icon name="logout" />
         </button>
       </div>
-      <dialog #profile class="profile-dialog" aria-labelledby="review-profile-title">
+      <dialog
+        #profile
+        class="profile-dialog"
+        aria-labelledby="review-profile-title"
+      >
         <header>
           <h2 id="review-profile-title">My account</h2>
           <form method="dialog">
-            <button type="submit" aria-label="Close profile" autofocus>Close</button>
+            <button type="submit" aria-label="Close profile" autofocus>
+              Close
+            </button>
           </form>
         </header>
         <dl>
-          <dt>Name</dt><dd>{{ accountName }}</dd>
-          <dt>Email</dt><dd>{{ user().email || 'Unavailable' }}</dd>
+          <dt>Name</dt>
+          <dd>{{ accountName }}</dd>
+          <dt>Email</dt>
+          <dd>{{ user().email || 'Unavailable' }}</dd>
           @if (team(); as t) {
-          <dt>Team</dt><dd>{{ t.name }}</dd>
-          <dt>Review access</dt><dd>{{ roleLabel(t) }}</dd>
+          <dt>Team</dt>
+          <dd>{{ t.name }}</dd>
+          <dt>Review access</dt>
+          <dd>{{ roleLabel(t) }}</dd>
           @if (t.group) {
-          <dt>Review group</dt><dd>{{ t.group }}</dd>
-          }
-          }
+          <dt>Review group</dt>
+          <dd>{{ t.group }}</dd>
+          } }
         </dl>
         @if (session.accountUrl; as url) {
         <a [href]="url">Manage sign-in settings</a>
@@ -128,21 +150,50 @@
         [session]="session"
         [initial]="initialRun()"
         (review)="openTask($event)"
-      />} @if(team() && !roster() && !history()){
-      @if (!team()?.role) {
+      />} @if(team() && !roster() && !history()){ @if (!team()?.role) {
       <section class="card block">
         <h2>Join a review group to receive tasks</h2>
-        <p>In Team members, add your sign-in email as a reviewer or review manager with the group used by your workflow’s Approval node. Then open Inbox to see that group’s tasks.</p>
-        <button (click)="showRoster(true)" [disabled]="busy()">Manage team members</button>
+        <p>
+          In Team members, add your sign-in email as a reviewer or review
+          manager with the group used by your workflow’s Approval node. Then
+          open Inbox to see that group’s tasks.
+        </p>
+        <button (click)="showRoster(true)" [disabled]="busy()">
+          Manage team members
+        </button>
       </section>
       } @else {
       <div class="columns">
         <section class="card queue">
           <div class="card-head">
             <h2>Review queue</h2>
-            <span class="count">{{tasks().length}}</span>
+            <span class="count"
+              >{{view()==='Completed'?completed().length:visibleTasks().length}}</span
+            >
           </div>
-          @for(t of tasks();track t.run + ':' + t.task_id){
+          <nav aria-label="Queue filter" class="queue-tabs">
+            @for(tab of tabs;track tab){<button
+              [attr.aria-pressed]="view()===tab"
+              [disabled]="busy()"
+              (click)="changeView(tab)"
+            >
+              {{tab}}</button
+            >}
+          </nav>
+          @if(view()==='Completed'){ @for(t of completed();track
+          t.run+':'+t.task){<button class="task" (click)="showHistory(t)">
+            <strong>{{t.definition}}</strong
+            ><span>{{outcome[t.operation]}} · {{t.actor}}</span
+            ><small>{{t.at|date:'medium'}} · {{t.status}}</small
+            >@if(t.tags?.length){<small>{{t.tags.join(' · ')}}</small>}</button
+          >}@empty{
+          <p class="empty">No completed reviews on this page.</p>
+          } @if(next()){<button
+            [disabled]="busy()"
+            (click)="perform(loadCompleted.bind(this,next()))"
+          >
+            Load more</button
+          >} }@else{ @for(t of visibleTasks();track t.run + ':' + t.task_id){
           <button
             class="task"
             [attr.aria-pressed]="chosen()?.run===t.run && chosen()?.task_id===t.task_id"
@@ -162,8 +213,8 @@
             >
           </button>
           }@empty{
-          <p class="empty">No approvals are waiting in this group.</p>
-          }
+          <p class="empty">No reviews in this queue.</p>
+          }}
         </section>
         @if(chosen();as t){
         <section class="card detail">
@@ -172,7 +223,16 @@
               <runloom-icon name="workflow" />{{t.definition}}
             </div>
             <h2>{{t.prompt}}</h2>
-            <button (click)="showHistory(t)">View run progress</button>
+            <details #timeline>
+              <summary>View run progress</summary>
+              @if(timeline.open){@for(item of [t];track
+              item.workflow+item.run){<rl-review-history
+                [team]="team()!.id"
+                [session]="session"
+                [embedded]="true"
+                [initial]="item"
+              />}}
+            </details>
             @if(t.expires_at){<small>Due {{t.expires_at|date:'medium'}}</small>}
           </div>
           @if(t.evidence){
@@ -182,56 +242,50 @@
           </div>
           }
           <div class="detail-section">
-            @if(mine(t)){ @if(t.upload;as upload){<label
-              >Required file ({{upload.extensions.join(', ')}})<input
+            @if(mine(t)){
+            <rl-review-fields
+              [fields]="t.fields||[]"
+              [sections]="t.form?.sections||[]"
+              [values]="entries()"
+              [errors]="submitted()"
+              (valuesChange)="entries.set($event);dirty.set(true)"
+            />
+            @if(needsFile(t) && t.upload;as upload){<label
+              >Supporting file ({{upload.extensions.join(', ')}})<input
                 type="file"
-                #attachment
+                #file
                 [accept]="upload.extensions.join(',')"
-                (change)="this.attachment.set(attachment.files?.[0])" /></label
-            >} @for(f of t.fields; track f.key){
-            <label
-              >{{f.label}} @if(f.type==='boolean'){<select
-                #val
-                [value]="entries()[f.key] ?? ''"
-                (change)="editField(f.key,val.value,f.type)"
-              >
-                <option value="">Select an answer</option>
-                <option value="true">Yes</option>
-                <option value="false">No</option></select
-              >} @else{<input
-                #val
-                [type]="f.type==='number'?'number':'text'"
-                [value]="entries()[f.key] ?? ''"
-                maxlength="2000"
-                (input)="editField(f.key,val.value,f.type)"
-              />}
-            </label>
-            }
+                (change)="attachment.set(file.files?.[0]);dirty.set(true)" /></label
+            >}
             <label
               >Decision reason<textarea
                 #note
                 rows="3"
                 maxlength="2000"
                 [value]="reason()"
-                (input)="reason.set(note.value)"
+                (input)="reason.set(note.value);dirty.set(true)"
               ></textarea>
             </label>
             <div class="actions">
               <button
                 class="primary"
-                (click)="act(t,'approve')"
-                [disabled]="busy()||!reason().trim()||!complete(t)"
+                [disabled]="busy()"
+                (click)="act(t,action(t))"
               >
-                <runloom-icon name="check" />{{t.fields?.length ? "Confirm and
-                resume" : "Approve"}}
+                <runloom-icon name="check" />{{actionLabels[action(t)]}}
               </button>
-              <button
+              @if(!t.form || t.form.mode==='approval'){<button
                 class="reject"
+                [disabled]="busy()"
                 (click)="act(t,'reject')"
-                [disabled]="busy()||!reason().trim()"
               >
-                <runloom-icon name="close" />Reject
-              </button>
+                Reject</button
+              >} @if(t.form){<button
+                [disabled]="busy()"
+                (click)="act(t,'save-draft')"
+              >
+                Save draft</button
+              >}
             </div>
             }@else{
             <button
@@ -244,7 +298,7 @@
             }
           </div>
         </section>
-        }@else if(tasks().length){
+        }@else if(view()!=='Completed' && visibleTasks().length){
         <section class="card pick">
           <runloom-icon name="shield" />
           <h2>Select a review</h2>
@@ -303,90 +357,112 @@
         </div>
       </section>
       <div class="member-intake">
-      <section class="card">
-        <div class="card-head"><h2>Add a member</h2></div>
-        <form #single class="block single-member" (submit)="$event.preventDefault(); addMember(single, email.value, role.value, group.value)">
-          <label>
-            Verified sign-in email
-            <input #email name="email" type="email" required autocomplete="off" />
-          </label>
-          <label>
-            Review role
-            <select #role name="role">
-              <option value="reviewer">Reviewer</option>
-              @if (team()?.admin) {
-              <option value="review_manager">Review manager</option>
-              }
-            </select>
-          </label>
-          <label>
-            Review group
-            <input #group name="group" required maxlength="64" pattern="[a-z][a-z0-9\-]{0,63}" aria-describedby="review-group-hint" />
-          </label>
-          <small id="review-group-hint">Use the group from the workflow’s Approval node, such as claims.</small>
-          <button type="submit" class="primary" [disabled]="busy()">Add member</button>
-        </form>
-      </section>
-      <section class="card import">
-        <div class="card-head"><h2>Import members</h2></div>
-        <div class="block">
-          <p>
-            Use a CSV with the columns <code>email,role,group</code>. Use
-            <code>reviewer</code> for reviewers.@if(team()?.admin){ Use
-            <code>review_manager</code> for managers.}
-          </p>
-          <input
-            #file
-            type="file"
-            hidden
-            accept=".csv,text/csv"
-            (change)="upload(file.files); file.value = ''"
-          />
-          <button
-            type="button"
-            class="csv-drop"
-            [class.dragging]="dragging()"
-            [disabled]="busy()"
-            (click)="file.click()"
-            (dragover)="dragOver($event)"
-            (dragleave)="dragging.set(false)"
-            (drop)="dropFile($event)"
-            aria-label="Choose a CSV file"
-            aria-describedby="csv-limit"
+        <section class="card">
+          <div class="card-head"><h2>Add a member</h2></div>
+          <form
+            #single
+            class="block single-member"
+            (submit)="$event.preventDefault(); addMember(single, email.value, role.value, group.value)"
           >
-            <runloom-icon name="folder" />
-            <span
-              >Drop a CSV here or
-              <span class="browse">choose a file</span></span
+            <label>
+              Verified sign-in email
+              <input
+                #email
+                name="email"
+                type="email"
+                required
+                autocomplete="off"
+              />
+            </label>
+            <label>
+              Review role
+              <select #role name="role">
+                <option value="reviewer">Reviewer</option>
+                @if (team()?.admin) {
+                <option value="review_manager">Review manager</option>
+                }
+              </select>
+            </label>
+            <label>
+              Review group
+              <input
+                #group
+                name="group"
+                required
+                maxlength="64"
+                pattern="[a-z][a-z0-9\-]{0,63}"
+                aria-describedby="review-group-hint"
+              />
+            </label>
+            <small id="review-group-hint"
+              >Use the group from the workflow’s Approval node, such as
+              claims.</small
             >
-            <small id="csv-limit">One .csv file, up to 256 KiB</small>
-          </button>
-          <div class="selected-file" role="status">
-            @if(fileName()){Selected file: {{fileName()}}}
-          </div>
-          <button
-            (click)="importMembers(false)"
-            [disabled]="busy()||!csv().trim()"
-          >
-            Preview import
-          </button>
-          @if(preview().length){
-          <div class="preview">
-            <h3>Preview</h3>
-            @for(change of preview();track change.email){
-            <div>{{change.email}} · {{change.action}}</div>
+            <button type="submit" class="primary" [disabled]="busy()">
+              Add member
+            </button>
+          </form>
+        </section>
+        <section class="card import">
+          <div class="card-head"><h2>Import members</h2></div>
+          <div class="block">
+            <p>
+              Use a CSV with the columns <code>email,role,group</code>. Use
+              <code>reviewer</code> for reviewers.@if(team()?.admin){ Use
+              <code>review_manager</code> for managers.}
+            </p>
+            <input
+              #file
+              type="file"
+              hidden
+              accept=".csv,text/csv"
+              (change)="upload(file.files); file.value = ''"
+            />
+            <button
+              type="button"
+              class="csv-drop"
+              [class.dragging]="dragging()"
+              [disabled]="busy()"
+              (click)="file.click()"
+              (dragover)="dragOver($event)"
+              (dragleave)="dragging.set(false)"
+              (drop)="dropFile($event)"
+              aria-label="Choose a CSV file"
+              aria-describedby="csv-limit"
+            >
+              <runloom-icon name="folder" />
+              <span
+                >Drop a CSV here or
+                <span class="browse">choose a file</span></span
+              >
+              <small id="csv-limit">One .csv file, up to 256 KiB</small>
+            </button>
+            <div class="selected-file" role="status">
+              @if(fileName()){Selected file: {{fileName()}}}
+            </div>
+            <button
+              (click)="importMembers(false)"
+              [disabled]="busy()||!csv().trim()"
+            >
+              Preview import
+            </button>
+            @if(preview().length){
+            <div class="preview">
+              <h3>Preview</h3>
+              @for(change of preview();track change.email){
+              <div>{{change.email}} · {{change.action}}</div>
+              }
+            </div>
+            <button
+              class="primary"
+              (click)="importMembers(true)"
+              [disabled]="busy()"
+            >
+              Apply import
+            </button>
             }
           </div>
-          <button
-            class="primary"
-            (click)="importMembers(true)"
-            [disabled]="busy()"
-          >
-            Apply import
-          </button>
-          }
-        </div>
-      </section>
+        </section>
       </div>
       }
     </main>

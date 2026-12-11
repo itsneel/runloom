@@ -52,7 +52,15 @@ interface Detail {
 export class ReviewHistory implements OnInit, OnDestroy {
   readonly session = input.required<ReviewSession>();
   readonly team = input.required<string>();
-  readonly initial = input<Task>();
+  readonly embedded = input(false);
+  readonly initial = input<Pick<Task, "workflow" | "run">>();
+  readonly outcome: Record<string, string> = {
+    approve: "Approved",
+    reject: "Rejected",
+    submit: "Submitted",
+    confirm: "Confirmed",
+    submit_file: "File submitted",
+  };
   readonly review = output<Task>();
   readonly rows = signal<Summary[]>([]);
   readonly detail = signal<Detail | undefined>(undefined);
@@ -64,7 +72,7 @@ export class ReviewHistory implements OnInit, OnDestroy {
   private selected?: Pick<Summary, "workflow" | "run">;
   private generation = 0;
   async ngOnInit() {
-    await this.page(0);
+    if (!this.embedded()) await this.page(0);
     const t = this.initial();
     if (t) await this.open(t);
     if (this.destroyed) return;
