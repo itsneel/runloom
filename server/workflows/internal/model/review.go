@@ -5,15 +5,21 @@ import (
 	"io/fs"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 )
 
 type ReviewField struct {
-	Key    string `json:"key"`
-	Label  string `json:"label"`
-	Type   string `json:"type"`
-	Source string `json:"source,omitempty"`
-	Value  any    `json:"value,omitempty"`
+	Section  string           `json:"section,omitempty"`
+	Optional bool             `json:"optional,omitempty"`
+	ReadOnly bool             `json:"read_only,omitempty"`
+	Choices  []string         `json:"choices,omitempty"`
+	When     *ReviewCondition `json:"when,omitempty"`
+	Key      string           `json:"key"`
+	Label    string           `json:"label"`
+	Type     string           `json:"type"`
+	Source   string           `json:"source,omitempty"`
+	Value    any              `json:"value,omitempty"`
 }
 
 var reviewKey = regexp.MustCompile("^[a-z][a-z0-9_]{0,63}$")
@@ -28,7 +34,7 @@ func ValidateReviewFields(fields []ReviewField, group string) error {
 			return fmt.Errorf("invalid or duplicate review field %q", f.Key)
 		}
 		switch f.Type {
-		case "text", "number", "boolean":
+		case "text", "number", "boolean", "multiline", "choice":
 		default:
 			return fmt.Errorf("unsupported review field type %q", f.Type)
 		}
@@ -39,7 +45,10 @@ func ValidateReviewFields(fields []ReviewField, group string) error {
 
 func (f ReviewField) Accepts(v any) bool {
 	switch f.Type {
-	case "text":
+	case "choice":
+		s, ok := v.(string)
+		return ok && slices.Contains(f.Choices, s)
+	case "text", "multiline":
 		s, ok := v.(string)
 		return ok && len(s) <= 2000 && strings.TrimSpace(s) != ""
 	case "number":

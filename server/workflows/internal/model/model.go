@@ -77,6 +77,7 @@ type Step struct {
 	Seconds        int                  `json:"seconds,omitempty"`
 	Prompt         string               `json:"prompt,omitempty"`
 	ReviewUpload   *ReviewUpload        `json:"review_upload,omitempty"`
+	ReviewForm     *ReviewForm          `json:"review_form,omitempty"`
 	ReviewFields   []ReviewField        `json:"review_fields,omitempty"`
 	ReviewGroup    string               `json:"review_group,omitempty"`
 	ReviewEvidence string               `json:"review_evidence,omitempty"`

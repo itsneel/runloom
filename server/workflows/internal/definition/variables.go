@@ -186,6 +186,12 @@ func StepOutputSchema(s model.Step) map[string]any {
 		fields = map[string]string{"hitl_required": "boolean", "hitl_reason": "string", "outcome": "string", "reason": "string", "rounds": "array", "results": "object", "selected_actions": "array", "actions_executed": "integer"}
 	case "approval":
 		fields = map[string]string{"approved": "boolean", "comment": "string", "actor": "string"}
+		if s.ReviewForm != nil {
+			fields["action"] = "string"
+			if s.ReviewForm.Mode != "approval" {
+				delete(fields, "approved")
+			}
+		}
 	case "callback", "signal", "pause":
 		fields = map[string]string{"payload": "unknown", "actor": "string"}
 	case "wait":
@@ -217,7 +223,7 @@ func StepOutputSchema(s model.Step) map[string]any {
 			values := map[string]any{}
 			for _, field := range s.ReviewFields {
 				kind := field.Type
-				if kind == "text" {
+				if kind == "text" || kind == "multiline" || kind == "choice" {
 					kind = "string"
 				}
 				values[field.Key] = map[string]any{"type": kind}

@@ -232,7 +232,7 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 	if *count > MaxSteps {
 		return step, fmt.Errorf("definition cannot exceed %d total steps", MaxSteps)
 	}
-	if step.Type != "approval" && (step.ReviewUpload != nil || len(step.ReviewFields) > 0 || step.ReviewGroup != "" || step.ReviewEvidence != "") {
+	if step.Type != "approval" && (step.ReviewForm != nil || step.ReviewUpload != nil || len(step.ReviewFields) > 0 || step.ReviewGroup != "" || step.ReviewEvidence != "") {
 		return step, fmt.Errorf("%s review routing is supported only on approval", stepPath)
 	}
 	if len(step.Name) > 120 {
@@ -495,7 +495,7 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		if step.ReviewUpload != nil && (step.ReviewGroup == "" || !step.ReviewUpload.Valid()) {
 			return step, fmt.Errorf("%s requires a group, valid file extensions and byte limit, and a valid connection ID when setting an upload folder", stepPath)
 		}
-		if err := model.ValidateReviewFields(step.ReviewFields, step.ReviewGroup); err != nil {
+		if err := model.ValidateReviewForm(step); err != nil {
 			return step, fmt.Errorf("%s: %w", stepPath, err)
 		}
 		if step.ReviewGroup != "" && !idPattern.MatchString(step.ReviewGroup) || step.ReviewEvidence != "" && step.ReviewGroup == "" || len(step.ReviewEvidence) > 8192 {
