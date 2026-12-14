@@ -21,6 +21,41 @@
           accept=".json,application/json"
           (change)="readFile(file.files?.[0])"
       /></label>
+      <details>
+        <summary>Public workflow templates</summary>
+        <p>Load examples from GitHub or use a local release file above.</p>
+        <button type="button" (click)="browseLibrary()">
+          {{ library ? 'Reload templates' : 'Browse templates' }}
+        </button>
+        @if (library; as items) {
+          @if (items.length) {
+            <label
+              >Template
+              <select [ngModel]="selectedTemplate" (ngModelChange)="selectTemplate($event)">
+                <option [ngValue]="undefined">Choose a template</option>
+                @for (item of items; track item.path) {
+                  <option [ngValue]="item">{{ item.name }}</option>
+                }
+              </select>
+            </label>
+          } @else {
+            <p>No templates available.</p>
+          }
+          @if (selectedTemplate; as item) {
+            <p>{{ item.description }}</p>
+            @if (item.modelCalls) {
+              <p>Testing sends data to your AI provider and may incur charges.</p>
+            }
+            <a
+              [href]="'https://github.com/itsneel/runloom-workflows/tree/main/' + item.path"
+              target="_blank"
+              rel="noreferrer"
+              >Setup and sample data ↗</a
+            >
+            <button type="button" (click)="useTemplate(item)">Load release</button>
+          }
+        }
+      </details>
       @if (bundle) {
         <label
           >Packaged workflow<select

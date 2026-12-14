@@ -1,3 +1,4 @@
+import { downloadTemplate, loadCatalog, type LibraryItem } from './workflow-library';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
@@ -94,6 +95,8 @@ export class WorkflowTransfer {
   open(mode: Mode, item?: DefinitionSummary) {
     this.sourceTeam = this.auth.teamId();
     this.mode = mode;
+    this.selectedTemplate = undefined;
+    this.library = undefined;
     this.item = item;
     this.team = this.sourceTeam;
     this.project = this.projectId;
@@ -150,27 +153,56 @@ export class WorkflowTransfer {
       await this.loadDestinations();
     });
   }
+  library?: LibraryItem[];
+  selectedTemplate?: LibraryItem;
+
+  async browseLibrary() {
+    await this.action(async () => {
+      this.library = await loadCatalog();
+      this.selectedTemplate = undefined;
+    });
+  }
+
+  selectTemplate(item?: LibraryItem) {
+    this.selectedTemplate = item;
+    this.bundle = undefined;
+    this.entries = [];
+    if (this.file) this.file.nativeElement.value = '';
+    this.resetMappings();
+  }
+
+  async useTemplate(item: LibraryItem) {
+    await this.action(async () => {
+      this.selectTemplate(item);
+      const file = await downloadTemplate(item);
+      await this.parseRelease(file);
+    });
+  }
+
   async readFile(file?: File) {
+    this.selectedTemplate = undefined;
+    await this.action(() => this.parseRelease(file));
+  }
+
+  private async parseRelease(file?: File) {
     this.bundle = undefined;
     this.entries = [];
     this.resetMappings();
     if (!file) return;
-    await this.action(async () => {
-      if (file.size > 3 * 1024 * 1024) throw new Error('Release file exceeds 3 MiB.');
-      const release: Release = JSON.parse(await file.text());
-      if (
-        release?.format !== 'runloom.workflow-release/v1' ||
-        !release.source_team ||
-        !release.root?.id ||
-        !release.children ||
-        typeof release.children !== 'object' ||
-        !Array.isArray(release.requirements)
-      )
-        throw new Error('Select a Runloom workflow release file.');
-      this.bundle = release;
-      this.entries = [release.root, ...Object.values(release.children)];
-      this.chooseEntry(0);
-    });
+    if (file.size > 3 * 1024 * 1024) throw new Error('Release file exceeds 3 MiB.');
+    const release: Release = JSON.parse(await file.text());
+    if (
+      release?.format !== 'runloom.workflow-release/v1' ||
+      !release.source_team ||
+      !release.root?.id ||
+      !release.children ||
+      typeof release.children !== 'object' ||
+      !Array.isArray(release.requirements)
+    )
+      throw new Error('Select a Runloom workflow release file.');
+    this.bundle = release;
+    this.entries = [release.root, ...Object.values(release.children)];
+    this.chooseEntry(0);
   }
   chooseEntry(index: number) {
     this.resetMappings();

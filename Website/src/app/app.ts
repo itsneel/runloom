@@ -5,6 +5,7 @@ import {
   OnDestroy,
   signal,
 } from "@angular/core";
+import { Templates } from "./templates";
 import { Features } from "./features";
 import { Icon } from "./icon";
 import { definitionFor, faqs, scenarios, siteConfig } from "./content";
@@ -12,14 +13,16 @@ import { studioDestination } from "./studio-destination";
 
 @Component({
   selector: "site-root",
-  imports: [Icon, Features],
+  imports: [Icon, Features, Templates],
   templateUrl: "./app.html",
   styleUrl: "./app.scss",
 })
 export class App implements OnDestroy {
+  readonly templatesPage = new URLSearchParams(location.search).get("page") === "templates";
   readonly featuresPage = new URLSearchParams(location.search).get("page") === "features";
 
   constructor() {
+    if (this.templatesPage) document.title = "Workflow templates — Runloom";
     if (this.featuresPage) document.title = "Features — Runloom";
   }
 

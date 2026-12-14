@@ -1,4 +1,4 @@
-<a class="skip-link" [href]="featuresPage ? '?page=features#main' : '#main'">Skip to content</a>
+<a class="skip-link" [href]="templatesPage ? '?page=templates#main' : featuresPage ? '?page=features#main' : '#main'">Skip to content</a>
 <header class="site-header">
   <div class="nav-wrap">
     <a class="brand" href="./" aria-label="Runloom home"
@@ -23,6 +23,7 @@
       [class.open]="mobileMenu()"
       (click)="mobileMenu.set(false)"
     >
+      <a href="?page=templates" [attr.aria-current]="templatesPage ? 'page' : null">Templates</a>
       <a href="?page=features" [attr.aria-current]="featuresPage ? 'page' : null">Features</a>
       <a href="./#platform">The platform</a
       ><a href="./#playground">See it in action</a
@@ -38,7 +39,9 @@
 </header>
 
 <main id="main">
-  @if (featuresPage) {
+  @if (templatesPage) {
+    <site-templates />
+  } @else if (featuresPage) {
     <site-features />
   } @else {
   <section class="hero section-wrap" aria-labelledby="hero-title">
@@ -469,6 +472,7 @@
     >
     <p>Good work deserves a clear path.</p>
     <nav aria-label="Footer navigation">
+      <a href="?page=templates" [attr.aria-current]="templatesPage ? 'page' : null">Templates</a>
       <a href="?page=features" [attr.aria-current]="featuresPage ? 'page' : null">Features</a>
       <a href="./#platform">Platform</a><a href="./#developers">Developers</a
       ><a href="./#questions">FAQs</a><a href="LICENSE">Apache 2.0 license</a>
