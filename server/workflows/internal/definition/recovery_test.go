@@ -2,6 +2,7 @@ package definition
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -186,4 +187,52 @@ func TestDynamicRepeatBoundsValidationAndEnvironmentScan(t *testing.T) {
 	raw, err := json.Marshal(norm.Steps[0].Repeat)
 	require.NoError(t, err)
 	require.Contains(t, string(raw), `"wait_seconds":0`)
+}
+
+func TestRepeatWaitSecondsContract(t *testing.T) {
+	raw, err := os.ReadFile("../../testdata/spec/workflow.schema.json")
+	require.NoError(t, err)
+	var contract map[string]any
+	require.NoError(t, json.Unmarshal(raw, &contract))
+	schema, err := compileInputSchema(contract)
+	require.NoError(t, err)
+
+	for _, tc := range []struct {
+		name, field string
+		want        any
+	}{
+		{"omitted", "", 0},
+		{"zero", `,"wait_seconds":0`, float64(0)},
+		{"positive", `,"wait_seconds":5`, float64(5)},
+		{"expression", `,"wait_seconds":"${env.POLL_WAIT}"`, "${env.POLL_WAIT}"},
+		{"null", `,"wait_seconds":null`, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data := []byte(`{"schema_version":"1.0","id":"demo","name":"Demo","steps":[{
+				"id":"poll","type":"repeat",
+				"repeat":{"until":{"left":"${loop.index}","operator":"equals","right":1},"max_iterations":3` + tc.field + `},
+				"branches":[{"id":"body","steps":[{"id":"pause","type":"wait","seconds":1}]}]
+			}]}`)
+			var doc any
+			require.NoError(t, json.Unmarshal(data, &doc))
+			var d model.Definition
+			err := json.Unmarshal(data, &d)
+			if tc.want == nil {
+				require.Error(t, schema.Validate(doc))
+				require.ErrorContains(t, err, "repeat.wait_seconds")
+				return
+			}
+			require.NoError(t, schema.Validate(doc))
+			require.NoError(t, err)
+			normalized, err := Normalize(d)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, normalized.Steps[0].Repeat.WaitSeconds)
+		})
+	}
+}
+
+func TestRepeatRejectsUnknownFields(t *testing.T) {
+	var repeat model.Repeat
+	err := json.Unmarshal([]byte(`{"max_iterations":3,"wait_second":5}`), &repeat)
+	require.ErrorContains(t, err, `unknown field "wait_second"`)
 }
