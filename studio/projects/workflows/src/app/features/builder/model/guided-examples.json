@@ -1,178 +1,4 @@
 {
-  "greeting": {
-    "item": {
-      "id": "greeting-example",
-      "name": "Greeting example",
-      "category": "basics",
-      "description": "Save the draft, then test it with your name to see a greeting.",
-      "author": "itsneel",
-      "version": 1,
-      "schema": "1.0",
-      "modelCalls": 0,
-      "setup": "Use a name to test a local greeting. No provider required.",
-      "path": "basics/greeting-example",
-      "sha256": "66ecf652fd3feeeaf0115d1c4143122927100e47da9a86108a5290ab9b6bbdc9",
-      "inputSha256": "b5c12c3d3508c74516f24f8685b1b5382864e38b71cf45815422b3d7cd4c4fe5"
-    },
-    "root": {
-      "schema_version": "1.0",
-      "id": "greeting-example",
-      "name": "Greeting example",
-      "description": "Save the draft, then test it with your name to see a greeting.",
-      "version": 0,
-      "trigger": {
-        "type": "manual"
-      },
-      "input_schema": {
-        "type": "object",
-        "required": [
-          "name"
-        ],
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      },
-      "steps": [
-        {
-          "id": "greeting",
-          "name": "Say hello",
-          "type": "activity",
-          "activity": "runloom.echo",
-          "with": {
-            "message": "Hello, ${input.name}!"
-          }
-        }
-      ],
-      "output": "${steps.greeting.output.message}",
-      "kind": "main"
-    },
-    "children": {},
-    "input": {
-      "name": "Avery"
-    }
-  },
-  "review": {
-    "item": {
-      "id": "callback-review-demo",
-      "name": "Callback and review",
-      "category": "advanced",
-      "description": "Prepare a request, wait for an external callback, pause for review, then ask for approval.",
-      "author": "itsneel",
-      "version": 1,
-      "schema": "1.0",
-      "modelCalls": 1,
-      "setup": "Configure a model, send the callback, resume the pause, signal documents.ready and approve the request.",
-      "path": "advanced/callback-review-demo",
-      "sha256": "3cc55e1b986424696fd960fefc9ba04cf6f4dc180fff3cfafb514672fc333d21",
-      "inputSha256": "02daa68f337460163681f2f2e93a19c96c1ab97fbdb54071c38f6b94672ab3d0"
-    },
-    "root": {
-      "schema_version": "1.0",
-      "id": "callback-review-demo",
-      "name": "Callback and review",
-      "description": "Prepare a request, wait for an external callback, pause for review, then ask for approval.",
-      "version": 0,
-      "trigger": {
-        "type": "webhook",
-        "path": "ai-review-request",
-        "method": "POST"
-      },
-      "input_schema": {
-        "type": "object",
-        "properties": {
-          "employee_name": {
-            "type": "string"
-          },
-          "department": {
-            "type": "string"
-          }
-        }
-      },
-      "steps": [
-        {
-          "id": "prepare",
-          "name": "Prepare request",
-          "type": "activity",
-          "activity": "runloom.compose",
-          "with": {
-            "template": "Prepare access for ${input.employee_name}"
-          },
-          "timeout_seconds": 60,
-          "retry": {
-            "maximum_attempts": 3
-          }
-        },
-        {
-          "id": "ai-summary",
-          "name": "Create AI summary",
-          "type": "llm",
-          "model": "default",
-          "system_prompt": "You summarize onboarding requests for managers.",
-          "prompt": "Summarize this onboarding request for ${input.employee_name} in ${input.department}.",
-          "temperature": 0.2,
-          "max_tokens": 500,
-          "timeout_seconds": 120,
-          "retry": {
-            "maximum_attempts": 3
-          }
-        },
-        {
-          "id": "settle",
-          "name": "Allow systems to settle",
-          "type": "wait",
-          "seconds": 5
-        },
-        {
-          "id": "provisioning-callback",
-          "name": "Provisioning callback",
-          "type": "callback",
-          "callback_key": "provisioning.ready",
-          "prompt": "Waiting for the provisioning system to report readiness",
-          "timeout_seconds": 86400,
-          "on_timeout": "fail"
-        },
-        {
-          "id": "review-pause",
-          "name": "Review checkpoint",
-          "type": "pause",
-          "message": "Review the callback data before continuing",
-          "on_timeout": "fail"
-        },
-        {
-          "id": "documents-signal",
-          "name": "Documents ready",
-          "type": "signal",
-          "signal_name": "documents.ready",
-          "prompt": "Waiting for the document service",
-          "timeout_seconds": 86400,
-          "on_timeout": "fail"
-        },
-        {
-          "id": "manager-approval",
-          "name": "Manager approval",
-          "type": "approval",
-          "prompt": "Approve access for ${input.employee_name}?",
-          "timeout_seconds": 86400,
-          "on_timeout": "reject"
-        }
-      ],
-      "output": {
-        "approved": "${steps.manager-approval.output.approved}",
-        "callback": "${steps.provisioning-callback.output.payload}",
-        "summary": "${steps.ai-summary.output.content}",
-        "documents": "${steps.documents-signal.output.payload}"
-      },
-      "kind": "main"
-    },
-    "children": {},
-    "input": {
-      "employee_name": "Avery",
-      "department": "Engineering"
-    }
-  },
   "invoice": {
     "item": {
       "id": "invoice-review-example",
@@ -328,5 +154,135 @@
       "customer": "Mira",
       "reviewer": "Dev"
     }
-  }
+  },
+  "publicItems": [
+    {
+      "path": "advanced/callback-review-demo",
+      "name": "Callback and review",
+      "description": "Prepare a request, wait for an external callback, pause for review, then ask for approval.",
+      "modelCalls": 1,
+      "sha256": "3cc55e1b986424696fd960fefc9ba04cf6f4dc180fff3cfafb514672fc333d21",
+      "inputSha256": "02daa68f337460163681f2f2e93a19c96c1ab97fbdb54071c38f6b94672ab3d0"
+    },
+    {
+      "path": "ai/content-review",
+      "name": "Content drafting and review",
+      "description": "Prepare a short announcement and collect editorial approval before use.",
+      "modelCalls": 1,
+      "sha256": "cc7783e1b7669b12f0d4c482effd36358bc10fd4c4ae075f5d3019e508ec7a7b",
+      "inputSha256": "96809b1826a8934b86ea774fcbad9305f1e878c93f74ca209b382130d739a0d6"
+    },
+    {
+      "path": "ai/document-summary",
+      "name": "Document summary",
+      "description": "Condense a document into a brief and key points.",
+      "modelCalls": 1,
+      "sha256": "96330ce1a6b4aab81335ef5f967125d48ea044fafd94fef7d0cde14f9329f4fe",
+      "inputSha256": "579e347d2f41737066703486e4c4cd7f18efa011b4d14feefd51b86ed45bbe26"
+    },
+    {
+      "path": "ai/email-classification",
+      "name": "Email classification",
+      "description": "Categorize a message and explain the label.",
+      "modelCalls": 1,
+      "sha256": "cad7f4e162792ff2f5744fc754683322152dd467baa64f9913d0fb49004f34ef",
+      "inputSha256": "8e5dd9fa8107a9bd9dc60c424ae513e1afde2b3403d923fa6429896df07d7de3"
+    },
+    {
+      "path": "ai/invoice-review",
+      "name": "Invoice extraction and approval",
+      "description": "Extract the invoice number, total and currency from text for a reviewer.",
+      "modelCalls": 1,
+      "sha256": "92cedbeb75bd8f0cc00a03c274115e9b092dc8c3f671d8033d577e7b4ee1f214",
+      "inputSha256": "7229c0ed94621a0a2bfd18d4098713bb63b53482c047f018000d94cca4418bd4"
+    },
+    {
+      "path": "ai/meeting-actions",
+      "name": "Meeting action items",
+      "description": "Identify action owners and deadlines in meeting notes.",
+      "modelCalls": 1,
+      "sha256": "92f49e0f662744540651a05da8a8190a84009d4066127554085cecc989bdf1b5",
+      "inputSha256": "ac0e7dcf09276bd71d6e1a6afad6070ba888f6871e69d898bb2bc7e7da4f8918"
+    },
+    {
+      "path": "ai/order-extraction",
+      "name": "Structured order extraction",
+      "description": "Turn a purchase request into typed order fields.",
+      "modelCalls": 1,
+      "sha256": "f2a8830cb9d9dfee9acbb295210e0d27deb1e0019b1aee79d9551830ea58874a",
+      "inputSha256": "451a5614ef45df5389c9689f229dccae797e6dc9487ee725dc9ddf23b18fb070"
+    },
+    {
+      "path": "ai/support-routing",
+      "name": "Support ticket routing",
+      "description": "Route outages to incident triage and other requests to the service desk. Uncertain results go to review.",
+      "modelCalls": 1,
+      "sha256": "81f31dfa05f500906e77774e166b8e7af0d206e7ada4045f08b66a58c7b271b7",
+      "inputSha256": "0572e44eb42720914b034da753b3bba7ff83fcbf6bd8a7816b9a7cfaaf809c45"
+    },
+    {
+      "path": "ai-patterns/generator-evaluator",
+      "name": "Generator and evaluator",
+      "description": "Check a generated answer against its original source with a second model call.",
+      "modelCalls": 2,
+      "sha256": "b00c2b64d012e11e67439af5f87dcf48dda0d6d469cb809e63f32a4d3ee35d0d",
+      "inputSha256": "954b127675ec8154e0b22c840bcaac8e67b2689b2663e8b06b995d10338c0a0b"
+    },
+    {
+      "path": "ai-patterns/human-review",
+      "name": "Human review of an AI reply",
+      "description": "Draft a response to a customer and record an explicit human decision.",
+      "modelCalls": 1,
+      "sha256": "c1b2f9797e4f4e5fe827bb6100b6546e975f2bfdfe2862c074eab7cc13274437",
+      "inputSha256": "dc02c2477a728ed34f4b37ddaf97aa1b15b9c7b073552b1f61e6ba3a0cd3ed78"
+    },
+    {
+      "path": "ai-patterns/parallel-analysis",
+      "name": "Parallel text analysis",
+      "description": "Combine an independent summary and sentiment assessment of the same feedback.",
+      "modelCalls": 2,
+      "sha256": "e0a3cf7e8bda541fa61173c341efbaee6dee629f1e99fee7b6152568d4b3767a",
+      "inputSha256": "bca13c9402053fd4268f4113d0ad2d5f08efff69c4307f4ff5fcd4923db7e6ab"
+    },
+    {
+      "path": "basics/greeting-example",
+      "name": "Greeting example",
+      "description": "Save the draft, then test it with your name to see a greeting.",
+      "modelCalls": 0,
+      "sha256": "66ecf652fd3feeeaf0115d1c4143122927100e47da9a86108a5290ab9b6bbdc9",
+      "inputSha256": "b5c12c3d3508c74516f24f8685b1b5382864e38b71cf45815422b3d7cd4c4fe5"
+    },
+    {
+      "path": "business/employee-onboarding",
+      "name": "Employee onboarding checklist",
+      "description": "Prepare IT and mentoring tasks in parallel after manager approval.",
+      "modelCalls": 0,
+      "sha256": "fd509b23dcbb1530c118642a5b4d441a80514bdcef6fa53409430bb197995415",
+      "inputSha256": "bae951a2939c2e2c782efd3c44cc80da435c5fc6dffe9335ff6ec8820d201f1e"
+    },
+    {
+      "path": "business/expense-approval",
+      "name": "Two-stage expense approval",
+      "description": "Collect manager and finance decisions in order. A rejection ends the request.",
+      "modelCalls": 0,
+      "sha256": "2b1b92c28ef726dc0e9f503eb97df1df655af51dc203c0d49c5827efdb7651fc",
+      "inputSha256": "bd42824fe71435960bbd3cf6ef3244cacc9cb6c6efad9e3098765d50f2d61c89"
+    },
+    {
+      "path": "devops/deployment-approval",
+      "name": "Deployment approval",
+      "description": "Record a release decision against a specific build and environment.",
+      "modelCalls": 0,
+      "sha256": "91db3f2f50763e864b68406d46c8c6736ac893f7d08f6b3a291c80c1f8ae9da7",
+      "inputSha256": "7027ee426759434cb2bc39059bc9e5e344102f2b1b4c49b54da4b1fcf8d632ce"
+    },
+    {
+      "path": "integrations/webhook-callback",
+      "name": "Webhook and asynchronous callback",
+      "description": "Accept a job ID and wait up to one hour for its external result.",
+      "modelCalls": 0,
+      "sha256": "ab39b4f12811116e8826779fbce874262f4498171c19aee8f1760404bcee6594",
+      "inputSha256": "394945fc20e03862d2974578b11d97430be66db66660e28e39daa57c7c96abdd"
+    }
+  ]
 }

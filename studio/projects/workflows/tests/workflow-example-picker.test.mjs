@@ -4,7 +4,8 @@ import { loadTypeScript } from './helpers/load-typescript.mjs';
 
 function fixture() {
   const events = [];
-  let refresh,
+  const downloads = [];
+  let requests = 0,
     resolveSample,
     items = [];
   const core = {
@@ -32,27 +33,20 @@ function fixture() {
         '@angular/forms': {},
         '../../core/api/workflow-api.service': {},
         './workflow-library': {
-          catalogRefreshMs: 300000,
           loadCatalog: async () => {
+            requests++;
             if (!items) throw new Error('offline');
             return items;
           },
-          downloadSample: () =>
+          downloadSample: (item) =>
             new Promise((resolve) => {
+              downloads.push(item.path);
               resolveSample = resolve;
             }),
         },
       },
       globals: {
-        document: { hidden: false },
-        setInterval: (fn, ms) => {
-          assert.equal(ms, 300000);
-          refresh = fn;
-          return 1;
-        },
-        clearInterval: () => {
-          refresh = undefined;
-        },
+        setInterval: () => assert.fail('Do not poll the public catalogue'),
       },
     },
   );
@@ -63,25 +57,34 @@ function fixture() {
     catalog: (next) => {
       items = next;
     },
-    tick: () => refresh(),
+    requests: () => requests,
+    downloads,
+    reopen: () => new WorkflowExamplePicker(),
     finish: () => resolveSample({ definition: { id: 'example' } }),
   };
 }
 const next = { name: 'A new workflow', path: 'community/new', sha256: 'a'.repeat(64) };
-const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-test('automatically discovers a new sample, deduplicates bundled releases and keeps cached choices on failure', async () => {
+test('only manual refresh reads the catalogue and keeps the last good list across visits', async () => {
   const f = fixture(),
     p = f.picker;
-  const original = p.guided.parallel.item;
-  f.catalog([original]);
-  p.ngOnInit();
-  await settle();
-  assert.equal(p.items().length, 0);
-  f.catalog([original, next]);
-  f.tick();
-  await settle();
+  p.ngOnInit?.();
+  assert.equal(f.requests(), 0);
+  assert.equal(p.items().length, 16);
+  assert.ok(p.items().every((item) => item.inputSha256 && !item.root && !item.input));
+  assert.ok(p.items().some((item) => item.path === 'advanced/callback-review-demo'));
+  assert.ok(p.hasGreeting);
+  assert.deepEqual(Object.keys(p.guided).sort(), ['invoice', 'parallel', 'publicItems']);
+  f.catalog([p.guided.parallel.item, p.guided.invoice.item, next]);
+  await p.refresh();
+  assert.equal(f.requests(), 1);
+  assert.equal(p.items().length, 1);
   assert.equal(p.items()[0].path, next.path);
+  const reopened = f.reopen();
+  reopened.ngOnInit?.();
+  assert.equal(reopened.items()[0].path, next.path);
+  assert.equal(f.requests(), 1);
+  reopened.ngOnDestroy();
   await p.select(next.path);
   f.catalog(null);
   await p.refresh();
@@ -89,9 +92,25 @@ test('automatically discovers a new sample, deduplicates bundled releases and ke
   assert.match(p.status(), /bundled/);
   f.catalog([]);
   await p.refresh();
-  assert.equal(p.selection, 'review');
+  assert.equal(p.selection, 'parallel-subworkflows');
+  assert.equal(f.requests(), 3);
   assert.match(p.issue(), /no longer available/);
   p.ngOnDestroy();
+});
+
+test('the empty project shortcut and callback example only download the requested sample', async () => {
+  const f = fixture(),
+    p = f.picker;
+  const callback = p.tryExample();
+  f.finish();
+  await callback;
+  const greeting = p.tryGreeting();
+  await Promise.resolve();
+  f.finish();
+  await greeting;
+  assert.deepEqual(f.downloads, ['advanced/callback-review-demo', 'basics/greeting-example']);
+  assert.equal(f.requests(), 0);
+  assert.equal(f.events.length, 2);
 });
 
 test('only the reviewed, bundled parallel example can request publication', async () => {
@@ -112,7 +131,7 @@ test('only the reviewed, bundled parallel example can request publication', asyn
 
 test('late downloads cannot replace a different selection or open after project, permission or lifecycle changes', async () => {
   for (const change of [
-    (p) => p.select('review'),
+    (p) => p.select('parallel-subworkflows'),
     (p) => {
       p.projectId = 'other';
     },
@@ -141,6 +160,8 @@ test('invoice groups and matching choice are forwarded only outside Shared', asy
   p.matched = true;
   await p.tryExample();
   assert.equal(f.events[0].group, 'Finance');
+  assert.equal(f.requests(), 0);
+  assert.deepEqual(f.downloads, []);
   assert.equal(f.events[0].matched, true);
   p.shared = true;
   await p.tryExample();

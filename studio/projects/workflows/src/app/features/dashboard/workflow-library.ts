@@ -9,7 +9,7 @@ export interface LibraryItem {
   inputSha256?: string;
   modelCalls: number;
 }
-export type WorkflowExample = WorkflowSample | 'greeting' | 'review' | 'parallel-subworkflows';
+export type WorkflowExample = WorkflowSample | 'parallel-subworkflows';
 
 export interface WorkflowSample {
   definition: WorkflowDefinition;
@@ -33,8 +33,6 @@ async function download(path: string, limit: number) {
   if (blob.size > limit) throw new Error('Workflow library file exceeds the size limit.');
   return blob;
 }
-
-export const catalogRefreshMs = 5 * 60 * 1000;
 
 export async function loadCatalog(): Promise<LibraryItem[]> {
   const catalog = await download('catalog.json', 2 * 1024 ** 2);

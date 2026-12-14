@@ -219,7 +219,7 @@ try {
   await page.getByText('Unsaved changes', { exact: true }).waitFor();
   await confirm(() => page.getByRole('button', { name: 'Workflows', exact: true }).click(), false);
   assert.equal(await name.inputValue(), 'Edited workflow');
-  await confirm(() => studio('app.loadExample()'), false);
+  await confirm(() => studio("app.loadExample('parallel-subworkflows')"), false);
   await confirm(() => studio("app.openDefinition('example')"), false);
   await confirm(() => studio('app.versions.openPublishedVersion(1)'), false);
   await confirm(() => studio("app.versions.restoreCommit({sequence:1,commit_id:'one',message:'Original'})"), false);

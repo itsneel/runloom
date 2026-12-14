@@ -3,7 +3,7 @@ import type { WorkflowExample } from './workflow-library';
 import { WorkflowHistoryDialog } from './workflow-history-dialog.component';
 import { WorkflowTransfer } from './workflow-transfer.component';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TableAction, UiIcon } from '@runloom/studio-platform';
 import { DefinitionSummary, WorkflowProject } from '../../core/models/workflow.types';
@@ -16,6 +16,7 @@ import { filterWorkflows, WorkflowStatusFilter } from './workflow-dashboard.mode
   styleUrl: './workflow-dashboard.component.scss',
 })
 export class WorkflowDashboard {
+  @ViewChild(WorkflowExamplePicker) picker?: WorkflowExamplePicker;
   @Input() workflows: DefinitionSummary[] = [];
   @Input() projectName = 'General';
   @Input() projects: WorkflowProject[] = [];

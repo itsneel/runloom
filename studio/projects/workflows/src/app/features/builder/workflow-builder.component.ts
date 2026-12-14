@@ -12,9 +12,8 @@ import { WorkflowEditor } from './state/workflow-editor';
 import { WorkflowEditLock } from './state/workflow-edit-lock';
 import { WorkflowTestRun } from './state/workflow-test-run';
 import { LibraryDeletion } from './state/library-deletion';
-import guided from './model/guided-examples.json';
-import type { WorkflowExample, WorkflowSample } from '../dashboard/workflow-library';
-import { emptyDefinition, greetingDefinition } from './model/workflow-defaults';
+import type { WorkflowExample } from '../dashboard/workflow-library';
+import { emptyDefinition } from './model/workflow-defaults';
 import { WorkflowExamples } from './state/workflow-examples';
 import {
   workflowPalette,
@@ -720,7 +719,7 @@ export class App implements OnInit, OnDestroy {
     if(this.projectBusy || !this.auth.canEdit() || this.projectName(this.activeProjectId).toLowerCase()==='shared' || !(await this.confirmDiscardChanges()))return;
     await this.examples.createInvoice(options.group,options.matched);
   }
-  async loadExample(sample: WorkflowExample = 'review'): Promise<void> {
+  async loadExample(sample: WorkflowExample): Promise<void> {
     const project = this.activeProjectId;
     const generation = this.documentGeneration;
     const canOpen = () =>
@@ -735,14 +734,6 @@ export class App implements OnInit, OnDestroy {
     void this.edit.releaseEditing();
     this.edit.editLost = false;
     this.edit.editLock = undefined;
-    if (sample === 'greeting') {
-      sample = { definition: greetingDefinition(), input: guided.greeting.input };
-    } else if (sample === 'review') {
-      sample = structuredClone({
-        definition: guided.review.root,
-        input: guided.review.input,
-      }) as WorkflowSample;
-    }
     const example = { ...sample.definition, id: `example-${crypto.randomUUID()}`, version: 0 };
     this.replaceDefinition(example, false, project);
     this.editor.selectedIndex = 0;

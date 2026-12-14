@@ -3,21 +3,17 @@ import { FormsModule } from '@angular/forms';
 import { WorkflowApiService } from '../../core/api/workflow-api.service';
 import guided from '../builder/model/guided-examples.json';
 import {
-  catalogRefreshMs,
   downloadSample,
   loadCatalog,
   type LibraryItem,
   type WorkflowExample,
 } from './workflow-library';
 
-const bundled = [
-  guided.review.item,
-  guided.invoice.item,
-  guided.parallel.item,
-  guided.greeting.item,
-];
-// Keep only public catalogue metadata in memory across dashboard visits.
-let cached: LibraryItem[] = [];
+const bundled = [guided.invoice.item, guided.parallel.item];
+const greetingPath = 'basics/greeting-example';
+const reviewPath = 'advanced/callback-review-demo';
+// Use the shipped index until the user requests a refresh. Keep it across dashboard visits.
+let cached: LibraryItem[] = guided.publicItems;
 
 @Component({
   selector: 'runloom-workflow-examples',
@@ -33,7 +29,6 @@ export class WorkflowExamplePicker {
   @Output() invoice = new EventEmitter<{ group: string; matched: boolean }>();
 
   private readonly api = inject(WorkflowApiService);
-  private timer?: ReturnType<typeof setInterval>;
   private request = 0;
   private destroyed = false;
   readonly items = signal(cached);
@@ -45,7 +40,7 @@ export class WorkflowExamplePicker {
   readonly groupStatus = signal('');
   group = '';
   matched = false;
-  selection = 'review';
+  selection = this.defaultSelection();
   readonly guided = guided;
 
   ngOnChanges() {
@@ -53,25 +48,27 @@ export class WorkflowExamplePicker {
       this.request++;
       this.downloading.set(false);
     }
-    if (this.shared && this.selection === 'invoice') void this.select('review');
-  }
-  ngOnInit() {
-    void this.refresh();
-    this.timer = setInterval(() => {
-      if (!document.hidden) void this.refresh();
-    }, catalogRefreshMs);
+    if (this.shared && this.selection === 'invoice') void this.select(this.defaultSelection());
   }
   ngOnDestroy() {
     this.destroyed = true;
     this.request++;
-    clearInterval(this.timer);
+  }
+  private defaultSelection() {
+    return this.items().some((item) => item.path === reviewPath)
+      ? reviewPath
+      : 'parallel-subworkflows';
+  }
+  get hasGreeting() {
+    return this.items().some((item) => item.path === greetingPath);
+  }
+  async tryGreeting() {
+    if (!this.hasGreeting || this.disabled || this.downloading()) return;
+    await this.select(greetingPath);
+    await this.tryExample();
   }
   get selected(): LibraryItem | undefined {
     switch (this.selection) {
-      case 'greeting':
-        return guided.greeting.item;
-      case 'review':
-        return guided.review.item;
       case 'invoice':
         return guided.invoice.item;
       case 'parallel-subworkflows':
@@ -99,7 +96,7 @@ export class WorkflowExamplePicker {
       this.items.set(cached);
       this.status.set('');
       if (!this.selected) {
-        await this.select('review');
+        await this.select(this.defaultSelection());
         this.issue.set('The selected example is no longer available. Choose another example.');
       }
     } catch {
@@ -134,17 +131,13 @@ export class WorkflowExamplePicker {
     }
   }
   async tryExample() {
-    if (this.disabled || this.downloading()) return;
+    if (this.destroyed || this.disabled || this.downloading()) return;
     if (this.selection === 'invoice') {
       if (!this.shared && this.group)
         this.invoice.emit({ group: this.group, matched: this.matched });
       return;
     }
-    if (
-      this.selection === 'parallel-subworkflows' ||
-      this.selection === 'greeting' ||
-      this.selection === 'review'
-    ) {
+    if (this.selection === 'parallel-subworkflows') {
       this.example.emit(this.selection);
       return;
     }
@@ -167,7 +160,9 @@ export class WorkflowExamplePicker {
     } catch (error) {
       if (this.request === request)
         this.issue.set(
-          error instanceof Error ? error.message : 'Could not load example. Refresh and retry.',
+          error instanceof Error && !(error instanceof TypeError)
+            ? error.message
+            : 'Could not download this example. Check your connection or choose a bundled example.',
         );
     } finally {
       if (this.request === request) this.downloading.set(false);

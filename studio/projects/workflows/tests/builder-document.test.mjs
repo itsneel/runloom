@@ -505,15 +505,16 @@ test('trying a public example opens a fresh unsaved draft and prefills test inpu
   assert.equal(definition.id,'from-library');
 });
 
-test('bundled callback and greeting remain editable independent drafts', async () => {
-  for (const [kind, field] of [['review', 'employee_name'], ['greeting', 'name']]) {
-    const {app} = builder();
-    await app.loadExample(kind);
-    assert.equal(JSON.parse(app.testRun.runInput)[field], 'Avery');
-    const id = app.definition.id;
-    app.definition.steps.length = 0;
-    await app.loadExample(kind);
-    assert.notEqual(app.definition.id, id);
-    assert.ok(app.definition.steps.length);
-  }
+test('reopening the same public release creates independent drafts', async () => {
+  const {app} = builder();
+  const sample = () => ({
+    definition: {...app.definition, id: 'sample', version: 1, steps: [{id:'wait',type:'wait',seconds:1}]},
+    input: {name: 'Avery'},
+  });
+  await app.loadExample(sample());
+  const id = app.definition.id;
+  app.definition.steps.length = 0;
+  await app.loadExample(sample());
+  assert.notEqual(app.definition.id, id);
+  assert.equal(app.definition.steps.length, 1);
 });

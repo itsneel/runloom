@@ -1,4 +1,3 @@
-import guided from './guided-examples.json';
 import type {
   DefinitionSummary,
   StepType,
@@ -329,8 +328,4 @@ export function emptyDefinition(): WorkflowDefinition {
     steps: [],
     output: null,
   };
-}
-
-export function greetingDefinition(): WorkflowDefinition {
-  return structuredClone(guided.greeting.root) as WorkflowDefinition;
 }
