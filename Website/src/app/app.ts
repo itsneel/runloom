@@ -5,17 +5,24 @@ import {
   OnDestroy,
   signal,
 } from "@angular/core";
+import { Features } from "./features";
 import { Icon } from "./icon";
 import { definitionFor, faqs, scenarios, siteConfig } from "./content";
 import { studioDestination } from "./studio-destination";
 
 @Component({
   selector: "site-root",
-  imports: [Icon],
+  imports: [Icon, Features],
   templateUrl: "./app.html",
   styleUrl: "./app.scss",
 })
 export class App implements OnDestroy {
+  readonly featuresPage = new URLSearchParams(location.search).get("page") === "features";
+
+  constructor() {
+    if (this.featuresPage) document.title = "Features — Runloom";
+  }
+
   readonly config = {
     ...siteConfig,
     studioUrl: studioDestination(

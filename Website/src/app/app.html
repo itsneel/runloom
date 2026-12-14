@@ -1,7 +1,7 @@
-<a class="skip-link" href="#main">Skip to content</a>
+<a class="skip-link" [href]="featuresPage ? '?page=features#main' : '#main'">Skip to content</a>
 <header class="site-header">
   <div class="nav-wrap">
-    <a class="brand" href="#" aria-label="Runloom home"
+    <a class="brand" href="./" aria-label="Runloom home"
       ><span class="brand-symbol"><site-icon name="flow" /></span>Run<span
         class="brand-light"
         >loom</span
@@ -23,13 +23,14 @@
       [class.open]="mobileMenu()"
       (click)="mobileMenu.set(false)"
     >
-      <a href="#platform">The platform</a
-      ><a href="#playground">See it in action</a
-      ><a href="#developers">For developers</a><a href="#questions">FAQs</a>
+      <a href="?page=features" [attr.aria-current]="featuresPage ? 'page' : null">Features</a>
+      <a href="./#platform">The platform</a
+      ><a href="./#playground">See it in action</a
+      ><a href="./#developers">For developers</a><a href="./#questions">FAQs</a>
       @if (config.studioUrl) {
         <a class="button secondary" [href]="config.studioUrl">Log in</a>
       }
-      <a class="button nav-cta" href="#start"
+      <a class="button nav-cta" href="./#start"
         >Get started <site-icon name="external"
       /></a>
     </nav>
@@ -37,6 +38,9 @@
 </header>
 
 <main id="main">
+  @if (featuresPage) {
+    <site-features />
+  } @else {
   <section class="hero section-wrap" aria-labelledby="hero-title">
     <div class="eyebrow-pill">
       <span class="tiny-dot"></span> OPEN SOURCE. OPEN POSSIBILITIES.
@@ -452,11 +456,12 @@
       </div>
     </div>
   </section>
+  }
 </main>
 
 <footer class="section-wrap">
   <div class="footer-top">
-    <a class="brand" href="#"
+    <a class="brand" href="./"
       ><span class="brand-symbol"><site-icon name="flow" /></span>Run<span
         class="brand-light"
         >loom</span
@@ -464,8 +469,9 @@
     >
     <p>Good work deserves a clear path.</p>
     <nav aria-label="Footer navigation">
-      <a href="#platform">Platform</a><a href="#developers">Developers</a
-      ><a href="#questions">FAQs</a><a href="LICENSE">Apache 2.0 license</a>
+      <a href="?page=features" [attr.aria-current]="featuresPage ? 'page' : null">Features</a>
+      <a href="./#platform">Platform</a><a href="./#developers">Developers</a
+      ><a href="./#questions">FAQs</a><a href="LICENSE">Apache 2.0 license</a>
     </nav>
   </div>
   <div class="footer-bottom">

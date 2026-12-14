@@ -1,0 +1,51 @@
+<section class="intro">
+  <div>
+    <span class="label">RUNLOOM FEATURES</span>
+    <h1>From draft to <em>running workflow.</em></h1>
+    <p>
+      Design a workflow in Runloom Studio, connect your services and follow each run through to
+      completion.
+    </p>
+    <a href="./#playground">Try the interactive demo <site-icon name="arrow" /></a>
+  </div>
+  <figure>
+    <figcaption>Purchase request <span>Example workflow</span></figcaption>
+    <div class="step"><site-icon name="text" /> Read request <small>01</small></div>
+    <div class="step review"><site-icon name="person" /> Manager approval <small>02</small></div>
+    <div class="branches">
+      <div>
+        <span>Approved</span>
+        <div class="step"><site-icon name="check" /> Create order</div>
+      </div>
+      <div>
+        <span>Declined</span>
+        <div class="step"><site-icon name="return" /> Notify team</div>
+      </div>
+    </div>
+  </figure>
+</section>
+<div class="filters" role="group" aria-label="Filter features">
+  @for (name of filters; track name) {
+    <button [attr.aria-pressed]="selected() === name" (click)="selected.set(name)">
+      {{ name }}
+    </button>
+  }
+</div>
+<div aria-live="polite">
+  @for (group of groups; track group.name) {
+    @if (selected() === 'All features' || selected() === group.name) {
+      <section class="category">
+        <h2>{{ group.name }}</h2>
+        <div class="grid">
+          @for (item of group.items; track item[1]) {
+            <article>
+              <site-icon [name]="item[0]" />
+              <h3>{{ item[1] }}</h3>
+              <p>{{ item[2] }}</p>
+            </article>
+          }
+        </div>
+      </section>
+    }
+  }
+</div>
