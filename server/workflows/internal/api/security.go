@@ -16,8 +16,8 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
-// Authoring permission is not permission to inspect execution payloads. The
-// role allowlist is installation policy and cannot be overridden by the caller.
+// The installation role allowlist applies to standalone audit and schedule
+// reads. Studio and personal MCP run reads have their own permission checks.
 func sensitiveRunAccess(role string) bool {
 	roles := config.Value("RUNLOOM_SENSITIVE_RUN_ROLES")
 	if roles == "" {

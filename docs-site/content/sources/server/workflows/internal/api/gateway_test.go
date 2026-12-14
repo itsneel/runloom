@@ -31,6 +31,7 @@ func TestGatewayTenantAndRoleBoundaries(t *testing.T) {
 	defer repo.Close(ctx)
 	d := &access.Directory{Repo: repo}
 	users := testVerifier{"alice": {ID: "alice", Email: "alice@example.com"}, "bob": {ID: "bob", Email: "bob@example.com"}, "viewer": {ID: "viewer", Email: "viewer@example.com"}}
+	users["editor"] = access.User{ID: "editor", Email: "editor@example.com"}
 	for _, u := range users {
 		if _, err = d.Bind(ctx, u); err != nil {
 			t.Fatal(err)
@@ -52,11 +53,13 @@ func TestGatewayTenantAndRoleBoundaries(t *testing.T) {
 	for id := range s.Orgs[orgB].Teams {
 		teamB = id
 	}
-	if err = d.SetMember(ctx, users["alice"], orgA, "", users["viewer"].Email, "member", false); err != nil {
-		t.Fatal(err)
-	}
-	if err = d.SetMember(ctx, users["alice"], orgA, teamA, users["viewer"].Email, "viewer", false); err != nil {
-		t.Fatal(err)
+	for _, role := range []string{"viewer", "editor"} {
+		if err = d.SetMember(ctx, users["alice"], orgA, "", users[role].Email, "member", false); err != nil {
+			t.Fatal(err)
+		}
+		if err = d.SetMember(ctx, users["alice"], orgA, teamA, users[role].Email, role, false); err != nil {
+			t.Fatal(err)
+		}
 	}
 	baseStore, _ := store.New(filepath.Join(root, "base"))
 	base := New(baseStore, nil, "queue")
@@ -96,6 +99,10 @@ func TestGatewayTenantAndRoleBoundaries(t *testing.T) {
 		{"POST", "/api/v1/studio/definitions/shared-name/authoring", "", teamA, `{}`, 401},
 		{"GET", "/api/v1/studio/definitions/shared-name/authoring", "bob", teamA, "", 403},
 		{"GET", "/api/v1/studio/runs", "viewer", teamA, "", 200},
+		{"GET", "/api/v1/studio/runs", "editor", teamA, "", 200},
+		{"GET", "/api/v1/studio/audit", "editor", teamA, "", 403},
+		{"GET", "/api/v1/studio/schedules", "editor", teamA, "", 403},
+		{"GET", "/api/v1/studio/schedules/example", "editor", teamA, "", 403},
 		{"GET", "/api/v1/studio/audit", "viewer", teamA, "", 403},
 		{"GET", "/api/v1/studio/schedules", "viewer", teamA, "", 403},
 		{"POST", "/api/v1/studio/code/test", "viewer", teamA, `{}`, 403},

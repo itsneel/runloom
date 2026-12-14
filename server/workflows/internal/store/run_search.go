@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,17 +14,35 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
+const MaxRunOffset = 1000000
+
 // RunFilter searches immutable, non-sensitive execution metadata, never payloads.
 // Stores are already team scoped; these filters cannot broaden authorization.
 type RunFilter struct {
 	Search, TagKey, TagValue string
 	Limit, Offset            int
+	definitions              []string
+	excludeDefinitions       bool
+}
+
+// ScopeToProject applies the same current assignment as ProjectCatalog.WorkflowProject
+// before pagination. Runs can predate a project move or have no project metadata.
+func (f *RunFilter) ScopeToProject(c ProjectCatalog, project string) {
+	f.definitions = []string{}
+	// Workflows without an explicit assignment belong to General.
+	f.excludeDefinitions = project == DefaultProjectID
+	for id := range c.WorkflowProjects {
+		if (c.WorkflowProject(id) == project) != f.excludeDefinitions {
+			f.definitions = append(f.definitions, id)
+		}
+	}
+	slices.Sort(f.definitions)
 }
 
 var runTagKeys = []string{"namespace", "org_id", "team_id", "project_id", "definition_id", "definition_version", "is_test", "source", "root_execution_id", "snapshot_id"}
 
 func (f RunFilter) Validate() error {
-	if f.Limit < 1 || f.Limit > 200 || f.Offset < 0 || f.Offset > 1000000 || len(f.Search) > 256 || len(f.TagValue) > 256 {
+	if f.Limit < 1 || f.Limit > 200 || f.Offset < 0 || f.Offset > MaxRunOffset || len(f.Search) > 256 || len(f.TagValue) > 256 {
 		return errors.New("invalid run search: limit 1–200, offset 0–1000000, search and tag value at most 256 bytes")
 	}
 	if (f.TagKey == "") != (f.TagValue == "") {
@@ -60,6 +79,11 @@ func runTags(r RunRecord) map[string]string {
 }
 
 func (f RunFilter) matches(r RunRecord) bool {
+	if f.definitions != nil {
+		if _, listed := slices.BinarySearch(f.definitions, r.DefinitionID); listed == f.excludeDefinitions {
+			return false
+		}
+	}
 	tags := runTags(r)
 	if f.TagKey != "" && tags[f.TagKey] != f.TagValue {
 		return false
@@ -109,6 +133,14 @@ func (s *PostgresStore) SearchRuns(ctx context.Context, f RunFilter) ([]RunRecor
 	}
 	conditions := []string{"TRUE"}
 	args := []any{}
+	if f.definitions != nil {
+		clause := "definition_id = ANY($1)"
+		if f.excludeDefinitions {
+			clause = "NOT (" + clause + ")"
+		}
+		conditions = append(conditions, clause)
+		args = append(args, f.definitions)
+	}
 	if f.Search != "" {
 		args = append(args, strings.ToLower(f.Search))
 		fields := []string{"workflow_id", "definition_id"}
@@ -148,6 +180,13 @@ func (s *MongoStore) SearchRuns(ctx context.Context, f RunFilter) ([]RunRecord, 
 		return nil, err
 	}
 	filter := bson.M{}
+	if f.definitions != nil {
+		op := "$in"
+		if f.excludeDefinitions {
+			op = "$nin"
+		}
+		filter["definition_id"] = bson.M{op: f.definitions}
+	}
 	if f.Search != "" {
 		pattern := bson.Regex{Pattern: regexp.QuoteMeta(f.Search), Options: "i"}
 		parts := bson.A{bson.M{"workflow_id": pattern}, bson.M{"definition_id": pattern}}

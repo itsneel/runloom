@@ -304,7 +304,7 @@ auth:
   jwksURL: ""
 
 executionSecurity:
-  # Authoring access alone does not permit reading run payloads or schedules.
+  # Roles allowed to read standalone audit records and schedules.
   sensitiveRunRoles: [admin]
   # Enable only for an explicit migration of old plaintext records/histories.
   allowLegacyPayloads: false

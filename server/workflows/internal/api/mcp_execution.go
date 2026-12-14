@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/consumer"
@@ -39,7 +41,7 @@ func (c mcpCall) execution() (any, error) {
 	var body any
 	switch c.tool.Name {
 	case "list_published", "list_runs", "start_run":
-		if !machine {
+		if !machine && c.tool.Name != "list_runs" {
 			items, err := c.s.modules.Catalog.List()
 			if err != nil {
 				return nil, err
@@ -107,11 +109,10 @@ func (c mcpCall) execution() (any, error) {
 			return nil, err
 		}
 		if !machine || rec.MCPTestOwner == c.id.Actor {
+			// Personal reads already require an active editor/admin connection
+			// with runs:read. Match Studio within the verified team and project.
 			if err = c.scoped(rec.DefinitionID); err != nil {
 				return nil, err
-			}
-			if !machine && !sensitiveRunAccess(c.id.Role) && c.tool.Name == "get_run" {
-				return nil, access.ErrForbidden
 			}
 			if machine && (!slices.Contains(c.id.Scopes, c.tool.Permission) || !slices.Contains(account.Scopes, c.tool.Permission)) {
 				return nil, access.ErrForbidden
@@ -145,4 +146,39 @@ func (c mcpCall) execution() (any, error) {
 		scopes = c.id.Permissions
 	}
 	return mcpResponse(r, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { c.g.serveAccountExecution(w, r, account, scopes) }))
+}
+
+// personalMCPRuns keeps the MCP summary format without returning the stored
+// inputs, state or output. get_run handles payload access for a specific run.
+func (s *Server) personalMCPRuns(w http.ResponseWriter, r *http.Request, project string, limit, offset int) error {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	filter := store.RunFilter{Limit: limit + 1, Offset: offset}
+	if err := filter.Validate(); err != nil {
+		return cerror(422, "invalid_pagination", err.Error())
+	}
+	if project != "" {
+		cat, err := s.modules.Projects.ProjectCatalog(ctx)
+		if err != nil {
+			return err
+		}
+		filter.ScopeToProject(cat, project)
+	}
+	rows, err := s.modules.Runs.SearchRuns(ctx, filter)
+	if err != nil {
+		return err
+	}
+	next := ""
+	if len(rows) > limit {
+		rows = rows[:limit]
+		if offset+limit <= store.MaxRunOffset {
+			next = strconv.Itoa(offset + limit)
+		}
+	}
+	items := make([]map[string]any, 0, len(rows))
+	for _, run := range rows {
+		items = append(items, map[string]any{"id": run.WorkflowID, "definition_id": run.DefinitionID, "version": run.DefinitionVersion, "status": run.TemporalStatus, "created_at": run.CreatedAt})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "next_cursor": next})
+	return nil
 }

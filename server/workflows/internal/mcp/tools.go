@@ -28,7 +28,7 @@ var tools = []Tool{
 	{"apply_transfer", "drafts:write", "Save the reviewed transfer. Include proposed.id and expected from the preview.", []string{"transfer"}},
 	{"list_published", "workflows:read", "List callable published main versions and input schemas. Pass next_cursor as after.", []string{"limit?", "after?"}},
 	{"start_run", "runs:start", "Start an exact published version. Retry using the same idempotency_key.", []string{"workflow", "version", "idempotency_key", "input?"}},
-	{"list_runs", "runs:read", "List runs started by this identity for granted workflow versions. Pass next_cursor as after.", []string{"limit?", "after?"}},
+	{"list_runs", "runs:read", "List team runs in the personal connection’s project scope, newest first. Service accounts see their own granted runs. Pass next_cursor as after.", []string{"limit?", "after?"}},
 	{"get_run", "runs:read", "Inspect run status and permitted results.", []string{"run"}},
 	{"cancel_run", "runs:cancel", "Request cancellation of a run.", []string{"run"}},
 }

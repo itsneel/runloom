@@ -143,7 +143,7 @@ The API describes the execution in Temporal, then attempts its `status` query. `
 
 ### Inspect a run in Studio
 
-1. Open **Run history** for the team and select the workflow name beside the run ID. **Run details** opens over the list. Choose **Close details** or press **Escape** to return to the same position. Access to execution details follows the team's configured sensitive run roles.
+1. Open **Run history** for the team and select the workflow name beside the run ID. **Run details** opens over the list. Choose **Close details** or press **Escape** to return to the same position. Viewers, editors and admins can inspect runs in the selected team regardless of who started them.
 2. In **Execution timeline**, read the bars from left to right. Their position gives the start time relative to the first node and their width shows duration. Overlapping bars show concurrent execution. Select a row to see its local start and finish times, input preview, output and any node error. Open runs refresh every five seconds after each successful read.
 3. For a signal handler or repeated loop body, use the invocation and parent fields to identify the execution. The timeline covers the selected run. A child workflow has its own run history.
 4. The Studio history request accepts an optional `trace=true` query parameter. The worker derives the trace from the selected Temporal execution. It includes up to 1,000 node invocations, with 8 KiB per input or output preview and 384 KiB of previews in total. Larger values are marked as omitted. If a worker is unavailable or Temporal retention has expired, Studio shows stored node results and the application audit trail. Refresh runs to retry.

@@ -66,6 +66,20 @@ func TestRunTagSearch(t *testing.T) {
 			require.Empty(t, find(RunFilter{Search: "not-searchable-payload"}))
 			require.Empty(t, find(RunFilter{TagKey: "org_id", TagValue: "org-other"}))
 			require.Empty(t, find(RunFilter{Search: "special", TagKey: "source", TagValue: "manual"}))
+			// Match get_run using current project assignments, including legacy
+			// records without project metadata. Filter before applying the page size.
+			catalog := ProjectCatalog{WorkflowProjects: map[string]string{"sample": "moved"}}
+			f := RunFilter{}
+			f.ScopeToProject(catalog, DefaultProjectID)
+			legacy := find(f)
+			require.Len(t, legacy, 1)
+			require.Equal(t, "legacy", legacy[0].WorkflowID)
+			f.ScopeToProject(catalog, "moved")
+			require.Len(t, find(f), 200)
+			f.ScopeToProject(catalog, "empty")
+			require.Empty(t, find(f))
+			f.ScopeToProject(ProjectCatalog{}, DefaultProjectID)
+			require.Len(t, find(f), 200)
 			first := find(RunFilter{TagKey: "project_id", TagValue: "project-common"})
 			second := find(RunFilter{TagKey: "project_id", TagValue: "project-common", Offset: 200})
 			require.Len(t, first, 200)

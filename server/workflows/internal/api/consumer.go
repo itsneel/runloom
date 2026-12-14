@@ -20,6 +20,7 @@ import (
 	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
 	"github.com/itsneel/runloom/workflows/internal/consumer"
 	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/mcp"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	enumspb "go.temporal.io/api/enums/v1"
@@ -597,6 +598,11 @@ func (g *Gateway) consumerRuns(w http.ResponseWriter, r *http.Request, s *Server
 	limit, after, err := pageOptions(r)
 	if err != nil {
 		return err
+	}
+	// Only the verified personal MCP adapter sets this identity. Keep the
+	// shared rate limit and audit boundary, but list Studio runs for people.
+	if id, ok := r.Context().Value(mcpIdentityKey{}).(mcp.Identity); ok && id.Client == "" {
+		return s.personalMCPRuns(w, r, id.Project, limit, int(after))
 	}
 	l, _, err := g.ledger(r.Context(), a.ClientID)
 	if err != nil {
