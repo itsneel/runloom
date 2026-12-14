@@ -4,7 +4,7 @@
     Download a release and choose <strong>Import release</strong> in Runloom Studio. Each guide
     includes sample data and setup instructions.
   </p>
-  <a [href]="repo + '/blob/main/CONTRIBUTING.md'">Contribute a workflow ↗</a>
+  <a [href]="repo + '/blob/master/CONTRIBUTING.md'">Contribute a workflow ↗</a>
 </header>
 @if (state() === 'loading') {
   <p role="status">Loading templates…</p>
@@ -58,7 +58,7 @@
             @if (failed() === item.path) {
               <p role="alert">Download failed. Refresh the catalogue or use the setup guide.</p>
             }
-            <a [href]="repo + '/tree/main/' + item.path">Setup guide ↗</a>
+            <a [href]="repo + '/tree/master/' + item.path">Setup guide ↗</a>
           </footer>
         </div>
       </article>

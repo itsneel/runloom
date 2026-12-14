@@ -5,7 +5,7 @@ export interface LibraryItem {
   sha256: string;
   modelCalls: number;
 }
-const source = 'https://raw.githubusercontent.com/itsneel/runloom-workflows/main/';
+const source = 'https://raw.githubusercontent.com/itsneel/runloom-workflows/master/';
 
 async function download(path: string) {
   const response = await fetch(source + path, {

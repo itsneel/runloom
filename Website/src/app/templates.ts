@@ -17,7 +17,7 @@ interface Template {
 })
 export class Templates {
   readonly repo = 'https://github.com/itsneel/runloom-workflows';
-  readonly raw = 'https://raw.githubusercontent.com/itsneel/runloom-workflows/main/';
+  readonly raw = 'https://raw.githubusercontent.com/itsneel/runloom-workflows/master/';
   readonly items = signal<Template[]>([]);
   readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   readonly query = signal('');
