@@ -1,0 +1,99 @@
+{
+  "format": "runloom.workflow-release/v1",
+  "source_team": "runloom-examples",
+  "root": {
+    "schema_version": "1.0",
+    "kind": "main",
+    "id": "expense-approval",
+    "version": 1,
+    "name": "Two-stage expense approval",
+    "description": "Collect manager and finance decisions in order. A rejection ends the request.",
+    "trigger": {
+      "type": "manual"
+    },
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "expense": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "expense"
+      ]
+    },
+    "steps": [
+      {
+        "id": "manager",
+        "name": "Manager review",
+        "type": "approval",
+        "prompt": "Approve business purpose for ${input.expense}?",
+        "timeout_seconds": 86400,
+        "on_timeout": "reject"
+      },
+      {
+        "id": "check-manager",
+        "name": "Check manager",
+        "type": "condition",
+        "if": {
+          "left": "${steps.manager.output.approved}",
+          "operator": "equals",
+          "right": false
+        },
+        "then": [
+          {
+            "id": "rejected-manager",
+            "type": "end",
+            "name": "Return rejected manager",
+            "with": {
+              "status": "rejected",
+              "stage": "manager"
+            }
+          }
+        ],
+        "else": []
+      },
+      {
+        "id": "finance",
+        "name": "Finance review",
+        "type": "approval",
+        "prompt": "Approve reimbursement for ${input.expense}?",
+        "timeout_seconds": 86400,
+        "on_timeout": "reject"
+      },
+      {
+        "id": "check-finance",
+        "name": "Check finance",
+        "type": "condition",
+        "if": {
+          "left": "${steps.finance.output.approved}",
+          "operator": "equals",
+          "right": false
+        },
+        "then": [
+          {
+            "id": "rejected-finance",
+            "type": "end",
+            "name": "Return rejected finance",
+            "with": {
+              "status": "rejected",
+              "stage": "finance"
+            }
+          }
+        ],
+        "else": []
+      },
+      {
+        "id": "approved",
+        "type": "end",
+        "name": "Return approved",
+        "with": {
+          "status": "approved"
+        }
+      }
+    ]
+  },
+  "children": {},
+  "requirements": []
+}

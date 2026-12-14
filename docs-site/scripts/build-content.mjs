@@ -103,6 +103,9 @@ await fs.writeFile(
 await fs.cp(path.join(root, 'content/contracts'), path.join(assets, 'contracts'), {
   recursive: true,
 });
+await fs.cp(path.join(root, 'content/workflow-samples'), path.join(assets, 'workflow-samples'), {
+  recursive: true,
+});
 for (const [source, entry] of Object.entries(snapshot)) {
   const target = path.join(assets, 'sources', source);
   await fs.mkdir(path.dirname(target), { recursive: true });

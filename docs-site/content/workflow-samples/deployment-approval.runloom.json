@@ -1,0 +1,49 @@
+{
+  "format": "runloom.workflow-release/v1",
+  "source_team": "runloom-examples",
+  "root": {
+    "schema_version": "1.0",
+    "kind": "main",
+    "id": "deployment-approval",
+    "version": 1,
+    "name": "Deployment approval",
+    "description": "Record a release decision against a specific build and environment.",
+    "trigger": {
+      "type": "manual"
+    },
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "build": {
+          "type": "string",
+          "minLength": 1
+        },
+        "environment": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "build",
+        "environment"
+      ]
+    },
+    "steps": [
+      {
+        "id": "release",
+        "name": "Review release",
+        "type": "approval",
+        "prompt": "Authorize ${input.build} for ${input.environment}?",
+        "timeout_seconds": 86400,
+        "on_timeout": "reject"
+      }
+    ],
+    "output": {
+      "build": "${input.build}",
+      "environment": "${input.environment}",
+      "approved": "${steps.release.output.approved}"
+    }
+  },
+  "children": {},
+  "requirements": []
+}

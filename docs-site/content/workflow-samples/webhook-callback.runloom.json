@@ -1,0 +1,46 @@
+{
+  "format": "runloom.workflow-release/v1",
+  "source_team": "runloom-examples",
+  "root": {
+    "schema_version": "1.0",
+    "kind": "main",
+    "id": "webhook-callback",
+    "version": 1,
+    "name": "Webhook and asynchronous callback",
+    "description": "Accept a job ID and wait up to one hour for its external result.",
+    "trigger": {
+      "type": "webhook",
+      "method": "POST",
+      "path": "example-job-intake"
+    },
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "job": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "job"
+      ]
+    },
+    "steps": [
+      {
+        "id": "result",
+        "name": "Wait for result",
+        "type": "callback",
+        "callback_key": "job.ready",
+        "prompt": "Await result for ${input.job}",
+        "timeout_seconds": 3600,
+        "on_timeout": "fail"
+      }
+    ],
+    "output": {
+      "job": "${input.job}",
+      "result": "${steps.result.output.payload}"
+    }
+  },
+  "children": {},
+  "requirements": []
+}

@@ -11,7 +11,7 @@ A **workflow definition** describes the steps. Its **draft** is editable. Publis
 ## Start building
 
 1. [Install locally with Docker Compose](/getting-started/docker-compose), or use [a Kind cluster](/getting-started/kubernetes).
-2. [Create your first workflow](/guides/first-workflow) and test its draft.
+2. [Create your first workflow](/guides/first-workflow) and test its draft, or [import a workflow sample](/guides/workflow-samples).
 3. Review the result, then publish when it is ready for production starts.
 
 Testing is real execution, not a simulation. External API, email, database and LLM nodes can change external systems or incur charges.

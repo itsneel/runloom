@@ -28,6 +28,13 @@
     "file": "first-workflow.md"
   },
   {
+    "slug": "guides/workflow-samples",
+    "title": "Workflow samples",
+    "description": "Download importable releases and try approvals, callbacks, parallel workflows and AI tasks with sample inputs.",
+    "group": "Get started",
+    "file": "workflow-samples.md"
+  },
+  {
     "slug": "guides/projects",
     "title": "Projects & workflows",
     "description": "Organize authoring work without changing execution permissions.",

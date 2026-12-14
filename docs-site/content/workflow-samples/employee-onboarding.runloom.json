@@ -1,0 +1,100 @@
+{
+  "format": "runloom.workflow-release/v1",
+  "source_team": "runloom-examples",
+  "root": {
+    "schema_version": "1.0",
+    "kind": "main",
+    "id": "employee-onboarding",
+    "version": 1,
+    "name": "Employee onboarding checklist",
+    "description": "Prepare IT and mentoring tasks in parallel after manager approval.",
+    "trigger": {
+      "type": "manual"
+    },
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "employee": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "employee"
+      ]
+    },
+    "steps": [
+      {
+        "id": "manager",
+        "name": "Approve onboarding",
+        "type": "approval",
+        "prompt": "Start onboarding for ${input.employee}?",
+        "timeout_seconds": 86400,
+        "on_timeout": "reject"
+      },
+      {
+        "id": "check-manager",
+        "name": "Check manager",
+        "type": "condition",
+        "if": {
+          "left": "${steps.manager.output.approved}",
+          "operator": "equals",
+          "right": false
+        },
+        "then": [
+          {
+            "id": "rejected-manager",
+            "type": "end",
+            "name": "Return rejected manager",
+            "with": {
+              "status": "rejected",
+              "stage": "manager"
+            }
+          }
+        ],
+        "else": []
+      },
+      {
+        "id": "parallel",
+        "name": "Run in parallel",
+        "type": "parallel",
+        "branches": [
+          {
+            "id": "it",
+            "steps": [
+              {
+                "id": "laptop",
+                "name": "Equipment task",
+                "type": "activity",
+                "activity": "runloom.echo",
+                "with": {
+                  "message": "Prepare laptop for ${input.employee}"
+                }
+              }
+            ]
+          },
+          {
+            "id": "buddy",
+            "steps": [
+              {
+                "id": "mentor",
+                "name": "Mentoring task",
+                "type": "activity",
+                "activity": "runloom.echo",
+                "with": {
+                  "message": "Assign buddy to ${input.employee}"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "output": {
+      "it": "${steps.laptop.output.message}",
+      "buddy": "${steps.mentor.output.message}"
+    }
+  },
+  "children": {},
+  "requirements": []
+}

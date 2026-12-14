@@ -35,4 +35,6 @@ Draft tests are real runs. When you add integrations later, tests can write data
 
 ## Next steps
 
+[Download a workflow sample](/guides/workflow-samples) to try a two-stage approval or extract structured data from text.
+
 Learn [expressions and node configuration](/nodes/reference), [connect a database](/integrations/connections), or [call a child workflow](/guides/schedules-and-subworkflows). Read [Versions & publishing](/guides/versioning) before restoring or releasing more complex changes.

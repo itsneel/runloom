@@ -238,3 +238,18 @@ test('long guides fit mobile widths and expose working table-of-contents anchors
     await expect(page.locator('h3#database')).toBeInViewport();
   }
 });
+
+test('download a workflow sample from the packaged guide', async ({ page }) => {
+  await page.goto('/guides/first-workflow');
+  await page.getByRole('link', { name: 'Download a workflow sample' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workflow samples' })).toBeVisible();
+  const releases = page.locator('.prose a[download]');
+  await expect(releases).toHaveCount(15);
+  const download = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download Deployment approval JSON' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('deployment-approval.runloom.json');
+  const release = JSON.parse(await readFile(await file.path(), 'utf8'));
+  expect(release.format).toBe('runloom.workflow-release/v1');
+  expect(release.root.id).toBe('deployment-approval');
+});

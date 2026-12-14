@@ -1,0 +1,119 @@
+{
+  "format": "runloom.workflow-release/v1",
+  "source_team": "runloom-examples",
+  "root": {
+    "schema_version": "1.0",
+    "kind": "main",
+    "id": "parallel-children",
+    "version": 1,
+    "name": "Parallel child workflows",
+    "description": "Run two instances of one pinned greeting workflow and join their replies.",
+    "trigger": {
+      "type": "manual"
+    },
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "customer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewer": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "customer",
+        "reviewer"
+      ]
+    },
+    "steps": [
+      {
+        "id": "parallel",
+        "name": "Run in parallel",
+        "type": "parallel",
+        "branches": [
+          {
+            "id": "customer",
+            "steps": [
+              {
+                "id": "call-customer",
+                "type": "subworkflow",
+                "name": "Greet customer",
+                "definition_id": "greeting-worker",
+                "version": 1,
+                "with": {
+                  "name": "${input.customer}"
+                }
+              }
+            ]
+          },
+          {
+            "id": "reviewer",
+            "steps": [
+              {
+                "id": "call-reviewer",
+                "type": "subworkflow",
+                "name": "Greet reviewer",
+                "definition_id": "greeting-worker",
+                "version": 1,
+                "with": {
+                  "name": "${input.reviewer}"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "output": {
+      "customer": "${steps.call-customer.output.message}",
+      "reviewer": "${steps.call-reviewer.output.message}"
+    }
+  },
+  "children": {
+    "greeting-worker@1": {
+      "schema_version": "1.0",
+      "kind": "child",
+      "id": "greeting-worker",
+      "version": 1,
+      "name": "Greeting worker",
+      "description": "Wait five seconds, then return a greeting. Uses no external services.",
+      "trigger": {
+        "type": "manual"
+      },
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "steps": [
+        {
+          "id": "wait-five-seconds",
+          "name": "Wait five seconds",
+          "type": "wait",
+          "seconds": 5
+        },
+        {
+          "id": "greeting",
+          "name": "Return greeting",
+          "type": "activity",
+          "activity": "runloom.echo",
+          "with": {
+            "message": "Hello, ${input.name}!"
+          }
+        }
+      ],
+      "output": "${steps.greeting.output}"
+    }
+  },
+  "requirements": []
+}

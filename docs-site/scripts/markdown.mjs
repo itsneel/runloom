@@ -37,7 +37,9 @@ export function renderMarkdown(body, resolveLink = (href) => href, headingPrefix
         const target = resolveLink(href);
         if (!target || !/^(?:https?:\/\/|\/[^/]|#)/.test(target)) return label;
         links.push(target);
-        return `<a href="${escape(target)}"${target.startsWith('http') ? ' rel="noopener noreferrer"' : ''}>${label}</a>`;
+        const sample = /^\/generated\/workflow-samples\/([a-z0-9-]+\.runloom\.json)$/.exec(target);
+        const download = sample ? ` download="${sample[1]}"` : '';
+        return `<a href="${escape(target)}"${download}${target.startsWith('http') ? ' rel="noopener noreferrer"' : ''}>${label}</a>`;
       },
       image({ text }) {
         return escape(text);
@@ -53,6 +55,7 @@ export function renderMarkdown(body, resolveLink = (href) => href, headingPrefix
     allowedAttributes: {
       ...sanitizeHtml.defaults.allowedAttributes,
       '*': ['id', 'class'],
+      a: [...sanitizeHtml.defaults.allowedAttributes.a, 'download'],
       button: ['type', 'data-copy', 'aria-label'],
       pre: ['tabindex', 'role', 'aria-label'],
       table: ['tabindex', 'aria-label'],
