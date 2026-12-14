@@ -12,7 +12,9 @@ import { WorkflowEditor } from './state/workflow-editor';
 import { WorkflowEditLock } from './state/workflow-edit-lock';
 import { WorkflowTestRun } from './state/workflow-test-run';
 import { LibraryDeletion } from './state/library-deletion';
-import { emptyDefinition, exampleDefinition, greetingDefinition } from './model/workflow-defaults';
+import guided from './model/guided-examples.json';
+import type { WorkflowExample, WorkflowSample } from '../dashboard/workflow-library';
+import { emptyDefinition, greetingDefinition } from './model/workflow-defaults';
 import { WorkflowExamples } from './state/workflow-examples';
 import {
   workflowPalette,
@@ -718,42 +720,37 @@ export class App implements OnInit, OnDestroy {
     if(this.projectBusy || !this.auth.canEdit() || this.projectName(this.activeProjectId).toLowerCase()==='shared' || !(await this.confirmDiscardChanges()))return;
     await this.examples.createInvoice(options.group,options.matched);
   }
-  async loadExample(
-    kind: 'greeting' | 'review' | 'parallel-subworkflows' = 'review',
-  ): Promise<void> {
-    if (
-      !this.auth.canEdit() ||
-      this.projectBusy ||
-      this.versions.saving ||
-      this.openingDefinitionId
-    )
-      return;
-    if (!(await this.confirmDiscardChanges())) return;
-    if (kind === 'parallel-subworkflows') {
+  async loadExample(sample: WorkflowExample = 'review'): Promise<void> {
+    const project = this.activeProjectId;
+    const generation = this.documentGeneration;
+    const canOpen = () =>
+      !this.destroyed && generation === this.documentGeneration &&
+      project === this.activeProjectId && !this.projectBusy && !this.versions.saving &&
+      !this.openingDefinitionId && this.auth.canEdit();
+    if (!canOpen() || !(await this.confirmDiscardChanges()) || !canOpen()) return;
+    if (sample === 'parallel-subworkflows') {
       await this.examples.createParallel();
       return;
     }
     void this.edit.releaseEditing();
     this.edit.editLost = false;
     this.edit.editLock = undefined;
-    const example = kind === 'greeting' ? greetingDefinition() : exampleDefinition();
-    example.id = `example-${crypto.randomUUID()}`;
-    this.replaceDefinition(example, false, this.activeProjectId);
+    if (sample === 'greeting') {
+      sample = { definition: greetingDefinition(), input: guided.greeting.input };
+    } else if (sample === 'review') {
+      sample = structuredClone({
+        definition: guided.review.root,
+        input: guided.review.input,
+      }) as WorkflowSample;
+    }
+    const example = { ...sample.definition, id: `example-${crypto.randomUUID()}`, version: 0 };
+    this.replaceDefinition(example, false, project);
     this.editor.selectedIndex = 0;
     this.resetDetailPanels();
     this.builderOpen = true;
     this.syncJson();
-    if (kind === 'greeting') {
-      this.testRun.runInput = JSON.stringify({ name: 'Avery' }, null, 2);
-      this.notify('Save the draft, then open Test workflow. Try changing Avery to your name.');
-    } else {
-      this.testRun.runInput = JSON.stringify(
-        { employee_name: 'Avery', department: 'Engineering' },
-        null,
-        2,
-      );
-      this.notify('Example loaded. It includes every kind of stop and restart.');
-    }
+    this.testRun.runInput = JSON.stringify(sample.input, null, 2);
+    this.notify('Example loaded with test input. Review the steps before saving or testing.');
   }
 
   async openDefinition(id: string, discardConfirmed = false, fromRoute = false): Promise<void> {

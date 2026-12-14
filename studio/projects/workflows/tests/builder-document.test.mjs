@@ -489,3 +489,31 @@ test('keyboard publication requires confirmation for the same workflow', async (
     assert.equal(publishes, decision === 'accept' ? 1 : 0);
   }
 });
+
+test('trying a public example opens a fresh unsaved draft and prefills test input without saving or running', async () => {
+  const writes = [];
+  const {app}=builder({save:async()=>writes.push('save'),publish:async()=>writes.push('publish'),startRun:async()=>writes.push('run')});
+  app.activeProjectId='samples';
+  const definition={...app.definition,id:'from-library',name:'Example',version:5,steps:[{id:'wait',name:'Wait',type:'wait',seconds:1}]};
+  await app.loadExample({definition,input:{customer:'Avery'}});
+  assert.equal(app.builderOpen,true);
+  assert.match(app.definition.id,/^example-/);
+  assert.equal(app.definition.version,0);
+  assert.equal(app.workflowProjectId,'samples');
+  assert.deepEqual(JSON.parse(app.testRun.runInput),{customer:'Avery'});
+  assert.deepEqual(writes,[]);
+  assert.equal(definition.id,'from-library');
+});
+
+test('bundled callback and greeting remain editable independent drafts', async () => {
+  for (const [kind, field] of [['review', 'employee_name'], ['greeting', 'name']]) {
+    const {app} = builder();
+    await app.loadExample(kind);
+    assert.equal(JSON.parse(app.testRun.runInput)[field], 'Avery');
+    const id = app.definition.id;
+    app.definition.steps.length = 0;
+    await app.loadExample(kind);
+    assert.notEqual(app.definition.id, id);
+    assert.ok(app.definition.steps.length);
+  }
+});

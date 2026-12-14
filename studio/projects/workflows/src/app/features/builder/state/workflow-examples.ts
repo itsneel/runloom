@@ -14,6 +14,7 @@ interface WorkflowExamplesContext extends BuilderFeedback {
   accept(definition: WorkflowDefinition, input: Record<string, unknown>, projectId: string): void | Promise<void>;
 }
 
+import guided from '../model/guided-examples.json';
 import invoiceTemplate from '../model/invoice-example.json';
 
 export class WorkflowExamples {
@@ -62,7 +63,9 @@ export class WorkflowExamples {
       if(!saved || !current())return;
       await this.context.reload();if(!current())return;
       this.context.busy=false;
-      await this.context.accept(saved,{invoice_id:'INV-1042',amount:matched?100:120,expected:100},project);
+      const input = { ...guided.invoice.input };
+      if (matched) input.amount = input.expected;
+      await this.context.accept(saved, input, project);
       if(current())this.context.notify(matched?'Choose Test workflow to see matching totals complete automatically.':'Choose Test workflow, then claim the discrepancy in the Review inbox.');
     }catch(error){if(current())this.context.notify(this.context.errorText(error),true)}
     finally{this.context.busy=false;this.context.markForCheck()}

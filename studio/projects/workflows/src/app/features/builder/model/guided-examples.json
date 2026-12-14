@@ -1,0 +1,332 @@
+{
+  "greeting": {
+    "item": {
+      "id": "greeting-example",
+      "name": "Greeting example",
+      "category": "basics",
+      "description": "Save the draft, then test it with your name to see a greeting.",
+      "author": "itsneel",
+      "version": 1,
+      "schema": "1.0",
+      "modelCalls": 0,
+      "setup": "Use a name to test a local greeting. No provider required.",
+      "path": "basics/greeting-example",
+      "sha256": "66ecf652fd3feeeaf0115d1c4143122927100e47da9a86108a5290ab9b6bbdc9",
+      "inputSha256": "b5c12c3d3508c74516f24f8685b1b5382864e38b71cf45815422b3d7cd4c4fe5"
+    },
+    "root": {
+      "schema_version": "1.0",
+      "id": "greeting-example",
+      "name": "Greeting example",
+      "description": "Save the draft, then test it with your name to see a greeting.",
+      "version": 0,
+      "trigger": {
+        "type": "manual"
+      },
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "steps": [
+        {
+          "id": "greeting",
+          "name": "Say hello",
+          "type": "activity",
+          "activity": "runloom.echo",
+          "with": {
+            "message": "Hello, ${input.name}!"
+          }
+        }
+      ],
+      "output": "${steps.greeting.output.message}",
+      "kind": "main"
+    },
+    "children": {},
+    "input": {
+      "name": "Avery"
+    }
+  },
+  "review": {
+    "item": {
+      "id": "callback-review-demo",
+      "name": "Callback and review",
+      "category": "advanced",
+      "description": "Prepare a request, wait for an external callback, pause for review, then ask for approval.",
+      "author": "itsneel",
+      "version": 1,
+      "schema": "1.0",
+      "modelCalls": 1,
+      "setup": "Configure a model, send the callback, resume the pause, signal documents.ready and approve the request.",
+      "path": "advanced/callback-review-demo",
+      "sha256": "3cc55e1b986424696fd960fefc9ba04cf6f4dc180fff3cfafb514672fc333d21",
+      "inputSha256": "02daa68f337460163681f2f2e93a19c96c1ab97fbdb54071c38f6b94672ab3d0"
+    },
+    "root": {
+      "schema_version": "1.0",
+      "id": "callback-review-demo",
+      "name": "Callback and review",
+      "description": "Prepare a request, wait for an external callback, pause for review, then ask for approval.",
+      "version": 0,
+      "trigger": {
+        "type": "webhook",
+        "path": "ai-review-request",
+        "method": "POST"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "employee_name": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          }
+        }
+      },
+      "steps": [
+        {
+          "id": "prepare",
+          "name": "Prepare request",
+          "type": "activity",
+          "activity": "runloom.compose",
+          "with": {
+            "template": "Prepare access for ${input.employee_name}"
+          },
+          "timeout_seconds": 60,
+          "retry": {
+            "maximum_attempts": 3
+          }
+        },
+        {
+          "id": "ai-summary",
+          "name": "Create AI summary",
+          "type": "llm",
+          "model": "default",
+          "system_prompt": "You summarize onboarding requests for managers.",
+          "prompt": "Summarize this onboarding request for ${input.employee_name} in ${input.department}.",
+          "temperature": 0.2,
+          "max_tokens": 500,
+          "timeout_seconds": 120,
+          "retry": {
+            "maximum_attempts": 3
+          }
+        },
+        {
+          "id": "settle",
+          "name": "Allow systems to settle",
+          "type": "wait",
+          "seconds": 5
+        },
+        {
+          "id": "provisioning-callback",
+          "name": "Provisioning callback",
+          "type": "callback",
+          "callback_key": "provisioning.ready",
+          "prompt": "Waiting for the provisioning system to report readiness",
+          "timeout_seconds": 86400,
+          "on_timeout": "fail"
+        },
+        {
+          "id": "review-pause",
+          "name": "Review checkpoint",
+          "type": "pause",
+          "message": "Review the callback data before continuing",
+          "on_timeout": "fail"
+        },
+        {
+          "id": "documents-signal",
+          "name": "Documents ready",
+          "type": "signal",
+          "signal_name": "documents.ready",
+          "prompt": "Waiting for the document service",
+          "timeout_seconds": 86400,
+          "on_timeout": "fail"
+        },
+        {
+          "id": "manager-approval",
+          "name": "Manager approval",
+          "type": "approval",
+          "prompt": "Approve access for ${input.employee_name}?",
+          "timeout_seconds": 86400,
+          "on_timeout": "reject"
+        }
+      ],
+      "output": {
+        "approved": "${steps.manager-approval.output.approved}",
+        "callback": "${steps.provisioning-callback.output.payload}",
+        "summary": "${steps.ai-summary.output.content}",
+        "documents": "${steps.documents-signal.output.payload}"
+      },
+      "kind": "main"
+    },
+    "children": {},
+    "input": {
+      "employee_name": "Avery",
+      "department": "Engineering"
+    }
+  },
+  "invoice": {
+    "item": {
+      "id": "invoice-review-example",
+      "name": "Invoice discrepancy review",
+      "category": "business",
+      "description": "Compare an invoice against its purchase order. Send discrepancies to a human reviewer.",
+      "author": "itsneel",
+      "version": 1,
+      "schema": "1.0",
+      "modelCalls": 0,
+      "setup": "Choose a review group with a reviewer. Use matching totals to skip the review.",
+      "path": "business/invoice-review-example",
+      "sha256": "eb3576c0ccbec17483f58eb4a18ecf6c61d41da09ad590cce8fbbc61154abb43",
+      "inputSha256": "328ec6f99e6696131c039999505732fd0c52b9fbfc447e32a7d1aced11667d38"
+    },
+    "children": {},
+    "input": {
+      "invoice_id": "INV-1042",
+      "amount": 120,
+      "expected": 100
+    }
+  },
+  "parallel": {
+    "item": {
+      "id": "parallel-children",
+      "name": "Parallel child workflows",
+      "category": "advanced",
+      "description": "Run two instances of one pinned greeting workflow and join their replies.",
+      "author": "itsneel",
+      "version": 1,
+      "schema": "1.0",
+      "modelCalls": 0,
+      "setup": "Both greetings wait five seconds in parallel.",
+      "path": "advanced/parallel-children",
+      "sha256": "03d8a32984305cce9d74f629c59d59d2135990503bbe3c4d11bbdb4118862587",
+      "inputSha256": "10eb2fcec93f5a728f578b2d10dc9283bf9b17166d1b1bd112994ba3b06b7f2c"
+    },
+    "root": {
+      "schema_version": "1.0",
+      "kind": "main",
+      "id": "parallel-children",
+      "version": 0,
+      "name": "Parallel child workflows",
+      "description": "Run two instances of one pinned greeting workflow and join their replies.",
+      "trigger": {
+        "type": "manual"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reviewer": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "customer",
+          "reviewer"
+        ]
+      },
+      "steps": [
+        {
+          "id": "parallel",
+          "name": "Run in parallel",
+          "type": "parallel",
+          "branches": [
+            {
+              "id": "customer",
+              "steps": [
+                {
+                  "id": "call-customer",
+                  "type": "subworkflow",
+                  "name": "Greet customer",
+                  "definition_id": "greeting-worker",
+                  "version": 1,
+                  "with": {
+                    "name": "${input.customer}"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "reviewer",
+              "steps": [
+                {
+                  "id": "call-reviewer",
+                  "type": "subworkflow",
+                  "name": "Greet reviewer",
+                  "definition_id": "greeting-worker",
+                  "version": 1,
+                  "with": {
+                    "name": "${input.reviewer}"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "output": {
+        "customer": "${steps.call-customer.output.message}",
+        "reviewer": "${steps.call-reviewer.output.message}"
+      }
+    },
+    "children": {
+      "greeting-worker@1": {
+        "schema_version": "1.0",
+        "kind": "child",
+        "id": "greeting-worker",
+        "version": 1,
+        "name": "Greeting worker",
+        "description": "Wait five seconds, then return a greeting. Uses no external services.",
+        "trigger": {
+          "type": "manual"
+        },
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "steps": [
+          {
+            "id": "wait-five-seconds",
+            "name": "Wait five seconds",
+            "type": "wait",
+            "seconds": 5
+          },
+          {
+            "id": "greeting",
+            "name": "Return greeting",
+            "type": "activity",
+            "activity": "runloom.echo",
+            "with": {
+              "message": "Hello, ${input.name}!"
+            }
+          }
+        ],
+        "output": "${steps.greeting.output}"
+      }
+    },
+    "input": {
+      "customer": "Mira",
+      "reviewer": "Dev"
+    }
+  }
+}

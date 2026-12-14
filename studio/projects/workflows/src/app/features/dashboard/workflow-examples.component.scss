@@ -1,0 +1,64 @@
+:host {
+  display: block;
+  margin: 0 0 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--rl-border);
+  border-radius: 12px;
+  background: var(--rl-surface);
+}
+.actions,
+label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+label,
+button,
+select {
+  font: inherit;
+  font-size: 13px;
+  color: var(--rl-ink);
+  max-width: 100%;
+}
+label,
+button {
+  font-weight: 600;
+}
+button,
+select {
+  min-height: 38px;
+  background: var(--rl-surface);
+  border: 1px solid var(--rl-border);
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+button {
+  cursor: pointer;
+}
+button:hover {
+  background: var(--rl-soft);
+}
+.try {
+  color: var(--rl-on-accent);
+  background: var(--rl-accent);
+  border-color: var(--rl-accent);
+}
+.try:hover {
+  background: var(--rl-accent-hover);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+p {
+  color: var(--rl-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 10px 0 0;
+}
+a {
+  margin-inline-start: 0.4em;
+  color: var(--rl-accent);
+  white-space: nowrap;
+}

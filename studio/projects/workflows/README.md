@@ -10,6 +10,18 @@ Dashboard regression checks live in `tests/workflow-dashboard.test.mjs` and `tes
 
 Independent Angular application for workflow authoring, versions, schedules and run inspection. This directory is a complete repository boundary: it owns its dependencies, lockfile, tests, Angular/TypeScript/Webpack configuration, Dockerfile and output directory. It imports no host or management source.
 
+## Try a workflow example
+
+Open a project where you can create workflows. Choose an **Example**, check **Setup and sample data** and select **Try a new workflow**. Standalone examples open as new, unsaved drafts with test input filled in. Review the steps and save before testing. A test can call external services and incur model charges.
+
+![Document summary selected on the Workflows dashboard](docs/images/workflow-examples.png)
+
+**Invoice discrepancy review** saves a draft for your chosen review group. **Parallel child workflows** asks before publishing a new greeting child and saving the parent draft. These guided actions use reviewed, bundled definitions. For other releases that need dependency mapping, ask a team administrator to use **Import release**.
+
+Studio fetches the [public catalogue](https://github.com/itsneel/runloom-workflows/blob/master/catalog.json) when the example picker opens and every five minutes while the page is visible. **Refresh examples** retries immediately. New compatible entries appear after the library merges the regenerated catalogue and GitHub serves the update. Studio checks both the release and test input against the catalogue before opening a downloaded example. If GitHub is unreachable, the four bundled examples remain available. Studio still needs its own services to save and test workflows.
+
+The bundled examples come from [runloom-workflows at 71fddc30](https://github.com/itsneel/runloom-workflows/tree/71fddc30f1ffb9015445bddd3b5f90b7c53eaa3a) under the [Apache License 2.0](LICENSE). To update these offline copies, run `node scripts/sync-guided-examples.mjs /path/to/runloom-workflows` here against a reviewed library checkout, inspect the generated changes and run `npm test`. Adding ordinary public examples requires no Studio changes.
+
 ## Commands
 
 Use Node.js 26.13.0 (`nvm install` and `nvm use`). From this directory:

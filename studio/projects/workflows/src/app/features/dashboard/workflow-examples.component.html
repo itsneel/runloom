@@ -1,0 +1,81 @@
+<div class="actions">
+  <label
+    >Example
+    <select
+      aria-label="Guided example"
+      [ngModel]="selection"
+      (ngModelChange)="select($event)"
+      [disabled]="disabled"
+    >
+      <optgroup label="Bundled examples">
+        <option value="greeting">{{ guided.greeting.item.name }}</option>
+        <option value="review">{{ guided.review.item.name }}</option>
+        @if (!shared) {
+          <option value="invoice">{{ guided.invoice.item.name }}</option>
+        }
+        <option value="parallel-subworkflows">{{ guided.parallel.item.name }}</option>
+      </optgroup>
+      @if (items().length) {
+        <optgroup label="Public workflow library">
+          @for (item of items(); track item.path) {
+            <option [value]="item.path">{{ item.name }}</option>
+          }
+        </optgroup>
+      }
+    </select>
+  </label>
+  @if (selection === 'invoice') {
+    <label
+      >Review group<select
+        aria-label="Review group"
+        [(ngModel)]="group"
+        [disabled]="disabled || !groups().length"
+      >
+        @for (name of groups(); track name) {
+          <option [value]="name">{{ name }}</option>
+        }
+      </select></label
+    >
+    <button type="button" (click)="select('invoice')" [disabled]="disabled">Refresh groups</button>
+    <label
+      >Test input<select aria-label="Test input" [(ngModel)]="matched" [disabled]="disabled">
+        <option [ngValue]="false">Discrepant totals</option>
+        <option [ngValue]="true">Matching totals</option>
+      </select></label
+    >
+  }
+  <button
+    type="button"
+    class="try"
+    [disabled]="disabled || downloading() || !selected || (selection === 'invoice' && !group)"
+    (click)="tryExample()"
+  >
+    {{ downloading() ? 'Loading example…' : 'Try a new workflow' }}
+  </button>
+  <button type="button" [disabled]="refreshing() || downloading()" (click)="refresh()">
+    {{ refreshing() ? 'Refreshing…' : 'Refresh examples' }}
+  </button>
+</div>
+@if (selected; as item) {
+  <p>
+    {{ item.description }}
+    @if (item.modelCalls) {
+      <strong>Testing sends data to your AI provider and may incur charges.</strong>
+    }
+    <a
+      [href]="'https://github.com/itsneel/runloom-workflows/tree/master/' + item.path"
+      target="_blank"
+      rel="noreferrer"
+      >Setup and sample data ↗</a
+    >
+  </p>
+}
+@if (selection === 'invoice' && groupStatus()) {
+  <p role="status">{{ groupStatus() }}</p>
+}
+@if (status()) {
+  <p role="status">{{ status() }}</p>
+}
+@if (issue()) {
+  <p role="alert">{{ issue() }}</p>
+}
