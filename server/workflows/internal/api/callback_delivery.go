@@ -5,14 +5,17 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
 	"time"
 
+	"github.com/itsneel/runloom/workflows/internal/consumer"
 	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
+	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 )
 
@@ -26,7 +29,16 @@ type deliveryBatch struct {
 	until   time.Time
 }
 
-func (g *Gateway) finishCallback(w http.ResponseWriter, r *http.Request, s *Server, scope uploadScope, definition string, ids []string, raw json.RawMessage, payload any) error {
+func (s *Server) callbackUpdateResult(ctx context.Context, scope uploadScope, digest string) (bool, error) {
+	lookup, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	handle := s.temporal.GetWorkflowUpdateHandle(client.GetWorkflowUpdateHandleOptions{WorkflowID: scope.Run, RunID: scope.Execution, UpdateID: "callback-" + digest})
+	var applied bool
+	err := handle.Get(lookup, &applied)
+	return applied, err
+}
+
+func (g *Gateway) finishCallback(w http.ResponseWriter, r *http.Request, s *Server, scope uploadScope, run consumer.Run, ids []string, raw json.RawMessage, payload any) error {
 	ctx := r.Context()
 	if len(ids) > 10 {
 		return badTicket()
@@ -61,18 +73,17 @@ func (g *Gateway) finishCallback(w http.ResponseWriter, r *http.Request, s *Serv
 	// The server may have crashed after Temporal accepted the update but before
 	// writing its receipt. Recover the result without writing either object again.
 	if tickets[0].Attempt == digest {
-		handle := s.temporal.GetWorkflowUpdateHandle(client.GetWorkflowUpdateHandleOptions{WorkflowID: scope.Run, RunID: scope.Execution, UpdateID: "callback-" + digest})
-		lookup, cancel := context.WithTimeout(ctx, 3*time.Second)
-		var applied bool
-		e := handle.Get(lookup, &applied)
-		cancel()
-		if e == nil && applied {
+		if applied, e := s.callbackUpdateResult(ctx, scope, digest); e == nil && applied {
 			if err := g.recordDelivery(ctx, scope, ids, digest); err != nil {
 				return err
 			}
 			writeJSON(w, 202, map[string]bool{"accepted": true})
 			return nil
 		}
+	}
+	// A closed execution can still answer queries with its last waiting gate.
+	if run.TemporalRunID == "" || consumer.Terminal(run.Status) {
+		return cerror(409, "callback_not_waiting", "Run is not waiting for this callback.")
 	}
 	gate, err := s.uploadGate(ctx, scope)
 	if err != nil {
@@ -113,7 +124,7 @@ func (g *Gateway) finishCallback(w http.ResponseWriter, r *http.Request, s *Serv
 	if err = g.recordDelivery(ctx, scope, ids, digest); err != nil {
 		return err
 	}
-	s.audit(store.AuditEvent{WorkflowID: scope.Run, DefinitionID: definition, EventType: "callback.received", StepID: scope.Step, Actor: delivery.Actor})
+	s.audit(store.AuditEvent{WorkflowID: scope.Run, DefinitionID: run.DefinitionID, EventType: "callback.received", StepID: scope.Step, Actor: delivery.Actor})
 	writeJSON(w, 202, map[string]bool{"accepted": true})
 	return nil
 }
@@ -235,12 +246,29 @@ func (g *Gateway) promoteDelivery(ctx context.Context, s *Server, dst uploadStor
 		UpdateID: "callback-" + batch.digest, Args: []any{batch.update},
 		WaitForStage: client.WorkflowUpdateStageCompleted,
 	})
-	if err != nil {
-		return err
-	}
 	var applied bool
-	if err = h.Get(ctx, &applied); err != nil {
-		return err
+	if err == nil {
+		err = h.Get(ctx, &applied)
+	}
+	if err != nil {
+		// A run can close while files are being promoted. Confirm that the
+		// update wasn't committed before rolling back any final objects.
+		check, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		desc, describeErr := s.temporal.DescribeWorkflowExecution(check, batch.scope.Run, batch.scope.Execution)
+		if describeErr != nil || desc.GetWorkflowExecutionInfo().GetCloseTime() == nil {
+			return err
+		}
+		accepted, lookupErr := s.callbackUpdateResult(check, batch.scope, batch.digest)
+		if lookupErr == nil && accepted {
+			return nil
+		}
+		var missing *serviceerror.NotFound
+		if lookupErr != nil && !errors.As(lookupErr, &missing) {
+			return err
+		}
+		dispatched = false
+		return cerror(409, "callback_not_waiting", "Run is not waiting for this callback.")
 	}
 	if !applied {
 		dispatched = false

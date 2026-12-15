@@ -1294,10 +1294,12 @@
                         <input type="checkbox" [(ngModel)]="upload.required" (ngModelChange)="markChanged()" />
                       </label>
                       <div class="endpoint-preview">
+                        <span>Use <code>{{ step.id }}</code> as the step ID for a top-level callback. For loops and signal handlers, find this node in <code>waiting_callbacks</code> and use its <code>step_id</code>. This lookup also needs <code>runs:read</code>.</span>
+                        <code>GET /api/v1/runs/&lt;run-id&gt;</code>
                         <span>Request one upload per file</span>
-                        <code>POST /api/v1/runs/&lt;run-id&gt;/callbacks/{{ step.id }}/uploads</code>
+                        <code>POST /api/v1/runs/&lt;run-id&gt;/callbacks/&lt;step_id&gt;/uploads</code>
                         <span>Upload using the returned URL, then send the payload and file IDs</span>
-                        <code>POST /api/v1/runs/&lt;run-id&gt;/callbacks/{{ step.id }}</code>
+                        <code>POST /api/v1/runs/&lt;run-id&gt;/callbacks/&lt;step_id&gt;</code>
                       </div>
                       <small>Read the first attachment from <code>steps.{{ step.id }}.output.file.path</code> or the full list from <code>steps.{{ step.id }}.output.files</code>.</small>
                       @if (upload.required) {

@@ -683,7 +683,7 @@
           "schema": {
             "type": "string"
           },
-          "description": "ID of the waiting Callback node"
+          "description": "For nested file callbacks use step_id from waiting_callbacks on GET /runs/{id}. For top-level steps use the callback node ID."
         }
       ],
       "post": {
@@ -982,7 +982,7 @@
           "schema": {
             "type": "string"
           },
-          "description": "ID of the waiting Callback node"
+          "description": "For nested file callbacks use step_id from waiting_callbacks on GET /runs/{id}. For top-level steps use the callback node ID."
         }
       ],
       "post": {
@@ -1198,7 +1198,7 @@
           "schema": {
             "type": "string"
           },
-          "description": "ID of the waiting Callback node"
+          "description": "For nested file callbacks use step_id from waiting_callbacks on GET /runs/{id}. For top-level steps use the callback node ID."
         },
         {
           "in": "path",
@@ -1479,6 +1479,20 @@
             "type": "object",
             "additionalProperties": true,
             "description": "Workflow input with credential-like keys redacted. Older grants may limit fields."
+          },
+          "waiting_callbacks": {
+            "type": "array",
+            "description": "Active file callbacks on an owned run. Returned by GET /runs/{id} when both the account and token have runs:read and runs:callback.",
+            "items": {
+              "type": "object",
+              "required": ["step_id", "node_id", "required"],
+              "properties": {
+                "step_id": { "type": "string", "description": "Use this exact ID in both callback and upload paths." },
+                "node_id": { "type": "string", "description": "Callback node ID from the workflow definition." },
+                "iteration": { "type": "integer", "minimum": 0, "description": "Zero-based loop index when applicable." },
+                "required": { "type": "boolean", "description": "At least one uploaded file is required." }
+              }
+            }
           },
           "output": {
             "description": "Final JSON output when available, including scalar or array outputs. Credential-like keys are redacted. Older grants may limit fields."

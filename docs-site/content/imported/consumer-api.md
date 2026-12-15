@@ -191,6 +191,18 @@ A service can send evidence directly to a waiting run. Keep the business result 
 4. Send a single PUT with the returned headers and the exact bytes. For `direct`, use the absolute HTTPS URL without any Runloom credentials. For `proxy`, resolve the returned path against the consumer origin and authenticate with the same service account. Never log the response, signed URL or credentials. Do not follow redirects with credentials.
 5. After the PUT succeeds, submit the file IDs in the desired order with the callback payload. Wait for HTTP 202, then check the run status. A PUT alone leaves the step waiting.
 
+For callbacks inside loops or signal handlers, call `GET /api/v1/runs/{id}` with the owning account. Both the account and token need `runs:read` and `runs:callback` for this lookup. Match `node_id` to the workflow node and `iteration` to the zero-based loop index when present. For example, a status response can include this entry.
+
+```json
+{
+  "waiting_callbacks": [
+    {"node_id": "evidence", "step_id": "action-2d05ce604b8353a53ab760fd503acbef37f60f61", "iteration": 0, "required": true}
+  ]
+}
+```
+
+Use the returned `step_id` in place of `evidence` in both request paths. Never infer the ID from the list order. If there is no matching entry, check the run status and wait for the intended step before requesting an upload. Studio rejects JSON-only delivery with HTTP 422 when a waiting callback requires files.
+
 The following Bash example requires curl, jq and OpenSSL. Set `ORIGIN` to the consumer origin without `/api/v1`, `TOKEN` to a consumer access token and `RUN_ID` to the ID returned by start. It uploads a real file, can incur storage costs and resumes the run.
 
 ```bash

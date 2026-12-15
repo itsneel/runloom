@@ -417,7 +417,7 @@ func (r *interpreter) executeSteps(ctx workflow.Context, steps []model.Step, val
 			}
 		}
 		nodeCtx, node := r.beginNode(ctx, step)
-		output, err := r.executeStep(nodeCtx, executionStep, values, trackState)
+		output, err := r.executeStep(nodeCtx, executionStep, step.ID, values, trackState)
 		if err != nil {
 			r.finishNode(ctx, node, nil, err)
 			if step.Type == "decision" {
@@ -447,7 +447,7 @@ func (r *interpreter) executeSteps(ctx workflow.Context, steps []model.Step, val
 	return nil
 }
 
-func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, values *definition.Context, trackState bool) (any, error) {
+func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID string, values *definition.Context, trackState bool) (any, error) {
 	switch step.Type {
 	case "integration":
 		if step.Integration == nil {
@@ -788,7 +788,7 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, values 
 	case "approval":
 		return r.waitForApproval(ctx, step, values, trackState)
 	case "callback":
-		return r.waitForCallback(ctx, step, values, trackState)
+		return r.waitForCallback(ctx, step, nodeID, values, trackState)
 	case "pause":
 		return r.waitForResume(ctx, step, values, trackState)
 	case "signal":
@@ -827,7 +827,7 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, values 
 	}
 }
 
-func (r *interpreter) waitForCallback(ctx workflow.Context, step model.Step, values *definition.Context, trackState bool) (any, error) {
+func (r *interpreter) waitForCallback(ctx workflow.Context, step model.Step, nodeID string, values *definition.Context, trackState bool) (any, error) {
 	prompt, err := definition.Resolve(step.Prompt, values.Value())
 	if err != nil {
 		return nil, err
@@ -839,6 +839,10 @@ func (r *interpreter) waitForCallback(ctx workflow.Context, step model.Step, val
 	gate := model.CallbackGate{StepID: step.ID, CallbackKey: step.CallbackKey, Prompt: promptText}
 	r.recordInput(ctx, gate)
 	if step.CallbackUpload != nil {
+		gate.NodeID = nodeID
+		if index, ok := values.Loop["index"].(int); ok {
+			gate.Iteration = &index
+		}
 		(*r.callbackSequence)++
 		gate.Upload, gate.Instance = step.CallbackUpload, *r.callbackSequence
 		if gate.Upload.Required {

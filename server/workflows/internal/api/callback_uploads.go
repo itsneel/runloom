@@ -87,11 +87,19 @@ func (g *Gateway) changeUploads(ctx context.Context, key string, fn func(map[str
 }
 
 func requiresCallbackFiles(state model.RunState, step string) bool {
-	gate := state.WaitingCallbacks[step]
-	if state.WaitingCallback != nil && state.WaitingCallback.StepID == step {
-		gate = *state.WaitingCallback
+	if gate, ok := state.WaitingCallbacks[step]; ok {
+		return gate.Upload != nil && gate.Upload.Required
 	}
-	return gate.Upload != nil && gate.Upload.Required
+	if gate := state.WaitingCallback; gate != nil && gate.StepID == step {
+		return gate.Upload != nil && gate.Upload.Required
+	}
+	// Studio callers may know only the original node ID inside a loop.
+	for _, gate := range state.WaitingCallbacks {
+		if gate.NodeID == step && gate.Upload != nil && gate.Upload.Required {
+			return true
+		}
+	}
+	return false
 }
 func (s *Server) uploadGate(ctx context.Context, scope uploadScope) (model.CallbackGate, error) {
 	var state model.RunState

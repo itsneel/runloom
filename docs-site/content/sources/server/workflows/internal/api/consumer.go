@@ -181,7 +181,7 @@ func (g *Gateway) serveAccountExecution(w http.ResponseWriter, r *http.Request, 
 		case path == "runs":
 			err = g.consumerRuns(w, r, tenant.server, a)
 		default:
-			err = g.consumerRun(w, r, tenant.server, a, parts, scope)
+			err = g.consumerRun(w, r, tenant.server, a, parts, scope, scopes)
 		}
 		if err != nil {
 			consumerFailure(w, err)
@@ -647,7 +647,7 @@ func (g *Gateway) consumerRuns(w http.ResponseWriter, r *http.Request, s *Server
 	writeJSON(w, 200, map[string]any{"items": items, "next_cursor": next})
 	return nil
 }
-func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server, a consumer.Account, parts []string, scope string) error {
+func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server, a consumer.Account, parts []string, scope string, scopes []string) error {
 	if len(parts) < 2 || (scope == "runs:read" && len(parts) != 2) {
 		return cerror(404, "not_found", "Run not found.")
 	}
@@ -697,11 +697,18 @@ func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server,
 	if run.TemporalRunID != "" && !consumer.Terminal(run.Status) {
 		encoded, queryErr := s.temporal.QueryWorkflow(r.Context(), id, run.TemporalRunID, "status")
 		var state model.RunState
-		if queryErr == nil && encoded.Get(&state) == nil && state.Status == "paused" && state.PausedStep != nil && state.PausedStep.Budget != nil {
-			response["status"] = "paused"
-			response["pause_reason"] = "llm_budget_limit"
-			if state.PausedStep.Budget.Reason == "budget_accounting_unavailable" {
-				response["pause_reason"] = "llm_budget_accounting_unavailable"
+		if queryErr == nil && encoded.Get(&state) == nil {
+			if slices.Contains(a.Scopes, "runs:callback") && slices.Contains(scopes, "runs:callback") {
+				if waiting := waitingFileCallbacks(state); len(waiting) > 0 {
+					response["waiting_callbacks"] = waiting
+				}
+			}
+			if state.Status == "paused" && state.PausedStep != nil && state.PausedStep.Budget != nil {
+				response["status"] = "paused"
+				response["pause_reason"] = "llm_budget_limit"
+				if state.PausedStep.Budget.Reason == "budget_accounting_unavailable" {
+					response["pause_reason"] = "llm_budget_accounting_unavailable"
+				}
 			}
 		}
 	}
@@ -726,6 +733,30 @@ func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server,
 	return nil
 }
 
+// Only expose addressing data, never the gate's prompt or storage configuration.
+type waitingFileCallback struct {
+	StepID    string `json:"step_id"`
+	NodeID    string `json:"node_id"`
+	Iteration *int   `json:"iteration,omitempty"`
+	Required  bool   `json:"required"`
+}
+
+func waitingFileCallbacks(state model.RunState) []waitingFileCallback {
+	var waiting []waitingFileCallback
+	for _, gate := range state.WaitingCallbacks {
+		if gate.Upload == nil {
+			continue
+		}
+		node := gate.NodeID
+		if node == "" {
+			node = gate.StepID
+		}
+		waiting = append(waiting, waitingFileCallback{StepID: gate.StepID, NodeID: node, Iteration: gate.Iteration, Required: gate.Upload.Required})
+	}
+	sort.Slice(waiting, func(i, j int) bool { return waiting[i].StepID < waiting[j].StepID })
+	return waiting
+}
+
 // Deliver only to the active callback gate in the confirmed, account-owned execution.
 func (g *Gateway) consumerCallback(w http.ResponseWriter, r *http.Request, s *Server, run consumer.Run, parts []string, a consumer.Account) error {
 	step, clientID := parts[3], a.ClientID
@@ -742,7 +773,7 @@ func (g *Gateway) consumerCallback(w http.ResponseWriter, r *http.Request, s *Se
 		return cerror(422, "invalid_request", "Provide a JSON payload.")
 	}
 	if len(body.Files) > 0 {
-		return g.finishCallback(w, r, s, scope, run.DefinitionID, body.Files, body.Payload, payload)
+		return g.finishCallback(w, r, s, scope, run, body.Files, body.Payload, payload)
 	}
 	if run.TemporalRunID == "" || consumer.Terminal(run.Status) {
 		return cerror(409, "callback_not_waiting", "Run is not waiting for this callback.")

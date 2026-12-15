@@ -268,6 +268,8 @@ type ApprovalGate struct {
 }
 
 type CallbackGate struct {
+	NodeID      string          `json:"node_id,omitempty"`
+	Iteration   *int            `json:"iteration,omitempty"`
 	Upload      *CallbackUpload `json:"upload,omitempty"`
 	Instance    uint64          `json:"instance,omitempty"`
 	StepID      string          `json:"step_id"`
