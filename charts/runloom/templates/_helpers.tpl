@@ -14,20 +14,6 @@
 {{- printf "%s-%s" .Release.Name (include "runloom.name" .) | trunc 48 | trimSuffix "-" -}}
 {{- end -}}
 {{- end -}}
-{{/* The template alone can change before the first Recreate cutover finishes. */}}
-{{- define "runloom.workflowsUpgradeStrategy" -}}
-{{- $format := dig "spec" "template" "metadata" "annotations" "runloom.io/consumer-admissions" "" . -}}
-{{- $generation := dig "metadata" "generation" 0 . | int64 -}}
-{{- $status := .status | default dict -}}
-{{- $updated := $status.updatedReplicas | int -}}
-{{- $observed := and (gt $generation 0) (ge ($status.observedGeneration | int64) $generation) -}}
-{{- $allUpdated := and (gt $updated 0) (eq $updated ($status.replicas | int)) -}}
-{{- if and (eq $format "per-run-v1") $observed $allUpdated -}}
-RollingUpdate
-{{- else -}}
-Recreate
-{{- end -}}
-{{- end -}}
 {{- define "runloom.labels" -}}
 app.kubernetes.io/name: {{ include "runloom.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}

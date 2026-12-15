@@ -97,10 +97,10 @@ splitServices:
       limits: {cpu: "1", memory: 512Mi}
   # Optional per-service replica/resource/strategy overrides, merged over the defaults above.
   auth: {}
-  # Omit strategy for RollingUpdate on installs and compatible upgrades. Helm uses
-  # Recreate if it cannot confirm that all existing replicas use per-run storage.
-  # Only force strategy.type=RollingUpdate after the legacy writers have stopped.
-  workflows: {}
+  workflows:
+    # Use Recreate for a one-time upgrade from legacy consumer ledgers.
+    strategy:
+      type: RollingUpdate
   management: {}
   databases:
     auth: {name: runloom_auth, existingSecret: runloom-auth-database, secretKey: url}

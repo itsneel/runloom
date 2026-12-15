@@ -1,9 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -191,64 +188,21 @@ test('credential limits are independently configurable and rendered for the owni
   render(['--set', 'credentialLimits.secrets=0'], false);
 });
 
-test('workflows installs use rolling updates with room for one extra pod', () => {
-  for (const args of [[], ['-f', 'charts/runloom/values-production.yaml']]) {
-    const manifest = render(args);
-    const wf = deployment(manifest, 'workflows');
-    assert.match(wf, /strategy:\n\s+type: RollingUpdate/);
-    assert.match(wf, /maxSurge: 1/);
-    assert.match(wf, /maxUnavailable: 0/);
-    assert.match(wf, /runloom\.io\/consumer-admissions: per-run-v1/);
-    assert.doesNotMatch(deployment(manifest, 'worker'), /consumer-admissions/);
-  }
-});
+test('workflows defaults to rolling updates and accepts a Recreate override', () => {
+  const defaults = render();
+  const wfDefault = deployment(defaults, 'workflows');
+  assert.match(wfDefault, /replicas: 1/);
+  assert.match(wfDefault, /strategy:\n\s+type: RollingUpdate/);
+  assert.match(wfDefault, /maxSurge: 1/);
+  assert.match(wfDefault, /maxUnavailable: 0/);
+  assert.match(deployment(defaults, 'auth'), /strategy:\n\s+type: RollingUpdate/);
+  assert.match(deployment(defaults, 'management'), /strategy:\n\s+type: RollingUpdate/);
 
-test('workflows upgrades protect unknown storage versions and respect explicit strategies', () => {
-  const unknown = render(['--is-upgrade']);
-  const wf = deployment(unknown, 'workflows');
-  assert.match(wf, /strategy:\n\s+type: Recreate/);
-  assert.doesNotMatch(wf, /rollingUpdate:/);
-  for (const role of ['auth', 'management', 'worker']) {
-    assert.match(deployment(unknown, role), /strategy:\n\s+type: RollingUpdate/);
-  }
-  const rolling = render(['--is-upgrade', '--set', 'splitServices.workflows.strategy.type=RollingUpdate',
-    '--set', 'splitServices.workflows.strategy.rollingUpdate.maxSurge=2',
-    '--set', 'splitServices.workflows.strategy.rollingUpdate.maxUnavailable=0']);
-  assert.match(deployment(rolling, 'workflows'), /strategy:\n\s+type: RollingUpdate/);
-  assert.match(deployment(rolling, 'workflows'), /maxSurge: 2/);
-  const recreate = render(['--set', 'splitServices.workflows.strategy.type=Recreate']);
-  assert.match(deployment(recreate, 'workflows'), /strategy:\n\s+type: Recreate/);
-  assert.doesNotMatch(deployment(recreate, 'workflows'), /rollingUpdate:/);
-});
+  const hosted = render(['--is-upgrade', '-f', 'charts/runloom/values-production.yaml']);
+  assert.match(deployment(hosted, 'workflows'), /strategy:\n\s+type: RollingUpdate/);
 
-test('only a fully observed per-run deployment allows automatic rolling upgrades', (t) => {
-  // Feed Deployment snapshots to the chart helper without contacting a cluster.
-  const chart = mkdtempSync(join(tmpdir(), 'runloom-strategy-'));
-  t.after(() => rmSync(chart, { recursive: true, force: true }));
-  mkdirSync(join(chart, 'templates'));
-  for (const file of ['Chart.yaml', 'templates/_helpers.tpl']) {
-    copyFileSync(join(root, 'charts/runloom', file), join(chart, file));
-  }
-  writeFileSync(join(chart, 'templates/strategy.yaml'), [
-    'apiVersion: v1', 'kind: ConfigMap', 'metadata: {name: strategy}', 'data:',
-    '  strategy: {{ include "runloom.workflowsUpgradeStrategy" .Values.current }}',
-  ].join('\n'));
-  const current = {
-    metadata: {generation: 4},
-    spec: {template: {metadata: {annotations: {'runloom.io/consumer-admissions': 'per-run-v1'}}}},
-    status: {observedGeneration: 4, replicas: 2, updatedReplicas: 2},
-  };
-  function strategy(deployment) {
-    writeFileSync(join(chart, 'values.yaml'), JSON.stringify({current: deployment}));
-    const result = spawnSync('helm', ['template', 'check', chart], {encoding: 'utf8'});
-    assert.equal(result.status, 0, result.stderr);
-    return result.stdout.match(/strategy: (\w+)/)?.[1];
-  }
-  assert.equal(strategy(current), 'RollingUpdate');
-  assert.equal(strategy({...current, status: {observedGeneration: 4, replicas: 1, updatedReplicas: 1}}), 'RollingUpdate');
-  assert.equal(strategy({...current, spec: {}}), 'Recreate');
-  assert.equal(strategy({...current, status: {}}), 'Recreate');
-  assert.equal(strategy({...current, status: {observedGeneration: 4, replicas: 0, updatedReplicas: 0}}), 'Recreate');
-  assert.equal(strategy({...current, status: {...current.status, observedGeneration: 3}}), 'Recreate');
-  assert.equal(strategy({...current, status: {...current.status, updatedReplicas: 1}}), 'Recreate');
+  const recreate = render(['--is-upgrade', '--set', 'splitServices.workflows.strategy.type=Recreate']);
+  const wfRecreate = deployment(recreate, 'workflows');
+  assert.match(wfRecreate, /strategy:\n\s+type: Recreate/);
+  assert.doesNotMatch(wfRecreate, /rollingUpdate:/);
 });

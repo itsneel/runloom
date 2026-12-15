@@ -249,16 +249,7 @@ Ingress requires an installed controller and a provisioned TLS Secret. It sends 
 
 ### Upgrades and persistence
 
-Use a distinct immutable image tag for each release. Workflows uses `RollingUpdate` on fresh installs and compatible upgrades. The default `maxSurge: 1` and `maxUnavailable: 0` require capacity for one extra pod. API shutdown allows up to 20 seconds for active HTTP requests. Worker shutdown allows up to 30 seconds for in-flight activities. Pods have a 45-second termination grace period.
-
-**Upgrading Workflows from legacy consumer storage**
-
-Old Workflows pods write an account ledger. New pods write individual run records. Overlapping these writers can split quota and idempotency decisions across the two formats.
-
-1. Leave `splitServices.workflows.strategy` unset for automatic selection. On upgrade, Helm reads the installed Workflows Deployment. It selects `RollingUpdate` when the pod template carries `runloom.io/consumer-admissions: per-run-v1`, the controller has observed that generation and all reported replicas are updated, with at least one replica present. Deploy matching chart and application versions so the marker describes the running code.
-2. An unmarked installation, missing Deployment or incomplete transition uses `Recreate`. Plan for the Workflows API to be unavailable while old pods stop and replacements start. A completed transition enables rolling updates on subsequent upgrades. Helm needs permission to read the Deployment for automatic selection.
-3. If you already verified that all Workflows pods use per-run storage, you can set `--set splitServices.workflows.strategy.type=RollingUpdate` even on an unmarked installation. Explicit settings bypass automatic selection. Remove any saved `Recreate` override to restore automatic selection.
-4. When applying manifests rendered offline, set `splitServices.workflows.strategy.type=Recreate` for the initial migration. Plain `helm template` renders an install. For non-Helm deployments, stop all legacy Workflows writers and wait for them to terminate before starting the new release.
+Use a distinct immutable image tag for each release. Workflows defaults to `RollingUpdate` with `maxSurge: 1` and `maxUnavailable: 0`. Allow capacity for one extra pod. When upgrading from legacy `ledger_*` storage to per-run admissions, set `--set splitServices.workflows.strategy.type=Recreate` for that upgrade so old and new writers cannot overlap. Non-Helm deployments must stop legacy Workflows writers before starting the upgraded release. API shutdown allows up to 20 seconds for active HTTP requests; worker shutdown allows up to 30 seconds for in-flight activities. Pods have a 45-second termination grace period.
 
 Do not assume an arbitrary worker image rollback is replay compatible. Changes to workflow command sequences require patching or worker versioning and history replay tests. This chart does not automatically enable Temporal Worker Deployment Versioning.
 
