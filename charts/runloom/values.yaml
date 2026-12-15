@@ -97,13 +97,10 @@ splitServices:
       limits: {cpu: "1", memory: 512Mi}
   # Optional per-service replica/resource/strategy overrides, merged over the defaults above.
   auth: {}
-  workflows:
-    # Default Recreate stops pre-upgrade pods before per-run admission writers start,
-    # preventing split writes across legacy ledger_* and per-run storage during upgrade
-    # (including single-replica releases). After all pods run per-run admissions,
-    # set strategy.type: RollingUpdate if zero-downtime rollouts are preferred.
-    strategy:
-      type: Recreate
+  # Omit strategy for RollingUpdate on installs and compatible upgrades. Helm uses
+  # Recreate if it cannot confirm that all existing replicas use per-run storage.
+  # Only force strategy.type=RollingUpdate after the legacy writers have stopped.
+  workflows: {}
   management: {}
   databases:
     auth: {name: runloom_auth, existingSecret: runloom-auth-database, secretKey: url}

@@ -29,9 +29,14 @@ spec:
   {{- end }}
   revisionHistoryLimit: 3
   strategy:
-    {{- $strategy := $settings.strategy | default (dict "type" "RollingUpdate" "rollingUpdate" (dict "maxSurge" 1 "maxUnavailable" 0)) }}
-    type: {{ $strategy.type }}
-    {{- if eq $strategy.type "RollingUpdate" }}
+    {{- $strategy := $settings.strategy | default dict }}
+    {{- $type := $strategy.type | default "RollingUpdate" }}
+    {{- if and (eq $component "workflows") $.Release.IsUpgrade (not $strategy.type) }}
+    {{- $existing := lookup "apps/v1" "Deployment" $.Release.Namespace (printf "%s-workflows" (include "runloom.fullname" $)) }}
+    {{- $type = include "runloom.workflowsUpgradeStrategy" $existing }}
+    {{- end }}
+    type: {{ $type }}
+    {{- if eq $type "RollingUpdate" }}
     rollingUpdate:
       {{- toYaml ($strategy.rollingUpdate | default (dict "maxSurge" 1 "maxUnavailable" 0)) | nindent 6 }}
     {{- end }}
@@ -48,6 +53,9 @@ spec:
         azure.workload.identity/use: "true"
         {{- end }}
       annotations:
+        {{- if eq $component "workflows" }}
+        runloom.io/consumer-admissions: per-run-v1
+        {{- end }}
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") $ | sha256sum }}
         {{- if eq $component "ui" }}
         checksum/consumer-api: {{ include "runloom.consumerApiSettings" $ | sha256sum }}

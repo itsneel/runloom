@@ -180,6 +180,7 @@ The Helm connectivity test runs `/runloom-gateway healthcheck <UI health URL>`. 
 | `api.replicas`, `worker.replicas`, `ui.replicas`, `workflows-ui.replicas`, `management-ui.replicas` | Independent application scaling |
 | `api.resources`, `worker.resources`, `ui.resources`, `workflows-ui.resources`, `management-ui.resources` | Resource requests and limits |
 | `splitServices.auth/workflows/management.replicas/resources` | Per-service overrides, merged over `splitServices.resources` defaults |
+| `splitServices.workflows.strategy.type` | Leave unset for `RollingUpdate` on installs and compatible upgrades. Helm uses `Recreate` for unmarked or incomplete Workflows migrations. Explicit overrides bypass the check. See [upgrade instructions](../../docs/deployment.md#upgrades-and-persistence). |
 | `development.enabled` | Include development Temporal and Mailpit. Also supplies the default for keycloak.enabled |
 | `development.persistence.size/storageClass` | Storage for each development StatefulSet |
 | `database.driver` | `postgres` or `mongodb` |
