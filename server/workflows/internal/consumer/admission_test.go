@@ -765,6 +765,51 @@ func TestFileAdmissionPruneContinuesPastStuckPayload(t *testing.T) {
 	require.NoFileExists(t, stuck)
 }
 
+func TestFileAdmissionPruneAdvancesPastFailedMarkers(t *testing.T) {
+	ctx, dir := t.Context(), t.TempDir()
+	r := openDriverRepo(t, "file", dir)
+	blocked := filepath.Join(dir, "_consumers", "admission", "first", "pruned")
+	// Directories in place of marker files block atomic rename even when running as root.
+	for _, id := range []string{"a", "b"} {
+		_, _, err := r.Reserve(ctx, "first", Run{ID: id, Status: "completed"}, 2)
+		require.NoError(t, err)
+		require.NoError(t, os.MkdirAll(filepath.Join(blocked, id), 0700))
+	}
+	_, _, err := r.Reserve(ctx, "second", Run{ID: "later", Status: "completed"}, 1)
+	require.NoError(t, err)
+	for _, id := range []string{"a", "b", "later"} {
+		_, err := r.Swap(ctx, "payload_"+id, -1, map[string]string{"input": id})
+		require.NoError(t, err)
+	}
+
+	cutoff := time.Now().Add(time.Hour)
+	count, err := r.Prune(ctx, cutoff, 2)
+	require.Error(t, err)
+	require.Zero(t, count, "failed writes still count toward the batch limit")
+	count, err = r.Prune(ctx, cutoff, 2)
+	require.Error(t, err)
+	require.Equal(t, 1, count, "the next pass must reach the healthy account")
+	marked, err := r.IsPruned(ctx, "second", "later")
+	require.NoError(t, err)
+	require.True(t, marked)
+	var input map[string]string
+	_, err = r.Read(ctx, "payload_later", &input)
+	require.ErrorIs(t, err, ErrNotFound)
+
+	for _, id := range []string{"a", "b"} {
+		marked, err := r.IsPruned(ctx, "first", id)
+		require.NoError(t, err)
+		require.False(t, marked)
+		_, err = r.Read(ctx, "payload_"+id, &input)
+		require.NoError(t, err)
+		require.Equal(t, id, input["input"])
+		require.NoError(t, os.Remove(filepath.Join(blocked, id)))
+	}
+	count, err = r.Prune(ctx, cutoff, 2)
+	require.NoError(t, err)
+	require.Equal(t, 2, count, "previously blocked runs are retried")
+}
+
 func TestFileAdmissionPruneSkipsBrokenAccount(t *testing.T) {
 	ctx, dir := t.Context(), t.TempDir()
 	r := openDriverRepo(t, "file", dir)

@@ -46,6 +46,23 @@ type fileRate struct {
 
 type fileAdmissions struct {
 	*repository
+	pruneAfter filePruneKey // In-memory scan position, protected by fileMu.
+}
+
+type filePruneKey struct {
+	clientID string
+	runID    string
+	termAt   time.Time
+}
+
+func (k filePruneKey) before(other filePruneKey) bool {
+	if !k.termAt.Equal(other.termAt) {
+		return k.termAt.Before(other.termAt)
+	}
+	if k.runID != other.runID {
+		return k.runID < other.runID
+	}
+	return k.clientID < other.clientID
 }
 
 func (f *fileAdmissions) accountDir(clientID string) string {
@@ -719,11 +736,6 @@ func (f *fileAdmissions) Prune(_ context.Context, before time.Time, limit int) (
 	if err != nil {
 		return 0, err
 	}
-	type candidate struct {
-		clientID string
-		runID    string
-		termAt   time.Time
-	}
 	// One stuck file or broken account must not stop retention for other runs or
 	// accounts: note the first error, keep going, and return it after the pass.
 	// Tombstones are written first, so a skipped cleanup is retried by the orphan
@@ -736,7 +748,7 @@ func (f *fileAdmissions) Prune(_ context.Context, before time.Time, limit int) (
 	}
 	loadFailed := false
 	cutoff := before.UTC()
-	var doomed []candidate
+	var doomed []filePruneKey
 	allPruned := map[string]struct{}{}
 	liveCount := map[string]int{}
 	for _, de := range clients {
@@ -766,7 +778,7 @@ func (f *fileAdmissions) Prune(_ context.Context, before time.Time, limit int) (
 		for id, entry := range acc.runs {
 			liveCount[id]++
 			if entry.terminalAt != nil && entry.terminalAt.Before(cutoff) {
-				doomed = append(doomed, candidate{clientID: de.Name(), runID: id, termAt: *entry.terminalAt})
+				doomed = append(doomed, filePruneKey{clientID: de.Name(), runID: id, termAt: *entry.terminalAt})
 			}
 		}
 	}
@@ -840,14 +852,10 @@ func (f *fileAdmissions) Prune(_ context.Context, before time.Time, limit int) (
 	if len(doomed) == 0 {
 		return 0, firstErr
 	}
+	start := 0
 	if len(doomed) > limit {
-		sort.Slice(doomed, func(i, j int) bool {
-			if !doomed[i].termAt.Equal(doomed[j].termAt) {
-				return doomed[i].termAt.Before(doomed[j].termAt)
-			}
-			return doomed[i].runID < doomed[j].runID
-		})
-		doomed = doomed[:limit]
+		sort.Slice(doomed, func(i, j int) bool { return doomed[i].before(doomed[j]) })
+		start = sort.Search(len(doomed), func(i int) bool { return f.pruneAfter.before(doomed[i]) })
 	}
 	syncedPrunedParent := map[string]bool{}
 	affectedRunsDir := map[string]struct{}{}
@@ -866,7 +874,11 @@ func (f *fileAdmissions) Prune(_ context.Context, before time.Time, limit int) (
 		return nil
 	}
 	pruned := 0
-	for _, c := range doomed {
+	// Resume after the last attempt, even if the entire batch failed to write
+	// markers. Wrap around to retry older runs without exceeding the batch limit.
+	for i := 0; i < min(limit, len(doomed)); i++ {
+		c := doomed[(start+i)%len(doomed)]
+		f.pruneAfter = c
 		accDir := f.accountDir(c.clientID)
 		prunedDir := filepath.Join(accDir, "pruned")
 		if !syncedPrunedParent[c.clientID] {

@@ -556,6 +556,18 @@ func TestConsumerOpenAPI(t *testing.T) {
 	require.Equal(t, "3.0.3", spec["openapi"])
 	paths := spec["paths"].(map[string]any)
 	require.Len(t, paths, 8)
+	responses := func(path, method string) map[string]any {
+		operation := paths[path].(map[string]any)[method].(map[string]any)
+		return operation["responses"].(map[string]any)
+	}
+	for _, path := range []string{"/workflows", "/workflows/{id}", "/runs", "/runs/{id}"} {
+		require.NotContains(t, responses(path, "get"), "409", path)
+	}
+	start := responses("/runs", "post")["409"].(map[string]any)
+	require.Contains(t, start["description"], "idempotency_key_expired")
+	cancel := responses("/runs/{id}/cancel", "post")["409"].(map[string]any)
+	require.Contains(t, cancel["description"], "start_pending")
+	require.NotContains(t, cancel["description"], "idempotency")
 	for _, path := range []string{"/workflows", "/workflows/{id}", "/runs", "/runs/{id}", "/runs/{id}/cancel", "/runs/{id}/callbacks/{step}", "/runs/{id}/callbacks/{step}/uploads", "/runs/{id}/callbacks/{step}/uploads/{file}"} {
 		require.Contains(t, paths, path)
 	}
