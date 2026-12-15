@@ -79,16 +79,6 @@
               }
             }
           },
-          "409": {
-            "description": "Idempotency conflict, expired idempotency key after retention pruning, old ambiguous start or workflow retirement",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "422": {
             "description": "Invalid request",
             "content": {
@@ -224,16 +214,6 @@
               }
             }
           },
-          "409": {
-            "description": "Idempotency conflict, expired idempotency key after retention pruning, old ambiguous start or workflow retirement",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "422": {
             "description": "Invalid request",
             "content": {
@@ -358,16 +338,6 @@
               }
             }
           },
-          "409": {
-            "description": "Idempotency conflict, expired idempotency key after retention pruning, old ambiguous start or workflow retirement",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "422": {
             "description": "Invalid request",
             "content": {
@@ -484,7 +454,7 @@
             }
           },
           "409": {
-            "description": "Idempotency conflict, expired idempotency key after retention pruning, old ambiguous start or workflow retirement",
+            "description": "The idempotency key conflicts with an earlier request (idempotency_conflict) or has expired after pruning (idempotency_key_expired), the start outcome is uncertain (start_uncertain), or the workflow is retired (workflow_retired).",
             "content": {
               "application/json": {
                 "schema": {
@@ -607,16 +577,6 @@
           },
           "404": {
             "description": "Resource not visible",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Idempotency conflict, expired idempotency key after retention pruning, old ambiguous start or workflow retirement",
             "content": {
               "application/json": {
                 "schema": {
@@ -914,7 +874,7 @@
             }
           },
           "409": {
-            "description": "Idempotency conflict, expired idempotency key after retention pruning, old ambiguous start or workflow retirement",
+            "description": "The run has no confirmed execution yet (start_pending). Check its status before retrying cancellation.",
             "content": {
               "application/json": {
                 "schema": {

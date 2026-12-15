@@ -205,7 +205,7 @@
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
-    "sha256": "3bee141e8ca91a64a0f4c6d347fa2b2e0a440cd9557faebec6d8472ddab507ee"
+    "sha256": "0bdfc99a58c65890266378a1b16472df7fe54e73fdd73c0bbb70cb2dda74d4e8"
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
@@ -229,7 +229,7 @@
   },
   "server/workflows/internal/api/consumer_test.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer_test.go",
-    "sha256": "aee3ac150e497c9369a2985db1463ddbb3f49aa5351035e89a10a47067ffd565"
+    "sha256": "4ac654bb1e3f46d6cfc30331c4e19938facf77bbf9defac04af3bb258f83128a"
   },
   "server/workflows/internal/api/server.go": {
     "destination": "content/sources/server/workflows/internal/api/server.go",

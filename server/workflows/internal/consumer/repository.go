@@ -100,7 +100,7 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 			return nil, err
 		}
 		r.fileCache = map[string]*fileAccount{}
-		r.admissions = &fileAdmissions{r}
+		r.admissions = &fileAdmissions{repository: r}
 	default:
 		return nil, fmt.Errorf("unsupported consumer storage")
 	}
