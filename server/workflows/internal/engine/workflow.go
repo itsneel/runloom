@@ -17,25 +17,27 @@ import (
 )
 
 type interpreter struct {
-	reviewDrafts   map[string]model.ReviewDraft
-	reviewFiles    map[string]claimedFile
-	filePaths      map[[2]string]string
-	fileRefs       map[filenode.Reference]bool
-	reviewSequence *uint64
-	trace          *executionTrace
-	handlerRoot    bool
-	handlerProc    *signalHandlers
-	scope          string
-	budgetPauses   map[string]model.PauseGate
-	run            map[string]any
-	ended          bool
-	endOutput      any
-	input          model.RunInput
-	state          *model.RunState
-	approvals      map[string]model.ApprovalDecision
-	callbacks      map[string]model.WorkflowEvent
-	resumes        map[string]model.WorkflowEvent
-	signals        map[string]model.WorkflowEvent
+	reviewDrafts     map[string]model.ReviewDraft
+	reviewFiles      map[string]claimedFile
+	filePaths        map[[2]string]string
+	fileRefs         map[filenode.Reference]bool
+	callbackSequence *uint64
+	callbackFiles    map[string][]any
+	reviewSequence   *uint64
+	trace            *executionTrace
+	handlerRoot      bool
+	handlerProc      *signalHandlers
+	scope            string
+	budgetPauses     map[string]model.PauseGate
+	run              map[string]any
+	ended            bool
+	endOutput        any
+	input            model.RunInput
+	state            *model.RunState
+	approvals        map[string]model.ApprovalDecision
+	callbacks        map[string]model.WorkflowEvent
+	resumes          map[string]model.WorkflowEvent
+	signals          map[string]model.WorkflowEvent
 }
 
 type branchOutcome struct {
@@ -224,24 +226,29 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 		runRef = runReference(ctx, input)
 	}
 	runner := &interpreter{
-		reviewDrafts:   map[string]model.ReviewDraft{},
-		reviewFiles:    map[string]claimedFile{},
-		filePaths:      map[[2]string]string{},
-		fileRefs:       map[filenode.Reference]bool{},
-		reviewSequence: new(uint64),
-		trace:          trace,
-		budgetPauses:   budgetPauses,
-		run:            runRef,
-		input:          input,
-		state:          state,
-		approvals:      map[string]model.ApprovalDecision{},
-		callbacks:      map[string]model.WorkflowEvent{},
-		resumes:        map[string]model.WorkflowEvent{},
-		signals:        map[string]model.WorkflowEvent{},
+		reviewDrafts:     map[string]model.ReviewDraft{},
+		reviewFiles:      map[string]claimedFile{},
+		filePaths:        map[[2]string]string{},
+		fileRefs:         map[filenode.Reference]bool{},
+		reviewSequence:   new(uint64),
+		callbackSequence: new(uint64),
+		callbackFiles:    map[string][]any{},
+		trace:            trace,
+		budgetPauses:     budgetPauses,
+		run:              runRef,
+		input:            input,
+		state:            state,
+		approvals:        map[string]model.ApprovalDecision{},
+		callbacks:        map[string]model.WorkflowEvent{},
+		resumes:          map[string]model.WorkflowEvent{},
+		signals:          map[string]model.WorkflowEvent{},
 	}
 	if err := workflow.SetUpdateHandler(ctx, "review-task", func(ctx workflow.Context, cmd model.ReviewCommand) (model.ReviewResult, error) {
 		return runner.review(ctx, cmd)
 	}); err != nil {
+		return result, err
+	}
+	if err := workflow.SetUpdateHandler(ctx, "callback-files", runner.deliverCallbackFiles); err != nil {
 		return result, err
 	}
 	mainCtx := ctx
@@ -299,6 +306,10 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 				return
 			}
 			if event.StepID != "" {
+				gate := state.WaitingCallbacks[event.StepID]
+				if gate.Upload != nil && (gate.Upload.Required || runner.callbackFiles[event.StepID] != nil) {
+					continue
+				}
 				runner.callbacks[event.StepID] = event
 			}
 		}
@@ -827,6 +838,13 @@ func (r *interpreter) waitForCallback(ctx workflow.Context, step model.Step, val
 	}
 	gate := model.CallbackGate{StepID: step.ID, CallbackKey: step.CallbackKey, Prompt: promptText}
 	r.recordInput(ctx, gate)
+	if step.CallbackUpload != nil {
+		(*r.callbackSequence)++
+		gate.Upload, gate.Instance = step.CallbackUpload, *r.callbackSequence
+		if gate.Upload.Required {
+			delete(r.callbacks, step.ID)
+		}
+	}
 	r.state.WaitingCallbacks[step.ID] = gate
 	if trackState {
 		r.state.Status = "waiting_callback"
@@ -834,6 +852,7 @@ func (r *interpreter) waitForCallback(ctx workflow.Context, step model.Step, val
 	}
 	defer func() {
 		delete(r.state.WaitingCallbacks, step.ID)
+		delete(r.callbackFiles, step.ID)
 		if trackState {
 			r.state.Status = "running"
 			r.state.WaitingCallback = nil
@@ -857,7 +876,18 @@ func (r *interpreter) waitForCallback(ctx workflow.Context, step model.Step, val
 	}
 	event := r.callbacks[step.ID]
 	delete(r.callbacks, step.ID)
-	return map[string]any{"payload": event.Payload, "actor": event.Actor}, nil
+	out := map[string]any{"payload": event.Payload, "actor": event.Actor}
+	if gate.Upload != nil {
+		files := r.callbackFiles[step.ID]
+		if files == nil {
+			files = []any{}
+		}
+		out["files"] = files
+		if len(files) > 0 {
+			out["file"] = files[0]
+		}
+	}
+	return out, nil
 }
 
 func (r *interpreter) waitForResume(ctx workflow.Context, step model.Step, values *definition.Context, trackState bool) (any, error) {

@@ -598,6 +598,10 @@ func (s *Server) publishDraftGraph(w http.ResponseWriter, r *http.Request, draft
 		}
 		return
 	}
+	if err = s.validateCallbackStorage(r, draft); err != nil {
+		writeError(w, 422, err)
+		return
+	}
 	if _, err = s.hydratePrompts(r, draft); err != nil {
 		writeError(w, 422, err)
 		return
