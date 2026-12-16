@@ -1,0 +1,47 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/stretchr/testify/require"
+	"net/http/httptest"
+	"os"
+	"testing"
+)
+
+func TestWebhookDestinations(t *testing.T) {
+	b, err := store.New(t.TempDir())
+	require.NoError(t, err)
+	s := New(b, nil, "")
+	defer s.Close()
+	key := t.TempDir() + "/key"
+	require.NoError(t, os.WriteFile(key, make([]byte, 32), 0600))
+	v, err := access.NewSecretVault(nil, key)
+	require.NoError(t, err)
+	s.fileStorage = &runFileStorage{vault: v}
+	call := func(method, id, role string, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, "/api/v1/studio/webhook-destinations"+id, bytes.NewBufferString(body))
+		r.Header.Set("X-Runloom-Team", "demo")
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), teamRoleKey{}, role)))
+		return w
+	}
+	body := `{"name":"Invoices","url":"https://example.org/events"}`
+	require.Equal(t, 403, call("POST", "", "viewer", body).Code)
+	w := call("POST", "", "editor", body)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	var x struct {
+		Destination struct{ ID string }
+		Key         string `json:"signing_key"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &x))
+	require.NotEmpty(t, x.Key)
+	path := "/" + x.Destination.ID
+	require.NotContains(t, call("GET", "", "editor", "").Body.String(), x.Key)
+	require.Equal(t, 403, call("POST", path+"/rotate", "editor", "").Code)
+	require.Equal(t, 200, call("POST", path+"/rotate", "admin", "").Code)
+	require.Equal(t, 200, call("DELETE", path, "admin", "").Code)
+}

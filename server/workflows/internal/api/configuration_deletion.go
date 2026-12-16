@@ -8,6 +8,7 @@ import (
 
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/webhooks"
 )
 
 // Hold the team reservation until the caller has finished deleting the value.
@@ -25,6 +26,21 @@ func (s *Server) guardConfigurationDelete(w http.ResponseWriter, r *http.Request
 	release := func() {
 		if err := finish(); err != nil {
 			log.Print("configuration deletion reservation cleanup failed; operator inspection required")
+		}
+	}
+	if (kind == "secret" || kind == "variable") && s.modules.HookStorage != nil {
+		targets, _, e := webhooks.Targets(r.Context(), s.modules)
+		if e != nil {
+			release()
+			writeStoreError(w, e)
+			return nil, false
+		}
+		for _, t := range targets {
+			if t.Uses(kind, name) {
+				release()
+				writeError(w, 409, fmt.Errorf("referenced by webhook %s", t.Name))
+				return nil, false
+			}
 		}
 	}
 	inUse := errors.New("configuration in use")
