@@ -53,6 +53,14 @@ The Helm chart enables the dashboard by default. Set `reviewDashboard.enabled: f
 
 Upgrade Auth, Workflows, all workers, the Studio host, and the review UI image together before assigning review groups. The chart and Compose serve the new application under the existing Studio origin. The review API uses the same configured human sign-in and a separate review roster. An application upgrade adds the roster fields as people are enrolled. Finish outstanding group reviews before rolling workers back to a release that does not recognize review tasks.
 
+### Using the Kanban board
+
+Open **Inbox** and select **Board** to see the selected review group’s tasks. **Available** shows open tasks with no active claim. **Mine** shows your claims and **With others** shows tasks claimed by teammates. Reminders and overdue dates appear on the same cards. When a claim expires, the task returns to **Available** on refresh if the workflow is still waiting for that group.
+
+Open an available card and choose **Claim review**, or drag it to **Mine**. The form opens after a successful claim. Use the form to save a draft or record a decision. Dragging a card to **Completed** cannot submit a decision. Open a completed card to see its run timeline.
+
+Search filters the loaded cards by workflow, run ID, tag, prompt, reviewer or outcome. Use **Load more** in **Completed** to include older decisions. A plus sign beside the count means another page of run history is available.
+
 ### Working through a review form
 
 The Inbox uses blue for **Available**, purple for **Mine**, orange for **Reminders**, and green for **Completed**. Yellow **Draft workflow** and **Saved draft** labels distinguish a draft test run from a reviewer’s saved answers.

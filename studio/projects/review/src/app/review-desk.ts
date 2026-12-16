@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, signal } from "@angular/core";
+import { Component, computed, ElementRef, HostListener, OnInit, signal, ViewChild } from "@angular/core";
 import {
   ThemePicker,
   UiIcon,
@@ -11,7 +11,8 @@ import {
   type ReviewField,
   type ReviewAnswers,
 } from "@runloom/studio-platform";
-import { DatePipe } from "@angular/common";
+import { DatePipe, NgTemplateOutlet } from "@angular/common";
+import { ReviewBoard, type BoardItem } from "./review-board";
 import { ReviewHistory } from "./review-history";
 import { ReviewSession } from "./review-session";
 
@@ -47,8 +48,8 @@ export interface Task {
   escalated_from?: string;
 }
 interface QueueSummary { workflow: string; task: string; group: string; due_at?: string; escalated_from?: string; assigned: boolean }
-type QueueView = "Available" | "Mine" | "Reminders" | "Completed" | "Unassigned" | "Due soon" | "Overdue";
-interface CompletedTask {
+type QueueView = "Board" | "Available" | "Mine" | "Reminders" | "Completed" | "Unassigned" | "Due soon" | "Overdue";
+export interface CompletedTask {
   draft_run?: boolean;
   workflow: string;
   run: string;
@@ -74,7 +75,7 @@ interface Change {
 
 @Component({
   selector: "rl-review",
-  imports: [ReviewFields, ReviewHistory, DatePipe, ThemePicker, UiIcon],
+  imports: [ReviewBoard, NgTemplateOutlet, ReviewFields, ReviewHistory, DatePipe, ThemePicker, UiIcon],
   templateUrl: "./review-desk.html",
   styleUrl: "./review-desk.scss",
 })
@@ -85,6 +86,31 @@ export class ReviewDesk implements OnInit {
   readonly tasks = signal<Task[]>([]);
   readonly view = signal<QueueView>("Available");
   readonly tabs = ["Available", "Mine", "Reminders", "Completed"] as const;
+  readonly boardItems = computed<BoardItem[]>(() =>
+    this.tasks().map(task => ({
+      task,
+      lane: this.mine(task) ? "Mine" : this.claimed(task) ? "With others" : "Available",
+      reminded: this.reminded(task),
+      overdue: !!task.due_at && Date.parse(task.due_at) <= Date.now(),
+    })),
+  );
+  readonly boardDragging = signal(false);
+  readonly quietRefresh = signal(false);
+  private completedCheckedAt = 0;
+  private moreLoaded = false;
+
+  @ViewChild("taskDialog")
+  set taskDialog(dialog: ElementRef<HTMLDialogElement> | undefined) {
+    dialog?.nativeElement.showModal();
+  }
+  closeTask() {
+    if (this.busy() || !this.leave()) return;
+    this.dirty.set(false);
+    this.chosen.set(undefined);
+    this.attachment.set(undefined);
+    this.stagedFile = undefined;
+    this.timelineOpen.set(false);
+  }
   readonly managerTabs = ["Unassigned", "Due soon", "Overdue"] as const;
   readonly summaries = signal<QueueSummary[]>([]);
   managerFilter() {
@@ -137,15 +163,19 @@ export class ReviewDesk implements OnInit {
       this.view() === "Reminders" ? this.reminded(t) : this.view() === "Mine" ? this.mine(t) : !this.claimed(t),
     );
   }
-  async loadCompleted(offset: number) {
+  async loadCompleted(offset: number, keepOlder = false) {
     const page = await this.session.call<{
       tasks: CompletedTask[];
       next: number;
     }>(this.path("tasks?view=completed&offset=" + offset));
-    this.completed.set(
-      offset ? [...this.completed(), ...page.tasks] : page.tasks,
-    );
-    this.next.set(page.next);
+    // New runs can shift the offset while the reviewer pages through decisions.
+    const preserve = keepOlder && this.moreLoaded && !!page.next;
+    const rows = offset ? [...this.completed(), ...page.tasks]
+      : preserve ? [...page.tasks, ...this.completed()] : page.tasks;
+    this.completed.set([...new Map(rows.map(row => [row.run + ":" + row.task, row])).values()]);
+    this.completedCheckedAt = Date.now();
+    this.moreLoaded = offset > 0 || preserve;
+    if (!preserve) this.next.set(page.next);
   }
   readonly members = signal<Member[]>([]);
   readonly preview = signal<Change[]>([]);
@@ -200,7 +230,7 @@ export class ReviewDesk implements OnInit {
       if (first) await this.switchTeam(first.id);
       clearInterval(this.inboxTimer);
       this.inboxTimer=setInterval(()=>{
-        if(!document.hidden && this.team() && !this.busy() && !this.chosen() && !this.roster() && !this.history() && this.view()!=="Completed")
+        if(!document.hidden && !this.boardDragging() && this.team() && !this.busy() && !this.chosen() && !this.roster() && !this.history() && this.view()!=="Completed")
           void this.perform(()=>this.reloadInbox(),true);
       },3000);
     });
@@ -218,12 +248,14 @@ export class ReviewDesk implements OnInit {
   async perform(action: () => Promise<void>, quiet=false) {
     if (this.busy()) return;
     if(!quiet){this.error.set("");this.notice.set("")}
+    this.quietRefresh.set(quiet);
     this.busy.set(true);
     try {
       await action();
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : "Request failed.");
     } finally {
+      this.quietRefresh.set(false);
       this.busy.set(false);
     }
   }
@@ -247,8 +279,10 @@ export class ReviewDesk implements OnInit {
     this.entries.set({});
     this.dirty.set(false);
     this.completed.set([]);
+    this.moreLoaded = false;
+    this.completedCheckedAt = 0;
     this.next.set(0);
-    this.view.set("Available");
+    if (this.view() !== "Board") this.view.set("Available");
     this.summaries.set([]);
     this.session.reviewGroup = group || team.group || "";
     this.team.set(team);
@@ -339,7 +373,17 @@ export class ReviewDesk implements OnInit {
       tasks.push(...data.tasks);
       next = data.next;
     } while (next);
+    const previous = this.tasks();
     this.tasks.set(tasks);
+    if (this.view() === "Board") {
+      // Completed decisions use a separate run-history query. Refresh on a
+      // disappearing task, explicit refresh, or periodically while idle.
+      const open = new Set(tasks.map(task => task.run + ":" + task.task_id));
+      const removed = previous.some(task => !open.has(task.run + ":" + task.task_id));
+      if (!this.quietRefresh() || removed || Date.now() - this.completedCheckedAt >= 30_000) {
+        await this.loadCompleted(0, this.quietRefresh());
+      }
+    }
     const selected = this.chosen();
     const fresh = tasks.find(
       (t) => t.run === selected?.run && t.task_id === selected.task_id,
@@ -363,7 +407,7 @@ export class ReviewDesk implements OnInit {
     this.history.set(true);
   }
   openTask(task: Task) {
-    this.view.set(this.mine(task) ? "Mine" : "Available");
+    if (this.view() !== "Board") this.view.set(this.mine(task) ? "Mine" : "Available");
     this.history.set(false);
     this.roster.set(false);
     this.pick(task);
@@ -534,7 +578,7 @@ export class ReviewDesk implements OnInit {
               : item,
           ),
         );
-        this.view.set("Mine");
+        if (this.view() !== "Board") this.view.set("Mine");
         this.selectTask(claimed);
         await this.restoreDraft(claimed);
         this.notice.set("Claimed for 15 minutes.");
@@ -553,7 +597,8 @@ export class ReviewDesk implements OnInit {
           list.filter((t) => t.run !== task.run || t.task_id !== task.task_id),
         );
         this.notice.set("Decision recorded.");
-        if (task.form) this.showHistory(task);
+        if (this.view() === "Board") await this.loadCompleted(0, true);
+        else if (task.form) this.showHistory(task);
       }
     });
   }

@@ -130,7 +130,7 @@
           Refresh</button
         >}
       </div>
-      } @if(busy()){
+      } @if(busy() && !quietRefresh()){
       <div class="notice" role="status">Loading…</div>
       } @if(error()){
       <div class="notice error" role="alert">{{error()}}</div>
@@ -147,6 +147,15 @@
       }
       @if(!roster() && team()?.role){
         <nav aria-label="Review inbox views" class="queue-tabs">
+          <button data-queue="Board" title="Kanban board" [attr.aria-pressed]="!history() && view()==='Board'"
+            [disabled]="busy()" (click)="changeView('Board')">
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="1.5" y="2.5" width="3" height="10" rx="1"/>
+              <rect x="7.5" y="2.5" width="3" height="13" rx="1"/>
+              <rect x="13.5" y="2.5" width="3" height="7" rx="1"/>
+            </svg>
+            Board
+          </button>
           @for(tab of tabs;track tab){
             <button [attr.data-queue]="tab" [attr.aria-pressed]="!history() && view()===tab" [disabled]="busy()" (click)="changeView(tab)">{{tab}}</button>
           }
@@ -176,7 +185,16 @@
         </button>
       </section>
       } @else {
-      <div class="columns">
+      <div [class.columns]="view() !== 'Board'">
+        @if(view() === 'Board'){
+          <rl-review-board
+            [items]="boardItems()" [decisions]="completed()" [next]="next()"
+            [busy]="busy()" [outcome]="outcome" [group]="session.reviewGroup"
+            (openTask)="pick($event)" (openHistory)="showHistory($event)"
+            (dragging)="boardDragging.set($event)" (claim)="act($event,'claim')"
+            (more)="perform(loadCompleted.bind(this,next()))"
+          />
+        } @else {
         <section class="card queue">
           <div class="card-head">
             <h2>Review queue</h2>
@@ -233,7 +251,9 @@
           <p class="empty">No reviews in this queue.</p>
           }}
         </section>
+        }
         @if(chosen();as t){
+        <ng-template #reviewDetail>
         <section class="card detail">
           <div class="detail-heading">
             <div class="task-definition">
@@ -318,7 +338,22 @@
             }
           </div>
         </section>
-        }@else if(view()!=='Completed' && visibleTasks().length){
+        </ng-template>
+        @if(view() === 'Board'){
+          <dialog #taskDialog class="task-dialog" aria-label="Review task"
+            (cancel)="$event.preventDefault();closeTask()">
+            <header class="card-head">
+              <h2>Review task</h2>
+              <button type="button" aria-label="Close review" (click)="closeTask()" [disabled]="busy()">Close</button>
+            </header>
+            @if(error()){<div class="notice error" role="alert">{{error()}}</div>}
+            @if(notice()){<div class="notice success" role="status">{{notice()}}</div>}
+            <ng-container [ngTemplateOutlet]="reviewDetail" />
+          </dialog>
+        } @else {
+          <ng-container [ngTemplateOutlet]="reviewDetail" />
+        }
+        }@else if(view()!=='Board' && view()!=='Completed' && visibleTasks().length){
         <section class="card pick">
           <runloom-icon name="shield" />
           <h2>Select a review</h2>
