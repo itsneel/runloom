@@ -25,13 +25,14 @@ var GuardrailPrompt string
 var WorkflowSchema string
 
 type AuthoringContext struct {
-	SaveDraft        bool            `json:"save_draft,omitempty"`
-	Integrations     json.RawMessage `json:"integrations,omitempty"`
-	AuthoringVersion int             `json:"authoring_version,omitempty"`
-	RootID           string          `json:"root_id"`
-	Revision         string          `json:"revision"`
-	ProjectID        string          `json:"project_id"`
-	Workflows        json.RawMessage `json:"workflows"`
+	WebhookDestinations json.RawMessage `json:"webhook_destinations,omitempty"`
+	SaveDraft           bool            `json:"save_draft,omitempty"`
+	Integrations        json.RawMessage `json:"integrations,omitempty"`
+	AuthoringVersion    int             `json:"authoring_version,omitempty"`
+	RootID              string          `json:"root_id"`
+	Revision            string          `json:"revision"`
+	ProjectID           string          `json:"project_id"`
+	Workflows           json.RawMessage `json:"workflows"`
 }
 type Proposal struct {
 	Name         string            `json:"name"`

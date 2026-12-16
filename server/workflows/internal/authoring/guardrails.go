@@ -26,12 +26,18 @@ type Outline struct {
 	Nodes      []Node            `json:"nodes"`
 	Definition *model.Definition `json:"definition,omitempty"`
 }
+type WebhookName struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Status string `json:"status"`
+}
 type Context struct {
-	Integrations []definition.IntegrationSpec `json:"integrations,omitempty"`
-	RootID       string                       `json:"root_id"`
-	Revision     string                       `json:"revision"`
-	ProjectID    string                       `json:"project_id"`
-	Workflows    []Outline                    `json:"workflows"`
+	WebhookDestinations []WebhookName                `json:"webhook_destinations,omitempty"`
+	Integrations        []definition.IntegrationSpec `json:"integrations,omitempty"`
+	RootID              string                       `json:"root_id"`
+	Revision            string                       `json:"revision"`
+	ProjectID           string                       `json:"project_id"`
+	Workflows           []Outline                    `json:"workflows"`
 }
 type Proposal struct {
 	Name         string            `json:"name"`
@@ -264,6 +270,9 @@ func BuildWorkflow(root model.Definition, scope Context, id string, p Proposal) 
 	} else if p.Operation == "update" {
 		if root.ID == "" || scope.RootID != root.ID {
 			return root, fmt.Errorf("open the workflow to edit it")
+		}
+		if d.Webhooks == nil {
+			d.Webhooks = root.Webhooks
 		}
 		if d.ID != root.ID || d.Kind != root.Kind {
 			return root, fmt.Errorf("workflow ID and kind must remain unchanged")
