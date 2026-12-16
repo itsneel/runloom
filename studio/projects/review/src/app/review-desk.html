@@ -6,12 +6,17 @@
     <nav aria-label="Review navigation">
       @if(team(); as team) {
       <button
-        [attr.aria-current]="!roster()?'page':null"
+        [attr.aria-current]="!roster() && !report()?'page':null"
         [disabled]="busy()"
         (click)="showRoster(false)"
       >
         <runloom-icon name="check" /> Inbox
       </button>
+      @if(team.role) {
+        <button [attr.aria-current]="report()==='mine'?'page':null" [disabled]="busy()" (click)="showReport('mine')">
+          <runloom-icon name="analytics" /> My performance
+        </button>
+      }
       @if(team.manage) {
       <button
         [attr.aria-current]="roster()?'page':null"
@@ -91,7 +96,7 @@
           aria-hidden="true"
           >/</span
         ><strong
-          >{{roster()?'Team members':'Inbox'}}</strong
+          >{{roster()?'Team members':report()?'Reports':'Inbox'}}</strong
         >}
       </div>
       @if(team();as current){
@@ -122,11 +127,11 @@
       <div class="heading">
         <div>
           <h1>
-            {{roster()?'Review team':'Review inbox'}}
+            {{roster()?'Review team':report()?'My performance':'Review inbox'}}
           </h1>
           <p>{{roster() || !current.role ? current.name : session.reviewGroup}}</p>
         </div>
-        @if(!history()){<button (click)="refresh()" [disabled]="busy()">
+        @if(!history() && !report()){<button (click)="refresh()" [disabled]="busy()">
           Refresh</button
         >}
       </div>
@@ -145,7 +150,10 @@
         </p>
       </section>
       }
-      @if(!roster() && team()?.role){
+      @if(report() && team()?.role){
+        <rl-review-report [team]="team()!.id" [session]="session" [group]="session.reviewGroup" (inspect)="showHistory($event)" />
+      }
+      @if(!roster() && !report() && team()?.role){
         <nav aria-label="Review inbox views" class="queue-tabs">
           <button data-queue="Board" title="Kanban board" [attr.aria-pressed]="!history() && view()==='Board'"
             [disabled]="busy()" (click)="changeView('Board')">
@@ -172,7 +180,7 @@
         [session]="session"
         [initial]="initialRun()"
         (review)="openTask($event)"
-      />} @if(team() && !roster() && !history()){ @if (!team()?.role) {
+      />} @if(team() && !roster() && !history() && !report()){ @if (!team()?.role) {
       <section class="card block">
         <h2>Join a review group to receive tasks</h2>
         <p>

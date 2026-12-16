@@ -79,6 +79,14 @@ Performance reports use a daily snapshot through yesterday at 23:59:59 India Sta
 
 A successful response includes `ready`, `as_of`, `generated_at`, `stale`, `rows`, `partial` and `next`. A first snapshot may still be pending. Follow nonzero offsets for additional pages of 500 rows. Runs exceeding 512 reporting events are excluded and mark the report partial. The report also flags partial coverage if more than 20,000 group visits qualify. A missing sign-in returns 401, denied access returns 403, invalid scope or offset returns 422, and an unavailable store returns 503. Reads can be retried.
 
+### My performance
+
+Open **My performance** to review your current claims and outcomes for the selected group. Choose **Report day**, **Last 7 days** or **Last 30 days** in India Standard Time. The period filters closed tasks by their closing time. Open counts reflect the end of the report day. Choose a workflow to narrow the report. **Include tests** adds test executions, including draft runs.
+
+Resolution measures elapsed time from receipt by the group to the decision. Queue time runs from receipt to the first claim. Both averages use completed decisions. On-time percentage counts decisions at or before the deadline among decisions with a deadline. Timeouts and escalations appear separately. A dash indicates insufficient data.
+
+Select the arrow beside a task to see its timeline. **Export CSV** downloads the filtered activity across all loaded pages. The CSV includes the cutoff and calculation timestamps. Use **Load older runs** to read more saved rows. **Refresh** only reads the latest saved report. Decisions made today first appear after the next daily calculation.
+
 ### Try the invoice review sample
 
 1. In Runloom Studio, open a project, choose **Invoice discrepancy review** under **Example**, and select an existing review group. If the group list is empty, add a reviewer to a group in the Review application, then choose **Refresh groups**.
