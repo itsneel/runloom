@@ -20,7 +20,7 @@ import (
 func (c mcpCall) webhook() (any, error) {
 	a := c.a
 	const targets = "webhook-destinations"
-	const deliveries = "webhook-deliveries"
+	deliveries := "webhook-deliveries?run_id=" + url.QueryEscape(a.Run)
 	if c.tool.Name == "list_webhook_events" {
 		return map[string]any{"events": model.WebhookEvents, "fields": model.WebhookFields, "example": model.Subscription{ID: "notify", Enabled: true, Destination: "wh_replace-with-returned-id", Events: []string{"run.completed", "run.failed"}}}, nil
 	}
@@ -30,18 +30,18 @@ func (c mcpCall) webhook() (any, error) {
 	if c.tool.Name == "list_webhook_destinations" {
 		return c.s.webhookNames(c.ctx), nil
 	}
-	// Team-wide history and destination management are outside project/service grants.
+	// Delivery operations and destination management are outside project/service grants.
 	if c.id.Project != "" || c.id.Client != "" {
 		return nil, access.ErrForbidden
 	}
 	switch c.tool.Name {
 	case "list_webhook_deliveries":
-		return c.studio("GET", deliveries+"?run_id="+url.QueryEscape(a.Run)+"&offset="+url.QueryEscape(a.After), nil)
+		return c.studio("GET", deliveries+"&offset="+url.QueryEscape(a.After), nil)
 	case "get_webhook_delivery":
 		if a.Name == "" {
 			return nil, errors.New("delivery ID required")
 		}
-		return c.studio("GET", deliveries+"?id="+url.QueryEscape(a.Name), nil)
+		return c.studio("GET", deliveries+"&id="+url.QueryEscape(a.Name), nil)
 	case "replay_webhook_delivery", "retry_webhook_delivery":
 		action := "retry"
 		if c.tool.Name == "replay_webhook_delivery" {

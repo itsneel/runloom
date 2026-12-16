@@ -58,7 +58,9 @@ td .run-tag { align-items: center; }
     flex-direction: column;
   }
   &::backdrop {
-    background: rgb(15 23 42 / 55%);
+    background: rgb(15 23 42 / 40%);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
   }
   .panel-heading {
     flex: none;
@@ -95,4 +97,26 @@ td .run-tag { align-items: center; }
   border-radius: 8px;
   h3, p { margin: 0; }
   label { display: grid; gap: 4px; }
+}
+
+.run-views {
+  display: flex;
+  flex: none;
+  padding: 0 20px;
+  gap: 16px;
+  border-bottom: 1px solid var(--rl-border);
+
+  button {
+    color: var(--rl-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+    padding: 10px 4px;
+  }
+  button[aria-pressed='true'] {
+    color: var(--rl-primary, #534cd6);
+    border-color: currentColor;
+    font-weight: 600;
+  }
 }

@@ -17,6 +17,7 @@ interface Delivery {
   attempts?: { at: string; status: number; error?: string; duration_ms: number }[];
 }
 interface Page {
+  destinations?: Record<string, string>;
   items: Delivery[];
   counts: Record<string, number>;
   total: number;
@@ -29,13 +30,13 @@ interface Page {
     '../../shared/styles/management-forms.scss',
     '../../shared/styles/credential-dialog.scss',
     './webhooks.component.scss',
+    './history.component.scss',
   ],
 })
 export class WebhookHistory implements OnChanges {
-  @Input() teamId = '';
-  @Input() runId = '';
-  @Input() failed = false;
-  @Input() names: Record<string, string> = {};
+  @Input({ required: true }) teamId = '';
+  @Input({ required: true }) runId = '';
+  names: Record<string, string> = {};
   @ViewChild('inspect') inspect?: ElementRef<HTMLDialogElement>;
   readonly auth = inject(AuthService);
   private http = inject(HttpClient);
@@ -50,8 +51,11 @@ export class WebhookHistory implements OnChanges {
   event = '';
   target = '';
   offset = 0;
-  ngOnChanges(changes: Record<string, unknown>) {
-    if (!['teamId', 'failed', 'runId'].some((k) => changes[k])) return;
+  private get scope() {
+    return { headers: { 'X-Runloom-Team': this.teamId }, params: { run_id: this.runId } };
+  }
+  ngOnChanges() {
+    this.names = {};
     this.status = this.event = this.target = '';
     this.inspect?.nativeElement.close();
     this.detail.set(undefined);
@@ -67,20 +71,26 @@ export class WebhookHistory implements OnChanges {
     const generation = ++this.generation;
     this.page.set({ items: [], counts: {}, total: 0 });
     this.selection.clear();
+    if (!this.runId || !this.teamId) {
+      this.busy.set(false);
+      return;
+    }
     this.busy.set(true);
     this.notice.set(notice);
     this.offset = offset;
     try {
       const params = {
-        run_id: this.runId,
-        failed: String(this.failed),
+        ...this.scope.params,
         event: this.event.trim(),
         status: this.status,
         destination_id: this.target,
         offset,
       };
-      const result = await firstValueFrom(this.http.get<Page>(this.url, { params }));
-      if (generation === this.generation) this.page.set(result);
+      const result = await firstValueFrom(this.http.get<Page>(this.url, { ...this.scope, params }));
+      if (generation === this.generation) {
+        this.names = result.destinations ?? {};
+        this.page.set(result);
+      }
     } catch {
       if (generation === this.generation)
         this.notice.set('Could not load deliveries. Refresh to try again.');
@@ -93,9 +103,12 @@ export class WebhookHistory implements OnChanges {
     this.busy.set(true);
     try {
       const result = await firstValueFrom(
-        this.http.get<{ delivery: Delivery; payload?: unknown }>(this.url, { params: { id } }),
+        this.http.get<{ delivery: Delivery; payload?: unknown }>(this.url, {
+          ...this.scope,
+          params: { ...this.scope.params, id },
+        }),
       );
-      if (gen === this.generation) {
+      if (gen === this.generation && result.delivery.run_id === this.runId) {
         this.detail.set(result);
         this.inspect?.nativeElement.showModal();
       }
@@ -119,11 +132,15 @@ export class WebhookHistory implements OnChanges {
     this.busy.set(true);
     try {
       const r = await firstValueFrom(
-        this.http.post<{ results: Record<string, string> }>(this.url, {
-          ids,
-          action,
-          request_id: crypto.randomUUID(),
-        }),
+        this.http.post<{ results: Record<string, string> }>(
+          this.url,
+          {
+            ids,
+            action,
+            request_id: crypto.randomUUID(),
+          },
+          this.scope,
+        ),
       );
       const errors = Object.entries(r.results).filter(([, v]) => v !== 'accepted');
       if (gen === this.generation)

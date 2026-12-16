@@ -37,7 +37,7 @@
   },
   "docs/outgoing-webhooks.md": {
     "destination": "content/imported/outgoing-webhooks.md",
-    "sha256": "705c6baed919f6e1f9650e9441f38d21841f42db523083871cb91482819774f0"
+    "sha256": "ef33f0bdad99a40ea301ccd4cfdacd581d0b09b8a8665f5102f0e2ed108d7503"
   },
   "docs/email-node.md": {
     "destination": "content/imported/email-node.md",
@@ -65,7 +65,7 @@
   },
   "docs/mcp.md": {
     "destination": "content/imported/mcp.md",
-    "sha256": "33781b04eea2c3a12698c50f77c9e8a97ae05fa8614be88c95c4205b7adec4a4"
+    "sha256": "a855f4e08f716afbd162e9a3dcfaee1375466e74154a4c411c16a63025e8574b"
   },
   "docs/consumer-api.md": {
     "destination": "content/imported/consumer-api.md",
@@ -197,7 +197,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "93a64330e7ceb8681f129a53ad80562202428267288cf34d19858bbff1c03307"
+    "sha256": "4d2892806f35d8df5f8e040cbe6c4562462575c777c5811a51be4bb5d4d19edf"
   },
   "charts/runloom/values.yaml": {
     "destination": "content/sources/charts/runloom/values.yaml",

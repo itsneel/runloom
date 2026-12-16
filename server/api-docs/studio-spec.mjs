@@ -1612,12 +1612,14 @@ export function studioSpec(workflow, schedule) {
     '/webhook-deliveries',
     'listWebhookDeliveries',
     'Events',
-    'List up to 25 deliveries or inspect one by ID',
+    'List up to 25 deliveries for one run or inspect one by ID',
     {
       parameters: [
-        ...['id', 'status', 'event', 'workflow_id', 'run_id', 'destination_id'].map((k) =>
-          query(k, str()),
-        ),
+        {
+          ...query('run_id', str(), 'Temporal run ID from the selected execution.'),
+          required: true,
+        },
+        ...['id', 'status', 'event', 'workflow_id', 'destination_id'].map((k) => query(k, str())),
         query('failed', bool),
         query('offset', integer()),
       ],
@@ -1630,8 +1632,14 @@ export function studioSpec(workflow, schedule) {
     '/webhook-deliveries',
     'controlWebhookDeliveries',
     'Events',
-    'Retry, cancel or replay up to 100 deliveries',
+    'Retry, cancel or replay up to 100 deliveries from one run',
     {
+      parameters: [
+        {
+          ...query('run_id', str(), 'Temporal run ID from the selected execution.'),
+          required: true,
+        },
+      ],
       body: obj(
         {
           action: enumeration(['retry', 'cancel', 'replay']),

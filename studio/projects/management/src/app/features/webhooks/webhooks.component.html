@@ -1,18 +1,4 @@
-<nav class="tools" aria-label="Webhooks">
-  @for (x of ['Destinations', 'Deliveries', 'Failed deliveries']; track x) {
-    <button [class.primary]="tab === x" [attr.aria-pressed]="tab === x" (click)="tab = x">
-      {{ x }}
-    </button>
-  }
-</nav>
-@if (tab !== 'Destinations') {
-  <runloom-webhook-history
-    [teamId]="teamId"
-    [failed]="tab === 'Failed deliveries'"
-    [names]="targets"
-  />
-}
-<div [hidden]="tab !== 'Destinations'">
+<div>
   <div class="tools">
     <h2>Webhook destinations</h2>
     <span>{{ list().items.length }} of {{ list().limit }}</span>
