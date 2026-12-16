@@ -49,8 +49,9 @@ func VariableHints(d model.Definition, target string) ([]VariableHint, error) {
 		"properties": map[string]any{
 			"workflow_id":      map[string]any{"type": "string", "description": "Active Temporal Workflow ID"},
 			"root_workflow_id": map[string]any{"type": "string", "description": "Top-level root Temporal Workflow ID"},
+			"run_id":           map[string]any{"type": "string", "description": "Temporal Run ID of this execution. A child workflow has its own Run ID."},
 		},
-		"required": []string{"workflow_id", "root_workflow_id"},
+		"required": []string{"workflow_id", "root_workflow_id", "run_id"},
 	}, false, &base, 0)
 	flattenSchema("input", d.InputSchema, false, &base, 0)
 	var result []VariableHint

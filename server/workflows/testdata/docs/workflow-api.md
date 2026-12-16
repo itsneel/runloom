@@ -134,12 +134,13 @@ Example `200 OK` response when the live workflow query is unavailable:
 ```json
 {
   "workflow_id": "11111111-1111-4111-8111-111111111111-550e8400-e29b-41d4-a716-446655440000",
+  "run_id": "22222222-2222-4222-8222-222222222222",
   "temporal_status": "running",
   "state": null
 }
 ```
 
-The API describes the execution in Temporal, then attempts its `status` query. `state: null` is a valid response, for example when the worker cannot answer the query. It does not imply completion or failure. If the Temporal describe call itself fails, the endpoint returns an error instead of a stored snapshot.
+The API reads the live execution from Temporal. When Temporal supplies a `run_id`, Runloom returns it and queries that same execution for its state. Continue to use `workflow_id` in the URL. `state: null` is a valid response, for example when the worker cannot answer the query. It does not imply completion or failure. If the Temporal describe call itself fails, the endpoint returns an error instead of a stored snapshot.
 
 ### Execution status versus builder state
 

@@ -11,6 +11,7 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/budget"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
@@ -85,13 +86,17 @@ func TestDecisionModes(t *testing.T) {
 			}, activity.RegisterOptions{Name: "runloom.llm"})
 			var mu sync.Mutex
 			executed := []string{}
-			env.RegisterActivityWithOptions(func(_ context.Context, p map[string]any) (map[string]any, error) {
+			env.RegisterActivityWithOptions(func(ctx context.Context, p map[string]any) (map[string]any, error) {
 				mu.Lock()
 				defer mu.Unlock()
 				executed = append(executed, p["action"].(string))
+				assert.Equal(t, activity.GetInfo(ctx).WorkflowExecution.RunID, p["execution"])
 				return p, nil
 			}, activity.RegisterOptions{Name: "runloom.echo"})
 			d := decisionFixture(t, tc.mode, tc.execution)
+			for _, branch := range d.Steps[0].Branches {
+				branch.Steps[0].With["execution"] = "${run.run_id}"
+			}
 			if tc.mode == "agent" {
 				d.Steps[0].Decision.MaxActions = 2
 			}

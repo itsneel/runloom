@@ -16,7 +16,7 @@ Consumer starts accept an optional `tags` array, for example `"tags":["billing",
 
 1. In Runloom Studio, open **Management → Service accounts**. Create an account or select **Edit permissions** on an existing account with the `runs:start` scope.
 2. Enable **Allow draft runs**. Under **Selected workflows**, choose the parent workflow and check **Saved draft (version 0)**. **All workflows in this team** includes all saved main drafts when draft access is enabled. Save the permissions.
-3. Send `POST /api/v1/runs` with the consumer bearer token, an `Idempotency-Key` and a body such as `{"definition_id":"invoice","version":0,"input":{"invoice_id":"INV-42"}}`. A successful request returns HTTP 202 and a run ID.
+3. Send `POST /api/v1/runs` with the consumer bearer token, an `Idempotency-Key` and a body such as `{"definition_id":"invoice","version":0,"input":{"invoice_id":"INV-42"}}`. A successful request returns HTTP 202. Save the returned `id` to check status.
 
 Draft access defaults to off. Version 0 executes the saved main draft and its resolved dependencies, including real external calls. Later draft edits apply to new starts. Retrying the original request with the same key retains its execution snapshot. Child workflows execute through their parent. Positive version numbers continue to select immutable published versions.
 
@@ -104,30 +104,41 @@ Idempotency-Key: invoice-request-0001
 {"definition_id":"invoice","version":1,"input":{"invoice_id":"INV-42"}}
 ```
 
-Illustrative HTTP 202 response, with `Location: /api/v1/runs/<run-id>`:
+This example shows an HTTP 202 response with `Location: /api/v1/runs/<id>`.
 
 ```json
-{"id":"<run-id>","definition_id":"invoice","version":1,"status":"running"}
+{"id":"<id>","run_id":"01939b2a-a6f7-7110-9143-4036628cf295","definition_id":"invoice","version":1,"status":"running"}
 ```
 
-Retain the returned `id` exactly; it identifies the root run for status/cancellation, not the workflow definition or Temporal execution ID. A worker must execute the accepted run. Repeating the same key and body under the same account resolves to the same run, including after completion; the returned status need not still be `running`. Reusing a key with a different body returns 409 `idempotency_conflict`. After a timeout or 503, retry with the **same** key and body. Never generate a new key merely because the response was lost.
+Start, list and status responses distinguish three identifiers.
+
+| Field | Meaning |
+| --- | --- |
+| `definition_id` | The workflow definition to start. Many runs can share it. |
+| `id` | The Runloom identifier for this root run. Keep it exactly as returned for status, cancellation and callback URLs. |
+| `run_id` | The Temporal Run ID recorded for the root execution. Use it to correlate the execution with `${run.run_id}` in that workflow. Runloom omits this field when the execution ID is unavailable or pending confirmation. |
+
+An accepted run still needs a worker to execute it. Repeating the same key and body under the same account resolves to the same run, including after completion. Its status can change between requests. Reusing a key with a different body returns 409 `idempotency_conflict`. After a timeout or 503, retry with the **same** key and body. Never generate a new key merely because the response was lost.
 
 ## List runs and get status
+
+Poll the `Location` from the start response with `GET /api/v1/runs/{id}`. Use a bearer token for the same service account with `runs:read` and a retained grant for that workflow version. Check `status` until the recorded execution reaches a terminal state. A Temporal workflow retry or Continue-As-New creates another execution with a different Run ID. The consumer record stays tied to the execution it recorded.
 
 `GET /api/v1/runs?definition_id=invoice&limit=50` requires `runs:read` and returns this account's retained, granted root runs. The definition filter is optional. Results use creation sequence order and the `after` cursor, not a page number. Lists are persisted summaries and can lag execution; poll individual status for fresher data.
 
 ```json
 {
-  "items": [{"id":"<run-id>","definition_id":"invoice","version":1,"status":"running","created_at":"2026-10-02T10:00:00Z"}],
+  "items": [{"id":"<id>","run_id":"01939b2a-a6f7-7110-9143-4036628cf295","definition_id":"invoice","version":1,"status":"running","created_at":"2026-10-02T10:00:00Z"}],
   "next_cursor": ""
 }
 ```
 
-`GET /api/v1/runs/<run-id>` requires `runs:read`, ownership and a retained version grant. An illustrative HTTP 200 completed response, when `receipt_id` is allowed for disclosure, is:
+`GET /api/v1/runs/<id>` requires `runs:read`, ownership and a retained version grant. An illustrative HTTP 200 completed response, when `receipt_id` is allowed for disclosure, is:
 
 ```json
 {
-  "id":"<run-id>",
+  "id":"<id>",
+  "run_id":"01939b2a-a6f7-7110-9143-4036628cf295",
   "definition_id":"invoice",
   "version":1,
   "status":"completed",
@@ -150,17 +161,17 @@ Treat unknown statuses defensively. Consumer status does **not** expose every or
 
 ## Cancel a run
 
-`POST /api/v1/runs/<run-id>/cancel` requires `runs:cancel`, ownership and a retained definition/version grant. No body is needed.
+`POST /api/v1/runs/<id>/cancel` requires `runs:cancel`, ownership and a retained definition/version grant. No body is needed.
 
 ```http
-POST /api/v1/runs/<run-id>/cancel HTTP/1.1
+POST /api/v1/runs/<id>/cancel HTTP/1.1
 Authorization: Bearer <consumer-access-token>
 ```
 
 HTTP 202 response:
 
 ```json
-{"id":"<run-id>","cancel_requested":true}
+{"id":"<id>","cancel_requested":true}
 ```
 
 Cancellation is cooperative and asynchronous. Poll using an account also granted `runs:read`; a cancel-only account cannot verify the result itself. The run may complete before cancellation takes effect. A confirmed terminal run can still return this acknowledgment without another Temporal cancellation. A pending run without a confirmed execution ID returns 409 `start_pending`; reconcile via status before retrying. Repeated cancel requests may create repeated audit events; start-request idempotency does not apply to this route. Cancellation cannot undo external side effects or resume a closed run.
@@ -177,7 +188,7 @@ Content-Type: application/json
 {"payload":{"approved":true}}
 ```
 
-Use the run ID returned by start and the Callback node’s step ID. The node receives the JSON payload and the authenticated service-account actor. HTTP 202 acknowledges delivery. HTTP 409 means the step is not waiting or the execution has already finished. Delivery and workflow completion are separate events. A callback does not carry an exactly-once guarantee. After an ambiguous network failure, check the run before sending again.
+Use the `id` returned by start and the Callback node’s step ID. The node receives the JSON payload and the authenticated service-account actor. HTTP 202 acknowledges delivery. HTTP 409 means the step is not waiting or the execution has already finished. Delivery and workflow completion are separate events. A callback does not carry an exactly-once guarantee. After an ambiguous network failure, check the run before sending again.
 
 For an existing external Keycloak realm, add an OpenID Connect client scope named `runs:callback` with **Include in token scope** enabled. Create a service account with the required scopes before starting the run. Existing accounts retain their immutable scopes; a replacement account cannot take ownership of an earlier run.
 
@@ -196,7 +207,7 @@ If your service receives a base64 PDF, decode it once. Compute the size and SHA-
 
 #### Send the three requests
 
-Wait until the run reaches the Callback node. Use the run ID returned by start and the node ID, `evidence` in this example. Request a separate upload and send one PUT per attachment. Submit all file IDs together in the final callback.
+Wait until the run reaches the Callback node. Use the `id` returned by start and the node ID, `evidence` in this example. Request a separate upload and send one PUT per attachment. Submit all file IDs together in the final callback.
 
 | Request | What to send | Expected response |
 | --- | --- | --- |

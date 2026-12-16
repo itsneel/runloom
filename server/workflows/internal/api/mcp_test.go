@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/mcp"
-	"github.com/google/uuid"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
 )
@@ -26,7 +26,7 @@ func (b mcpBearer) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func TestMCPClientAuthoring(t *testing.T) {
 	f := newConsumerFixture(t)
-	policy := mcp.Identity{Actor: "admin", Team: f.team, Org: f.org, Role: "admin", Name: "Editor", ID: "dev", Permissions: []string{"drafts:read", "drafts:write", "drafts:test", "workflows:publish", "variables:create", "variables:read", "runs:start", "workflows:read"}}
+	policy := mcp.Identity{Actor: "admin", Team: f.team, Org: f.org, Role: "admin", Name: "Editor", ID: "dev", Permissions: []string{"drafts:read", "drafts:write", "drafts:test", "workflows:publish", "variables:create", "variables:read", "runs:start", "runs:read", "workflows:read"}}
 	f.g.EnableMCP(func(_ context.Context, token string) (mcp.Identity, error) {
 		if token != "rlmcp_test" {
 			return mcp.Identity{}, mcp.ErrUnauthorized
@@ -76,14 +76,22 @@ func TestMCPClientAuthoring(t *testing.T) {
 	args = map[string]any{"workflow": id, "revision": rev}
 	require.Contains(t, call("publish_draft", args, true), "revision")
 	args["revision"] = draft.Revision
-	call("test_draft", args, false)
+	var tested struct {
+		WorkflowID string `json:"workflow_id"`
+		RunID      string `json:"run_id"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(call("test_draft", args, false)), &tested))
+	require.NotEmpty(t, tested.WorkflowID)
+	require.Equal(t, documentedRun{}.GetRunID(), tested.RunID)
+	require.Contains(t, call("get_run", map[string]any{"run": tested.WorkflowID}, false), `"run_id":"`+tested.RunID+`"`)
 	call("publish_draft", args, false)
 	call("publish_draft", args, true)
 	call("list_published", nil, false)
 	start := map[string]any{"workflow": id, "version": 1, "idempotency_key": "integration-retry", "input": map[string]any{}}
 	before := f.c.starts
-	call("start_run", start, false)
-	call("start_run", start, false)
+	started := call("start_run", start, false)
+	require.Contains(t, started, `"run_id":"`+documentedRun{}.GetRunID()+`"`)
+	require.JSONEq(t, started, call("start_run", start, false))
 	require.Equal(t, before+1, f.c.starts)
 	v := map[string]any{"name": "ORDERS", "value": map[string]any{"url": "https://example.test"}}
 	call("create_variable", v, false)
@@ -152,12 +160,21 @@ func TestMCPMachineProjectAndExecutionGrants(t *testing.T) {
 	value, err = call("start_run", "runs:start", args)
 	require.NoError(t, err)
 	var started struct {
-		ID string `json:"id"`
+		ID    string `json:"id"`
+		RunID string `json:"run_id"`
 	}
 	require.NoError(t, json.Unmarshal(value.(json.RawMessage), &started))
 	require.NotEmpty(t, started.ID)
-	_, err = call("get_run", "runs:read", mcp.Arguments{Run: started.ID})
-	require.NoError(t, err)
+	require.Equal(t, documentedRun{}.GetRunID(), started.RunID)
+	for _, tool := range []string{"list_runs", "get_run"} {
+		args := mcp.Arguments{}
+		if tool == "get_run" {
+			args.Run = started.ID
+		}
+		result, err := call(tool, "runs:read", args)
+		require.NoError(t, err)
+		require.Contains(t, string(result.(json.RawMessage)), `"run_id":"`+started.RunID+`"`)
+	}
 	account.AllWorkflows = true
 	require.Equal(t, 200, f.call("PUT", f.adminPath()+"/"+account.ClientID, "admin", "", account.Policy).Code)
 	_, err = tenant.backend.Publish(draft.Definition.ID)

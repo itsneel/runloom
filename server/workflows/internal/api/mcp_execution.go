@@ -177,7 +177,11 @@ func (s *Server) personalMCPRuns(w http.ResponseWriter, r *http.Request, project
 	}
 	items := make([]map[string]any, 0, len(rows))
 	for _, run := range rows {
-		items = append(items, map[string]any{"id": run.WorkflowID, "definition_id": run.DefinitionID, "version": run.DefinitionVersion, "status": run.TemporalStatus, "created_at": run.CreatedAt})
+		item := map[string]any{"id": run.WorkflowID, "definition_id": run.DefinitionID, "version": run.DefinitionVersion, "status": run.TemporalStatus, "created_at": run.CreatedAt}
+		if run.TemporalRunID != "" {
+			item["run_id"] = run.TemporalRunID
+		}
+		items = append(items, item)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "next_cursor": next})
 	return nil

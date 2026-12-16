@@ -58,8 +58,8 @@ func TestRepeatUntilMatchAndExhaustion(t *testing.T) {
 			suite := testsuite.WorkflowTestSuite{}
 			env := suite.NewTestWorkflowEnvironment()
 			d, err := definition.Normalize(model.Definition{SchemaVersion: "1.0", ID: "test", Name: "Repeat", Steps: []model.Step{{ID: "poll", Type: "repeat", Repeat: &model.Repeat{
-				Until: &model.ConditionExpression{Left: "${loop.index}", Operator: "equals", Right: 1}, MaxIterations: tc.limit, WaitSeconds: 4, Output: "${steps.pause.output.waited_seconds}",
-			}, Branches: []model.Branch{{ID: "body", Steps: []model.Step{{ID: "pause", Type: "wait", Seconds: 1}}}}}}, Output: "${steps.poll.output}"})
+				Until: &model.ConditionExpression{Left: "${loop.index}", Operator: "equals", Right: 1}, MaxIterations: tc.limit, WaitSeconds: 4, Output: map[string]any{"wait": "${steps.pause.output.waited_seconds}", "id": "${run.run_id}"},
+			}, Branches: []model.Branch{{ID: "body", Steps: []model.Step{{ID: "pause", Type: "wait", Seconds: 1}}}}}}, Output: map[string]any{"id": "${run.run_id}", "poll": "${steps.poll.output}"}})
 			require.NoError(t, err)
 			start := env.Now()
 			env.ExecuteWorkflow(RunloomWorkflow, model.RunInput{Definition: d})
@@ -71,7 +71,9 @@ func TestRepeatUntilMatchAndExhaustion(t *testing.T) {
 			require.NoError(t, env.GetWorkflowError())
 			var result model.RunResult
 			require.NoError(t, env.GetWorkflowResult(&result))
-			require.Equal(t, map[string]any{"iterations": float64(2), "result": float64(1)}, result.Output)
+			out := result.Output.(map[string]any)
+			require.NotEmpty(t, out["id"])
+			require.Equal(t, map[string]any{"iterations": float64(2), "result": map[string]any{"wait": float64(1), "id": out["id"]}}, out["poll"])
 			require.Equal(t, 6*time.Second, env.Now().Sub(start))
 		})
 	}

@@ -52,22 +52,25 @@ func TestRecoveryVariableScope(t *testing.T) {
 		require.False(t, paths["run.workflow_id"].Optional)
 		require.Equal(t, "string", paths["run.root_workflow_id"].Type)
 		require.False(t, paths["run.root_workflow_id"].Optional)
+		require.Equal(t, "string", paths["run.run_id"].Type)
+		require.False(t, paths["run.run_id"].Optional)
 	}
 }
 
 func TestRunVariableHintsAndPromptMappings(t *testing.T) {
 	tmpl := &prompts.Template{
-		Text: "Run ${vars.workflow_id} / ${vars.root_workflow_id}",
+		Text: "Run ${vars.workflow_id} / ${vars.root_workflow_id} / ${vars.run_id}",
 		Variables: []prompts.Variable{
 			{Name: "workflow_id", Type: "string", Required: true},
 			{Name: "root_workflow_id", Type: "string", Required: true},
+			{Name: "run_id", Type: "string", Required: true},
 		},
 	}
 	valid := model.Definition{
 		SchemaVersion: "1.0", ID: "trace-prompt", Name: "Trace",
 		Steps: []model.Step{{
 			ID: "ask", Type: "llm", Model: "gpt-test", PromptTemplate: tmpl,
-			PromptInputs: map[string]any{"workflow_id": "${run.workflow_id}", "root_workflow_id": "${run.root_workflow_id}"},
+			PromptInputs: map[string]any{"workflow_id": "${run.workflow_id}", "root_workflow_id": "${run.root_workflow_id}", "run_id": "${run.run_id}"},
 		}},
 	}
 	require.NoError(t, ValidatePromptMappings(valid))
@@ -75,7 +78,7 @@ func TestRunVariableHintsAndPromptMappings(t *testing.T) {
 	invalid := valid
 	invalid.Steps = []model.Step{{
 		ID: "ask", Type: "llm", Model: "gpt-test", PromptTemplate: tmpl,
-		PromptInputs: map[string]any{"workflow_id": "${run.unknown}", "root_workflow_id": "${run.root_workflow_id}"},
+		PromptInputs: map[string]any{"workflow_id": "${run.unknown}", "root_workflow_id": "${run.root_workflow_id}", "run_id": "${run.run_id}"},
 	}}
 	require.ErrorContains(t, ValidatePromptMappings(invalid), "unavailable prompt input reference run.unknown")
 }

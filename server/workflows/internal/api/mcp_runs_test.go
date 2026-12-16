@@ -32,6 +32,7 @@ func TestMCPTeamRunReads(t *testing.T) {
 		t.Helper()
 		rec := store.RunRecord{WorkflowID: run, DefinitionID: definition, DefinitionVersion: version, TemporalStatus: "completed", TriggerType: "manual", CreatedAt: date + "T00:00:00Z", Input: map[string]any{"value": "private-input"}}
 		if version == 0 {
+			rec.TemporalRunID = documentedRun{}.GetRunID()
 			rec.TriggerType = "draft_test"
 			rec.MCPTestOwner = "another-author"
 		}
@@ -74,7 +75,10 @@ func TestMCPTeamRunReads(t *testing.T) {
 		list := invoke("list_runs", nil, false)
 		require.Contains(t, list, "draft")
 		require.NotContains(t, list, "sandbox")
-		require.Contains(t, invoke("get_run", map[string]any{"run": "draft"}, false), `"public":"ok"`)
+		require.Contains(t, list, documentedRun{}.GetRunID())
+		details := invoke("get_run", map[string]any{"run": "draft"}, false)
+		require.Contains(t, details, `"public":"ok"`)
+		require.Contains(t, details, `"run_id":"`+documentedRun{}.GetRunID()+`"`)
 		invoke("cancel_run", map[string]any{"run": "draft"}, true)
 	})
 	t.Run("personal details", func(t *testing.T) {
@@ -95,7 +99,7 @@ func TestMCPTeamRunReads(t *testing.T) {
 	t.Run("personal history", func(t *testing.T) {
 		raw, err := call(editor, "list_runs", mcp.Arguments{Limit: 1})
 		require.NoError(t, err)
-		require.JSONEq(t, `{"items":[{"id":"draft","definition_id":"main","status":"completed","version":0,"created_at":"2026-01-02T00:00:00Z"}],"next_cursor":"1"}`, raw)
+		require.JSONEq(t, `{"items":[{"id":"draft","run_id":"22222222-2222-4222-8222-222222222222","definition_id":"main","status":"completed","version":0,"created_at":"2026-01-02T00:00:00Z"}],"next_cursor":"1"}`, raw)
 		raw, err = call(editor, "list_runs", mcp.Arguments{After: "1", Limit: 1})
 		require.NoError(t, err)
 		require.JSONEq(t, `{"items":[{"id":"earlier","definition_id":"main","status":"completed","version":1,"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":""}`, raw)

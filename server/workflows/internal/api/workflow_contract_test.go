@@ -14,6 +14,7 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/stretchr/testify/require"
+	commonpb "go.temporal.io/api/common/v1"
 	enumspb "go.temporal.io/api/enums/v1"
 	workflowpb "go.temporal.io/api/workflow/v1"
 	"go.temporal.io/api/workflowservice/v1"
@@ -31,12 +32,13 @@ func (r documentedRun) GetRunID() string { return "22222222-2222-4222-8222-22222
 
 type documentedClient struct {
 	client.Client
-	id          string
-	input       model.RunInput
-	status      enumspb.WorkflowExecutionStatus
-	cancelledID string
-	resumedID   string
-	resumeEvent model.WorkflowEvent
+	id           string
+	input        model.RunInput
+	status       enumspb.WorkflowExecutionStatus
+	queriedRunID string
+	cancelledID  string
+	resumedID    string
+	resumeEvent  model.WorkflowEvent
 }
 
 func (c *documentedClient) ExecuteWorkflow(_ context.Context, options client.StartWorkflowOptions, _ any, args ...any) (client.WorkflowRun, error) {
@@ -44,9 +46,10 @@ func (c *documentedClient) ExecuteWorkflow(_ context.Context, options client.Sta
 	return documentedRun{id: c.id}, nil
 }
 func (c *documentedClient) DescribeWorkflowExecution(context.Context, string, string) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
-	return &workflowservice.DescribeWorkflowExecutionResponse{WorkflowExecutionInfo: &workflowpb.WorkflowExecutionInfo{Status: c.status}}, nil
+	return &workflowservice.DescribeWorkflowExecutionResponse{WorkflowExecutionInfo: &workflowpb.WorkflowExecutionInfo{Status: c.status, Execution: &commonpb.WorkflowExecution{WorkflowId: c.id, RunId: documentedRun{}.GetRunID()}}}, nil
 }
-func (c *documentedClient) QueryWorkflow(context.Context, string, string, string, ...any) (converter.EncodedValue, error) {
+func (c *documentedClient) QueryWorkflow(_ context.Context, _ string, runID string, _ string, _ ...any) (converter.EncodedValue, error) {
+	c.queriedRunID = runID
 	return nil, errors.New("worker query unavailable")
 }
 func (c *documentedClient) CancelWorkflow(_ context.Context, id, _ string) error {
@@ -127,6 +130,8 @@ func TestDocumentedWorkflowAPI(t *testing.T) {
 		var snapshot map[string]any
 		require.NoError(t, json.Unmarshal(status.Body.Bytes(), &snapshot))
 		require.Equal(t, tc.wire, snapshot["temporal_status"])
+		require.Equal(t, response["run_id"], snapshot["run_id"])
+		require.Equal(t, response["run_id"], c.queriedRunID)
 		require.Contains(t, snapshot, "state")
 		require.Nil(t, snapshot["state"])
 	}

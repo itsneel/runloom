@@ -376,8 +376,7 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 		if err != nil {
 			return err
 		}
-		w.Header().Set("Location", "/api/v1/runs/"+id)
-		writeJSON(w, 202, map[string]any{"id": id, "definition_id": body.DefinitionID, "version": version, "status": existing.Status})
+		writeConsumerStart(w, existing)
 		return nil
 	}
 	if found && existing.TemporalRunID == "" && consumer.Terminal(existing.Status) {
@@ -415,7 +414,7 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	}
 	if errors.Is(err, store.ErrRetired) {
 		if found && existing.TemporalRunID != "" {
-			writeJSON(w, 202, map[string]any{"id": id, "definition_id": body.DefinitionID, "version": version, "status": existing.Status})
+			writeConsumerStart(w, existing)
 			return nil
 		}
 		if pruned, pErr := g.ConsumerStore.IsPruned(r.Context(), a.ClientID, id); pErr != nil {
@@ -569,8 +568,7 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	if err != nil {
 		return err
 	}
-	w.Header().Set("Location", "/api/v1/runs/"+id)
-	writeJSON(w, 202, map[string]any{"id": id, "definition_id": body.DefinitionID, "version": version, "status": run.Status})
+	writeConsumerStart(w, run)
 	return nil
 }
 
@@ -1008,6 +1006,22 @@ func (g *Gateway) refreshConsumerRun(ctx context.Context, s *Server, a consumer.
 		return nil
 	})
 }
+
+func writeConsumerStart(w http.ResponseWriter, run consumer.Run) {
+	w.Header().Set("Location", "/api/v1/runs/"+run.ID)
+	writeJSON(w, http.StatusAccepted, consumerRunSummary(run))
+}
+
+// The stable id addresses consumer routes. Only expose a run_id confirmed
+// by Temporal, since a pending reservation may not have an execution yet.
+func consumerRunSummary(run consumer.Run) map[string]any {
+	out := map[string]any{"id": run.ID, "definition_id": run.DefinitionID, "version": run.Version, "status": run.Status}
+	if run.TemporalRunID != "" {
+		out["run_id"] = run.TemporalRunID
+	}
+	return out
+}
+
 func (g *Gateway) consumerRuns(w http.ResponseWriter, r *http.Request, s *Server, a consumer.Account) error {
 	limit, after, err := pageOptions(r)
 	if err != nil {
@@ -1049,7 +1063,9 @@ scan:
 				next = strconv.FormatInt(cursor, 10)
 				break scan
 			}
-			items = append(items, map[string]any{"id": run.ID, "definition_id": run.DefinitionID, "version": run.Version, "status": run.Status, "created_at": run.CreatedAt})
+			item := consumerRunSummary(run)
+			item["created_at"] = run.CreatedAt
+			items = append(items, item)
 			cursor = run.Sequence
 		}
 		if len(rows) < batchSize {
@@ -1106,7 +1122,8 @@ func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server,
 		writeJSON(w, 202, map[string]any{"id": id, "cancel_requested": true})
 		return nil
 	}
-	response := map[string]any{"id": id, "definition_id": run.DefinitionID, "version": run.Version, "status": run.Status, "created_at": run.CreatedAt}
+	response := consumerRunSummary(run)
+	response["created_at"] = run.CreatedAt
 	// Budget pauses remain nonterminal in Temporal. Expose only a safe reason,
 	// never policy names, project spend, node data or another consumer's usage.
 	if run.TemporalRunID != "" && !consumer.Terminal(run.Status) {

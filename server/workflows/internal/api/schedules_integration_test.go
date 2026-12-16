@@ -67,9 +67,9 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 		require.Equal(t, status, result.Code, result.Body.String())
 		return result
 	}
-	child := model.Definition{SchemaVersion: "1.0", ID: "child", Name: "Child", InputSchema: map[string]any{"type": "object", "required": []any{"value"}}, Steps: []model.Step{{ID: "gate", Type: "callback", CallbackKey: "ready", Prompt: "Await callback", OnTimeout: "fail"}}, Output: map[string]any{"value": "${input.value}", "approved": "${steps.gate.output.payload.approved}"}}
+	child := model.Definition{SchemaVersion: "1.0", ID: "child", Name: "Child", InputSchema: map[string]any{"type": "object", "required": []any{"value"}}, Steps: []model.Step{{ID: "gate", Type: "callback", CallbackKey: "ready", Prompt: "Await callback", OnTimeout: "fail"}}, Output: map[string]any{"value": "${input.value}", "approved": "${steps.gate.output.payload.approved}", "child_run_id": "${run.run_id}"}}
 	child.Kind = "child"
-	parent := model.Definition{SchemaVersion: "1.0", ID: "parent", Name: "Parent", Steps: []model.Step{{ID: "child-call", Type: "subworkflow", DefinitionID: "child", Version: 1, With: map[string]any{"value": "${input.value}"}}}, Output: "${steps.child-call.output}"}
+	parent := model.Definition{SchemaVersion: "1.0", ID: "parent", Name: "Parent", Steps: []model.Step{{ID: "child-call", Type: "subworkflow", DefinitionID: "child", Version: 1, With: map[string]any{"value": "${input.value}"}}}, Output: map[string]any{"value": "${steps.child-call.output.value}", "approved": "${steps.child-call.output.approved}", "child_run_id": "${steps.child-call.output.child_run_id}", "run_id": "${run.run_id}"}}
 	publish := func(value model.Definition) {
 		call("POST", "/api/v1/studio/definitions", value, 200)
 		call("POST", "/api/v1/studio/definitions/"+value.ID+"/publish", map[string]any{}, 200)
@@ -228,6 +228,11 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 	require.NoError(t, c.GetWorkflow(ctx, parentID, "").Get(ctx, &result))
 	require.Equal(t, "pinned", result.Output.(map[string]any)["value"])
 	require.Equal(t, true, result.Output.(map[string]any)["approved"])
+	parentDesc, err := c.DescribeWorkflowExecution(ctx, parentID, "")
+	require.NoError(t, err)
+	require.Equal(t, parentDesc.WorkflowExecutionInfo.Execution.RunId, result.Output.(map[string]any)["run_id"])
+	require.Equal(t, childRecord.TemporalRunID, result.Output.(map[string]any)["child_run_id"])
+	require.NotEqual(t, childRecord.TemporalRunID, parentDesc.WorkflowExecutionInfo.Execution.RunId)
 	for _, id := range []string{parentID, childID} {
 		call("GET", "/api/v1/studio/runs/"+id, nil, 200)
 		events, err := b.ListAudit(id, "", 100)

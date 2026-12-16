@@ -278,6 +278,56 @@ func responseID(t *testing.T, w *httptest.ResponseRecorder) string {
 	return v.ID
 }
 
+func responseRunID(t *testing.T, w *httptest.ResponseRecorder) string {
+	t.Helper()
+	var value struct {
+		RunID string `json:"run_id"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &value))
+	require.NotEmpty(t, value.RunID)
+	return value.RunID
+}
+
+func TestConsumerExecutionIdentifiers(t *testing.T) {
+	f := newConsumerFixture(t)
+	account, other := f.account(), f.account()
+	const path = "/api/v1/runs"
+	post := func() *httptest.ResponseRecorder {
+		return f.call("POST", path, account.ClientID, "execution-id", startBody())
+	}
+	start := post()
+	require.Equal(t, 202, start.Code, start.Body.String())
+	id, execution := responseID(t, start), responseRunID(t, start)
+	require.Equal(t, documentedRun{}.GetRunID(), execution)
+	require.NotEqual(t, id, execution)
+	require.Equal(t, path+"/"+id, start.Header().Get("Location"))
+	require.Equal(t, execution, responseRunID(t, post()))
+	status := f.call("GET", path+"/"+id, account.ClientID, "", nil)
+	require.Equal(t, id, responseID(t, status))
+	require.Equal(t, execution, responseRunID(t, status))
+	require.Equal(t, 404, f.call("GET", path+"/"+execution, account.ClientID, "", nil).Code)
+	for _, endpoint := range []string{path, path + "/" + id} {
+		require.NotContains(t, f.call("GET", endpoint, other.ClientID, "", nil).Body.String(), execution)
+	}
+	// A reservation may be listed while its start is still unconfirmed.
+	_, res, err := f.g.ConsumerStore.Reserve(t.Context(), account.ClientID, consumer.Run{ID: "pending-run", DefinitionID: "main", Version: 1, Status: "pending", CreatedAt: time.Now().UTC()}, account.MaxConcurrentRuns)
+	require.NoError(t, err)
+	require.Equal(t, consumer.ReservationCreated, res)
+	var list struct {
+		Items []map[string]any `json:"items"`
+	}
+	w := f.call("GET", path, account.ClientID, "", nil)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &list))
+	require.Len(t, list.Items, 2)
+	require.Equal(t, id, list.Items[0]["id"])
+	require.Equal(t, execution, list.Items[0]["run_id"])
+	require.NotContains(t, list.Items[1], "run_id")
+	pending := f.call("GET", path+"/pending-run", account.ClientID, "", nil)
+	require.Equal(t, 200, pending.Code, pending.Body.String())
+	require.NotContains(t, pending.Body.String(), `"run_id"`)
+}
+
 func TestConsumerAuthorizationRedactionAndSecrets(t *testing.T) {
 	f := newConsumerFixture(t)
 	a := f.account()
@@ -385,6 +435,7 @@ func TestConsumerLostResponseAndStaleStart(t *testing.T) {
 	w = f.call("POST", "/api/v1/runs", a.ClientID, "lost-key", startBody())
 	require.Equal(t, 202, w.Code, w.Body.String())
 	require.Equal(t, 1, f.c.starts)
+	require.Equal(t, documentedRun{}.GetRunID(), responseRunID(t, w))
 	key := "stale-key"
 	id := f.team + "-consumer-" + uuid.NewSHA1(uuid.NameSpaceOID, []byte(a.ClientID+":"+hashValue(key))).String()
 	request := struct {
@@ -554,6 +605,12 @@ func TestConsumerOpenAPI(t *testing.T) {
 	var spec map[string]any
 	require.NoError(t, json.Unmarshal(consumerOpenAPI, &spec))
 	require.Equal(t, "3.0.3", spec["openapi"])
+	schemas := spec["components"].(map[string]any)["schemas"].(map[string]any)
+	run := schemas["Run"].(map[string]any)
+	runID := run["properties"].(map[string]any)["run_id"].(map[string]any)
+	require.Equal(t, "string", runID["type"])
+	require.Equal(t, "uuid", runID["format"])
+	require.NotContains(t, run["required"], "run_id")
 	paths := spec["paths"].(map[string]any)
 	require.Len(t, paths, 8)
 	responses := func(path, method string) map[string]any {
@@ -594,6 +651,8 @@ func TestConsumerRetirementPreservesExistingRun(t *testing.T) {
 	repeated := f.call("POST", "/api/v1/runs", a.ClientID, "before-retirement", startBody())
 	require.Equal(t, 202, repeated.Code)
 	require.Equal(t, id, responseID(t, repeated))
+	require.Equal(t, responseRunID(t, start), responseRunID(t, repeated))
+	require.Equal(t, "/api/v1/runs/"+id, repeated.Header().Get("Location"))
 	require.Equal(t, 1, f.c.starts)
 	require.Equal(t, 200, f.call("GET", "/api/v1/runs/"+id, a.ClientID, "", nil).Code)
 }
