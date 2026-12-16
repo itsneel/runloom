@@ -11,6 +11,30 @@ const schedule = JSON.parse(
 );
 const spec = studioSpec(workflow, schedule);
 
+test('destination creation and updates share the optional webhook signing contract', () => {
+  for (const operation of [
+    spec.paths['/webhook-destinations'].post,
+    spec.paths['/webhook-destinations/{id}'].put,
+  ]) {
+    const body = operation.requestBody.content['application/json'].schema;
+    assert.equal(body.properties.signing.$ref, '#/components/schemas/WebhookSigning');
+    assert(!body.required.includes('signing'));
+  }
+  const signing = spec.components.schemas.WebhookSigning;
+  assert.deepEqual(signing.default, {
+    content: 'id_timestamp_body',
+    encoding: 'hex',
+    header: 'Webhook-Signature',
+    prefix: 'sha256=',
+  });
+  assert.deepEqual(signing.properties.content.enum, [
+    'id_timestamp_body',
+    'timestamp_body',
+    'body',
+  ]);
+  assert.deepEqual(signing.properties.encoding.enum, ['hex', 'base64']);
+});
+
 test('generation retains draft-only workflow and empty-project deletion contracts', () => {
   for (const [path, id, extraStatus] of [
     ['/definitions/{id}', 'deleteDraftWorkflow', '423'],

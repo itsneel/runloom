@@ -45,6 +45,25 @@ export function studioSpec(workflow, schedule) {
     output: '${steps.echo.output}',
   };
   const schemas = {
+    WebhookSigning: {
+      ...obj(
+        {
+          content: enumeration(['id_timestamp_body', 'timestamp_body', 'body']),
+          encoding: enumeration(['hex', 'base64']),
+          header: { ...str(), pattern: '^[a-zA-Z][a-zA-Z0-9-]{0,99}$' },
+          prefix: { ...str(), pattern: '^[!-~]{0,32}$' },
+        },
+        ['content', 'encoding', 'header'],
+      ),
+      description:
+        'Omit signing on create to use the defaults. Omit it on update to preserve the existing format, including legacy Standard Webhooks. Configurable signatures use only the current key, including the whsec_ prefix, as UTF-8 text.',
+      default: {
+        content: 'id_timestamp_body',
+        encoding: 'hex',
+        header: 'Webhook-Signature',
+        prefix: 'sha256=',
+      },
+    },
     ExecutionMetadata: {
       type: 'object',
       readOnly: true,
@@ -1548,6 +1567,7 @@ export function studioSpec(workflow, schedule) {
       secret_headers: object,
       delivery: object,
       revision: integer(),
+      signing: ref('WebhookSigning'),
       unsigned: bool,
     },
     ['name', 'url'],
