@@ -108,3 +108,23 @@ func (v *SecretVault) Resolve(ctx context.Context, team, name string) (string, e
 	}
 	return string(value), nil
 }
+
+// SealWebhook isolates signing keys and protected delivery records from named workflow secrets.
+func (v *SecretVault) SealWebhook(team, id string, value []byte) (string, error) {
+	if v == nil || team == "" || id == "" {
+		return "", fmt.Errorf("webhook encryption unavailable")
+	}
+	nonce := make([]byte, v.cipher.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return "", err
+	}
+	return base64.StdEncoding.EncodeToString(v.cipher.Seal(nonce, nonce, value, []byte("webhook\x00"+team+"\x00"+id))), nil
+}
+func (v *SecretVault) OpenWebhook(team, id, value string) ([]byte, error) {
+	sealed, err := base64.StdEncoding.DecodeString(value)
+	if v == nil || err != nil || len(sealed) < v.cipher.NonceSize() {
+		return nil, fmt.Errorf("webhook encryption unavailable")
+	}
+	n := v.cipher.NonceSize()
+	return v.cipher.Open(nil, sealed[:n], sealed[n:], []byte("webhook\x00"+team+"\x00"+id))
+}
