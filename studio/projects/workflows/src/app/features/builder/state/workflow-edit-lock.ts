@@ -73,7 +73,15 @@ export class WorkflowEditLock {
       if (!raw) return;
       sessionStorage.removeItem(reloadKey);
       const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-      if (navigation?.type !== 'reload' || !this.context.canEdit()) return;
+      if (!this.context.canEdit()) return;
+      if (navigation?.type !== 'reload') {
+        // Keycloak login-required redirects a reload back to this path as a
+        // navigation. Its callback query has already been removed from location.
+        if (navigation?.type !== 'navigate' || !navigation.name) return;
+        const callback = new URL(navigation.name);
+        if (callback.pathname !== location.pathname || !callback.searchParams.has('code') ||
+            !callback.searchParams.has('state')) return;
+      }
       const saved = JSON.parse(raw);
       if (saved.scope && saved.scope === this.context.editorScope() && saved.path === location.pathname &&
           typeof saved.id === 'string' && typeof saved.token === 'string' &&

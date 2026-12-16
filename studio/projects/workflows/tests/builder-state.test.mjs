@@ -168,7 +168,7 @@ test('reload transfers a live lease once, only to the same editor, team and path
   const navigation = { type: 'reload' };
   const { WorkflowEditLock } = loadTypeScript(new URL(feature + 'state/workflow-edit-lock.ts', import.meta.url), {
     globals: {
-      location, performance: { getEntriesByType: () => [navigation] },
+      location, URL, performance: { getEntriesByType: () => [navigation] },
       sessionStorage: {
         setItem: (key, value) => storage.set(key, value),
         getItem: key => storage.get(key),
@@ -191,7 +191,11 @@ test('reload transfers a live lease once, only to the same editor, team and path
   }
   lease.prepareReload();
   navigation.type = 'navigate';
+  navigation.name = 'https://studio.example/workflows/definitions/demo';
   assert.equal(lease.takeReload(), undefined);
+  lease.prepareReload();
+  navigation.name += '?state=fixture&code=fixture';
+  assert.equal(lease.takeReload().token, lease.editingToken);
   navigation.type = 'reload';
   lease.prepareReload();
   location.pathname += '-other';
