@@ -24,12 +24,46 @@
       }
     </select></label
   >
+  @if (scope() === "team") {
+    <label
+      >Group
+      <select
+        #groupFilter aria-label="Group"
+        [value]="filterGroup()"
+        (change)="filterGroup.set(groupFilter.value); page.set(0)"
+      >
+        <option value="">All groups</option>
+        @for (name of groups(); track name) {
+          <option [value]="name">{{ name }}</option>
+        }
+      </select></label
+    >
+    <label
+      >Reviewer
+      <select
+        #person
+        [value]="reviewer()"
+        (change)="reviewer.set(person.value); page.set(0)"
+      >
+        <option value="">All reviewers</option>
+        @for (name of reviewers(); track name) {
+          <option [value]="name">{{ name }}</option>
+        }
+      </select></label
+    >
+  }
   <label
     ><input
       #test
       type="checkbox"
       [checked]="includeTests()"
-      (change)="includeTests.set(test.checked); workflow.set(''); page.set(0)"
+      (change)="
+        includeTests.set(test.checked);
+        workflow.set('');
+        filterGroup.set('');
+        reviewer.set('');
+        page.set(0)
+      "
     />
     Include tests</label
   >
@@ -144,6 +178,61 @@
         }
       </article>
     </div>
+    @if (scope() === "team") {
+      <article>
+        <div class="tools">
+          <h2>Team workload</h2>
+          <label class="push"
+            >Group by
+            <select
+              #by
+              [value]="dimension()"
+              (change)="dimension.set($any(by.value))"
+            >
+              <option value="reviewer">Reviewer</option>
+              <option value="group">Review group</option>
+              <option value="definition">Workflow</option>
+              <option value="task">Approval node</option>
+            </select>
+          </label>
+        </div>
+        <div class="scroll">
+          <table aria-label="Team workload">
+            <thead>
+              <tr>
+                <th>{{ by.selectedOptions[0]?.text }}</th>
+                <th>Open</th>
+                <th>Overdue</th>
+                <th>Completed</th>
+                <th>Avg. resolution</th>
+                <th>On time</th>
+                <th>Handed off</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of workload(); track row.name) {
+                <tr>
+                  <td>{{ row.name }}</td>
+                  <td>{{ row.open }}</td>
+                  <td [class.danger]="row.overdue">{{ row.overdue }}</td>
+                  <td>{{ row.completed }}</td>
+                  <td>{{ row.resolution }}</td>
+                  <td>{{ row.sla }}</td>
+                  <td>{{ row.escalated }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="tools">
+          <strong class="age">Backlog age</strong>
+          @for (age of aging(); track age.name) {
+            <span>{{ age.name }} · {{ age.count }}</span>
+          }
+          <span class="push">{{ s.unassigned }} unassigned</span>
+        </div>
+      </article>
+    }
     <article>
       <h2>Review activity</h2>
       <div class="scroll">
@@ -151,6 +240,9 @@
           <thead>
             <tr>
               <th>Workflow and task</th>
+              @if (scope() === "team") {
+                <th>Group and reviewer</th>
+              }
               <th>Received</th>
               <th>Status</th>
               <th>Resolution</th>
@@ -168,6 +260,11 @@
                   }
                   <small>{{ r.task }}</small>
                 </td>
+                @if (scope() === "team") {
+                  <td>
+                    {{ r.group }}<small>{{ r.reviewer || "Unassigned" }}</small>
+                  </td>
+                }
                 <td>{{ r.opened | date: "MMM d, HH:mm" : "+0530" }}</td>
                 <td>
                   {{
@@ -185,13 +282,17 @@
                   {{ r.due ? (r.due | date: "MMM d, HH:mm" : "+0530") : "—" }}
                 </td>
                 <td>
-                  <button
-                    title="Open run timeline"
-                    [attr.aria-label]="'Open run ' + r.run"
-                    (click)="inspect.emit(r)"
-                  >
-                    ↗
-                  </button>
+                  @if (r.group === group()) {
+                    <button
+                      title="Open run timeline"
+                      [attr.aria-label]="'Open run ' + r.run"
+                      (click)="inspect.emit(r)"
+                    >
+                      ↗
+                    </button>
+                  } @else {
+                    <small>Group only</small>
+                  }
                 </td>
               </tr>
             }

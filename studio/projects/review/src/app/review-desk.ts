@@ -194,8 +194,9 @@ export class ReviewDesk implements OnInit {
   readonly entries = signal<Partial<Record<string, string | number | boolean>>>(
     {},
   );
-  readonly report = signal<"mine" | undefined>(undefined);
-  showReport(scope: "mine") {
+  readonly report = signal<"mine" | "team" | undefined>(undefined);
+  showReport(scope: "mine" | "team") {
+    if (scope === "team" && this.team()?.role !== "review_manager") return;
     if (this.busy() || !this.team()?.role || !this.leave()) return;
     this.closeTaskAfterLeave();
     this.roster.set(false);

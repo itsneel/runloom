@@ -188,3 +188,12 @@ td button {
     margin-left: 0;
   }
 }
+article + article:not(.metrics article, .panels article) {
+  margin-top: 16px;
+}
+.age {
+  font-size: 14px;
+}
+.tools h2 {
+  margin: 0;
+}

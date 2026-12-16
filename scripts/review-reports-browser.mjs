@@ -30,7 +30,9 @@ try{
       if(path.includes('/tasks?'))return {tasks:[],next:''};
       if(path.includes('/reports?')){
         if(window.deny)throw new Error('Access denied');
-        const data=desk.session.reviewGroup==='Invoices'?rows:[];
+        const data=path.includes('scope=team') ? rows.map((r,i)=>({...r,
+          group:i%3?'Invoices':'Returns',draft:i!==18&&r.draft,reviewer:i===18?'':['sam@example.test','alex@example.test','lee@example.test'][i%3]})) :
+          desk.session.reviewGroup==='Invoices'?rows:[];
         return {ready:!window.pending,generated_at:at(6),stale:!!window.stale,rows:path.endsWith('offset=0')?data.slice(0,10):data.slice(9),next:path.endsWith('offset=0')?50:0,partial:false,as_of:at(0)};
       }
       throw new Error('Unexpected '+path);
@@ -72,6 +74,23 @@ try{
   await button('Refresh').click();
   await page.getByRole('alert').waitFor();
   assert.equal(await page.locator('tbody tr').count(),0);
+  await page.evaluate(()=>{window.pending=false;window.deny=false;window.stale=false;window.reportTeam.role='review_manager';});
+  await button('Inbox').click();
+  await button('Team performance').click();
+  await page.getByText('Team workload',{exact:true}).first().waitFor();
+  const table=page.getByRole('table',{name:'Team workload'});
+  assert.equal(await table.locator('tbody tr').count(),4);
+  await capture('team-performance');
+  await page.getByLabel('Group by').selectOption('group');
+  await table.getByText('Returns').waitFor();
+  assert.equal(await table.locator('tbody tr').count(),2);
+  await page.getByLabel('Group',{exact:true}).selectOption('Returns');
+  await page.getByText('Group only').first().waitFor();
+  assert.equal(await page.getByRole('button',{name:/Open run /}).count(),0);
+  await page.setViewportSize({width:390,height:844});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await button('My performance').click();
+  await table.waitFor({state:'detached'});
   assert.deepEqual(errors,[]);
-  console.log('PASS: personal metrics, pagination, filters, CSV, group changes and revoked access');
+  console.log('PASS: personal metrics, pagination, filters, CSV, group changes revoked access and team workload');
 }finally{await browser.close()}

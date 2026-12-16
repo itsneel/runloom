@@ -87,6 +87,12 @@ Resolution measures elapsed time from receipt by the group to the decision. Queu
 
 Select the arrow beside a task to see its timeline. **Export CSV** downloads the filtered activity across all loaded pages. The CSV includes the cutoff and calculation timestamps. Use **Load older runs** to read more saved rows. **Refresh** only reads the latest saved report. Decisions made today first appear after the next daily calculation.
 
+### Team performance
+
+Review managers can open **Team performance** to see the daily snapshot across their team. Filter by workflow, group or reviewer. Use **Group by** to compare reviewers, groups, workflows or approval nodes. The workload table counts group visits. A task handed to another group closes one visit and opens another. **Backlog age** measures time in the receiving group at the cutoff.
+
+The activity table shows operational data for all groups. The timeline arrow opens a live case only for the selected inbox group. Switch the group in **Inbox** first if you belong to several. The team report uses the same previous-day cutoff as **My performance**. For live queues, open **Inbox**.
+
 ### Try the invoice review sample
 
 1. In Runloom Studio, open a project, choose **Invoice discrepancy review** under **Example**, and select an existing review group. If the group list is empty, add a reviewer to a group in the Review application, then choose **Refresh groups**.
