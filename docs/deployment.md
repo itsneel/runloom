@@ -130,6 +130,8 @@ To publish the chart to an OCI registry after authenticating with `helm registry
 
 ### Development cluster
 
+The Helm development profile and [Docker Compose](../compose/compose.yaml) use Temporal CLI 1.10.2 for the bundled development server. For native development, check `temporal --version` before running `make run-temporal`. Helm uses `development.temporalImage` for the bundled server only. Hosted installations with `development.enabled=false` continue to use the external Temporal service at `temporal.address`.
+
 Run the following from the repository root. Install Docker Desktop/Engine, kind, kubectl, Helm (3 or 4), Make and a supported Node.js version first; start the local Docker daemon. The commands do not install system tools or alter Docker Desktop resource allocations. Allow enough Docker memory/disk for the independent application/bootstrap image builds, identity services, Temporal and application databases.
 
 ```bash
