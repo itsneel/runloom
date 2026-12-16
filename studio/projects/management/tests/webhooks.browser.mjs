@@ -17,6 +17,10 @@ await page.route('**/api/**', route => {
   if (path.endsWith('/auth/config')) return route.fulfill({status: 503, json: {}});
   let json = [];
   if (path.endsWith('/webhook-destinations')) json={items:[{name:'Finance notifications',id:'wh_finance',status:'active',authentication:{type:'bearer'},delivery:{},url:'https://example.org/events'}],usage:{wh_finance:{invoice:'Invoice processing'}},limit:512};
+  if (path.endsWith('/webhook-deliveries')) {
+    const delivery={id:'del_test',event:'run.completed',destination_id:'wh_finance',status:'failed',attempts:[{status:503,duration_ms:23}]};
+    json=new URL(route.request().url()).searchParams.get('id')?{delivery,payload:{sample:'invoice'}}:{items:[delivery],total:1,counts:{failed:1}};
+  }
   if (path.endsWith('/hierarchy')) json = {root: org, children: [], max_children: 3};
   if (path.endsWith('/orgs/creation')) json = {can_create: true, can_create_root: true, parents: [], max_children: 3};
   if (path.endsWith('/environment')) json = {};
@@ -48,6 +52,13 @@ try {
  await button('Edit destination').click();
  await page.waitForFunction(()=>document.querySelector('input[name=name]')?.value==='Finance notifications');
  assert.equal(await page.getByLabel('Name',{exact:true}).inputValue(),'Finance notifications');
+ await button('Cancel').click();
+ await button('Failed deliveries').click();
+ await page.getByLabel('Select del_test').check();
+ assert.ok(await button('Replay selected (1)').isEnabled());
+ await button('Inspect delivery').click();
+ await page.getByText(/HTTP 503/).waitFor();
+ await page.getByText(/"sample"/).waitFor();
  assert.deepEqual(writes,[]);
  assert.deepEqual(errors,[]);
 }finally{await browser.close()}

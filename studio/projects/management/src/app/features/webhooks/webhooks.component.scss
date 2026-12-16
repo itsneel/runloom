@@ -71,3 +71,12 @@ dialog .tools {
 dialog[open] {
   display: block;
 }
+.failure {
+  color: var(--rl-danger, #c14442);
+}
+dialog {
+  overflow-wrap: anywhere;
+}
+pre {
+  white-space: pre-wrap;
+}
