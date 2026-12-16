@@ -83,7 +83,7 @@ export class Shell implements OnInit {
   projectsView = false;
   accountView = false;
   mcpView = false;
-  managementSection: ManagementSection = 'teams';
+  managementSection: ManagementSection | 'webhooks' = 'teams';
   sidebarCollapsed = false;
   workspaceSwitcherOpen = false;
   mobileOpen = false;
@@ -139,6 +139,7 @@ export class Shell implements OnInit {
       accounts: 'Service accounts',
       secrets: 'Secrets and variables',
       connections: 'Connections',
+      webhooks: 'Webhooks',
       analytics: 'Cost analytics',
       budgets: 'Soft and Hard Limit Policies',
       prompts: 'Prompt library',
@@ -416,7 +417,7 @@ export class Shell implements OnInit {
     }
     if (await this.router.navigateByUrl('/workflows/projects')) this.closeMobile();
   }
-  async openManagement(section?: ManagementSection): Promise<void> {
+  async openManagement(section?: ManagementSection | 'webhooks'): Promise<void> {
     if (this.busy) return;
     if (section && this.manage && this.managementSection === section) {
       this.closeMobile();

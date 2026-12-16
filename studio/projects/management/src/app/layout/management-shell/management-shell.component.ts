@@ -1,3 +1,4 @@
+import { Webhooks } from '../../features/webhooks/webhooks.component';
 import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import { CommonModule } from '@angular/common';
 import {
@@ -44,7 +45,7 @@ type TeamMember = Member & { inherited?: boolean };
     ServiceAccounts,
     WorkflowSecrets,
     WorkflowVariables,
-    Connections,
+    Connections, Webhooks,
     CostAnalytics,
     BudgetPolicies,
     Notice,
@@ -58,7 +59,7 @@ type TeamMember = Member & { inherited?: boolean };
   styleUrl: './management-shell.component.scss',
 })
 export class Management implements OnChanges, OnDestroy {
-  @Input() managementSection: ManagementSection = 'teams';
+  @Input() managementSection: ManagementSection | 'webhooks' = 'teams';
   @Input() orgId = '';
   @Input() teamId = '';
   configurationView: 'secrets' | 'variables' = 'secrets';
@@ -101,6 +102,7 @@ export class Management implements OnChanges, OnDestroy {
       accounts: 'Service accounts',
       secrets: 'Secrets and variables',
       connections: 'Connections',
+      webhooks: 'Webhooks',
       analytics: 'Cost analytics',
       budgets: 'Soft and Hard Limit Policies',
       prompts: 'Prompt library',
@@ -217,7 +219,7 @@ export class Management implements OnChanges, OnDestroy {
     this.candidateError = '';
     if (
       this.manage &&
-      ['analytics', 'budgets', 'prompts', 'runs', 'schedules', 'connections'].includes(
+      ['analytics', 'budgets', 'prompts', 'runs', 'schedules', 'connections', 'webhooks'].includes(
         this.managementSection,
       )
     ) {

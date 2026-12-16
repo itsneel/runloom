@@ -150,6 +150,7 @@
           <runloom-icon name="building" /><span class="nav-text">Organization</span>
         </button>
         </div>
+        <button aria-label="Webhooks" [class.active]="manage && managementSection === 'webhooks'" [attr.aria-current]="manage && managementSection === 'webhooks' ? 'page' : null" [disabled]="busy || !auth.team()" (click)="openManagement('webhooks')"><runloom-icon name="target" /><span class="nav-text">Webhooks</span></button>
         @if (auth.canEdit()) {
           <div class="management-group" role="group" aria-labelledby="management-secrets-heading">
           <h3 id="management-secrets-heading" class="nav-label management-group-heading">Secrets &amp; access</h3>

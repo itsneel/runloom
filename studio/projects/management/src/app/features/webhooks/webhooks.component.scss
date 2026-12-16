@@ -1,0 +1,73 @@
+.tools,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tools {
+  margin: 12px 0;
+}
+.tools h2 {
+  margin: 0 auto 0 0;
+}
+.tools input,
+.tools select {
+  width: auto;
+  max-width: 100%;
+}
+.actions {
+  gap: 3px;
+  flex-wrap: nowrap;
+}
+.table-scroll {
+  overflow: auto;
+}
+table {
+  width: 100%;
+}
+small,
+a {
+  display: block;
+  color: var(--rl-muted);
+}
+strong,
+.live {
+  color: var(--rl-ink);
+}
+.live:before {
+  content: '● ';
+  color: var(--rl-success, #179c75);
+}
+summary {
+  cursor: pointer;
+  color: var(--rl-ink);
+}
+button.primary {
+  background: var(--rl-primary, #534cd6);
+  color: white;
+}
+label {
+  display: grid;
+  gap: 4px;
+}
+label:has([type='checkbox']) {
+  display: flex;
+  align-items: center;
+}
+input[type='checkbox'] {
+  width: auto;
+}
+details label {
+  margin-top: 10px;
+}
+dialog .tools {
+  position: sticky;
+  top: 0;
+  background: var(--rl-surface);
+  padding: 8px 0;
+  z-index: 1;
+}
+dialog[open] {
+  display: block;
+}

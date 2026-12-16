@@ -45,7 +45,7 @@ The shell owns session-aware navigation. Angular routes in `routing/app.routes.t
 
 ## Browser URLs
 
-The workflow application uses `/workflows`. Management uses `/management`, which redirects to `/management/teams`. Its separate tab URLs are `/management/teams`, `/management/organization`, `/management/service-accounts`, `/management/secrets`, `/management/analytics`, `/management/budgets`, `/management/prompts`, `/management/runs`, and `/management/schedules`. `/` defaults to workflows; unknown management paths fall back to teams and other unknown paths to workflows. These are browser routes, not API endpoints or the `/remotes/...` asset paths.
+The workflow application uses `/workflows`. Management uses `/management`, which redirects to `/management/teams`. Its separate tab URLs are `/management/teams`, `/management/organization`, `/management/service-accounts`, `/management/secrets`, `/management/webhooks`, `/management/analytics`, `/management/budgets`, `/management/prompts`, `/management/runs`, and `/management/schedules`. `/` defaults to workflows; unknown management paths fall back to teams and other unknown paths to workflows. These are browser routes, not API endpoints or the `/remotes/...` asset paths.
 
 Refresh, direct links and browser Back/Forward restore the selected application/tab. Organization/team selection still uses the authenticated workspace preference; URLs do not grant access or encode credentials. Existing unsaved-change dialogs guard tab/app changes and browser history navigation. Management remains mounted across its tab changes. Initial routing waits for authentication so an OIDC callback is processed before URL redirects run; sign-in retains the requested tab.
 
