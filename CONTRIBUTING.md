@@ -83,7 +83,11 @@ Create the PostgreSQL test database first; that test leaves records in it. The M
 
 ## Pull request unit tests
 
-GitHub Actions runs the **Unit tests** workflow when a pull request opens or reopens and whenever new commits are pushed, including on draft pull requests. Open the PR’s **Checks** tab for results by Go module or Node project. A new push cancels the previous run for that PR. Run a failing suite locally with `go test ./...` in its module, or `npm ci` followed by `npm test` in its project using the Node version in `.nvmrc`. The Review app currently has a browser journey test and no unit-test script.
+GitHub Actions runs **Unit tests** when a pull request opens, reopens or receives a push, including on draft PRs. A new push cancels the previous run. Open **Select unit tests** in the workflow summary to see which projects were selected. The comparison covers the entire PR since its common ancestor with the target branch. Moving a file between projects selects both.
+
+A website-only PR runs the Website suite. A shared Studio library change runs the library and its four tested apps. A root README-only PR runs the selector and skips both project matrices. Changes to CI, unmapped paths, unavailable or empty diffs, and PRs targeting `release` run every suite. The separate release workflow is unchanged.
+
+Run a failing suite locally with `go test ./...` in its module, or `npm ci` followed by `npm test` in its project using the Node version in `.nvmrc`. The Review app has a browser journey test and no unit-test script. When adding a project or changing shared dependencies, update the [selection rules](scripts/select_pr_tests.py) and run `python3 -B scripts/tests/pr-unit-tests.py` from the repository root.
 
 ## Configure owner approval for GitHub Actions
 

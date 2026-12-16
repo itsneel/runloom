@@ -12,22 +12,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  select:
+    name: Select unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.projects.outputs.go }}
+      node: ${{ steps.projects.outputs.node }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Keep history for the PR merge base, but only check out the selector.
+          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/select_pr_tests.py
+            /scripts/tests/pr-unit-tests.py
+      - name: Check selection rules
+        run: python3 -B scripts/tests/pr-unit-tests.py
+      - name: Select projects from the complete PR diff
+        id: projects
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/select_pr_tests.py
+
   go:
+    needs: select
+    if: needs.select.outputs.go != '[]'
     name: Go / ${{ matrix.module }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        module:
-          - sdk/go-auth
-          - sdk/go-observability
-          - server/assistant
-          - server/auth
-          - server/gateway
-          - server/management
-          - server/workflows
-          - tools/database-setup
+        module: ${{ fromJSON(needs.select.outputs.go) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,21 +69,15 @@ jobs:
         run: go test ./...
 
   node:
+    needs: select
+    if: needs.select.outputs.node != '[]'
     name: Node / ${{ matrix.project }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        project:
-          - Website
-          - docs-site
-          - server/api-docs
-          - studio/libraries/platform
-          - studio/projects/host
-          - studio/projects/management
-          - studio/projects/platform-admin
-          - studio/projects/workflows
+        project: ${{ fromJSON(needs.select.outputs.node) }}
     defaults:
       run:
         working-directory: ${{ matrix.project }}
