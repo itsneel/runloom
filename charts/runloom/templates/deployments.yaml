@@ -1,5 +1,8 @@
 {{- $components := list "api" "worker" "ui" "workflows-ui" "management-ui" "platform-ui" "review-ui" "auth" "workflows" "management" }}
-{{- range $component := $components }}
+{{- if and $.Values.webhooks.enabled $.Values.webhooks.worker.dedicated }}{{- $components = append $components "webhook-worker" }}{{- end }}
+{{- range $deployment := $components }}
+{{- $dedicated := eq $deployment "webhook-worker" }}
+{{- $component := ternary "worker" $deployment $dedicated }}
 {{- if and (eq $component "review-ui") (not $.Values.reviewDashboard.enabled) }}{{- continue }}{{- end }}
 {{- $isUI := has $component (list "ui" "workflows-ui" "management-ui" "platform-ui" "review-ui") }}
 {{- $settings := index $.Values $component }}
@@ -19,12 +22,14 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "runloom.fullname" $ }}-{{ $component }}
+  name: {{ include "runloom.fullname" $ }}-{{ $deployment }}
   labels:
     {{- include "runloom.labels" $ | nindent 4 }}
-    app.kubernetes.io/component: {{ $component }}
+    app.kubernetes.io/component: {{ $deployment }}
 spec:
-  {{- if not (index $.Values.autoscaling.workloads $component).enabled }}
+  {{- if $dedicated }}
+  replicas: {{ $.Values.webhooks.worker.replicas }}
+  {{- else if not (index $.Values.autoscaling.workloads $component).enabled }}
   replicas: {{ $settings.replicas }}
   {{- end }}
   revisionHistoryLimit: 3
@@ -38,12 +43,12 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/instance: {{ $.Release.Name }}
-      app.kubernetes.io/component: {{ $component }}
+      app.kubernetes.io/component: {{ $deployment }}
   template:
     metadata:
       labels:
         {{- include "runloom.labels" $ | nindent 8 }}
-        app.kubernetes.io/component: {{ $component }}
+        app.kubernetes.io/component: {{ $deployment }}
         {{- if and (has $component (list "workflows" "worker")) $.Values.fileOperations.azureWorkloadIdentity }}
         azure.workload.identity/use: "true"
         {{- end }}
@@ -77,6 +82,9 @@ spec:
           imagePullPolicy: {{ $image.pullPolicy }}
           {{- if not $isUI }}
           command: [{{ if $gateway }}"/runloom-gateway"{{ else }}{{ printf "/runloom-%s" $component | quote }}{{ end }}]
+          {{- end }}
+          {{- if and (eq $component "worker") $.Values.webhooks.enabled $.Values.webhooks.worker.dedicated }}
+          args: [{{ ternary "--webhooks-only" "--business-only" $dedicated | quote }}]
           {{- end }}
           ports:
             - name: http

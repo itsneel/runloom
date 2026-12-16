@@ -365,3 +365,7 @@ Runloom Studio shows the team’s used slots and configured limit beside each cr
 | `credentialLimits.serviceAccounts` | 512 | Auth | `RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM` |
 
 Lowering a limit preserves existing entries and allows updates and rotations. Creating another entry requires the team to be below that category’s limit. All database providers share the database connection allowance. All storage providers share the storage connection allowance. Service accounts reserve a slot before provisioning and release it once revocation finishes. Historical revoked accounts remain visible.
+
+### Outgoing webhooks
+
+The Workflows service and worker read the `webhooks` settings in [values.yaml](values.yaml). The worker polls the delivery queue in the existing organization namespaces. Set `webhooks.worker.dedicated=true` to run separate replicas using the worker image. Keep the queue distinct from the business queue. The default three attempts include the first request. Configure the workflow secret vault before creating destinations. Switch all workers before publishing subscriptions.
