@@ -224,3 +224,7 @@ Do not assume every list is cursor-paginated. Consumer lists use `items/next_cur
 ## Source and further reading
 
 The checked implementation is in [Studio routes](../server/workflows/internal/api/server.go), [gateway and management routes](../server/workflows/internal/api/gateway.go), and [service-account management](../server/auth/internal/api/service_accounts.go). The [workflow schema](../spec/workflow.schema.json) defines workflow JSON, including optional saved canvas layout. Regression evidence lives in [team/role tests](../server/workflows/internal/api/gateway_test.go), [consumer boundary tests](../server/workflows/internal/api/consumer_test.go), and [API version routing tests](../server/workflows/internal/api/api_version_test.go). This documentation adds no endpoints, permissions, credentials or deployment changes.
+
+## Outgoing notifications
+
+The [outgoing webhook API](outgoing-webhooks.md) manages shared destinations and delivery history. The inbound trigger endpoint remains separate.
