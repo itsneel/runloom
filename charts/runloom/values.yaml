@@ -436,3 +436,35 @@ docs:
     className: ""
     annotations: {}
     tls: []
+
+webhooks:
+  enabled: true
+  limits:
+    maxDestinationsPerTeam: 512
+    maxSubscriptionsPerWorkflow: 20
+    maxPayloadBytes: 65536
+    maxAttempts: 30
+    maxTimeoutSeconds: 60
+    maxDeliveryAgeHours: 72
+  worker:
+    dedicated: false
+    replicas: 2
+    taskQueue: runloom-webhook-delivery
+    maxConcurrentActivities: 50
+    maxConcurrentWorkflowTasks: 100
+  delivery:
+    defaultTimeoutSeconds: 15
+    defaultMaximumAttempts: 3
+    initialRetrySeconds: 30
+    backoffCoefficient: 2
+    maximumRetrySeconds: 7200
+    defaultDeliveryAgeHours: 24
+  signing:
+    enabledByDefault: true
+    required: false
+    rotationGracePeriodHours: 24
+  reconciliation:
+    intervalSeconds: 60
+  retention:
+    deliveryHistoryDays: 30
+    payloadDays: 7

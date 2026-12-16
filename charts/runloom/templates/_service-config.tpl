@@ -18,6 +18,9 @@
 {{- $_ := set $c "RUNLOOM_SERVICE_TOKEN_FILE" "/var/run/runloom-service/token" -}}
 {{- $_ := set $c "RUNLOOM_SERVICE_TRUST_FILE" "/var/run/runloom-trust/trust.json" -}}
 {{- if not (has $component (list "workflows" "worker")) }}{{- $_ := unset $c "RUNLOOM_SECRETS_KEY_FILE" }}{{- end -}}
+{{- if has $component (list "workflows" "worker") -}}
+{{- $_ := set $c "RUNLOOM_WEBHOOK_OPTIONS" (toJson (merge (dict "enabled" $.Values.webhooks.enabled) $.Values.webhooks.limits $.Values.webhooks.worker $.Values.webhooks.delivery $.Values.webhooks.signing $.Values.webhooks.retention $.Values.webhooks.reconciliation)) -}}
+{{- end -}}
 {{- if eq $component "workflows" -}}
 {{- $_ := set $c "RUNLOOM_MAX_SECRETS_PER_TEAM" (toString $.Values.credentialLimits.secrets) -}}
 {{- $_ := set $c "RUNLOOM_MAX_DATABASE_CONNECTIONS_PER_TEAM" (toString $.Values.credentialLimits.databaseConnections) -}}
