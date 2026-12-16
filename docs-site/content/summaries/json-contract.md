@@ -16,7 +16,7 @@ Each node performs a task or controls what runs next. Choose the node, configure
 
 ## Pass data between steps
 
-Use expressions such as `${input.customer}` and `${steps.previous.output.field}` in supported input fields. Keep credentials in saved secrets or connections, not JSON.
+Use expressions such as `${input.customer}` and `${steps.previous.output.field}` in supported input fields. Use `${run.run_id}` for the current Temporal execution ID. Each child workflow has its own. Keep credentials in saved secrets or connections, not JSON.
 
 LLM responses follow a defined output format and include `hitl_required` and `hitl_reason`. Test with representative input; integration tests can make real changes or incur charges.
 

@@ -100,11 +100,21 @@ func resolvedRootWorkflowID(ctx workflow.Context, input model.RunInput) string {
 }
 
 func runReference(ctx workflow.Context, input model.RunInput) map[string]any {
+	// Existing histories can reference the entire ${run} object. Preserve
+	// its original shape on replay, including histories before it existed.
+	version := workflow.GetVersion(ctx, "run-context-expressions", workflow.DefaultVersion, 2)
+	if version == workflow.DefaultVersion {
+		return nil
+	}
 	info := workflowInfo(ctx)
-	return map[string]any{
+	ref := map[string]any{
 		"workflow_id":      info.WorkflowExecution.ID,
 		"root_workflow_id": resolvedRootWorkflowID(ctx, input),
 	}
+	if version >= 2 {
+		ref["run_id"] = info.WorkflowExecution.RunID
+	}
+	return ref
 }
 
 func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunResult, runErr error) {
@@ -221,10 +231,6 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 		}
 		input.ScheduledEnvironment = nil
 	}
-	var runRef map[string]any
-	if workflow.GetVersion(ctx, "run-context-expressions", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
-		runRef = runReference(ctx, input)
-	}
 	runner := &interpreter{
 		reviewDrafts:     map[string]model.ReviewDraft{},
 		reviewFiles:      map[string]claimedFile{},
@@ -235,7 +241,7 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 		callbackFiles:    map[string][]any{},
 		trace:            trace,
 		budgetPauses:     budgetPauses,
-		run:              runRef,
+		run:              runReference(ctx, input),
 		input:            input,
 		state:            state,
 		approvals:        map[string]model.ApprovalDecision{},

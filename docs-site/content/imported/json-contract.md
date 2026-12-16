@@ -14,6 +14,9 @@ Strings can refer to run data with `${...}` placeholders. A string containing on
 2. `${steps.prepare.output.message}` reads an earlier step output.
 3. `${steps.manager-approval.output.approved}` reads an approval decision.
 4. `${run.workflow_id}` reads the active Temporal Workflow ID, and `${run.root_workflow_id}` reads the top-level root Temporal Workflow ID (equal to `${run.workflow_id}` on root runs, child tests, and draft tests, and preserved across nested child subworkflows and signal handlers).
+5. `${run.run_id}` reads the Temporal Run ID of this execution. Caller input cannot override it. Steps, loops, decisions, parallel branches and signal handlers see the same value within an execution. Each child workflow sees its own Run ID.
+
+An activity retry keeps the same Run ID. A workflow retry or Continue-As-New starts a new execution with a different Run ID. Use the ID for equality checks, as the value alone cannot establish which execution is newer. Upgrade all workers before using this expression in new runs. Replaying a history that predates this field preserves the original `${run}` object.
 
 Missing paths fail the run instead of silently producing empty values. Within a parallel branch, references may use inputs, pre-existing steps, and earlier steps in the same branch. They cannot depend on sibling branches.
 

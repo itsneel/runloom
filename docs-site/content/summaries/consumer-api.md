@@ -9,7 +9,7 @@ Use service accounts for backend integrations, not for browser sign-in.
 3. Obtain a Keycloak client-credentials token for the execution API audience.
 4. List granted workflows, start a published main workflow, then inspect your own runs, deliver a decision to a waiting Callback node, or request cancellation.
 
-Use a stable idempotency key when retrying the same start request. Follow the request and retry contract below; a new key can create new work.
+Reuse the same idempotency key and body when retrying a start. Poll `GET /api/v1/runs/{id}` with the returned `id` and the same account’s `runs:read` permission. The separate `run_id` identifies the recorded Temporal execution when available.
 
 ## Send a file to a callback
 

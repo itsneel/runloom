@@ -155,14 +155,14 @@ func TestFileReferenceFlowsBetweenSteps(t *testing.T) {
 func TestRunExpressionsRootNestedChildTestAndSignalHandler(t *testing.T) {
 	grandchild, err := definition.Normalize(model.Definition{
 		SchemaVersion: "1.0", Kind: "child", ID: "grandchild", Name: "Grandchild", Version: 1,
-		Steps: []model.Step{{ID: "done", Type: "end", With: map[string]any{"workflow_id": "${run.workflow_id}", "root_workflow_id": "${run.root_workflow_id}"}}},
+		Steps: []model.Step{{ID: "done", Type: "end", With: map[string]any{"workflow_id": "${run.workflow_id}", "root_workflow_id": "${run.root_workflow_id}", "run_id": "${run.run_id}"}}},
 	})
 	require.NoError(t, err)
 	child, err := definition.Normalize(model.Definition{
 		SchemaVersion: "1.0", Kind: "child", ID: "child", Name: "Child", Version: 1,
 		Steps: []model.Step{
 			{ID: "call-grandchild", Type: "subworkflow", DefinitionID: "grandchild", Version: 1},
-			{ID: "done", Type: "end", With: map[string]any{"workflow_id": "${run.workflow_id}", "root_workflow_id": "${run.root_workflow_id}", "grandchild": "${steps.call-grandchild.output}"}},
+			{ID: "done", Type: "end", With: map[string]any{"workflow_id": "${run.workflow_id}", "root_workflow_id": "${run.root_workflow_id}", "run_id": "${run.run_id}", "grandchild": "${steps.call-grandchild.output}"}},
 		},
 	})
 	require.NoError(t, err)
@@ -170,19 +170,19 @@ func TestRunExpressionsRootNestedChildTestAndSignalHandler(t *testing.T) {
 		SchemaVersion: "1.0", ID: "root-run", Name: "Root", Version: 1,
 		SignalHandlers: []model.SignalHandler{{
 			ID: "on-ping", SignalName: "ping",
-			Steps: []model.Step{{ID: "sig-end", Type: "end", With: map[string]any{"workflow_id": "${run.workflow_id}", "root_workflow_id": "${run.root_workflow_id}"}}},
+			Steps: []model.Step{{ID: "sig-end", Type: "end", With: map[string]any{"workflow_id": "${run.workflow_id}", "root_workflow_id": "${run.root_workflow_id}", "run_id": "${run.run_id}"}}},
 		}},
 		Steps: []model.Step{
 			{ID: "call-child", Type: "subworkflow", DefinitionID: "child", Version: 1},
 			{ID: "par", Type: "parallel", Branches: []model.Branch{
-				{ID: "b1", Steps: []model.Step{{ID: "t1", Type: "transform", Data: &model.DataOperation{Operation: "map", Source: map[string]any{"x": 1}, Fields: []model.FieldMapping{{Name: "run", Value: "${run.workflow_id}"}}}}}},
+				{ID: "b1", Steps: []model.Step{{ID: "t1", Type: "transform", Data: &model.DataOperation{Operation: "map", Source: map[string]any{"x": 1}, Fields: []model.FieldMapping{{Name: "run", Value: "${run.workflow_id}"}, {Name: "execution", Value: "${run.run_id}"}}}}}},
 				{ID: "b2", Steps: []model.Step{{ID: "t2", Type: "transform", Data: &model.DataOperation{Operation: "map", Source: map[string]any{"x": 1}, Fields: []model.FieldMapping{{Name: "root", Value: "${run.root_workflow_id}"}}}}}},
 			}},
-			{ID: "fe", Type: "foreach", ForEach: &model.ForEach{Items: []any{"a"}, Concurrency: 1, Output: "${run.workflow_id}:${run.root_workflow_id}"},
+			{ID: "fe", Type: "foreach", ForEach: &model.ForEach{Items: []any{"a"}, Concurrency: 1, Output: "${run.workflow_id}:${run.root_workflow_id}:${run.run_id}"},
 				Branches: []model.Branch{{ID: "body", Steps: []model.Step{{ID: "w", Type: "wait", Seconds: 1}}}}},
 			{ID: "done", Type: "end", With: map[string]any{
-				"workflow_id": "${run.workflow_id}", "root_workflow_id": "${run.root_workflow_id}",
-				"child": "${steps.call-child.output}", "par1": "${steps.t1.output.run}", "par2": "${steps.t2.output.root}", "fe": "${steps.fe.output}",
+				"workflow_id": "${run.workflow_id}", "root_workflow_id": "${run.root_workflow_id}", "run_id": "${run.run_id}",
+				"child": "${steps.call-child.output}", "execution": "${steps.t1.output.execution}", "par1": "${steps.t1.output.run}", "par2": "${steps.t2.output.root}", "fe": "${steps.fe.output}",
 			}},
 		},
 	})
@@ -197,6 +197,7 @@ func TestRunExpressionsRootNestedChildTestAndSignalHandler(t *testing.T) {
 	}, 0)
 	env.ExecuteWorkflow(RunloomWorkflow, model.RunInput{
 		TeamID:     "team-1",
+		Input:      map[string]any{"run_id": "caller", "run": map[string]any{"run_id": "caller"}},
 		Definition: rootDef,
 		Definitions: map[string]model.Definition{
 			definition.DefinitionKey("child", 1):      child,
@@ -212,7 +213,12 @@ func TestRunExpressionsRootNestedChildTestAndSignalHandler(t *testing.T) {
 	require.Equal(t, rootID, out["root_workflow_id"])
 	require.Equal(t, rootID, out["par1"])
 	require.Equal(t, rootID, out["par2"])
-	require.Equal(t, []any{rootID + ":" + rootID}, out["fe"])
+	runID := out["run_id"].(string)
+	require.NotEmpty(t, runID)
+	require.NotEqual(t, "caller", runID)
+	require.NotEqual(t, rootID, runID)
+	require.Equal(t, runID, out["execution"])
+	require.Equal(t, []any{rootID + ":" + rootID + ":" + runID}, out["fe"])
 
 	childOut := out["child"].(map[string]any)
 	require.NotEqual(t, rootID, childOut["workflow_id"])
@@ -222,7 +228,13 @@ func TestRunExpressionsRootNestedChildTestAndSignalHandler(t *testing.T) {
 	require.NotEqual(t, childOut["workflow_id"], grandOut["workflow_id"])
 	require.Equal(t, rootID, grandOut["root_workflow_id"])
 
+	require.NotEmpty(t, childOut["run_id"])
+	require.NotEmpty(t, grandOut["run_id"])
+	require.NotEqual(t, runID, childOut["run_id"])
+	require.NotEqual(t, runID, grandOut["run_id"])
+	require.NotEqual(t, childOut["run_id"], grandOut["run_id"])
 	sigOut := result.SignalHandlers["ping"].Output.(map[string]any)
+	require.Equal(t, runID, sigOut["run_id"])
 	require.Equal(t, rootID, sigOut["workflow_id"])
 	require.Equal(t, rootID, sigOut["root_workflow_id"])
 
@@ -242,9 +254,24 @@ func TestRunExpressionsRootNestedChildTestAndSignalHandler(t *testing.T) {
 			require.NoError(t, e.GetWorkflowResult(&r))
 			m := r.Output.(map[string]any)
 			require.NotEmpty(t, m["workflow_id"])
+			require.NotEmpty(t, m["run_id"])
 			require.Equal(t, m["workflow_id"], m["root_workflow_id"])
 		})
 	}
+}
+
+func TestRunExpressionsPreserveLegacyObject(t *testing.T) {
+	suite := testsuite.WorkflowTestSuite{}
+	env := suite.NewTestWorkflowEnvironment()
+	env.OnGetVersion("run-context-expressions", workflow.DefaultVersion, 2).Return(workflow.Version(1))
+	env.ExecuteWorkflow(RunloomWorkflow, model.RunInput{Definition: model.Definition{SchemaVersion: "1.0", ID: "legacy", Version: 1, Name: "Legacy", Steps: []model.Step{{ID: "done", Type: "end", With: map[string]any{"metadata": "${run}"}}}}})
+	require.NoError(t, env.GetWorkflowError())
+	var result model.RunResult
+	require.NoError(t, env.GetWorkflowResult(&result))
+	ref := result.Output.(map[string]any)["metadata"].(map[string]any)
+	require.NotEmpty(t, ref["workflow_id"])
+	require.NotEmpty(t, ref["root_workflow_id"])
+	require.NotContains(t, ref, "run_id")
 }
 
 func TestRunExpressionsGrandchildPreservesRootWithoutTemporalRootExecution(t *testing.T) {

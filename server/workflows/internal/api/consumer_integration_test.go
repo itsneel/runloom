@@ -42,16 +42,21 @@ func TestConsumerExecutionLive(t *testing.T) {
 	response := f.call("POST", "/api/v1/runs", a.ClientID, "real-temporal", startBody())
 	require.Equal(t, 202, response.Code, response.Body.String())
 	id := responseID(t, response)
+	execution := responseRunID(t, response)
+	require.NotEqual(t, id, execution)
 	var result model.RunResult
 	require.NoError(t, c.GetWorkflow(ctx, id, "").Get(ctx, &result))
 	response = f.call("GET", "/api/v1/runs/"+id, a.ClientID, "", nil)
 	require.Equal(t, 200, response.Code)
 	require.Contains(t, response.Body.String(), `"status":"completed"`)
+	require.Equal(t, execution, responseRunID(t, response))
 	first, err := c.DescribeWorkflowExecution(ctx, id, "")
 	require.NoError(t, err)
 	response = f.call("POST", "/api/v1/runs", a.ClientID, "real-temporal", startBody())
 	require.Equal(t, 202, response.Code, response.Body.String())
 	require.Equal(t, id, responseID(t, response))
+	require.Equal(t, first.WorkflowExecutionInfo.Execution.RunId, execution)
+	require.Equal(t, execution, responseRunID(t, response))
 	next, err := c.DescribeWorkflowExecution(ctx, id, "")
 	require.NoError(t, err)
 	require.Equal(t, first.WorkflowExecutionInfo.Execution.RunId, next.WorkflowExecutionInfo.Execution.RunId)
@@ -59,7 +64,7 @@ func TestConsumerExecutionLive(t *testing.T) {
 	require.NoError(t, err)
 	// Start the saved draft through the consumer endpoint and verify the worker executed its snapshot.
 	draft.Version = 0
-	draft.Output = "${input.name}"
+	draft.Output = map[string]any{"name": "${input.name}", "execution": "${run.run_id}"}
 	_, err = tenant.backend.SaveDraft(draft)
 	require.NoError(t, err)
 	policy := a.Policy
@@ -73,7 +78,9 @@ func TestConsumerExecutionLive(t *testing.T) {
 	require.Equal(t, 202, response.Code, response.Body.String())
 	var draftResult model.RunResult
 	require.NoError(t, c.GetWorkflow(ctx, responseID(t, response), "").Get(ctx, &draftResult))
-	require.Equal(t, "Avery", draftResult.Output)
+	draftID := responseRunID(t, response)
+	require.NotEqual(t, execution, draftID)
+	require.Equal(t, map[string]any{"name": "Avery", "execution": draftID}, draftResult.Output)
 	draft.Output = nil
 	draft.Version = 0
 	draft.Steps = []model.Step{{ID: "pause", Type: "pause", Message: "Await cancel"}}

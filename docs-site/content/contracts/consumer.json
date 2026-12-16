@@ -415,6 +415,12 @@
         "responses": {
           "202": {
             "description": "Accepted asynchronously",
+            "headers": {
+              "Location": {
+                "description": "Status URL for the run, using the returned id.",
+                "schema": { "type": "string" }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -1404,7 +1410,13 @@
         ],
         "properties": {
           "id": {
-            "type": "string"
+            "type": "string",
+            "description": "Runloom identifier to use in run status, cancellation and callback URLs."
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Temporal Run ID recorded for the root execution. Omitted when the execution ID is unavailable or still awaiting confirmation."
           },
           "definition_id": {
             "type": "string"
