@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/google/uuid"
+	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/privatehttp"
@@ -83,7 +84,7 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		writeJSON(w, 200, map[string]any{"items": items, "usage": used, "events": model.WebhookEvents, "fields": model.WebhookFields, "limit": opts.MaxDestinationsPerTeam, "signing_required": opts.Required, "signing_default": opts.Required || opts.EnabledByDefault, "subscription_limit": min(opts.MaxSubscriptionsPerWorkflow, 20)})
+		writeJSON(w, 200, map[string]any{"items": items, "usage": used, "events": model.WebhookEvents, "fields": model.WebhookFields, "limit": opts.MaxDestinationsPerTeam, "developer_mode": config.Value("RUNLOOM_DEVELOPER_MODE") == "true", "signing_required": opts.Required, "signing_default": opts.Required || opts.EnabledByDefault, "subscription_limit": min(opts.MaxSubscriptionsPerWorkflow, 20)})
 		return
 	}
 	if role != "admin" && !(role == "editor" && r.Method == "POST" && (id == "" || action == "test")) {
@@ -128,6 +129,10 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		d := input.Destination
+		if d.Private && role != "admin" {
+			fail(403, "only team admins can approve private webhook destinations")
+			return
+		}
 		d.ID = id
 		d.Revision = t.Revision
 		d.RotatingUntil = t.RotatingUntil

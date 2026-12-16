@@ -9,11 +9,14 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
 	"time"
 )
 
 type Policy struct {
+	// Only set from the current admin-approved webhook record, never from run input.
+	ApprovedWebhookHost string
 	PrivateVariableHost func(context.Context, string, string) (string, error)
 }
 
@@ -41,6 +44,13 @@ func (a Policy) Dial(ctx context.Context, input model.HTTPActivityInput, network
 	if err != nil {
 		return nil, fmt.Errorf("invalid API address")
 	}
+	if u, err := url.Parse(input.Request.URL); err == nil && u.Scheme == "http" {
+		pinned, ok := privatehttp.DeveloperHTTP(u)
+		if !ok || !strings.EqualFold(address, u.Host) {
+			return nil, ErrPrivateDestination
+		}
+		return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, network, pinned)
+	}
 	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 	if err != nil || len(ips) == 0 {
 		return nil, fmt.Errorf("API DNS lookup failed")
@@ -66,13 +76,19 @@ func (a Policy) CheckDestination(ctx context.Context, input model.HTTPActivityIn
 		return nil
 	}
 	origin := privatehttp.Host(input.Request.URL)
-	if input.BaseVariable == "" || origin == "" || !strings.EqualFold(origin, host) || a.PrivateVariableHost == nil {
+	if origin == "" || !strings.EqualFold(origin, host) {
 		return ErrPrivateDestination
 	}
 	for _, ip := range ips {
 		if !PublicIP(ip) && !privatehttp.PermittedIP(ip) {
 			return ErrPrivateDestination
 		}
+	}
+	if a.ApprovedWebhookHost == origin {
+		return nil
+	}
+	if input.BaseVariable == "" || a.PrivateVariableHost == nil {
+		return ErrPrivateDestination
 	}
 	approved, err := a.PrivateVariableHost(ctx, input.TeamID, input.BaseVariable)
 	if err != nil {

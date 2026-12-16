@@ -1,0 +1,25 @@
+package outboundhttp
+
+import (
+	"net/netip"
+	"testing"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/stretchr/testify/require"
+)
+
+func TestApprovedWebhookHostIsExactAndOnlyAcceptsOrdinaryPrivateAddresses(t *testing.T) {
+	input := model.HTTPActivityInput{Request: model.HTTPRequest{URL: "https://events.internal.example/receiver"}}
+	const host = "events.internal.example"
+	check := func(policy Policy, addr string) error {
+		return policy.CheckDestination(t.Context(), input, host, []netip.Addr{netip.MustParseAddr("8.8.8.8"), netip.MustParseAddr(addr)})
+	}
+	require.NoError(t, check(Policy{}, "8.8.4.4"))
+	require.Error(t, check(Policy{}, "10.0.0.7"))
+	require.Error(t, check(Policy{ApprovedWebhookHost: "other.internal.example"}, "10.0.0.7"))
+	policy := Policy{ApprovedWebhookHost: host}
+	require.NoError(t, check(policy, "10.0.0.7"))
+	for _, addr := range []string{"127.0.0.1", "169.254.169.254", "::1", "fd00:ec2::254"} {
+		require.Error(t, check(policy, addr))
+	}
+}

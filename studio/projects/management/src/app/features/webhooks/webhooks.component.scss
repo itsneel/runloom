@@ -106,3 +106,154 @@ dialog.attempts {
     border-radius: 6px;
   }
 }
+
+:host .hook-editor {
+  width: min(740px, calc(100vw - 32px));
+  padding: 0;
+  overflow: hidden;
+  form {
+    max-height: min(88dvh, 900px);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 0;
+  }
+  .hook-heading,
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .hook-heading {
+    padding: 18px 26px;
+    border-bottom: 1px solid var(--rl-divider);
+  }
+  h2,
+  h3,
+  button,
+  label,
+  input,
+  select {
+    margin: 0;
+  }
+  h2,
+  h3 {
+    margin-right: auto;
+    color: var(--rl-ink);
+  }
+  .hook-body {
+    padding: 0 26px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  section,
+  details {
+    padding: 22px 0;
+  }
+  section + section,
+  details {
+    border-top: 1px solid var(--rl-divider);
+  }
+  .hook-fields,
+  .header-row,
+  .hook-headers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 20px;
+    align-items: end;
+  }
+  .hook-headers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .header-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  .wide {
+    grid-column: 1 / -1;
+  }
+  .retry-fields {
+    margin-top: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  label {
+    display: block;
+    font-size: 12px;
+    min-width: 0;
+  }
+  label span,
+  small {
+    color: var(--rl-muted);
+    font-weight: 400;
+  }
+  small,
+  a {
+    font-size: 12px;
+  }
+  input:not([type='checkbox']),
+  select {
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 40px;
+  }
+  .check input {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+  .guidance {
+    margin-top: -9px;
+  }
+  .guidance .check {
+    margin-top: 6px;
+    min-height: 26px;
+  }
+  .failure,
+  .hook-error {
+    color: var(--rl-danger);
+    margin: 0;
+  }
+  .hook-error {
+    padding: 12px 26px;
+    border-top: 1px solid var(--rl-divider);
+  }
+  summary {
+    font-weight: 600;
+    font-size: 14px;
+  }
+  button {
+    font-size: 12px;
+  }
+  @media (max-width: 600px) {
+    .hook-heading {
+      padding: 14px;
+      gap: 6px;
+    }
+    h2 {
+      font-size: 16px;
+    }
+    .hook-body {
+      padding: 0 16px;
+    }
+    .hook-fields,
+    .header-row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+    .header-row button {
+      justify-self: end;
+    }
+    .section-title {
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 8px 10px;
+    }
+  }
+}

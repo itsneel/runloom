@@ -4,7 +4,13 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { AuthService, TableAction } from '@runloom/studio-platform';
 import { KeyValuePipe } from '@angular/common';
+interface HeaderRow {
+  key: string;
+  value: string;
+  prefix?: string;
+}
 interface Target {
+  private?: boolean;
   id?: string;
   name: string;
   url: string;
@@ -28,7 +34,7 @@ interface Target {
     retry_conflict?: boolean;
   };
   headers?: Record<string, string>;
-  secret_headers?: Record<string, { secret: string }>;
+  secret_headers?: Record<string, { secret: string; prefix?: string }>;
 }
 const blank = (): Target => ({
   name: '',
@@ -43,6 +49,7 @@ type List = {
   limit: number;
   signing_required: boolean;
   signing_default?: boolean;
+  developer_mode?: boolean;
 };
 @Component({
   selector: 'runloom-webhooks',
@@ -59,7 +66,15 @@ export class Webhooks implements OnChanges {
   @Input() orgId = '';
   @ViewChild('editor') editor?: ElementRef<HTMLDialogElement>;
   @ViewChild('reveal') reveal?: ElementRef<HTMLDialogElement>;
-  readonly example = '{"X-API-Key":{"secret":"api-key"}}';
+  readonly variableExample = '${env.WEBHOOK_URL}/events';
+  readonly authOptions = [
+    ['none', 'None'],
+    ['bearer', 'Bearer token'],
+    ['api_key', 'API key'],
+    ['basic', 'Basic authentication'],
+    ['custom', 'Custom headers'],
+    ['oauth2', 'OAuth 2.0 client credentials'],
+  ];
   formatTime(at: number) {
     return new Date(at * 1000).toLocaleString();
   }
@@ -73,8 +88,32 @@ export class Webhooks implements OnChanges {
   shown = signal('');
   draft = blank();
   imports = '';
-  headers = '';
-  secretHeaders = '';
+  headers: HeaderRow[] = [];
+  secretHeaders: HeaderRow[] = [];
+  get variableURL() {
+    return this.draft.url.startsWith('${env.');
+  }
+  get usingHTTP() {
+    return /^http:\/\//i.test(this.draft.url);
+  }
+  get headerError(): string {
+    const auth = this.draft.authentication;
+    const names = new Set<string>();
+    if (auth.type === 'api_key' && auth.header) names.add(auth.header.trim().toLowerCase());
+    if (['bearer', 'basic', 'oauth2'].includes(auth.type)) names.add('authorization');
+    const rows = [...this.headers, ...this.secretHeaders];
+    if (names.size + rows.length > 32) return 'Use at most 32 headers including authentication.';
+    if (this.usingHTTP && (this.secretHeaders.length || names.size))
+      return 'Credentials and secret headers require HTTPS.';
+    for (const row of rows) {
+      const name = row.key.trim().toLowerCase();
+      if (!name) return 'Enter a name for each header or remove the unused row.';
+      if (names.has(name))
+        return 'Each header name must be unique, including authentication headers.';
+      names.add(name);
+    }
+    return '';
+  }
   query = '';
   status = '';
   page = 0;
@@ -129,18 +168,24 @@ export class Webhooks implements OnChanges {
     if (this.list().signing_required) this.draft.unsigned = false;
     this.imports = '';
     this.notice.set('');
-    this.headers = JSON.stringify(d?.headers || {}, null, 2);
-    this.secretHeaders = JSON.stringify(d?.secret_headers || {}, null, 2);
+    this.headers = Object.entries(d?.headers ?? {}).map(([key, value]) => ({ key, value }));
+    this.secretHeaders = Object.entries(d?.secret_headers ?? {}).map(([key, ref]) => ({
+      key,
+      value: ref.secret,
+      prefix: ref.prefix,
+    }));
     this.editor?.nativeElement.showModal();
+    this.editor?.nativeElement.querySelector('.hook-body')?.scrollTo(0, 0);
   }
   save() {
-    try {
-      this.draft.headers = JSON.parse(this.headers);
-      this.draft.secret_headers = JSON.parse(this.secretHeaders);
-    } catch {
-      this.notice.set('Use JSON objects for headers.');
-      return;
-    }
+    if (this.headerError) return;
+    this.draft.headers = Object.fromEntries(this.headers.map((h) => [h.key.trim(), h.value]));
+    this.draft.secret_headers = Object.fromEntries(
+      this.secretHeaders.map((h) => [
+        h.key.trim(),
+        { secret: h.value, ...(h.prefix ? { prefix: h.prefix } : {}) },
+      ]),
+    );
     if (
       this.draft.id &&
       this.draft.url !== this.list().items.find((t) => t.id === this.draft.id)?.url &&
@@ -159,7 +204,7 @@ export class Webhooks implements OnChanges {
       (action !== 'save' &&
         !confirm(
           action === 'test'
-            ? 'Send a real synthetic HTTPS request to ' + t.name + '?'
+            ? 'Send a test event to ' + t.name + '?'
             : action + ' ' + t.name + ' for every subscribed workflow?',
         ))
     )

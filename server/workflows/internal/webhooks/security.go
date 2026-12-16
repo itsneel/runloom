@@ -15,6 +15,7 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/outboundhttp"
+	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 	"io"
 	"net/http"
 	"net/url"
@@ -33,6 +34,7 @@ type Auth struct {
 	Scopes   string `json:"scopes,omitempty"`
 }
 type Destination struct {
+	Private       bool                          `json:"private,omitempty"`
 	ID            string                        `json:"id"`
 	Name          string                        `json:"name"`
 	Description   string                        `json:"description,omitempty"`
@@ -101,6 +103,9 @@ func (d Destination) Validate() error {
 	if strings.TrimSpace(d.Name) == "" || len(d.Name) > 120 || len(d.Description) > 2000 || !d.Policy.Valid() {
 		return errors.New("invalid name, description or delivery settings")
 	}
+	if d.Private && privatehttp.Host(d.URL) == "" {
+		return errors.New("private access requires a literal HTTPS hostname; for URL variables, manage private access on the variable")
+	}
 	switch d.Status {
 	case "active", "suspended", "disabled":
 	default:
@@ -117,6 +122,9 @@ func (d Destination) Validate() error {
 		}
 	}
 	for k, v := range d.SecretHeaders {
+		if d.Auth.Type == "api_key" && strings.EqualFold(k, d.Auth.Header) {
+			return errors.New("API key header duplicates a secret header")
+		}
 		if reserved(k) || strings.EqualFold(k, "Authorization") || len(v.AllowedSecrets) > 0 {
 			return errors.New("invalid webhook secret header")
 		}
@@ -130,6 +138,9 @@ func (d Destination) Validate() error {
 		}
 	}
 	if d.Auth.Type == "oauth2" {
+		if definition.HTTPBaseVariable(d.Auth.TokenURL) == "" && !strings.HasPrefix(strings.ToLower(d.Auth.TokenURL), "https://") {
+			return errors.New("OAuth token URL requires HTTPS")
+		}
 		if err := definition.ValidateHTTPTemplate(&model.HTTPRequest{URL: d.Auth.TokenURL, Method: "POST"}); err != nil {
 			return err
 		}
@@ -209,11 +220,12 @@ func (s *Sender) Send(ctx context.Context, t Target, m Message) Result {
 	if Settings().Required && t.Unsigned {
 		return bad
 	}
-	if _, err := definition.HTTPOrigin(m.URL); err != nil || t.Validate() != nil {
+	origin, err := definition.HTTPOrigin(m.URL)
+	if err != nil || t.Validate() != nil || (strings.HasPrefix(origin, "http://") && len(t.References()) != 0) {
 		return bad
 	}
 	if t.Auth.Type == "oauth2" {
-		if _, err := definition.HTTPOrigin(m.TokenURL); err != nil {
+		if tokenOrigin, err := definition.HTTPOrigin(m.TokenURL); err != nil || !strings.HasPrefix(tokenOrigin, "https://") {
 			return bad
 		}
 	}
@@ -237,7 +249,17 @@ func (s *Sender) Send(ctx context.Context, t Target, m Message) Result {
 			return bad
 		}
 	}
-	c := s.client(m.Team, m.Variable, m.URL)
+	var c *http.Client
+	if t.Private {
+		if privatehttp.Host(m.URL) != privatehttp.Host(t.URL) {
+			return bad
+		}
+		policy := s.Policy
+		policy.ApprovedWebhookHost = privatehttp.Host(t.URL)
+		c = policy.Client(model.HTTPActivityInput{TeamID: m.Team, Request: model.HTTPRequest{URL: m.URL}})
+	} else {
+		c = s.client(m.Team, m.Variable, m.URL)
+	}
 	defer c.CloseIdleConnections()
 	for pass := 0; pass < 2; pass++ {
 		req, err := http.NewRequestWithContext(ctx, "POST", m.URL, bytes.NewReader(m.Body))

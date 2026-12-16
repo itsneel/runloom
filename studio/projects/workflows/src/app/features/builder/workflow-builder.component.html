@@ -780,7 +780,7 @@
                       </select></label
                     >
                     <label class="field"
-                      ><span>HTTPS URL</span
+                      ><span>Destination URL</span
                       ><input
                         aria-label="API URL"
                         [(ngModel)]="step.http!.url"
@@ -837,7 +837,8 @@
                       <strong>External calls can have side effects</strong>
                       <p>
                         One attempt by default. Use the provider's idempotency mechanism before
-                        enabling retries. HTTPS public destinations only; redirects are blocked. URL
+                        enabling retries. Use HTTPS for public URLs and approved private URL variables.
+                        Developer mode also allows local HTTP. Redirects are blocked. URL
                         paths, plain header values and JSON body can reference input or earlier steps. Set handled_statuses in the request configuration to return selected HTTP errors as data. Read status_code
                         and body from this node's output.
                       </p>

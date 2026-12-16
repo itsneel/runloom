@@ -8,7 +8,7 @@
       </button>
     }
   </div>
-  <p>Share a signed HTTPS destination across workflows. Choose events in the workflow designer.</p>
+  <p>Share a signed destination across workflows. Choose events in the workflow designer.</p>
   <div class="tools">
     <input
       type="search"
@@ -114,158 +114,277 @@
       Next
     </button>
   </div>
-  <dialog #editor class="credential-dialog" aria-labelledby="hook-title">
-    <form (ngSubmit)="save()" #form="ngForm">
-      <div class="tools">
+  <dialog #editor class="credential-dialog hook-editor" aria-labelledby="hook-title">
+    <form (ngSubmit)="form.valid && save()" #form="ngForm">
+      <header class="hook-heading">
         <h2 id="hook-title">{{ draft.id ? 'Edit' : 'New' }} webhook</h2>
-        <button type="button" (click)="editor.close()">Cancel</button
-        ><button class="primary" [disabled]="busy() || !form.valid">Save</button>
-      </div>
-      <label>Name<input required name="name" [(ngModel)]="draft.name" maxlength="120" /></label>
-      <label>Description<input name="description" [(ngModel)]="draft.description" /></label>
-      <label
-        >Destination URL<input
-          required
-          name="url"
-          [(ngModel)]="draft.url"
-          placeholder="https://example.org/events"
-      /></label>
-      <label
-        >Authentication<select
-          name="authentication"
-          [(ngModel)]="draft.authentication.type"
-          (ngModelChange)="draft.authentication = { type: $event }"
+        <button type="button" (click)="editor.close()">Cancel</button>
+        <button
+          type="submit"
+          [disabled]="
+            busy() || !form.valid || !!headerError || (usingHTTP && !list().developer_mode)
+          "
         >
-          @for (
-            option of ['none', 'bearer', 'api_key', 'basic', 'custom', 'oauth2'];
-            track option
-          ) {
-            <option [value]="option">
-              {{ option === 'oauth2' ? 'OAuth 2.0 client credentials' : option.replace('_', ' ') }}
-            </option>
+          Save
+        </button>
+      </header>
+      <div class="hook-body">
+        <section class="hook-fields">
+          <h3 class="wide">Destination</h3>
+          <label
+            >Name<input
+              required
+              name="name"
+              [(ngModel)]="draft.name"
+              maxlength="120"
+              placeholder="Invoice notifications"
+          /></label>
+          <label
+            >Status<select name="status" [(ngModel)]="draft.status">
+              <option value="active">Active</option>
+              <option value="suspended">Suspended</option>
+              <option value="disabled">Disabled</option>
+            </select></label
+          >
+          <label class="wide"
+            >Destination URL<input
+              required
+              name="url"
+              [(ngModel)]="draft.url"
+              (ngModelChange)="draft.private = false"
+              placeholder="https://example.org/events"
+          /></label>
+          <div class="wide guidance">
+            @if (usingHTTP) {
+              <small [class.failure]="!list().developer_mode">{{
+                list().developer_mode
+                  ? 'Developer mode · HTTP is unencrypted. Use a loopback address or an approved private IP with a port.'
+                  : 'Use HTTPS. HTTP is only available in Developer mode.'
+              }}</small>
+            } @else if (variableURL) {
+              <small
+                >Private access follows the team URL variable. Manage it in Secrets and
+                variables.</small
+              >
+            } @else {
+              <small
+                >Use an HTTPS endpoint or a team URL variable such as
+                <code>{{ variableExample }}</code
+                >.</small
+              >
+              @if (auth.teamAdmin()) {
+                <label class="check"
+                  ><input type="checkbox" name="private" [(ngModel)]="draft.private" />Allow private
+                  network access for this hostname</label
+                >
+              }
+            }
+          </div>
+          <label class="wide"
+            >Description <span>(optional)</span
+            ><input name="description" [(ngModel)]="draft.description" maxlength="2000"
+          /></label>
+        </section>
+        <section class="hook-fields">
+          <div class="wide section-title">
+            <h3>Authentication</h3>
+            <a href="/management/secrets" target="_blank" rel="noopener">Manage team secrets ↗</a>
+          </div>
+          <label
+            >Method<select
+              name="authentication"
+              [ngModel]="draft.authentication.type"
+              (ngModelChange)="draft.authentication = { type: $event }"
+            >
+              @for (option of authOptions; track option[0]) {
+                <option [value]="option[0]">{{ option[1] }}</option>
+              }
+            </select></label
+          >
+          @let kind = draft.authentication.type;
+          @if (kind === 'api_key') {
+            <label
+              >Header name<input name="header" required [(ngModel)]="draft.authentication.header"
+            /></label>
           }
-        </select></label
-      >
-      @let kind = draft.authentication.type;
-      @if (kind === 'api_key') {
-        <label
-          >Header name<input name="header" required [(ngModel)]="draft.authentication.header"
-        /></label>
-      }
-      @if (kind === 'oauth2') {
-        <label
-          >Token URL<input
-            name="token"
-            required
-            [(ngModel)]="draft.authentication.token_url" /></label
-        ><label>Scopes<input name="scope" [(ngModel)]="draft.authentication.scopes" /></label>
-      }
-      @if (kind === 'oauth2' || kind === 'basic') {
-        <label
-          >{{ kind === 'basic' ? 'Username' : 'Client ID' }} secret<select
-            name="username"
-            required
-            [(ngModel)]="draft.authentication.username_secret"
+          @if (kind === 'oauth2') {
+            <label
+              >Token URL<input name="token" required [(ngModel)]="draft.authentication.token_url"
+            /></label>
+            <label>Scopes<input name="scope" [(ngModel)]="draft.authentication.scopes" /></label>
+          }
+          @if (kind === 'oauth2' || kind === 'basic') {
+            <label
+              >{{ kind === 'basic' ? 'Username' : 'Client ID' }} secret<select
+                name="username"
+                required
+                [(ngModel)]="draft.authentication.username_secret"
+              >
+                <option [ngValue]="undefined" disabled>Choose a secret</option>
+                @for (n of names(); track n) {
+                  <option>{{ n }}</option>
+                }
+              </select></label
+            >
+          }
+          @if (!['none', 'custom'].includes(kind)) {
+            <label
+              >Credential secret<select
+                required
+                name="secret"
+                [(ngModel)]="draft.authentication.secret"
+              >
+                <option [ngValue]="undefined" disabled>Choose a secret</option>
+                @for (n of names(); track n) {
+                  <option>{{ n }}</option>
+                }
+              </select></label
+            >
+          }
+          <label class="check"
+            ><input
+              type="checkbox"
+              name="unsigned"
+              [disabled]="list().signing_required"
+              [ngModel]="!draft.unsigned"
+              (ngModelChange)="draft.unsigned = !$event"
+            />Sign with HMAC-SHA256</label
           >
-            @for (n of names(); track n) {
-              <option>{{ n }}</option>
-            }
-          </select></label
-        >
-      }
-      @if (!['none', 'custom'].includes(kind)) {
-        <label
-          >Credential secret<select
-            required
-            name="secret"
-            [(ngModel)]="draft.authentication.secret"
-          >
-            @for (n of names(); track n) {
-              <option>{{ n }}</option>
-            }
-          </select></label
-        >
-      }
-      <a href="/management/secrets" target="_blank" rel="noopener">Manage team secrets ↗</a>
-      <label
-        ><input
-          type="checkbox"
-          name="unsigned"
-          [disabled]="list().signing_required"
-          [ngModel]="!draft.unsigned"
-          (ngModelChange)="draft.unsigned = !$event"
-        />
-        Sign with HMAC-SHA256</label
-      >
-      @if (!draft.unsigned && !draft.id) {
-        <label
-          >Import signing key<input
-            type="password"
-            name="import"
-            autocomplete="off"
-            [(ngModel)]="imports"
-            placeholder="Leave empty to generate a key"
-        /></label>
-      }
-      @if (draft.rotating_until) {
-        <small>Previous signature expires {{ formatTime(draft.rotating_until) }}</small>
-      }
-      <label
-        >Status<select name="status" [(ngModel)]="draft.status">
-          <option>active</option>
-          <option>suspended</option>
-          <option>disabled</option>
-        </select></label
-      >
-      <details [open]="kind === 'custom'">
-        <summary>Headers</summary>
-        <label
-          >Additional headers as JSON<textarea name="headers" [(ngModel)]="headers"></textarea>
-        </label>
-        <label
-          >Secret headers as JSON<textarea
-            name="secretHeaders"
-            [(ngModel)]="secretHeaders"
-          ></textarea></label
-        ><small>Use team secret names, for example {{ example }}.</small>
-      </details>
-      <details>
-        <summary>Delivery and retries</summary>
-        <label
-          >Total attempts<input
-            type="number"
-            min="1"
-            max="30"
-            name="attempts"
-            placeholder="3"
-            [ngModel]="draft.delivery.maximum_attempts || null"
-            (ngModelChange)="draft.delivery.maximum_attempts = $event"
-        /></label>
-        <label
-          >Timeout in seconds<input
-            type="number"
-            min="1"
-            max="60"
-            name="timeout"
-            placeholder="15"
-            [(ngModel)]="draft.delivery.timeout_seconds"
-        /></label>
-        <label
-          >Delivery window in hours<input
-            type="number"
-            min="1"
-            max="72"
-            name="age"
-            placeholder="24"
-            [(ngModel)]="draft.delivery.max_age_hours"
-        /></label>
-        <label
-          ><input type="checkbox" name="conflict" [(ngModel)]="draft.delivery.retry_conflict" />
-          Retry HTTP 409</label
-        >
-      </details>
+          @if (!draft.unsigned && !draft.id) {
+            <label class="wide"
+              >Import signing key <span>(optional)</span
+              ><input
+                type="password"
+                name="import"
+                autocomplete="off"
+                [(ngModel)]="imports"
+                placeholder="Leave empty to generate a key"
+            /></label>
+          }
+          @if (draft.rotating_until) {
+            <small class="wide"
+              >Previous signature expires {{ formatTime(draft.rotating_until) }}</small
+            >
+          }
+        </section>
+        <section class="hook-headers">
+          <div class="section-title">
+            <h3>Additional headers</h3>
+            <button type="button" (click)="headers.push({ key: '', value: '' })">
+              + Add header
+            </button>
+          </div>
+          @for (row of headers; track row; let i = $index) {
+            <div class="header-row">
+              <label
+                >Key<input
+                  required
+                  [name]="'key' + i"
+                  maxlength="100"
+                  [(ngModel)]="row.key"
+                  placeholder="X-Source"
+              /></label>
+              <label
+                >Value<input
+                  [name]="'value' + i"
+                  maxlength="8192"
+                  [(ngModel)]="row.value"
+                  placeholder="Runloom"
+              /></label>
+              <button
+                type="button"
+                [attr.aria-label]="'Remove header ' + (i + 1)"
+                (click)="headers.splice(i, 1)"
+              >
+                Remove
+              </button>
+            </div>
+          }
+          <div class="section-title">
+            <h3>Secret headers</h3>
+            <button type="button" (click)="secretHeaders.push({ key: '', value: '' })">
+              + Add secret header
+            </button>
+          </div>
+          @for (row of secretHeaders; track row; let i = $index) {
+            <div class="header-row">
+              <label
+                >Key<input
+                  required
+                  [name]="'secretKey' + i"
+                  maxlength="100"
+                  [(ngModel)]="row.key"
+                  placeholder="X-API-Key"
+              /></label>
+              <label
+                >Team secret<select required [name]="'secretValue' + i" [(ngModel)]="row.value">
+                  <option value="" disabled>Choose a secret</option>
+                  @for (n of names(); track n) {
+                    <option>{{ n }}</option>
+                  }
+                </select></label
+              >
+              <button
+                type="button"
+                [attr.aria-label]="'Remove secret header ' + (i + 1)"
+                (click)="secretHeaders.splice(i, 1)"
+              >
+                Remove
+              </button>
+              @if (row.prefix) {
+                <small class="wide">Value prefix · {{ row.prefix }}</small>
+              }
+            </div>
+          }
+          @if (secretHeaders.length && !names().length) {
+            <small>Create a team secret before adding a secret header.</small>
+          }
+          @if (headerError) {
+            <p role="alert" class="failure">{{ headerError }}</p>
+          }
+        </section>
+        <details>
+          <summary>Delivery and retries</summary>
+          <div class="hook-fields retry-fields">
+            <label
+              >Total attempts<input
+                type="number"
+                min="1"
+                max="30"
+                name="attempts"
+                placeholder="3"
+                [(ngModel)]="draft.delivery.maximum_attempts"
+            /></label>
+            <label
+              >Timeout (seconds)<input
+                type="number"
+                min="1"
+                max="60"
+                name="timeout"
+                placeholder="15"
+                [(ngModel)]="draft.delivery.timeout_seconds"
+            /></label>
+            <label
+              >Window (hours)<input
+                type="number"
+                min="1"
+                max="72"
+                name="age"
+                placeholder="24"
+                [(ngModel)]="draft.delivery.max_age_hours"
+            /></label>
+            <label class="check wide"
+              ><input
+                type="checkbox"
+                name="conflict"
+                [(ngModel)]="draft.delivery.retry_conflict"
+              />Retry HTTP 409</label
+            >
+          </div>
+        </details>
+      </div>
       @if (notice()) {
-        <p role="alert">{{ notice() }}</p>
+        <p class="hook-error" role="alert">{{ notice() }}</p>
       }
     </form>
   </dialog>

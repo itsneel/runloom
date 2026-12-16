@@ -39,6 +39,7 @@ async function capture(name) {
 page.setDefaultTimeout(10000);
 const team = { id: 'team', name: 'Operations', role: 'admin' };
 const org = { id: 'org', name: 'Runloom', role: 'owner', teams: [team] };
+let created;
 const errors = [],
   writes = [];
 page.on('pageerror', (error) => errors.push(error.message));
@@ -46,6 +47,10 @@ await page.route('**/api/**', (route) => {
   const path = new URL(route.request().url()).pathname;
   if (route.request().method() !== 'GET') writes.push(path);
   if (path.endsWith('/auth/config')) return route.fulfill({ status: 503, json: {} });
+  if (path.endsWith('/webhook-destinations') && route.request().method() === 'POST') {
+    created = route.request().postDataJSON();
+    return route.fulfill({ json: {} });
+  }
   let json = [];
   if (path.endsWith('/webhook-destinations'))
     json = {
@@ -54,7 +59,9 @@ await page.route('**/api/**', (route) => {
           name: 'Finance notifications',
           id: 'wh_finance',
           status: 'active',
-          authentication: { type: 'bearer' },
+          authentication: { type: 'bearer', secret: 'identity' },
+          headers: { 'X-Source': 'Finance' },
+          secret_headers: { 'X-Key': { secret: 'identity' } },
           delivery: {},
           url: 'https://example.org/events',
         },
@@ -139,6 +146,7 @@ await page.route('**/api/**', (route) => {
     json = { configured: true, items: [] };
   if (path.endsWith('/definitions'))
     json = [{ id: 'main', name: 'Main', latest_version: 1, published_kind: 'main' }];
+  if (path.endsWith('/secrets')) json = { configured: true, items: [{ name: 'identity' }] };
   return route.fulfill({ json });
 });
 async function open(section) {
@@ -168,10 +176,42 @@ try {
   await checkBackdrop(page.getByRole('dialog'));
   await page.getByLabel('Name', { exact: true }).fill('Invoice processing');
   await page.getByLabel('Destination URL').fill('https://example.org/events');
+  const editor = page.getByRole('dialog');
+  await editor.getByLabel('Allow private network access', { exact: false }).check();
+  await button('+ Add header').click();
+  await editor.getByPlaceholder('X-Source').fill('X-Source');
+  await editor.getByPlaceholder('Runloom').fill('Finance');
+  await button('+ Add secret header').click();
+  await editor.getByPlaceholder('X-API-Key').fill('x-source');
+  await editor.getByRole('combobox', { name: 'Team secret', exact: true }).selectOption({ label: 'identity' });
+  await editor.getByText(/Each header name must be unique/).waitFor();
+  assert.ok(await button('Save').isDisabled());
+  await editor.getByPlaceholder('X-API-Key').fill('X-Key');
+  await button('+ Add header').click();
+  await button('Remove header 2').click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(
+    await editor.evaluate(
+      (d) =>
+        d.scrollWidth <= d.clientWidth &&
+        d.querySelector('.hook-body').scrollWidth <= d.querySelector('.hook-body').clientWidth,
+    ),
+  );
+  await editor.locator('.hook-body').evaluate((el) => (el.scrollTop = 0));
+  if (process.env.WEBHOOK_SCREENSHOT)
+    await page.screenshot({ path: process.env.WEBHOOK_SCREENSHOT + '.mobile.png' });
+  await page.setViewportSize({ width: 1560, height: 1000 });
+  await editor.locator('.hook-body').evaluate((el) => (el.scrollTop = 0));
   if (process.env.WEBHOOK_SCREENSHOT)
     await page.screenshot({ path: process.env.WEBHOOK_SCREENSHOT });
-  await button('Cancel').click();
+  await button('Save').click();
+  await editor.waitFor({ state: 'hidden' });
+  assert.equal(created.private, true);
+  assert.deepEqual(created.headers, { 'X-Source': 'Finance' });
+  assert.deepEqual(created.secret_headers, { 'X-Key': { secret: 'identity' } });
   await button('Edit destination').click();
+  assert.equal(await editor.getByPlaceholder('Runloom').inputValue(), 'Finance');
+  assert.equal(await editor.getByRole('combobox', { name: 'Team secret', exact: true }).inputValue(), 'identity');
   await page.waitForFunction(
     () => document.querySelector('input[name=name]')?.value === 'Finance notifications',
   );
@@ -229,7 +269,10 @@ try {
   );
   assert.ok(await tab('Replay selected (0)').isDisabled());
   await tab('Close details').click();
-  assert.deepEqual(writes, ['/api/v1/studio/webhook-deliveries']);
+  assert.deepEqual(writes, [
+    '/api/v1/studio/webhook-destinations',
+    '/api/v1/studio/webhook-deliveries',
+  ]);
   assert.deepEqual(errors, []);
   console.log('PASS destinations, execution toggle, run isolation, details and scoped replay');
 } finally {
