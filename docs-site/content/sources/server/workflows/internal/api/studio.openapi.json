@@ -11805,6 +11805,9 @@
                     "type": "integer",
                     "minimum": 0
                   },
+                  "signing": {
+                    "$ref": "#/components/schemas/WebhookSigning"
+                  },
                   "unsigned": {
                     "type": "boolean"
                   }
@@ -12015,6 +12018,9 @@
                   "revision": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "signing": {
+                    "$ref": "#/components/schemas/WebhookSigning"
                   },
                   "unsigned": {
                     "type": "boolean"
@@ -19283,6 +19289,36 @@
       }
     },
     "schemas": {
+      "WebhookSigning": {
+        "type": "object",
+        "description": "Omit on create for the default values below. Omit on update to preserve the existing format, including legacy Standard Webhooks. Sign with the complete displayed key as UTF-8. A configured signature uses the current key only.",
+        "properties": {
+          "content": {
+            "type": "string",
+            "enum": ["id_timestamp_body", "timestamp_body", "body"]
+          },
+          "encoding": {
+            "type": "string",
+            "enum": ["hex", "base64"]
+          },
+          "header": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9-]{0,99}$"
+          },
+          "prefix": {
+            "type": "string",
+            "pattern": "^[!-~]{0,32}$"
+          }
+        },
+        "required": ["content", "encoding", "header"],
+        "default": {
+          "content": "id_timestamp_body",
+          "encoding": "hex",
+          "header": "Webhook-Signature",
+          "prefix": "sha256="
+        },
+        "additionalProperties": false
+      },
       "ExecutionMetadata": {
         "type": "object",
         "readOnly": true,

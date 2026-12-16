@@ -257,3 +257,31 @@ dialog.attempts {
     }
   }
 }
+
+.signing-actions {
+  flex-wrap: wrap;
+  button {
+    padding: 0;
+    color: var(--rl-accent);
+    background: none;
+    border: none;
+  }
+}
+.signature-example {
+  padding: 14px 16px;
+  background: var(--rl-soft);
+  border: 1px solid var(--rl-divider);
+  border-radius: 10px;
+  font-size: 12px;
+  code {
+    display: block;
+    overflow-wrap: anywhere;
+    margin-top: 4px;
+  }
+  strong:not(:first-child) {
+    display: block;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--rl-border);
+  }
+}

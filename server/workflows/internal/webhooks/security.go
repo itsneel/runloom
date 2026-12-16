@@ -43,6 +43,7 @@ type Destination struct {
 	Headers       map[string]string             `json:"headers,omitempty"`
 	SecretHeaders map[string]model.SecretHeader `json:"secret_headers,omitempty"`
 	Unsigned      bool                          `json:"unsigned,omitempty"`
+	Signing       *Signing                      `json:"signing,omitempty"`
 	Status        string                        `json:"status"`
 	Policy        model.HookPolicy              `json:"delivery"`
 	Revision      int                           `json:"revision"`
@@ -71,14 +72,20 @@ func (t *Target) Rotate(v *access.SecretVault, team, imported string, grace time
 	}
 	t.Previous = ""
 	t.RotatingUntil = 0
-	if grace > 0 && t.Key != "" {
+	// Only Standard Webhooks supports a list of signatures during key rotation.
+	if t.Signing == nil && grace > 0 && t.Key != "" {
 		t.Previous = t.Key
 		t.RotatingUntil = time.Now().Add(grace).Unix()
 	}
 	t.Key = sealed
 	t.Unsigned = false
-	return "whsec_" + base64.StdEncoding.EncodeToString(raw), nil
+	return signingSecret(raw), nil
 }
+
+func signingSecret(key []byte) string {
+	return "whsec_" + base64.StdEncoding.EncodeToString(key)
+}
+
 func sign(key []byte, id, ts string, body []byte) string {
 	mac := hmac.New(sha256.New, key)
 	mac.Write([]byte(id + "." + ts + "."))
@@ -100,6 +107,9 @@ func (d Destination) References() map[string]model.SecretHeader {
 	return m
 }
 func (d Destination) Validate() error {
+	if err := d.Signing.validate(); err != nil {
+		return err
+	}
 	if strings.TrimSpace(d.Name) == "" || len(d.Name) > 120 || len(d.Description) > 2000 || !d.Policy.Valid() {
 		return errors.New("invalid name, description or delivery settings")
 	}
@@ -117,7 +127,7 @@ func (d Destination) Validate() error {
 		return errors.New("unknown authentication type")
 	}
 	for k := range d.Headers {
-		if reserved(k) {
+		if d.reserved(k) {
 			return errors.New("reserved webhook header")
 		}
 	}
@@ -125,11 +135,11 @@ func (d Destination) Validate() error {
 		if d.Auth.Type == "api_key" && strings.EqualFold(k, d.Auth.Header) {
 			return errors.New("API key header duplicates a secret header")
 		}
-		if reserved(k) || strings.EqualFold(k, "Authorization") || len(v.AllowedSecrets) > 0 {
+		if d.reserved(k) || strings.EqualFold(k, "Authorization") || len(v.AllowedSecrets) > 0 {
 			return errors.New("invalid webhook secret header")
 		}
 	}
-	if d.Auth.Type == "api_key" && reserved(d.Auth.Header) {
+	if d.Auth.Type == "api_key" && d.reserved(d.Auth.Header) {
 		return errors.New("reserved API key header")
 	}
 	if d.Auth.Type == "oauth2" || d.Auth.Type == "basic" {
@@ -147,7 +157,10 @@ func (d Destination) Validate() error {
 	}
 	return definition.ValidateHTTPTemplate(&model.HTTPRequest{URL: d.URL, Method: "POST", Headers: d.Headers, SecretHeaders: d.References()})
 }
-func reserved(k string) bool {
+func (d Destination) reserved(k string) bool {
+	if d.Signing != nil && strings.EqualFold(k, d.Signing.Header) {
+		return true
+	}
 	k = strings.ToLower(k)
 	return strings.HasPrefix(k, "webhook-") || strings.HasPrefix(k, "x-runloom-") || k == "content-type" || k == "idempotency-key" || k == "user-agent"
 }
@@ -284,19 +297,23 @@ func (s *Sender) Send(ctx context.Context, t Target, m Message) Result {
 			req.Header.Set(k, v)
 		}
 		if !t.Unsigned {
-			keys := []string{t.Key}
-			if t.RotatingUntil > time.Now().Unix() {
-				keys = append(keys, t.Previous)
+			key, err := s.Vault.OpenWebhook(m.Team, t.ID, t.Key)
+			if err != nil {
+				return bad
 			}
-			var sigs []string
-			for _, raw := range keys {
-				key, err := s.Vault.OpenWebhook(m.Team, t.ID, raw)
-				if err != nil {
-					return bad
+			if t.Signing != nil {
+				req.Header.Set(t.Signing.Header, t.Signing.signature(key, m.ID, ts, m.Body))
+			} else {
+				signature := sign(key, m.ID, ts, m.Body)
+				if t.RotatingUntil > time.Now().Unix() {
+					previous, err := s.Vault.OpenWebhook(m.Team, t.ID, t.Previous)
+					if err != nil {
+						return bad
+					}
+					signature += " " + sign(previous, m.ID, ts, m.Body)
 				}
-				sigs = append(sigs, sign(key, m.ID, ts, m.Body))
+				req.Header.Set("Webhook-Signature", signature)
 			}
-			req.Header.Set("Webhook-Signature", strings.Join(sigs, " "))
 		}
 		resp, err := c.Do(req)
 		if err != nil {

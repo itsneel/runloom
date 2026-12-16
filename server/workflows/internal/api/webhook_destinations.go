@@ -145,6 +145,12 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 		d.ID = id
 		d.Revision = t.Revision
 		d.RotatingUntil = t.RotatingUntil
+		if d.Signing == nil {
+			d.Signing = t.Signing
+			if !ok {
+				d.Signing = webhooks.DefaultSigning()
+			}
+		}
 		d.Name = strings.TrimSpace(d.Name)
 		for k, x := range all {
 			if k != id && strings.EqualFold(x.Name, d.Name) {
@@ -189,6 +195,10 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		t.Destination = d
+		if d.Signing != nil {
+			t.Previous = ""
+			t.RotatingUntil = 0
+		}
 		if !d.Unsigned && t.Key == "" {
 			shown, err = t.Rotate(vault, team, input.Import, 0)
 		}

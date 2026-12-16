@@ -216,8 +216,23 @@ try {
   await page.getByLabel('Name', { exact: true }).fill('Invoice processing');
   await page.getByLabel('Destination URL').fill('https://example.org/events');
   const editor = page.getByRole('dialog');
+  const format = editor.getByLabel('Signed content');
+  assert.equal(await format.inputValue(), 'id_timestamp_body');
+  assert.equal(await editor.getByLabel('Signature encoding').inputValue(), 'hex');
+  await editor.getByText(/d26437ff05f88b726f/).waitFor();
+  await format.selectOption('timestamp_body');
+  await editor.getByLabel('Signature encoding').selectOption('base64');
+  await button('Use Hooklens defaults').click();
+  await editor.getByText(/Only the body is signed/).waitFor();
+  await editor.getByLabel('Sign with HMAC-SHA256').uncheck();
+  await format.waitFor({ state: 'detached' });
+  await editor.getByLabel('Sign with HMAC-SHA256').check();
+  assert.equal(await format.inputValue(), 'body');
   await editor.getByLabel('Allow private network access', { exact: false }).check();
   await button('+ Add header').click();
+  await editor.getByPlaceholder('X-Source').fill('x-Signature-256');
+  await editor.getByText(/Runloom sets X-Signature-256/).waitFor();
+  assert.ok(await button('Save').isDisabled());
   await editor.getByPlaceholder('X-Source').fill('X-Source');
   await editor.getByPlaceholder('Runloom').fill('Finance');
   await button('+ Add secret header').click();
@@ -246,6 +261,7 @@ try {
   await button('Save').click();
   await editor.waitFor({ state: 'hidden' });
   assert.equal(created.private, true);
+  assert.deepEqual(created.signing, {content:'body',encoding:'hex',header:'X-Signature-256',prefix:'sha256='});
   assert.deepEqual(created.headers, { 'X-Source': 'Finance' });
   assert.deepEqual(created.secret_headers, { 'X-Key': { secret: 'identity' } });
   await button('Edit destination').click();
@@ -254,6 +270,11 @@ try {
   await page.waitForFunction(
     () => document.querySelector('input[name=name]')?.value === 'Finance notifications',
   );
+  await editor.getByText(/This destination uses Standard Webhooks/).waitFor();
+  await button('Use Runloom defaults').click();
+  await format.waitFor();
+  await button('Keep Standard Webhooks').click();
+  await format.waitFor({state:'detached'});
   assert.equal(
     await page.getByLabel('Name', { exact: true }).inputValue(),
     'Finance notifications',

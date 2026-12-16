@@ -2,6 +2,10 @@ package webhooks
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
@@ -161,4 +165,53 @@ func TestWebhookRejectsDuplicateAPIKeyHeader(t *testing.T) {
 		d.SecretHeaders = map[string]model.SecretHeader{name: {Secret: "another"}}
 		require.ErrorContains(t, d.Validate(), "duplicates")
 	}
+}
+
+func TestConfigurableSignatures(t *testing.T) {
+	file := t.TempDir() + "/key"
+	require.NoError(t, os.WriteFile(file, make([]byte, 32), 0600))
+	v, err := access.NewSecretVault(nil, file)
+	require.NoError(t, err)
+	target := Target{Destination: Destination{ID: "wh_test", Name: "Receiver", Status: "active", URL: "https://example.org/events", Signing: DefaultSigning()}}
+	secret, err := target.Rotate(v, "team", "", 0)
+	require.NoError(t, err)
+	msg := Message{Team: "team", ID: "evt_123", Event: "run.completed", Attempt: 1, Delivery: "del_1", Body: []byte("{ \"amount\": 500 }\n"), URL: target.URL}
+	for _, content := range []string{"id_timestamp_body", "timestamp_body", "body"} {
+		for _, encoding := range []string{"hex", "base64"} {
+			s := target.Signing
+			s.Content, s.Encoding = content, encoding
+			if encoding == "base64" {
+				s.Header = "X-Receiver-Sig"
+				s.Prefix = ""
+			} else {
+				s.Header = "Webhook-Signature"
+				s.Prefix = "sha256="
+			}
+			ts := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				raw, e := io.ReadAll(r.Body)
+				if e != nil || string(raw) != string(msg.Body) {
+					t.Error("body changed")
+				}
+				stamp := r.Header.Get("Webhook-Timestamp")
+				parts := map[string]string{"id_timestamp_body": "evt_123." + stamp + ".", "timestamp_body": stamp + ".", "body": ""}
+				h := hmac.New(sha256.New, []byte(secret))
+				h.Write(append([]byte(parts[content]), raw...))
+				want := base64.StdEncoding.EncodeToString(h.Sum(nil))
+				if encoding == "hex" {
+					want = "sha256=" + hex.EncodeToString(h.Sum(nil))
+				}
+				if stamp == "" || len(r.Header.Values(s.Header)) != 1 || r.Header.Get(s.Header) != want || (encoding == "base64" && r.Header.Get("Webhook-Signature") != "") {
+					t.Errorf("incorrect signature for %s, %s", content, encoding)
+				}
+			}))
+			sender := Sender{Vault: v, transport: localTLS{ts}}
+			result := sender.Send(t.Context(), target, msg)
+			ts.Close()
+			require.Equal(t, 200, result.Status)
+		}
+	}
+	_, err = target.Rotate(v, "team", "", time.Hour)
+	require.NoError(t, err)
+	require.Empty(t, target.Previous)
+	require.Zero(t, target.RotatingUntil)
 }

@@ -77,7 +77,17 @@
                 <td data-label="Authentication">
                   {{ authLabels.get(d.authentication.type) || '—' }}
                 </td>
-                <td data-label="Signing">{{ d.unsigned ? 'Off' : 'HMAC-SHA256' }}</td>
+                <td data-label="Signing">
+                  {{
+                    d.unsigned
+                      ? 'Off'
+                      : !d.signing
+                        ? 'Standard (Base64)'
+                        : d.signing.encoding === 'hex'
+                          ? 'HMAC · Hex'
+                          : 'HMAC · Base64'
+                  }}
+                </td>
               }
               <td data-label="Workflows">
                 @let workflows = list().usage[d.id!] | keyvalue;
@@ -301,23 +311,111 @@
               (ngModelChange)="draft.unsigned = !$event"
             />Sign with HMAC-SHA256</label
           >
-          @if (!draft.unsigned && !draft.id) {
-            <label class="wide"
-              >Import signing key <span>(optional)</span
-              ><input
-                type="password"
-                name="import"
-                autocomplete="off"
-                [(ngModel)]="imports"
-                placeholder="Leave empty to generate a key"
-            /></label>
-          }
-          @if (draft.rotating_until) {
-            <small class="wide"
-              >Previous signature expires {{ formatTime(draft.rotating_until) }}</small
-            >
-          }
         </section>
+        @if (!draft.unsigned) {
+          <section class="hook-fields">
+            <div class="wide section-title signing-actions">
+              <h3>Webhook signing</h3>
+              <button type="button" (click)="setSigning(true)">Use Hooklens defaults</button>
+              <button type="button" (click)="setSigning(false)">Use Runloom defaults</button>
+            </div>
+            @if (draft.signing; as s) {
+              <label
+                >Signed content
+                <select
+                  name="signedContent"
+                  [ngModel]="s.content"
+                  (ngModelChange)="s.content = $event; preview()"
+                >
+                  <option value="id_timestamp_body">Event ID + timestamp + body</option>
+                  <option value="timestamp_body">Timestamp + body</option>
+                  <option value="body">Body only</option>
+                </select>
+              </label>
+              <label
+                >Signature encoding
+                <select
+                  name="signatureEncoding"
+                  [ngModel]="s.encoding"
+                  (ngModelChange)="s.encoding = $event; preview()"
+                >
+                  <option value="hex">Hex</option>
+                  <option value="base64">Base64</option>
+                </select>
+              </label>
+              <label
+                >Signature header
+                <input
+                  name="signatureHeader"
+                  [(ngModel)]="s.header"
+                  required
+                  pattern="[A-Za-z][A-Za-z0-9\-]{0,99}"
+                  maxlength="100"
+                  spellcheck="false"
+                />
+              </label>
+              <label
+                >Signature prefix <span>(optional)</span>
+                <input
+                  name="signaturePrefix"
+                  [(ngModel)]="s.prefix"
+                  maxlength="32"
+                  spellcheck="false"
+                  placeholder="No prefix"
+                />
+              </label>
+              <div class="wide signature-example">
+                <strong>What Runloom signs</strong><code>{{ exampleMessage(s.content) }}</code>
+                <strong>Example request header</strong
+                ><code>{{ s.header }}: {{ s.prefix }}{{ digest() }}</code>
+              </div>
+              <small class="wide">
+                @switch (s.content) {
+                  @case ('body') {
+                    Only the body is signed. The receiver cannot verify the event ID or timestamp.
+                  }
+                  @case ('timestamp_body') {
+                    The receiver can check for stale requests. The event ID is unsigned.
+                  }
+                  @default {
+                    The receiver can use the timestamp to reject stale requests and the event ID to
+                    detect duplicates.
+                  }
+                }
+                Use the full signing key including <code>whsec_</code>. Rotation replaces the key
+                immediately.
+              </small>
+              @if (legacy) {
+                <div class="wide">
+                  <button type="button" (click)="draft.signing = undefined">
+                    Keep Standard Webhooks
+                  </button>
+                </div>
+              }
+            } @else {
+              <small class="wide"
+                >This destination uses Standard Webhooks (Base64). Keep this format unless you also
+                update the receiver.</small
+              >
+            }
+            @if (!draft.id) {
+              <label class="wide"
+                >Import signing key <span>(optional)</span
+                ><input
+                  type="password"
+                  name="import"
+                  autocomplete="off"
+                  [(ngModel)]="imports"
+                  placeholder="Leave empty to generate a key"
+              /></label>
+            }
+            @if (!draft.signing && draft.rotating_until) {
+              <small class="wide"
+                >Previous signature expires {{ formatTime(draft.rotating_until) }}</small
+              >
+            }
+          </section>
+        }
         <section class="hook-headers">
           <div class="section-title">
             <h3>Additional headers</h3>

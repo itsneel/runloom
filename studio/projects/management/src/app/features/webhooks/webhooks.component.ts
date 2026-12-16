@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { AuthService, TableAction, UiIcon } from '@runloom/studio-platform';
 import { KeyValuePipe } from '@angular/common';
+import { Signing, defaultSigning, exampleDigest, exampleMessage } from './signing';
 interface HeaderRow {
   key: string;
   value: string;
@@ -17,6 +18,7 @@ interface Target {
   description?: string;
   status: string;
   unsigned?: boolean;
+  signing?: Signing;
   revision?: number;
   rotating_until?: number;
   authentication: {
@@ -115,6 +117,11 @@ export class Webhooks implements OnChanges {
         return 'Each header name must be unique, including authentication headers.';
       names.add(name);
     }
+    const signature = this.draft.signing;
+    if (signature && names.has(signature.header.toLowerCase()))
+      return 'Runloom sets ' + signature.header + ' for signing. Remove the custom header.';
+    if (signature && !/^[!-~]{0,32}$/.test(signature.prefix))
+      return 'Use up to 32 printable characters without spaces in the signature prefix.';
     return '';
   }
   query = '';
@@ -168,11 +175,39 @@ export class Webhooks implements OnChanges {
     );
     return rows.sort((a, b) => (this.desc ? -1 : 1) * a.name.localeCompare(b.name));
   }
+  legacy = false;
+  readonly exampleMessage = exampleMessage;
+  readonly digest = signal('');
+  private previewID = 0;
+  async preview() {
+    const n = ++this.previewID;
+    const s = this.draft.signing;
+    if (!s) return;
+    this.digest.set('…');
+    try {
+      const value = await exampleDigest(s.content, s.encoding);
+      if (n === this.previewID) this.digest.set(value);
+    } catch {
+      if (n === this.previewID)
+        this.digest.set(s.encoding === 'hex' ? '<hex digest>' : '<Base64 digest>');
+    }
+  }
+  setSigning(hooklens: boolean) {
+    this.draft.signing = defaultSigning();
+    if (hooklens) {
+      this.draft.signing.content = 'body';
+      this.draft.signing.header = 'X-Signature-256';
+    }
+    this.preview();
+  }
   open(d?: Target) {
     this.draft = d
       ? structuredClone(d)
       : { ...blank(), unsigned: this.list().signing_default === false };
     if (this.list().signing_required) this.draft.unsigned = false;
+    this.legacy = !!d && !d.signing;
+    if (!d) this.draft.signing = defaultSigning();
+    this.preview();
     this.imports = '';
     this.notice.set('');
     this.headers = Object.entries(d?.headers ?? {}).map(([key, value]) => ({ key, value }));
@@ -203,6 +238,15 @@ export class Webhooks implements OnChanges {
       )
     )
       return;
+    if (
+      this.legacy &&
+      this.draft.signing &&
+      !this.draft.unsigned &&
+      !confirm(
+        'Change signing for every subscriber? Update the receiver to use the full signing key. This ends any rotation overlap.',
+      )
+    )
+      return;
     this.act(this.draft, 'save');
   }
   async act(t: Target, action: string) {
@@ -212,7 +256,9 @@ export class Webhooks implements OnChanges {
         !confirm(
           action === 'test'
             ? 'Send a test event to ' + t.name + '?'
-            : action + ' ' + t.name + ' for every subscribed workflow?',
+            : action === 'rotate' && t.signing
+              ? 'Rotate the signing key for ' + t.name + '? The old key stops working immediately.'
+              : action + ' ' + t.name + ' for every subscribed workflow?',
         ))
     )
       return;
