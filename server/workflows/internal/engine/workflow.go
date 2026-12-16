@@ -152,6 +152,10 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 		Steps:             map[string]model.StepState{},
 		StartedAt:         workflow.Now(ctx).Format(time.RFC3339Nano),
 	}
+	// A nil log keeps pre-upgrade executions out of reporting even on replay.
+	if workflow.GetVersion(ctx, "review-activity-v1", workflow.DefaultVersion, 1) == 1 {
+		state.ReviewActivity = []model.ReviewActivity{}
+	}
 	trace := &executionTrace{ExecutionTrace: model.ExecutionTrace{Nodes: []*model.NodeExecution{}}}
 	budgetPauses := map[string]model.PauseGate{}
 	if err := workflow.SetQueryHandler(ctx, "status", func() (model.RunState, error) {
@@ -1049,6 +1053,9 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 		}
 	}
 	r.recordInput(ctx, gate)
+	if gate.TaskID != "" {
+		r.recordReview(gate, "open", "", workflow.Now(ctx))
+	}
 	r.state.WaitingApprovals[key] = gate
 	if gate.EscalateTo != "" {
 		cancel := r.scheduleReviewHandoff(ctx, key, step.ReviewDeadline.DueSeconds)
@@ -1058,6 +1065,15 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 		r.state.WaitingApproval = &gate
 	}
 	defer func() {
+		if gate.TaskID != "" {
+			if _, decided := r.approvals[key]; !decided {
+				action := "timeout"
+				if err != nil {
+					action = "cancel"
+				}
+				r.recordReview(r.state.WaitingApprovals[key], action, "", workflow.Now(ctx))
+			}
+		}
 		delete(r.state.WaitingApprovals, key)
 		if gate.TaskID != "" {
 			delete(r.approvals, key)

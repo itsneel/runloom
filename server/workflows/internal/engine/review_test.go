@@ -10,6 +10,7 @@ import (
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/worker"
+	"go.temporal.io/sdk/workflow"
 	"os"
 	"testing"
 	"time"
@@ -43,6 +44,44 @@ func TestReviewClaimsAndExpiry(t *testing.T) {
 	e.ExecuteWorkflow(RunloomWorkflow, reviewInput())
 	require.NoError(t, e.GetWorkflowError())
 	require.Equal(t, 8, completed)
+	state := reviewSnapshot(t, e)
+	require.Len(t, state.ReviewActivity, 4)
+	require.Equal(t, "open", state.ReviewActivity[0].Action)
+	require.Equal(t, "a", state.ReviewActivity[1].Actor)
+	require.NotEmpty(t, state.ReviewActivity[1].ClaimUntil)
+	require.Equal(t, "b", state.ReviewActivity[2].Actor)
+	require.Equal(t, "approve", state.ReviewActivity[3].Action)
+}
+
+func reviewSnapshot(t *testing.T, e *testsuite.TestWorkflowEnvironment) model.RunState {
+	t.Helper()
+	result, err := e.QueryWorkflow("status")
+	require.NoError(t, err)
+	var state model.RunState
+	require.NoError(t, result.Get(&state))
+	return state
+}
+
+func TestReviewLogTimeoutAndLegacy(t *testing.T) {
+	for _, legacy := range []bool{false, true} {
+		var suite testsuite.WorkflowTestSuite
+		e := suite.NewTestWorkflowEnvironment()
+		if legacy {
+			e.OnGetVersion("review-activity-v1", workflow.DefaultVersion, 1).Return(workflow.DefaultVersion)
+		}
+		input := reviewInput()
+		seconds := 10
+		input.Definition.Steps[0].TimeoutSeconds = &seconds
+		e.ExecuteWorkflow(RunloomWorkflow, input)
+		require.NoError(t, e.GetWorkflowError())
+		events := reviewSnapshot(t, e).ReviewActivity
+		if legacy {
+			require.Empty(t, events)
+			continue
+		}
+		require.Len(t, events, 2)
+		require.Equal(t, "timeout", events[1].Action)
+	}
 }
 
 // Opt-in integration against a disposable local Temporal development server.
@@ -109,6 +148,19 @@ func testReviewLiveWorker(t *testing.T, withDeadline bool) {
 	var result model.RunResult
 	require.NoError(t, run.Get(ctx, &result))
 	require.Equal(t, "completed", result.Status)
+	snapshot, err := c.QueryWorkflow(ctx, run.GetID(), run.GetRunID(), "status")
+	require.NoError(t, err)
+	var state model.RunState
+	require.NoError(t, snapshot.Get(&state))
+	actions := []string{}
+	for _, event := range state.ReviewActivity {
+		actions = append(actions, event.Action)
+	}
+	if withDeadline {
+		require.Equal(t, []string{"open", "claim", "escalate", "open", "claim", "approve"}, actions)
+	} else {
+		require.Equal(t, []string{"open", "claim", "approve"}, actions)
+	}
 	history := &historypb.History{}
 	events := c.GetWorkflowHistory(ctx, run.GetID(), run.GetRunID(), false, enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
 	for events.HasNext() {

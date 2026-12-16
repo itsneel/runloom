@@ -105,7 +105,7 @@
   },
   "docs/review-dashboard.md": {
     "destination": "content/sources/docs/review-dashboard.md",
-    "sha256": "640008613a84564c151a57823d4185f344c9fa7851b79a7ad1cd49d7e73c798c"
+    "sha256": "9965c5805cc521c79cd5cac38f7d46621384897c0121d743fd9dd24933e669eb"
   },
   "examples/typed-prompt.json": {
     "destination": "content/sources/examples/typed-prompt.json",

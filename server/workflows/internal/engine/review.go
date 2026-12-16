@@ -9,6 +9,26 @@ import (
 	"time"
 )
 
+// Keep status queries bounded even when a reviewer saves frequently.
+// Claims include their expiry so no new timers are needed.
+func (r *interpreter) recordReview(g model.ApprovalGate, action, actor string, now time.Time) {
+	if r.state.ReviewActivity == nil {
+		return
+	}
+	if len(r.state.ReviewActivity) >= 512 {
+		r.state.ReviewLogFull = true
+		return
+	}
+	e := model.ReviewActivity{Task: g.TaskID, Group: g.Group, Action: action, Actor: actor, At: now.Format(time.RFC3339Nano)}
+	if action == "open" {
+		e.DueAt = g.DueAt
+	}
+	if action == "claim" {
+		e.ClaimUntil = g.ClaimUntil
+	}
+	r.state.ReviewActivity = append(r.state.ReviewActivity, e)
+}
+
 type claimedFile struct {
 	file     model.ReviewFile
 	location string
@@ -43,6 +63,7 @@ func (r *interpreter) review(ctx workflow.Context, cmd model.ReviewCommand) (mod
 		delete(r.reviewFiles, g.TaskID)
 		g.ClaimedBy = cmd.Actor
 		g.ClaimUntil = now.Add(15 * time.Minute).Format(time.RFC3339Nano)
+		r.recordReview(g, cmd.Operation, cmd.Actor, now)
 		r.state.WaitingApprovals[g.TaskID] = g
 		if r.state.WaitingApproval != nil && r.state.WaitingApproval.TaskID == g.TaskID {
 			r.state.WaitingApproval = &g
@@ -61,6 +82,7 @@ func (r *interpreter) review(ctx workflow.Context, cmd model.ReviewCommand) (mod
 			}
 			r.reviewDrafts[g.TaskID] = model.ReviewDraft{Values: answers, Reason: cmd.Reason}
 			g.HasDraft = true
+			r.recordReview(g, cmd.Operation, cmd.Actor, now)
 			r.state.WaitingApprovals[g.TaskID] = g
 			if r.state.WaitingApproval != nil && r.state.WaitingApproval.TaskID == g.TaskID {
 				r.state.WaitingApproval = &g
@@ -121,6 +143,7 @@ func (r *interpreter) review(ctx workflow.Context, cmd model.ReviewCommand) (mod
 		if !validReviewSubmission(g, cmd) {
 			return model.ReviewResult{}, nil
 		}
+		r.recordReview(g, cmd.Operation, cmd.Actor, now)
 		if len(r.state.ReviewDecisions) < 1000 {
 			r.state.ReviewDecisions = append(r.state.ReviewDecisions, model.ReviewEvent{Changed: changed, Task: g.TaskID, Group: g.Group, Actor: cmd.Actor, Operation: cmd.Operation, At: now.Format(time.RFC3339Nano), Sequence: g.Sequence})
 		}

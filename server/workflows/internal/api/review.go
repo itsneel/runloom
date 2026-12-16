@@ -45,7 +45,7 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/review/"), "/")
-	if len(parts) < 3 || parts[0] != "teams" || !(parts[2] == "files" && len(parts) == 3 && r.Method == "PUT" || parts[2] == "tasks" && len(parts) == 3 && (r.Method == "GET" || r.Method == "POST") || parts[2] == "runs" && len(parts) <= 4 && r.Method == "GET") {
+	if len(parts) < 3 || parts[0] != "teams" || !(parts[2] == "reports" && len(parts) == 3 && r.Method == "GET" || parts[2] == "files" && len(parts) == 3 && r.Method == "PUT" || parts[2] == "tasks" && len(parts) == 3 && (r.Method == "GET" || r.Method == "POST") || parts[2] == "runs" && len(parts) <= 4 && r.Method == "GET") {
 		http.NotFound(w, r)
 		return
 	}
@@ -56,8 +56,10 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var member access.ReviewMember
+	var roster map[string]access.ReviewMember
 	for _, o := range state.Orgs {
 		if t, ok := o.Teams[team]; ok {
+			roster = t.Reviewers
 			member = t.Reviewers[strings.ToLower(u.Email)]
 			break
 		}
@@ -79,6 +81,10 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s := tenant.server
+	if parts[2] == "reports" {
+		s.reviewReport(w, r.WithContext(ctx), member, roster)
+		return
+	}
 	if parts[2] == "files" {
 		s.uploadReviewFile(ctx, w, r, team, u.ID, member.Group)
 		return

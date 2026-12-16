@@ -303,6 +303,8 @@ type StepState struct {
 }
 
 type RunState struct {
+	ReviewActivity    []ReviewActivity              `json:"review_activity,omitempty"`
+	ReviewLogFull     bool                          `json:"review_activity_truncated,omitempty"`
 	Files             []filenode.Reference          `json:"files,omitempty"`
 	ReviewGroups      map[string]bool               `json:"review_groups,omitempty"`
 	ReviewNodes       []ReviewNode                  `json:"review_nodes,omitempty"`
