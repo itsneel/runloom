@@ -288,6 +288,7 @@ export interface PauseGate {
 
 export interface RunStatus {
   workflow_id: string;
+  run_id?: string;
   temporal_status: string;
   state?: RunState | null;
 }

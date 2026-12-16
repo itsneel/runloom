@@ -21851,6 +21851,10 @@
           "workflow_id": {
             "type": "string"
           },
+          "run_id": {
+            "type": "string",
+            "description": "Temporal Run ID for this status snapshot, when available."
+          },
           "temporal_status": {
             "type": "string",
             "enum": [

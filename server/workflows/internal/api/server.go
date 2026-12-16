@@ -693,31 +693,42 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 func (s *Server) getRun(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	observed := time.Now().UTC()
-	temporalStatus, state, err := s.snapshotRun(r.Context(), id)
+	snapshot, err := s.snapshotRun(r.Context(), id)
 	if err != nil {
 		writeTemporalError(w, err)
 		return
 	}
-	if changed, updateErr := s.modules.Runs.ObserveRun(r.Context(), id, temporalStatus, state, observed); updateErr == nil && changed {
-		s.audit(store.AuditEvent{WorkflowID: id, EventType: "workflow.status_changed", Actor: "system", Payload: map[string]any{"temporal_status": temporalStatus, "state": state}})
+	if changed, updateErr := s.modules.Runs.ObserveRun(r.Context(), id, snapshot.TemporalStatus, snapshot.State, observed); updateErr == nil && changed {
+		s.audit(store.AuditEvent{WorkflowID: id, EventType: "workflow.status_changed", Actor: "system", Payload: map[string]any{"temporal_status": snapshot.TemporalStatus, "state": snapshot.State}})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"workflow_id": id, "temporal_status": temporalStatus, "state": state})
+	writeJSON(w, http.StatusOK, snapshot)
 }
 
-func (s *Server) snapshotRun(ctx context.Context, id string) (string, *model.RunState, error) {
+type runSnapshot struct {
+	WorkflowID     string          `json:"workflow_id"`
+	RunID          string          `json:"run_id,omitempty"`
+	TemporalStatus string          `json:"temporal_status"`
+	State          *model.RunState `json:"state"`
+}
+
+func (s *Server) snapshotRun(ctx context.Context, id string) (runSnapshot, error) {
 	description, err := s.temporal.DescribeWorkflowExecution(ctx, id, "")
 	if err != nil {
-		return "", nil, err
+		return runSnapshot{}, err
 	}
+	// A retry can start between Describe and Query. Read state from the
+	// execution whose status and Run ID we are returning.
+	info := description.GetWorkflowExecutionInfo()
+	runID := info.GetExecution().GetRunId()
 	var state *model.RunState
-	if encoded, queryErr := s.temporal.QueryWorkflow(ctx, id, "", "status"); queryErr == nil {
+	if encoded, queryErr := s.temporal.QueryWorkflow(ctx, id, runID, "status"); queryErr == nil {
 		var value model.RunState
 		if decodeErr := encoded.Get(&value); decodeErr == nil {
 			state = &value
 		}
 	}
-	temporalStatus := strings.ToLower(strings.TrimPrefix(description.WorkflowExecutionInfo.Status.String(), "WORKFLOW_EXECUTION_STATUS_"))
-	return temporalStatus, state, nil
+	temporalStatus := strings.ToLower(strings.TrimPrefix(info.GetStatus().String(), "WORKFLOW_EXECUTION_STATUS_"))
+	return runSnapshot{WorkflowID: id, RunID: runID, TemporalStatus: temporalStatus, State: state}, nil
 }
 
 func (s *Server) reconcileRuns() {
@@ -747,11 +758,12 @@ func (s *Server) reconcileRuns() {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			observed := time.Now().UTC()
-			status, state, snapshotErr := s.snapshotRun(ctx, run.WorkflowID)
+			snapshot, snapshotErr := s.snapshotRun(ctx, run.WorkflowID)
 			cancel()
 			if snapshotErr != nil {
 				continue
 			}
+			status, state := snapshot.TemporalStatus, snapshot.State
 			if changed, updateErr := s.modules.Runs.ObserveRun(context.Background(), run.WorkflowID, status, state, observed); updateErr == nil && changed {
 				s.audit(store.AuditEvent{WorkflowID: run.WorkflowID, DefinitionID: run.DefinitionID, EventType: "workflow.status_changed", Actor: "system", Payload: map[string]any{"temporal_status": status, "state": state}})
 			}

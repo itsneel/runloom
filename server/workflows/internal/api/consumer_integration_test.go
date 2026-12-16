@@ -12,6 +12,7 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/activities"
 	"github.com/itsneel/runloom/workflows/internal/consumer"
 	"github.com/itsneel/runloom/workflows/internal/engine"
+	"github.com/itsneel/runloom/workflows/internal/mcp"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/activity"
@@ -81,6 +82,13 @@ func TestConsumerExecutionLive(t *testing.T) {
 	draftID := responseRunID(t, response)
 	require.NotEqual(t, execution, draftID)
 	require.Equal(t, map[string]any{"name": "Avery", "execution": draftID}, draftResult.Output)
+	editor := mcp.Identity{ID: "personal", Role: "editor", Actor: "editor", Org: f.org, Team: f.team, Permissions: []string{"runs:read"}}
+	detail, err := f.g.callMCP(ctx, editor, mcp.Tool{Name: "get_run", Permission: "runs:read"}, mcp.Arguments{Run: responseID(t, response)})
+	require.NoError(t, err)
+	var snapshot runSnapshot
+	require.NoError(t, json.Unmarshal(detail.(json.RawMessage), &snapshot))
+	require.Equal(t, draftID, snapshot.RunID)
+	require.Equal(t, responseID(t, response), snapshot.WorkflowID)
 	draft.Output = nil
 	draft.Version = 0
 	draft.Steps = []model.Step{{ID: "pause", Type: "pause", Message: "Await cancel"}}

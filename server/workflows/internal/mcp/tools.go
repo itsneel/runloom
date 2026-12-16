@@ -21,16 +21,16 @@ var tools = []Tool{
 	{"add_node", "drafts:write", "Append a node to the main path, or insert after node_id in its own branch or signal handler.", []string{"workflow", "revision", "node", "node_id?"}},
 	{"update_node", "drafts:write", "Replace the node with this ID, including its branches. Keep its ID.", []string{"workflow", "revision", "node_id", "node"}},
 	{"remove_node", "drafts:write", "Remove the node with this ID and its nested steps from the reviewed draft.", []string{"workflow", "revision", "node_id"}},
-	{"test_draft", "drafts:test", "Execute the exact saved draft. Configured activities have real effects.", []string{"workflow", "revision", "input?"}},
+	{"test_draft", "drafts:test", "Execute the exact saved draft. Configured activities have real effects. Use workflow_id for get_run. run_id identifies the Temporal execution.", []string{"workflow", "revision", "input?"}},
 	{"publish_draft", "workflows:publish", "Explicitly publish the reviewed draft revision as an immutable version.", []string{"workflow", "revision"}},
 	{"export_release", "drafts:read", "Export an exact published workflow version and its dependencies.", []string{"workflow", "version"}},
 	{"preview_transfer", "drafts:write", "Preview import or duplication using the Studio transfer contract. Select create or upgrade. Supply source_id, version, project and name; import requires a release.", []string{"transfer"}},
 	{"apply_transfer", "drafts:write", "Save the reviewed transfer. Include proposed.id and expected from the preview.", []string{"transfer"}},
 	{"list_published", "workflows:read", "List callable published main versions and input schemas. Pass next_cursor as after.", []string{"limit?", "after?"}},
-	{"start_run", "runs:start", "Start an exact published version. Retry using the same idempotency_key.", []string{"workflow", "version", "idempotency_key", "input?"}},
-	{"list_runs", "runs:read", "List team runs in the personal connection’s project scope, newest first. Service accounts see their own granted runs. Pass next_cursor as after.", []string{"limit?", "after?"}},
-	{"get_run", "runs:read", "Inspect run status and permitted results.", []string{"run"}},
-	{"cancel_run", "runs:cancel", "Request cancellation of a run.", []string{"run"}},
+	{"start_run", "runs:start", "Start an exact published version. Retry using the same idempotency_key. Use id for get_run. run_id identifies the Temporal execution.", []string{"workflow", "version", "idempotency_key", "input?"}},
+	{"list_runs", "runs:read", "List team runs in the personal connection’s project scope, newest first. Service accounts see their own granted runs. Each item has id and, when known, the recorded Temporal run_id. Pass next_cursor as after.", []string{"limit?", "after?"}},
+	{"get_run", "runs:read", "Inspect status, Temporal run_id when available and permitted results. Pass id from start_run or list_runs, or workflow_id from test_draft.", []string{"run"}},
+	{"cancel_run", "runs:cancel", "Request cancellation using id from start_run or list_runs, or workflow_id from test_draft.", []string{"run"}},
 }
 
 var configurationInput = map[string]string{

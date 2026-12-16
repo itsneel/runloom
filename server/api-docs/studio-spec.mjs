@@ -419,6 +419,7 @@ export function studioSpec(workflow, schedule) {
     RunStatus: obj(
       {
         workflow_id: str(),
+        run_id: str('Temporal Run ID for this status snapshot, when available.'),
         temporal_status: status,
         state: { anyOf: [ref('RunState'), { type: 'null' }] },
       },

@@ -54,6 +54,18 @@ Run the exchange in a private terminal. The response contains a live credential.
 | Team configuration | Grant separate `read`, `create`, `update` or `delete` permissions on `variables`, `secrets` or `connections`. Editors can read and create. Variables accept JSON values. Secrets accept strings and database connections accept the [connection configuration](database-connections.md). Reads of secrets and connections return metadata without credentials. |
 | Audit | **MCP → Audit activity** shows recent credential activity, tool calls and their outcomes. Editors see their own records. Team administrators see team activity. Filter by actor, action, connection, target or date. |
 
-Personal `list_runs` returns summaries newest first. Pass `next_cursor` as `after` for the next page. Use an item’s `id` as the `run` argument to `get_run` for its status and available results. Results can include workflow inputs and outputs, so review the project scope of existing `runs:read` connections before upgrading. Standalone audit and schedule access remains controlled by `RUNLOOM_SENSITIVE_RUN_ROLES`.
+## Track a run
+
+Use the following values for the `run` argument to `get_run` or `cancel_run`. Each tool still requires its own permission.
+
+| Source | Value to pass as `run` |
+| --- | --- |
+| `start_run` | Response `id` |
+| `test_draft` | Response `workflow_id` |
+| `list_runs` | Selected item’s `id` |
+
+The separate `run_id` identifies a Temporal execution. Workflow expressions can read it as `${run.run_id}`. Starts, draft tests, lists and details include it when available. Personal `get_run` reads the live execution, which can change on a workflow retry. Lists show the recorded ID. Service accounts reading their consumer runs receive the execution ID recorded for that run.
+
+Personal `list_runs` returns summaries newest first. Pass `next_cursor` as `after` for the next page. Results can include workflow inputs and outputs, so review the project scope of existing `runs:read` connections before upgrading. Standalone audit and schedule access remains controlled by `RUNLOOM_SENSITIVE_RUN_ROLES`.
 
 For errors after a write, inspect the audit record and the destination draft or run before retrying. Draft creation and testing can create additional records if repeated.
