@@ -271,3 +271,7 @@ In Runloom Studio, open **Workflows → Details** for a saved workflow. As a tea
 A [File operation](file-operations.md) reads, writes, lists or deletes files through a team storage connection. Every File operation requires a nonempty `allowed_extensions` list. Use `max_size_bytes` to lower the per-file transfer limit.
 
 Grouped approval nodes accept an optional `review_deadline` object. For example, `{"due_seconds":3600,"remind_before_seconds":600,"remind_who":"claimant","escalate_to":"finance-leads"}` requests an in-app reminder ten minutes before the hour and transfers any unfinished task at the hour. The due interval must precede any hard timeout. See [review deadlines and escalation](review-dashboard.md#review-deadlines-and-escalation).
+
+## Outgoing webhook subscriptions
+
+The optional top-level `webhooks` array contains up to 20 subscriptions. Each has a unique `id`, a team `destination_id`, an explicit `enabled` flag and a nonempty list of `events`. The [schema](../spec/workflow.schema.json) lists the event names, filters, payload options and delivery limits. A definition without subscriptions requires no migration. Destinations and credentials are managed separately. Upgrade all workers before publishing a definition with subscriptions.

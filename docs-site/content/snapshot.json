@@ -9,7 +9,7 @@
   },
   "docs/json-contract.md": {
     "destination": "content/imported/json-contract.md",
-    "sha256": "eefe0b4c1e2259feb41a93774470c5daa402d463781a6ec8956c60b9826065ab"
+    "sha256": "6661a05d2afab56534d6e357a663580c6ec5438e5bd0831ab8e3b2595675b750"
   },
   "docs/versioning.md": {
     "destination": "content/imported/versioning.md",
@@ -123,6 +123,10 @@
     "destination": "content/sources/docs/file-operations.md",
     "sha256": "74933f4967f59a803091ff4aaf9ce38322cd2c06c5a03030093668ecd7ac4787"
   },
+  "spec/workflow.schema.json": {
+    "destination": "content/contracts/workflow.schema.json",
+    "sha256": "24cb5b2f18d36f2125a7bd490dc616762dd5a8ca0b91319297185c460d85a5cb"
+  },
   "examples/README.md": {
     "destination": "content/sources/examples/README.md",
     "sha256": "9fe3014978a521aec5b9c7d2a0c877b8892f031469960a3b13c75f344d25feab"
@@ -158,10 +162,6 @@
   "server/assistant/api/openapi.yaml": {
     "destination": "content/sources/server/assistant/api/openapi.yaml",
     "sha256": "209fc832bd3301c7d22c26b4521174bda21a67f647929b1e29dab29fb7423da2"
-  },
-  "spec/workflow.schema.json": {
-    "destination": "content/contracts/workflow.schema.json",
-    "sha256": "79361d7793567754a2942f4ea32609a0e055b1055dba91ba5e22ed3fe9509f94"
   },
   "examples/database-query.json": {
     "destination": "content/sources/examples/database-query.json",

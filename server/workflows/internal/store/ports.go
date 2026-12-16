@@ -95,6 +95,7 @@ type Lifecycle interface {
 // Modules can be backed by different local adapters or service clients. Only
 // composition roots need Backend; handlers depend on the individual ports.
 type Modules struct {
+	HookStorage
 	ReviewReports func() recordset.Repository
 	Prompts       Prompts
 	Catalog       Catalog
@@ -107,5 +108,5 @@ type Modules struct {
 }
 
 func Bind(b Backend) Modules {
-	return Modules{ReviewReports: b.ReviewReports, Prompts: b, Catalog: b, Projects: b, Runs: b, Audits: b, Metering: b, Policies: b, Lifecycle: b}
+	return Modules{HookStorage: b, ReviewReports: b.ReviewReports, Prompts: b, Catalog: b, Projects: b, Runs: b, Audits: b, Metering: b, Policies: b, Lifecycle: b}
 }

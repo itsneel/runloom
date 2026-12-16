@@ -133,6 +133,9 @@ func NormalizeDraftSnapshot(value model.Definition) (model.Definition, error) {
 	if value.Kind == "child" && len(value.CallbackUploads()) > 0 {
 		return value, fmt.Errorf("callback uploads require a consumer-owned main workflow")
 	}
+	if err := model.ValidateHooks(value.Webhooks, seen); err != nil {
+		return value, err
+	}
 	if err := ValidatePromptMappings(value); err != nil {
 		return value, err
 	}
