@@ -21,7 +21,6 @@ export class WorkflowDashboard {
   @Input() projectName = 'General';
   @Input() projects: WorkflowProject[] = [];
   @Input() projectId = 'default';
-  @Input() showProjectsBack = false;
   @Input() loading = false;
   @Input() error = '';
   @Input() openingId = '';
@@ -39,7 +38,6 @@ export class WorkflowDashboard {
   @Output() example = new EventEmitter<WorkflowExample>();
   @Input() canImport = false;
   @Output() shared = new EventEmitter<void>();
-  @Output() backToProjects = new EventEmitter<void>();
   @Output() deleteWorkflow = new EventEmitter<string>();
   draftOnly(item: DefinitionSummary): boolean { return item.has_draft && !(item.latest_version > 0) && !item.published_versions?.length; }
   historyWorkflow?: DefinitionSummary;

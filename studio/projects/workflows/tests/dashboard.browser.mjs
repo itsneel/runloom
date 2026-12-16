@@ -8,7 +8,7 @@ const page = await browser.newPage({viewport: {width: 1440, height: 1000}});
 page.setDefaultTimeout(15000);
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
-let historyReads = 0, failHistory = false;
+let historyReads = 0, failHistory = false, locked = false;
 let detailReads = 0, lockReads = 0, releases = 0, failList = false, failDetails = false;
 const summaries = [
   {id: 'billing', name: 'Billing approval', project_id: 'default', latest_version: 3, published_kind: 'main', has_draft: true},
@@ -47,6 +47,7 @@ try {
     }
     if (path.endsWith('/edit-lock')) {
       lockReads++;
+      if (locked && method === 'GET') return reply({locked: true, owner_name: 'Alex Morgan', ttl_seconds: 60});
       if (method === 'DELETE') releases++;
       return reply({locked: method === 'POST', owner: 'tester', owner_name: 'Tester', ttl_seconds: 60, writing: false});
     }
@@ -132,7 +133,6 @@ try {
   await page.getByLabel('Workflow name', {exact: true}).waitFor();
   assert.equal(await page.getByLabel('Workflow name', {exact: true}).inputValue(), 'Billing approval');
   assert.equal(await page.getByLabel('Workflow name', {exact: true}).isDisabled(), true);
-  await page.getByRole('button', {name: 'Edit workflow', exact: true}).click();
   const toolbar = page.locator('.editor-header');
   const switcher = toolbar.getByRole('button', {name: 'Switch workflow'});
   const search = page.getByRole('combobox', {name: 'Search workflows'});
@@ -142,11 +142,47 @@ try {
       clip: page.viewportSize().width > 640 ? {x: 0, y: 0, width: page.viewportSize().width, height: 396} : undefined,
     });
   };
+  const retire = toolbar.getByRole('button', {name: 'Retire workflow'});
+  assert.equal(await toolbar.getByRole('button', {name: /^(Undo|Redo|Save|Publish)$/}).count(), 0);
+  assert.equal(await page.locator('.edit-lock-banner').count(), 0);
+  await captureHeader('preview');
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  await captureHeader('preview-dark');
+  locked = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await toolbar.getByText('Alex Morgan is editing').waitFor();
+  assert.equal(await toolbar.getByRole('button', {name: 'Edit workflow'}).count(), 0);
+  await captureHeader('locked');
+  await toolbar.getByRole('button', {name: 'Keyboard shortcuts'}).click();
+  await page.getByRole('dialog', {name: 'Keyboard shortcuts'}).waitFor();
+  await page.keyboard.press('Escape');
+  locked = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await toolbar.getByRole('button', {name: 'Edit workflow'}).waitFor();
+  assert(await retire.isDisabled());
+  const settings = page.getByRole('button', {name: 'Settings', exact: true});
+  assert(await settings.evaluate(el => {
+    const divider = el.previousElementSibling;
+    return divider?.classList.contains('tool-divider') && divider.previousElementSibling?.getAttribute('aria-label') === 'Signals (0)';
+  }));
+  const signals = page.getByRole('dialog', {name: 'Signals'});
+  await page.getByRole('button', {name: 'Signals (0)'}).click();
+  await signals.getByText('No signal handlers configured.').waitFor();
+  assert.equal(await signals.getByRole('textbox').count(), 0);
+  await page.keyboard.press('Escape');
+  await signals.waitFor({state: 'hidden'});
+  assert(await page.getByLabel('Workflow name', {exact: true}).isDisabled());
+  await page.getByRole('button', {name: 'Signals (0)'}).click();
+  await signals.getByRole('button', {name: 'Edit workflow'}).click();
+  await signals.getByLabel('New signal handler event').waitFor();
+  await signals.getByRole('button', {name: 'Close'}).click();
+  await toolbar.getByRole('button', {name: 'Publish'}).waitFor();
+  assert(await retire.isEnabled());
   const modifier = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl');
   const tips = {
     'Back to workflows': 'Back (B)', 'Switch workflow': 'Switch workflow (W)',
     'Draft · History': 'Version history (H)', Undo: 'Undo (' + modifier + '+Z)',
-    Redo: 'Redo (' + modifier + '+Shift+Z)', 'Keyboard shortcuts': 'Keyboard shortcuts (?)',
+    Redo: 'Redo (' + modifier + '+Shift+Z)', 'Keyboard shortcuts': 'Keyboard shortcuts (?)', 'Retire workflow': 'Retire workflow',
     JSON: 'Workflow JSON (J)', Save: 'Save draft (' + modifier + '+S)',
     Publish: 'Publish (Shift+P)', 'Test workflow': 'Test workflow (T)',
   };
@@ -179,6 +215,12 @@ try {
   await search.waitFor({state: 'hidden'});
   await page.setViewportSize({width: 390, height: 844});
   await page.getByRole('button', {name:'Toggle workspace sidebar',exact:true}).waitFor();
+  assert(await page.locator('#workspace-sidebar').isHidden());
+  assert((await page.locator('runloom-workflow-graph').boundingBox()).height > 300);
+  await page.mouse.move(0, 0);
+  const signalsButton = page.getByRole('button', {name: 'Signals (0)'});
+  assert.equal((await signalsButton.boundingBox()).y, (await settings.boundingBox()).y);
+  await captureHeader('mobile-edit');
   await switcher.click();
   await search.waitFor();
   const popup = await page.getByRole('dialog', {name:'Switch workflow'}).boundingBox();

@@ -141,6 +141,18 @@ try {
   assert.equal(definition.webhooks[0].include_draft_runs, true);
   assert.equal(definition.webhooks[0].events.length, 4);
   assert.equal(publishes, 0);
+  await button('Signals (0)').click();
+  const signals = page.getByRole('dialog', { name: 'Signals' });
+  await signals.getByLabel('New signal handler event').fill('order.updated');
+  await signals.getByRole('button', { name: 'Add signal handler' }).click();
+  await signals.getByLabel(/^Signal handler event /).waitFor();
+  await page.keyboard.press('Escape');
+  await signals.waitFor({ state: 'hidden' });
+  await button('Signals (1)').waitFor();
+  await page.waitForFunction(
+    () => document.querySelector('.unsaved-indicator')?.textContent.trim() === 'Saved',
+  );
+  assert.equal(definition.signal_handlers[0].signal_name, 'order.updated');
   await button('Test workflow').click();
   await page.getByText('Live webhook delivery', { exact: true }).waitFor();
   assert.deepEqual(errors, []);

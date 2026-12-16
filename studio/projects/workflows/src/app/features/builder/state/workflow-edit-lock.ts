@@ -42,13 +42,6 @@ export class WorkflowEditLock {
       : 'You can inspect this workflow with viewer access.';
   }
   get editingInterrupted(): boolean { return this.editLost || (!!this.editingToken && !this.ownsEdit); }
-  get editHeading(): string {
-    if (this.editingInterrupted) return 'Editing paused';
-    if (this.ownsEdit) return 'Editing reserved for you';
-    if (this.editLock?.locked) return 'Another session is editing';
-    return 'Preview mode';
-  }
-
   async releaseEditing(): Promise<void> {
     const id = this.editingId, token = this.editingToken;
     this.editingId = ''; this.editingToken = ''; this.editUntil = 0;

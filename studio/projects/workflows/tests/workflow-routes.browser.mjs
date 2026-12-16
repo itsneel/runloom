@@ -89,7 +89,8 @@ try {
   await page.getByRole('button', {name: 'Back to workflows', exact: true}).click();
   await pathIs(projectPath);
   await page.getByRole('button', {name: 'Details for editable', exact: true}).waitFor();
-  await page.getByRole('button', {name: 'Back to projects', exact: true}).click();
+  assert.equal(await page.getByRole('button', {name: 'Back to projects', exact: true}).count(), 0);
+  await page.getByRole('navigation', {name: 'Workspace'}).getByRole('button', {name: 'Projects', exact: true}).click();
   await pathIs('/workflows/projects');
   await page.getByRole('heading', {name: 'Projects', exact: true}).waitFor();
   await highlighted('Projects');

@@ -15,7 +15,7 @@ Runtime evidence: [handler processor](../server/workflows/internal/engine/signal
 ## 2. Build a handler in Studio
 
 1. Open a saved workflow and select **Edit workflow**.
-2. Expand **Signal handler paths**, enter a unique event name such as `customer.updated`, and select **Add signal handler**. Its independent entry point appears below the main flow.
+2. Open **Signals** in the canvas toolbar, enter a unique event name such as `customer.updated`, and select **Add signal handler**. Close the panel to see its independent entry point below the main flow.
 3. Use the connection buttons on that path to insert actions. The default **Return from handler** ends only this invocation. Select a handler entry to focus its event configuration; select an action to edit its usual parameters.
 4. Reference `${signal.payload.customer_id}`, `${signal.actor}`, `${signal.name}` and optional `${signal.event_id}` in action mappings. The variable picker includes handler payload fields when `input_schema` declares them.
 5. Use workflow JSON to configure the handler's optional `input_schema`. Invalid draft content can be saved, but validation blocks publication and testing until corrected.

@@ -1,4 +1,3 @@
-<button type="button" (click)="open()">Webhooks ({{ definition.webhooks?.length || 0 }})</button>
 <dialog #dialog (cancel)="$event.stopPropagation()" aria-label="Workflow webhooks">
   <header>
     <h2>{{ draft ? 'Webhook subscription' : 'Outgoing webhooks' }}</h2>

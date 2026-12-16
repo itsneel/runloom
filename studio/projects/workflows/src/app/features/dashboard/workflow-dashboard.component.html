@@ -1,6 +1,5 @@
 <main class="dashboard" aria-labelledby="workflows-heading" [attr.aria-busy]="loading">
   <button *ngIf="showNavigationToggle" class="navigation-toggle" type="button" aria-label="Toggle workspace sidebar" aria-controls="workspace-sidebar" [attr.aria-expanded]="navigationExpanded" (click)="toggleNavigation.emit()"><runloom-icon name="sidebar" /></button>
-  <button *ngIf="showProjectsBack" class="navigation-toggle" type="button" (click)="backToProjects.emit()">Back to projects</button>
   <header class="page-heading">
     <div><p class="eyebrow">Workflow library / {{ projectName }}</p><h1 id="workflows-heading">Workflows</h1><p>Open a workflow to view its graph or start editing.</p></div>
     <button class="primary" type="button" [disabled]="!canCreate || !!openingId" (click)="create.emit()"><runloom-icon name="plus" /> New workflow</button>

@@ -1,0 +1,60 @@
+dialog {
+  margin: 0 0 0 auto;
+  overscroll-behavior: contain;
+  width: min(680px, 100vw);
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  box-sizing: border-box;
+  padding: 0 24px 28px;
+  background: var(--rl-surface);
+  border: 1px solid var(--rl-border);
+  color: var(--rl-ink);
+  font-size: 13px;
+  text-align: left;
+  white-space: normal;
+}
+dialog::backdrop {
+  backdrop-filter: blur(4px);
+  background: #0f172a66;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  background: var(--rl-surface);
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rl-border);
+  z-index: 2;
+}
+h2 {
+  font-size: 17px;
+  margin: 0 auto 0 0;
+}
+button {
+  padding: 8px 12px;
+  border: 1px solid var(--rl-border);
+  border-radius: 7px;
+  background: var(--rl-surface);
+  color: var(--rl-ink);
+  font: inherit;
+  cursor: pointer;
+}
+button.primary {
+  color: var(--rl-on-accent);
+  background: var(--rl-accent);
+  border-color: transparent;
+  font-weight: 600;
+}
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+button:enabled:hover { border-color: var(--rl-accent); }
+@media (max-width: 540px) {
+  dialog { padding-inline: 14px; }
+  h2 { flex-basis: 100%; }
+}

@@ -113,7 +113,7 @@ export class App implements OnInit, OnDestroy {
     if (!this.builderOpen || this.openingDefinitionId || this.edit.acquiringEdit ||
         this.versions.saving || this.projectBusy) return;
     const preview = this.definition;
-    if (this.edit.canEditWorkflow || !this.auth.canEdit() || this.edit.editingInterrupted)
+    if (this.edit.canEditWorkflow || !this.auth.canEdit() || this.edit.editingInterrupted || this.lockedByAnother)
       return preview;
 
     const latest = await this.edit.editWorkflow();
@@ -123,7 +123,19 @@ export class App implements OnInit, OnDestroy {
     return undefined;
   }
 
-  readonly beginWebhookEdit = async (): Promise<WorkflowDefinition | undefined> => {
+  get lockedByAnother(): boolean {
+    return !!this.edit.editLock?.locked && !this.edit.ownsEdit && !this.edit.editingInterrupted && !this.edit.acquiringEdit;
+  }
+
+  get canBeginPanelEdit(): boolean {
+    return this.auth.canEdit() && !this.edit.editingInterrupted && !this.lockedByAnother;
+  }
+
+  get saveFailed(): boolean {
+    return !this.versions.saving && (this.autosave.failed || this.versions.saveFailed) && (this.isNewWorkflow || this.hasUnsavedChanges);
+  }
+
+  readonly beginPanelEdit = async (): Promise<WorkflowDefinition | undefined> => {
     const id = this.definition.id;
     const draft = await this.draftForNodeDetails();
     if (!this.destroyed && this.builderOpen && draft === this.definition &&
@@ -412,10 +424,9 @@ export class App implements OnInit, OnDestroy {
     if (this.versions.saving) return 'Saving…';
     if (!this.edit.canEditWorkflow)
       return this.hasUnsavedChanges ? 'Unsaved changes · editing paused' : 'Read-only';
+    if (this.saveFailed) return 'Save failed · changes kept locally';
     if (this.isNewWorkflow) return 'Save once to enable autosave';
     if (!this.hasUnsavedChanges) return 'Saved';
-    if (this.autosave.failed || this.versions.saveFailed)
-      return 'Save failed · changes kept locally';
     if (this.hasUnappliedJson || this.editor.stepDataDrafts.size || this.editor.schemaDrafts.size)
       return 'Autosave paused · finish JSON edits';
     return 'Unsaved changes';
@@ -536,7 +547,7 @@ export class App implements OnInit, OnDestroy {
   private savedProjectId = 'default';
   projectBusy = false;
   workflowSearch = '';
-  rulesOpen = true;
+  rulesOpen = false;
   jsonOpen = false;
   connected = false;
   message = '';
@@ -1134,11 +1145,6 @@ export class App implements OnInit, OnDestroy {
     }
     if (await this.selectProject(id)) this.projectOpened = true;
     this.changeDetector.markForCheck();
-  }
-
-  async backToProjects(): Promise<void> {
-    if (this.router) await this.router.navigateByUrl('/workflows/projects');
-    else await this.showDashboard();
   }
 
   async selectProject(id: string, fromRoute = false): Promise<boolean> {

@@ -1,15 +1,15 @@
 {
   "docs/projects.md": {
     "destination": "content/imported/projects.md",
-    "sha256": "08704f1961acb20fb6fd4ba2bcb7a971114b7ee0bc92963fd58851bddfb9f691"
+    "sha256": "d6e8809f47d00cf687bf69dab15193ce40b85fb8de3c5c054c15b35221b360d1"
   },
   "docs/workflow-editing.md": {
     "destination": "content/imported/workflow-editing.md",
-    "sha256": "4ffcb39e1b14d6e4d8fad6771fabe8801a9e70ec3b5a8751c80dca4b124e834a"
+    "sha256": "59ffeaf95af9398e7d8204c96e4abd9e1f3ec637277b7c9d77baa4389508c51a"
   },
   "docs/json-contract.md": {
     "destination": "content/imported/json-contract.md",
-    "sha256": "9a9159e8bba46c4d787ccc2813f1613007bff6942d58d5635fa2c4440a364b6a"
+    "sha256": "9c0f4a80cce2b63912497ddbabc3ed12dcfa60ea0fceff77bc3ec2ec0f72d796"
   },
   "docs/versioning.md": {
     "destination": "content/imported/versioning.md",
@@ -105,7 +105,7 @@
   },
   "docs/signal-handlers.md": {
     "destination": "content/sources/docs/signal-handlers.md",
-    "sha256": "f0629ef4ce7d259ef54ad3dbe9098093cacf23a87a0dd2218218163a2ebd62ed"
+    "sha256": "ea92521e1c13b04e2d7c1f1cc00d4d1df561f2cb0f59db0cf9addc21d3da40d5"
   },
   "docs/review-dashboard.md": {
     "destination": "content/sources/docs/review-dashboard.md",
@@ -181,7 +181,7 @@
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
-    "sha256": "e11c89ed67ac30061daf6855b1d4c0ec29d57cf3740b149b488ba8878dffe30d"
+    "sha256": "aa559e96ba27c57fdf7cfead65d39f82b328a1e78aa63c4a612974beef007939"
   },
   "examples/outgoing-webhook.json": {
     "destination": "content/sources/examples/outgoing-webhook.json",
