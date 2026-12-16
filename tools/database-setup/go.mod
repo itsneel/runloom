@@ -1,6 +1,6 @@
 module github.com/itsneel/runloom/database-setup
 
-go 1.25.4
+go 1.27.5
 
 require (
 	github.com/jackc/pgx/v5 v5.7.5

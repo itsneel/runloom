@@ -1,6 +1,6 @@
 module github.com/itsneel/runloom/gateway
 
-go 1.25.4
+go 1.27.5
 
 require (
 	github.com/itsneel/runloom/sdk/go-observability v0.2.0

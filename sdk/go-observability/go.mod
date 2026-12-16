@@ -1,6 +1,6 @@
 module github.com/itsneel/runloom/sdk/go-observability
 
-go 1.25.4
+go 1.27.5
 
 require (
 	go.opentelemetry.io/otel v1.43.0

@@ -1,6 +1,6 @@
 module github.com/itsneel/runloom/auth
 
-go 1.25.4
+go 1.27.5
 
 require github.com/itsneel/runloom/sdk/go-auth v0.1.0
 
