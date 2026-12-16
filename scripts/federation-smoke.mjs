@@ -7,10 +7,17 @@ try {
   page.setDefaultTimeout(15000);
   const errors=[],entries=[];
   page.on('pageerror',error => errors.push(error.message));
-  page.on('request',request => {if(request.url().includes('/remoteEntry.js')) entries.push(new URL(request.url()).pathname);});
+  page.on('console', message => {
+    if (message.type() === 'error' && /\bNG\d+|^ERROR /.test(message.text())) errors.push(message.text());
+  });
+  page.on('request', request => {
+    const {pathname} = new URL(request.url());
+    if (pathname.startsWith('/remotes/') && pathname.endsWith('/remoteEntry.json')) entries.push(pathname);
+  });
   await page.route('**/api/**',route => {
     const path = new URL(route.request().url()).pathname;
     if(path==='/api/v1/auth/config') return route.fulfill({status:503,json:{}});
+    if(path==='/api/v1/platform/me') return route.fulfill({json:{role:'platform_admin',permissions:[]}});
     if(path==='/api/v1/health') return route.fulfill({json:{temporal:true,database:true}});
     if(path==='/api/v1/studio/projects') return route.fulfill({json:[{id:'default',name:'General'}]});
     if(path.endsWith('/edit-lock')) return route.fulfill({json:{locked:false,writing:false,ttl_seconds:60}});
@@ -31,7 +38,7 @@ try {
     assert.fail(cause+'; browser errors: '+errors.join('; '));
   }
   await page.getByRole('button',{name:'New workflow',exact:true}).waitFor();
-  assert.deepEqual(entries,['/remotes/workflows/remoteEntry.js']);
+  assert.deepEqual(entries,['/remotes/workflows/remoteEntry.json']);
   assert.equal(await page.evaluate(()=>window.ng.getComponent(document.querySelector('app-root')).auth === window.ng.getComponent(document.querySelector('runloom-studio')).auth),true,'Host and workflow remote must share one AuthService');
   await page.getByRole('button',{name:'New workflow',exact:true}).click();
   await page.getByLabel('Workflow name',{exact:true}).fill('Federated draft');
@@ -50,7 +57,7 @@ try {
   assert.equal(await page.getByLabel('Workflow name',{exact:true}).inputValue(),'Federated draft');
   assert.equal(entries.length,1,'Canceled switch must not load management');
   let failOnce=true;
-  await page.route('**/remotes/management/remoteEntry.js*',route=>{if(failOnce){failOnce=false;return route.fulfill({status:503,body:'Unavailable'})}return route.continue()});
+  await page.route('**/remotes/management/remoteEntry.json*',route=>{if(failOnce){failOnce=false;return route.fulfill({status:503,body:'Unavailable'})}return route.continue()});
   await page.getByRole('button',{name:'Teams & members',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:/discard/i}).click();
   await page.getByRole('button',{name:'Retry application',exact:true}).click();
@@ -64,6 +71,18 @@ try {
   assert.equal(entries.filter(path=>path.includes('/workflows/')).length,1,'Workflow container is cached');
   await page.evaluate(()=>window.ng.getComponent(document.querySelector('app-root')).auth.signedIn.set(false));
   await page.locator('runloom-studio').waitFor({state:'detached'});
+  await page.goto(new URL('/platform/health', page.url()).href);
+  await page.waitForFunction(() => window.ng?.getComponent(document.querySelector('app-root'))?.auth.ready());
+  await page.evaluate(() => {
+    const { auth } = window.ng.getComponent(document.querySelector('app-root'));
+    auth.bearer = async () => 'synthetic';
+    auth.profile.set({user: {id:'admin', email:'admin@example.test'}, organizations:[]});
+    auth.signedIn.set(true);
+  });
+  await page.locator('runloom-platform-console').waitFor();
+  assert.equal(await page.evaluate(() => window.ng.getComponent(document.querySelector('app-root')).auth ===
+    window.ng.getComponent(document.querySelector('runloom-platform-console')).auth), true);
+  assert.equal(entries.at(-1), '/remotes/platform/remoteEntry.json');
   assert.deepEqual(errors,[]);
   console.log('PASS authenticated lazy remotes, shared auth, guarded app switch, remote failure/retry, theme continuity, cached container and sign-out unmount');
 } finally {await browser.close();}

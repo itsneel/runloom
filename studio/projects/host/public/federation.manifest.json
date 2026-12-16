@@ -1,5 +1,5 @@
 {
-  "workflows": "/remotes/workflows/remoteEntry.js",
-  "management": "/remotes/management/remoteEntry.js",
-  "platform": "/remotes/platform/remoteEntry.js"
+  "workflows": "/remotes/workflows/remoteEntry.json",
+  "management": "/remotes/management/remoteEntry.json",
+  "platform": "/remotes/platform/remoteEntry.json"
 }

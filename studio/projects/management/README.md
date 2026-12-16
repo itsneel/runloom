@@ -50,7 +50,7 @@ npm start
 docker build -t runloom-management-ui:local .
 ```
 
-Development defaults to port 4202. Production output is `dist/browser/`, including `remoteEntry.js`. No command builds a sibling or the platform library. Tests enforce independent source/configuration boundaries, external HTML/SCSS resources and license-extractor compatibility.
+Development defaults to port 4202. Production output is `dist/browser/`, including `remoteEntry.json`. No command builds a sibling or the platform library. Tests enforce independent source/configuration boundaries, external HTML/SCSS resources and project boundaries.
 
 ## Runtime integration and releases
 

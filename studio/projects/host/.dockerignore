@@ -7,9 +7,7 @@
 !angular.json
 !tsconfig.json
 !tsconfig.app.json
-!webpack.config.cjs
-!index-transform.cjs
-!license-compat.cjs
+!federation.config.mjs
 !LICENSE
 !src/
 !src/**

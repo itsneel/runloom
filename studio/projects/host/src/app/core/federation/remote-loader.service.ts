@@ -1,12 +1,16 @@
-import { Injectable, Type } from '@angular/core';
-import { loadRemoteModule } from '@angular-architects/module-federation';
+import { inject, Injectable, InjectionToken, Type } from '@angular/core';
+import type { initFederation } from '@angular-architects/native-federation';
 import { ApplicationKind } from '@runloom/studio-platform';
 export type HostedApplication = ApplicationKind | 'platform';
+
+export type Federation = Awaited<ReturnType<typeof initFederation>>;
+export const FEDERATION = new InjectionToken<Federation>('Studio federation');
 
 interface RemoteApplication { contractVersion: number; Application: Type<unknown>; }
 
 @Injectable({providedIn:'root'})
 export class RemoteLoader {
+  private readonly runtime = inject(FEDERATION);
   private readonly loaded = new Map<HostedApplication, Promise<Type<unknown>>>();
   private attempts = 0;
   load(kind: HostedApplication): Promise<Type<unknown>> {
@@ -27,7 +31,8 @@ export class RemoteLoader {
       throw new Error('Untrusted application location');
     }
     url.searchParams.set('load', String(++this.attempts));
-    const remote = await loadRemoteModule<RemoteApplication>({type:'module',remoteEntry:url.href,exposedModule:'./Application'});
+    const federation = await this.runtime.initRemoteEntry(url.href, kind);
+    const remote = await federation.loadRemoteModule<RemoteApplication>(kind, './Application');
     if (remote.contractVersion !== 1 || !remote.Application) throw new Error('Incompatible application contract');
     return remote.Application;
   }

@@ -1,6 +1,6 @@
 # Runloom Platform Admin
 
-Independent Angular application for platform operations. It owns its package, lockfile, source, tests, Webpack federation entry, Docker context and `dist/browser`. No sibling source imports or builds are required. The versioned Studio platform library is vendored locally, like the other applications.
+Independent Angular application for platform operations. It owns its package, lockfile, source, tests, Native Federation entry, Docker context and `dist/browser`. No sibling source imports or builds are required. The versioned Studio platform library is vendored locally, like the other applications.
 
 ## Build and test
 

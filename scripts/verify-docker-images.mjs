@@ -54,8 +54,14 @@ try {
       assert((await fetch(base + '/workflows/definitions/test-link')).ok, 'SPA deep link fallback');
       assert((await (await fetch(base + '/review/')).text()).includes('<rl-review>'), 'independent review app entry');
       for (const remote of ['workflows', 'management', 'platform']) {
-        const response = await fetch(base + `/remotes/${remote}/remoteEntry.js`);
-        assert(response.ok && (await response.text()).includes('export'), `Federation entry ${remote}`);
+        const response = await fetch(base + `/remotes/${remote}/remoteEntry.json`);
+        assert(response.ok, `Federation entry ${remote}`);
+        const manifest = await response.json();
+        assert.equal(manifest.name, remote);
+        const entry = manifest.exposes.find(item => item.key === './Application');
+        assert.match(entry.outFileName, /^[\w.-]+\.js$/);
+        const bundle = await fetch(new URL(entry.outFileName, response.url));
+        assert(bundle.ok && bundle.headers.get('content-type')?.includes('javascript'), `Application bundle ${remote}`);
       }
     } else assert.equal((await fetch(base + '/missing-executable.js')).status, 404);
     // Prove the runtime is unprivileged, immutable and has no development tools.

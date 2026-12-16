@@ -33,7 +33,16 @@ for (const directory of [...services, ...apps, 'docs-site']) {
       } else {
         assert.match(text, /USER node\n/);
         assert.match(text, /npm ci --ignore-scripts --no-audit --no-fund/);
-        assert.match(text, /RUN --network=none npm run build -- --configuration production --source-map=false/);
+        if (apps.includes(directory)) {
+          assert.match(text, /RUN --network=none npm run build -- --configuration production\n/);
+          const { architect } = Object.values(JSON.parse(read(directory + '/angular.json')).projects)[0];
+          assert.equal(architect.esbuild.configurations.production.sourceMap, false);
+          assert.equal(architect.esbuild.configurations.production.extractLicenses, true);
+          assert.match(text, /COPY .*federation.config.mjs/);
+          assert.match(read(directory + '/.dockerignore'), /^!federation\.config\.mjs$/m);
+        } else {
+          assert.match(text, /RUN --network=none npm run build -- --configuration production --source-map=false/);
+        }
         assert.match(runtime, /nginx:[^@\s]+-alpine-slim@/);
         assert.match(read(`${directory}/nginx-main.conf`), /server_tokens off;/);
       }
