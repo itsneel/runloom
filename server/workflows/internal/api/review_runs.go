@@ -47,6 +47,12 @@ func (s *Server) reviewRuns(w http.ResponseWriter, r *http.Request, group string
 			writeError(w, 404, fmt.Errorf("review run unavailable"))
 			return
 		}
+		activity := []model.ReviewActivity{}
+		for _, event := range row.State.ReviewActivity {
+			if event.Group == group {
+				activity = append(activity, event)
+			}
+		}
 		decisions := []model.ReviewEvent{}
 		for _, event := range row.State.ReviewDecisions {
 			if event.Group == group || event.FromGroup == group {
@@ -65,7 +71,7 @@ func (s *Server) reviewRuns(w http.ResponseWriter, r *http.Request, group string
 				upcoming = unreachedReviewSteps(d, row.State.ReviewNodes)
 			}
 		}
-		writeJSON(w, 200, map[string]any{"unreached": upcoming, "summary": reviewSummary(row), "nodes": row.State.ReviewNodes, "omitted": row.State.ReviewOmitted, "tasks": tasks, "decisions": decisions})
+		writeJSON(w, 200, map[string]any{"activity": activity, "activity_truncated": row.State.ReviewLogFull, "unreached": upcoming, "summary": reviewSummary(row), "nodes": row.State.ReviewNodes, "omitted": row.State.ReviewOmitted, "tasks": tasks, "decisions": decisions})
 		return
 	}
 	offset := 0

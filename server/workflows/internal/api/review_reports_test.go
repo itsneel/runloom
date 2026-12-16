@@ -54,6 +54,11 @@ func TestReviewReportBoundaries(t *testing.T) {
 		_, err = runs.UpdateRun(id, "running", state)
 		require.NoError(t, err)
 	}
+	detail := f.call("GET", "/api/v1/review/teams/"+f.team+"/runs/new?run=run-new", "review-only", "", nil)
+	require.Equal(t, 200, detail.Code)
+	require.Contains(t, detail.Body.String(), `"action":"claim"`)
+	require.NotContains(t, detail.Body.String(), "legal")
+	require.Equal(t, 404, f.call("GET", "/api/v1/review/teams/"+f.team+"/runs/new?run=run-old", "review-only", "", nil).Code)
 	endpoint := "/api/v1/review/teams/" + f.team + "/reports?scope="
 	get := func(scope string) string {
 		res := f.call("GET", endpoint+scope, "review-only", "", nil)

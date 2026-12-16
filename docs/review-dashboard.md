@@ -93,6 +93,12 @@ Review managers can open **Team performance** to see the daily snapshot across t
 
 The activity table shows operational data for all groups. The timeline arrow opens a live case only for the selected inbox group. Switch the group in **Inbox** first if you belong to several. The team report uses the same previous-day cutoff as **My performance**. For live queues, open **Inbox**.
 
+### Resolving a case
+
+Open **Cases** or **Run history** to find runs involving your selected group. Search loaded cases by workflow, run ID or tag. Use the status filter and **Load more cases** to expand the list. Select a case to see its live progress, open tasks, previous decisions and matching tags. Other loaded cases that share a tag are suggestions. A tag does not grant permission to open a case.
+
+Choose **Review** on a group task to see its evidence, fields, file requirements and available actions. Claim the task before submitting. Closing the form returns to the same case. A saved draft belongs to its claimant. The timeline updates while the case remains open. **Review activity** shows the selected group’s recorded events for new runs. It excludes answers and file contents. Case updates are independent of the previous-day performance reports.
+
 ### Try the invoice review sample
 
 1. In Runloom Studio, open a project, choose **Invoice discrepancy review** under **Example**, and select an existing review group. If the group list is empty, add a reviewer to a group in the Review application, then choose **Refresh groups**.

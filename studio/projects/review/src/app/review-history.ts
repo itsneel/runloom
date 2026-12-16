@@ -1,5 +1,6 @@
 import {
   Component,
+  computed,
   input,
   output,
   signal,
@@ -30,6 +31,8 @@ interface Node {
   finished_at?: string;
 }
 interface Detail {
+  activity?: {task:string; action:string; actor?:string; at:string; claim_until?:string}[];
+  activity_truncated?:boolean;
   unreached: { id: string; name?: string; type: string }[] | null;
   summary: Summary;
   nodes: Node[] | null;
@@ -56,7 +59,21 @@ export class ReviewHistory implements OnInit, OnDestroy {
   readonly team = input.required<string>();
   readonly embedded = input(false);
   readonly initial = input<Pick<Task, "workflow" | "run">>();
+  readonly query = signal("");
+  readonly state = signal("");
+  readonly filtered=computed(()=>{
+    const q=this.query().trim().toLowerCase();
+    return this.rows().filter(r=>(!this.state() || r.status===this.state()) &&
+      [r.definition,r.workflow,r.run,...(r.tags||[])].some(v=>v.toLowerCase().includes(q)));
+  });
+  readonly statuses=computed(()=>[...new Set(this.rows().map(r=>r.status))].sort());
+  readonly related=computed(()=>{
+    const here=this.detail()?.summary;
+    if(!here?.tags?.length)return [];
+    return this.rows().filter(r=>r.run!==here.run && r.tags?.some(tag=>here.tags!.includes(tag))).slice(0,5);
+  });
   readonly outcome: Record<string, string> = {
+    open:"Received",claim:"Claimed","save-draft":"Draft saved",escalate:"Handed off",timeout:"Timed out",cancel:"Cancelled",
     approve: "Approved",
     reject: "Rejected",
     submit: "Submitted",
@@ -76,7 +93,7 @@ export class ReviewHistory implements OnInit, OnDestroy {
   async ngOnInit() {
     if (!this.embedded()) await this.page(0);
     const t = this.initial();
-    if (t) await this.open(t);
+    if (t && !this.destroyed) await this.open(t);
     if (this.destroyed) return;
     this.timer = setInterval(() => {
       if (this.selected && !document.hidden && !this.busy())
@@ -98,6 +115,7 @@ export class ReviewHistory implements OnInit, OnDestroy {
       const data = await this.session().call<{ runs: Summary[]; next: number }>(
         this.path() + "?offset=" + offset,
       );
+      if (this.destroyed) return;
       this.rows.update((previous) =>
         offset
           ? [
@@ -111,6 +129,8 @@ export class ReviewHistory implements OnInit, OnDestroy {
       this.next.set(data.next);
       this.error.set("");
     } catch (e) {
+      this.rows.set([]);
+      this.detail.set(undefined);
       this.error.set(String(e));
     } finally {
       this.busy.set(false);
@@ -139,6 +159,7 @@ export class ReviewHistory implements OnInit, OnDestroy {
     } catch (e) {
       if (id === this.generation) {
         this.detail.set(undefined);
+        this.rows.set([]);
         this.error.set(String(e));
       }
     } finally {
