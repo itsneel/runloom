@@ -192,12 +192,8 @@ export class Webhooks implements OnChanges {
         this.digest.set(s.encoding === 'hex' ? '<hex digest>' : '<Base64 digest>');
     }
   }
-  setSigning(hooklens: boolean) {
+  configureSigning() {
     this.draft.signing = defaultSigning();
-    if (hooklens) {
-      this.draft.signing.content = 'body';
-      this.draft.signing.header = 'X-Signature-256';
-    }
     this.preview();
   }
   open(d?: Target) {

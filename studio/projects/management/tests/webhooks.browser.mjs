@@ -219,10 +219,14 @@ try {
   const format = editor.getByLabel('Signed content');
   assert.equal(await format.inputValue(), 'id_timestamp_body');
   assert.equal(await editor.getByLabel('Signature encoding').inputValue(), 'hex');
+  const signatureHeader = editor.getByLabel('Signature header');
+  assert.equal(await signatureHeader.inputValue(), 'Webhook-Signature');
+  assert.equal(await editor.getByLabel('Signature prefix').inputValue(), 'sha256=');
   await editor.getByText(/d26437ff05f88b726f/).waitFor();
   await format.selectOption('timestamp_body');
   await editor.getByLabel('Signature encoding').selectOption('base64');
-  await button('Use Hooklens defaults').click();
+  await format.selectOption('body');
+  await signatureHeader.fill('X-Event-MAC');
   await editor.getByText(/Only the body is signed/).waitFor();
   await editor.getByLabel('Sign with HMAC-SHA256').uncheck();
   await format.waitFor({ state: 'detached' });
@@ -230,8 +234,8 @@ try {
   assert.equal(await format.inputValue(), 'body');
   await editor.getByLabel('Allow private network access', { exact: false }).check();
   await button('+ Add header').click();
-  await editor.getByPlaceholder('X-Source').fill('x-Signature-256');
-  await editor.getByText(/Runloom sets X-Signature-256/).waitFor();
+  await editor.getByPlaceholder('X-Source').fill('x-event-mac');
+  await editor.getByText(/Runloom sets X-Event-MAC/).waitFor();
   assert.ok(await button('Save').isDisabled());
   await editor.getByPlaceholder('X-Source').fill('X-Source');
   await editor.getByPlaceholder('Runloom').fill('Finance');
@@ -261,7 +265,7 @@ try {
   await button('Save').click();
   await editor.waitFor({ state: 'hidden' });
   assert.equal(created.private, true);
-  assert.deepEqual(created.signing, {content:'body',encoding:'hex',header:'X-Signature-256',prefix:'sha256='});
+  assert.deepEqual(created.signing, {content:'body',encoding:'base64',header:'X-Event-MAC',prefix:'sha256='});
   assert.deepEqual(created.headers, { 'X-Source': 'Finance' });
   assert.deepEqual(created.secret_headers, { 'X-Key': { secret: 'identity' } });
   await button('Edit destination').click();
@@ -271,7 +275,7 @@ try {
     () => document.querySelector('input[name=name]')?.value === 'Finance notifications',
   );
   await editor.getByText(/This destination uses Standard Webhooks/).waitFor();
-  await button('Use Runloom defaults').click();
+  await button('Configure signing').click();
   await format.waitFor();
   await button('Keep Standard Webhooks').click();
   await format.waitFor({state:'detached'});

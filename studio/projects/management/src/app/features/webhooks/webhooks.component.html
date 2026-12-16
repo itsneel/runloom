@@ -314,11 +314,7 @@
         </section>
         @if (!draft.unsigned) {
           <section class="hook-fields">
-            <div class="wide section-title signing-actions">
-              <h3>Webhook signing</h3>
-              <button type="button" (click)="setSigning(true)">Use Hooklens defaults</button>
-              <button type="button" (click)="setSigning(false)">Use Runloom defaults</button>
-            </div>
+            <h3 class="wide">Webhook signing</h3>
             @if (draft.signing; as s) {
               <label
                 >Signed content
@@ -397,6 +393,9 @@
                 >This destination uses Standard Webhooks (Base64). Keep this format unless you also
                 update the receiver.</small
               >
+              <div class="wide">
+                <button type="button" (click)="configureSigning()">Configure signing</button>
+              </div>
             }
             @if (!draft.id) {
               <label class="wide"

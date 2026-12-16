@@ -54,14 +54,6 @@ make local-services-up SERVICES_DATABASE=postgres
 
 Setup builds and starts the services and prints the Studio URL and local account details. Use `SERVICES_DATABASE=mongodb` for a separate MongoDB installation. See [local service setup](docs/service-split.md#3-fresh-local-setup) for prerequisites, configuration, and shutdown, and [CONTRIBUTING.md](CONTRIBUTING.md) for native builds and checks.
 
-### Test outgoing webhooks with Hooklens
-
-[Hooklens](https://github.com/itsneel/hooklens) is an optional, self-hosted webhook inspector for local development. Use a test inbox and synthetic data to inspect requests before connecting a real downstream system.
-
-1. Follow the [Hooklens setup guide](https://github.com/itsneel/hooklens#run), open the dashboard, and choose **Copy URL**. Use an HTTPS URL reachable from both the Runloom workflow service and worker. For local HTTP, see [Developer mode and network requirements](docs/outgoing-webhooks.md#test-a-receiver-in-developer-mode). In a container, `localhost` points to that container.
-2. In Runloom Studio, open **Secrets & access → Webhooks → Add webhook**. Paste the URL, keep signing enabled and save. In Hooklens, choose **HMAC-SHA256 → Runloom** and paste the complete one-time key. If the preset is unavailable, see [body-only compatibility](docs/outgoing-webhooks.md#test-with-hooklens).
-3. Choose **Send test event** in Runloom Studio. This sends a real request. Expect HTTP 200 and inspect the event in Hooklens. To exercise the worker, follow the [outgoing webhook guide](docs/outgoing-webhooks.md) with the [example workflow](examples/outgoing-webhook.json).
-
 ## Documentation
 
 | I want to… | Read |

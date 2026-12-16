@@ -47,7 +47,7 @@ func TestHeaderProtection(t *testing.T) {
 func TestHexSigningFormat(t *testing.T) {
 	// Independently computed with the complete whsec_ text as the key.
 	const want = "sha256=9685f45fa50a7f26f4bd72c1c033c551cb25cd0f0223387343c78b0869445f8f"
-	config := &Signing{"body", "hex", "X-Signature-256", "sha256="}
+	config := &Signing{"body", "hex", "X-Event-MAC", "sha256="}
 	if got := config.signature(make([]byte, 32), "ignored", "0", []byte("{}")); got != want {
 		t.Fatal("raw body signature did not match the known vector")
 	}
@@ -55,12 +55,12 @@ func TestHexSigningFormat(t *testing.T) {
 	if err := d.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	d.Headers = map[string]string{"x-Signature-256": "fake"}
+	d.Headers = map[string]string{"x-event-mac": "fake"}
 	if d.Validate() == nil {
 		t.Fatal("signature override")
 	}
 	d.Headers = nil
-	d.Auth = Auth{Type: "api_key", Header: "X-SIGNATURE-256", Secret: "key"}
+	d.Auth = Auth{Type: "api_key", Header: "X-EVENT-MAC", Secret: "key"}
 	if d.Validate() == nil {
 		t.Fatal("API key would overwrite the signature")
 	}

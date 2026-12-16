@@ -258,15 +258,6 @@ dialog.attempts {
   }
 }
 
-.signing-actions {
-  flex-wrap: wrap;
-  button {
-    padding: 0;
-    color: var(--rl-accent);
-    background: none;
-    border: none;
-  }
-}
 .signature-example {
   padding: 14px 16px;
   background: var(--rl-soft);
