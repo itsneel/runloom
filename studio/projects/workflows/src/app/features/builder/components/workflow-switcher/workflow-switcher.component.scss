@@ -1,3 +1,13 @@
+@use '../../header-tooltip';
+
+button[data-tip]::after {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+button[aria-expanded='true']::after {
+  display: none;
+}
 :host {
   display: flex;
   --rl-icon-size: 16px;

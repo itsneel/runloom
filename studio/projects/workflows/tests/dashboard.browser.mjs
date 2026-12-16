@@ -142,14 +142,25 @@ try {
       clip: page.viewportSize().width > 640 ? {x: 0, y: 0, width: page.viewportSize().width, height: 396} : undefined,
     });
   };
-  for (const name of ['Undo', 'Redo', 'Keyboard shortcuts', 'JSON', 'Save', 'Publish', 'Test workflow']) {
-    const button = toolbar.getByRole('button', {name, exact:true});
-    assert(await button.isVisible());
-    assert(await button.getAttribute('data-tip'));
+  const modifier = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl');
+  const tips = {
+    'Back to workflows': 'Back (B)', 'Switch workflow': 'Switch workflow (W)',
+    'Draft · History': 'Version history (H)', Undo: 'Undo (' + modifier + '+Z)',
+    Redo: 'Redo (' + modifier + '+Shift+Z)', 'Keyboard shortcuts': 'Keyboard shortcuts (?)',
+    JSON: 'Workflow JSON (J)', Save: 'Save draft (' + modifier + '+S)',
+    Publish: 'Publish (Shift+P)', 'Test workflow': 'Test workflow (T)',
+  };
+  for (const [name, tip] of Object.entries(tips)) {
+    const button = toolbar.getByRole('button', {name, exact: true});
+    await button.hover();
+    assert.equal(await button.evaluate(el => getComputedStyle(el, '::after').content), JSON.stringify(tip));
+    if (name === 'Save') await captureHeader('tooltip');
   }
+  await page.keyboard.press('j');
+  await page.getByRole('button', {name: 'Close JSON editor'}).click();
   await page.mouse.move(0,0);
   await captureHeader('desktop');
-  await switcher.click();
+  await page.keyboard.press('w');
   await search.waitFor();
   await captureHeader('switcher');
   await switcher.click();
@@ -199,7 +210,8 @@ try {
   await page.waitForURL('**/workflows/definitions/billing');
   await page.getByRole('button', {name: 'Edit workflow', exact: true}).click();
   await page.getByLabel('Workflow name', {exact: true}).fill('Unsaved edit');
-  await page.getByRole('button', {name: 'Back to workflows', exact: true}).click();
+  await page.getByLabel('Workflow name', {exact: true}).blur();
+  await page.keyboard.press('b');
   await page.getByRole('dialog').getByRole('button', {name: 'Keep editing', exact: true}).click();
   assert.equal(await page.getByLabel('Workflow name', {exact: true}).inputValue(), 'Unsaved edit');
   await page.getByRole('button', {name: 'Back to workflows', exact: true}).click();

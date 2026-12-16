@@ -463,13 +463,13 @@ test('canvas shortcuts use enabled actions and ignore typing, repeats and modifi
   }}};
   app.changeDetector.detectChanges = () => {};
   const press = (key, options = {}) => app.canvasShortcut({key, preventDefault() {}, ...options});
-  for (const key of ['e', 'a', 't', 'h', '?']) await press(key);
+  for (const key of ['e', 'a', 't', 'h', 'b', 'w', 'j', '?']) await press(key);
   for (const options of [{target: {tagName: 'INPUT'}}, {repeat: true}, {ctrlKey: true}, {shiftKey: true}]) {
     await press('e', options);
   }
   disabled = true;
   await press('e');
-  assert.deepEqual(clicked, ['E', 'A', 'T', 'H', '?'].map(key => `button[aria-keyshortcuts="${key}"]`));
+  assert.deepEqual(clicked, ['E', 'A', 'T', 'H', 'B', 'W', 'J', '?'].map(key => `button[aria-keyshortcuts="${key}"]`));
 });
 
 test('keyboard publication requires confirmation for the same workflow', async () => {

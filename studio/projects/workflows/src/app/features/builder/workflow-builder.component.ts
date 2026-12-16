@@ -91,6 +91,7 @@ import {
   templateUrl: './workflow-builder.component.html',
 })
 export class App implements OnInit, OnDestroy {
+  readonly shortcutModifier = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '') ? '⌘' : 'Ctrl';
   private nodeReturnFocus?: HTMLElement;
   nodeSaveError = '';
   @ViewChild('nodeSettings') set nodeSettings(ref: ElementRef<HTMLDialogElement> | undefined) {
@@ -293,7 +294,7 @@ export class App implements OnInit, OnDestroy {
             ? 'Shift+P'
             : ''
           : event.key.toUpperCase();
-    if (!['E', 'Shift+P', 'A', 'V', 'T', 'H', '?'].includes(key)) return;
+    if (!['E', 'Shift+P', 'A', 'V', 'T', 'H', 'B', 'W', 'J', '?'].includes(key)) return;
     const root = this.host.nativeElement;
     const button = root.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="${key}"]`);
     if (!button || button.disabled) return;

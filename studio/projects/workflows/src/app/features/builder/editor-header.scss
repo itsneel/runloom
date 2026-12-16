@@ -1,3 +1,5 @@
+@use 'header-tooltip';
+
 .editor-header,
 .brand-block,
 .breadcrumb,
@@ -145,24 +147,14 @@
   outline: 2px solid var(--rl-accent);
   outline-offset: 2px;
 }
-[data-tip] {
-  position: relative;
+.editor-header button:disabled {
+  opacity: 1;
+  cursor: not-allowed;
 }
-[data-tip]:is(:hover, :focus-visible)::after {
-  content: attr(data-tip);
-  pointer-events: none;
-  position: absolute;
-  top: calc(100% + 7px);
-  right: 0;
-  z-index: 1;
-  white-space: nowrap;
-  padding: 6px 9px;
-  border-radius: 6px;
-  color: var(--rl-surface);
-  background: var(--rl-ink);
-  font-size: 11px;
-  font-weight: 500;
+.editor-header button:disabled > :is(svg, runloom-icon) {
+  opacity: 0.45;
 }
+.editor-sidebar-toggle::after,
 .brand-block .tool::after,
 .header-actions .tool:first-of-type::after {
   left: 0;

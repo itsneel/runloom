@@ -1,0 +1,18 @@
+[data-tip] {
+  position: relative;
+}
+[data-tip]:is(:hover, :focus-visible)::after {
+  content: attr(data-tip);
+  pointer-events: none;
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  z-index: 1;
+  white-space: nowrap;
+  padding: 6px 9px;
+  border-radius: 6px;
+  color: var(--rl-surface);
+  background: var(--rl-ink);
+  font-size: 11px;
+  font-weight: 500;
+}
