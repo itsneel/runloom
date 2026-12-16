@@ -293,7 +293,13 @@
             ><span>{{ editor.nodeCount }} nodes</span>
           </div>
           <div>
-            <runloom-subscriptions [definition]="definition" [editable]="edit.canEditWorkflow" [saving]="versions.saving" (changed)="markChanged()" />
+            <runloom-subscriptions
+              [definition]="definition"
+              [editable]="edit.canEditWorkflow"
+              [beginEdit]="auth.canEdit() && !edit.editingInterrupted ? beginWebhookEdit : undefined"
+              [saving]="versions.saving || projectBusy"
+              (changed)="markChanged()"
+            />
             <button
               [disabled]="!edit.canEditWorkflow || versions.saving"
               type="button"
@@ -1885,11 +1891,25 @@
             definition.trigger.type === 'webhook' ? 'Webhook test' : 'Manual test'
           }}</strong
           ><small
-            >Tests the current builder snapshot without publishing. Webhook delivery itself is not
-            tested.</small
+            >Tests the current draft without publishing or invoking its incoming trigger.</small
           >
         </p>
       </div>
+      @if (definition.webhooks?.length) {
+        <div class="publish-warning">
+          <span>i</span>
+          <p>
+            <strong>{{ draftWebhookCount ? 'Live webhook delivery' : 'Draft webhooks are off' }}</strong>
+            <small>
+              @if (draftWebhookCount) {
+                {{ draftWebhookCount }} of {{ definition.webhooks?.length }} subscriptions can send real requests during this test.
+              } @else {
+                To send events, open Webhooks and select “Send events during draft runs” on a subscription.
+              }
+            </small>
+          </p>
+        </div>
+      }
       <button class="plain-button" type="button" (click)="openRunDashboard()">
         View all runs in Management
       </button>

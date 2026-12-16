@@ -4,11 +4,12 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"net/http"
 
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/webhooks"
 )
 
 func (s *Server) prepareRun(r *http.Request, value model.Definition, input map[string]any) (model.RunInput, error) {
@@ -92,6 +93,17 @@ func (s *Server) runSnapshots(r *http.Request, value model.Definition, input map
 			if err != nil {
 				return result, err
 			}
+		}
+	}
+	if draft {
+		// A team may test before its first publication. Provision terminal event
+		// reconciliation once, and check only the explicitly opted-in destinations.
+		groups := [][]model.Subscription{webhooks.Subscriptions(model.RunInput{Definition: value, IsTest: true})}
+		for _, child := range dependencies {
+			groups = append(groups, webhooks.Subscriptions(model.RunInput{Definition: child, IsTest: true, Source: "child"}))
+		}
+		if err := s.checkHookTargets(r, groups...); err != nil {
+			return result, err
 		}
 	}
 	return result, nil

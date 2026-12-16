@@ -169,7 +169,7 @@
       <button type="button" [attr.aria-pressed]="showWebhooks" [disabled]="terminationOpen" (click)="showWebhooks = true">Webhooks</button>
     </div>
     <div class="dialog-content" *ngIf="showWebhooks && detail?.run?.temporal_run_id as rid">
-      <runloom-webhook-history [teamId]="teamId" [runId]="rid" />
+      <runloom-webhook-history [teamId]="teamId" [runId]="rid" [draftRun]="detail?.run?.definition_version === 0" />
     </div>
     <div class="dialog-content" *ngIf="selectedId && !showWebhooks">
       <p class="empty" *ngIf="detailBusy && !detail">Loading run details…</p>

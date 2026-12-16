@@ -375,6 +375,7 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 		d.Webhooks = slices.Clone(d.Webhooks)
 		for i, h := range d.Webhooks {
 			d.Webhooks[i].Enabled = false
+			d.Webhooks[i].IncludeDraftRuns = false
 			if importing {
 				for k, t := range targets {
 					if strings.EqualFold(t.Name, b.Release.Destinations[h.Destination]) {

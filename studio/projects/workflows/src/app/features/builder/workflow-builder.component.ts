@@ -117,6 +117,18 @@ export class App implements OnInit, OnDestroy {
     return undefined;
   }
 
+  readonly beginWebhookEdit = async (): Promise<WorkflowDefinition | undefined> => {
+    const id = this.definition.id;
+    const draft = await this.draftForNodeDetails();
+    if (!this.destroyed && this.builderOpen && draft === this.definition &&
+        draft.id === id && this.edit.canEditWorkflow) return draft;
+    return undefined;
+  };
+
+  get draftWebhookCount(): number {
+    return this.definition.webhooks?.filter(h => h.enabled && h.include_draft_runs).length ?? 0;
+  }
+
   async openNodeSettings(location?: StepLocation): Promise<void> {
     const preview = this.definition;
     const id = location?.steps[location.index]?.id;

@@ -13,7 +13,7 @@ const runs = [1, 2].map((i) => ({
   workflow_id: 'invoice-processing-' + i,
   temporal_run_id: 'execution-' + i,
   definition_id: 'invoice-processing',
-  definition_version: 4,
+  definition_version: i === 2 ? 0 : 4,
   temporal_status: 'completed',
   trigger_type: 'manual',
   created_at: '2026-12-16T09:10:00Z',
@@ -258,7 +258,7 @@ try {
   await page.setViewportSize({ width: 390, height: 800 });
   await button('Open run invoice-processing-2').click();
   await tab('Webhooks').click();
-  await modal.getByText('No matching deliveries for this run.').waitFor();
+  await modal.getByText(/Draft runs require/).waitFor();
   assert.equal(requests.at(-1).run_id, 'execution-2');
   const bounds = await modal.boundingBox();
   assert(

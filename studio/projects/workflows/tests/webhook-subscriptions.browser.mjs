@@ -1,0 +1,145 @@
+// Real federated Angular UI, synthetic session and mocked APIs; no live workflow effects.
+import assert from 'node:assert/strict';
+const { chromium } = await import(process.env.RUNLOOM_PLAYWRIGHT_MODULE || 'playwright');
+const base = process.env.RUNLOOM_UI_URL || 'http://127.0.0.1:4300';
+assert(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.RUNLOOM_CHROME,
+});
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+page.setDefaultTimeout(15000);
+let definition = {
+  schema_version: '1.0',
+  id: 'autosave',
+  name: 'Autosave example',
+  kind: 'main',
+  version: 0,
+  trigger: { type: 'manual' },
+  input_schema: { type: 'object' },
+  steps: [{ id: 'wait', type: 'wait', seconds: 1 }],
+};
+let locked = true,
+  writes = 0,
+  publishes = 0,
+  leases = 0;
+const errors = [];
+page.on('pageerror', (error) => errors.push(error.message));
+try {
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const reply = (json) => route.fulfill({ json });
+    if (path.endsWith('/auth/config')) return route.fulfill({ status: 503, json: {} });
+    if (path.endsWith('/webhook-destinations'))
+      return reply({
+        items: [
+          {
+            id: 'wh_test',
+            name: 'Test receiver',
+            status: 'active',
+            authentication: { type: 'none' },
+          },
+        ],
+        events: ['run.started', 'node.started', 'node.completed', 'run.completed'],
+        fields: [],
+      });
+    if (path.endsWith('/projects')) return reply([{ id: 'default', name: 'General' }]);
+    if (path === '/api/v1/studio/definitions') {
+      if (route.request().method() === 'POST') {
+        writes++;
+        definition = route.request().postDataJSON();
+        return reply(definition);
+      }
+      return reply([
+        {
+          id: definition.id,
+          name: definition.name,
+          project_id: 'default',
+          latest_version: 0,
+          has_draft: true,
+        },
+      ]);
+    }
+    if (path.endsWith('/edit-lock')) {
+      if (route.request().method() === 'POST') {
+        leases++;
+        if (locked)
+          return route.fulfill({ status: 409, json: { detail: 'Another editor holds the lock.' } });
+      }
+      return reply({
+        locked: route.request().method() !== 'GET',
+        owner: 'tester',
+        ttl_seconds: 60,
+      });
+    }
+    if (path.endsWith('/definitions/autosave')) return reply(definition);
+    if (path.endsWith('/validate'))
+      return reply({ valid: true, definition: route.request().postDataJSON() });
+    if (path.endsWith('/publish')) {
+      publishes++;
+      return reply(definition);
+    }
+    if (path.endsWith('/health')) return reply({ temporal: true, database: true });
+    return reply([]);
+  });
+  await page.goto(base + '/workflows');
+  await page.waitForFunction(() =>
+    window.ng?.getComponent(document.querySelector('app-root'))?.auth.ready(),
+  );
+  await page.evaluate(() => {
+    const auth = window.ng.getComponent(document.querySelector('app-root')).auth;
+    auth.bearer = async () => 'synthetic-token';
+    auth.profile.set({
+      user: { id: 'tester', email: 'test@example.test' },
+      organizations: [
+        {
+          id: 'org',
+          name: 'Test',
+          role: 'owner',
+          teams: [{ id: 'team', name: 'Team', role: 'admin' }],
+        },
+      ],
+    });
+    auth.organizationId.set('org');
+    auth.teamId.set('team');
+    auth.signedIn.set(true);
+  });
+  await page.getByRole('button', { name: 'Details for Autosave example', exact: true }).click();
+  const name = page.getByLabel('Workflow name', { exact: true });
+  assert(await name.isDisabled());
+
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await button('Webhooks (0)').click();
+  const panel = page.getByRole('dialog', { name: 'Workflow webhooks' });
+  const add = panel.getByRole('button', { name: 'Add subscription' });
+  await add.click();
+  await panel.getByText(/Could not enter edit mode/).waitFor();
+  assert.equal(writes, 0);
+  assert(await name.isDisabled());
+  locked = false;
+  await add.click();
+  const opt = panel.getByLabel('Send events during draft runs');
+  await opt.waitFor();
+  assert.equal(leases, 2);
+  assert.equal(await opt.isChecked(), false);
+  assert(await name.isEnabled());
+  await opt.check();
+  await panel.getByLabel('Event preset').selectOption({ label: 'Everything' });
+  await panel.getByRole('button', { name: 'Save', exact: true }).click();
+  await panel.getByText(/4 events · Published \+ draft/).waitFor();
+  await panel.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.waitForFunction(
+    () => document.querySelector('.unsaved-indicator')?.textContent.trim() === 'Saved',
+  );
+  assert.equal(definition.webhooks[0].include_draft_runs, true);
+  assert.equal(definition.webhooks[0].events.length, 4);
+  assert.equal(publishes, 0);
+  await button('Test workflow').click();
+  await page.getByText('Live webhook delivery', { exact: true }).waitFor();
+  assert.deepEqual(errors, []);
+  console.log(
+    'PASS lock conflict, automatic editing, Everything, draft opt-in, autosave and test warning.',
+  );
+} finally {
+  await browser.close();
+}

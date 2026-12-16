@@ -130,6 +130,11 @@
           "enabled": {
             "type": "boolean"
           },
+          "include_draft_runs": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also send real events during draft tests. Requires an enabled subscription."
+          },
           "destination_id": {
             "type": "string",
             "pattern": "^wh_[a-z0-9-]{1,64}$"

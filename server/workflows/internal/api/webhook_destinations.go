@@ -19,29 +19,38 @@ import (
 )
 
 func (s *Server) checkSubscriptions(r *http.Request, d model.Definition) error {
-	if len(d.Webhooks) == 0 {
-		return nil
-	}
+	return s.checkHookTargets(r, d.Webhooks)
+}
+
+func (s *Server) checkHookTargets(r *http.Request, groups ...[]model.Subscription) error {
 	opts := webhooks.Settings()
-	if !opts.Enabled || len(d.Webhooks) > opts.MaxSubscriptionsPerWorkflow {
-		return errors.New("webhook subscriptions disabled or over limit")
-	}
-	targets, _, err := webhooks.Targets(r.Context(), s.modules)
-	if err != nil {
-		return err
-	}
-	for _, sub := range d.Webhooks {
-		if sub.Enabled {
-			if t, ok := targets[sub.Destination]; !ok || t.Status == "disabled" {
+	var targets map[string]webhooks.Target
+	for _, subs := range groups {
+		if len(subs) == 0 {
+			continue
+		}
+		if !opts.Enabled || len(subs) > opts.MaxSubscriptionsPerWorkflow {
+			return errors.New("webhook subscriptions disabled or over limit")
+		}
+		if targets == nil {
+			var err error
+			targets, _, err = webhooks.Targets(r.Context(), s.modules)
+			if err != nil {
+				return err
+			}
+		}
+		for _, sub := range subs {
+			if t, ok := targets[sub.Destination]; sub.Enabled && (!ok || t.Status == "disabled") {
 				return fmt.Errorf("webhook %s needs an available destination", sub.ID)
 			}
 		}
 	}
-	if s.temporal != nil {
+	if targets != nil && s.temporal != nil {
 		return webhooks.EnsureSchedule(r.Context(), s.temporal, r.Header.Get("X-Runloom-Team"))
 	}
 	return nil
 }
+
 func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	opts := webhooks.Settings()

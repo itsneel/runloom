@@ -22,7 +22,7 @@ func (c mcpCall) webhook() (any, error) {
 	const targets = "webhook-destinations"
 	deliveries := "webhook-deliveries?run_id=" + url.QueryEscape(a.Run)
 	if c.tool.Name == "list_webhook_events" {
-		return map[string]any{"events": model.WebhookEvents, "fields": model.WebhookFields, "example": model.Subscription{ID: "notify", Enabled: true, Destination: "wh_replace-with-returned-id", Events: []string{"run.completed", "run.failed"}}}, nil
+		return map[string]any{"events": model.WebhookEvents, "fields": model.WebhookFields, "draft_delivery": "Off by default. Set include_draft_runs to true on an enabled subscription only when real requests during draft runs are intended.", "example": model.Subscription{ID: "notify", Enabled: true, Destination: "wh_replace-with-returned-id", Events: []string{"run.completed", "run.failed"}}}, nil
 	}
 	if !webhooks.Settings().Enabled {
 		return nil, access.ErrForbidden

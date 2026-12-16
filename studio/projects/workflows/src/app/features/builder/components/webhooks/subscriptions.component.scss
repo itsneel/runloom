@@ -113,3 +113,12 @@ pre {
 .bar {
   margin-top: 10px;
 }
+
+.draft-delivery {
+  padding: 12px 14px;
+  margin: 12px 0 16px;
+  border: 1px solid var(--rl-border);
+  border-radius: 8px;
+  label { margin: 0 0 6px; font-weight: 600; }
+  small { display: block; line-height: 1.5; }
+}

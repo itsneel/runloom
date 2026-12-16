@@ -36,6 +36,7 @@ interface Page {
 export class WebhookHistory implements OnChanges {
   @Input({ required: true }) teamId = '';
   @Input({ required: true }) runId = '';
+  @Input() draftRun = false;
   names: Record<string, string> = {};
   @ViewChild('inspect') inspect?: ElementRef<HTMLDialogElement>;
   readonly auth = inject(AuthService);

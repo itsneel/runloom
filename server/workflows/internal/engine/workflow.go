@@ -735,7 +735,7 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 		}
 		if r.hooks != nil {
 			childInput.Tags = r.input.Tags
-			for _, h := range append(append([]model.Subscription{}, r.input.Definition.Webhooks...), r.input.InheritedHooks...) {
+			for _, h := range webhooks.Subscriptions(r.input) {
 				if h.Scope == "tree" || h.Scope == "children" {
 					if h.Scope == "children" {
 						h.Scope = "self"

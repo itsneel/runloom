@@ -10,14 +10,14 @@
       ><button
         class="primary"
         [disabled]="
-          !editable ||
+          (!editable && !beginEdit) || saving || acquiring() ||
           loading() ||
           !catalog().items.length ||
           (definition.webhooks?.length || 0) >= (catalog().subscription_limit ?? 20)
         "
-        (click)="edit()"
+        (click)="openEditor()"
       >
-        Add subscription
+        {{ acquiring() ? 'Entering edit mode…' : 'Add subscription' }}
       </button>
     }
   </header>
@@ -40,6 +40,13 @@
         >
       }
       <label><input type="checkbox" [(ngModel)]="d.enabled" /> Enabled</label>
+      <div class="draft-delivery">
+        <label>
+          <input type="checkbox" [(ngModel)]="d.include_draft_runs" [disabled]="!d.enabled" />
+          Send events during draft runs
+        </label>
+        <small>Draft tests will send real requests to this destination, including any selected workflow data. Published runs use their saved subscriptions.</small>
+      </div>
       <label
         >Execution scope<select [(ngModel)]="d.scope">
           <option value="self">This workflow</option>
@@ -162,17 +169,17 @@
     </fieldset>
   } @else {
     <p>
-      Published runs notify these destinations. Draft tests skip delivery.
+      Draft tests send events only for subscriptions that allow draft runs.
       <a href="/management/webhooks" target="_blank" rel="noopener">Manage destinations ↗</a>
     </p>
     @if (!editable) {
-      <p>Enter edit mode to change subscriptions.</p>
+      <p>{{ beginEdit ? 'Adding or editing a subscription opens the latest draft in edit mode.' : 'Read-only. Editing access is required to change subscriptions.' }}</p>
     }
     @for (h of definition.webhooks; track h.id; let i = $index) {
       <section class="bar">
         <strong>{{ target(h.destination_id)?.name || 'Select a destination' }}</strong
-        ><span>{{ h.events.length }} events · {{ h.enabled ? 'Enabled' : 'Disabled' }}</span
-        ><button rlTableAction="edit" actionLabel="Open subscription" (click)="edit(h)"></button>
+        ><span>{{ h.events.length }} events · {{ !h.enabled ? 'Disabled' : h.include_draft_runs ? 'Published + draft' : 'Published only' }}</span
+        ><button rlTableAction="edit" actionLabel="Open subscription" [disabled]="acquiring() || saving" (click)="openEditor(h)"></button>
         <button
           rlTableAction="trash"
           actionLabel="Remove subscription"

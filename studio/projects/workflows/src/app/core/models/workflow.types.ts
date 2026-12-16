@@ -405,6 +405,7 @@ export interface WebhookSubscription {
   name?: string;
   destination_id: string;
   enabled: boolean;
+  include_draft_runs?: boolean;
   events: string[];
   scope?: 'self' | 'children' | 'tree';
   filters?: Record<string,string[]>;

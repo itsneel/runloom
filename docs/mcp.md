@@ -72,7 +72,7 @@ For errors after a write, inspect the audit record and the destination draft or 
 
 ## Outgoing webhooks
 
-New permissions are opt-in. Existing tokens retain their permissions. With `webhooks:read`, call `list_webhook_events` and `list_webhook_destinations`, then use the discovered destination ID in a draft subscription. Existing draft permissions, project boundaries, edit locks and publish checks still apply.
+New permissions are opt-in. Existing tokens retain their permissions. With `webhooks:read`, call `list_webhook_events` and `list_webhook_destinations`, then use the discovered destination ID in a draft subscription. Draft tests skip outbound delivery by default. Set `include_draft_runs: true` on an enabled subscription only when the user intends to send real events during testing. Existing draft permissions, project boundaries, edit locks and publish checks still apply.
 
 The remaining tools require team-wide personal connections. Use `get_webhook_destination`, `list_webhook_deliveries` and `get_webhook_delivery` with read access. For each delivery tool, supply the selected execution’s Temporal `run_id` as `run`. Use the `run_id` field from `get_run`, distinct from the workflow ID passed to `get_run`. Viewing a retained payload also requires `runs:read`. Use `webhooks:write` for `create_webhook_destination` and administrator-only `update_webhook_destination`. Signing keys never appear in tool results. Have an administrator rotate the key in Studio for receiver setup.
 
