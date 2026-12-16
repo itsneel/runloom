@@ -183,6 +183,7 @@ The Helm connectivity test runs `/runloom-gateway healthcheck <UI health URL>`. 
 | `api.resources`, `worker.resources`, `ui.resources`, `workflows-ui.resources`, `management-ui.resources` | Resource requests and limits |
 | `splitServices.auth/workflows/management.replicas/resources` | Per-service overrides, merged over `splitServices.resources` defaults |
 | `development.enabled` | Include development Temporal and Mailpit. Also supplies the default for keycloak.enabled |
+| `development.temporalImage` | Temporal CLI image for the bundled development server. Defaults to `temporalio/temporal:1.10.2`. Ignored when `development.enabled=false`. |
 | `development.persistence.size/storageClass` | Storage for each development StatefulSet |
 | `database.driver` | `postgres` or `mongodb` |
 | `splitServices.databases.<owner>.name/existingSecret/secretKey` | Separate database name and URL Secret for each service, required in every mode |

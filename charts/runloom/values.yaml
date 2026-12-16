@@ -367,7 +367,7 @@ consumer:
 
 development:
   enabled: true
-  temporalImage: temporalio/temporal:1.8.3
+  temporalImage: temporalio/temporal:1.10.2
   postgresImage: postgres:17-alpine
   keycloakImage: quay.io/keycloak/keycloak:26.4.7
   # Leave room for native/JIT memory within the development container's 1Gi limit.

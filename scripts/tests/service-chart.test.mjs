@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -19,6 +20,22 @@ function config(manifest, component) {
   const doc = manifest.split(/\n---\n/).find(doc => doc.includes('  name: split-runloom-config\n'));
   return doc.split(`  ${component}.yaml: |\n`)[1]?.split(/\n  [a-z]+\.yaml: \|/)[0] || '';
 }
+
+test('development Temporal uses the same pinned CLI image as Compose and accepts an override', () => {
+  const compose = readFileSync(root + 'compose/compose.yaml', 'utf8');
+  const image = compose.match(/^  temporal:\s*\n    image: (temporalio\/temporal:\d+\.\d+\.\d+)$/m)?.[1];
+  assert.ok(image, 'Pin the Compose Temporal development image to a stable CLI release');
+  function temporalImage(settings) {
+    const manifest = render(settings);
+    const pod = manifest.split(/\n---\n/).find(doc =>
+      doc.includes('kind: StatefulSet\n') && doc.includes('  name: split-runloom-temporal\n'));
+    return pod?.match(/- name: temporal\s+image: "([^"]+)"/)?.[1];
+  }
+  assert.equal(temporalImage([]), image);
+  const custom = 'registry.example.com/temporal:custom';
+  assert.equal(temporalImage(['--set', 'development.temporalImage=' + custom]), custom);
+  assert.equal(temporalImage(['-f', 'charts/runloom/values-production.yaml']), undefined);
+});
 
 test('both database drivers render independently owned deployments and credential mounts', () => {
   for (const driver of ['mongodb', 'postgres']) {
