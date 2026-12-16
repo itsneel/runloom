@@ -69,3 +69,11 @@ The separate `run_id` identifies a Temporal execution. Workflow expressions can 
 Personal `list_runs` returns summaries newest first. Pass `next_cursor` as `after` for the next page. Results can include workflow inputs and outputs, so review the project scope of existing `runs:read` connections before upgrading. Standalone audit and schedule access remains controlled by `RUNLOOM_SENSITIVE_RUN_ROLES`.
 
 For errors after a write, inspect the audit record and the destination draft or run before retrying. Draft creation and testing can create additional records if repeated.
+
+## Outgoing webhooks
+
+New permissions are opt-in. Existing tokens retain their permissions. With `webhooks:read`, call `list_webhook_events` and `list_webhook_destinations`, then use the discovered destination ID in a draft subscription. Existing draft permissions, project boundaries, edit locks and publish checks still apply.
+
+The remaining tools require team-wide personal connections. Use `get_webhook_destination`, `list_webhook_deliveries` and `get_webhook_delivery` with read access. Viewing a retained payload also requires `runs:read`. Use `webhooks:write` for `create_webhook_destination` and administrator-only `update_webhook_destination`. Signing keys never appear in tool results. Have an administrator rotate the key in Studio for receiver setup.
+
+Use `webhooks:test` for `test_webhook_destination` and `webhooks:replay` for `retry_webhook_delivery` and `replay_webhook_delivery`. These can send real HTTP requests. Supply a UUID as the replay idempotency key. See [outgoing webhooks](outgoing-webhooks.md) for receiver verification and recovery.

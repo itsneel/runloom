@@ -1502,11 +1502,22 @@ export function studioSpec(workflow, schedule) {
     description:
       'Deliver to a declared independent signal handler or an inline named-signal wait. Human editor/admin authentication and team scope required. With event_id, known handler payloads are prevalidated; 409 means closed and 429 means a queue/event limit. Accepted does not mean processed. Consumer service-account delivery is not provided.',
   });
-  add('post', '/runs/{id}/terminate', 'terminateRun', 'Runs', 'Immediately terminate an open team run', {
-    body: obj({ temporal_run_id: str(), reason: { type: 'string', minLength: 1, maxLength: 500 } }, ['temporal_run_id', 'reason']),
-    result: obj({ terminated: bool }),
-    description: 'Requires a team editor or admin. Applies to running, waiting and paused executions. The reason and authenticated actor are recorded. A closed or superseded execution returns 409.',
-  });
+  add(
+    'post',
+    '/runs/{id}/terminate',
+    'terminateRun',
+    'Runs',
+    'Immediately terminate an open team run',
+    {
+      body: obj(
+        { temporal_run_id: str(), reason: { type: 'string', minLength: 1, maxLength: 500 } },
+        ['temporal_run_id', 'reason'],
+      ),
+      result: obj({ terminated: bool }),
+      description:
+        'Requires a team editor or admin. Applies to running, waiting and paused executions. The reason and authenticated actor are recorded. A closed or superseded execution returns 409.',
+    },
+  );
   add('post', '/runs/{id}/cancel', 'cancelRun', 'Runs', 'Request cooperative cancellation', {
     result: obj({ cancelled: bool }),
     description:
@@ -1524,6 +1535,113 @@ export function studioSpec(workflow, schedule) {
       code: 201,
       description:
         'Despite its name this endpoint is human-authenticated, team-scoped and write-authorized. Uses latest published main workflow; not idempotent.',
+    },
+  );
+  const destination = obj(
+    {
+      name: str(),
+      url: str(),
+      description: str(),
+      status: enumeration(['active', 'suspended', 'disabled']),
+      authentication: object,
+      headers: object,
+      secret_headers: object,
+      delivery: object,
+      revision: integer(),
+      unsigned: bool,
+    },
+    ['name', 'url'],
+    true,
+  );
+  add(
+    'get',
+    '/webhook-destinations',
+    'listWebhookDestinations',
+    'Events',
+    'List team destinations and subscription options',
+    {
+      parameters: [query('usage', bool)],
+      result: obj(
+        { items: array(object), events: array(str()), fields: array(str()), limit: integer() },
+        [],
+        true,
+      ),
+    },
+  );
+  add(
+    'post',
+    '/webhook-destinations',
+    'createWebhookDestination',
+    'Events',
+    'Create a reusable outgoing destination',
+    {
+      body: destination,
+      description: 'Store the returned signing_key immediately. It is shown once.',
+    },
+  );
+  add(
+    'put',
+    '/webhook-destinations/{id}',
+    'updateWebhookDestination',
+    'Events',
+    'Replace a destination with its current revision',
+    { body: destination, role: 'team admin' },
+  );
+  add(
+    'delete',
+    '/webhook-destinations/{id}',
+    'deleteWebhookDestination',
+    'Events',
+    'Remove an unreferenced destination',
+    { role: 'team admin' },
+  );
+  add(
+    'post',
+    '/webhook-destinations/{id}/{action}',
+    'manageWebhookDestination',
+    'Events',
+    'Test or manage a destination',
+    {
+      role: 'team editor/admin for test, admin for other actions',
+      description:
+        'test sends an HTTPS request. rotate returns a one-time key. revoke disables signing and delivery. suspend and resume control future attempts.',
+    },
+  );
+  add(
+    'get',
+    '/webhook-deliveries',
+    'listWebhookDeliveries',
+    'Events',
+    'List up to 25 deliveries or inspect one by ID',
+    {
+      parameters: [
+        ...['id', 'status', 'event', 'workflow_id', 'run_id', 'destination_id'].map((k) =>
+          query(k, str()),
+        ),
+        query('failed', bool),
+        query('offset', integer()),
+      ],
+      description:
+        'Set id for details. Only team editors and administrators can view retained payloads.',
+    },
+  );
+  add(
+    'post',
+    '/webhook-deliveries',
+    'controlWebhookDeliveries',
+    'Events',
+    'Retry, cancel or replay up to 100 deliveries',
+    {
+      body: obj(
+        {
+          action: enumeration(['retry', 'cancel', 'replay']),
+          ids: { ...array(str()), minItems: 1, maxItems: 100 },
+          request_id: { type: 'string', format: 'uuid' },
+        },
+        ['action', 'ids'],
+      ),
+      description:
+        'Reuse the request UUID on replay after a lost acknowledgement. Inspect the per-delivery results.',
     },
   );
   add('get', '/me', 'getProfile', 'Identity', 'Read profile and accessible organizations/teams', {

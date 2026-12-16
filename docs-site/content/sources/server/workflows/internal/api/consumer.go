@@ -395,6 +395,7 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	if !haveSnapshot {
 		prepared, err = s.prepareConsumerInput(r, body.DefinitionID, version, body.Input)
 		if err == nil {
+			prepared.Tags = body.Tags
 			tagRun(&prepared, id, source, version == 0)
 		}
 	} else {

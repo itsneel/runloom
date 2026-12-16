@@ -107,6 +107,14 @@
     "source": "docs/api-nodes-and-secrets.md"
   },
   {
+    "slug": "integrations/outgoing-webhooks",
+    "title": "Outgoing webhooks",
+    "description": "Send signed workflow and node events to shared HTTPS destinations.",
+    "group": "Connect",
+    "summary": "summaries/outgoing-webhooks.md",
+    "source": "docs/outgoing-webhooks.md"
+  },
+  {
     "slug": "nodes/email",
     "title": "Email",
     "description": "Send email through operator-configured SMTP.",

@@ -71,12 +71,13 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) Close() { s.closeOnce.Do(func() { close(s.done) }) }
 
 func (s *Server) routes() {
-	for _, method := range []string{"GET", "POST"} {
-		s.mux.HandleFunc(method+" /api/v1/studio/webhook-deliveries", s.deliveries)
-	}
-	for _, route := range []string{"GET /api/v1/studio/webhook-destinations", "POST /api/v1/studio/webhook-destinations", "PUT /api/v1/studio/webhook-destinations/{id}", "DELETE /api/v1/studio/webhook-destinations/{id}", "POST /api/v1/studio/webhook-destinations/{id}/{action}"} {
-		s.mux.HandleFunc(route, s.destinations)
-	}
+	s.mux.HandleFunc("GET /api/v1/studio/webhook-deliveries", s.deliveries)
+	s.mux.HandleFunc("POST /api/v1/studio/webhook-deliveries", s.deliveries)
+	s.mux.HandleFunc("GET /api/v1/studio/webhook-destinations", s.destinations)
+	s.mux.HandleFunc("POST /api/v1/studio/webhook-destinations", s.destinations)
+	s.mux.HandleFunc("PUT /api/v1/studio/webhook-destinations/{id}", s.destinations)
+	s.mux.HandleFunc("DELETE /api/v1/studio/webhook-destinations/{id}", s.destinations)
+	s.mux.HandleFunc("POST /api/v1/studio/webhook-destinations/{id}/{action}", s.destinations)
 	s.mux.HandleFunc("GET /api/v1/studio/authoring/workflows", s.authoringContext)
 	s.mux.HandleFunc("POST /api/v1/studio/authoring/workflows", s.applyAuthoring)
 	s.mux.HandleFunc("GET /api/v1/studio/definitions/{id}/authoring", s.authoringContext)

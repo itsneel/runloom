@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "kind": "main",
+  "id": "outgoing-webhook",
+  "name": "Greeting with progress notifications",
+  "trigger": { "type": "manual" },
+  "input_schema": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } },
+  "webhooks": [
+    {
+      "id": "progress",
+      "destination_id": "wh_replace-me",
+      "enabled": false,
+      "events": ["node.scheduled", "run.completed", "run.failed"],
+      "scope": "self"
+    }
+  ],
+  "steps": [
+    { "id": "greeting", "type": "activity", "activity": "runloom.echo", "with": { "message": "Hello, ${input.name}!" } }
+  ],
+  "output": "${steps.greeting.output}"
+}
