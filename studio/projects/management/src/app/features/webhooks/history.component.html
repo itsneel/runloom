@@ -1,0 +1,168 @@
+<div class="tools">
+  <h2>{{ failed ? 'Failed deliveries' : 'Delivery history' }}</h2>
+  <button [disabled]="busy()" (click)="load()">Refresh</button>
+  @if (auth.canEdit()) {
+    <button class="primary" [disabled]="!selection.size || busy()" (click)="act('replay')">
+      Replay selected ({{ selection.size }})
+    </button>
+  }
+</div>
+<form class="tools" (ngSubmit)="load(0)">
+  <input
+    type="search"
+    placeholder="Event, e.g. run.completed"
+    aria-label="Event"
+    name="event"
+    [(ngModel)]="event"
+  />
+  @if ((names | keyvalue).length) {
+    <select name="target" aria-label="Destination" [(ngModel)]="target">
+      <option value="">All destinations</option>
+      @for (d of names | keyvalue; track d.key) {
+        <option [value]="d.key">{{ d.value }}</option>
+      }
+    </select>
+  }
+  <select aria-label="Delivery status" name="status" [(ngModel)]="status">
+    <option value="">All statuses</option>
+    @for (
+      s of failed
+        ? ['failed', 'expired']
+        : [
+            'pending',
+            'delivering',
+            'delivered',
+            'retrying',
+            'failed',
+            'suspended',
+            'expired',
+            'cancelled',
+          ];
+      track s
+    ) {
+      <option>{{ s }}</option>
+    }
+  </select>
+  <button [disabled]="busy()">Apply filters</button>
+</form>
+<div class="tools">
+  @for (c of page().counts | keyvalue; track c.key) {
+    <span
+      >{{ c.key | titlecase }} <strong>{{ c.value }}</strong></span
+    >
+  }
+</div>
+<p role="status">{{ busy() ? 'Loading…' : notice() }}</p>
+<div class="table-scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>Event</th>
+        <th>Destination</th>
+        <th>Status</th>
+        <th>Attempts</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (d of page().items; track d.id) {
+        <tr>
+          <td>
+            <label>
+              @if (auth.canEdit() && !active(d)) {
+                <input
+                  type="checkbox"
+                  [attr.aria-label]="'Select ' + d.id"
+                  [checked]="selection.has(d.id)"
+                  (change)="toggle(d.id)"
+                />
+              }
+              {{ d.event }}</label
+            ><small>{{ d.created_at | date: 'medium' }}</small>
+          </td>
+          <td>{{ names[d.destination_id] || d.destination_id }}</td>
+          <td
+            [class.live]="d.status === 'delivered'"
+            [class.failure]="d.status === 'failed' || d.status === 'expired'"
+          >
+            {{ d.status }}<small>{{ d.error }}</small>
+          </td>
+          <td>{{ d.attempts?.length || 0 }}</td>
+          <td>
+            <div class="actions">
+              <button
+                rlTableAction="arrow"
+                actionLabel="Inspect delivery"
+                [disabled]="busy()"
+                (click)="open(d.id)"
+              ></button>
+              @if (auth.canEdit()) {
+                @if (!active(d)) {
+                  <button
+                    rlTableAction="play"
+                    actionLabel="Replay event"
+                    [disabled]="busy()"
+                    (click)="act('replay', [d.id])"
+                  ></button>
+                } @else {
+                  @if (d.status === 'retrying' || d.status === 'suspended') {
+                    <button
+                      rlTableAction="play"
+                      actionLabel="Retry now"
+                      [disabled]="busy()"
+                      (click)="act('retry', [d.id])"
+                    ></button>
+                  }
+                  <button
+                    rlTableAction="revoke"
+                    actionLabel="Cancel delivery"
+                    [disabled]="busy()"
+                    (click)="act('cancel', [d.id])"
+                  ></button>
+                }
+              }
+            </div>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="5">{{ busy() ? 'Loading deliveries…' : 'No matching deliveries.' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+<div class="tools">
+  <span>{{ page().total }} matching deliveries</span>
+  <button [disabled]="busy() || !offset" (click)="load(offset - 25)">Previous</button
+  ><button [disabled]="busy() || offset + 25 >= page().total" (click)="load(offset + 25)">
+    Next
+  </button>
+</div>
+<dialog #inspect aria-label="Delivery details" (close)="detail.set(undefined)">
+  @if (detail(); as info) {
+    @let d = info.delivery;
+    <div class="tools">
+      <h2>{{ d.event }} · {{ d.status }}</h2>
+      <button autofocus (click)="inspect.close()">Close</button>
+    </div>
+    <p>Run {{ d.run_id }}</p>
+    <p>Event {{ d.event_id }}</p>
+    <p>Delivery {{ d.id }}</p>
+    <h3>Attempts</h3>
+    @for (a of d.attempts; track $index) {
+      <p>
+        {{ a.at | date: 'medium' }} · {{ a.status ? 'HTTP ' + a.status : 'No response' }} ·
+        {{ a.duration_ms }} ms {{ a.error }}
+      </p>
+    } @empty {
+      <p>{{ d.error || 'No attempts yet.' }}</p>
+    }
+    <h3>Payload</h3>
+    @if (info.payload) {
+      <pre>{{ info.payload | json }}</pre>
+    } @else {
+      <p>Payload unavailable or restricted.</p>
+    }
+  }
+</dialog>

@@ -1,3 +1,4 @@
+import { WebhookHistory } from './history.component';
 import { Component, ElementRef, Input, OnChanges, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -46,7 +47,7 @@ type List = {
 };
 @Component({
   selector: 'runloom-webhooks',
-  imports: [FormsModule, TableAction, KeyValuePipe],
+  imports: [WebhookHistory, FormsModule, TableAction, KeyValuePipe],
   templateUrl: './webhooks.component.html',
   styleUrls: [
     '../../shared/styles/management-forms.scss',
@@ -75,6 +76,13 @@ export class Webhooks implements OnChanges {
   imports = '';
   headers = '';
   secretHeaders = '';
+  tab = 'Destinations';
+  get targets() {
+    return Object.fromEntries(this.list().items.map((t) => [t.id!, t.name])) as Record<
+      string,
+      string
+    >;
+  }
   query = '';
   status = '';
   page = 0;

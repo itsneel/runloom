@@ -153,9 +153,10 @@ type Result struct {
 	Retry      bool   `json:"retry,omitempty"`
 }
 type Sender struct {
-	Vault  *access.SecretVault
-	Policy outboundhttp.Policy
-	tokens sync.Map
+	Vault     *access.SecretVault
+	Policy    outboundhttp.Policy
+	tokens    sync.Map
+	transport http.RoundTripper
 }
 type token struct {
 	Value string
@@ -163,6 +164,9 @@ type token struct {
 }
 
 func (s *Sender) client(team, variable, endpoint string) *http.Client {
+	if s.transport != nil {
+		return &http.Client{Transport: s.transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	}
 	return s.Policy.Client(model.HTTPActivityInput{TeamID: team, BaseVariable: variable, Request: model.HTTPRequest{URL: endpoint}})
 }
 func (s *Sender) oauth(ctx context.Context, t Target, m Message, user, secret string, refresh bool) (string, error) {
@@ -202,6 +206,9 @@ func (s *Sender) oauth(ctx context.Context, t Target, m Message, user, secret st
 }
 func (s *Sender) Send(ctx context.Context, t Target, m Message) Result {
 	bad := Result{Error: "invalid destination or credentials"}
+	if Settings().Required && t.Unsigned {
+		return bad
+	}
 	if _, err := definition.HTTPOrigin(m.URL); err != nil || t.Validate() != nil {
 		return bad
 	}

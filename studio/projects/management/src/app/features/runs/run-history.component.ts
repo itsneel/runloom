@@ -1,3 +1,4 @@
+import { WebhookHistory } from '../webhooks/history.component';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
@@ -19,7 +20,7 @@ import type { RunCounts, RunHistory, RunRecord } from './models/run.models';
 
 @Component({
   selector: 'runloom-run-history',
-  imports: [TableAction, CommonModule, FormsModule, Notice, ExecutionTimelineComponent],
+  imports: [WebhookHistory, TableAction, CommonModule, FormsModule, Notice, ExecutionTimelineComponent],
   templateUrl: './run-history.component.html',
   styleUrls: ['../../shared/styles/dashboard.scss', './run-history.component.scss'],
 })
@@ -46,6 +47,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   readonly tagsOf = runTags;
   runs: RunRecord[] = [];
   detail?: RunHistory;
+  showWebhooks=false;
   selectedId = '';
   search = '';
   workflow = '';
@@ -263,6 +265,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     const generation = this.generation,
       detailGeneration = ++this.detailGeneration;
     const reveal = this.selectedId !== id;
+    if(reveal)this.showWebhooks=false;
     this.selectedId = id;
     if (reveal) { this.detail = undefined; this.resetDownload(); this.resetTermination(); }
     this.detailError = '';
@@ -361,6 +364,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.detailsDialog?.nativeElement.close();
     clearTimeout(this.detailTimer);
     this.detailGeneration++;
+    this.showWebhooks=false;
     this.selectedId = '';
     this.detail = undefined;
     this.detailError = '';

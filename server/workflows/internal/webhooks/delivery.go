@@ -28,13 +28,17 @@ type Job struct {
 	At                                                                 time.Time
 	Body                                                               []byte
 	Problem                                                            string
-	Replay                                                             string
+	Replay, EndpointHash                                               string
 }
 
 func (j Job) ID() string {
 	return fmt.Sprintf("del_%x", sha256.Sum256([]byte(strings.Join([]string{j.Team, j.RunID, j.EventID, j.Subscription, j.Destination}, "\x00"))))
 }
 func (j Job) Key() string { return j.ID() + j.Replay }
+
+func (m Message) EndpointHash() string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(m.URL+"\x00"+m.TokenURL)))
+}
 
 type Attempt struct {
 	At       time.Time `json:"at"`
@@ -186,6 +190,9 @@ func (a *Activities) Prepare(ctx context.Context, j Job) (Plan, error) {
 	msg, err := Resolve(t.Destination, env)
 	if err != nil {
 		j.Problem = "invalid destination variables"
+	}
+	if j.EndpointHash != "" && j.EndpointHash != msg.EndpointHash() {
+		j.Problem = "destination changed since delivery"
 	}
 	msg.ID = j.EventID
 	msg.Delivery = j.ID()

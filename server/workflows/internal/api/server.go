@@ -71,6 +71,9 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) Close() { s.closeOnce.Do(func() { close(s.done) }) }
 
 func (s *Server) routes() {
+	for _, method := range []string{"GET", "POST"} {
+		s.mux.HandleFunc(method+" /api/v1/studio/webhook-deliveries", s.deliveries)
+	}
 	for _, route := range []string{"GET /api/v1/studio/webhook-destinations", "POST /api/v1/studio/webhook-destinations", "PUT /api/v1/studio/webhook-destinations/{id}", "DELETE /api/v1/studio/webhook-destinations/{id}", "POST /api/v1/studio/webhook-destinations/{id}/{action}"} {
 		s.mux.HandleFunc(route, s.destinations)
 	}

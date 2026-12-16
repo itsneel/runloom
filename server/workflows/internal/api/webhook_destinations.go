@@ -190,6 +190,17 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer release()
+		pending, e := webhooks.Rows(ctx, s.modules, false)
+		if e != nil {
+			writeStoreError(w, e)
+			return
+		}
+		for _, d := range pending {
+			if d.Destination == id && d.Active() {
+				fail(409, "destination has active deliveries")
+				return
+			}
+		}
 		delete(all, id)
 		action = "deleted"
 	} else {
