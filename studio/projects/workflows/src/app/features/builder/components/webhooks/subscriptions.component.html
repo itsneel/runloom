@@ -1,0 +1,187 @@
+<button type="button" (click)="open()">Webhooks ({{ definition.webhooks?.length || 0 }})</button>
+<dialog #dialog (cancel)="$event.stopPropagation()" aria-label="Workflow webhooks">
+  <header>
+    <h2>{{ draft ? 'Webhook subscription' : 'Outgoing webhooks' }}</h2>
+    @if (draft) {
+      <button (click)="draft = undefined">Cancel</button
+      ><button class="primary" [disabled]="!editable || saving" (click)="save(draft)">Save</button>
+    } @else {
+      <button (click)="dialog.close()">Close</button
+      ><button
+        class="primary"
+        [disabled]="
+          !editable ||
+          loading() ||
+          !catalog().items.length ||
+          (definition.webhooks?.length || 0) >= (catalog().subscription_limit ?? 20)
+        "
+        (click)="edit()"
+      >
+        Add subscription
+      </button>
+    }
+  </header>
+  @if (error()) {
+    <p role="status">{{ error() }}</p>
+  }
+  @if (draft; as d) {
+    <fieldset [disabled]="!editable || saving">
+      <label
+        >Destination<select [(ngModel)]="d.destination_id">
+          @for (t of catalog().items; track t.id) {
+            <option [value]="t.id">{{ t.name }} · {{ t.status }}</option>
+          }
+        </select></label
+      >
+      @if (target(d.destination_id); as dest) {
+        <small
+          >Authentication · {{ dest.authentication.type || 'None' }}　 Signing ·
+          {{ dest.unsigned ? 'Off' : 'HMAC-SHA256' }}</small
+        >
+      }
+      <label><input type="checkbox" [(ngModel)]="d.enabled" /> Enabled</label>
+      <label
+        >Execution scope<select [(ngModel)]="d.scope">
+          <option value="self">This workflow</option>
+          <option value="children">Include direct children</option>
+          <option value="tree">Entire workflow tree</option>
+        </select></label
+      >
+      <label
+        >Event preset<select [(ngModel)]="preset" (ngModelChange)="choose($event)">
+          @for (p of presets; track p) {
+            <option>{{ p }}</option>
+          }
+        </select></label
+      >
+      @for (g of groups; track g) {
+        <section>
+          <div class="bar">
+            <strong>{{ g }} events</strong><button (click)="group(d, g)">Toggle all</button>
+          </div>
+          <div class="choices">
+            @for (k of events(g); track k) {
+              <label
+                ><input
+                  type="checkbox"
+                  [checked]="d.events.includes(k)"
+                  (change)="toggle(d.events, k)"
+                />{{ k }}</label
+              >
+            }
+          </div>
+        </section>
+      }
+      <details>
+        <summary>Event filters</summary>
+        <small>Use comma-separated values. Leave blank for all.</small>
+        @for (k of filters; track k) {
+          <label
+            >{{ k.replaceAll('_', ' ')
+            }}<input
+              [ngModel]="d.filters![k]?.join(', ')"
+              (change)="setFilter(d, k, $any($event.target).value)"
+              [attr.list]="k === 'node_ids' ? 'hook-nodes' : null"
+          /></label>
+        }
+        <datalist id="hook-nodes">
+          @for (n of nodes; track n) {
+            <option [value]="n"></option>
+          }
+        </datalist>
+      </details>
+      <label
+        >Payload<select [(ngModel)]="d.payload!.mode">
+          <option value="standard">Standard JSON</option>
+          <option value="custom">Custom JSON</option>
+        </select></label
+      >
+      <div class="choices">
+        @for (k of catalog().fields; track k) {
+          <label
+            ><input
+              type="checkbox"
+              [checked]="d.payload!.include!.includes(k)"
+              (change)="toggle(d.payload!.include!, k)"
+            />{{ k.replaceAll('_', ' ') }}</label
+          >
+        }
+      </div>
+      @if (d.payload?.mode === 'custom') {
+        <textarea #json aria-label="Custom JSON" rows="8" [(ngModel)]="body"></textarea>
+        <select
+          #hint
+          aria-label="Insert expression"
+          (change)="suggest(json, hint.value); hint.selectedIndex = 0"
+        >
+          <option disabled selected>Insert expression…</option>
+          @for (h of hints; track h) {
+            <option>{{ h }}</option>
+          }
+        </select>
+      }
+      <details>
+        <summary>Delivery and retries</summary>
+        <label
+          ><input type="checkbox" [(ngModel)]="d.delivery!.inherit_defaults" /> Use destination
+          settings</label
+        >
+        @if (!d.delivery!.inherit_defaults) {
+          <label
+            >Total attempts<input
+              type="number"
+              min="1"
+              max="30"
+              placeholder="3"
+              [(ngModel)]="d.delivery!.maximum_attempts" /></label
+          ><label
+            >Timeout in seconds<input
+              type="number"
+              min="1"
+              max="60"
+              placeholder="15"
+              [(ngModel)]="d.delivery!.timeout_seconds" /></label
+          ><label
+            >Delivery window in hours<input
+              type="number"
+              min="1"
+              max="72"
+              placeholder="24"
+              [(ngModel)]="d.delivery!.max_age_hours"
+          /></label>
+        }
+      </details>
+      <div class="bar">
+        <button (click)="render(d)">Preview payload</button
+        ><button (click)="test(d.destination_id)">Send test event</button>
+      </div>
+      @if (preview) {
+        <small>Example structure with synthetic values or mapping expressions</small>
+        <pre>{{ preview }}</pre>
+      }
+    </fieldset>
+  } @else {
+    <p>
+      Published runs notify these destinations. Draft tests skip delivery.
+      <a href="/management/webhooks" target="_blank" rel="noopener">Manage destinations ↗</a>
+    </p>
+    @if (!editable) {
+      <p>Enter edit mode to change subscriptions.</p>
+    }
+    @for (h of definition.webhooks; track h.id; let i = $index) {
+      <section class="bar">
+        <strong>{{ target(h.destination_id)?.name || 'Select a destination' }}</strong
+        ><span>{{ h.events.length }} events · {{ h.enabled ? 'Enabled' : 'Disabled' }}</span
+        ><button rlTableAction="edit" actionLabel="Open subscription" (click)="edit(h)"></button>
+        <button
+          rlTableAction="trash"
+          actionLabel="Remove subscription"
+          [disabled]="!editable || saving"
+          (click)="remove(i)"
+        ></button>
+      </section>
+    } @empty {
+      <p>{{ loading() ? 'Loading…' : 'No outgoing webhooks configured.' }}</p>
+    }
+  }
+</dialog>

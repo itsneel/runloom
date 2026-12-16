@@ -3,6 +3,7 @@ import { injectTeamStorage } from './state/team-storage';
 import { PublishDialog } from './components/publish-dialog/publish-dialog.component';
 import { PublishHistoryComponent } from '../../shared/components/publish-history/publish-history.component';
 import type { WorkflowStep } from '../../core/models/workflow.types';
+import { WebhookSubscriptions } from './components/webhooks/subscriptions.component';
 import { SignalHandlers } from './components/signal-handlers/signal-handlers.component';
 import type { AuthoringDraftRequest } from '@runloom/studio-platform';
 import { WorkflowHistory, isTextEditingTarget } from './state/workflow-history';
@@ -65,7 +66,7 @@ import {
   imports: [ReviewFormEditor,
     PublishDialog,
     PublishHistoryComponent,
-    SignalHandlers,
+    SignalHandlers, WebhookSubscriptions,
     CommonModule,
     FormsModule,
     CodeEditor,

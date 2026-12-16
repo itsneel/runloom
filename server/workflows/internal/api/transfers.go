@@ -1,10 +1,12 @@
 package api
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/itsneel/runloom/workflows/internal/webhooks"
 	"io"
 	"maps"
 	"net/http"
@@ -26,6 +28,7 @@ const releaseFormat = "runloom.workflow-release/v1"
 var transferID = regexp.MustCompile("^[a-z][a-z0-9-]{0,63}$")
 
 type workflowRelease struct {
+	Destinations map[string]string           `json:"webhook_destinations,omitempty"`
 	SourceTeam   string                      `json:"source_team"`
 	Format       string                      `json:"format"`
 	Root         model.Definition            `json:"root"`
@@ -50,7 +53,23 @@ func exportRelease(s *Server, id string, version int) (workflowRelease, error) {
 	for _, d := range append(slices.Collect(maps.Values(children)), root) {
 		allRefs(d, func(kind, name string) { refs[kind+" "+name] = true })
 	}
-	return workflowRelease{Format: releaseFormat, Root: root, Children: children, Requirements: sortedReferenceNames(refs)}, nil
+	names := map[string]string{}
+	for _, d := range append(slices.Collect(maps.Values(children)), root) {
+		if len(d.Webhooks) == 0 {
+			continue
+		}
+		all, _, err := webhooks.Targets(context.Background(), s.modules)
+		if err != nil {
+			return workflowRelease{}, err
+		}
+		for _, h := range d.Webhooks {
+			if t, ok := all[h.Destination]; ok {
+				names[h.Destination] = t.Name
+				refs["webhook "+t.Name] = true
+			}
+		}
+	}
+	return workflowRelease{Format: releaseFormat, Root: root, Children: children, Requirements: sortedReferenceNames(refs), Destinations: names}, nil
 }
 
 func allRefs(d model.Definition, visit func(string, string)) {
@@ -347,6 +366,25 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 	if b.Candidate != nil {
 		d = *b.Candidate
 	}
+	if len(d.Webhooks) > 0 {
+		targets, _, err := webhooks.Targets(r.Context(), s.modules)
+		if err != nil {
+			writeStoreError(w, err)
+			return
+		}
+		d.Webhooks = slices.Clone(d.Webhooks)
+		for i, h := range d.Webhooks {
+			d.Webhooks[i].Enabled = false
+			if importing {
+				for k, t := range targets {
+					if strings.EqualFold(t.Name, b.Release.Destinations[h.Destination]) {
+						d.Webhooks[i].Destination = k
+						break
+					}
+				}
+			}
+		}
+	}
 	d.ID = b.ID
 	d.Version = 0
 	d.Name = strings.TrimSpace(b.Name)
@@ -398,6 +436,9 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, 503, err)
 		return
+	}
+	if len(d.Webhooks) > 0 {
+		warnings["Outgoing webhooks are disabled. Review destinations in the designer before enabling delivery."] = true
 	}
 	if importing && link.LastHash != "" && (!hasTarget || digest(existing) != link.LastHash) {
 		warnings["The production draft has changed since its last import. Review local edits before saving."] = true
