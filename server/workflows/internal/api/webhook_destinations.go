@@ -36,6 +36,9 @@ func (s *Server) checkSubscriptions(r *http.Request, d model.Definition) error {
 			}
 		}
 	}
+	if s.temporal != nil {
+		return webhooks.EnsureSchedule(r.Context(), s.temporal, r.Header.Get("X-Runloom-Team"))
+	}
 	return nil
 }
 func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {

@@ -10,6 +10,7 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
@@ -132,6 +133,7 @@ func Rows(ctx context.Context, b store.HookStorage, prune bool) ([]Row, error) {
 }
 
 type Activities struct {
+	Client client.Client
 	Open   func(context.Context, string) (store.Backend, error)
 	Sender *Sender
 }
@@ -381,6 +383,8 @@ func Delivery(ctx workflow.Context, j Job) error {
 	}
 }
 func Register(w worker.Worker, a *Activities) {
+	w.RegisterWorkflowWithOptions(Reconcile, workflow.RegisterOptions{Name: ReconcileName})
+	w.RegisterActivityWithOptions(a.Sweep, activity.RegisterOptions{Name: "hooks.sweep"})
 	w.RegisterWorkflowWithOptions(Delivery, workflow.RegisterOptions{Name: DeliveryName})
 	w.RegisterActivityWithOptions(a.Prepare, activity.RegisterOptions{Name: "hooks.prepare"})
 	w.RegisterActivityWithOptions(a.Post, activity.RegisterOptions{Name: "hooks.post"})
