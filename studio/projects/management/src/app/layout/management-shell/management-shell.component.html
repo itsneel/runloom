@@ -247,6 +247,9 @@
   @if (managementSection === 'analytics') {
     <runloom-cost-analytics [orgId]="auth.organizationId()" [teamId]="auth.teamId()" />
   }
+  @if (managementSection === 'webhooks') {
+    <runloom-webhooks [teamId]="teamId" [orgId]="orgId" />
+  }
   @if (managementSection === 'connections') {
     <runloom-connections [orgId]="orgId" [teamId]="teamId" />
   }

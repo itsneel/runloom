@@ -8,9 +8,9 @@ const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.Modu
 const { managementPaths, managementUrl } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 
 test('every management section has a unique canonical URL beneath its own base', () => {
-  assert.deepEqual(Object.keys(managementPaths).sort(), ['accounts', 'analytics', 'budgets', 'connections', 'organization', 'prompts', 'runs', 'schedules', 'secrets', 'teams']);
+  assert.deepEqual(Object.keys(managementPaths).sort(), ['accounts', 'analytics', 'budgets', 'connections', 'organization', 'prompts', 'runs', 'schedules', 'secrets', 'teams', 'webhooks']);
   const paths = Object.keys(managementPaths).map(managementUrl);
-  assert.equal(new Set(paths).size, 10);
+  assert.equal(new Set(paths).size, 11);
   for (const path of paths) assert.match(path, /^\/management\/[a-z-]+$/);
   assert.equal(managementUrl('accounts'), '/management/service-accounts');
 });
