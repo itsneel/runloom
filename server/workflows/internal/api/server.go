@@ -71,6 +71,9 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) Close() { s.closeOnce.Do(func() { close(s.done) }) }
 
 func (s *Server) routes() {
+	for _, route := range []string{"GET /api/v1/studio/webhook-destinations", "POST /api/v1/studio/webhook-destinations", "PUT /api/v1/studio/webhook-destinations/{id}", "DELETE /api/v1/studio/webhook-destinations/{id}", "POST /api/v1/studio/webhook-destinations/{id}/{action}"} {
+		s.mux.HandleFunc(route, s.destinations)
+	}
 	s.mux.HandleFunc("GET /api/v1/studio/authoring/workflows", s.authoringContext)
 	s.mux.HandleFunc("POST /api/v1/studio/authoring/workflows", s.applyAuthoring)
 	s.mux.HandleFunc("GET /api/v1/studio/definitions/{id}/authoring", s.authoringContext)
@@ -597,6 +600,12 @@ func (s *Server) publishDraftGraph(w http.ResponseWriter, r *http.Request, draft
 			writeError(w, 422, err)
 		}
 		return
+	}
+	for _, d := range append(children, draft) {
+		if err = s.checkSubscriptions(r, d); err != nil {
+			writeError(w, 422, err)
+			return
+		}
 	}
 	if err = s.validateCallbackStorage(r, draft); err != nil {
 		writeError(w, 422, err)
