@@ -364,6 +364,8 @@ test-ui: build-ui
 	cd studio/projects/platform-admin && npm test
 
 test-ui-browser:
+	node studio/projects/workflows/tests/webhook-subscriptions.browser.mjs
+	node studio/projects/management/tests/webhooks.browser.mjs
 	node studio/projects/workflows/tests/dashboard.browser.mjs
 	node scripts/graph-builder-smoke.mjs
 	node scripts/icon-alignment-smoke.mjs

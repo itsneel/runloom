@@ -13,6 +13,8 @@ test('webhooks respect edit locks, isolate cancelled changes and validate custom
   c.definition = {id:'invoice'};
   c.catalog.set({items:[{id:'orders'}],events:['run.completed']});
   c.edit();
+  assert.equal(c.draft.include_draft_runs,false);
+  c.draft.include_draft_runs=true;
   c.save(c.draft);
   assert.equal(c.definition.webhooks, undefined);
   c.editable = true;
@@ -24,6 +26,9 @@ test('webhooks respect edit locks, isolate cancelled changes and validate custom
   c.save(c.draft);
   assert.equal(c.changed.count,1);
   c.edit(c.definition.webhooks[0]);
+  assert.equal(c.draft.include_draft_runs,true);
+  c.draft.include_draft_runs=false;
+  assert.equal(c.definition.webhooks[0].include_draft_runs,true);
   c.draft.events.length=0;
   assert.ok(c.definition.webhooks[0].events.length);
 });

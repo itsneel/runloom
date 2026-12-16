@@ -42,6 +42,8 @@ export class WebhookSubscriptions implements OnChanges {
   @Input({ required: true }) definition!: WorkflowDefinition;
   @Input() editable = false;
   @Input() saving = false;
+  @Input() beginEdit?: () => Promise<WorkflowDefinition | undefined>;
+  readonly acquiring = signal(false);
   @Output() changed = new EventEmitter<void>();
   @ViewChild('dialog') dialog?: ElementRef<HTMLDialogElement>;
   readonly catalog = signal<List>({ items: [], events: [], fields: [] });
@@ -89,6 +91,35 @@ export class WebhookSubscriptions implements OnChanges {
   events(g: string) {
     return this.catalog().events.filter((e) => e.startsWith(g + '.'));
   }
+  async openEditor(h?: WebhookSubscription) {
+    if (this.acquiring() || this.saving) return;
+    if (!this.editable && this.beginEdit) {
+      this.acquiring.set(true);
+      const id = this.definition.id;
+      try {
+        const latest = await this.beginEdit();
+        if (!this.dialog?.nativeElement.open || this.definition.id !== id) return;
+        if (!latest || latest.id !== id) {
+          this.error.set('Could not enter edit mode. Check the workflow lock and try again.');
+          return;
+        }
+        if (h) {
+          const subscriptionId = h.id;
+          h = latest.webhooks?.find((s) => s.id === subscriptionId);
+          if (!h) {
+            this.error.set('This subscription no longer exists on the latest draft.');
+            return;
+          }
+        } else if ((latest.webhooks?.length ?? 0) >= (this.catalog().subscription_limit ?? 20)) {
+          this.error.set('The latest draft has reached its subscription limit.');
+          return;
+        }
+      } finally {
+        this.acquiring.set(false);
+      }
+    }
+    if (h || this.editable || this.beginEdit) this.edit(h);
+  }
   edit(h?: WebhookSubscription) {
     this.preview = '';
     this.error.set('');
@@ -104,6 +135,7 @@ export class WebhookSubscriptions implements OnChanges {
         };
     const d = this.draft;
     d.scope ??= 'self';
+    d.include_draft_runs ??= false;
     d.payload ??= {};
     d.payload.mode ??= 'standard';
     d.payload.include ??= [];
@@ -136,9 +168,13 @@ export class WebhookSubscriptions implements OnChanges {
     else a.splice(i, 1);
     this.preset = 'Custom';
   }
+  allSelected(d: WebhookSubscription, group: string) {
+    const events = this.events(group);
+    return events.length > 0 && events.every((event) => d.events.includes(event));
+  }
   group(d: WebhookSubscription, g: string) {
     const a = this.events(g);
-    d.events = a.every((k) => d.events.includes(k))
+    d.events = this.allSelected(d, g)
       ? d.events.filter((k) => !a.includes(k))
       : [...new Set([...d.events, ...a])];
     this.preset = 'Custom';
@@ -149,6 +185,7 @@ export class WebhookSubscriptions implements OnChanges {
   get hints() {
     return [
       'run.run_id',
+      'run.is_test',
       'run.workflow_id',
       'run.root_workflow_id',
       'event.id',
@@ -194,7 +231,7 @@ export class WebhookSubscriptions implements OnChanges {
     }
   }
   async test(id: string) {
-    if (!confirm('Send a real HTTPS test request with synthetic data?')) return;
+    if (!confirm('Send a real test request with synthetic data?')) return;
     try {
       const res = await firstValueFrom(
         this.http.post<{ status: number; error: string }>(this.url + '/' + id + '/test', {}),

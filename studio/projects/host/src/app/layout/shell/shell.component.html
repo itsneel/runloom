@@ -150,10 +150,10 @@
           <runloom-icon name="building" /><span class="nav-text">Organization</span>
         </button>
         </div>
-        <button aria-label="Webhooks" [class.active]="manage && managementSection === 'webhooks'" [attr.aria-current]="manage && managementSection === 'webhooks' ? 'page' : null" [disabled]="busy || !auth.team()" (click)="openManagement('webhooks')"><runloom-icon name="target" /><span class="nav-text">Webhooks</span></button>
-        @if (auth.canEdit()) {
+        @if (auth.canEdit() || auth.team()) {
           <div class="management-group" role="group" aria-labelledby="management-secrets-heading">
           <h3 id="management-secrets-heading" class="nav-label management-group-heading">Secrets &amp; access</h3>
+          @if (auth.canEdit()) {
           <button aria-label="MCP" [class.active]="mcpView" [attr.aria-current]="mcpView ? 'page' : null" [disabled]="busy" (click)="openMcp()"><svg class="mcp-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v5m8-5v5M6 8h12v3a6 6 0 0 1-12 0V8Zm6 9v2a3 3 0 0 1-3 3H7" /></svg><span class="nav-text">MCP</span></button>
           @if (auth.teamAdmin()) {
           <button
@@ -176,6 +176,16 @@
             <runloom-icon name="shield" /><span class="nav-text">Secrets and variables</span>
           </button>
           <button aria-label="Connections" [class.active]="manage && managementSection === 'connections'" [attr.aria-current]="manage && managementSection === 'connections' ? 'page' : null" [disabled]="busy || !auth.team()" (click)="openManagement('connections')"><runloom-icon name="arrow" /><span class="nav-text">Connections</span></button>
+          }
+          <button
+            aria-label="Webhooks"
+            [class.active]="manage && managementSection === 'webhooks'"
+            [attr.aria-current]="manage && managementSection === 'webhooks' ? 'page' : null"
+            [disabled]="busy || !auth.team()"
+            (click)="openManagement('webhooks')"
+          >
+            <runloom-icon name="target" /><span class="nav-text">Webhooks</span>
+          </button>
           </div>
         }
         </div>

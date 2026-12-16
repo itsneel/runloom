@@ -98,6 +98,18 @@ func Change(ctx context.Context, b store.HookStorage, id string, fn func(*Row) e
 	return Row{}, errors.New("delivery store busy")
 }
 func Rows(ctx context.Context, b store.HookStorage, prune bool) ([]Row, error) {
+	return rows(ctx, b, prune, "")
+}
+
+// RunRows excludes other executions before collecting delivery metadata.
+func RunRows(ctx context.Context, b store.HookStorage, runID string) ([]Row, error) {
+	if runID == "" {
+		return nil, errors.New("run ID required")
+	}
+	return rows(ctx, b, false, runID)
+}
+
+func rows(ctx context.Context, b store.HookStorage, prune bool, runID string) ([]Row, error) {
 	list := []Row{}
 	o := Settings()
 	now := time.Now()
@@ -109,6 +121,17 @@ func Rows(ctx context.Context, b store.HookStorage, prune bool) ([]Row, error) {
 		}
 		changed := false
 		for id, raw := range records {
+			if runID != "" {
+				var key struct {
+					RunID string `json:"run_id"`
+				}
+				if json.Unmarshal(raw, &key) != nil {
+					return nil, errors.New("invalid delivery")
+				}
+				if key.RunID != runID {
+					continue
+				}
+			}
 			var row Row
 			if json.Unmarshal(raw, &row) != nil {
 				return nil, errors.New("invalid delivery")

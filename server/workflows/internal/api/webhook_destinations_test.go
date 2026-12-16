@@ -29,6 +29,11 @@ func TestWebhookDestinations(t *testing.T) {
 		s.Handler().ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), teamRoleKey{}, role)))
 		return w
 	}
+	private := `{"name":"Private","url":"https://events.internal.example/receive","private":true}`
+	require.Equal(t, 403, call("POST", "", "editor", private).Code)
+	require.Equal(t, 200, call("POST", "", "admin", private).Code)
+	require.Contains(t, call("GET", "", "admin", "").Body.String(), `"private":true`)
+	require.Equal(t, 422, call("POST", "", "admin", `{"name":"Bad","url":"https://127.0.0.1/","private":true}`).Code)
 	body := `{"name":"Invoices","url":"https://example.org/events"}`
 	require.Equal(t, 403, call("POST", "", "viewer", body).Code)
 	w := call("POST", "", "editor", body)
@@ -39,7 +44,14 @@ func TestWebhookDestinations(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &x))
 	require.NotEmpty(t, x.Key)
+	require.Contains(t, w.Body.String(), `"content":"id_timestamp_body","encoding":"hex","header":"Webhook-Signature","prefix":"sha256="`)
+	require.Equal(t, 422, call("POST", "", "admin", `{"name":"Bad","url":"https://example.org","signing":{"content":"body","encoding":"hex","header":"host"}}`).Code)
 	path := "/" + x.Destination.ID
+	update := call("PUT", path, "admin", `{"name":"Invoices","url":"https://example.org/events","revision":1,"signing":{"content":"body","encoding":"base64","header":"X-My-Sig","prefix":""}}`)
+	require.Equal(t, 200, update.Code, update.Body.String())
+	update = call("PUT", path, "admin", `{"name":"Invoices","url":"https://example.org/events","revision":2}`)
+	require.Equal(t, 200, update.Code, update.Body.String())
+	require.Contains(t, update.Body.String(), `"header":"X-My-Sig"`)
 	require.NotContains(t, call("GET", "", "editor", "").Body.String(), x.Key)
 	require.Equal(t, 403, call("POST", path+"/rotate", "editor", "").Code)
 	require.Equal(t, 200, call("POST", path+"/rotate", "admin", "").Code)

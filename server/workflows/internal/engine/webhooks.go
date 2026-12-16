@@ -24,7 +24,7 @@ type occurrence struct {
 type hookContextKey struct{}
 
 func (r *interpreter) initHooks(ctx workflow.Context) {
-	if r.input.IsTest || r.input.Definition.Version == 0 || len(r.input.Definition.Webhooks)+len(r.input.InheritedHooks) == 0 {
+	if len(webhooks.Subscriptions(r.input)) == 0 {
 		return
 	}
 	if workflow.GetVersion(ctx, "outbound-webhooks-v1", workflow.DefaultVersion, 1) == workflow.DefaultVersion {

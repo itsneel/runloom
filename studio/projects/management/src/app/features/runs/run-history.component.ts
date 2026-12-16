@@ -1,5 +1,6 @@
 import { WebhookHistory } from '../webhooks/history.component';
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   ChangeDetectorRef,
   Component,
@@ -8,7 +9,9 @@ import {
   OnDestroy,
   inject,
   ElementRef,
-  ViewChild,
+  SimpleChanges,
+  effect,
+  viewChild,
 } from '@angular/core';
 import { ExecutionTimelineComponent } from './components/execution-timeline/execution-timeline.component';
 import { FormsModule } from '@angular/forms';
@@ -29,7 +32,10 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   @Input() canTerminate = false;
   private readonly api = inject(DashboardApi);
   private readonly cd = inject(ChangeDetectorRef);
-  @ViewChild('detailsDialog') private detailsDialog?: ElementRef<HTMLDialogElement>;
+  private readonly detailsDialog = viewChild<ElementRef<HTMLDialogElement>>('detailsDialog');
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly route = inject(ActivatedRoute);
   readonly bridge = inject(WorkspaceBridge);
   private generation = 0;
   private detailGeneration = 0;
@@ -47,7 +53,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   readonly tagsOf = runTags;
   runs: RunRecord[] = [];
   detail?: RunHistory;
-  showWebhooks=false;
+  showWebhooks = false;
   selectedId = '';
   search = '';
   workflow = '';
@@ -162,8 +168,23 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.tagValue = value;
     this.searchChanged();
   }
-  ngOnChanges(): void {
-    this.close();
+  constructor() {
+    // The dialog is rendered only after the team loads. A linked run need not be on this page.
+    effect(() => {
+      // The host keeps Management mounted as its child route changes.
+      if (!this.router.lastSuccessfulNavigation()) return;
+      const id = this.route.snapshot.firstChild?.paramMap.get('runId');
+      if (!this.detailsDialog()) return;
+      if (id && id !== this.selectedId) void this.loadDetails(id);
+      if (!id && this.selectedId) this.dismiss();
+    });
+  }
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes['teamId']) return;
+    this.dismiss();
+    if (changes['teamId'].previousValue && this.route.snapshot.firstChild?.paramMap.has('runId')) {
+      void this.clearRunUrl();
+    }
     this.generation++;
     this.resetPages();
     this.definitions = [];
@@ -216,6 +237,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     clearTimeout(this.searchTimer);
     const generation = this.generation;
     const request = ++this.requestGeneration;
+    const refreshId = this.selectedId;
     this.busy = true;
     this.error = '';
     this.pageLoad = page === this.page ? '' : 'loading';
@@ -236,7 +258,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       this.cursors = [...this.cursors.slice(0, page + 1), ...(result.next ? [result.next] : [])];
       this.refreshed = new Date().toISOString();
       this.pageLoad = '';
-      if (this.selectedId) await this.open(this.selectedId);
+      if (refreshId && this.selectedId === refreshId) await this.loadDetails(refreshId);
     } catch (e) {
       if (generation === this.generation && request === this.requestGeneration) {
         this.error = errorMessage(e);
@@ -260,17 +282,33 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     }
     this.cd.markForCheck();
   }
-  async open(id: string): Promise<void> {
+  open(id: string): void {
+    void this.router.navigate(['runs', id], {
+      relativeTo: this.route,
+      queryParamsHandling: 'preserve',
+      preserveFragment: true,
+      state: { runListTeam: this.teamId },
+    });
+  }
+  private clearRunUrl() {
+    return this.router.navigate(['runs'], {
+      relativeTo: this.route,
+      queryParamsHandling: 'preserve',
+      preserveFragment: true,
+      replaceUrl: true,
+    });
+  }
+  async loadDetails(id: string): Promise<void> {
     clearTimeout(this.detailTimer);
     const generation = this.generation,
       detailGeneration = ++this.detailGeneration;
     const reveal = this.selectedId !== id;
-    if(reveal)this.showWebhooks=false;
+    if (reveal) this.showWebhooks = false;
     this.selectedId = id;
     if (reveal) { this.detail = undefined; this.resetDownload(); this.resetTermination(); }
     this.detailError = '';
     this.detailBusy = true;
-    const dialog = this.detailsDialog?.nativeElement;
+    const dialog = this.detailsDialog()?.nativeElement;
     if (dialog && !dialog.open) dialog.showModal();
     this.cd.markForCheck();
     try {
@@ -281,7 +319,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       if (generation === this.generation && detailGeneration === this.detailGeneration) {
         this.detail = detail;
         if (detail.run.temporal_status === 'running') {
-          this.detailTimer = setTimeout(() => void this.open(id), 5000);
+          this.detailTimer = setTimeout(() => void this.loadDetails(id), 5000);
         }
       }
     } catch (e) {
@@ -352,19 +390,26 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     } catch (error) {
       if (generation !== this.terminationGeneration) return;
       this.terminationMessage = errorMessage(error);
-      await this.open(run.workflow_id);
+      await this.loadDetails(run.workflow_id);
     } finally {
       if (generation === this.terminationGeneration) this.terminationBusy = false;
       this.cd.markForCheck();
     }
   }
   close(): void {
+    if (!this.selectedId) return;
+    // Only pop entries opened from this list. A pasted link may have an unrelated previous page.
+    const state = this.location.getState() as { runListTeam?: string } | null;
+    if (state?.runListTeam === this.teamId) this.location.back();
+    else void this.clearRunUrl();
+  }
+  private dismiss(): void {
     this.resetTermination();
     this.resetDownload();
-    this.detailsDialog?.nativeElement.close();
+    this.detailsDialog()?.nativeElement.close();
     clearTimeout(this.detailTimer);
     this.detailGeneration++;
-    this.showWebhooks=false;
+    this.showWebhooks = false;
     this.selectedId = '';
     this.detail = undefined;
     this.detailError = '';

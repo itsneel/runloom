@@ -31,6 +31,7 @@ export const routes: Routes = [
     path: 'management', component: WorkspacePage, data: { application: 'management' },
     canDeactivate: [confirmWorkspaceExit], canActivateChild: [confirmManagementTabExit], children: [
       { path: '', pathMatch: 'full', redirectTo: 'teams' },
+      { path: managementPaths.runs + '/:runId', children: [], data: { application: 'management', section: 'runs' } },
       ...Object.entries(managementPaths).map(([section, path]) => ({
         path, children: [],
         data: { application: 'management', section: section as ManagementSection },

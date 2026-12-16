@@ -12,15 +12,16 @@ var WebhookEvents = []string{"run.started", "run.completed", "run.failed", "run.
 var WebhookFields = []string{"workflow_input", "workflow_output", "node_input", "node_output", "tags", "signal_payload", "callback_payload", "files", "actor"}
 
 type Subscription struct {
-	ID          string      `json:"id"`
-	Name        string      `json:"name,omitempty"`
-	Destination string      `json:"destination_id"`
-	Enabled     bool        `json:"enabled"`
-	Events      []string    `json:"events"`
-	Scope       string      `json:"scope,omitempty"`
-	Filters     HookFilters `json:"filters,omitzero"`
-	Payload     HookPayload `json:"payload,omitzero"`
-	Delivery    HookPolicy  `json:"delivery,omitzero"`
+	ID               string      `json:"id"`
+	Name             string      `json:"name,omitempty"`
+	Destination      string      `json:"destination_id"`
+	Enabled          bool        `json:"enabled"`
+	IncludeDraftRuns bool        `json:"include_draft_runs,omitempty"`
+	Events           []string    `json:"events"`
+	Scope            string      `json:"scope,omitempty"`
+	Filters          HookFilters `json:"filters,omitzero"`
+	Payload          HookPayload `json:"payload,omitzero"`
+	Delivery         HookPolicy  `json:"delivery,omitzero"`
 }
 type HookPolicy struct {
 	Inherit       bool `json:"inherit_defaults,omitempty"`
@@ -90,7 +91,7 @@ func ValidateHooks(subs []Subscription, nodes map[string]bool) error {
 		}
 		for _, match := range hookRef.FindAllSubmatch(raw, -1) {
 			path := string(match[1])
-			if !regexp.MustCompile(`^(input|event\.(type|id|data)|run\.(workflow_id|root_workflow_id|run_id)|steps\.[a-z0-9-]+\.output)(\.[a-zA-Z0-9_-]+)*$`).MatchString(path) {
+			if !regexp.MustCompile(`^(input|event\.(type|id|data)|run\.(workflow_id|root_workflow_id|run_id|is_test)|steps\.[a-z0-9-]+\.output)(\.[a-zA-Z0-9_-]+)*$`).MatchString(path) {
 				return fmt.Errorf("unsupported webhook expression %q", path)
 			}
 			for _, kind := range s.Events {

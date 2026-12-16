@@ -274,6 +274,6 @@ Grouped approval nodes accept an optional `review_deadline` object. For example,
 
 ## Outgoing webhook subscriptions
 
-The optional top-level `webhooks` array contains up to 20 subscriptions. Each has a unique `id`, a team `destination_id`, an explicit `enabled` flag and a nonempty list of `events`. The [schema](../spec/workflow.schema.json) lists the event names, filters, payload options and delivery limits. A definition without subscriptions requires no migration. Destinations and credentials are managed separately. Upgrade all workers before publishing a definition with subscriptions.
+The optional top-level `webhooks` array contains up to 20 subscriptions. Each has a unique `id`, a team `destination_id`, an explicit `enabled` flag and a nonempty list of `events`. Set `include_draft_runs` to `true` on an enabled subscription to send real events during draft tests. Omission defaults to `false`. The [schema](../spec/workflow.schema.json) lists the event names, filters, payload options and delivery limits. A definition without subscriptions requires no migration. Destinations and credentials are managed separately. Upgrade all workers before publishing a definition with subscriptions.
 
 See [outgoing webhooks](outgoing-webhooks.md) for the event catalog, signed payload format and delivery controls.

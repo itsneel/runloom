@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"net/url"
 	"strings"
@@ -594,4 +595,24 @@ func TestHTTPUnredactedKeysLeaveUnrelatedFieldsUnchanged(t *testing.T) {
 	}
 	// The listed key is kept at any depth; its unlisted siblings stay as before.
 	require.Equal(t, map[string]any{"tokens_used": float64(1), "sessions": float64(2)}, after["details"])
+}
+
+func TestDeveloperHTTPActivity(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"received":true}`)
+	}))
+	defer server.Close()
+	input := model.HTTPActivityInput{Request: model.HTTPRequest{URL: server.URL, Method: "GET"}}
+	a := &HTTP{}
+	t.Setenv("RUNLOOM_DEVELOPER_MODE", "false")
+	_, err := a.Call(t.Context(), input)
+	require.Error(t, err)
+	t.Setenv("RUNLOOM_DEVELOPER_MODE", "true")
+	result, err := a.Call(t.Context(), input)
+	require.NoError(t, err)
+	require.Contains(t, result, "body")
+	input.Request.SecretHeaders = map[string]model.SecretHeader{"X-Key": {Secret: "test-key"}}
+	_, err = a.Call(t.Context(), input)
+	require.ErrorContains(t, err, "require HTTPS")
 }

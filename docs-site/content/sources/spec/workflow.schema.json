@@ -130,6 +130,11 @@
           "enabled": {
             "type": "boolean"
           },
+          "include_draft_runs": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also send real events during draft tests. Requires an enabled subscription."
+          },
           "destination_id": {
             "type": "string",
             "pattern": "^wh_[a-z0-9-]{1,64}$"
@@ -2108,7 +2113,7 @@
           "properties": {
             "url": {
               "type": "string",
-              "pattern": "^(https://|\\$\\{env\\.[A-Za-z_][A-Za-z0-9_]*\\}([/?]|$))",
+              "pattern": "^(https://|http://(localhost|[0-9.]+|\\[[0-9a-fA-F:]+\\]):[0-9]{1,5}([/?]|$)|\\$\\{env\\.[A-Za-z_][A-Za-z0-9_]*\\}([/?]|$))",
               "maxLength": 8192
             },
             "method": {

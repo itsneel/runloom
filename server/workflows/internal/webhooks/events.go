@@ -81,14 +81,28 @@ func attachments(files any) []Fields {
 	}
 	return out
 }
+
+// Subscriptions is shared by the live interpreter and terminal reconciliation.
+// Never mutate the pinned definition or leak a draft event to another subscription.
+func Subscriptions(in model.RunInput) []model.Subscription {
+	subs := append(slices.Clone(in.Definition.Webhooks), in.InheritedHooks...)
+	if !in.IsTest && in.Definition.Version > 0 {
+		return subs
+	}
+	// Independent tests of an immutable published child are not draft runs.
+	if in.Definition.Version > 0 && in.Source != "child" {
+		return nil
+	}
+	return slices.DeleteFunc(subs, func(s model.Subscription) bool {
+		return !s.Enabled || !s.IncludeDraftRuns
+	})
+}
+
 func (e Event) Jobs() []Job {
 	in := e.Input
 	d := in.Definition
-	if in.IsTest || d.Version == 0 {
-		return nil
-	}
 	var out []Job
-	for _, sub := range append(slices.Clone(d.Webhooks), in.InheritedHooks...) {
+	for _, sub := range Subscriptions(in) {
 		if !e.matches(sub) {
 			continue
 		}
@@ -98,7 +112,7 @@ func (e Event) Jobs() []Job {
 		for k, v := range e.Data {
 			data[k] = v
 		}
-		run := Fields{"workflow_id": e.Workflow, "run_id": e.Run, "root_workflow_id": e.Root, "parent_workflow_id": in.ParentWorkflowID, "status": e.Status, "trigger": in.Source, "schedule_id": in.ScheduleID, "is_test": false}
+		run := Fields{"workflow_id": e.Workflow, "run_id": e.Run, "root_workflow_id": e.Root, "parent_workflow_id": in.ParentWorkflowID, "status": e.Status, "trigger": in.Source, "schedule_id": in.ScheduleID, "is_test": in.IsTest || d.Version == 0}
 		for _, k := range sub.Payload.Include {
 			switch k {
 			case "workflow_input":

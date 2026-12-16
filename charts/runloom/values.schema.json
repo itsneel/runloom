@@ -2,6 +2,13 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
+    "global": {
+      "type": "object",
+      "properties": {
+        "developerMode": {"type": "boolean"},
+        "developerHttpAddresses": {"type": "array", "uniqueItems": true, "items": {"type": "string"}}
+      }
+    },
     "consumerIngress": {
       "type": "object",
       "additionalProperties": false,

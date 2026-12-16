@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/google/uuid"
+	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/privatehttp"
@@ -18,29 +19,38 @@ import (
 )
 
 func (s *Server) checkSubscriptions(r *http.Request, d model.Definition) error {
-	if len(d.Webhooks) == 0 {
-		return nil
-	}
+	return s.checkHookTargets(r, d.Webhooks)
+}
+
+func (s *Server) checkHookTargets(r *http.Request, groups ...[]model.Subscription) error {
 	opts := webhooks.Settings()
-	if !opts.Enabled || len(d.Webhooks) > opts.MaxSubscriptionsPerWorkflow {
-		return errors.New("webhook subscriptions disabled or over limit")
-	}
-	targets, _, err := webhooks.Targets(r.Context(), s.modules)
-	if err != nil {
-		return err
-	}
-	for _, sub := range d.Webhooks {
-		if sub.Enabled {
-			if t, ok := targets[sub.Destination]; !ok || t.Status == "disabled" {
+	var targets map[string]webhooks.Target
+	for _, subs := range groups {
+		if len(subs) == 0 {
+			continue
+		}
+		if !opts.Enabled || len(subs) > opts.MaxSubscriptionsPerWorkflow {
+			return errors.New("webhook subscriptions disabled or over limit")
+		}
+		if targets == nil {
+			var err error
+			targets, _, err = webhooks.Targets(r.Context(), s.modules)
+			if err != nil {
+				return err
+			}
+		}
+		for _, sub := range subs {
+			if t, ok := targets[sub.Destination]; sub.Enabled && (!ok || t.Status == "disabled") {
 				return fmt.Errorf("webhook %s needs an available destination", sub.ID)
 			}
 		}
 	}
-	if s.temporal != nil {
+	if targets != nil && s.temporal != nil {
 		return webhooks.EnsureSchedule(r.Context(), s.temporal, r.Header.Get("X-Runloom-Team"))
 	}
 	return nil
 }
+
 func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	opts := webhooks.Settings()
@@ -83,7 +93,7 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		writeJSON(w, 200, map[string]any{"items": items, "usage": used, "events": model.WebhookEvents, "fields": model.WebhookFields, "limit": opts.MaxDestinationsPerTeam, "signing_required": opts.Required, "signing_default": opts.Required || opts.EnabledByDefault, "subscription_limit": min(opts.MaxSubscriptionsPerWorkflow, 20)})
+		writeJSON(w, 200, map[string]any{"items": items, "usage": used, "events": model.WebhookEvents, "fields": model.WebhookFields, "limit": opts.MaxDestinationsPerTeam, "developer_mode": config.Value("RUNLOOM_DEVELOPER_MODE") == "true", "signing_required": opts.Required, "signing_default": opts.Required || opts.EnabledByDefault, "subscription_limit": min(opts.MaxSubscriptionsPerWorkflow, 20)})
 		return
 	}
 	if role != "admin" && !(role == "editor" && r.Method == "POST" && (id == "" || action == "test")) {
@@ -128,9 +138,19 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		d := input.Destination
+		if d.Private && role != "admin" {
+			fail(403, "only team admins can approve private webhook destinations")
+			return
+		}
 		d.ID = id
 		d.Revision = t.Revision
 		d.RotatingUntil = t.RotatingUntil
+		if d.Signing == nil {
+			d.Signing = t.Signing
+			if !ok {
+				d.Signing = webhooks.DefaultSigning()
+			}
+		}
 		d.Name = strings.TrimSpace(d.Name)
 		for k, x := range all {
 			if k != id && strings.EqualFold(x.Name, d.Name) {
@@ -175,6 +195,10 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		t.Destination = d
+		if d.Signing != nil {
+			t.Previous = ""
+			t.RotatingUntil = 0
+		}
 		if !d.Unsigned && t.Key == "" {
 			shown, err = t.Rotate(vault, team, input.Import, 0)
 		}

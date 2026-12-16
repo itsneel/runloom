@@ -1,0 +1,50 @@
+:host {
+  padding: 0 clamp(12px, 2vw, 24px) 8px;
+}
+:host .tools h2 {
+  margin: 0 auto 0 0;
+}
+:host .filters {
+  input,
+  select {
+    margin: 0;
+  }
+  input[type='search'] {
+    width: 15rem;
+  }
+}
+.table-scroll {
+  border: 1px solid var(--rl-border);
+  border-radius: 10px;
+}
+table {
+  border-collapse: collapse;
+  min-width: 660px;
+}
+th,
+td {
+  text-align: left;
+  padding: 10px 14px;
+}
+th {
+  background: color-mix(in srgb, var(--rl-muted) 8%, transparent);
+}
+td {
+  border-top: 1px solid var(--rl-border);
+}
+:host td label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--rl-ink);
+}
+:host td input[type='checkbox'] {
+  margin: 0 6px 0 0;
+}
+td small {
+  margin-top: 3px;
+  font-size: 11px;
+}
+td.live {
+  color: var(--rl-success, #179c75);
+}

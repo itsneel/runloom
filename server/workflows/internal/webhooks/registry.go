@@ -79,8 +79,14 @@ func Resolve(d Destination, values map[string]any) (Message, error) {
 	}
 	var err error
 	m.URL, err = resolve(d.URL)
+	if err == nil && strings.HasPrefix(strings.ToLower(m.URL), "http://") && len(d.References()) != 0 {
+		return Message{}, errors.New("webhook credentials require HTTPS")
+	}
 	if err == nil && d.Auth.Type == "oauth2" {
 		m.TokenURL, err = resolve(d.Auth.TokenURL)
+		if err == nil && !strings.HasPrefix(strings.ToLower(m.TokenURL), "https://") {
+			return Message{}, errors.New("OAuth token URL requires HTTPS")
+		}
 	}
 	return m, err
 }

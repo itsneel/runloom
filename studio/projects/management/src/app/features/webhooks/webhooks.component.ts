@@ -1,17 +1,24 @@
-import { WebhookHistory } from './history.component';
 import { Component, ElementRef, Input, OnChanges, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { AuthService, TableAction } from '@runloom/studio-platform';
+import { AuthService, TableAction, UiIcon } from '@runloom/studio-platform';
 import { KeyValuePipe } from '@angular/common';
+import { Signing, defaultSigning, exampleDigest, exampleMessage } from './signing';
+interface HeaderRow {
+  key: string;
+  value: string;
+  prefix?: string;
+}
 interface Target {
+  private?: boolean;
   id?: string;
   name: string;
   url: string;
   description?: string;
   status: string;
   unsigned?: boolean;
+  signing?: Signing;
   revision?: number;
   rotating_until?: number;
   authentication: {
@@ -29,7 +36,7 @@ interface Target {
     retry_conflict?: boolean;
   };
   headers?: Record<string, string>;
-  secret_headers?: Record<string, { secret: string }>;
+  secret_headers?: Record<string, { secret: string; prefix?: string }>;
 }
 const blank = (): Target => ({
   name: '',
@@ -44,15 +51,17 @@ type List = {
   limit: number;
   signing_required: boolean;
   signing_default?: boolean;
+  developer_mode?: boolean;
 };
 @Component({
   selector: 'runloom-webhooks',
-  imports: [WebhookHistory, FormsModule, TableAction, KeyValuePipe],
+  imports: [FormsModule, TableAction, KeyValuePipe, UiIcon],
   templateUrl: './webhooks.component.html',
   styleUrls: [
     '../../shared/styles/management-forms.scss',
     '../../shared/styles/credential-dialog.scss',
     './webhooks.component.scss',
+    './destinations.scss',
   ],
 })
 export class Webhooks implements OnChanges {
@@ -60,7 +69,17 @@ export class Webhooks implements OnChanges {
   @Input() orgId = '';
   @ViewChild('editor') editor?: ElementRef<HTMLDialogElement>;
   @ViewChild('reveal') reveal?: ElementRef<HTMLDialogElement>;
-  readonly example = '{"X-API-Key":{"secret":"api-key"}}';
+  readonly variableExample = '${env.WEBHOOK_URL}/events';
+  readonly authOptions = [
+    ['none', 'None'],
+    ['bearer', 'Bearer token'],
+    ['api_key', 'API key'],
+    ['basic', 'Basic authentication'],
+    ['custom', 'Custom headers'],
+    ['oauth2', 'OAuth 2.0 client credentials'],
+  ];
+  readonly authLabels = new Map(this.authOptions.map(([key, label]) => [key, label]));
+  readonly pageSize = 15;
   formatTime(at: number) {
     return new Date(at * 1000).toLocaleString();
   }
@@ -74,14 +93,36 @@ export class Webhooks implements OnChanges {
   shown = signal('');
   draft = blank();
   imports = '';
-  headers = '';
-  secretHeaders = '';
-  tab = 'Destinations';
-  get targets() {
-    return Object.fromEntries(this.list().items.map((t) => [t.id!, t.name])) as Record<
-      string,
-      string
-    >;
+  headers: HeaderRow[] = [];
+  secretHeaders: HeaderRow[] = [];
+  get variableURL() {
+    return this.draft.url.startsWith('${env.');
+  }
+  get usingHTTP() {
+    return /^http:\/\//i.test(this.draft.url);
+  }
+  get headerError(): string {
+    const auth = this.draft.authentication;
+    const names = new Set<string>();
+    if (auth.type === 'api_key' && auth.header) names.add(auth.header.trim().toLowerCase());
+    if (['bearer', 'basic', 'oauth2'].includes(auth.type)) names.add('authorization');
+    const rows = [...this.headers, ...this.secretHeaders];
+    if (names.size + rows.length > 32) return 'Use at most 32 headers including authentication.';
+    if (this.usingHTTP && (this.secretHeaders.length || names.size))
+      return 'Credentials and secret headers require HTTPS.';
+    for (const row of rows) {
+      const name = row.key.trim().toLowerCase();
+      if (!name) return 'Enter a name for each header or remove the unused row.';
+      if (names.has(name))
+        return 'Each header name must be unique, including authentication headers.';
+      names.add(name);
+    }
+    const signature = this.draft.signing;
+    if (signature && names.has(signature.header.toLowerCase()))
+      return 'Runloom sets ' + signature.header + ' for signing. Remove the custom header.';
+    if (signature && !/^[!-~]{0,32}$/.test(signature.prefix))
+      return 'Use up to 32 printable characters without spaces in the signature prefix.';
+    return '';
   }
   query = '';
   status = '';
@@ -105,6 +146,10 @@ export class Webhooks implements OnChanges {
       const data = await firstValueFrom(this.http.get<List>(this.url + '?usage=true'));
       if (team !== this.teamId) return;
       this.list.set(data);
+      this.page = Math.min(
+        this.page,
+        Math.max(0, Math.ceil(this.filtered().length / this.pageSize) - 1),
+      );
       if (this.auth.canEdit()) {
         const secrets = await firstValueFrom(
           this.http.get<{ items: { name: string }[] }>(
@@ -128,25 +173,57 @@ export class Webhooks implements OnChanges {
         (!this.status || t.status === this.status) &&
         (t.name + ' ' + t.id).toLowerCase().includes(this.query.toLowerCase()),
     );
-    return this.desc ? rows.reverse() : rows;
+    return rows.sort((a, b) => (this.desc ? -1 : 1) * a.name.localeCompare(b.name));
+  }
+  legacy = false;
+  readonly exampleMessage = exampleMessage;
+  readonly digest = signal('');
+  private previewID = 0;
+  async preview() {
+    const n = ++this.previewID;
+    const s = this.draft.signing;
+    if (!s) return;
+    this.digest.set('…');
+    try {
+      const value = await exampleDigest(s.content, s.encoding);
+      if (n === this.previewID) this.digest.set(value);
+    } catch {
+      if (n === this.previewID)
+        this.digest.set(s.encoding === 'hex' ? '<hex digest>' : '<Base64 digest>');
+    }
+  }
+  configureSigning() {
+    this.draft.signing = defaultSigning();
+    this.preview();
   }
   open(d?: Target) {
-    this.draft = d ? structuredClone(d) : { ...blank(), unsigned: this.list().signing_default === false };
+    this.draft = d
+      ? structuredClone(d)
+      : { ...blank(), unsigned: this.list().signing_default === false };
     if (this.list().signing_required) this.draft.unsigned = false;
+    this.legacy = !!d && !d.signing;
+    if (!d) this.draft.signing = defaultSigning();
+    this.preview();
     this.imports = '';
     this.notice.set('');
-    this.headers = JSON.stringify(d?.headers || {}, null, 2);
-    this.secretHeaders = JSON.stringify(d?.secret_headers || {}, null, 2);
+    this.headers = Object.entries(d?.headers ?? {}).map(([key, value]) => ({ key, value }));
+    this.secretHeaders = Object.entries(d?.secret_headers ?? {}).map(([key, ref]) => ({
+      key,
+      value: ref.secret,
+      prefix: ref.prefix,
+    }));
     this.editor?.nativeElement.showModal();
+    this.editor?.nativeElement.querySelector('.hook-body')?.scrollTo(0, 0);
   }
   save() {
-    try {
-      this.draft.headers = JSON.parse(this.headers);
-      this.draft.secret_headers = JSON.parse(this.secretHeaders);
-    } catch {
-      this.notice.set('Use JSON objects for headers.');
-      return;
-    }
+    if (this.headerError) return;
+    this.draft.headers = Object.fromEntries(this.headers.map((h) => [h.key.trim(), h.value]));
+    this.draft.secret_headers = Object.fromEntries(
+      this.secretHeaders.map((h) => [
+        h.key.trim(),
+        { secret: h.value, ...(h.prefix ? { prefix: h.prefix } : {}) },
+      ]),
+    );
     if (
       this.draft.id &&
       this.draft.url !== this.list().items.find((t) => t.id === this.draft.id)?.url &&
@@ -154,6 +231,15 @@ export class Webhooks implements OnChanges {
         'Change the URL for all ' +
           Object.keys(this.list().usage[this.draft.id] || {}).length +
           ' referencing workflows?',
+      )
+    )
+      return;
+    if (
+      this.legacy &&
+      this.draft.signing &&
+      !this.draft.unsigned &&
+      !confirm(
+        'Change signing for every subscriber? Update the receiver to use the full signing key. This ends any rotation overlap.',
       )
     )
       return;
@@ -165,8 +251,10 @@ export class Webhooks implements OnChanges {
       (action !== 'save' &&
         !confirm(
           action === 'test'
-            ? 'Send a real synthetic HTTPS request to ' + t.name + '?'
-            : action + ' ' + t.name + ' for every subscribed workflow?',
+            ? 'Send a test event to ' + t.name + '?'
+            : action === 'rotate' && t.signing
+              ? 'Rotate the signing key for ' + t.name + '? The old key stops working immediately.'
+              : action + ' ' + t.name + ' for every subscribed workflow?',
         ))
     )
       return;

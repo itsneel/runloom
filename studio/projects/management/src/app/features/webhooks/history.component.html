@@ -1,5 +1,5 @@
 <div class="tools">
-  <h2>{{ failed ? 'Failed deliveries' : 'Delivery history' }}</h2>
+  <h2>Webhook deliveries</h2>
   <button [disabled]="busy()" (click)="load()">Refresh</button>
   @if (auth.canEdit()) {
     <button class="primary" [disabled]="!selection.size || busy()" (click)="act('replay')">
@@ -7,7 +7,7 @@
     </button>
   }
 </div>
-<form class="tools" (ngSubmit)="load(0)">
+<form class="tools filters" (ngSubmit)="load(0)">
   <input
     type="search"
     placeholder="Event, e.g. run.completed"
@@ -26,24 +26,22 @@
   <select aria-label="Delivery status" name="status" [(ngModel)]="status">
     <option value="">All statuses</option>
     @for (
-      s of failed
-        ? ['failed', 'expired']
-        : [
-            'pending',
-            'delivering',
-            'delivered',
-            'retrying',
-            'failed',
-            'suspended',
-            'expired',
-            'cancelled',
-          ];
+      s of [
+        'pending',
+        'delivering',
+        'delivered',
+        'retrying',
+        'failed',
+        'suspended',
+        'expired',
+        'cancelled',
+      ];
       track s
     ) {
-      <option>{{ s }}</option>
+      <option [value]="s">{{ s | titlecase }}</option>
     }
   </select>
-  <button [disabled]="busy()">Apply filters</button>
+  <button type="submit" [disabled]="busy()">Apply filters</button>
 </form>
 <div class="tools">
   @for (c of page().counts | keyvalue; track c.key) {
@@ -52,7 +50,7 @@
     >
   }
 </div>
-<p role="status">{{ busy() ? 'Loading…' : notice() }}</p>
+<p *ngIf="busy() || notice()" role="status">{{ busy() ? 'Loading…' : notice() }}</p>
 <div class="table-scroll">
   <table>
     <thead>
@@ -126,7 +124,17 @@
         </tr>
       } @empty {
         <tr>
-          <td colspan="5">{{ busy() ? 'Loading deliveries…' : 'No matching deliveries.' }}</td>
+          <td colspan="5">
+            @if (busy()) {
+              Loading deliveries…
+            } @else if (status || event || target || offset) {
+              No matching deliveries for this run.
+            } @else if (draftRun) {
+              No deliveries yet. Draft runs require “Send events during draft runs” on the subscription before starting the test.
+            } @else {
+              No deliveries yet. Check the subscriptions on the version that ran. Final events may appear after the next reconciliation.
+            }
+          </td>
         </tr>
       }
     </tbody>
@@ -139,7 +147,7 @@
     Next
   </button>
 </div>
-<dialog #inspect aria-label="Delivery details" (close)="detail.set(undefined)">
+<dialog class="attempts" #inspect aria-label="Delivery details" (close)="detail.set(undefined)">
   @if (detail(); as info) {
     @let d = info.delivery;
     <div class="tools">

@@ -9,7 +9,7 @@
   },
   "docs/json-contract.md": {
     "destination": "content/imported/json-contract.md",
-    "sha256": "a626514fb23fb0fcc240ef457b16457a4b6aa9c2a8c085673af94e395808e19c"
+    "sha256": "ed29afee1af92a07a14da075c1245828c5fe6f009f939c8683d8e41c76bcefd0"
   },
   "docs/versioning.md": {
     "destination": "content/imported/versioning.md",
@@ -33,11 +33,11 @@
   },
   "docs/api-nodes-and-secrets.md": {
     "destination": "content/imported/api-nodes-and-secrets.md",
-    "sha256": "8038949ded216452433d88092e2ce0f976f5bf9de987222f75505f1625a897ec"
+    "sha256": "f9a67c6f25a6f1622fa1c0abbc1d4fd56f9a136026107ae6a297fe61217d4ce6"
   },
   "docs/outgoing-webhooks.md": {
     "destination": "content/imported/outgoing-webhooks.md",
-    "sha256": "705c6baed919f6e1f9650e9441f38d21841f42db523083871cb91482819774f0"
+    "sha256": "4d014393c69163d0bb698368a377d1dedbf4337ec3ad2833df0c90489c08a1cb"
   },
   "docs/email-node.md": {
     "destination": "content/imported/email-node.md",
@@ -65,7 +65,7 @@
   },
   "docs/mcp.md": {
     "destination": "content/imported/mcp.md",
-    "sha256": "33781b04eea2c3a12698c50f77c9e8a97ae05fa8614be88c95c4205b7adec4a4"
+    "sha256": "b44d7f8519d47f03a09145f2ed0f017a66e13dab943b95da260f5d1cf7305007"
   },
   "docs/consumer-api.md": {
     "destination": "content/imported/consumer-api.md",
@@ -129,7 +129,7 @@
   },
   "spec/workflow.schema.json": {
     "destination": "content/contracts/workflow.schema.json",
-    "sha256": "24cb5b2f18d36f2125a7bd490dc616762dd5a8ca0b91319297185c460d85a5cb"
+    "sha256": "4df8712eb61fdb15a8cdb10c938b9399ec7b1c6ceae26de9e68f8f6a2b14510a"
   },
   "examples/README.md": {
     "destination": "content/sources/examples/README.md",
@@ -177,7 +177,7 @@
   },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "eee512ae92fa6d81c69b09829a8d59e1f38a72a71b162bc8ef2e33bb68288da3"
+    "sha256": "a1c799a53455149af76876d5792c47a6730272b0cfc78ac4a21505e194d0f08f"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
@@ -187,21 +187,21 @@
     "destination": "content/sources/examples/outgoing-webhook.json",
     "sha256": "481ffc7a2621c18615ec6d339a20c255d7f1aa080af05016375c02a906005aea"
   },
+  "charts/runloom/values.yaml": {
+    "destination": "content/sources/charts/runloom/values.yaml",
+    "sha256": "36865b5c8dc8ae7877f4e7b41cc3eb508d889208663425478652350dbd5bdcd1"
+  },
   "sdk/go-webhooks/verify.go": {
     "destination": "content/sources/sdk/go-webhooks/verify.go",
-    "sha256": "a2c0ffde43738bdbef45f4c54f5f76fecf124e54ffde2a9622243f0862446fb2"
+    "sha256": "34e00d176cd346e01845c803ccd56323372efc7853149de0ac58cb1f0b392c16"
   },
   "sdk/node-webhooks/verify.mjs": {
     "destination": "content/sources/sdk/node-webhooks/verify.mjs",
-    "sha256": "a3dba9469001a935871ee1dff839302f127f747e09dc83fdb9d708d9e6214c47"
+    "sha256": "fd00cc1f251fa1a86b58793bdd15c851650f63e3d46897d608d49764c0646d8e"
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "93a64330e7ceb8681f129a53ad80562202428267288cf34d19858bbff1c03307"
-  },
-  "charts/runloom/values.yaml": {
-    "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "dbb9897513f34414df451267a6052b0cec90c0b68a65f3040d8db79392b93e76"
+    "sha256": "e9d2ea79a143b68b4dfe2ae944405515231f4e1404f002f72df9a481bdcc58ce"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",

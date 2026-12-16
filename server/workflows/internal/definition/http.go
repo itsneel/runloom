@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 )
 
 var (
@@ -244,9 +245,15 @@ func isAmbiguousTokenKey(segs []string, joined string) bool {
 	return false
 }
 
-// Origin deliberately excludes credentials, fragments and non-default ports.
+// HTTPOrigin requires HTTPS unless an operator enables an explicit development destination.
 func HTTPOrigin(raw string) (string, error) {
 	u, err := url.Parse(raw)
+	if err == nil && u.Scheme == "http" {
+		if _, ok := privatehttp.DeveloperHTTP(u); ok && !strings.Contains(raw, "#") {
+			return "http://" + strings.ToLower(u.Host), nil
+		}
+		return "", fmt.Errorf("HTTP requires Developer mode and a loopback or approved private IP with an explicit port")
+	}
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || (u.Port() != "" && u.Port() != "443") || strings.ContainsAny(u.Host, "${}\\") {
 		return "", fmt.Errorf("API URL must use HTTPS on port 443 without credentials or fragments")
 	}
@@ -310,8 +317,12 @@ func ValidateHTTP(h *model.HTTPRequest) error {
 	if h == nil {
 		return fmt.Errorf("http configuration is required")
 	}
-	if _, err := HTTPOrigin(h.URL); err != nil {
+	origin, err := HTTPOrigin(h.URL)
+	if err != nil {
 		return err
+	}
+	if strings.HasPrefix(origin, "http://") && len(h.SecretHeaders) != 0 {
+		return fmt.Errorf("secret headers require HTTPS")
 	}
 	if len(h.URL) > 8192 {
 		return fmt.Errorf("API URL is too long")

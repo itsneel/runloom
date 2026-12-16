@@ -55,7 +55,7 @@ func (a *Activities) Sweep(ctx context.Context, team string, start, end time.Tim
 		return nil
 	}
 	// Overlap the visibility index. IDs and protected rows absorb duplicates.
-	q := fmt.Sprintf("CloseTime >= '%s' AND CloseTime < '%s' AND WorkflowType STARTS_WITH 'RunloomWorkflow'", last.Add(-2*time.Minute).UTC().Format(time.RFC3339Nano), end.UTC().Format(time.RFC3339Nano))
+	q := fmt.Sprintf("CloseTime >= '%s' AND CloseTime < '%s' AND (WorkflowType STARTS_WITH 'RunloomWorkflow' OR WorkflowType STARTS_WITH 'RunloomDraftTestWorkflow')", last.Add(-2*time.Minute).UTC().Format(time.RFC3339Nano), end.UTC().Format(time.RFC3339Nano))
 	if strings.ContainsAny(team, "'\\") {
 		return errors.New("invalid webhook team")
 	}
@@ -113,7 +113,7 @@ func (a *Activities) recoverRun(ctx context.Context, team, wid, rid string) erro
 				return err
 			}
 			in := event.Input
-			if in.TeamID != team || in.IsTest || len(in.Definition.Webhooks)+len(in.InheritedHooks) == 0 {
+			if in.TeamID != team || len(Subscriptions(in)) == 0 {
 				return nil
 			}
 			start = h.EventTime.AsTime()

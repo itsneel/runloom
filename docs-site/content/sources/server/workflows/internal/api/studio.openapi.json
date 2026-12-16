@@ -11805,6 +11805,9 @@
                     "type": "integer",
                     "minimum": 0
                   },
+                  "signing": {
+                    "$ref": "#/components/schemas/WebhookSigning"
+                  },
                   "unsigned": {
                     "type": "boolean"
                   }
@@ -12015,6 +12018,9 @@
                   "revision": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "signing": {
+                    "$ref": "#/components/schemas/WebhookSigning"
                   },
                   "unsigned": {
                     "type": "boolean"
@@ -12352,7 +12358,7 @@
         "tags": [
           "Events"
         ],
-        "summary": "List up to 25 deliveries or inspect one by ID",
+        "summary": "List up to 25 deliveries for one run or inspect one by ID",
         "description": "Required access: team viewer/editor/admin. Set id for details. Only team editors and administrators can view retained payloads.",
         "x-required-role": "team viewer/editor/admin",
         "parameters": [
@@ -12364,6 +12370,15 @@
               "type": "string"
             },
             "description": "Select an authorized team; cross-team run IDs are rejected before engine access."
+          },
+          {
+            "name": "run_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Temporal run ID from the selected execution."
           },
           {
             "name": "id",
@@ -12394,15 +12409,6 @@
           },
           {
             "name": "workflow_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": ""
-          },
-          {
-            "name": "run_id",
             "in": "query",
             "required": false,
             "schema": {
@@ -12568,7 +12574,7 @@
         "tags": [
           "Events"
         ],
-        "summary": "Retry, cancel or replay up to 100 deliveries",
+        "summary": "Retry, cancel or replay up to 100 deliveries from one run",
         "description": "Required access: team editor/admin. Reuse the request UUID on replay after a lost acknowledgement. Inspect the per-delivery results.",
         "x-required-role": "team editor/admin",
         "parameters": [
@@ -12580,6 +12586,15 @@
               "type": "string"
             },
             "description": "Select an authorized team; cross-team run IDs are rejected before engine access."
+          },
+          {
+            "name": "run_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Temporal run ID from the selected execution."
           }
         ],
         "responses": {
@@ -19274,6 +19289,47 @@
       }
     },
     "schemas": {
+      "WebhookSigning": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "enum": [
+              "id_timestamp_body",
+              "timestamp_body",
+              "body"
+            ]
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "hex",
+              "base64"
+            ]
+          },
+          "header": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9-]{0,99}$"
+          },
+          "prefix": {
+            "type": "string",
+            "pattern": "^[!-~]{0,32}$"
+          }
+        },
+        "required": [
+          "content",
+          "encoding",
+          "header"
+        ],
+        "additionalProperties": false,
+        "description": "Omit signing on create to use the defaults. Omit it on update to preserve the existing format, including legacy Standard Webhooks. Configurable signatures use only the current key, including the whsec_ prefix, as UTF-8 text.",
+        "default": {
+          "content": "id_timestamp_body",
+          "encoding": "hex",
+          "header": "Webhook-Signature",
+          "prefix": "sha256="
+        }
+      },
       "ExecutionMetadata": {
         "type": "object",
         "readOnly": true,
@@ -19930,6 +19986,11 @@
                 },
                 "enabled": {
                   "type": "boolean"
+                },
+                "include_draft_runs": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "Also send real events during draft tests. Requires an enabled subscription."
                 },
                 "destination_id": {
                   "type": "string",
@@ -21932,7 +21993,7 @@
                 "properties": {
                   "url": {
                     "type": "string",
-                    "pattern": "^(https://|\\$\\{env\\.[A-Za-z_][A-Za-z0-9_]*\\}([/?]|$))",
+                    "pattern": "^(https://|http://(localhost|[0-9.]+|\\[[0-9a-fA-F:]+\\]):[0-9]{1,5}([/?]|$)|\\$\\{env\\.[A-Za-z_][A-Za-z0-9_]*\\}([/?]|$))",
                     "maxLength": 8192
                   },
                   "method": {
@@ -22739,6 +22800,11 @@
                 },
                 "enabled": {
                   "type": "boolean"
+                },
+                "include_draft_runs": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "Also send real events during draft tests. Requires an enabled subscription."
                 },
                 "destination_id": {
                   "type": "string",

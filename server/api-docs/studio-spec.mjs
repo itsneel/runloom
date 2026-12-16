@@ -45,6 +45,25 @@ export function studioSpec(workflow, schedule) {
     output: '${steps.echo.output}',
   };
   const schemas = {
+    WebhookSigning: {
+      ...obj(
+        {
+          content: enumeration(['id_timestamp_body', 'timestamp_body', 'body']),
+          encoding: enumeration(['hex', 'base64']),
+          header: { ...str(), pattern: '^[a-zA-Z][a-zA-Z0-9-]{0,99}$' },
+          prefix: { ...str(), pattern: '^[!-~]{0,32}$' },
+        },
+        ['content', 'encoding', 'header'],
+      ),
+      description:
+        'Omit signing on create to use the defaults. Omit it on update to preserve the existing format, including legacy Standard Webhooks. Configurable signatures use only the current key, including the whsec_ prefix, as UTF-8 text.',
+      default: {
+        content: 'id_timestamp_body',
+        encoding: 'hex',
+        header: 'Webhook-Signature',
+        prefix: 'sha256=',
+      },
+    },
     ExecutionMetadata: {
       type: 'object',
       readOnly: true,
@@ -1548,6 +1567,7 @@ export function studioSpec(workflow, schedule) {
       secret_headers: object,
       delivery: object,
       revision: integer(),
+      signing: ref('WebhookSigning'),
       unsigned: bool,
     },
     ['name', 'url'],
@@ -1612,12 +1632,14 @@ export function studioSpec(workflow, schedule) {
     '/webhook-deliveries',
     'listWebhookDeliveries',
     'Events',
-    'List up to 25 deliveries or inspect one by ID',
+    'List up to 25 deliveries for one run or inspect one by ID',
     {
       parameters: [
-        ...['id', 'status', 'event', 'workflow_id', 'run_id', 'destination_id'].map((k) =>
-          query(k, str()),
-        ),
+        {
+          ...query('run_id', str(), 'Temporal run ID from the selected execution.'),
+          required: true,
+        },
+        ...['id', 'status', 'event', 'workflow_id', 'destination_id'].map((k) => query(k, str())),
         query('failed', bool),
         query('offset', integer()),
       ],
@@ -1630,8 +1652,14 @@ export function studioSpec(workflow, schedule) {
     '/webhook-deliveries',
     'controlWebhookDeliveries',
     'Events',
-    'Retry, cancel or replay up to 100 deliveries',
+    'Retry, cancel or replay up to 100 deliveries from one run',
     {
+      parameters: [
+        {
+          ...query('run_id', str(), 'Temporal run ID from the selected execution.'),
+          required: true,
+        },
+      ],
       body: obj(
         {
           action: enumeration(['retry', 'cancel', 'replay']),

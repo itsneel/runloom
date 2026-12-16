@@ -1,6 +1,11 @@
 # Independent owner services. Local Make commands provision dependencies.
 # Direct Helm/hosted installs supply database/Secret references; databaseSetup
 # optionally creates owner databases before application deployment.
+# Developer mode allows HTTP to loopback on an explicit port. Use only in isolated installations.
+global:
+  developerMode: false
+  # Optional literal private IP:port pairs reachable from the API and worker.
+  developerHttpAddresses: []
 nameOverride: ""
 assistant:
   enabled: true
