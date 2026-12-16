@@ -13,6 +13,12 @@ Use a webhook to notify another system when a published workflow progresses. Del
 
 A destination is live team configuration. Updating it affects all subscribers. Restrict edits to trusted administrators. A queued request fails if its resolved recipient or token URL changes after preparation. Suspending a destination holds deliveries until resume or expiry. Deletion is blocked while a draft, published version or active delivery references it.
 
+## Check delivery and retry settings
+
+In the subscription, expand **Delivery and retries**. With **Use default delivery and retry settings** checked, Runloom Studio shows the selected destination’s total attempts, request timeout, delivery window and whether HTTP 409 responses are retried. The values include installation defaults and limits. Switching destinations updates the preview. New deliveries use the settings in effect when the worker prepares them.
+
+Clear the checkbox to set a custom attempt count, timeout or delivery window for this subscription. Once you enter an override, blank fields use installation defaults and the destination’s HTTP 409 retry setting no longer applies. Recheck the box to inherit the destination’s full policy.
+
 ## Send events from a draft
 
 1. In **Webhooks**, open a subscription, select **Send events during draft runs** and choose **Save**. The option is off by default for each subscription. It sends real requests with the selected data. Use a test receiver if the destination can trigger external actions.

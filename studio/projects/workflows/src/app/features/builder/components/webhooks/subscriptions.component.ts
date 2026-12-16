@@ -21,6 +21,12 @@ import type {
 import { allDefinitionSteps } from '../../model/workflow-tree';
 interface List {
   subscription_limit?: number;
+  effective_delivery?: Record<string, {
+    maximum_attempts: number;
+    timeout_seconds: number;
+    max_age_hours: number;
+    retry_conflict?: boolean;
+  }>;
   items: {
     id: string;
     name: string;
@@ -76,6 +82,7 @@ export class WebhookSubscriptions implements OnChanges {
     this.draft = undefined;
     this.error.set('');
     this.dialog?.nativeElement.showModal();
+    this.catalog.set({ items: [], events: [], fields: [] });
     this.loading.set(true);
     try {
       this.catalog.set(await firstValueFrom(this.http.get<List>(this.url)));
@@ -140,7 +147,11 @@ export class WebhookSubscriptions implements OnChanges {
     d.payload.mode ??= 'standard';
     d.payload.include ??= [];
     d.filters ??= {};
-    d.delivery ??= { inherit_defaults: true };
+    // An empty policy inherits the destination, including on older subscriptions.
+    const policy = d.delivery;
+    if (!policy?.maximum_attempts && !policy?.timeout_seconds && !policy?.max_age_hours && !policy?.retry_conflict) {
+      d.delivery = { inherit_defaults: true };
+    }
     this.body = JSON.stringify(
       d.payload.body ?? { event: '${event.type}', execution: '${run.run_id}' },
       null,

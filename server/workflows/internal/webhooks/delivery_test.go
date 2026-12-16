@@ -2,6 +2,7 @@ package webhooks
 
 import (
 	"context"
+	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
@@ -10,6 +11,16 @@ import (
 	"testing"
 	"time"
 )
+
+func TestEffectiveDelivery(t *testing.T) {
+	opts := Options{
+		DefaultMaximumAttempts: 5, DefaultTimeoutSeconds: 8, DefaultDeliveryAgeHours: 48,
+		MaxAttempts: 6, MaxTimeoutSeconds: 20, MaxDeliveryAgeHours: 36,
+	}
+	require.Equal(t, model.HookPolicy{Attempts: 5, Timeout: 8, Age: 36}, opts.EffectiveDelivery(model.HookPolicy{}))
+	custom := model.HookPolicy{Attempts: 9, Timeout: 30, Age: 12, RetryConflict: true}
+	require.Equal(t, model.HookPolicy{Attempts: 6, Timeout: 20, Age: 12, RetryConflict: true}, opts.EffectiveDelivery(custom))
+}
 
 func TestDeliveryRetriesThreeTimes(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite

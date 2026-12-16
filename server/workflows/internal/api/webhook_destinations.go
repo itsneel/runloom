@@ -69,10 +69,13 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == "GET" {
 		items := []webhooks.Destination{}
+		effective := make(map[string]model.HookPolicy, len(all))
 		for _, t := range all {
 			d := t.Destination
 			if role == "viewer" {
 				d = webhooks.Destination{ID: d.ID, Name: d.Name, Status: d.Status}
+			} else {
+				effective[d.ID] = opts.EffectiveDelivery(d.Policy)
 			}
 			items = append(items, d)
 		}
@@ -93,7 +96,13 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		writeJSON(w, 200, map[string]any{"items": items, "usage": used, "events": model.WebhookEvents, "fields": model.WebhookFields, "limit": opts.MaxDestinationsPerTeam, "developer_mode": config.Value("RUNLOOM_DEVELOPER_MODE") == "true", "signing_required": opts.Required, "signing_default": opts.Required || opts.EnabledByDefault, "subscription_limit": min(opts.MaxSubscriptionsPerWorkflow, 20)})
+		writeJSON(w, 200, map[string]any{
+			"items": items, "usage": used, "effective_delivery": effective,
+			"events": model.WebhookEvents, "fields": model.WebhookFields,
+			"limit": opts.MaxDestinationsPerTeam, "developer_mode": config.Value("RUNLOOM_DEVELOPER_MODE") == "true",
+			"signing_required": opts.Required, "signing_default": opts.Required || opts.EnabledByDefault,
+			"subscription_limit": min(opts.MaxSubscriptionsPerWorkflow, 20),
+		})
 		return
 	}
 	if role != "admin" && !(role == "editor" && r.Method == "POST" && (id == "" || action == "test")) {

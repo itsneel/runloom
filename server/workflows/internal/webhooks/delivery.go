@@ -175,6 +175,24 @@ type request struct {
 	Message Message
 }
 
+// EffectiveDelivery applies installation defaults and limits to the selected policy.
+// Studio uses the same calculation when showing a destination's inherited settings.
+func (opts Options) EffectiveDelivery(p model.HookPolicy) model.HookPolicy {
+	if p.Attempts == 0 {
+		p.Attempts = opts.DefaultMaximumAttempts
+	}
+	p.Attempts = min(p.Attempts, opts.MaxAttempts)
+	if p.Timeout == 0 {
+		p.Timeout = opts.DefaultTimeoutSeconds
+	}
+	p.Timeout = min(p.Timeout, opts.MaxTimeoutSeconds)
+	if p.Age == 0 {
+		p.Age = opts.DefaultDeliveryAgeHours
+	}
+	p.Age = min(p.Age, opts.MaxDeliveryAgeHours)
+	return p
+}
+
 func (a *Activities) Prepare(ctx context.Context, j Job) (Plan, error) {
 	b, err := a.Open(ctx, j.Team)
 	if err != nil {
@@ -194,18 +212,7 @@ func (a *Activities) Prepare(ctx context.Context, j Job) (Plan, error) {
 	if !j.Policy.Inherit && j.Policy != (model.HookPolicy{}) {
 		p = j.Policy
 	}
-	if p.Attempts == 0 {
-		p.Attempts = opts.DefaultMaximumAttempts
-	}
-	p.Attempts = min(p.Attempts, opts.MaxAttempts)
-	if p.Timeout == 0 {
-		p.Timeout = opts.DefaultTimeoutSeconds
-	}
-	p.Timeout = min(p.Timeout, opts.MaxTimeoutSeconds)
-	if p.Age == 0 {
-		p.Age = opts.DefaultDeliveryAgeHours
-	}
-	p.Age = min(p.Age, opts.MaxDeliveryAgeHours)
+	p = opts.EffectiveDelivery(p)
 	env, err := b.Environment(ctx)
 	if err != nil {
 		return Plan{}, err

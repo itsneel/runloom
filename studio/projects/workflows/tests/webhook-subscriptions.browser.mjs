@@ -39,7 +39,13 @@ try {
             status: 'active',
             authentication: { type: 'none' },
           },
+          { id: 'wh_other', name: 'Other receiver', status: 'active', authentication: { type: 'none' } },
+          { id: 'wh_unknown', name: 'Unknown settings', status: 'active', authentication: { type: 'none' } },
         ],
+        effective_delivery: {
+          wh_test: { maximum_attempts: 7, timeout_seconds: 22, max_age_hours: 36, retry_conflict: true },
+          wh_other: { maximum_attempts: 1, timeout_seconds: 1, max_age_hours: 1 },
+        },
         events: ['run.started', 'node.started', 'node.completed', 'run.completed'],
         fields: [],
       });
@@ -123,6 +129,35 @@ try {
   assert.equal(leases, 2);
   assert.equal(await opt.isChecked(), false);
   assert(await name.isEnabled());
+  await panel.getByText('Delivery and retries', { exact: true }).click();
+  const inherit = panel.getByLabel('Use default delivery and retry settings');
+  assert(await inherit.isChecked());
+  const values = panel.getByLabel('Inherited delivery settings').locator('dd');
+  await values.filter({ hasText: '22 seconds' }).waitFor();
+  assert.deepEqual(await values.allInnerTexts(), ['7', '22 seconds', '36 hours', 'Enabled']);
+  if (process.env.RUNLOOM_SCREENSHOT_DIR) {
+    await panel.locator('details').filter({ hasText: 'Delivery and retries' }).screenshot({
+      path: process.env.RUNLOOM_SCREENSHOT_DIR + '/inherited-webhook-delivery.png',
+    });
+  }
+  const destination = panel.getByRole('combobox', { name: 'Destination', exact: true });
+  await destination.selectOption('wh_other');
+  await values.filter({ hasText: 'Disabled' }).waitFor();
+  assert.deepEqual(await values.allInnerTexts(), ['1', '1 second', '1 hour', 'Disabled']);
+  await destination.selectOption('wh_unknown');
+  await panel.getByText('Delivery settings are unavailable for this destination.').waitFor();
+  assert.equal(await values.count(), 0);
+  await destination.selectOption('wh_test');
+  await inherit.uncheck();
+  await panel.getByLabel('Total attempts').waitFor();
+  assert.equal(await values.count(), 0);
+  await panel.getByLabel('Total attempts').fill('4');
+  await inherit.check();
+  await values.filter({ hasText: '22 seconds' }).waitFor();
+  assert.deepEqual(await values.allInnerTexts(), ['7', '22 seconds', '36 hours', 'Enabled']);
+  await inherit.uncheck();
+  assert.equal(await panel.getByLabel('Total attempts').inputValue(), '4');
+  await inherit.check();
   await opt.check();
   const nodes = panel.locator('section').filter({ hasText: 'node events' });
   await nodes.getByRole('button', { name: 'Select all' }).click();
@@ -139,6 +174,8 @@ try {
     () => document.querySelector('.unsaved-indicator')?.textContent.trim() === 'Saved',
   );
   assert.equal(definition.webhooks[0].include_draft_runs, true);
+  assert.equal(definition.webhooks[0].delivery.inherit_defaults, true);
+  assert.equal(definition.webhooks[0].delivery.timeout_seconds, undefined);
   assert.equal(definition.webhooks[0].events.length, 4);
   assert.equal(publishes, 0);
   await button('Signals (0)').click();
