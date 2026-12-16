@@ -1,0 +1,69 @@
+<button
+  #trigger
+  type="button"
+  title="Switch workflow"
+  aria-label="Switch workflow"
+  aria-controls="workflow-picker"
+  aria-haspopup="dialog"
+  [attr.aria-expanded]="expanded"
+  [disabled]="disabled"
+  popovertarget="workflow-picker"
+>
+  <runloom-icon name="chevron-down" />
+</button>
+<div
+  #panel
+  id="workflow-picker"
+  popover="auto"
+  role="dialog"
+  aria-label="Switch workflow"
+  (beforetoggle)="prepare(trigger)"
+  (toggle)="expanded = panel.matches(':popover-open')"
+  (window:resize)="panel.hidePopover()"
+>
+  <label>
+    <runloom-icon name="search" />
+    <input
+      #search
+      autofocus
+      type="search"
+      role="combobox"
+      aria-label="Search workflows"
+      placeholder="Search workflows or projects"
+      autocomplete="off"
+      aria-autocomplete="list"
+      aria-controls="workflow-options"
+      aria-expanded="true"
+      [attr.aria-activedescendant]="options.length ? 'workflow-option-' + active : null"
+      (input)="filter(search.value)"
+      (keydown)="navigate($event, trigger)"
+    />
+  </label>
+  <div role="listbox" id="workflow-options" aria-label="Team workflows">
+    @for (item of options; track item.id; let i = $index) {
+      <div
+        role="option"
+        [id]="'workflow-option-' + i"
+        [class.active]="i === active"
+        [attr.aria-selected]="item.id === currentId"
+        (pointermove)="active = i"
+        (click)="choose(item.id)"
+      >
+        <runloom-icon name="workflow" />
+        <span
+          ><strong>{{ item.name }}</strong
+          ><small
+            >{{ item.project }}{{ item.retired ? ' · Retired' : ''
+            }}{{ item.duplicate ? ' · ' + item.id : '' }}</small
+          ></span
+        >
+        @if (item.id === currentId) {
+          <runloom-icon name="check" />
+        }
+      </div>
+    }
+  </div>
+  @if (!options.length) {
+    <p role="status">No matching workflows</p>
+  }
+</div>

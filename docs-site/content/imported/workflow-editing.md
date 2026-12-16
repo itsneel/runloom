@@ -1,5 +1,9 @@
 # Exclusive workflow editing
 
+In Runloom Studio, select **Switch workflow** beside the workflow name. Search the team’s workflows by name, project or ID. Select a result or use the arrow keys and Enter. Escape closes the list. If you have unsaved changes, choose **Keep editing** to stay or **Discard changes** to switch. The back arrow returns to the workflow list for the current project.
+
+Hover over a toolbar icon or focus it with the keyboard to see its action and any shortcut. The version badge opens version history.
+
 1. Saved workflows open as read-only previews. When an editor or admin clicks a canvas node, Studio reserves the workflow, reloads the latest draft and opens that node for editing. The trigger and signal handler entries also start editing. **Edit workflow** reserves the workflow directly from the toolbar. The latest draft is loaded after acquisition, so an old preview cannot overwrite newer edits. Viewers cannot acquire locks.
 2. Other team members and other tabs, including tabs belonging to the same person, remain read-only. The banner identifies the current editor. Reading definitions/history and executing published versions remain available according to the user's role.
 3. Studio renews the 90-second lease every 20 seconds. **Finish editing**, switching workflows/teams, and signing out release it. Closing a browser or losing its connection can leave the lease until expiry. The UI stops permitting edits before its local renewal deadline and blocks saving on renewal failure; unsaved content remains available through the read-only JSON panel. Copy it before choosing **Edit workflow** again, which confirms discard and reloads the latest draft. Locks are not force-stealable, including by administrators.

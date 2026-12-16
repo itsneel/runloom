@@ -1,3 +1,4 @@
+import { WorkflowSwitcher } from './components/workflow-switcher/workflow-switcher.component';
 import {ReviewFormEditor} from './review-form-editor.component';
 import { injectTeamStorage } from './state/team-storage';
 import { PublishDialog } from './components/publish-dialog/publish-dialog.component';
@@ -66,7 +67,7 @@ import {
   imports: [ReviewFormEditor,
     PublishDialog,
     PublishHistoryComponent,
-    SignalHandlers, WebhookSubscriptions,
+    SignalHandlers, WebhookSubscriptions, WorkflowSwitcher,
     CommonModule,
     FormsModule,
     CodeEditor,
@@ -86,7 +87,7 @@ import {
   ],
   providers: [WorkflowApiService],
   selector: 'runloom-studio',
-  styleUrl: './workflow-builder.component.scss',
+  styleUrls: ['./workflow-builder.component.scss', './editor-header.scss'],
   templateUrl: './workflow-builder.component.html',
 })
 export class App implements OnInit, OnDestroy {
