@@ -152,6 +152,7 @@ export class WorkflowTestRun {
       this.runHistory = undefined;
       this.run = {
         workflow_id: started.workflow_id,
+        run_id: started.run_id,
         temporal_status: 'running',
         state: { status: 'starting', is_test: true },
       };

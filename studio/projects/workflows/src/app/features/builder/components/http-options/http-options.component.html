@@ -1,0 +1,69 @@
+<datalist id="team-secret-names">
+  @for (name of editable ? secrets() : []; track name) {
+    <option [value]="name"></option>
+  }
+</datalist>
+@for (list of lists; track list.key + '/' + list.header; let i = $index) {
+  @let secret = list.key === 'allowed_secrets';
+  <section [class.secret]="secret" [attr.aria-labelledby]="'list-title-' + i">
+    <h4 [id]="'list-title-' + i">
+      {{ list.label }} <small>{{ list.names.length }} / {{ limit }}</small>
+    </h4>
+    @switch (list.key) {
+      @case ('allowed_secrets') {
+        @if (!list.malformed) {
+          <p>Choose 1–16 team secret names. The expression must resolve to one of them.</p>
+          @if (unavailable()) {
+            <p role="status">Could not load team names. Enter a secret name manually.</p>
+          }
+        }
+      }
+      @case ('response_headers') {
+        <p>Return only the headers you list. Later steps use the lowercase names shown below.</p>
+      }
+      @case ('unredacted_keys') {
+        <p>
+          Keep safe keys visible inside nested objects and arrays. Credentials and resolved secret
+          values stay masked.
+        </p>
+      }
+    }
+    @if (!list.malformed) {
+      @let rows = editable && list.names.length < limit ? list.names.concat('') : list.names;
+      @for (name of rows; track $index; let j = $index) {
+        <div class="row">
+          <input
+            #entry
+            [value]="name"
+            [placeholder]="j && !name ? 'Add another name' : list.placeholder"
+            [disabled]="!editable"
+            [attr.list]="secret ? 'team-secret-names' : null"
+            [attr.aria-label]="list.label + ' ' + (j + 1)"
+            [attr.aria-invalid]="!!list.error"
+            [attr.aria-describedby]="list.error ? 'list-error-' + i : null"
+            (input)="edit(list, j, entry.value)"
+          />
+          @if (editable && j < list.names.length) {
+            <button
+              type="button"
+              [attr.aria-label]="'Remove ' + list.label + ' ' + (j + 1)"
+              (click)="edit(list, j, null); entry.focus()"
+            >
+              Remove
+            </button>
+          }
+        </div>
+        @if (list.key === 'response_headers' && name && !list.error) {
+          <code class="path"
+            >$&#123;steps.{{ stepId }}.output.headers.{{ name.toLowerCase() }}&#125;</code
+          >
+        }
+      } @empty {
+        <p>None selected</p>
+      }
+    }
+    @if (list.error) {
+      <p role="alert" [id]="'list-error-' + i">{{ list.error }}</p>
+    }
+  </section>
+}

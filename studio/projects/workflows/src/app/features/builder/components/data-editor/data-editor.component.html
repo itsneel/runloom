@@ -7,6 +7,9 @@
     </ng-container>
     <label>Maximum iterations<input aria-label="Repeat maximum iterations" [ngModel]="display(loop.max_iterations)" (ngModelChange)="loop.max_iterations = repeatBound($event); changed.emit()" /></label>
     <label>Seconds between iterations<input aria-label="Repeat wait seconds" [ngModel]="display(loop.wait_seconds ?? '')" (ngModelChange)="loop.wait_seconds = repeatBound($event); changed.emit()" (blur)="normalizeRepeatWait()" /></label>
+    <p>Enter whole numbers or expressions such as <code>$&#123;input.retry_limit&#125;</code>.
+      Maximum iterations must resolve to 1–100. The optional wait must resolve to 0–86,400 whole seconds
+      and defaults to zero.</p>
     <label>Result on success<input [ngModel]="display(loop.output)" (ngModelChange)="loop.output=value($event); changed.emit()" /></label>
     <button type="button" (click)="addBodyNode.emit()">Add node to loop body</button>
   </ng-container>
@@ -16,8 +19,12 @@
       <label>Concurrent items<input aria-label="For Each concurrency" type="number" min="1" max="10" [(ngModel)]="loop.concurrency" (ngModelChange)="changed.emit()" /></label>
       <label>Result per item<input aria-label="For Each result" [ngModel]="display(loop.output)" (ngModelChange)="loop.output = value($event); changed.emit()" /></label>
       <label class="check"><input type="checkbox" aria-label="Continue other items on error" [checked]="!!step.continue_on_error" (change)="setContinueOnError($any($event.target).checked)" />Continue other items on error</label>
+      <p>By default, a failed item stops the loop. With this setting on, other items continue.
+        Completed actions are not undone. Results stay in input order.<br />
+        Success <code>&#123;"status":"completed","output":42&#125;</code><br />
+        Failure <code>&#123;"status":"failed","error":&#123;"type":"Timeout"&#125;&#125;</code></p>
       <button type="button" (click)="addBodyNode.emit()">Add node to loop body</button>
-      <p>Use <code>$&#123;loop.item&#125;</code> and <code>$&#123;loop.index&#125;</code> inside the body. Results retain input order. Up to 100 items and 1,000 body-node executions. By default, a failed item stops the loop; enable Continue other items on error to return per-item status envelopes. Completed external actions are not undone. Nested loops and End are not allowed inside the body.</p>
+      <p>Use <code>$&#123;loop.item&#125;</code> and <code>$&#123;loop.index&#125;</code> inside the body. Up to 100 items and 1,000 body-node executions. Nested loops and End are not allowed inside the body.</p>
     </ng-container>
   </ng-container>
   <ng-template #dataFields>

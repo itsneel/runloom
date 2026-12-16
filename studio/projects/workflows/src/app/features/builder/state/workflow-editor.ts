@@ -13,6 +13,7 @@ import {
   duplicateTree,
   parallelPath,
 } from '../model/workflow-tree';
+import { FIXED_SECRET_NAME } from '../model/http-options';
 import type { StepLocation } from '../model/workflow-tree';
 import { makeStep, slug } from '../model/workflow-defaults';
 import { workflowPalette, PaletteItem } from '../model/node-presentation';
@@ -34,9 +35,6 @@ interface WorkflowEditorContext extends BuilderFeedback {
     options: { title: string; confirmText: string; danger: boolean },
   ): Promise<boolean>;
 }
-
-// Same rule as the server's fixed secret names (definition idPattern).
-const FIXED_SECRET_NAME = /^[a-z][a-z0-9-]{0,63}$/;
 
 // HTTP header names match in any letter case, so reuse an existing "authorization" key.
 function authorizationHeaderKey(
@@ -542,12 +540,13 @@ export class WorkflowEditor {
       );
       return;
     }
-    h.secret_headers ??= {};
+    // A new request reference also updates the dynamic secret controls.
+    const secretHeaders = { ...h.secret_headers };
     // A blank or partial value in the middle of an edit must not lose the list for the next expression.
     const kept = this.apiSecretEdits.get(step) ?? { existed: false };
     // A blank value deletes the header, so the edit also keeps the key's letter case.
-    const key = authorizationHeaderKey(h.secret_headers, kept.key);
-    const existing = h.secret_headers[key];
+    const key = authorizationHeaderKey(secretHeaders, kept.key);
+    const existing = secretHeaders[key];
     if (existing) {
       kept.existed = true;
       kept.key = key;
@@ -564,8 +563,9 @@ export class WorkflowEditor {
       if (!FIXED_SECRET_NAME.test(name) && kept.allowed_secrets?.length) {
         next.allowed_secrets = kept.allowed_secrets;
       }
-      h.secret_headers[key] = next;
-    } else delete h.secret_headers[key];
+      secretHeaders[key] = next;
+    } else delete secretHeaders[key];
+    step.http = { ...h, secret_headers: secretHeaders };
     this.context.markChanged();
   }
 
