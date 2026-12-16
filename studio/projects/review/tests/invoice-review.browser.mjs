@@ -92,18 +92,33 @@ try {
   await page.getByText("Saved draft", { exact: true }).first().waitFor();
   await page.reload();
   await signIn();
-  await page.getByRole("button", { name: "Mine", exact: true }).click();
-  await page
-    .getByRole("button", { name: /Reconcile invoice INV-1042/ })
-    .click();
+  await page.getByRole("button", { name: "Cases", exact: true }).click();
+  const list = page.getByRole("region", { name: "Runs", exact: true });
+  await list.locator(".run").first().click();
+  await page.getByText(/Review activity ·/).click();
+  await page.getByText("Draft saved", { exact: true }).first().waitFor();
+  if (process.env.RUNLOOM_REVIEW_SCREENSHOTS) {
+    await page.screenshot({
+      path: process.env.RUNLOOM_REVIEW_SCREENSHOTS + "/cases.png",
+      fullPage: true,
+    });
+  }
+  const review = page.getByRole("button", {
+    name: /Review Reconcile invoice INV-1042/,
+  });
+  await review.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("Saved draft", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await review.click();
   await page.waitForFunction(
     () => document.querySelector("input[type=number]")?.value === "100",
   );
   await page.getByRole("button", { name: "Approve", exact: true }).click();
-  await page.getByText(/Complete the required fields/).waitFor();
+  await dialog.getByText(/Complete the required fields/).waitFor();
   await note.fill("Duplicate fee removed");
   await page.getByText("View run progress", { exact: true }).click();
-  await page.getByRole("region", { name: "Run timeline" }).waitFor();
+  await dialog.getByRole("region", { name: "Run timeline" }).waitFor();
   if (process.env.RUNLOOM_REVIEW_SCREENSHOT)
     await page.screenshot({
       path: process.env.RUNLOOM_REVIEW_SCREENSHOT,
@@ -114,7 +129,10 @@ try {
   await page.getByRole("button", { name: "My performance" }).click();
   await page.getByLabel("Include tests").check();
   await page.getByText("First report pending").waitFor();
-  assert.equal(await page.getByRole("cell", { name: "Approved", exact: true }).count(), 0);
+  assert.equal(
+    await page.getByRole("cell", { name: "Approved", exact: true }).count(),
+    0,
+  );
 } finally {
   await page.unrouteAll({ behavior: "wait" });
   await browser.close();

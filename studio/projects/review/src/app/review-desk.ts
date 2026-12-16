@@ -424,12 +424,6 @@ export class ReviewDesk implements OnInit {
     this.roster.set(false);
     this.history.set(true);
   }
-  openTask(task: Task) {
-    if (this.view() !== "Board") this.view.set(this.mine(task) ? "Mine" : "Available");
-    this.history.set(false);
-    this.roster.set(false);
-    this.pick(task);
-  }
   editAnswer(){this.dirty.set(true);this.error.set("")}
   action(task: Task) {
     return reviewActions[task.form?.mode || "approval"];
@@ -596,7 +590,7 @@ export class ReviewDesk implements OnInit {
               : item,
           ),
         );
-        if (this.view() !== "Board") this.view.set("Mine");
+        if (!this.history() && this.view() !== "Board") this.view.set("Mine");
         this.selectTask(claimed);
         await this.restoreDraft(claimed);
         this.notice.set("Claimed for 15 minutes.");
@@ -615,6 +609,7 @@ export class ReviewDesk implements OnInit {
           list.filter((t) => t.run !== task.run || t.task_id !== task.task_id),
         );
         this.notice.set("Decision recorded.");
+        if (this.history()) return;
         if (this.view() === "Board") await this.loadCompleted(0, true);
         else if (task.form) this.showHistory(task);
       }

@@ -5,35 +5,76 @@
   @if(!embedded()){
   <section aria-label="Runs">
     <header class="list-heading">
-      <h2>Runs</h2>
+      <h2>Cases</h2>
       <button (click)="page(0)" [disabled]="busy()">Refresh</button>
     </header>
-    @for(r of rows();track r.run){<button
+    <div class="filters">
+      <input #text type="search" placeholder="Search loaded cases" aria-label="Search loaded cases" (input)="query.set(text.value)" />
+      <select #status aria-label="Case status" [value]="state()" (change)="state.set(status.value)">
+        <option value="">All statuses</option>
+        @for(name of statuses();track name){<option [value]="name">{{name}}</option>}
+      </select>
+    </div>
+    @for(r of filtered();track r.run){<button
       class="run"
       [attr.aria-pressed]="detail()?.summary?.run===r.run"
       (click)="open(r)"
     >
       <strong>{{r.definition}} @if(r.version){ · v{{r.version}} } @else { <small class="draft-chip">Draft workflow</small> }</strong
       ><span>{{r.started_at|date:'medium'}} · {{r.status}}</span>
-      @if(r.tags?.length){<span>{{r.tags.join(' · ')}}</span>}</button
+      @if(r.tags?.length){<span class="custom-tags">@for(tag of r.tags;track $index){<span>{{tag}}</span>}</span>}</button
     >}@empty{
-    <p>{{busy()?'Loading runs…':'No runs on this page involve your group.'}}</p>
+    <p>{{busy()?'Loading runs…':'No matching cases on this page.'}}</p>
     } @if(next()){<button (click)="page(next())" [disabled]="busy()">
-      Load more runs</button
+      Load more cases</button
     >}
   </section>
   } @if(detail();as d){
   <section aria-label="Run timeline">
     <header>
       <h2>{{d.summary.definition}} @if(d.summary.version){ · v{{d.summary.version}} } @else { <small class="draft-chip">Draft workflow</small> }</h2>
-      <span>{{d.summary.status}} · {{d.summary.started_at|date:'medium'}}</span>
+      <span class="case-status">{{d.summary.status}}</span> · Started {{d.summary.started_at|date:'medium'}}
+      @if(!embedded()){
+        <div class="custom-tags">@for(tag of d.summary.tags; track $index){<span>{{tag}}</span>}</div>
+        <details><summary>Workflow and run IDs</summary>
+          <small>Workflow · {{d.summary.workflow}}</small>
+          <small>Run · {{d.summary.run}}</small>
+        </details>
+      }
     </header>
-    @for(t of d.tasks; track t.task_id){@if(!embedded() && !t.sequence){<button
-      class="action"
-      (click)="review.emit(t)"
-    >
-      Review {{t.prompt}}</button
-    >}}
+    @if(!embedded()){
+      <div class="case-work">
+        <h3>Group tasks · {{d.tasks.length}}</h3>
+        @for(t of d.tasks;track t.task_id){
+          <div class="case-task">
+            <div><strong>{{t.prompt}}</strong>
+              @if(t.due_at){<small>Due {{t.due_at|date:'medium'}}</small>}
+              @if(t.upload){<small>Attachment · {{t.upload.extensions.join(', ')}}</small>}
+              @if(t.form?.mode){<small>Form · {{t.form.mode}}</small>}
+            </div>
+            <button class="action" [attr.aria-label]="'Review '+t.prompt" (click)="review.emit(t)">Review</button>
+          </div>
+        } @empty {<small>No open tasks for this group.</small>}
+      </div>
+      <details class="activity">
+        <summary>Review activity · {{d.activity?.length||0}}</summary>
+        @for(e of d.activity;track $index){
+          <div><strong>{{outcome[e.action]||e.action}}</strong> · {{e.task}}
+            <small>{{e.at|date:'medium'}} @if(e.actor){ · {{e.actor}}}</small>
+            @if(e.claim_until){<small>Claim valid until {{e.claim_until|date:'medium'}}</small>}
+          </div>
+        }@empty{<small>No recorded activity for this group.</small>}
+        @if(d.activity_truncated){<small>Activity is incomplete for this run.</small>}
+      </details>
+      @if(related().length){
+        <details><summary>Other loaded cases with matching tags</summary>
+          @for(r of related();track r.run){
+            <button class="run" (click)="open(r)">{{r.definition}} · {{r.tags?.join(' · ')}}<small>{{r.started_at|date:'medium'}}</small></button>
+          }
+        </details>
+      }
+      <h3>Workflow progress</h3>
+    }
     <ol>
       @for(n of d.nodes;track n.sequence){
       <li [class.child]="n.parent" [attr.data-status]="n.status">
@@ -44,13 +85,7 @@
           {{n.finished_at|date:'mediumTime'}}} @if(n.parent){ · inside step
           {{n.parent}}}</small
         >
-        @for(t of d.tasks; track t.task_id){@if(!embedded() &&
-        t.sequence===n.sequence){<button
-          class="action"
-          (click)="review.emit(t)"
-        >
-          Review {{t.prompt}}</button
-        >}} @for(e of d.decisions;track
+        @for(e of d.decisions;track
         e.sequence + e.operation){@if(e.sequence===n.sequence){<small
           >{{e.operation === "escalate" ? "Handed off from " + e.from_group + " to " + e.group : (outcome[e.operation] || e.operation) + " by " + e.actor}} ·
           {{e.at|date:'medium'}}</small
@@ -74,6 +109,6 @@
     }
   </section>
   }@else{
-  <section><p>Select a run to see its timeline.</p></section>
+  <section><p>Select a case to see its tasks, decisions and workflow progress.</p></section>
   }
 </div>

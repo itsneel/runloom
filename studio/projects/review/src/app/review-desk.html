@@ -6,13 +6,16 @@
     <nav aria-label="Review navigation">
       @if(team(); as team) {
       <button
-        [attr.aria-current]="!roster() && !report()?'page':null"
+        [attr.aria-current]="!roster() && !report() && !history()?'page':null"
         [disabled]="busy()"
         (click)="showRoster(false)"
       >
         <runloom-icon name="check" /> Inbox
       </button>
       @if(team.role) {
+        <button [attr.aria-current]="history()?'page':null" [disabled]="busy()" (click)="showHistory()">
+          <runloom-icon name="workflow" /> Cases
+        </button>
         <button [attr.aria-current]="report()==='mine'?'page':null" [disabled]="busy()" (click)="showReport('mine')">
           <runloom-icon name="analytics" /> My performance
         </button>
@@ -101,7 +104,7 @@
           aria-hidden="true"
           >/</span
         ><strong
-          >{{roster()?'Team members':report()?'Reports':'Inbox'}}</strong
+          >{{roster()?'Team members':report()?'Reports':history()?'Cases':'Inbox'}}</strong
         >}
       </div>
       @if(team();as current){
@@ -132,7 +135,7 @@
       <div class="heading">
         <div>
           <h1>
-            {{roster()?'Review team':report()==='team'?'Team performance':report()?'My performance':'Review inbox'}}
+            {{roster()?'Review team':report()==='team'?'Team performance':report()?'My performance':history()?'Cases':'Review inbox'}}
           </h1>
           <p>{{roster() || report()==='team' || !current.role ? current.name : session.reviewGroup}}</p>
         </div>
@@ -184,8 +187,8 @@
         [team]="current.id"
         [session]="session"
         [initial]="initialRun()"
-        (review)="openTask($event)"
-      />} @if(team() && !roster() && !history() && !report()){ @if (!team()?.role) {
+        (review)="pick($event)"
+      />} @if(team() && !roster() && (!history() || chosen()) && !report()){ @if (!team()?.role) {
       <section class="card block">
         <h2>Join a review group to receive tasks</h2>
         <p>
@@ -198,7 +201,8 @@
         </button>
       </section>
       } @else {
-      <div [class.columns]="view() !== 'Board'">
+      <div [class.columns]="!history() && view() !== 'Board'">
+        @if(!history()){
         @if(view() === 'Board'){
           <rl-review-board
             [items]="boardItems()" [decisions]="completed()" [next]="next()"
@@ -264,6 +268,7 @@
           <p class="empty">No reviews in this queue.</p>
           }}
         </section>
+        }
         }
         @if(chosen();as t){
         <ng-template #reviewDetail>
@@ -352,7 +357,7 @@
           </div>
         </section>
         </ng-template>
-        @if(view() === 'Board'){
+        @if(history() || view() === 'Board'){
           <dialog #taskDialog class="task-dialog" aria-label="Review task"
             (cancel)="$event.preventDefault();closeTask()">
             <header class="card-head">
