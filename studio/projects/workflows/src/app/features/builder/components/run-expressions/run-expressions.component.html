@@ -1,0 +1,19 @@
+<details (toggle)="feedback.set('')">
+  <summary>Run expressions</summary>
+  @for (expression of expressions; track expression.value) {
+    <div>
+      <span
+        ><code>{{ expression.value }}</code
+        >{{ expression.description }}</span
+      >
+      <button
+        type="button"
+        [attr.aria-label]="'Copy ' + expression.value"
+        (click)="copy(expression.value)"
+      >
+        Copy
+      </button>
+    </div>
+  }
+  <p role="status">{{ feedback() }}</p>
+</details>

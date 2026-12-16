@@ -154,6 +154,13 @@ export class WorkflowApiService {
   }
 
   private readonly org = inject(AuthService).organizationId();
+  async secretNames(): Promise<string[]> {
+    const path = '/api/v1/studio/orgs/' + encodeURIComponent(this.org) +
+      '/teams/' + encodeURIComponent(this.team) + '/secrets';
+    const { items } = await firstValueFrom(this.http.get<{ items: { name: string }[] }>(path));
+    return items.map(item => item.name);
+  }
+
   reviewGroups():Promise<string[]>{
     return firstValueFrom(this.http.get<string[]>('/api/v1/studio/orgs/'+encodeURIComponent(this.org)+'/teams/'+encodeURIComponent(this.team)+'/review-groups'));
   }
@@ -314,9 +321,9 @@ export class WorkflowApiService {
     );
   }
 
-  testDraft(definition: WorkflowDefinition, input: unknown): Promise<{ workflow_id: string }> {
+  testDraft(definition: WorkflowDefinition, input: unknown): Promise<{ workflow_id: string; run_id?: string }> {
     return firstValueFrom(
-      this.http.post<{ workflow_id: string }>(
+      this.http.post<{ workflow_id: string; run_id?: string }>(
         `/api/v1/studio/definitions/${encodeURIComponent(definition.id)}/test`,
         { definition, input },
       ),

@@ -541,6 +541,7 @@
               {{ !edit.canEditWorkflow ? (auth.canEdit() ? edit.editMessage : 'Read-only · editing access is required to change this node.') : editor.inspectorChanged ? 'Unsaved changes' : 'Autosave resumes after closing.' }}
             </div>
             <div class="inspector-body">
+              <runloom-run-expressions />
               <fieldset class="edit-fields" [disabled]="!edit.canEditWorkflow || versions.saving">
               <div
                 class="node-validation-message"
@@ -797,13 +798,23 @@
                         (blur)="editor.endAPISecretEdit(step)"
                         placeholder="billing-api-key"
                     /></label>
-                    <p class="empty-copy">
+                    <p class="api-hint">
                       {{
                         editor.stepDataDrafts.has(step)
-                          ? 'Fix the request configuration JSON below to edit the method, URL or secret.'
+                          ? 'Fix the request configuration JSON below to edit these settings.'
                           : editor.apiSecretHint(step)
                       }}
+                      @if (!editor.stepDataDrafts.has(step)) {
+                        To choose a secret at run time, enter an expression such as
+                        <code>$&#123;input.api_secret&#125;</code>.
+                      }
                     </p>
+                    <runloom-http-options
+                      [stepId]="step.id"
+                      [http]="step.http!"
+                      [editable]="edit.canEditWorkflow && !versions.saving && !editor.stepDataDrafts.has(step)"
+                      (httpChange)="step.http = $event; markChanged()"
+                    />
                     <label class="field"
                       ><span>Request configuration (JSON)</span
                       ><textarea
@@ -1546,6 +1557,12 @@
                       />
                       <span>Continue other paths on error</span></label
                     >
+                    <div class="rule-note">
+                      With this setting on, other paths continue after a failure. Completed actions
+                      are not undone. Each path reports its steps and status.
+                      <p>Success <code>&#123;"status":"completed","steps":["fetch"]&#125;</code></p>
+                      <p>Failure <code>&#123;"status":"failed","steps":[],"error":&#123;"type":"Timeout"&#125;&#125;</code></p>
+                    </div>
                     <section *ngFor="let branch of step.branches; let i = index">
                       <label class="field"
                         ><span>Path ID</span
@@ -1991,7 +2008,14 @@
             }}</strong>
           </div>
         </div>
-        <code>{{ testRun.run.workflow_id }}</code>
+        <dl class="run-ids">
+          <dt>Workflow ID</dt>
+          <dd><code>{{ testRun.run.workflow_id }}</code></dd>
+          @if (testRun.run.run_id) {
+            <dt>Temporal Run ID</dt>
+            <dd><code>{{ testRun.run.run_id }}</code></dd>
+          }
+        </dl>
         <p class="current-step" *ngIf="testRun.runState?.current_step">
           Now at <strong>{{ testRun.runState?.current_step?.name }}</strong>
         </p>

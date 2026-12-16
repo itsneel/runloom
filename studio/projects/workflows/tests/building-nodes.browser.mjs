@@ -9,6 +9,8 @@ page.setDefaultTimeout(20000);
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 let catalogFails = true;
+let secretRequests = 0;
+const request = {method:'POST', url:'https://api.example.com/invoices', body:{id:'${input.id}'}, handled_statuses:[409], headers:{Accept:'application/json'}};
 let definition = {
   schema_version: '1.0', id: 'building', name: 'Building nodes', kind: 'main', version: 0,
   trigger: {type: 'manual'}, input_schema: {type: 'object'}, output: null,
@@ -17,6 +19,9 @@ let definition = {
     {id: 'each', name: 'Each item', type: 'foreach', foreach: {items: '${input.items}', output: '${loop.item}', concurrency: 2}, branches: [{id: 'body', steps: [{id: 'pause-item', type: 'wait', seconds: 1}]}]},
     {id: 'ai', name: 'AI task', type: 'llm', prompt: 'Classify this message', model: 'test-model'},
     {id: 'send', name: 'Send message', type: 'integration', integration: {operation: '', secret: '', parameters: {}}},
+    {id:'call', name:'Fetch invoices', type:'http', http:request},
+    {id:'retry', name:'Retry request', type:'repeat', repeat:{until:{left:'${loop.index}',operator:'equals',right:1},max_iterations:3,output:'${loop.index}'}, branches:[{id:'body',steps:[{id:'attempt',type:'wait',seconds:1}]}]},
+    {id:'parallel', name:'Check routes', type:'parallel', branches:['east','west'].map(id => ({id,steps:[{id:'wait-'+id,type:'wait',seconds:1}]}))},
   ],
 };
 try {
@@ -24,6 +29,17 @@ try {
     const path = new URL(route.request().url()).pathname;
     const reply = json => route.fulfill({json});
     if (path.endsWith('/auth/config')) return route.fulfill({status: 503, json: {}});
+    if (path === '/api/v1/studio/orgs/org/teams/team/secrets') {
+      secretRequests++;
+      return reply({items:[{name:'billing-api'}, {name:'billing-backup'}]});
+    }
+    if (path.endsWith('/definitions/building/test')) return reply({workflow_id:'parent',run_id:'parent-execution'});
+    if (path.includes('/runs/')) {
+      if (path.endsWith('/history')) return reply({run:{input:{}},events:[],steps:[]});
+      const id = path.split('/').at(-1);
+      const relation = id === 'parent' ? {child_workflows:{invoices:'child',legacy:'legacy'}} : {parent_workflow_id:'parent'};
+      return reply({workflow_id:id, run_id:id === 'legacy' ? undefined : id+'-execution', temporal_status:'completed', state:{status:'completed',is_test:true,...relation}});
+    }
     if (path.endsWith('/projects')) return reply([{id: 'default', name: 'General'}]);
     if (path.endsWith('/connections')) return reply({items: [{id:'team-slack',name:'Team Slack',provider:'slack',enabled:true}]});
     if (path === '/api/v1/studio/definitions' && route.request().method() === 'POST') {
@@ -65,6 +81,7 @@ try {
   assert.equal(await page.getByLabel('Mapping name 2', {exact: true}).count(), 1);
   await save();
   await select('Each item');
+  await panel.getByText(/"status":"completed","output":42/).waitFor();
   await page.getByLabel('For Each concurrency').fill('3');
   await page.getByRole('button', {name: 'Add node to loop body'}).click();
   assert(await page.getByText('Transform', {exact: true}).count() > 0);
@@ -94,6 +111,102 @@ try {
   assert.equal(draft.steps[3].integration.connection_id, 'team-slack');
   assert.equal(draft.steps[3].integration.secret, undefined);
   assert.equal(draft.steps[3].integration.parameters.text, '${input.message}');
+  await save();
+  await select('Retry request');
+  await panel.getByText('${input.retry_limit}', {exact:true}).waitFor();
+  assert.match(await panel.innerText(), /0–86,400/);
+  await save();
+  await select('Check routes');
+  assert.match(await panel.innerText(), /"status":"failed","steps":\[\]/);
+  await save();
+
+  await select('Fetch invoices');
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  const disclosure = panel.getByText('Run expressions', {exact:true});
+  await disclosure.press('Enter');
+  for (const expression of ['${run.workflow_id}','${run.root_workflow_id}','${run.run_id}']) {
+    await panel.getByRole('button', {name: 'Copy ' + expression, exact:true}).press('Enter');
+    await panel.getByText('Copied ' + expression, {exact:true}).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expression);
+  }
+  const capture = async (locator, name) => {
+    if (process.env.RUNLOOM_SCREENSHOT_DIR) {
+      await locator.screenshot({path: process.env.RUNLOOM_SCREENSHOT_DIR + '/' + name + '.png'});
+    }
+  };
+  await disclosure.evaluate(node => node.closest('dialog').focus());
+  await capture(panel.locator('runloom-run-expressions details'), 'run-expressions');
+  await disclosure.press('Enter');
+  const field = name => panel.getByLabel(name, {exact:true});
+  const json = field('API request configuration');
+  const secret = field('Allowed secrets for Authorization 1');
+  const header = field('Response headers 1');
+  const visible = field('Visible response keys 1');
+  const options = panel.locator('runloom-http-options');
+  await field('API secret name').fill('${input.api_secret}');
+  await options.getByText(/Choose at least one/).waitFor();
+  await options.locator('option[value="billing-api"]').waitFor({state:'attached'});
+  assert.equal(secretRequests, 1);
+  await secret.fill('billing-api');
+  await header.pressSequentially('X-Message-Id');
+  await panel.getByText('${steps.call.output.headers.x-message-id}', {exact:true}).waitFor();
+  await visible.fill('access_token');
+  await options.getByText(/must stay masked/).waitFor();
+  await visible.fill('page_tokens');
+  await field('Response headers 2').fill('x-message-id');
+  await options.getByText(/duplicate/).waitFor();
+  await panel.getByRole('button', {name:'Remove Response headers 2'}).press('Enter');
+  await options.getByRole('alert').waitFor({state:'detached'});
+  const expected = {
+    ...request, secret_headers:{Authorization:{secret:'${input.api_secret}',prefix:'Bearer ',allowed_secrets:['billing-api']}},
+    response_headers:['X-Message-Id'], unredacted_keys:['page_tokens'],
+  };
+  assert.deepEqual(JSON.parse(await json.inputValue()), expected);
+  await options.scrollIntoViewIfNeeded();
+  await json.focus();
+  await capture(options, 'api-options');
+  await page.setViewportSize({width:390, height:844});
+  assert(await options.evaluate(node => node.scrollWidth <= node.clientWidth));
+  await page.setViewportSize({width:1600, height:1100});
+  await json.fill('{"method":');
+  assert(await secret.isDisabled() && await header.isDisabled() && await visible.isDisabled());
+  assert.equal(await json.inputValue(), '{"method":');
+  await json.fill(JSON.stringify({...expected, response_headers: Array.from({length:17}, (_,i) => 'X-'+i)}));
+  await options.getByText(/limit is 16/).waitFor();
+  await json.fill(JSON.stringify({...expected, response_headers:['Link']}));
+  assert.equal(await header.inputValue(),'Link');
+  await save();
+  await select('Fetch invoices');
+  assert.deepEqual(JSON.parse(await json.inputValue()), {...expected, response_headers:['Link']});
+  await save();
+
+  await page.getByRole('button', {name:'Test workflow', exact:true}).click();
+  await page.getByRole('button', {name:'Start new test'}).click();
+  const ids = page.locator('.run-ids');
+  await page.getByRole('button', {name:/Open child: invoices/}).waitFor();
+  assert.deepEqual(await ids.locator('dt, dd').allTextContents(), ['Workflow ID','parent','Temporal Run ID','parent-execution']);
+  await page.getByRole('button', {name:/Open child: invoices/}).click();
+  await ids.getByText('child-execution').waitFor();
+  await capture(ids, 'child-run');
+  assert.deepEqual(await ids.locator('dd').allTextContents(), ['child','child-execution']);
+  await page.getByRole('button', {name:/Open parent run/}).click();
+  await ids.getByText('parent-execution').waitFor();
+  await page.getByRole('button', {name:/Open child: legacy/}).click();
+  await page.getByRole('button', {name:/Open parent run/}).waitFor();
+  assert.deepEqual(await ids.locator('dt, dd').allTextContents(), ['Workflow ID','legacy']);
+  await page.getByRole('button', {name:'Close test panel'}).click();
+  const before = secretRequests;
+  await page.evaluate(() => {
+    const studio = window.ng.getComponent(document.querySelector('runloom-studio'));
+    studio.edit.editLost = true;
+    window.ng.applyChanges(studio);
+  });
+  await select('Fetch invoices');
+  await options.waitFor();
+  assert(await header.isDisabled() && await secret.isDisabled() && await visible.isDisabled());
+  assert.equal(secretRequests, before);
+  await disclosure.press('Enter');
+  assert(await panel.getByRole('button', {name: 'Copy ${run.run_id}'}).isEnabled());
   assert.deepEqual(errors, []);
-  console.log('PASS building controls: edit on open, mapping, loop body, typed LLM, catalog error/retry and integration configuration. APIs mocked.');
+  console.log('PASS building controls: edit on open, mapping, loop body, typed LLM, catalog retry, integration configuration, run identities and HTTP settings. APIs mocked.');
 } finally { await browser.close(); }

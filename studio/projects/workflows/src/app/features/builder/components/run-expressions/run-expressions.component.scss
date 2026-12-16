@@ -1,0 +1,50 @@
+details {
+  margin-bottom: 20px;
+  padding: 0 14px;
+  border-radius: 9px;
+  background: var(--rl-soft);
+  color: var(--rl-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+summary {
+  padding: 12px 0;
+  font-weight: 650;
+  cursor: pointer;
+}
+div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--rl-border);
+}
+code {
+  display: block;
+  color: var(--rl-ink);
+  margin-bottom: 4px;
+  user-select: all;
+}
+button {
+  padding: 8px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--rl-border);
+  background: var(--rl-surface);
+  color: var(--rl-ink);
+  font: inherit;
+  cursor: pointer;
+}
+button:hover {
+  border-color: var(--rl-accent);
+}
+:focus-visible {
+  outline: 2px solid var(--rl-accent);
+  outline-offset: 2px;
+}
+p {
+  margin: 0;
+}
+p:not(:empty) {
+  padding-bottom: 12px;
+}
