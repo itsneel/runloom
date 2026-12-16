@@ -148,6 +148,9 @@ func (g *Gateway) mcpActivity(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, items)
 }
 func (c mcpCall) execute() (any, error) {
+	if strings.HasPrefix(c.tool.Permission, "webhooks:") {
+		return c.webhook()
+	}
 	switch c.tool.Name {
 	case "get_workflow_contract", "list_node_types", "get_node_definition":
 		return c.g.mcpNodes.Tool(c.tool.Name, c.a.Type)

@@ -7,6 +7,16 @@ type object = map[string]any
 // A trailing ? marks an optional argument. Tool schemas and the advertised
 // argument names come from one table, independent of transport implementation.
 var tools = []Tool{
+	{"list_webhook_events", "webhooks:read", "Get supported outbound event names, optional payload fields and a subscription example.", nil},
+	{"list_webhook_destinations", "webhooks:read", "Find existing team destinations by ID, name and status for definition.webhooks. Never invent IDs.", nil},
+	{"get_webhook_destination", "webhooks:read", "Inspect a destination by ID in name. Excludes signing keys and credentials.", []string{"name"}},
+	{"create_webhook_destination", "webhooks:write", "Create a shared destination with value {name,url,authentication}. Signing keys are never returned. Have a team admin rotate and share the key in Studio before subscribing.", []string{"value"}},
+	{"update_webhook_destination", "webhooks:write", "Admin only. Pass destination ID in name and the complete destination including revision in value.", []string{"name", "value"}},
+	{"test_webhook_destination", "webhooks:test", "Send a real HTTP test to the destination ID in name.", []string{"name"}},
+	{"list_webhook_deliveries", "webhooks:read", "List team delivery attempts, optionally for Temporal run ID in run. Pass numeric offset in after.", []string{"run?", "after?"}},
+	{"get_webhook_delivery", "webhooks:read", "Get delivery metadata by ID in name. Payload requires runs:read as well.", []string{"name"}},
+	{"retry_webhook_delivery", "webhooks:replay", "Request immediate retry of the waiting delivery ID in name.", []string{"name"}},
+	{"replay_webhook_delivery", "webhooks:replay", "Resend the stored event to its original destination. Pass delivery ID in name and UUID idempotency_key.", []string{"name", "idempotency_key"}},
 	{"get_workflow_contract", "", "Get the installed workflow JSON Schema including triggers, signal handlers, input schema and nested steps.", nil},
 	{"list_node_types", "", "List installed workflow step types.", nil},
 	{"get_node_definition", "", "Inspect a step type's fields, input expressions, example and output.", []string{"type"}},
