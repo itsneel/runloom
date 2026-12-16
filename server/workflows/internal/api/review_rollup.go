@@ -103,7 +103,7 @@ func (g *Gateway) scheduleReviewReports() {
 // A revision-checked lease coordinates replicas. The lease and the old pages
 // are replaced atomically at publication. A crashed builder loses its lease.
 func (s *Server) buildReviewReport(ctx context.Context, team string, roster map[string]access.ReviewMember, cutoff time.Time) error {
-	repo := s.modules.ReviewReports
+	repo := s.modules.ReviewReports()
 	records, rev, err := repo.Read(ctx)
 	if err != nil {
 		return err

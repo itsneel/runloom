@@ -131,7 +131,7 @@ func (s *Server) reviewReport(w http.ResponseWriter, r *http.Request, member acc
 		offset = n
 	}
 	// Only read the published page. Requests never enumerate runs or schedule work.
-	records, _, err := s.modules.ReviewReports.Read(r.Context())
+	records, _, err := s.modules.ReviewReports().Read(r.Context())
 	if err != nil {
 		writeError(w, 503, fmt.Errorf("report unavailable"))
 		return
