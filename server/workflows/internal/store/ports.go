@@ -7,6 +7,7 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/budget"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/prompts"
+	"github.com/itsneel/runloom/workflows/internal/recordset"
 	"github.com/itsneel/runloom/workflows/internal/usage"
 )
 
@@ -94,16 +95,17 @@ type Lifecycle interface {
 // Modules can be backed by different local adapters or service clients. Only
 // composition roots need Backend; handlers depend on the individual ports.
 type Modules struct {
-	Prompts   Prompts
-	Catalog   Catalog
-	Projects  Projects
-	Runs      Runs
-	Audits    Audits
-	Metering  Metering
-	Policies  Policies
-	Lifecycle Lifecycle
+	ReviewReports func() recordset.Repository
+	Prompts       Prompts
+	Catalog       Catalog
+	Projects      Projects
+	Runs          Runs
+	Audits        Audits
+	Metering      Metering
+	Policies      Policies
+	Lifecycle     Lifecycle
 }
 
 func Bind(b Backend) Modules {
-	return Modules{Prompts: b, Catalog: b, Projects: b, Runs: b, Audits: b, Metering: b, Policies: b, Lifecycle: b}
+	return Modules{ReviewReports: b.ReviewReports, Prompts: b, Catalog: b, Projects: b, Runs: b, Audits: b, Metering: b, Policies: b, Lifecycle: b}
 }

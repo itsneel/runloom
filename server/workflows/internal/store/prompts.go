@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
+
 	"sort"
 	"strings"
 
@@ -120,45 +120,4 @@ func (s *promptStore) SavePrompt(ctx context.Context, e prompts.Entry, publish b
 		}
 	}
 	return e, ErrPromptConflict
-}
-
-// File mode is single-process like the workflow catalog; database adapters use CAS transactions.
-type promptFile struct{ store *Store }
-type promptFileDocument struct {
-	Revision int64             `json:"revision"`
-	Records  recordset.Records `json:"records"`
-}
-
-func (p promptFile) read() (promptFileDocument, error) {
-	var d promptFileDocument
-	err := p.store.readJSON(filepath.Join(p.store.root, "_prompts", "library.json"), &d)
-	if errors.Is(err, ErrNotFound) {
-		err = nil
-	}
-	if d.Records == nil {
-		d.Records = recordset.Records{}
-	}
-	return d, err
-}
-func (p promptFile) Read(ctx context.Context) (recordset.Records, int64, error) {
-	p.store.mu.RLock()
-	defer p.store.mu.RUnlock()
-	if err := ctx.Err(); err != nil {
-		return nil, 0, err
-	}
-	d, err := p.read()
-	return d.Records, d.Revision, err
-}
-func (p promptFile) Swap(ctx context.Context, rev int64, r recordset.Records) (bool, error) {
-	p.store.mu.Lock()
-	defer p.store.mu.Unlock()
-	if err := ctx.Err(); err != nil {
-		return false, err
-	}
-	d, err := p.read()
-	if err != nil || rev != d.Revision {
-		return false, err
-	}
-	err = p.store.writeJSON(filepath.Join(p.store.root, "_prompts", "library.json"), promptFileDocument{rev + 1, r})
-	return err == nil, err
 }

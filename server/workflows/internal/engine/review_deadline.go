@@ -22,7 +22,9 @@ func (r *interpreter) escalateReview(key string, now time.Time) {
 	if err != nil || now.Before(due) {
 		return
 	}
+	r.recordReview(g, "escalate", "", now)
 	g.EscalatedFrom, g.Group = g.Group, g.EscalateTo
+	r.recordReview(g, "open", "", now)
 	g.ClaimedBy, g.ClaimUntil = "", ""
 	g.HasDraft = false
 	delete(r.reviewDrafts, key)

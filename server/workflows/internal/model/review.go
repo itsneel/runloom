@@ -93,6 +93,19 @@ type ReviewNode struct {
 	StartedAt  string `json:"started_at"`
 	FinishedAt string `json:"finished_at,omitempty"`
 }
+
+// ReviewActivity is operational metadata only. Never include answers, evidence,
+// file names, reasons or the text of a prompt in a reporting event.
+type ReviewActivity struct {
+	Task       string `json:"task"`
+	Group      string `json:"group"`
+	Action     string `json:"action"`
+	At         string `json:"at"`
+	Actor      string `json:"actor,omitempty"`
+	DueAt      string `json:"due_at,omitempty"`
+	ClaimUntil string `json:"claim_until,omitempty"`
+}
+
 type ReviewEvent struct {
 	FromGroup string   `json:"from_group,omitempty"`
 	Changed   []string `json:"changed_fields,omitempty"`
