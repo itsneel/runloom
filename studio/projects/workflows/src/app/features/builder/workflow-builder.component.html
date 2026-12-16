@@ -293,6 +293,7 @@
             ><span>{{ editor.nodeCount }} nodes</span>
           </div>
           <div>
+            <runloom-subscriptions [definition]="definition" [editable]="edit.canEditWorkflow" [saving]="versions.saving" (changed)="markChanged()" />
             <button
               [disabled]="!edit.canEditWorkflow || versions.saving"
               type="button"
