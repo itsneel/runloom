@@ -198,3 +198,10 @@ test('Projects has a guarded route and reselecting it resets the view only after
     assert.deepEqual(calls, []);
   }
 });
+
+test('Webhooks is grouped with Secrets & access and remains visible to read-only team members', () => {
+  const html = shellFile('html');
+  const group = html.split('aria-labelledby="management-secrets-heading"')[1].split('</div>')[0];
+  assert.match(group, /@if \(auth.canEdit\(\)\)[^]*aria-label="Connections"[^]*\}\s*<button\s+aria-label="Webhooks"/);
+  assert.equal(html.match(/aria-label="Webhooks"/g)?.length, 1);
+});

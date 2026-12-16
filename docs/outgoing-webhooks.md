@@ -4,7 +4,7 @@ Use a webhook to notify another system when a published workflow progresses. Del
 
 ## Connect a receiver
 
-1. In Runloom Studio, select the team, open **Webhooks** and choose **Add webhook**. Give the destination a name and an HTTPS URL. Teams can reuse one destination across projects. For example, 1,000 workflows using 100 shared destinations need 100 signing keys when signing is enabled.
+1. In Runloom Studio, select the team, open **Secrets & access → Webhooks** and choose **Add webhook**. Give the destination a name and an HTTPS URL. Teams can reuse one destination across projects. For example, 1,000 workflows using 100 shared destinations need 100 signing keys when signing is enabled.
 2. Select the authentication required by the receiver. Supported options include none, bearer token, basic authentication, API key, custom headers and OAuth 2.0 client credentials. Use team secret references for credentials. Keep sensitive values out of URLs, plain headers and workflow definitions. For an approved private host, use the team's private URL variable as the base. The worker rechecks the destination before connecting and does not follow redirects.
 3. Leave **Sign with HMAC-SHA256** enabled. Copy the generated signing key once to the receiver's secret store. An administrator can rotate it if lost. During the default 24-hour overlap, requests carry both signatures. Revoke immediately if a key is compromised. Revocation disables the destination and removes both keys.
 4. **Send test event** makes a real HTTPS request with synthetic data and event type `webhook.test`. Check the reported HTTP status before continuing.
