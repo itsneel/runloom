@@ -75,7 +75,9 @@ Deploy the Workflows API and worker before using reports. New executions record 
 
 Authenticated review users can read `GET /api/v1/review/teams/{team}/reports?scope=mine&offset=0` for their own claims and outcomes in the selected group. Send the same bearer token and `X-Runloom-Review-Group` header as the inbox. Only review managers can request `scope=team` for team-wide operational metadata. The response excludes prompts, reasons, evidence, file contents and answers. A personal report attributes open work to the active claimant and a decision to its author. Claim time cannot establish time spent actively working.
 
-A successful response includes `rows`, `as_of`, `partial` and `next`. Follow nonzero offsets even on empty pages. Each page checks 50 runs. Runs exceeding 512 reporting events are excluded and mark the page partial. A missing sign-in returns 401, denied access returns 403, invalid scope or offset returns 422, and an unavailable store returns 503. Reads can be retried.
+Performance reports use a daily snapshot through yesterday at 23:59:59 India Standard Time (UTC+05:30). The Workflows service checks for missing snapshots at startup and every five minutes. It allows two minutes after midnight for recent decisions to reach run storage. A background job rebuilds the last 30 days of outcomes and all open work as of the cutoff. It saves the result in team storage. Requests only read saved pages. A failed job leaves the previous snapshot available and retries on the next sweep. The inbox and case history stay live.
+
+A successful response includes `ready`, `as_of`, `generated_at`, `stale`, `rows`, `partial` and `next`. A first snapshot may still be pending. Follow nonzero offsets for additional pages of 500 rows. Runs exceeding 512 reporting events are excluded and mark the report partial. The report also flags partial coverage if more than 20,000 group visits qualify. A missing sign-in returns 401, denied access returns 403, invalid scope or offset returns 422, and an unavailable store returns 503. Reads can be retried.
 
 ### Try the invoice review sample
 

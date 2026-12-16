@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/recordset"
 	"github.com/itsneel/runloom/workflows/internal/usage"
 )
 
@@ -108,6 +109,7 @@ type DefinitionCommit struct {
 
 // Backend is a composition-root convenience, not an application-service dependency.
 type Backend interface {
+	ReviewReports() recordset.Repository
 	Prompts
 	Catalog
 	Projects
@@ -130,7 +132,7 @@ func New(root string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{root: root}
-	s.promptStore = &promptStore{repo: promptFile{s}}
+	s.promptStore = &promptStore{repo: entityFile{s, "_prompts", "library.json"}}
 	s.projectStore = newProjectStore(s.readProjects, s.swapProjects, s.Get)
 	return s, nil
 }

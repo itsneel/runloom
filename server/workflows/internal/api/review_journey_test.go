@@ -190,6 +190,7 @@ func testReviewRunJourney(t *testing.T, addr string, connected bool) {
 	require.Eventually(t, func() bool {
 		return bytes.Contains(f.call("GET", detail, "finance", "", nil).Body.Bytes(), []byte(`"status":"completed"`))
 	}, 10*time.Second, 100*time.Millisecond)
+	require.NoError(t, tenant.server.buildReviewReport(ctx, f.team, nil, reportCutoff(time.Now().Add(24*time.Hour))))
 	report := f.call("GET", base+"reports?scope=mine", "finance", "", nil)
 	require.Equal(t, 200, report.Code)
 	var page struct{ Rows []reviewVisit }

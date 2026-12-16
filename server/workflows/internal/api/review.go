@@ -56,10 +56,9 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var member access.ReviewMember
-	var roster map[string]access.ReviewMember
+
 	for _, o := range state.Orgs {
 		if t, ok := o.Teams[team]; ok {
-			roster = t.Reviewers
 			member = t.Reviewers[strings.ToLower(u.Email)]
 			break
 		}
@@ -82,7 +81,7 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	s := tenant.server
 	if parts[2] == "reports" {
-		s.reviewReport(w, r.WithContext(ctx), member, roster)
+		s.reviewReport(w, r.WithContext(ctx), member, team)
 		return
 	}
 	if parts[2] == "files" {

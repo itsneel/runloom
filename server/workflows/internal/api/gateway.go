@@ -101,6 +101,9 @@ func NewServiceGateway(role string, base *Server, d *access.Directory, v access.
 	g.management.HandleFunc("POST /api/v1/studio/orgs/{org}/teams/{team}/service-accounts/{account}/{action}", g.serviceAccounts)
 	if role == "" || role == "workflows" {
 		go g.reconcileTeams()
+		if role == "workflows" {
+			go g.scheduleReviewReports()
+		}
 	}
 	return g
 }
