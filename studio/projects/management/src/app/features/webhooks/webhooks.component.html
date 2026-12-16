@@ -1,272 +1,297 @@
-<div class="tools">
-  <h2>Webhook destinations</h2>
-  <span>{{ list().items.length }} of {{ list().limit }}</span>
-  @if (auth.canEdit()) {
-    <button class="primary" (click)="open()" [disabled]="list().items.length >= list().limit">
-      + Add webhook
+<nav class="tools" aria-label="Webhooks">
+  @for (x of ['Destinations', 'Deliveries', 'Failed deliveries']; track x) {
+    <button [class.primary]="tab === x" [attr.aria-pressed]="tab === x" (click)="tab = x">
+      {{ x }}
     </button>
   }
-</div>
-<p>Share a signed HTTPS destination across workflows. Choose events in the workflow designer.</p>
-<div class="tools">
-  <input
-    type="search"
-    placeholder="Search destinations"
-    aria-label="Search destinations"
-    [(ngModel)]="query"
-    (ngModelChange)="page = 0"
+</nav>
+@if (tab !== 'Destinations') {
+  <runloom-webhook-history
+    [teamId]="teamId"
+    [failed]="tab === 'Failed deliveries'"
+    [names]="targets"
   />
-  <select aria-label="Filter by status" [(ngModel)]="status" (change)="page = 0">
-    <option value="">All statuses</option>
-    @for (s of ['active', 'suspended', 'disabled']; track s) {
-      <option>{{ s }}</option>
-    }</select
-  ><button (click)="load()">Refresh</button>
-</div>
-@if (!editor.open) {
-  <p role="status">{{ notice() }}</p>
 }
-<div class="table-scroll">
-  <table>
-    <thead>
-      <tr>
-        <th><button (click)="desc = !desc">Name ↕</button></th>
-        <th>Authentication</th>
-        <th>Signing</th>
-        <th>Workflows</th>
-        <th>Status</th>
-        <th>Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (d of filtered().slice(page * 15, page * 15 + 15); track d.id) {
+<div [hidden]="tab !== 'Destinations'">
+  <div class="tools">
+    <h2>Webhook destinations</h2>
+    <span>{{ list().items.length }} of {{ list().limit }}</span>
+    @if (auth.canEdit()) {
+      <button class="primary" (click)="open()" [disabled]="list().items.length >= list().limit">
+        + Add webhook
+      </button>
+    }
+  </div>
+  <p>Share a signed HTTPS destination across workflows. Choose events in the workflow designer.</p>
+  <div class="tools">
+    <input
+      type="search"
+      placeholder="Search destinations"
+      aria-label="Search destinations"
+      [(ngModel)]="query"
+      (ngModelChange)="page = 0"
+    />
+    <select aria-label="Filter by status" [(ngModel)]="status" (change)="page = 0">
+      <option value="">All statuses</option>
+      @for (s of ['active', 'suspended', 'disabled']; track s) {
+        <option>{{ s }}</option>
+      }</select
+    ><button (click)="load()">Refresh</button>
+  </div>
+  @if (!editor.open) {
+    <p role="status">{{ notice() }}</p>
+  }
+  <div class="table-scroll">
+    <table>
+      <thead>
         <tr>
-          <td>
-            <strong>{{ d.name }}</strong
-            ><small>{{ d.id }}</small>
-          </td>
-          <td>{{ d.authentication.type || '—' }}</td>
-          <td>{{ auth.canEdit() ? (d.unsigned ? 'Off' : 'HMAC-SHA256') : '—' }}</td>
-          <td>
-            <details>
-              <summary>{{ (list().usage[d.id!] | keyvalue)?.length || 0 }}</summary>
-              @for (w of list().usage[d.id!] | keyvalue; track w.key) {
-                <a [href]="'/workflows/definitions/' + w.key">{{ w.value }}</a>
-              }
-            </details>
-          </td>
-          <td>
-            <span [class.live]="d.status === 'active'">{{ d.status }}</span>
-          </td>
-          <td>
-            <div class="actions">
-              @if (auth.canEdit()) {
-                <button
-                  rlTableAction="play"
-                  actionLabel="Send test event"
-                  [disabled]="busy() || d.status !== 'active'"
-                  (click)="act(d, 'test')"
-                ></button>
-              }
-              @if (auth.teamAdmin()) {
-                <button
-                  rlTableAction="edit"
-                  actionLabel="Edit destination"
-                  (click)="open(d)"
-                ></button>
-                <button
-                  rlTableAction="key"
-                  actionLabel="Rotate signing key"
-                  (click)="act(d, 'rotate')"
-                ></button>
-                <button
-                  rlTableAction="revoke"
-                  actionLabel="Revoke signing key"
-                  (click)="act(d, 'revoke')"
-                ></button>
-                <button
-                  [rlTableAction]="d.status === 'active' ? 'minus' : 'check'"
-                  [actionLabel]="d.status === 'active' ? 'Suspend' : 'Resume'"
-                  (click)="act(d, d.status === 'active' ? 'suspend' : 'resume')"
-                ></button>
-                <button
-                  rlTableAction="trash"
-                  actionLabel="Delete destination"
-                  (click)="act(d, 'delete')"
-                ></button>
-              }
-            </div>
-          </td>
+          <th><button (click)="desc = !desc">Name ↕</button></th>
+          <th>Authentication</th>
+          <th>Signing</th>
+          <th>Workflows</th>
+          <th>Status</th>
+          <th>Actions</th>
         </tr>
-      } @empty {
-        <tr>
-          <td colspan="6">No destinations found.</td>
-        </tr>
-      }
-    </tbody>
-  </table>
-</div>
-<div class="tools">
-  <button [disabled]="!page" (click)="page = page - 1">Previous</button
-  ><span>Page {{ page + 1 }}</span
-  ><button [disabled]="(page + 1) * 15 >= filtered().length" (click)="page = page + 1">Next</button>
-</div>
-<dialog #editor class="credential-dialog" aria-labelledby="hook-title">
-  <form (ngSubmit)="save()" #form="ngForm">
-    <div class="tools">
-      <h2 id="hook-title">{{ draft.id ? 'Edit' : 'New' }} webhook</h2>
-      <button type="button" (click)="editor.close()">Cancel</button
-      ><button class="primary" [disabled]="busy() || !form.valid">Save</button>
-    </div>
-    <label>Name<input required name="name" [(ngModel)]="draft.name" maxlength="120" /></label>
-    <label>Description<input name="description" [(ngModel)]="draft.description" /></label>
-    <label
-      >Destination URL<input
-        required
-        name="url"
-        [(ngModel)]="draft.url"
-        placeholder="https://example.org/events"
-    /></label>
-    <label
-      >Authentication<select
-        name="authentication"
-        [(ngModel)]="draft.authentication.type"
-        (ngModelChange)="draft.authentication = { type: $event }"
-      >
-        @for (option of ['none', 'bearer', 'api_key', 'basic', 'custom', 'oauth2']; track option) {
-          <option [value]="option">
-            {{ option === 'oauth2' ? 'OAuth 2.0 client credentials' : option.replace('_', ' ') }}
-          </option>
+      </thead>
+      <tbody>
+        @for (d of filtered().slice(page * 15, page * 15 + 15); track d.id) {
+          <tr>
+            <td>
+              <strong>{{ d.name }}</strong
+              ><small>{{ d.id }}</small>
+            </td>
+            <td>{{ d.authentication.type || '—' }}</td>
+            <td>{{ auth.canEdit() ? (d.unsigned ? 'Off' : 'HMAC-SHA256') : '—' }}</td>
+            <td>
+              <details>
+                <summary>{{ (list().usage[d.id!] | keyvalue)?.length || 0 }}</summary>
+                @for (w of list().usage[d.id!] | keyvalue; track w.key) {
+                  <a [href]="'/workflows/definitions/' + w.key">{{ w.value }}</a>
+                }
+              </details>
+            </td>
+            <td>
+              <span [class.live]="d.status === 'active'">{{ d.status }}</span>
+            </td>
+            <td>
+              <div class="actions">
+                @if (auth.canEdit()) {
+                  <button
+                    rlTableAction="play"
+                    actionLabel="Send test event"
+                    [disabled]="busy() || d.status !== 'active'"
+                    (click)="act(d, 'test')"
+                  ></button>
+                }
+                @if (auth.teamAdmin()) {
+                  <button
+                    rlTableAction="edit"
+                    actionLabel="Edit destination"
+                    (click)="open(d)"
+                  ></button>
+                  <button
+                    rlTableAction="key"
+                    actionLabel="Rotate signing key"
+                    (click)="act(d, 'rotate')"
+                  ></button>
+                  <button
+                    rlTableAction="revoke"
+                    actionLabel="Revoke signing key"
+                    (click)="act(d, 'revoke')"
+                  ></button>
+                  <button
+                    [rlTableAction]="d.status === 'active' ? 'minus' : 'check'"
+                    [actionLabel]="d.status === 'active' ? 'Suspend' : 'Resume'"
+                    (click)="act(d, d.status === 'active' ? 'suspend' : 'resume')"
+                  ></button>
+                  <button
+                    rlTableAction="trash"
+                    actionLabel="Delete destination"
+                    (click)="act(d, 'delete')"
+                  ></button>
+                }
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6">No destinations found.</td>
+          </tr>
         }
-      </select></label
-    >
-    @let kind = draft.authentication.type;
-    @if (kind === 'api_key') {
+      </tbody>
+    </table>
+  </div>
+  <div class="tools">
+    <button [disabled]="!page" (click)="page = page - 1">Previous</button
+    ><span>Page {{ page + 1 }}</span
+    ><button [disabled]="(page + 1) * 15 >= filtered().length" (click)="page = page + 1">
+      Next
+    </button>
+  </div>
+  <dialog #editor class="credential-dialog" aria-labelledby="hook-title">
+    <form (ngSubmit)="save()" #form="ngForm">
+      <div class="tools">
+        <h2 id="hook-title">{{ draft.id ? 'Edit' : 'New' }} webhook</h2>
+        <button type="button" (click)="editor.close()">Cancel</button
+        ><button class="primary" [disabled]="busy() || !form.valid">Save</button>
+      </div>
+      <label>Name<input required name="name" [(ngModel)]="draft.name" maxlength="120" /></label>
+      <label>Description<input name="description" [(ngModel)]="draft.description" /></label>
       <label
-        >Header name<input name="header" required [(ngModel)]="draft.authentication.header"
+        >Destination URL<input
+          required
+          name="url"
+          [(ngModel)]="draft.url"
+          placeholder="https://example.org/events"
       /></label>
-    }
-    @if (kind === 'oauth2') {
       <label
-        >Token URL<input
-          name="token"
-          required
-          [(ngModel)]="draft.authentication.token_url" /></label
-      ><label>Scopes<input name="scope" [(ngModel)]="draft.authentication.scopes" /></label>
-    }
-    @if (kind === 'oauth2' || kind === 'basic') {
-      <label
-        >{{ kind === 'basic' ? 'Username' : 'Client ID' }} secret<select
-          name="username"
-          required
-          [(ngModel)]="draft.authentication.username_secret"
+        >Authentication<select
+          name="authentication"
+          [(ngModel)]="draft.authentication.type"
+          (ngModelChange)="draft.authentication = { type: $event }"
         >
-          @for (n of names(); track n) {
-            <option>{{ n }}</option>
+          @for (
+            option of ['none', 'bearer', 'api_key', 'basic', 'custom', 'oauth2'];
+            track option
+          ) {
+            <option [value]="option">
+              {{ option === 'oauth2' ? 'OAuth 2.0 client credentials' : option.replace('_', ' ') }}
+            </option>
           }
         </select></label
       >
-    }
-    @if (!['none', 'custom'].includes(kind)) {
+      @let kind = draft.authentication.type;
+      @if (kind === 'api_key') {
+        <label
+          >Header name<input name="header" required [(ngModel)]="draft.authentication.header"
+        /></label>
+      }
+      @if (kind === 'oauth2') {
+        <label
+          >Token URL<input
+            name="token"
+            required
+            [(ngModel)]="draft.authentication.token_url" /></label
+        ><label>Scopes<input name="scope" [(ngModel)]="draft.authentication.scopes" /></label>
+      }
+      @if (kind === 'oauth2' || kind === 'basic') {
+        <label
+          >{{ kind === 'basic' ? 'Username' : 'Client ID' }} secret<select
+            name="username"
+            required
+            [(ngModel)]="draft.authentication.username_secret"
+          >
+            @for (n of names(); track n) {
+              <option>{{ n }}</option>
+            }
+          </select></label
+        >
+      }
+      @if (!['none', 'custom'].includes(kind)) {
+        <label
+          >Credential secret<select
+            required
+            name="secret"
+            [(ngModel)]="draft.authentication.secret"
+          >
+            @for (n of names(); track n) {
+              <option>{{ n }}</option>
+            }
+          </select></label
+        >
+      }
+      <a href="/management/secrets" target="_blank" rel="noopener">Manage team secrets ↗</a>
       <label
-        >Credential secret<select required name="secret" [(ngModel)]="draft.authentication.secret">
-          @for (n of names(); track n) {
-            <option>{{ n }}</option>
-          }
+        ><input
+          type="checkbox"
+          name="unsigned"
+          [disabled]="list().signing_required"
+          [ngModel]="!draft.unsigned"
+          (ngModelChange)="draft.unsigned = !$event"
+        />
+        Sign with HMAC-SHA256</label
+      >
+      @if (!draft.unsigned && !draft.id) {
+        <label
+          >Import signing key<input
+            type="password"
+            name="import"
+            autocomplete="off"
+            [(ngModel)]="imports"
+            placeholder="Leave empty to generate a key"
+        /></label>
+      }
+      @if (draft.rotating_until) {
+        <small>Previous signature expires {{ formatTime(draft.rotating_until) }}</small>
+      }
+      <label
+        >Status<select name="status" [(ngModel)]="draft.status">
+          <option>active</option>
+          <option>suspended</option>
+          <option>disabled</option>
         </select></label
       >
-    }
-    <a href="/management/secrets" target="_blank" rel="noopener">Manage team secrets ↗</a>
-    <label
-      ><input
-        type="checkbox"
-        name="unsigned"
-        [disabled]="list().signing_required"
-        [ngModel]="!draft.unsigned"
-        (ngModelChange)="draft.unsigned = !$event"
-      />
-      Sign with HMAC-SHA256</label
-    >
-    @if (!draft.unsigned && !draft.id) {
-      <label
-        >Import signing key<input
-          type="password"
-          name="import"
-          autocomplete="off"
-          [(ngModel)]="imports"
-          placeholder="Leave empty to generate a key"
-      /></label>
-    }
-    @if (draft.rotating_until) {
-      <small>Previous signature expires {{ formatTime(draft.rotating_until) }}</small>
-    }
-    <label
-      >Status<select name="status" [(ngModel)]="draft.status">
-        <option>active</option>
-        <option>suspended</option>
-        <option>disabled</option>
-      </select></label
-    >
-    <details [open]="kind === 'custom'">
-      <summary>Headers</summary>
-      <label
-        >Additional headers as JSON<textarea name="headers" [(ngModel)]="headers"></textarea>
-      </label>
-      <label
-        >Secret headers as JSON<textarea
-          name="secretHeaders"
-          [(ngModel)]="secretHeaders"
-        ></textarea></label
-      ><small>Use team secret names, for example {{ example }}.</small>
-    </details>
-    <details>
-      <summary>Delivery and retries</summary>
-      <label
-        >Total attempts<input
-          type="number"
-          min="1"
-          max="30"
-          name="attempts"
-          placeholder="3"
-          [ngModel]="draft.delivery.maximum_attempts || null"
-          (ngModelChange)="draft.delivery.maximum_attempts = $event"
-      /></label>
-      <label
-        >Timeout in seconds<input
-          type="number"
-          min="1"
-          max="60"
-          name="timeout"
-          placeholder="15"
-          [(ngModel)]="draft.delivery.timeout_seconds"
-      /></label>
-      <label
-        >Delivery window in hours<input
-          type="number"
-          min="1"
-          max="72"
-          name="age"
-          placeholder="24"
-          [(ngModel)]="draft.delivery.max_age_hours"
-      /></label>
-      <label
-        ><input type="checkbox" name="conflict" [(ngModel)]="draft.delivery.retry_conflict" /> Retry
-        HTTP 409</label
-      >
-    </details>
-    @if (notice()) {
-      <p role="alert">{{ notice() }}</p>
-    }
-  </form>
-</dialog>
-<dialog #reveal class="credential-dialog" (close)="shown.set('')">
-  <h2>Save your signing key</h2>
-  <p>Copy this key now. It cannot be displayed again.</p>
-  <input
-    aria-label="Signing key"
-    readonly
-    [value]="shown()"
-    (focus)="$any($event.target).select()"
-  />
-  <footer><button (click)="reveal.close()">Done</button></footer>
-</dialog>
+      <details [open]="kind === 'custom'">
+        <summary>Headers</summary>
+        <label
+          >Additional headers as JSON<textarea name="headers" [(ngModel)]="headers"></textarea>
+        </label>
+        <label
+          >Secret headers as JSON<textarea
+            name="secretHeaders"
+            [(ngModel)]="secretHeaders"
+          ></textarea></label
+        ><small>Use team secret names, for example {{ example }}.</small>
+      </details>
+      <details>
+        <summary>Delivery and retries</summary>
+        <label
+          >Total attempts<input
+            type="number"
+            min="1"
+            max="30"
+            name="attempts"
+            placeholder="3"
+            [ngModel]="draft.delivery.maximum_attempts || null"
+            (ngModelChange)="draft.delivery.maximum_attempts = $event"
+        /></label>
+        <label
+          >Timeout in seconds<input
+            type="number"
+            min="1"
+            max="60"
+            name="timeout"
+            placeholder="15"
+            [(ngModel)]="draft.delivery.timeout_seconds"
+        /></label>
+        <label
+          >Delivery window in hours<input
+            type="number"
+            min="1"
+            max="72"
+            name="age"
+            placeholder="24"
+            [(ngModel)]="draft.delivery.max_age_hours"
+        /></label>
+        <label
+          ><input type="checkbox" name="conflict" [(ngModel)]="draft.delivery.retry_conflict" />
+          Retry HTTP 409</label
+        >
+      </details>
+      @if (notice()) {
+        <p role="alert">{{ notice() }}</p>
+      }
+    </form>
+  </dialog>
+  <dialog #reveal class="credential-dialog" (close)="shown.set('')">
+    <h2>Save your signing key</h2>
+    <p>Copy this key now. It cannot be displayed again.</p>
+    <input
+      aria-label="Signing key"
+      readonly
+      [value]="shown()"
+      (focus)="$any($event.target).select()"
+    />
+    <footer><button (click)="reveal.close()">Done</button></footer>
+  </dialog>
+</div>

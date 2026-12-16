@@ -158,13 +158,15 @@
         <p class="muted run-id">{{ selectedId }}</p>
       </div>
       <div class="actions">
+        <button *ngIf="detail?.run?.temporal_run_id && !terminationOpen" (click)="showWebhooks=!showWebhooks">{{showWebhooks?'Execution':'Webhooks'}}</button>
         <button *ngIf="detail" (click)="downloadFiles()" [disabled]="downloading">{{ downloading ? 'Preparing ZIP…' : 'Download all files' }}</button>
-        <button *ngIf="canTerminate && detail?.run?.temporal_status === 'running' && !terminationOpen"
+        <button *ngIf="!showWebhooks && canTerminate && detail?.run?.temporal_status === 'running' && !terminationOpen"
           class="terminate-action" (click)="terminationOpen = true; terminationMessage = ''">Terminate run</button>
         <button autofocus (click)="close()">Close details</button>
       </div>
     </div>
-    <div class="dialog-content" *ngIf="selectedId">
+    <div class="dialog-content" *ngIf="showWebhooks && detail?.run?.temporal_run_id as rid"><runloom-webhook-history [teamId]="teamId" [runId]="rid" /></div>
+    <div class="dialog-content" *ngIf="selectedId && !showWebhooks">
       <p class="empty" *ngIf="detailBusy && !detail">Loading run details…</p>
       <p class="empty error" role="alert" *ngIf="detailError">
         {{ detailError }} <button (click)="open(selectedId)">Retry details</button>

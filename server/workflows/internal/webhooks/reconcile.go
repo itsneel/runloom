@@ -87,7 +87,7 @@ func (a *Activities) Sweep(ctx context.Context, team string, start, end time.Tim
 	_, err = repo.Swap(ctx, v, rows)
 	return err
 }
-func (a *Activities) launch(ctx context.Context, j Job) error {
+func (a *Activities) Launch(ctx context.Context, j Job) error {
 	_, err := a.Client.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: j.Key(), TaskQueue: Settings().TaskQueue, WorkflowIDReusePolicy: enum.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE}, DeliveryName, j)
 	if temporal.IsWorkflowExecutionAlreadyStartedError(err) {
 		return nil
@@ -160,7 +160,7 @@ func (a *Activities) recoverRun(ctx context.Context, team, wid, rid string) erro
 		}
 	}
 	for _, j := range pending {
-		if err = a.launch(ctx, j); err != nil {
+		if err = a.Launch(ctx, j); err != nil {
 			return err
 		}
 	}
@@ -172,7 +172,7 @@ func (a *Activities) recoverRun(ctx context.Context, team, wid, rid string) erro
 	event.Data["completed_at"] = event.At
 	event.Data["duration_ms"] = event.At.Sub(start).Milliseconds()
 	for _, j := range event.Jobs() {
-		if err = a.launch(ctx, j); err != nil {
+		if err = a.Launch(ctx, j); err != nil {
 			return err
 		}
 	}
