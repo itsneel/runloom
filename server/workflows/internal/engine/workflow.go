@@ -11,12 +11,14 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/webhooks"
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
 
 type interpreter struct {
+	hooks            *hookState
 	reviewDrafts     map[string]model.ReviewDraft
 	reviewFiles      map[string]claimedFile
 	filePaths        map[[2]string]string
@@ -253,6 +255,7 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 		resumes:          map[string]model.WorkflowEvent{},
 		signals:          map[string]model.WorkflowEvent{},
 	}
+	runner.initHooks(ctx)
 	if err := workflow.SetUpdateHandler(ctx, "review-task", func(ctx workflow.Context, cmd model.ReviewCommand) (model.ReviewResult, error) {
 		return runner.review(ctx, cmd)
 	}); err != nil {
@@ -403,7 +406,8 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 }
 
 func (r *interpreter) executeSteps(ctx workflow.Context, steps []model.Step, values *definition.Context, trackState bool) error {
-	for _, step := range steps {
+	var previous webhooks.Fields
+	for index, step := range steps {
 		// A budget pause prevents new steps in sibling branches. Already dispatched
 		// activities are not revoked; their external side effects cannot be undone.
 		if err := workflow.Await(ctx, func() bool { return len(r.budgetPauses) == 0 }); err != nil {
@@ -426,10 +430,13 @@ func (r *interpreter) executeSteps(ctx workflow.Context, steps []model.Step, val
 				executionStep.SignalName = scopedStepID(r.scope, step.SignalName)
 			}
 		}
-		nodeCtx, node := r.beginNode(ctx, step)
+		notifying, ref := r.hookNode(ctx, step, values, previous)
+		previous = ref
+		nodeCtx, node := r.beginNode(notifying, step)
 		output, err := r.executeStep(nodeCtx, executionStep, step.ID, values, trackState)
 		if err != nil {
-			r.finishNode(ctx, node, nil, err)
+			r.finishNode(nodeCtx, node, nil, err)
+			r.notify(nodeCtx, "node.failed", webhooks.Event{Failure: fmt.Sprintf("%T", err), Data: webhooks.Fields{"error_handled": step.ContinueOnError}})
 			if step.Type == "decision" {
 				state := r.state.Steps[executionStep.ID]
 				state.Status = "failed"
@@ -443,11 +450,20 @@ func (r *interpreter) executeSteps(ctx workflow.Context, steps []model.Step, val
 		if step.OutputSchema != nil {
 			validationCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 15 * time.Second, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1}})
 			if err := workflow.ExecuteActivity(validationCtx, "runloom.internal.validate_output", map[string]any{"schema": step.OutputSchema, "output": output}).Get(validationCtx, nil); err != nil {
-				r.finishNode(ctx, node, nil, err)
+				r.finishNode(nodeCtx, node, nil, err)
+				r.notify(nodeCtx, "node.failed", webhooks.Event{Failure: fmt.Sprintf("%T", err), Data: webhooks.Fields{"error_handled": step.ContinueOnError}})
 				return err
 			}
 		}
-		r.finishNode(ctx, node, output, nil)
+		r.finishNode(nodeCtx, node, output, nil)
+		if r.hooks != nil {
+			data := webhooks.Fields{}
+			if index+1 < len(steps) && !r.ended {
+				next := steps[index+1]
+				data["next_nodes"] = []webhooks.Fields{{"id": next.ID, "name": next.Name, "type": next.Type}}
+			}
+			r.notify(nodeCtx, "node.completed", webhooks.Event{Data: data, Output: output})
+		}
 		values.Steps[step.ID] = map[string]any{"output": output}
 		if trackState || r.scope != "" {
 			r.state.Steps[executionStep.ID] = model.StepState{Status: "completed", Output: output}
@@ -717,7 +733,36 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 		if r.run != nil {
 			childInput.RootWorkflowID = rootWorkflowID
 		}
-		err = workflow.ExecuteChildWorkflow(childCtx, model.WorkflowType("RunloomWorkflow", childInput), childInput).Get(childCtx, &result)
+		if r.hooks != nil {
+			childInput.Tags = r.input.Tags
+			for _, h := range append(append([]model.Subscription{}, r.input.Definition.Webhooks...), r.input.InheritedHooks...) {
+				if h.Scope == "tree" || h.Scope == "children" {
+					if h.Scope == "children" {
+						h.Scope = "self"
+					}
+					h.ID = r.input.Definition.ID + "/" + h.ID
+					childInput.InheritedHooks = append(childInput.InheritedHooks, h)
+				}
+			}
+		}
+		childFuture := workflow.ExecuteChildWorkflow(childCtx, model.WorkflowType("RunloomWorkflow", childInput), childInput)
+		err = childFuture.Get(childCtx, &result)
+		if r.hooks != nil {
+			var execution workflow.Execution
+			_ = childFuture.GetChildWorkflowExecution().Get(childCtx, &execution)
+			status, event := "completed", "child.completed"
+			if err != nil {
+				status, event = "failed", "child.failed"
+				if temporal.IsCanceledError(err) {
+					status = "cancelled"
+				} else if temporal.IsTimeoutError(err) {
+					status = "timed_out"
+				} else if temporal.IsTerminatedError(err) {
+					status = "terminated"
+				}
+			}
+			r.notify(ctx, event, webhooks.Event{Data: webhooks.Fields{"child": webhooks.Fields{"definition_id": child.ID, "version": child.Version, "workflow_id": childID, "run_id": execution.RunID, "status": status}}, Output: result.Output})
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -860,6 +905,7 @@ func (r *interpreter) waitForCallback(ctx workflow.Context, step model.Step, nod
 		}
 	}
 	r.state.WaitingCallbacks[step.ID] = gate
+	r.notify(ctx, "callback.waiting", webhooks.Event{Data: webhooks.Fields{"callback_id": step.ID, "attachment": gate.Upload != nil}})
 	if trackState {
 		r.state.Status = "waiting_callback"
 		r.state.WaitingCallback = &gate
@@ -901,6 +947,7 @@ func (r *interpreter) waitForCallback(ctx workflow.Context, step model.Step, nod
 			out["file"] = files[0]
 		}
 	}
+	r.notify(ctx, "callback.received", webhooks.Event{Data: webhooks.Fields{"callback_id": step.ID}, Payload: event.Payload, Actor: event.Actor, Files: out["files"]})
 	return out, nil
 }
 
@@ -927,6 +974,7 @@ func (r *interpreter) waitForResume(ctx workflow.Context, step model.Step, value
 			r.state.PausedStep = nil
 		}
 	}()
+	r.notify(ctx, "run.paused", webhooks.Event{})
 	condition := func() bool { _, present := r.resumes[step.ID]; return present }
 	if step.TimeoutSeconds == nil {
 		err = workflow.Await(ctx, condition)
@@ -945,6 +993,7 @@ func (r *interpreter) waitForResume(ctx workflow.Context, step model.Step, value
 	}
 	event := r.resumes[step.ID]
 	delete(r.resumes, step.ID)
+	r.notify(ctx, "run.resumed", webhooks.Event{Actor: event.Actor})
 	return map[string]any{"payload": event.Payload, "actor": event.Actor}, nil
 }
 
@@ -989,6 +1038,7 @@ func (r *interpreter) waitForSignal(ctx workflow.Context, step model.Step, value
 	}
 	event := r.signals[step.SignalName]
 	delete(r.signals, step.SignalName)
+	r.notify(ctx, "signal.received", webhooks.Event{Data: webhooks.Fields{"signal_name": step.SignalName, "signal_id": event.EventID}, Signal: step.SignalName, Actor: event.Actor, Payload: event.Payload})
 	return map[string]any{"payload": event.Payload, "actor": event.Actor, "signal_name": step.SignalName}, nil
 }
 

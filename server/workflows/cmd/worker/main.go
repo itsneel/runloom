@@ -190,7 +190,7 @@ func main() {
 			return w
 		}
 		h := worker.New(c, hookOptions.TaskQueue, worker.Options{WorkerStopTimeout: 30 * time.Second, MaxConcurrentActivityExecutionSize: hookOptions.MaxConcurrentActivities, MaxConcurrentWorkflowTaskExecutionSize: hookOptions.MaxConcurrentWorkflowTasks, SysInfoProvider: sysinfo.SysInfoProvider()})
-		webhooks.Register(h, &webhooks.Activities{Open: teamStores.Acquire, Sender: hookSender})
+		webhooks.Register(h, &webhooks.Activities{Client: c, Open: teamStores.Acquire, Sender: hookSender})
 		if mode == "--webhooks-only" {
 			return h
 		}

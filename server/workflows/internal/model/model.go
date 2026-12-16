@@ -173,6 +173,8 @@ type DecisionConfig struct {
 }
 
 type RunInput struct {
+	Tags                  []string                     `json:"tags,omitempty"`
+	InheritedHooks        []Subscription               `json:"inherited_hooks,omitempty"`
 	ScheduledStart        *time.Time                   `json:"scheduled_start,omitempty"`
 	ScheduledDependencies []string                     `json:"scheduled_dependencies,omitempty"`
 	Env                   map[string]any               `json:"env,omitzero"`
