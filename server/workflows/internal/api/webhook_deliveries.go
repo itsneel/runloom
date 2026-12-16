@@ -49,7 +49,7 @@ func (s *Server) deliveries(w http.ResponseWriter, r *http.Request) {
 			d.Payload = ""
 			if q.Get("id") != "" {
 				detail := map[string]any{"delivery": d}
-				if edit && a.Sender != nil {
+				if edit && a.Sender != nil && allowHookPayload(r) {
 					if _, _, msg, e := a.Read(ctx, s.modules, webhooks.Ref{Team: team, ID: d.ID}); e == nil && json.Valid(msg.Body) {
 						detail["payload"] = json.RawMessage(msg.Body)
 						s.audit(store.AuditEvent{Actor: requestActor(r, "api-user"), EventType: "webhook.payload", Payload: map[string]string{"delivery_id": d.ID}})

@@ -51,6 +51,18 @@ func (s *Server) currentAuthoring(r *http.Request) (model.Definition, authoring.
 }
 func (s *Server) authoringContext(w http.ResponseWriter, r *http.Request) {
 	_, graph, err := s.currentAuthoring(r)
+	if err == nil && r.Header.Get("X-Runloom-Authoring-Context") == "full" {
+		raw, _ := json.Marshal(graph)
+		remaining := 65536 - len(raw) - 32
+		for _, t := range s.webhookNames(r.Context()) {
+			b, _ := json.Marshal(t)
+			remaining -= len(b) + 1
+			if remaining < 0 {
+				break
+			}
+			graph.WebhookDestinations = append(graph.WebhookDestinations, t)
+		}
+	}
 	if err != nil {
 		writeJSON(w, 409, map[string]string{"detail": "Workflow graph is unavailable or contains invalid child references. Save valid child references before requesting authoring."})
 		return
@@ -190,6 +202,10 @@ func (s *Server) applyAuthoring(w http.ResponseWriter, r *http.Request) {
 		parent, child, err = authoring.Build(root, fresh, childID, body.Proposal)
 	}
 	if err != nil {
+		writeJSON(w, 422, map[string]string{"detail": err.Error()})
+		return
+	}
+	if err = s.checkSubscriptions(r, parent); err != nil {
 		writeJSON(w, 422, map[string]string{"detail": err.Error()})
 		return
 	}

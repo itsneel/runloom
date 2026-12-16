@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-var Permissions = []string{"drafts:read", "drafts:write", "drafts:test", "workflows:publish", "workflows:read", "runs:start", "runs:read", "runs:cancel", "variables:read", "variables:create", "variables:update", "variables:delete", "secrets:read", "secrets:create", "secrets:update", "secrets:delete", "connections:read", "connections:create", "connections:update", "connections:delete"}
+var Permissions = []string{"drafts:read", "drafts:write", "drafts:test", "workflows:publish", "workflows:read", "runs:start", "runs:read", "runs:cancel", "variables:read", "variables:create", "variables:update", "variables:delete", "secrets:read", "secrets:create", "secrets:update", "secrets:delete", "connections:read", "connections:create", "connections:update", "connections:delete", "webhooks:read", "webhooks:write", "webhooks:test", "webhooks:replay"}
 
 type Connection struct {
 	ID          string    `json:"id"`

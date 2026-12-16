@@ -9,9 +9,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/authoring"
 	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"github.com/itsneel/runloom/workflows/internal/mcp"
 	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/webhooks"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
 )
@@ -55,11 +57,13 @@ func reviewAuthoringServer(t *testing.T) *httptest.Server {
 		s.StorageConnections["/"+id] = access.StoredStorageConnection{Default: true, PlatformManaged: true, Connection: filenode.Connection{ID: id, Name: "Shared archive", Provider: "s3", Container: "global-bucket", AuthMode: filenode.WorkloadIdentity}}
 		return nil
 	}))
+	targetID := "wh_" + uuid.NewString()
+	require.NoError(t, webhooks.Save(t.Context(), tenant.backend, map[string]webhooks.Target{targetID: {Destination: webhooks.Destination{ID: targetID, Name: "Invoices", URL: "https://example.org/internal", Status: "active"}, Key: "sealed-key"}}, 0))
 	f.g.EnableMCP(func(_ context.Context, token string) (mcp.Identity, error) {
 		identity := mcp.Identity{Actor: "admin", Team: f.team, Org: f.org, Project: project.ID, Role: "editor", ID: "author", Name: "Invoice author"}
 		switch token {
 		case "rlmcp_author":
-			identity.Permissions = []string{"drafts:read", "drafts:write", "connections:read"}
+			identity.Permissions = []string{"drafts:read", "drafts:write", "connections:read", "webhooks:read"}
 		case "rlmcp_groups_only":
 			identity.Permissions = []string{"drafts:read"}
 		case "rlmcp_storage_only":
@@ -135,6 +139,17 @@ func TestMCPBuildsGroupedApprovalFromDiscovery(t *testing.T) {
 	node["review_group"] = groups[0]
 	node["review_upload"].(map[string]any)["connection_id"] = uploadID
 	body := map[string]any{"schema_version": "1.0", "name": "Invoice approval", "input_schema": map[string]any{"type": "object", "required": []string{"amount"}, "properties": map[string]any{"amount": map[string]any{"type": "number"}}}, "steps": []any{node}}
+	var targets []authoring.WebhookName
+	namesRaw := call("list_webhook_destinations", nil, &targets)
+	require.Len(t, targets, 1)
+	require.NotContains(t, namesRaw, "sealed-key")
+	require.NotContains(t, namesRaw, "https://")
+	var catalog struct {
+		Example map[string]any `json:"example"`
+	}
+	call("list_webhook_events", nil, &catalog)
+	catalog.Example["destination_id"] = targets[0].ID
+	body["webhooks"] = []any{catalog.Example}
 	var created reviewedDraft
 	call("create_draft", map[string]any{"project": projects[0].ID, "definition": body}, &created)
 	require.NotEmpty(t, created.Definition.ID)
@@ -143,6 +158,8 @@ func TestMCPBuildsGroupedApprovalFromDiscovery(t *testing.T) {
 	var validation struct{ Valid bool }
 	call("validate_draft", map[string]any{"definition": saved.Definition}, &validation)
 	require.True(t, validation.Valid)
+	require.Len(t, saved.Definition.Webhooks, 1)
+	require.Equal(t, targets[0].ID, saved.Definition.Webhooks[0].Destination)
 	step := saved.Definition.Steps[0]
 	require.Equal(t, groups[0], step.ReviewGroup)
 	require.Equal(t, uploadID, step.ReviewUpload.ConnectionID)
@@ -151,6 +168,7 @@ func TestMCPBuildsGroupedApprovalFromDiscovery(t *testing.T) {
 	for _, tc := range []struct{ token, allowed, denied string }{
 		{"rlmcp_groups_only", "list_review_groups", "list_storage_connections"},
 		{"rlmcp_storage_only", "list_storage_connections", "list_review_groups"},
+		{"rlmcp_storage_only", "list_storage_connections", "list_webhook_destinations"},
 	} {
 		restricted := connect(tc.token)
 		allowed, err := restricted.CallTool(t.Context(), &sdk.CallToolParams{Name: tc.allowed})
