@@ -107,6 +107,16 @@
 .node-settings-panel .rule-note p {
   font-size: 12px;
 }
+.api-hint {
+  margin: -12px 0 0;
+  color: var(--rl-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.rule-note code {
+  overflow-wrap: anywhere;
+}
 .node-settings-panel .rule-note strong,
 .node-settings-panel .rule-note {
   font-size: 14px;

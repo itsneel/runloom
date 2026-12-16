@@ -9,7 +9,7 @@
   },
   "docs/json-contract.md": {
     "destination": "content/imported/json-contract.md",
-    "sha256": "ed29afee1af92a07a14da075c1245828c5fe6f009f939c8683d8e41c76bcefd0"
+    "sha256": "9a9159e8bba46c4d787ccc2813f1613007bff6942d58d5635fa2c4440a364b6a"
   },
   "docs/versioning.md": {
     "destination": "content/imported/versioning.md",
@@ -33,7 +33,7 @@
   },
   "docs/api-nodes-and-secrets.md": {
     "destination": "content/imported/api-nodes-and-secrets.md",
-    "sha256": "f9a67c6f25a6f1622fa1c0abbc1d4fd56f9a136026107ae6a297fe61217d4ce6"
+    "sha256": "6ea5eeee3098e1ba979d87a04f0c7b91d1ecd1ec2c848f535ca44a88c50dcd59"
   },
   "docs/outgoing-webhooks.md": {
     "destination": "content/imported/outgoing-webhooks.md",

@@ -44,6 +44,8 @@ import { definitionUrl, projectUrl } from '../../core/routing/workflow-paths';
 import { CodeEditor } from './components/code-editor/code-editor.component';
 import { FileEditor } from './components/file-editor/file-editor.component';
 import { DatabaseEditor } from './components/database-editor/database-editor.component';
+import { HttpOptions } from './components/http-options/http-options.component';
+import { RunExpressions } from './components/run-expressions/run-expressions.component';
 import { DataEditor } from './components/data-editor/data-editor.component';
 import { LLMTaskEditor } from './components/llm-task-editor/llm-task-editor.component';
 import { IntegrationEditor } from './components/integration-editor/integration-editor.component';
@@ -74,6 +76,8 @@ import {
     FileEditor,
     DatabaseEditor,
     DataEditor,
+    HttpOptions,
+    RunExpressions,
     LLMTaskEditor,
     IntegrationEditor,
     WorkflowGraph,

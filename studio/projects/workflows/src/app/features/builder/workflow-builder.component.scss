@@ -148,7 +148,10 @@ h2 { font-size: 15px; letter-spacing: -.02em; }
 .status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rl-accent); box-shadow: 0 0 0 4px var(--rl-divider); }
 .status-dot[data-status='completed'] { background: var(--rl-success); box-shadow: 0 0 0 4px var(--rl-success-soft); }
 .status-dot[data-status='failed'], .status-dot[data-status='cancelled'] { background: var(--rl-danger); box-shadow: 0 0 0 4px var(--rl-danger-soft); }
-.run-card > code { display: block; padding: 7px; overflow: hidden; border-radius: 5px; color: var(--rl-secondary); background: var(--rl-soft); font-size: 8px; text-overflow: ellipsis; }
+.run-ids { padding: 10px; border-radius: 7px; color: var(--rl-secondary); background: var(--rl-soft); font-size: 12px; }
+.run-ids dt { font-weight: 650; }
+.run-ids dd { margin: 4px 0 0; overflow-wrap: anywhere; user-select: all; }
+.run-ids dd + dt { margin-top: 10px; }
 .current-step { margin-top: 9px; color: var(--rl-secondary); font-size: 9px; }
 .gate-card, .result-card { margin: 13px 0; padding: 12px; border: 1px solid var(--rl-divider); border-radius: 8px; background: var(--rl-surface); }
 .gate-card.callback { border-color: var(--rl-border); background: var(--rl-soft); }
