@@ -1,0 +1,119 @@
+# Outgoing webhooks
+
+Use a webhook to notify another system when a published workflow progresses. Delivery runs independently. If a workflow must use the HTTP response to choose its next step, use an [External API node](api-nodes-and-secrets.md). An [inbound trigger](json-contract.md) starts a workflow.
+
+## Connect a receiver
+
+1. In Runloom Studio, select the team, open **Webhooks** and choose **Add webhook**. Give the destination a name and an HTTPS URL. Teams can reuse one destination across projects. For example, 1,000 workflows using 100 shared destinations need 100 signing keys when signing is enabled.
+2. Select the authentication required by the receiver. Supported options include none, bearer token, basic authentication, API key, custom headers and OAuth 2.0 client credentials. Use team secret references for credentials. Keep sensitive values out of URLs, plain headers and workflow definitions. For an approved private host, use the team's private URL variable as the base. The worker rechecks the destination before connecting and does not follow redirects.
+3. Leave **Sign with HMAC-SHA256** enabled. Copy the generated signing key once to the receiver's secret store. An administrator can rotate it if lost. During the default 24-hour overlap, requests carry both signatures. Revoke immediately if a key is compromised. Revocation disables the destination and removes both keys.
+4. **Send test event** makes a real HTTPS request with synthetic data and event type `webhook.test`. Check the reported HTTP status before continuing.
+5. Edit a draft, choose **Webhooks** and **Add subscription**. Select the destination, events, scope and any extra data. Save the subscription, save the draft and publish it. Existing versions keep their original subscriptions. Draft tests do not deliver events. Duplicated and imported subscriptions start disabled. Verify the mapped destination and enable it explicitly.
+6. To try the [greeting example](../examples/outgoing-webhook.json), replace the disabled placeholder with your destination, enable it, publish and start a run with `{"name":"Asha"}`. Expect a scheduling event for `greeting` and a completion event. They may arrive out of order.
+
+A destination is live team configuration. Updating it affects all subscribers. Restrict edits to trusted administrators. A queued request fails if its resolved recipient or token URL changes after preparation. Suspending a destination holds deliveries until resume or expiry. Deletion is blocked while a draft, published version or active delivery references it.
+
+## Event catalog
+
+| Events | Meaning |
+| --- | --- |
+| `run.started` | A published execution started. |
+| `run.paused`, `run.resumed` | A pause step began waiting or resumed. |
+| `run.completed`, `run.failed`, `run.cancelled`, `run.terminated`, `run.timed_out` | Temporal recorded a final outcome. These events arrive after reconciliation. |
+| `node.scheduled` | The interpreter selected the next node. Previous nodes are included when known. |
+| `node.started` | Execution of that node began. |
+| `node.completed` | The node succeeded. A known next sibling may appear in `next_nodes`. |
+| `node.failed` | A node failed. A handled failure can still lead to a successful run. |
+| `signal.received` | A named signal was consumed. |
+| `signal.handler_completed`, `signal.handler_failed` | An independent signal handler finished or failed. |
+| `callback.waiting`, `callback.received` | A callback gate opened or accepted input. |
+| `child.completed`, `child.failed` | A parent observed a child result. |
+
+Use `node.scheduled` for the next actual node, especially for conditions, parallel branches and repeated steps. Never infer completion from a missing next node. Review-specific events are excluded.
+
+`self` covers this workflow, `children` also includes its direct children, and `tree` includes all descendants. Independently configured child subscriptions still apply. Filters support node IDs, node types, signal names, sources, tags and error types. All specified categories must match. Within a category any listed value matches, except tags where every selected tag must be present. A node filter excludes run-level events.
+
+## Payload and identity
+
+This synthetic example shows the standard envelope with shortened identifiers.
+
+```json
+{
+  "schema_version": "1.0",
+  "event_id": "evt_example",
+  "event_type": "node.scheduled",
+  "occurred_at": "2026-12-15T09:10:00Z",
+  "sequence": 2,
+  "team_id": "finance",
+  "organization_id": "example",
+  "project_id": "billing",
+  "workflow": {"definition_id":"outgoing-webhook","version":1,"kind":"main","name":"Greeting with progress notifications"},
+  "execution": {
+    "workflow_id":"finance-manual-example",
+    "root_workflow_id":"finance-manual-example",
+    "parent_workflow_id":"",
+    "run_id":"11111111-1111-4111-8111-111111111111",
+    "status":"running","trigger":"manual","schedule_id":"","is_test":false
+  },
+  "data": {
+    "node":{"id":"greeting","name":"","type":"activity","execution_id":"11111111-1111-4111-8111-111111111111-2"},
+    "context":{"scope":"","iteration":null},
+    "previous_nodes":[]
+  }
+}
+```
+
+Sequence numbers are per execution and can have gaps. Workflow ID identifies the business execution chain. Run ID identifies one Temporal execution. Event ID identifies one occurrence. Each subscription receives its own delivery ID. Retries and manual replay retain the event and wire delivery IDs. History assigns a separate record to a replay.
+
+The standard payload omits business inputs and outputs by default. Available opt-ins are `workflow_input`, `workflow_output`, `node_input`, `node_output`, `tags`, `actor`, `files`, `callback_payload` and `signal_payload`. Availability depends on the event. The files option includes callback file metadata. Inspect each selected field for private business data before enabling delivery. Credential-key masking cannot identify sensitive free text.
+
+A custom body replaces the envelope. This example uses the signed event ID and the run ID.
+
+```json
+{"notification":"${event.id}","kind":"${event.type}","execution":"${run.run_id}"}
+```
+
+The [workflow schema](../spec/workflow.schema.json) describes mapping and filter options. A missing mapping or oversized payload fails the delivery independently of the workflow.
+
+## Verify each request
+
+Use the [Go helper](../sdk/go-webhooks/verify.go) or [Node.js helper](../sdk/node-webhooks/verify.mjs). Both use the original request bytes. These are source examples and require no third-party libraries.
+
+1. Limit request size and read the unmodified body. Reject an absent ID or a `Webhook-Timestamp` more than five minutes from the receiver's clock.
+2. Remove `whsec_` from the signing key and base64-decode the remaining 32-byte key. Compute the keyed SHA-256 message authentication code over `Webhook-Id`, a period, the decimal timestamp, another period and the raw body. Base64-encode the digest and prepend `v1,`. Compare in constant time with each space-separated entry in `Webhook-Signature`.
+3. After verification, parse the body and atomically record the event ID with the accepted work. Scope deduplication to your receiver and subscription needs. Return a 2xx acknowledgement for duplicates already accepted. Keep the deduplication record throughout your replay window.
+4. Treat `X-Runloom-Event`, `X-Runloom-Delivery-Id`, `X-Runloom-Attempt`, `X-Runloom-Schema-Version` and `Idempotency-Key` as routing hints. The signature covers only the ID, timestamp and body. Use a dedicated key per destination and verify signed content before taking action.
+
+## Delivery and recovery
+
+Runloom uses at-least-once attempts. A timeout can occur after the receiver commits its work. A successful delivery requires HTTP 2xx. The default is **three total attempts**, initially 30 seconds apart with exponential backoff, a 15-second request timeout and a 24-hour delivery window. Timeouts, transient connection errors, 408, 425, 429 and server errors can retry. HTTP 409 retries only when configured. HTTP 429 and 503 can supply `Retry-After`. HTTP 410 suspends the destination. A redirect, policy denial or certificate failure needs investigation.
+
+In **Webhooks**, choose **Deliveries** or **Failed deliveries**. For a single execution, open **Run details** and choose **Webhooks**. Inspect the status, timestamps, duration, response code and attempt history. Response bodies are discarded. Viewers can inspect metadata. Editors and administrators can inspect retained payloads, retry a waiting delivery, cancel future attempts or select terminal deliveries for bulk replay. Only administrators can change existing destinations, rotate keys, revoke, suspend, resume or delete. Editors can create and test destinations.
+
+Replay sends real requests and can repeat downstream actions. Confirm the original outcome first. A cancelled request already in flight may still reach the receiver. Replay requires a retained payload and an active, unchanged recipient. Missing or invalid payloads require correcting the mapping and generating a new event.
+
+## Studio API
+
+Use a [Studio bearer token and team header](studio-api.md) with `/api/v1/studio`. Consumer credentials cannot manage destinations. The [OpenAPI document](../server/workflows/internal/api/studio.openapi.json) lists the operations.
+
+| Method and path | Operation |
+| --- | --- |
+| `GET /webhook-destinations?usage=true` | List destinations, referencing workflows, events, fields and team limits. |
+| `POST /webhook-destinations` | Create with `{"name":"Billing","url":"https://example.org/events"}` and securely capture the one-time key. |
+| `PUT /webhook-destinations/{id}` | Replace with the current revision. Refresh after a conflict. |
+| `POST /webhook-destinations/{id}/{action}` | Use `test`, `rotate`, `revoke`, `suspend` or `resume`. Test returns a delivery result. Inspect its status even on HTTP 200. |
+| `DELETE /webhook-destinations/{id}` | Remove an unused destination. |
+| `GET /webhook-deliveries` | Filter by `run_id`, `workflow_id`, `destination_id`, `event`, `status` or `failed=true`. Page by `offset` in increments of 25. Use `id` to inspect one record. |
+| `POST /webhook-deliveries` | Send `{"action":"replay","ids":["del_example"],"request_id":"22222222-2222-4222-8222-222222222222"}`. Actions also include `retry` and `cancel`. |
+
+Control requests accept 1–100 IDs. Check each result in the HTTP 200 response. Accepted means queued. Reuse the same request UUID when retrying a replay after losing the response. Recheck destination state before repeating a create or rotate. Errors use `{"detail":"…" }`. Expect 401 or 403 for access failures, 404 for missing resources, 409 for conflicts, 422 for invalid data and 5xx for service failures.
+
+## Operator settings
+
+Deploy compatible workers first, then the workflow service and Studio. Configure the same team vault key and Temporal namespace for both services. Keep the business and delivery task queues distinct. Existing definitions need no migration. Stop new subscriptions and drain deliveries before rolling back to workers that do not recognize this workflow type.
+
+The [Helm values](../charts/runloom/values.yaml) expose `webhooks.enabled`, `limits`, `worker`, `delivery`, `signing`, `reconciliation` and `retention` under `webhooks`. By default the existing worker runs a second poller for `runloom-webhook-delivery`. Set `webhooks.worker.dedicated=true` for two separate delivery replicas using the worker image. Outside Kubernetes use the same flat JSON settings in `RUNLOOM_WEBHOOK_OPTIONS` on the workflow service and worker. Use `--webhooks-only` and `--business-only` only when running separate pools.
+
+Defaults allow 512 destinations per team, 20 subscriptions per definition and 65,536 bytes per payload. Set `webhooks.signing.required=true` to disallow unsigned requests. The default reconciliation interval is 60 seconds. The workflow service needs Temporal schedule creation permissions. Workers need visibility, search attributes, history access and outbound HTTPS. Keep Temporal history available through any reconciliation outage. Inspect `RunloomWebhookReconciliation` and `RunloomWebhookDelivery` in Temporal for stalled processing. If changing the queue or interval, check existing team schedules before retiring old pollers.
+
+Terminal records are pruned during reconciliation after 30 days by default. Retained request data is encrypted in the delivery store and pruned after seven days. Temporal history has its own protection and retention. Restrict access accordingly. Record pruning runs periodically and does not delete the receiver's copies.

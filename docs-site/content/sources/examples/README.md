@@ -125,3 +125,7 @@ go test ./internal/definition ./internal/api ./internal/engine
 ```
 
 These checks validate the static JSON examples against the schemas and backend rules and execute the parent/child fixtures in Temporal's local test environment. They do not create live schedules or alter application data.
+
+## Outgoing notifications
+
+Import [the outgoing webhook example](outgoing-webhook.json) with [greeting input](inputs/greeting.json). The placeholder is disabled. Follow [the setup guide](../docs/outgoing-webhooks.md) before publishing to send real HTTP requests.
