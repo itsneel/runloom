@@ -87,7 +87,7 @@ import {
   ],
   providers: [WorkflowApiService],
   selector: 'runloom-studio',
-  styleUrls: ['./workflow-builder.component.scss', './editor-header.scss'],
+  styleUrls: ['./workflow-builder.component.scss', './node-settings-panel.scss', './editor-header.scss'],
   templateUrl: './workflow-builder.component.html',
 })
 export class App implements OnInit, OnDestroy {
