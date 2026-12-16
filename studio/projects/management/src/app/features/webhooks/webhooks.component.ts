@@ -2,7 +2,7 @@ import { Component, ElementRef, Input, OnChanges, ViewChild, inject, signal } fr
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { AuthService, TableAction, UiIcon } from '@runloom/studio-platform';
+import { AuthService, injectDialogs, TableAction, UiIcon } from '@runloom/studio-platform';
 import { KeyValuePipe } from '@angular/common';
 import { Signing, defaultSigning, exampleDigest, exampleMessage } from './signing';
 interface HeaderRow {
@@ -84,6 +84,7 @@ export class Webhooks implements OnChanges {
     return new Date(at * 1000).toLocaleString();
   }
   readonly auth = inject(AuthService);
+  private readonly dialogs = injectDialogs();
   private http = inject(HttpClient);
   readonly url = '/api/v1/studio/webhook-destinations';
   list = signal<List>({ items: [], usage: {}, limit: 512, signing_required: false });
@@ -215,8 +216,9 @@ export class Webhooks implements OnChanges {
     this.editor?.nativeElement.showModal();
     this.editor?.nativeElement.querySelector('.hook-body')?.scrollTo(0, 0);
   }
-  save() {
-    if (this.headerError) return;
+  async save() {
+    if (this.headerError || this.busy()) return;
+    const team = this.teamId, draft = this.draft;
     this.draft.headers = Object.fromEntries(this.headers.map((h) => [h.key.trim(), h.value]));
     this.draft.secret_headers = Object.fromEntries(
       this.secretHeaders.map((h) => [
@@ -224,41 +226,41 @@ export class Webhooks implements OnChanges {
         { secret: h.value, ...(h.prefix ? { prefix: h.prefix } : {}) },
       ]),
     );
-    if (
-      this.draft.id &&
-      this.draft.url !== this.list().items.find((t) => t.id === this.draft.id)?.url &&
-      !confirm(
-        'Change the URL for all ' +
-          Object.keys(this.list().usage[this.draft.id] || {}).length +
-          ' referencing workflows?',
-      )
-    )
-      return;
-    if (
-      this.legacy &&
-      this.draft.signing &&
-      !this.draft.unsigned &&
-      !confirm(
-        'Change signing for every subscriber? Update the receiver to use the full signing key. This ends any rotation overlap.',
-      )
-    )
-      return;
-    this.act(this.draft, 'save');
+    if (draft.id && draft.url !== this.list().items.find((t) => t.id === draft.id)?.url) {
+      const count = Object.keys(this.list().usage[draft.id] || {}).length;
+      const accepted = await this.dialogs.confirm(
+        `Changing the URL for “${draft.name}” affects ${count} ${count === 1 ? 'workflow' : 'workflows'}.`,
+        { title: 'Change destination URL?', confirmText: 'Change URL' },
+      );
+      if (!accepted || team !== this.teamId || draft !== this.draft) return;
+    }
+    if (this.legacy && draft.signing && !draft.unsigned) {
+      const accepted = await this.dialogs.confirm(
+        'This changes signing for every subscriber and ends any rotation overlap. Update the receiver to use the full signing key.',
+        { title: 'Change webhook signing?', confirmText: 'Change signing', danger: true },
+      );
+      if (!accepted || team !== this.teamId || draft !== this.draft) return;
+    }
+    await this.act(draft, 'save');
   }
-  async act(t: Target, action: string) {
-    if (
-      this.busy() ||
-      (action !== 'save' &&
-        !confirm(
-          action === 'test'
-            ? 'Send a test event to ' + t.name + '?'
-            : action === 'rotate' && t.signing
-              ? 'Rotate the signing key for ' + t.name + '? The old key stops working immediately.'
-              : action + ' ' + t.name + ' for every subscribed workflow?',
-        ))
-    )
-      return;
+  async act(t: Target, action: 'save' | 'test' | 'rotate' | 'revoke' | 'suspend' | 'resume' | 'delete') {
+    if (this.busy()) return;
     const team = this.teamId;
+    if (action !== 'save') {
+      const label = {
+        test: 'Send test event', rotate: 'Rotate signing key', revoke: 'Revoke signing key',
+        suspend: 'Suspend webhook', resume: 'Resume webhook', delete: 'Delete destination',
+      }[action];
+      const message = action === 'test'
+        ? `Runloom will send a real request with sample data to “${t.name}”. This may trigger actions at the destination.`
+        : action === 'rotate' && t.signing
+          ? `The old signing key for “${t.name}” will stop working immediately.`
+          : `This affects “${t.name}” and every workflow subscribed to it.`;
+      const accepted = await this.dialogs.confirm(message, {
+        title: label + '?', confirmText: label, danger: action !== 'test' && action !== 'resume',
+      });
+      if (!accepted || team !== this.teamId || this.busy() || !this.list().items.includes(t)) return;
+    }
     this.busy.set(true);
     this.notice.set('');
     try {

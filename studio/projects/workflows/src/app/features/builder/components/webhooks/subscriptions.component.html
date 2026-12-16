@@ -181,7 +181,7 @@
       </details>
       <div class="bar">
         <button (click)="render(d)">Preview payload</button
-        ><button (click)="test(d.destination_id)">Send test event</button>
+        ><button [disabled]="testing() || !target(d.destination_id)" (click)="test(d.destination_id)">Send test event</button>
       </div>
       @if (preview) {
         <small>Example structure with synthetic values or mapping expressions</small>

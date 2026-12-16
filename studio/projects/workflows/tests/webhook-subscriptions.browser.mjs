@@ -25,11 +25,16 @@ let locked = true,
   leases = 0;
 const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
+let sends = 0;
 try {
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname;
     const reply = (json) => route.fulfill({ json });
     if (path.endsWith('/auth/config')) return route.fulfill({ status: 503, json: {} });
+    if (path.endsWith('/webhook-destinations/wh_test/test')) {
+      sends++;
+      return reply({ status: 200 });
+    }
     if (path.endsWith('/webhook-destinations'))
       return reply({
         items: [
@@ -129,6 +134,17 @@ try {
   assert.equal(leases, 2);
   assert.equal(await opt.isChecked(), false);
   assert(await name.isEnabled());
+  const send = panel.getByRole('button', { name: 'Send test event' });
+  const confirmation = page.getByRole('dialog', { name: 'Send test event?' });
+  await send.click();
+  await confirmation.getByText(/Test receiver/).waitFor();
+  await page.keyboard.press('Escape');
+  await confirmation.waitFor({ state: 'hidden' });
+  assert.equal(sends, 0);
+  await send.click();
+  await confirmation.getByRole('button', { name: 'Send test event' }).click();
+  await panel.getByText('Test delivered · HTTP 200').waitFor();
+  assert.equal(sends, 1);
   await panel.getByText('Delivery and retries', { exact: true }).click();
   const inherit = panel.getByLabel('Use default delivery and retry settings');
   assert(await inherit.isChecked());
@@ -168,6 +184,9 @@ try {
   assert.equal(await nodes.locator('input:checked').count(), 0);
   await panel.getByLabel('Event preset').selectOption({ label: 'Everything' });
   await panel.getByRole('button', { name: 'Save', exact: true }).click();
+  await panel.getByText(/4 events · Published \+ draft/).waitFor();
+  await panel.getByRole('button', { name: 'Remove subscription' }).click();
+  await page.getByRole('dialog', { name: 'Remove subscription?' }).getByRole('button', { name: 'Cancel' }).click();
   await panel.getByText(/4 events · Published \+ draft/).waitFor();
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
   await page.waitForFunction(

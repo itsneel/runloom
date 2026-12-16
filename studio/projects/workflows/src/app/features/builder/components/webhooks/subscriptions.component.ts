@@ -13,7 +13,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { TableAction } from '@runloom/studio-platform';
+import { injectDialogs, TableAction } from '@runloom/studio-platform';
 import type {
   WorkflowDefinition,
   WebhookSubscription,
@@ -55,6 +55,7 @@ export class WebhookSubscriptions implements OnChanges {
   readonly catalog = signal<List>({ items: [], events: [], fields: [] });
   readonly error = signal('');
   readonly url = '/api/v1/studio/webhook-destinations';
+  private readonly dialogs = injectDialogs();
   private http = inject(HttpClient);
   readonly groups = ['run', 'node', 'signal', 'callback', 'child'];
   readonly presets = [
@@ -241,15 +242,25 @@ export class WebhookSubscriptions implements OnChanges {
       this.error.set('Invalid JSON body.');
     }
   }
+  readonly testing = signal(false);
   async test(id: string) {
-    if (!confirm('Send a real test request with synthetic data?')) return;
+    const target = this.target(id);
+    if (!target || this.testing()) return;
+    const accepted = await this.dialogs.confirm(
+      `Runloom will send a real request with sample data to “${target.name}”. This may trigger actions at the destination.`,
+      { title: 'Send test event?', confirmText: 'Send test event' },
+    );
+    if (!accepted || this.draft?.destination_id !== id || this.target(id) !== target) return;
+    this.testing.set(true);
     try {
       const res = await firstValueFrom(
         this.http.post<{ status: number; error: string }>(this.url + '/' + id + '/test', {}),
       );
-      this.error.set(res.error || 'Test delivered · HTTP ' + res.status);
+      if (this.draft?.destination_id === id) this.error.set(res.error || 'Test delivered · HTTP ' + res.status);
     } catch {
-      this.error.set('Test could not be sent.');
+      if (this.draft?.destination_id === id) this.error.set('Test could not be sent.');
+    } finally {
+      this.testing.set(false);
     }
   }
   save(d: WebhookSubscription) {
@@ -276,8 +287,14 @@ export class WebhookSubscriptions implements OnChanges {
     this.draft = undefined;
     this.error.set('');
   }
-  remove(i: number) {
-    if (this.editable && !this.saving && confirm('Remove this subscription from the draft?')) {
+  async remove(i: number) {
+    const subscription = this.definition.webhooks?.[i];
+    if (!subscription || !this.editable || this.saving) return;
+    const accepted = await this.dialogs.confirm(
+      'This removes the subscription from the draft. Published versions keep their subscriptions.',
+      { title: 'Remove subscription?', confirmText: 'Remove subscription', danger: true },
+    );
+    if (accepted && this.editable && !this.saving && this.definition.webhooks?.[i] === subscription) {
       this.definition.webhooks?.splice(i, 1);
       this.changed.emit();
     }

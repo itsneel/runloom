@@ -2,7 +2,7 @@ import { Component, Input, OnChanges, ViewChild, ElementRef, inject, signal } fr
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { AuthService, TableAction } from '@runloom/studio-platform';
+import { AuthService, injectDialogs, TableAction } from '@runloom/studio-platform';
 import { firstValueFrom } from 'rxjs';
 interface Delivery {
   id: string;
@@ -40,6 +40,7 @@ export class WebhookHistory implements OnChanges {
   names: Record<string, string> = {};
   @ViewChild('inspect') inspect?: ElementRef<HTMLDialogElement>;
   readonly auth = inject(AuthService);
+  private readonly dialogs = injectDialogs();
   private http = inject(HttpClient);
   private url = '/api/v1/studio/webhook-deliveries';
   private generation = 0;
@@ -121,14 +122,22 @@ export class WebhookHistory implements OnChanges {
   }
   async act(action: string, ids = [...this.selection]) {
     if (!ids.length || this.busy() || !this.auth.canEdit()) return;
-    if (
-      !confirm(
-        action === 'cancel'
-          ? 'Stop further attempts? Requests already sent cannot be recalled.'
-          : 'Send ' + ids.length + ' real webhook request(s)? This can repeat an external action.',
-      )
-    )
-      return;
+    const generation = this.generation;
+    const cancel = action === 'cancel';
+    const label = cancel ? 'Cancel delivery' : action === 'retry' ? 'Retry now' : 'Replay';
+    const count = ids.length === 1 ? '1 webhook request' : `${ids.length} webhook requests`;
+    const accepted = await this.dialogs.confirm(
+      cancel
+        ? 'Runloom will stop further attempts. Requests already sent cannot be recalled.'
+        : `Runloom will send ${count}. This may repeat an external action.`,
+      {
+        title: cancel ? 'Cancel delivery?' : action === 'retry' ? 'Retry delivery now?' : 'Replay webhook events?',
+        confirmText: label,
+        cancelText: cancel ? 'Keep delivery' : 'Cancel',
+        danger: cancel,
+      },
+    );
+    if (!accepted || generation !== this.generation || !this.auth.canEdit() || this.busy()) return;
     const gen = ++this.generation;
     this.busy.set(true);
     try {

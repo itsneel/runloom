@@ -51,6 +51,8 @@ await page.route('**/api/**', (route) => {
     created = route.request().postDataJSON();
     return route.fulfill({ json: {} });
   }
+  if (path.endsWith('/webhook-destinations/wh_finance/test'))
+    return route.fulfill({ json: { status: 204 } });
   let json = [];
   if (path.endsWith('/webhook-destinations'))
     json = {
@@ -210,6 +212,16 @@ try {
   await operations.waitFor({ state: 'hidden' });
   assert.equal(await destinations.count(), 1);
   assert.ok(await button('Send test event').isEnabled());
+  const confirmTest = page.getByRole('dialog', { name: 'Send test event?' });
+  await button('Send test event').click();
+  await confirmTest.getByText(/Finance notifications/).waitFor();
+  await confirmTest.getByRole('button', { name: 'Cancel' }).click();
+  await confirmTest.waitFor({ state: 'hidden' });
+  assert.deepEqual(writes, []);
+  await button('Send test event').click();
+  await confirmTest.getByRole('button', { name: 'Send test event' }).click();
+  await page.getByRole('status').filter({ hasText: 'Test delivered · HTTP 204' }).waitFor();
+  assert.deepEqual(writes, ['/api/v1/studio/webhook-destinations/wh_finance/test']);
   assert.equal(await button('Previous').count(), 0);
   await button('Add webhook').click();
   await checkBackdrop(page.getByRole('dialog'));
@@ -325,8 +337,13 @@ try {
   await modal.getByText(/1 matching deliver/).waitFor();
   await modal.getByLabel('Select del_1').check();
   assert.equal(await tab('Inspect delivery').count(), 1);
-  page.once('dialog', (d) => d.accept());
+  const replay = page.getByRole('dialog', { name: 'Replay webhook events?' });
   await tab('Replay selected (1)').click();
+  await replay.getByText(/send 1 webhook request/).waitFor();
+  await replay.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal(requests.some((r) => r.method === 'POST'), false);
+  await tab('Replay selected (1)').click();
+  await replay.getByRole('button', { name: 'Replay' }).click();
   await modal.getByText(/1 accepted/).waitFor();
   assert.deepEqual(requests.find((r) => r.method === 'POST').body.ids, ['del_1']);
   assert.ok(requests.every((r) => r.run_id === 'execution-1'));
@@ -359,6 +376,7 @@ try {
   await modal.waitFor({ state: 'hidden' });
   assert.equal(page.url(), listUrl + '?source=test');
   assert.deepEqual(writes, [
+    '/api/v1/studio/webhook-destinations/wh_finance/test',
     '/api/v1/studio/webhook-destinations',
     '/api/v1/studio/webhook-deliveries',
   ]);
