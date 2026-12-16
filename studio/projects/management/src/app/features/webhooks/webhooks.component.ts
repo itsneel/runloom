@@ -2,7 +2,7 @@ import { Component, ElementRef, Input, OnChanges, ViewChild, inject, signal } fr
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { AuthService, TableAction } from '@runloom/studio-platform';
+import { AuthService, TableAction, UiIcon } from '@runloom/studio-platform';
 import { KeyValuePipe } from '@angular/common';
 interface HeaderRow {
   key: string;
@@ -53,12 +53,13 @@ type List = {
 };
 @Component({
   selector: 'runloom-webhooks',
-  imports: [FormsModule, TableAction, KeyValuePipe],
+  imports: [FormsModule, TableAction, KeyValuePipe, UiIcon],
   templateUrl: './webhooks.component.html',
   styleUrls: [
     '../../shared/styles/management-forms.scss',
     '../../shared/styles/credential-dialog.scss',
     './webhooks.component.scss',
+    './destinations.scss',
   ],
 })
 export class Webhooks implements OnChanges {
@@ -75,6 +76,8 @@ export class Webhooks implements OnChanges {
     ['custom', 'Custom headers'],
     ['oauth2', 'OAuth 2.0 client credentials'],
   ];
+  readonly authLabels = new Map(this.authOptions.map(([key, label]) => [key, label]));
+  readonly pageSize = 15;
   formatTime(at: number) {
     return new Date(at * 1000).toLocaleString();
   }
@@ -136,6 +139,10 @@ export class Webhooks implements OnChanges {
       const data = await firstValueFrom(this.http.get<List>(this.url + '?usage=true'));
       if (team !== this.teamId) return;
       this.list.set(data);
+      this.page = Math.min(
+        this.page,
+        Math.max(0, Math.ceil(this.filtered().length / this.pageSize) - 1),
+      );
       if (this.auth.canEdit()) {
         const secrets = await firstValueFrom(
           this.http.get<{ items: { name: string }[] }>(
@@ -159,7 +166,7 @@ export class Webhooks implements OnChanges {
         (!this.status || t.status === this.status) &&
         (t.name + ' ' + t.id).toLowerCase().includes(this.query.toLowerCase()),
     );
-    return this.desc ? rows.reverse() : rows;
+    return rows.sort((a, b) => (this.desc ? -1 : 1) * a.name.localeCompare(b.name));
   }
   open(d?: Target) {
     this.draft = d

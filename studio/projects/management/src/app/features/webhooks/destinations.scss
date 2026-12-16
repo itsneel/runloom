@@ -1,0 +1,232 @@
+.destinations {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+
+  header,
+  .filters,
+  footer,
+  .sort,
+  .add {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  header,
+  .filters {
+    flex-wrap: wrap;
+  }
+  header {
+    justify-content: space-between;
+  }
+  h2,
+  button,
+  input,
+  select {
+    margin: 0;
+  }
+  h2 span {
+    display: inline-block;
+    margin-left: 8px;
+    font-size: 12px;
+    letter-spacing: normal;
+    font-weight: 400;
+    color: var(--rl-muted);
+  }
+  p {
+    margin: 4px 0 0;
+  }
+  .add {
+    background: var(--rl-accent);
+    color: var(--rl-on-accent);
+    border-color: transparent;
+    gap: 6px;
+  }
+  .filters > :is(button, select),
+  input,
+  .add {
+    height: 40px;
+    font-size: 12px;
+  }
+  .search {
+    position: relative;
+    flex: 1 1 16rem;
+    max-width: 25rem;
+    runloom-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: var(--rl-muted);
+      --rl-icon-size: 16px;
+    }
+    input[type='search'] {
+      width: 100%;
+      padding-left: 37px;
+    }
+  }
+  .table-scroll {
+    background: var(--rl-surface);
+    border: 1px solid var(--rl-border);
+    border-radius: 12px;
+  }
+  table {
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 13px;
+  }
+  th,
+  td {
+    text-align: start;
+    padding: 16px 12px;
+    vertical-align: middle;
+  }
+  th:first-child,
+  .empty {
+    padding-left: 18px;
+  }
+  thead {
+    background: var(--rl-soft);
+    color: var(--rl-secondary);
+    font-size: 12px;
+    th {
+      font-weight: 600;
+      padding-block: 10px;
+    }
+  }
+  .sort {
+    gap: 2px;
+  }
+  tbody tr,
+  footer {
+    border-top: 1px solid var(--rl-divider);
+  }
+  tbody th {
+    color: var(--rl-ink);
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  small {
+    margin-top: 3px;
+    font-size: 11px;
+    font-weight: 400;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-size: 12px;
+    text-transform: capitalize;
+    font-weight: 600;
+    background: var(--rl-soft);
+    &::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    &[data-status='active'] {
+      color: var(--rl-success);
+      background: var(--rl-success-soft);
+    }
+    &[data-status='suspended'] {
+      color: var(--rl-warning);
+      background: var(--rl-warning-soft);
+    }
+  }
+  a,
+  summary {
+    color: var(--rl-accent);
+    font-weight: 500;
+  }
+  a {
+    overflow-wrap: anywhere;
+    margin-top: 4px;
+  }
+  .action-heading {
+    text-align: right;
+    padding-right: 22px;
+  }
+  .action-cell {
+    width: 1%;
+  }
+  .actions {
+    justify-content: flex-end;
+    gap: 2px;
+    button[rlTableAction='play']:enabled {
+      background: var(--rl-accent-soft);
+      color: var(--rl-accent);
+    }
+  }
+  .empty {
+    text-align: center;
+    padding: 36px 12px;
+    color: var(--rl-muted);
+  }
+  footer {
+    padding: 10px 16px;
+    span {
+      margin-right: auto;
+    }
+  }
+
+  @container (max-width: 880px) {
+    table,
+    thead,
+    tbody {
+      display: block;
+    }
+    tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: start;
+      padding: 16px;
+    }
+    thead tr {
+      padding-block: 8px;
+    }
+    thead th:not(:first-child) {
+      display: none;
+    }
+    tr > :is(th, td):not(.empty) {
+      padding: 0;
+    }
+    td:not(.state) {
+      grid-column: 1 / -1;
+      width: auto;
+    }
+    td[data-label] {
+      display: grid;
+      grid-template-columns: 8rem minmax(0, 1fr);
+      &::before {
+        content: attr(data-label);
+        color: var(--rl-muted);
+      }
+    }
+    .actions {
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      padding-top: 6px;
+    }
+  }
+  @container (max-width: 520px) {
+    .search {
+      flex-basis: 100%;
+      max-width: none;
+    }
+    select {
+      flex: 1;
+    }
+    h2 span {
+      display: block;
+      margin-left: 0;
+    }
+  }
+}

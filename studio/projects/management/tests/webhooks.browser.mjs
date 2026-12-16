@@ -56,6 +56,14 @@ await page.route('**/api/**', (route) => {
     json = {
       items: [
         {
+          name: 'Operations',
+          id: 'wh_01234567-89ab-cdef-0123-456789abcdef',
+          status: 'suspended',
+          authentication: { type: 'api_key' },
+          unsigned: true,
+          delivery: {},
+        },
+        {
           name: 'Finance notifications',
           id: 'wh_finance',
           status: 'active',
@@ -172,7 +180,33 @@ const button = (name) => page.getByRole('button', { name, exact: true });
 try {
   await open('webhooks');
   await page.getByText('Finance notifications').waitFor();
-  await button('+ Add webhook').click();
+  const table = page.getByRole('table', { name: 'Webhook destinations' });
+  const destinations = table.getByRole('rowheader');
+  const operations = table.getByRole('group', { name: 'Actions for Operations' });
+  assert.match(await destinations.first().innerText(), /Finance notifications/);
+  assert.ok(await operations.getByRole('button', { name: 'Send test event' }).isDisabled());
+  assert.ok(await button('Resume').isVisible());
+  assert.equal(await table.locator('summary').count(), 1);
+  assert.equal(await table.getByText('API key').count(), 1);
+  await capture('destinations');
+  await button('Sort by name').click();
+  assert.match(await destinations.first().innerText(), /Operations/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await table.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await capture('destinations-mobile');
+  assert.ok(
+    await table.evaluate((el) =>
+      el.parentElement.scrollWidth <= el.parentElement.clientWidth &&
+      el.getBoundingClientRect().right <= window.innerWidth
+    ),
+  );
+  await page.setViewportSize({ width: 1560, height: 1000 });
+  const status = page.getByLabel('Filter by status');
+  await status.selectOption('active');
+  assert.equal(await destinations.count(), 1);
+  assert.ok(await button('Send test event').isEnabled());
+  assert.equal(await button('Previous').count(), 0);
+  await button('Add webhook').click();
   await checkBackdrop(page.getByRole('dialog'));
   await page.getByLabel('Name', { exact: true }).fill('Invoice processing');
   await page.getByLabel('Destination URL').fill('https://example.org/events');

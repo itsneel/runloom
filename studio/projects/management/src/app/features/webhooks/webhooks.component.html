@@ -1,119 +1,170 @@
 <div>
-  <div class="tools">
-    <h2>Webhook destinations</h2>
-    <span>{{ list().items.length }} of {{ list().limit }}</span>
-    @if (auth.canEdit()) {
-      <button class="primary" (click)="open()" [disabled]="list().items.length >= list().limit">
-        + Add webhook
-      </button>
+  <section class="destinations" aria-labelledby="destinations-heading">
+    <header>
+      <div>
+        <h2 id="destinations-heading">
+          Webhook destinations <span>{{ list().items.length }} of {{ list().limit }} used</span>
+        </h2>
+        <p>Reuse destinations across workflows. Choose events in the workflow designer.</p>
+      </div>
+      @if (auth.canEdit()) {
+        <button class="add" (click)="open()" [disabled]="list().items.length >= list().limit">
+          <runloom-icon name="plus" /> Add webhook
+        </button>
+      }
+    </header>
+    <div class="filters">
+      <div class="search">
+        <runloom-icon name="search" />
+        <input
+          type="search"
+          placeholder="Search by name or ID"
+          aria-label="Search destinations"
+          [(ngModel)]="query"
+          (ngModelChange)="page = 0"
+        />
+      </div>
+      <select aria-label="Filter by status" [(ngModel)]="status" (change)="page = 0">
+        <option value="">All statuses</option>
+        <option value="active">Active</option>
+        <option value="suspended">Suspended</option>
+        <option value="disabled">Disabled</option>
+      </select>
+      <button (click)="load()" [disabled]="busy()">Refresh</button>
+    </div>
+    @if (!editor.open && notice()) {
+      <p role="status">{{ notice() }}</p>
     }
-  </div>
-  <p>Share a signed destination across workflows. Choose events in the workflow designer.</p>
-  <div class="tools">
-    <input
-      type="search"
-      placeholder="Search destinations"
-      aria-label="Search destinations"
-      [(ngModel)]="query"
-      (ngModelChange)="page = 0"
-    />
-    <select aria-label="Filter by status" [(ngModel)]="status" (change)="page = 0">
-      <option value="">All statuses</option>
-      @for (s of ['active', 'suspended', 'disabled']; track s) {
-        <option>{{ s }}</option>
-      }</select
-    ><button (click)="load()">Refresh</button>
-  </div>
-  @if (!editor.open) {
-    <p role="status">{{ notice() }}</p>
-  }
-  <div class="table-scroll">
-    <table>
-      <thead>
-        <tr>
-          <th><button (click)="desc = !desc">Name ↕</button></th>
-          <th>Authentication</th>
-          <th>Signing</th>
-          <th>Workflows</th>
-          <th>Status</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (d of filtered().slice(page * 15, page * 15 + 15); track d.id) {
+    @let rows = filtered();
+    @let start = page * pageSize;
+    @let visibleRows = rows.slice(start, start + pageSize);
+    @let canEdit = auth.canEdit();
+    <div class="table-scroll">
+      <table aria-label="Webhook destinations">
+        <thead>
           <tr>
-            <td>
-              <strong>{{ d.name }}</strong
-              ><small>{{ d.id }}</small>
-            </td>
-            <td>{{ d.authentication.type || '—' }}</td>
-            <td>{{ auth.canEdit() ? (d.unsigned ? 'Off' : 'HMAC-SHA256') : '—' }}</td>
-            <td>
-              <details>
-                <summary>{{ (list().usage[d.id!] | keyvalue)?.length || 0 }}</summary>
-                @for (w of list().usage[d.id!] | keyvalue; track w.key) {
-                  <a [href]="'/workflows/definitions/' + w.key">{{ w.value }}</a>
-                }
-              </details>
-            </td>
-            <td>
-              <span [class.live]="d.status === 'active'">{{ d.status }}</span>
-            </td>
-            <td>
-              <div class="actions">
-                @if (auth.canEdit()) {
-                  <button
-                    rlTableAction="play"
-                    actionLabel="Send test event"
-                    [disabled]="busy() || d.status !== 'active'"
-                    (click)="act(d, 'test')"
-                  ></button>
-                }
-                @if (auth.teamAdmin()) {
-                  <button
-                    rlTableAction="edit"
-                    actionLabel="Edit destination"
-                    (click)="open(d)"
-                  ></button>
-                  <button
-                    rlTableAction="key"
-                    actionLabel="Rotate signing key"
-                    (click)="act(d, 'rotate')"
-                  ></button>
-                  <button
-                    rlTableAction="revoke"
-                    actionLabel="Revoke signing key"
-                    (click)="act(d, 'revoke')"
-                  ></button>
-                  <button
-                    [rlTableAction]="d.status === 'active' ? 'minus' : 'check'"
-                    [actionLabel]="d.status === 'active' ? 'Suspend' : 'Resume'"
-                    (click)="act(d, d.status === 'active' ? 'suspend' : 'resume')"
-                  ></button>
-                  <button
-                    rlTableAction="trash"
-                    actionLabel="Delete destination"
-                    (click)="act(d, 'delete')"
-                  ></button>
-                }
+            <th scope="col" [attr.aria-sort]="desc ? 'descending' : 'ascending'">
+              <div class="sort">
+                Name
+                <button
+                  rlTableAction="sort"
+                  actionLabel="Sort by name"
+                  (click)="desc = !desc"
+                ></button>
               </div>
-            </td>
+            </th>
+            <th scope="col">Status</th>
+            @if (canEdit) {
+              <th scope="col">Authentication</th>
+              <th scope="col">Signing</th>
+            }
+            <th scope="col">Workflows</th>
+            @if (canEdit) {
+              <th class="action-heading" scope="col">Actions</th>
+            }
           </tr>
-        } @empty {
-          <tr>
-            <td colspan="6">No destinations found.</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  <div class="tools">
-    <button [disabled]="!page" (click)="page = page - 1">Previous</button
-    ><span>Page {{ page + 1 }}</span
-    ><button [disabled]="(page + 1) * 15 >= filtered().length" (click)="page = page + 1">
-      Next
-    </button>
-  </div>
+        </thead>
+        <tbody>
+          @for (d of visibleRows; track d.id) {
+            <tr>
+              <th scope="row">
+                {{ d.name }}<small>{{ d.id }}</small>
+              </th>
+              <td class="state">
+                <span class="badge" [attr.data-status]="d.status">{{ d.status }}</span>
+              </td>
+              @if (canEdit) {
+                <td data-label="Authentication">
+                  {{ authLabels.get(d.authentication.type) || '—' }}
+                </td>
+                <td data-label="Signing">{{ d.unsigned ? 'Off' : 'HMAC-SHA256' }}</td>
+              }
+              <td data-label="Workflows">
+                @let workflows = list().usage[d.id!] | keyvalue;
+                @if (workflows?.length) {
+                  <details>
+                    <summary>{{ workflows?.length }}</summary>
+                    @for (w of workflows; track w.key) {
+                      <a [href]="'/workflows/definitions/' + w.key">{{ w.value }}</a>
+                    }
+                  </details>
+                } @else {
+                  0
+                }
+              </td>
+              @if (canEdit) {
+                <td class="action-cell">
+                  <div class="actions" role="group" [attr.aria-label]="'Actions for ' + d.name">
+                    <button
+                      rlTableAction="play"
+                      actionLabel="Send test event"
+                      [disabled]="busy() || d.status !== 'active'"
+                      (click)="act(d, 'test')"
+                    ></button>
+                    @if (auth.teamAdmin()) {
+                      <button
+                        rlTableAction="edit"
+                        actionLabel="Edit destination"
+                        (click)="open(d)"
+                      ></button>
+                      <button
+                        rlTableAction="key"
+                        actionLabel="Rotate signing key"
+                        (click)="act(d, 'rotate')"
+                      ></button>
+                      <button
+                        rlTableAction="revoke"
+                        actionLabel="Revoke signing key"
+                        (click)="act(d, 'revoke')"
+                      ></button>
+                      @if (d.status === 'active') {
+                        <button
+                          rlTableAction="minus"
+                          actionLabel="Suspend"
+                          (click)="act(d, 'suspend')"
+                        ></button>
+                      } @else {
+                        <button
+                          rlTableAction="check"
+                          actionLabel="Resume"
+                          (click)="act(d, 'resume')"
+                        ></button>
+                      }
+                      <button
+                        class="danger"
+                        rlTableAction="trash"
+                        actionLabel="Delete destination"
+                        (click)="act(d, 'delete')"
+                      ></button>
+                    }
+                  </div>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td class="empty" [attr.colspan]="canEdit ? 6 : 3">
+                {{
+                  list().items.length
+                    ? 'No destinations match your filters.'
+                    : 'No webhook destinations yet.'
+                }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (rows.length > pageSize) {
+        <footer>
+          <span>{{ start + 1 }}–{{ start + visibleRows.length }} of {{ rows.length }}</span>
+          <button [disabled]="!page" (click)="page = page - 1">Previous</button>
+          <button [disabled]="start + pageSize >= rows.length" (click)="page = page + 1">
+            Next
+          </button>
+        </footer>
+      }
+    </div>
+  </section>
   <dialog #editor class="credential-dialog hook-editor" aria-labelledby="hook-title">
     <form (ngSubmit)="form.valid && save()" #form="ngForm">
       <header class="hook-heading">
