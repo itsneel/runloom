@@ -106,14 +106,21 @@ try {
   const review = page.getByRole("button", {
     name: /Review Reconcile invoice INV-1042/,
   });
-  await review.click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByText("Saved draft", { exact: true }).waitFor();
+  const dialog = page.getByRole("dialog", { name: "Review task" });
+  const openSavedDraft = async () => {
+    await review.click();
+    await dialog.getByText("Saved draft", { exact: true }).waitFor();
+    // The badge can appear while the draft is loading and Escape is disabled.
+    await dialog
+      .getByRole("button", { name: "Close review", disabled: false })
+      .waitFor();
+    const restored = dialog.getByRole("spinbutton", { name: /Verified total/ });
+    assert.equal(await restored.inputValue(), "100");
+  };
+  await openSavedDraft();
   await page.keyboard.press("Escape");
-  await review.click();
-  await page.waitForFunction(
-    () => document.querySelector("input[type=number]")?.value === "100",
-  );
+  await dialog.waitFor({ state: "hidden" });
+  await openSavedDraft();
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await dialog.getByText(/Complete the required fields/).waitFor();
   await note.fill("Duplicate fee removed");
