@@ -587,6 +587,7 @@ td:last-child {
 
 
 .queue-tabs {
+  margin-top: 0;
   display: flex;
   flex-wrap: wrap;
   gap: .5rem;
@@ -618,4 +619,29 @@ td:last-child {
     background: color-mix(in srgb, var(--queue-color) 20%, var(--rl-surface));
     box-shadow: inset 0 -3px var(--queue-color);
   }
+}
+
+.queue-tabs [data-queue="Board"] {
+  --queue-color: var(--rl-accent);
+  &::before { display: none; }
+}
+.task-dialog {
+  width: min(760px, 95vw);
+  max-height: 90dvh;
+  padding: 0;
+  color: var(--rl-ink);
+  border: 1px solid var(--rl-border);
+  border-radius: 14px;
+  background: var(--rl-surface);
+  overscroll-behavior: contain;
+
+  &::backdrop { background: #10152680; backdrop-filter: blur(3px); }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--rl-surface);
+  }
+  .notice { margin: 12px 20px 0; }
+  .detail { border: 0; box-shadow: none; }
 }
