@@ -20,12 +20,14 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"github.com/itsneel/runloom/workflows/internal/mailnode"
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/outboundhttp"
 	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 	"github.com/itsneel/runloom/workflows/internal/protection"
 	"github.com/itsneel/runloom/workflows/internal/services"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/tenancy"
 	"github.com/itsneel/runloom/workflows/internal/usage"
+	"github.com/itsneel/runloom/workflows/internal/webhooks"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/contrib/sysinfo"
@@ -145,6 +147,15 @@ func main() {
 		log.Fatal(err)
 	}
 	defer pool.Close()
+	hookOptions := webhooks.Settings()
+	hookSender := &webhooks.Sender{Vault: vault, Policy: outboundhttp.Policy{PrivateVariableHost: httpActivity.PrivateVariableHost}}
+	mode := "both"
+	if len(os.Args) > 1 {
+		mode = os.Args[1]
+	}
+	if hookOptions.Enabled && hookOptions.TaskQueue == settings.TaskQueue {
+		log.Fatal("webhook and business queues must differ")
+	}
 	fleet := &tenancy.Workers{Pool: pool, Build: func(c client.Client) worker.Worker {
 		w := worker.New(c, settings.TaskQueue, worker.Options{
 			WorkerStopTimeout: 30 * time.Second,
@@ -175,7 +186,15 @@ func main() {
 		w.RegisterActivityWithOptions(activities.Echo, activity.RegisterOptions{Name: "runloom.echo"})
 		w.RegisterActivityWithOptions(activities.Compose, activity.RegisterOptions{Name: "runloom.compose"})
 		w.RegisterActivityWithOptions(activities.Sum, activity.RegisterOptions{Name: "runloom.sum"})
-		return w
+		if !hookOptions.Enabled || mode == "--business-only" {
+			return w
+		}
+		h := worker.New(c, hookOptions.TaskQueue, worker.Options{WorkerStopTimeout: 30 * time.Second, MaxConcurrentActivityExecutionSize: hookOptions.MaxConcurrentActivities, MaxConcurrentWorkflowTaskExecutionSize: hookOptions.MaxConcurrentWorkflowTasks, SysInfoProvider: sysinfo.SysInfoProvider()})
+		webhooks.Register(h, &webhooks.Activities{Open: teamStores.Acquire, Sender: hookSender})
+		if mode == "--webhooks-only" {
+			return h
+		}
+		return &pairedWorker{Worker: w, other: h}
 	}}
 	fleetDone := make(chan struct{})
 	go func() { defer close(fleetDone); fleet.Run(ctx) }()
@@ -221,3 +240,20 @@ func main() {
 	defer cancel()
 	_ = server.Shutdown(shutdownCtx)
 }
+
+type pairedWorker struct {
+	worker.Worker
+	other worker.Worker
+}
+
+func (w *pairedWorker) Start() error {
+	if err := w.other.Start(); err != nil {
+		return err
+	}
+	if err := w.Worker.Start(); err != nil {
+		w.other.Stop()
+		return err
+	}
+	return nil
+}
+func (w *pairedWorker) Stop() { w.Worker.Stop(); w.other.Stop() }
