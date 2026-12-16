@@ -557,19 +557,22 @@ export class App implements OnInit, OnDestroy {
   jsonDraft = '';
 
   async ngOnInit(): Promise<void> {
-    this.routeLoading = !!(this.routeProjectId || this.routeDefinitionId);
+    const reload = this.edit.takeReload();
+    this.routeLoading = !!(this.routeProjectId || this.routeDefinitionId || reload);
     this.edit.start();
     this.syncJson();
     await Promise.all([this.refreshHealth(), this.loadDefinitions(), this.loadProjects()]);
     if (this.destroyed) return;
     if (this.routeLoading) {
+      // A newly saved workflow may still be displayed on its project route.
+      const id = this.routeDefinitionId || this.definitions.find(item => item.id === reload?.id)?.id;
       if (this.projectsError || this.definitionsError)
         this.routeError = this.projectsError || this.definitionsError;
-      else if (this.routeDefinitionId)
-        await this.openDefinition(this.routeDefinitionId, true, true);
-      else if (!this.projects.some((project) => project.id === this.routeProjectId))
+      else if (id)
+        await this.openDefinition(id, true, true, reload?.id === id ? reload.token : undefined);
+      else if (this.routeProjectId && !this.projects.some((project) => project.id === this.routeProjectId))
         this.routeError = 'This project does not exist or is not available in the selected team.';
-      else await this.selectProject(this.routeProjectId, true);
+      else if (this.routeProjectId) await this.selectProject(this.routeProjectId, true);
     }
     this.routeLoading = false;
     const example =
@@ -629,6 +632,11 @@ export class App implements OnInit, OnDestroy {
       generation === this.documentGeneration &&
       snapshot === this.editSnapshot()
     );
+  }
+
+  @HostListener('window:pagehide', ['$event'])
+  prepareReload(event: PageTransitionEvent): void {
+    if (!event.persisted) this.edit.prepareReload();
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -785,7 +793,7 @@ export class App implements OnInit, OnDestroy {
     this.notify('Example loaded with test input. Review the steps before saving or testing.');
   }
 
-  async openDefinition(id: string, discardConfirmed = false, fromRoute = false): Promise<void> {
+  async openDefinition(id: string, discardConfirmed = false, fromRoute = false, resumeToken?: string): Promise<void> {
     if (this.projectBusy || this.versions.saving || this.openingDefinitionId) return;
     if (!fromRoute && this.router && this.routeDefinitionId !== id) {
       await this.router.navigateByUrl(definitionUrl(id));
@@ -813,7 +821,7 @@ export class App implements OnInit, OnDestroy {
       this.builderOpen = true;
       this.syncJson();
       this.message = '';
-      await this.edit.refreshEditLock();
+      if (!resumeToken || !(await this.edit.editWorkflow(resumeToken))) await this.edit.refreshEditLock();
     } catch (error) {
       if (fromRoute) this.routeError = this.errorText(error);
       this.handleError(error);
@@ -1642,6 +1650,10 @@ export class App implements OnInit, OnDestroy {
         return app.builderOpen;
       },
       canEdit: () => app.auth.canEdit(),
+      editorScope: () => {
+        const user = app.auth.profile()?.user.id, org = app.auth.organizationId(), team = app.auth.teamId();
+        return user && org && team ? JSON.stringify([user, org, team]) : '';
+      },
       confirmDiscardChanges: () => app.confirmDiscardChanges(),
       replaceDefinition: (definition, saved) => app.replaceDefinition(definition, saved),
       openDefinition: (id, discardConfirmed) => app.openDefinition(id, discardConfirmed),

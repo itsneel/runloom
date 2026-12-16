@@ -162,6 +162,83 @@ test('lease acquisition fences navigation and releases the abandoned token', asy
   assert(calls.some(([, method]) => method === 'DELETE'));
 });
 
+test('reload transfers a live lease once, only to the same editor, team and path', () => {
+  const storage = new Map();
+  const location = { pathname: '/workflows/definitions/demo' };
+  const navigation = { type: 'reload' };
+  const { WorkflowEditLock } = loadTypeScript(new URL(feature + 'state/workflow-edit-lock.ts', import.meta.url), {
+    globals: {
+      location, performance: { getEntriesByType: () => [navigation] },
+      sessionStorage: {
+        setItem: (key, value) => storage.set(key, value),
+        getItem: key => storage.get(key),
+        removeItem: key => storage.delete(key),
+      },
+    },
+  });
+  const ctx = context({ isNewWorkflow: false, editorScope: () => 'alice/team' });
+  const lease = new WorkflowEditLock({}, ctx);
+  lease.editingId = ctx.definition.id = 'demo';
+  lease.editingToken = crypto.randomUUID();
+  lease.editUntil = Date.now() + 60000;
+  lease.prepareReload();
+  assert.equal(lease.takeReload().token, lease.editingToken);
+  assert.equal(lease.takeReload(), undefined);
+  for (const change of [{editorScope: () => 'bob/team'}, {editorScope: () => 'alice/other'}, {canEdit: () => false}]) {
+    lease.prepareReload();
+    assert.equal(new WorkflowEditLock({}, {...ctx, ...change}).takeReload(), undefined);
+    assert.equal(storage.size, 0);
+  }
+  lease.prepareReload();
+  navigation.type = 'navigate';
+  assert.equal(lease.takeReload(), undefined);
+  navigation.type = 'reload';
+  lease.prepareReload();
+  location.pathname += '-other';
+  assert.equal(lease.takeReload(), undefined);
+  lease.editUntil = 0;
+  lease.prepareReload();
+  assert.equal(storage.size, 0);
+});
+
+test('reload waits for an in-flight autosave before loading the latest draft', async () => {
+  const ctx = context({isNewWorkflow: false}), calls = [], token = crypto.randomUUID();
+  const api = {
+    editLock: async (_, method, sent) => {
+      assert.equal(sent, token);
+      calls.push(method);
+      return {locked: true, ttl_seconds: 90, writing: calls.length === 1};
+    },
+    getDefinition: async () => {
+      calls.push('draft');
+      return {...ctx.definition, name: 'Autosaved'};
+    },
+    setEditToken: (_, saved) => assert.equal(saved, token),
+  };
+  const lease = new WorkflowEditLock(api, ctx);
+  await lease.editWorkflow(token);
+  assert.deepEqual(calls, ['PUT', 'PUT', 'draft']);
+  assert.equal(ctx.definition.name, 'Autosaved');
+  assert.equal(lease.canEditWorkflow, true);
+});
+
+test('a rejected reload cannot take over or release an expired or replaced lock', async () => {
+  const calls = [], ctx = context({isNewWorkflow: false});
+  const api = {
+    editLock: async (_, method) => {
+      calls.push(method);
+      if (method === 'GET') return {locked: true, owner_name: 'Another editor'};
+      throw {status: 423};
+    },
+  };
+  const lease = new WorkflowEditLock(api, ctx);
+  assert.equal(await lease.editWorkflow(crypto.randomUUID()), undefined);
+  await lease.refreshEditLock();
+  assert.deepEqual(calls, ['PUT', 'GET']);
+  assert.equal(lease.canEditWorkflow, false);
+  assert.match(lease.editMessage, /Another editor/);
+});
+
 test('new draft collisions and lease renewal failures cannot enable saving', async () => {
   const ctx = context(),
     tokens = [];
