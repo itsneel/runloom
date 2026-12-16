@@ -2,7 +2,7 @@
 
 Build, publish, and run durable workflows with a visual editor and a Go runtime powered by Temporal. Runloom Studio brings together workflow development, human approvals, integrations, and execution history.
 
-[Website](https://itsneel.github.io/runloom/) · [Product overview](docs/product.md) · [Examples](examples/README.md) · [Releases](https://github.com/itsneel/runloom/releases) · [Contributing](CONTRIBUTING.md)
+[Website](https://itsneel.github.io/runloom/) · [Product overview](docs/product.md) · [Examples](examples/README.md) · [Workflow library](https://github.com/itsneel/runloom-workflows) · [Releases](https://github.com/itsneel/runloom/releases) · [Contributing](CONTRIBUTING.md)
 
 Website publication is pending as of 2026-11-18. The install command below downloads directly from GitHub.
 
