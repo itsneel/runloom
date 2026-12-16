@@ -3,6 +3,7 @@ package engine
 import (
 	"crypto/sha256"
 	"fmt"
+	"github.com/itsneel/runloom/workflows/internal/webhooks"
 	"time"
 
 	"github.com/google/uuid"
@@ -84,10 +85,12 @@ func newSignalHandlers(ctx workflow.Context, runner *interpreter, cancel workflo
 				err = workflow.ExecuteActivity(validation, "runloom.internal.validate_output", map[string]any{"schema": next.handler.InputSchema, "output": next.event.Payload}).Get(validation, nil)
 			}
 			if err == nil {
+				child.notify(ctx, "signal.received", webhooks.Event{Data: webhooks.Fields{"signal_name": next.event.SignalName, "signal_id": next.event.EventID, "handler_id": next.handler.ID}, Actor: next.event.Actor, Signal: next.event.SignalName, Payload: next.event.Payload})
 				err = child.executeSteps(ctx, next.handler.Steps, &local, false)
 			}
 			state = runner.state.SignalHandlers[next.handler.SignalName]
 			if err != nil {
+				child.notify(ctx, "signal.handler_failed", webhooks.Event{Data: webhooks.Fields{"handler_id": next.handler.ID, "signal_name": next.event.SignalName, "invocation_id": state.InvocationID}, Signal: next.event.SignalName, Failure: fmt.Sprintf("%T", err)})
 				state.Status = "failed"
 				state.Error = err.Error()
 				runner.state.SignalHandlers[next.handler.SignalName] = state
@@ -99,6 +102,7 @@ func newSignalHandlers(ctx workflow.Context, runner *interpreter, cancel workflo
 			if !child.ended {
 				state.Output = local.Steps
 			}
+			child.notify(ctx, "signal.handler_completed", webhooks.Event{Data: webhooks.Fields{"handler_id": next.handler.ID, "signal_name": next.event.SignalName, "invocation_id": state.InvocationID}, Signal: next.event.SignalName, Output: state.Output})
 			state.Completed++
 			state.Status = "listening"
 			if state.Pending > 0 {
