@@ -54,10 +54,22 @@ try {
   };
   await signIn();
   const views = page.getByRole("navigation", { name: "Review inbox views" });
-  assert.equal(await page.getByRole("navigation", { name: "Review navigation" }).getByText("Run history").count(), 0);
+  assert.equal(
+    await page
+      .getByRole("navigation", { name: "Review navigation" })
+      .getByText("Run history")
+      .count(),
+    0,
+  );
   const colors = [];
   for (const name of ["Available", "Mine", "Reminders", "Completed"]) {
-    colors.push(await views.getByRole("button", { name, exact: true }).evaluate(button => getComputedStyle(button, "::before").backgroundColor));
+    colors.push(
+      await views
+        .getByRole("button", { name, exact: true })
+        .evaluate(
+          (button) => getComputedStyle(button, "::before").backgroundColor,
+        ),
+    );
   }
   assert.equal(new Set(colors).size, 4);
   await views.getByRole("button", { name: "Run history" }).click();
@@ -99,6 +111,10 @@ try {
     });
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await page.getByText("Decision recorded.").waitFor();
+  await page.getByRole("button", { name: "My performance" }).click();
+  await page.getByLabel("Include tests").check();
+  await page.getByText("First report pending").waitFor();
+  assert.equal(await page.getByRole("cell", { name: "Approved", exact: true }).count(), 0);
 } finally {
   await page.unrouteAll({ behavior: "wait" });
   await browser.close();

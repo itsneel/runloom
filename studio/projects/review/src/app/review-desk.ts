@@ -13,6 +13,7 @@ import {
 } from "@runloom/studio-platform";
 import { DatePipe, NgTemplateOutlet } from "@angular/common";
 import { ReviewBoard, type BoardItem } from "./review-board";
+import { ReviewReport } from "./review-report";
 import { ReviewHistory } from "./review-history";
 import { ReviewSession } from "./review-session";
 
@@ -75,7 +76,7 @@ interface Change {
 
 @Component({
   selector: "rl-review",
-  imports: [ReviewBoard, NgTemplateOutlet, ReviewFields, ReviewHistory, DatePipe, ThemePicker, UiIcon],
+  imports: [ReviewReport, ReviewBoard, NgTemplateOutlet, ReviewFields, ReviewHistory, DatePipe, ThemePicker, UiIcon],
   templateUrl: "./review-desk.html",
   styleUrl: "./review-desk.scss",
 })
@@ -105,6 +106,9 @@ export class ReviewDesk implements OnInit {
   }
   closeTask() {
     if (this.busy() || !this.leave()) return;
+    this.closeTaskAfterLeave();
+  }
+  private closeTaskAfterLeave() {
     this.dirty.set(false);
     this.chosen.set(undefined);
     this.attachment.set(undefined);
@@ -190,6 +194,16 @@ export class ReviewDesk implements OnInit {
   readonly entries = signal<Partial<Record<string, string | number | boolean>>>(
     {},
   );
+  readonly report = signal<"mine" | undefined>(undefined);
+  showReport(scope: "mine") {
+    if (this.busy() || !this.team()?.role || !this.leave()) return;
+    this.closeTaskAfterLeave();
+    this.roster.set(false);
+    this.history.set(false);
+    this.notice.set("");
+    this.error.set("");
+    this.report.set(scope);
+  }
   readonly roster = signal(false);
   readonly chosen = signal<Task | undefined>(undefined);
   readonly fileName = signal("");
@@ -230,7 +244,7 @@ export class ReviewDesk implements OnInit {
       if (first) await this.switchTeam(first.id);
       clearInterval(this.inboxTimer);
       this.inboxTimer=setInterval(()=>{
-        if(!document.hidden && !this.boardDragging() && this.team() && !this.busy() && !this.chosen() && !this.roster() && !this.history() && this.view()!=="Completed")
+        if(!document.hidden && !this.boardDragging() && !this.report() && this.team() && !this.busy() && !this.chosen() && !this.roster() && !this.history() && this.view()!=="Completed")
           void this.perform(()=>this.reloadInbox(),true);
       },3000);
     });
@@ -286,6 +300,7 @@ export class ReviewDesk implements OnInit {
     this.summaries.set([]);
     this.session.reviewGroup = group || team.group || "";
     this.team.set(team);
+    if (!group || !team.role) this.report.set(undefined);
     this.history.set(false);
     this.initialRun.set(undefined);
     this.roster.set(false);
@@ -294,10 +309,11 @@ export class ReviewDesk implements OnInit {
     this.clearUpload();
     this.tasks.set([]);
     this.members.set([]);
-    await this.load();
+    if (!this.report()) await this.load();
   }
   showRoster(value: boolean) {
     if (this.busy() || !this.leave()) return;
+    this.report.set(undefined);
     this.dirty.set(false);
     this.chosen.set(undefined);
     void this.perform(async () => {
@@ -402,6 +418,7 @@ export class ReviewDesk implements OnInit {
   showHistory(task?: Pick<Task, "workflow" | "run">) {
     if (!this.leave()) return;
     this.dirty.set(false);
+    this.report.set(undefined);
     this.initialRun.set(task);
     this.roster.set(false);
     this.history.set(true);
