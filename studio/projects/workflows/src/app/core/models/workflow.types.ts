@@ -178,6 +178,7 @@ export interface WorkflowSignalHandler {
 }
 
 export interface WorkflowDefinition {
+  webhooks?: WebhookSubscription[];
   signal_handlers?: WorkflowSignalHandler[];
   layout?: { positions: Record<string, { x: number; y: number }> };
   kind?: 'main' | 'child';
@@ -397,4 +398,16 @@ export interface NodeAttribution {
   created: NodeStamp;
   updated?: NodeStamp;
   first_seen?: boolean;
+}
+
+export interface WebhookSubscription {
+  id: string;
+  name?: string;
+  destination_id: string;
+  enabled: boolean;
+  events: string[];
+  scope?: 'self' | 'children' | 'tree';
+  filters?: Record<string,string[]>;
+  payload?: { mode?: 'standard'|'custom'; include?: string[]; body?: Record<string,unknown> };
+  delivery?: { inherit_defaults?: boolean; maximum_attempts?: number; timeout_seconds?:number; max_age_hours?:number; retry_conflict?:boolean };
 }

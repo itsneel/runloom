@@ -10,6 +10,7 @@ import (
 )
 
 type Definition struct {
+	Webhooks       []Subscription  `json:"webhooks,omitempty"`
 	SignalHandlers []SignalHandler `json:"signal_handlers,omitempty"`
 	Layout         *CanvasLayout   `json:"layout,omitempty"`
 	Kind           string          `json:"kind,omitempty"`
