@@ -168,9 +168,13 @@ export class WebhookSubscriptions implements OnChanges {
     else a.splice(i, 1);
     this.preset = 'Custom';
   }
+  allSelected(d: WebhookSubscription, group: string) {
+    const events = this.events(group);
+    return events.length > 0 && events.every((event) => d.events.includes(event));
+  }
   group(d: WebhookSubscription, g: string) {
     const a = this.events(g);
-    d.events = a.every((k) => d.events.includes(k))
+    d.events = this.allSelected(d, g)
       ? d.events.filter((k) => !a.includes(k))
       : [...new Set([...d.events, ...a])];
     this.preset = 'Custom';

@@ -124,6 +124,13 @@ try {
   assert.equal(await opt.isChecked(), false);
   assert(await name.isEnabled());
   await opt.check();
+  const nodes = panel.locator('section').filter({ hasText: 'node events' });
+  await nodes.getByRole('button', { name: 'Select all' }).click();
+  await nodes.getByRole('button', { name: 'Clear all' }).waitFor();
+  assert.equal(await nodes.locator('input:checked').count(), 2);
+  await nodes.getByRole('button', { name: 'Clear all' }).click();
+  await nodes.getByRole('button', { name: 'Select all' }).waitFor();
+  assert.equal(await nodes.locator('input:checked').count(), 0);
   await panel.getByLabel('Event preset').selectOption({ label: 'Everything' });
   await panel.getByRole('button', { name: 'Save', exact: true }).click();
   await panel.getByText(/4 events · Published \+ draft/).waitFor();

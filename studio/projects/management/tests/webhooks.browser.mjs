@@ -80,7 +80,10 @@ await page.route('**/api/**', (route) => {
   if (path.endsWith('/runs')) json = runs;
   if (path.endsWith('/run-counts')) json = { completed: 2, total: 2, open: 0, failed: 0 };
   if (path.endsWith('/history')) {
-    const run = runs.find((r) => path.endsWith('/' + r.workflow_id + '/history'));
+    const linkedId = 'older run+#1';
+    const run = path.endsWith('/' + encodeURIComponent(linkedId) + '/history')
+      ? { ...runs[0], workflow_id: linkedId }
+      : runs.find((r) => path.endsWith('/' + r.workflow_id + '/history'));
     json = {
       run,
       events: [],
@@ -190,6 +193,7 @@ try {
   assert.equal(await table.getByText('API key').count(), 1);
   await capture('destinations');
   await button('Sort by name').click();
+  await table.locator('th[aria-sort=descending]').waitFor();
   assert.match(await destinations.first().innerText(), /Operations/);
   await page.setViewportSize({ width: 390, height: 844 });
   await table.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -203,6 +207,7 @@ try {
   await page.setViewportSize({ width: 1560, height: 1000 });
   const status = page.getByLabel('Filter by status');
   await status.selectOption('active');
+  await operations.waitFor({ state: 'hidden' });
   assert.equal(await destinations.count(), 1);
   assert.ok(await button('Send test event').isEnabled());
   assert.equal(await button('Previous').count(), 0);
@@ -260,6 +265,20 @@ try {
   await open('runs');
   const modal = page.getByRole('dialog', { name: 'Run details' });
   const tab = (name) => modal.getByRole('button', { name, exact: true });
+  const listUrl = page.url();
+  await button('Open run invoice-processing-1').click();
+  await tab('Execution').waitFor();
+  const linkedUrl = page.url();
+  assert.equal(linkedUrl, listUrl + '/invoice-processing-1');
+  await page.goBack();
+  await modal.waitFor({ state: 'hidden' });
+  assert.equal(page.url(), listUrl);
+  await page.goForward();
+  await tab('Execution').waitFor();
+  assert.equal(page.url(), linkedUrl);
+  await page.keyboard.press('Escape');
+  await modal.waitFor({ state: 'hidden' });
+  assert.equal(page.url(), listUrl);
   await button('Open run invoice-processing-1').click();
   await tab('Execution').waitFor();
   assert.equal(await tab('Execution').getAttribute('aria-pressed'), 'true');
@@ -289,6 +308,8 @@ try {
   await tab('Execution').click();
   await modal.getByRole('heading', { name: 'Execution timeline' }).waitFor();
   await tab('Close details').click();
+  await modal.waitFor({ state: 'hidden' });
+  assert.equal(page.url(), listUrl);
   await page.setViewportSize({ width: 390, height: 800 });
   await button('Open run invoice-processing-2').click();
   await tab('Webhooks').click();
@@ -303,6 +324,15 @@ try {
   );
   assert.ok(await tab('Replay selected (0)').isDisabled());
   await tab('Close details').click();
+  await modal.waitFor({ state: 'hidden' });
+  assert.equal(page.url(), listUrl);
+  // Direct entry has no in-app list entry to pop. Keep unrelated parameters when closing.
+  await open('runs/older%20run%2B%231?source=test');
+  await modal.getByText('older run+#1', { exact: true }).first().waitFor();
+  await modal.getByRole('heading', { name: 'Execution timeline' }).waitFor();
+  await tab('Close details').click();
+  await modal.waitFor({ state: 'hidden' });
+  assert.equal(page.url(), listUrl + '?source=test');
   assert.deepEqual(writes, [
     '/api/v1/studio/webhook-destinations',
     '/api/v1/studio/webhook-deliveries',

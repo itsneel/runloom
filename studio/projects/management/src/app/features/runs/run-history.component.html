@@ -174,7 +174,7 @@
     <div class="dialog-content" *ngIf="selectedId && !showWebhooks">
       <p class="empty" *ngIf="detailBusy && !detail">Loading run details…</p>
       <p class="empty error" role="alert" *ngIf="detailError">
-        {{ detailError }} <button (click)="open(selectedId)">Retry details</button>
+        {{ detailError }} <button (click)="loadDetails(selectedId)">Retry details</button>
       </p>
       <form class="terminate-form" *ngIf="canTerminate && terminationOpen && detail?.run?.temporal_status === 'running'" (ngSubmit)="terminate()">
         <h3>Terminate this run?</h3>

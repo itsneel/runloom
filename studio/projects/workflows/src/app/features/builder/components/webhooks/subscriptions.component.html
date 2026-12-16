@@ -64,7 +64,10 @@
       @for (g of groups; track g) {
         <section>
           <div class="bar">
-            <strong>{{ g }} events</strong><button (click)="group(d, g)">Toggle all</button>
+            <strong>{{ g }} events</strong>
+            <button type="button" (click)="group(d, g)" [disabled]="!events(g).length">
+              {{ allSelected(d, g) ? 'Clear all' : 'Select all' }}
+            </button>
           </div>
           <div class="choices">
             @for (k of events(g); track k) {
