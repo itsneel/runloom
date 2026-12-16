@@ -1,7 +1,18 @@
-<div class="workspace">
-  <aside class="sidebar">
+<div class="workspace" [class.sidebar-collapsed]="compact()">
+  <ng-template #sidebarContent>
     <div class="brand">
-      <img src="favicon.svg" width="32" height="32" alt="" />Runloom
+      <img src="favicon.svg" width="30" height="30" alt="" />
+      <strong>Runloom</strong>
+      <button
+        type="button"
+        class="sidebar-toggle"
+        aria-controls="review-sidebar"
+        [attr.aria-label]="mobile() ? 'Close sidebar' : compact() ? 'Expand sidebar' : 'Collapse sidebar'"
+        [attr.aria-expanded]="!compact()"
+        (click)="toggleSidebar()"
+      >
+        <runloom-icon name="sidebar" />
+      </button>
     </div>
     <nav aria-label="Review navigation">
       @if(team(); as team) {
@@ -10,19 +21,19 @@
         [disabled]="busy()"
         (click)="showRoster(false)"
       >
-        <runloom-icon name="check" /> Inbox
+        <runloom-icon name="check" /><span>Inbox</span>
       </button>
       @if(team.role) {
         <button [attr.aria-current]="history()?'page':null" [disabled]="busy()" (click)="showHistory()">
-          <runloom-icon name="workflow" /> Cases
+          <runloom-icon name="workflow" /><span>Cases</span>
         </button>
         <button [attr.aria-current]="report()==='mine'?'page':null" [disabled]="busy()" (click)="showReport('mine')">
-          <runloom-icon name="analytics" /> My performance
+          <runloom-icon name="target" /><span>My performance</span>
         </button>
       }
       @if(team.role==='review_manager') {
         <button [attr.aria-current]="report()==='team'?'page':null" [disabled]="busy()" (click)="showReport('team')">
-          <runloom-icon name="team" /> Team performance
+          <runloom-icon name="analytics" /><span>Team performance</span>
         </button>
       }
       @if(team.manage) {
@@ -31,19 +42,19 @@
         [disabled]="busy()"
         (click)="showRoster(true)"
       >
-        <runloom-icon name="team" /> Team members
+        <runloom-icon name="team" /><span>Team members</span>
       </button>
       } }
     </nav>
     <div class="sidebar-foot">
-      <runloom-theme-picker />
+      <runloom-theme-picker [compact]="compact()" />
       @if(signedIn()) {
       <div class="account-row">
         <button
           type="button"
           class="profile-button"
           aria-label="My account"
-          title="My account"
+          [attr.title]="compact() ? null : 'My account'"
           (click)="profile.showModal()"
         >
           <span class="avatar" aria-hidden="true">{{ initials }}</span>
@@ -56,7 +67,7 @@
           type="button"
           class="signout"
           aria-label="Sign out"
-          title="Sign out"
+          [attr.title]="compact() ? null : 'Sign out'"
           (click)="session.signOut()"
         >
           <runloom-icon name="logout" />
@@ -96,10 +107,45 @@
       </dialog>
       }
     </div>
-  </aside>
+  </ng-template>
+  @if (mobile()) {
+    <dialog #drawer id="review-sidebar" class="sidebar" aria-label="Review sidebar" closedby="any">
+      <ng-container *ngTemplateOutlet="sidebarContent" />
+    </dialog>
+  } @else {
+    <aside
+      id="review-sidebar"
+      class="sidebar"
+      aria-label="Review sidebar"
+      (mouseover)="showRailTooltip($event)"
+      (focusin)="showRailTooltip($event)"
+      (mouseleave)="hidePointerTooltip()"
+      (focusout)="railTooltip.set(null)"
+      (keydown.escape)="railTooltip.set(null)"
+      (click)="railTooltip.set(null)"
+      (scroll)="railTooltip.set(null)"
+    >
+      <ng-container *ngTemplateOutlet="sidebarContent" />
+    </aside>
+    @if (railTooltip(); as tip) {
+      <div class="rail-tooltip" role="tooltip" [style.top.px]="tip.top">{{ tip.label }}</div>
+    }
+  }
   <div class="content">
     <header class="topbar">
       <div class="crumb">
+        @if (mobile()) {
+          <button
+            type="button"
+            class="sidebar-toggle"
+            aria-label="Toggle workspace sidebar"
+            aria-controls="review-sidebar"
+            aria-haspopup="dialog"
+            (click)="toggleSidebar()"
+          >
+            <runloom-icon name="sidebar" />
+          </button>
+        }
         <runloom-icon name="shield" /> Review desk @if(team()){<span
           aria-hidden="true"
           >/</span

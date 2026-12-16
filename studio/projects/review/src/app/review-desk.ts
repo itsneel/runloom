@@ -82,6 +82,52 @@ interface Change {
 })
 export class ReviewDesk implements OnInit {
   readonly session = new ReviewSession();
+  @ViewChild("drawer") private drawer?: ElementRef<HTMLDialogElement>;
+  readonly mobile = signal(window.innerWidth < 900);
+  private readonly sidebarCollapsed = signal(false);
+  readonly compact = computed(() => !this.mobile() && this.sidebarCollapsed());
+  readonly railTooltip = signal<{
+    label: string;
+    top: number;
+    fromFocus: boolean;
+  } | null>(null);
+
+  @HostListener("window:resize")
+  resizeSidebar() {
+    this.railTooltip.set(null);
+    this.mobile.set(window.innerWidth < 900);
+  }
+
+  toggleSidebar() {
+    const drawer = this.drawer?.nativeElement;
+    if (drawer) {
+      if (drawer.open) drawer.close();
+      else drawer.showModal();
+      return;
+    }
+    this.sidebarCollapsed.update((collapsed) => !collapsed);
+  }
+
+  showRailTooltip(event: Event) {
+    if (!this.compact()) return;
+    const button = (event.target as Element).closest("button");
+    if (!button || button.disabled || button.closest("dialog, [popover]")) {
+      this.hidePointerTooltip();
+      return;
+    }
+    const label = button.getAttribute("aria-label") || button.textContent.trim();
+    const rect = button.getBoundingClientRect();
+    this.railTooltip.set({
+      label,
+      top: Math.max(24, Math.min(window.innerHeight - 24, rect.top + rect.height / 2)),
+      fromFocus: event.type === "focusin",
+    });
+  }
+
+  hidePointerTooltip() {
+    if (!this.railTooltip()?.fromFocus) this.railTooltip.set(null);
+  }
+
   readonly teams = signal<Team[]>([]);
   readonly team = signal<Team | undefined>(undefined);
   readonly tasks = signal<Task[]>([]);
@@ -198,6 +244,7 @@ export class ReviewDesk implements OnInit {
   showReport(scope: "mine" | "team") {
     if (scope === "team" && this.team()?.role !== "review_manager") return;
     if (this.busy() || !this.team()?.role || !this.leave()) return;
+    this.drawer?.nativeElement.close();
     this.closeTaskAfterLeave();
     this.roster.set(false);
     this.history.set(false);
@@ -314,6 +361,7 @@ export class ReviewDesk implements OnInit {
   }
   showRoster(value: boolean) {
     if (this.busy() || !this.leave()) return;
+    this.drawer?.nativeElement.close();
     this.report.set(undefined);
     this.dirty.set(false);
     this.chosen.set(undefined);
@@ -418,6 +466,7 @@ export class ReviewDesk implements OnInit {
   }
   showHistory(task?: Pick<Task, "workflow" | "run">) {
     if (!this.leave()) return;
+    this.drawer?.nativeElement.close();
     this.dirty.set(false);
     this.report.set(undefined);
     this.initialRun.set(task);

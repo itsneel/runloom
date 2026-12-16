@@ -12,7 +12,7 @@ textarea {
   font: inherit;
 }
 
-rl-review .sidebar-foot runloom-theme-picker > button.trigger {
+rl-review .sidebar-foot runloom-theme-picker > button.trigger:not(.compact) {
   --rl-icon-size: 18px;
   min-height: 34px;
   gap: 20px;
