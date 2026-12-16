@@ -39,6 +39,12 @@ export class ReviewReport {
   readonly session = input.required<ReviewSession>();
   readonly group = input.required<string>();
   readonly team = input.required<string>();
+  readonly scope = input.required<"mine" | "team">();
+  readonly reviewer = signal("");
+  readonly filterGroup = signal("");
+  readonly dimension = signal<"reviewer" | "group" | "definition" | "task">(
+    "reviewer",
+  );
   readonly inspect = output<Visit>();
   readonly busy = signal(false);
   readonly error = signal("");
@@ -59,9 +65,12 @@ export class ReviewReport {
     effect((onCleanup) => {
       this.team();
       this.group();
+      this.scope();
       onCleanup(() => this.generation++);
       untracked(() => {
         this.workflow.set("");
+        this.reviewer.set("");
+        this.filterGroup.set("");
         this.includeTests.set(false);
         void this.load();
       });
@@ -92,7 +101,9 @@ export class ReviewReport {
         const data = await this.session().call<Page>(
           "teams/" +
             encodeURIComponent(this.team()) +
-            "/reports?scope=mine&offset=" +
+            "/reports?scope=" +
+            this.scope() +
+            "&offset=" +
             offset,
         );
         if (id !== this.generation) return;
@@ -131,9 +142,20 @@ export class ReviewReport {
   readonly workflows = computed(() =>
     [...new Set(this.available().map((r) => r.definition))].sort(),
   );
+  readonly groups = computed(() =>
+    [...new Set(this.available().map((r) => r.group))].sort(),
+  );
+  readonly reviewers = computed(() =>
+    [
+      ...new Set(this.available().map((r) => r.reviewer || "Unassigned")),
+    ].sort(),
+  );
   readonly selected = computed(() =>
     this.available().filter(
-      (r) => !this.workflow() || r.definition === this.workflow(),
+      (r) =>
+        (!this.workflow() || r.definition === this.workflow()) &&
+        (!this.filterGroup() || r.group === this.filterGroup()) &&
+        (!this.reviewer() || (r.reviewer || "Unassigned") === this.reviewer()),
     ),
   );
   readonly rows = computed(() => {
@@ -144,6 +166,40 @@ export class ReviewReport {
         (a, b) =>
           Date.parse(b.ended || b.opened) - Date.parse(a.ended || a.opened),
       );
+  });
+  readonly workload = computed(() => {
+    const groups = new Map<string, Visit[]>();
+    for (const row of this.rows()) {
+      const key =
+        this.dimension() === "task"
+          ? row.definition + " / " + row.task.split(":")[0]
+          : row[this.dimension()] || "Unassigned";
+      const list = groups.get(key) || [];
+      list.push(row);
+      groups.set(key, list);
+    }
+    return [...groups]
+      .map(([name, rows]) => ({ name, ...summarize(rows) }))
+      .sort(
+        (a, b) =>
+          b.overdue - a.overdue ||
+          b.open - a.open ||
+          a.name.localeCompare(b.name),
+      );
+  });
+  readonly aging = computed(() => {
+    const result = [
+      { name: "Under 1 day", count: 0 },
+      { name: "1–3 days", count: 0 },
+      { name: "3–7 days", count: 0 },
+      { name: "7+ days", count: 0 },
+    ];
+    for (const row of this.rows())
+      if (!row.outcome) {
+        const days = (this.now() - Date.parse(row.opened)) / 86400000;
+        result[days < 1 ? 0 : days < 3 ? 1 : days < 7 ? 2 : 3].count++;
+      }
+    return result;
   });
   readonly stats = computed(() => summarize(this.rows()));
   readonly daily = computed(() => {

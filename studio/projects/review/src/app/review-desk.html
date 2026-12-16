@@ -17,6 +17,11 @@
           <runloom-icon name="analytics" /> My performance
         </button>
       }
+      @if(team.role==='review_manager') {
+        <button [attr.aria-current]="report()==='team'?'page':null" [disabled]="busy()" (click)="showReport('team')">
+          <runloom-icon name="team" /> Team performance
+        </button>
+      }
       @if(team.manage) {
       <button
         [attr.aria-current]="roster()?'page':null"
@@ -100,7 +105,7 @@
         >}
       </div>
       @if(team();as current){
-      @if(!roster() && (current.groups?.length ?? 0) > 1){
+      @if(!roster() && report()!=='team' && (current.groups?.length ?? 0) > 1){
       <label class="team-select">Review group
         <select #groupSelect [value]="session.reviewGroup" [disabled]="busy()" (change)="selectGroup(groupSelect.value);groupSelect.value=session.reviewGroup">
           @for(group of current.groups;track group){<option [value]="group">{{group}}</option>}
@@ -127,9 +132,9 @@
       <div class="heading">
         <div>
           <h1>
-            {{roster()?'Review team':report()?'My performance':'Review inbox'}}
+            {{roster()?'Review team':report()==='team'?'Team performance':report()?'My performance':'Review inbox'}}
           </h1>
-          <p>{{roster() || !current.role ? current.name : session.reviewGroup}}</p>
+          <p>{{roster() || report()==='team' || !current.role ? current.name : session.reviewGroup}}</p>
         </div>
         @if(!history() && !report()){<button (click)="refresh()" [disabled]="busy()">
           Refresh</button
@@ -150,8 +155,8 @@
         </p>
       </section>
       }
-      @if(report() && team()?.role){
-        <rl-review-report [team]="team()!.id" [session]="session" [group]="session.reviewGroup" (inspect)="showHistory($event)" />
+      @if(report();as scope){
+        <rl-review-report [scope]="scope" [team]="team()!.id" [session]="session" [group]="session.reviewGroup" (inspect)="showHistory($event)" />
       }
       @if(!roster() && !report() && team()?.role){
         <nav aria-label="Review inbox views" class="queue-tabs">

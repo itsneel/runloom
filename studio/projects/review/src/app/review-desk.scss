@@ -645,3 +645,12 @@ td:last-child {
   .notice { margin: 12px 20px 0; }
   .detail { border: 0; box-shadow: none; }
 }
+
+.sidebar nav button {
+  text-align: left;
+  padding-inline: 9px;
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  .sidebar nav { flex-wrap: wrap; }
+}
