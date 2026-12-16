@@ -12352,7 +12352,7 @@
         "tags": [
           "Events"
         ],
-        "summary": "List up to 25 deliveries or inspect one by ID",
+        "summary": "List up to 25 deliveries for one run or inspect one by ID",
         "description": "Required access: team viewer/editor/admin. Set id for details. Only team editors and administrators can view retained payloads.",
         "x-required-role": "team viewer/editor/admin",
         "parameters": [
@@ -12364,6 +12364,15 @@
               "type": "string"
             },
             "description": "Select an authorized team; cross-team run IDs are rejected before engine access."
+          },
+          {
+            "name": "run_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Temporal run ID from the selected execution."
           },
           {
             "name": "id",
@@ -12394,15 +12403,6 @@
           },
           {
             "name": "workflow_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": ""
-          },
-          {
-            "name": "run_id",
             "in": "query",
             "required": false,
             "schema": {
@@ -12568,7 +12568,7 @@
         "tags": [
           "Events"
         ],
-        "summary": "Retry, cancel or replay up to 100 deliveries",
+        "summary": "Retry, cancel or replay up to 100 deliveries from one run",
         "description": "Required access: team editor/admin. Reuse the request UUID on replay after a lost acknowledgement. Inspect the per-delivery results.",
         "x-required-role": "team editor/admin",
         "parameters": [
@@ -12580,6 +12580,15 @@
               "type": "string"
             },
             "description": "Select an authorized team; cross-team run IDs are rejected before engine access."
+          },
+          {
+            "name": "run_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Temporal run ID from the selected execution."
           }
         ],
         "responses": {

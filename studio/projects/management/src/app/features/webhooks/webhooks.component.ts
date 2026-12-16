@@ -1,4 +1,3 @@
-import { WebhookHistory } from './history.component';
 import { Component, ElementRef, Input, OnChanges, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -47,7 +46,7 @@ type List = {
 };
 @Component({
   selector: 'runloom-webhooks',
-  imports: [WebhookHistory, FormsModule, TableAction, KeyValuePipe],
+  imports: [FormsModule, TableAction, KeyValuePipe],
   templateUrl: './webhooks.component.html',
   styleUrls: [
     '../../shared/styles/management-forms.scss',
@@ -76,13 +75,6 @@ export class Webhooks implements OnChanges {
   imports = '';
   headers = '';
   secretHeaders = '';
-  tab = 'Destinations';
-  get targets() {
-    return Object.fromEntries(this.list().items.map((t) => [t.id!, t.name])) as Record<
-      string,
-      string
-    >;
-  }
   query = '';
   status = '';
   page = 0;
@@ -131,7 +123,9 @@ export class Webhooks implements OnChanges {
     return this.desc ? rows.reverse() : rows;
   }
   open(d?: Target) {
-    this.draft = d ? structuredClone(d) : { ...blank(), unsigned: this.list().signing_default === false };
+    this.draft = d
+      ? structuredClone(d)
+      : { ...blank(), unsigned: this.list().signing_default === false };
     if (this.list().signing_required) this.draft.unsigned = false;
     this.imports = '';
     this.notice.set('');

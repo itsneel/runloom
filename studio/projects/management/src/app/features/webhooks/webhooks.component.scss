@@ -68,6 +68,10 @@ dialog .tools {
   padding: 8px 0;
   z-index: 1;
 }
+dialog::backdrop {
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
 dialog[open] {
   display: block;
 }
@@ -79,4 +83,26 @@ dialog {
 }
 pre {
   white-space: pre-wrap;
+}
+
+.filters input[type='search'] {
+  width: 15rem;
+}
+dialog.attempts {
+  width: min(640px, calc(100% - 32px));
+  max-height: 80dvh;
+  background: var(--rl-surface);
+  color: var(--rl-ink);
+  border: 1px solid var(--rl-border);
+  border-radius: 12px;
+  padding: 0 20px 20px;
+  &::backdrop {
+    background: rgb(15 23 42 / 40%);
+  }
+  pre {
+    overflow: auto;
+    padding: 12px;
+    border: 1px solid var(--rl-border);
+    border-radius: 6px;
+  }
 }

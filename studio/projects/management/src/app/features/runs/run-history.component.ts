@@ -47,7 +47,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   readonly tagsOf = runTags;
   runs: RunRecord[] = [];
   detail?: RunHistory;
-  showWebhooks=false;
+  showWebhooks = false;
   selectedId = '';
   search = '';
   workflow = '';
@@ -265,7 +265,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     const generation = this.generation,
       detailGeneration = ++this.detailGeneration;
     const reveal = this.selectedId !== id;
-    if(reveal)this.showWebhooks=false;
+    if (reveal) this.showWebhooks = false;
     this.selectedId = id;
     if (reveal) { this.detail = undefined; this.resetDownload(); this.resetTermination(); }
     this.detailError = '';
@@ -364,7 +364,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.detailsDialog?.nativeElement.close();
     clearTimeout(this.detailTimer);
     this.detailGeneration++;
-    this.showWebhooks=false;
+    this.showWebhooks = false;
     this.selectedId = '';
     this.detail = undefined;
     this.detailError = '';

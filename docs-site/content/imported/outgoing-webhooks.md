@@ -88,7 +88,7 @@ Use the [Go helper](../sdk/go-webhooks/verify.go) or [Node.js helper](../sdk/nod
 
 Runloom uses at-least-once attempts. A timeout can occur after the receiver commits its work. A successful delivery requires HTTP 2xx. The default is **three total attempts**, initially 30 seconds apart with exponential backoff, a 15-second request timeout and a 24-hour delivery window. Timeouts, transient connection errors, 408, 425, 429 and server errors can retry. HTTP 409 retries only when configured. HTTP 429 and 503 can supply `Retry-After`. HTTP 410 suspends the destination. A redirect, policy denial or certificate failure needs investigation.
 
-In **Webhooks**, choose **Deliveries** or **Failed deliveries**. For a single execution, open **Run details** and choose **Webhooks**. Inspect the status, timestamps, duration, response code and attempt history. Response bodies are discarded. Viewers can inspect metadata. Editors and administrators can inspect retained payloads, retry a waiting delivery, cancel future attempts or select terminal deliveries for bulk replay. Only administrators can change existing destinations, rotate keys, revoke, suspend, resume or delete. Editors can create and test destinations.
+Open **Run history**, open the run and switch from **Execution** to **Webhooks**. Select **Failed** in the status filter to isolate failures. Counts, filters and bulk actions cover only this execution. The main **Webhooks** page manages shared destinations. Inspect the status, timestamps, duration, response code and attempt history. Response bodies are discarded. Viewers can inspect metadata. Editors and administrators can inspect retained payloads, retry a waiting delivery, cancel future attempts or select terminal deliveries for bulk replay. Only administrators can change existing destinations, rotate keys, revoke, suspend, resume or delete. Editors can create and test destinations.
 
 Replay sends real requests and can repeat downstream actions. Confirm the original outcome first. A cancelled request already in flight may still reach the receiver. Replay requires a retained payload and an active, unchanged recipient. Missing or invalid payloads require correcting the mapping and generating a new event.
 
@@ -103,10 +103,10 @@ Use a [Studio bearer token and team header](studio-api.md) with `/api/v1/studio`
 | `PUT /webhook-destinations/{id}` | Replace with the current revision. Refresh after a conflict. |
 | `POST /webhook-destinations/{id}/{action}` | Use `test`, `rotate`, `revoke`, `suspend` or `resume`. Test returns a delivery result. Inspect its status even on HTTP 200. |
 | `DELETE /webhook-destinations/{id}` | Remove an unused destination. |
-| `GET /webhook-deliveries` | Filter by `run_id`, `workflow_id`, `destination_id`, `event`, `status` or `failed=true`. Page by `offset` in increments of 25. Use `id` to inspect one record. |
-| `POST /webhook-deliveries` | Send `{"action":"replay","ids":["del_example"],"request_id":"22222222-2222-4222-8222-222222222222"}`. Actions also include `retry` and `cancel`. |
+| `GET /webhook-deliveries?run_id={run_id}` | Filter by `workflow_id`, `destination_id`, `event`, `status` or `failed=true`. Page by `offset` in increments of 25. Use `id` to inspect one record. |
+| `POST /webhook-deliveries?run_id={run_id}` | Send `{"action":"replay","ids":["del_example"],"request_id":"22222222-2222-4222-8222-222222222222"}`. Actions also include `retry` and `cancel`. |
 
-Control requests accept 1–100 IDs. Check each result in the HTTP 200 response. Accepted means queued. Reuse the same request UUID when retrying a replay after losing the response. Recheck destination state before repeating a create or rotate. Errors use `{"detail":"…" }`. Expect 401 or 403 for access failures, 404 for missing resources, 409 for conflicts, 422 for invalid data and 5xx for service failures.
+Both delivery routes require exactly one `run_id` query parameter. Use the selected execution’s `temporal_run_id` from Studio run history. A missing run ID returns 422. A delivery belonging to another execution returns 404 on inspection and `unavailable` in control results. Control requests accept 1–100 IDs. Check each result in the HTTP 200 response. Accepted means queued. Reuse the same request UUID when retrying a replay after losing the response. Recheck destination state before repeating a create or rotate. Errors use `{"detail":"…" }`. Expect 401 or 403 for access failures, 404 for missing resources, 409 for conflicts, 422 for invalid data and 5xx for service failures.
 
 ## Operator settings
 
