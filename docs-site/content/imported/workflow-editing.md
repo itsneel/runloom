@@ -1,5 +1,9 @@
 # Exclusive workflow editing
 
+In Runloom Studio, select **Switch workflow** beside the workflow name. Search the team’s workflows by name, project or ID. Select a result or use the arrow keys and Enter. Escape closes the list. If you have unsaved changes, choose **Keep editing** to stay or **Discard changes** to switch. The back arrow returns to the workflow list for the current project.
+
+Hover over a toolbar icon or focus it with the keyboard to see its action and any shortcut. The version badge opens version history.
+
 1. Saved workflows open as read-only previews. When an editor or admin clicks a canvas node, Studio reserves the workflow, reloads the latest draft and opens that node for editing. The trigger and signal handler entries also start editing. **Edit workflow** reserves the workflow directly from the toolbar. The latest draft is loaded after acquisition, so an old preview cannot overwrite newer edits. Viewers cannot acquire locks.
 2. Other team members and other tabs, including tabs belonging to the same person, remain read-only. The banner identifies the current editor. Reading definitions/history and executing published versions remain available according to the user's role.
 3. Studio renews the 90-second lease every 20 seconds. **Finish editing**, switching workflows/teams, and signing out release it. Closing a browser or losing its connection can leave the lease until expiry. The UI stops permitting edits before its local renewal deadline and blocks saving on renewal failure; unsaved content remains available through the read-only JSON panel. Copy it before choosing **Edit workflow** again, which confirms discard and reloads the latest draft. Locks are not force-stealable, including by administrators.
@@ -26,7 +30,7 @@ Implemented source behavior verified on 2026-11-09 with the workflows applicatio
 
 In text inputs, textareas, editable content and code editors, undo/redo retain their native text-editing behavior. Workflow undo and redo do not run behind an open dialog, in read-only mode, during a save, or while node JSON is invalid. **Save** remains subject to editing access and unfinished-JSON checks. The shortcut guide and toolbar buttons provide discoverable alternatives to memorizing shortcuts.
 
-With a workflow open and focus outside text fields and dialogs, press **E** to start editing, **Shift + P** to review and confirm publication, **A** to search for a node, or **V** to check the draft. Press **T** to review test inputs, **H** to open History, or **?** to open the keyboard guide. These keys follow the corresponding button’s availability. Opening test inputs leaves execution under your control.
+With a workflow open and focus outside text fields and dialogs, press **E** to start editing, **Shift + P** to review and confirm publication, **A** to search for a node, or **V** to check the draft. Use **B** to return to the workflow list, **W** to switch workflows or **J** to open the workflow JSON. Press **T** to review test inputs, **H** to open History, or **?** to open the keyboard guide. These keys follow the corresponding button’s availability. Opening test inputs leaves execution under your control.
 
 ## Visual graph and parallel paths
 

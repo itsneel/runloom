@@ -1,3 +1,4 @@
+import { WorkflowSwitcher } from './components/workflow-switcher/workflow-switcher.component';
 import {ReviewFormEditor} from './review-form-editor.component';
 import { injectTeamStorage } from './state/team-storage';
 import { PublishDialog } from './components/publish-dialog/publish-dialog.component';
@@ -66,7 +67,7 @@ import {
   imports: [ReviewFormEditor,
     PublishDialog,
     PublishHistoryComponent,
-    SignalHandlers, WebhookSubscriptions,
+    SignalHandlers, WebhookSubscriptions, WorkflowSwitcher,
     CommonModule,
     FormsModule,
     CodeEditor,
@@ -86,10 +87,11 @@ import {
   ],
   providers: [WorkflowApiService],
   selector: 'runloom-studio',
-  styleUrl: './workflow-builder.component.scss',
+  styleUrls: ['./workflow-builder.component.scss', './editor-header.scss'],
   templateUrl: './workflow-builder.component.html',
 })
 export class App implements OnInit, OnDestroy {
+  readonly shortcutModifier = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '') ? '⌘' : 'Ctrl';
   private nodeReturnFocus?: HTMLElement;
   nodeSaveError = '';
   @ViewChild('nodeSettings') set nodeSettings(ref: ElementRef<HTMLDialogElement> | undefined) {
@@ -292,7 +294,7 @@ export class App implements OnInit, OnDestroy {
             ? 'Shift+P'
             : ''
           : event.key.toUpperCase();
-    if (!['E', 'Shift+P', 'A', 'V', 'T', 'H', '?'].includes(key)) return;
+    if (!['E', 'Shift+P', 'A', 'V', 'T', 'H', 'B', 'W', 'J', '?'].includes(key)) return;
     const root = this.host.nativeElement;
     const button = root.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="${key}"]`);
     if (!button || button.disabled) return;

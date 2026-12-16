@@ -133,8 +133,85 @@ try {
   assert.equal(await page.getByLabel('Workflow name', {exact: true}).inputValue(), 'Billing approval');
   assert.equal(await page.getByLabel('Workflow name', {exact: true}).isDisabled(), true);
   await page.getByRole('button', {name: 'Edit workflow', exact: true}).click();
+  const toolbar = page.locator('.editor-header');
+  const switcher = toolbar.getByRole('button', {name: 'Switch workflow'});
+  const search = page.getByRole('combobox', {name: 'Search workflows'});
+  const captureHeader = async name => {
+    if (process.env.RUNLOOM_SCREENSHOT_DIR) await page.screenshot({
+      path: `${process.env.RUNLOOM_SCREENSHOT_DIR}/editor-${name}.png`, animations: 'disabled',
+      clip: page.viewportSize().width > 640 ? {x: 0, y: 0, width: page.viewportSize().width, height: 396} : undefined,
+    });
+  };
+  const modifier = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl');
+  const tips = {
+    'Back to workflows': 'Back (B)', 'Switch workflow': 'Switch workflow (W)',
+    'Draft · History': 'Version history (H)', Undo: 'Undo (' + modifier + '+Z)',
+    Redo: 'Redo (' + modifier + '+Shift+Z)', 'Keyboard shortcuts': 'Keyboard shortcuts (?)',
+    JSON: 'Workflow JSON (J)', Save: 'Save draft (' + modifier + '+S)',
+    Publish: 'Publish (Shift+P)', 'Test workflow': 'Test workflow (T)',
+  };
+  for (const [name, tip] of Object.entries(tips)) {
+    const button = toolbar.getByRole('button', {name, exact: true});
+    await button.hover();
+    assert.equal(await button.evaluate(el => getComputedStyle(el, '::after').content), JSON.stringify(tip));
+    if (name === 'Save') await captureHeader('tooltip');
+  }
+  await page.keyboard.press('j');
+  await page.getByRole('button', {name: 'Close JSON editor'}).click();
+  await page.mouse.move(0,0);
+  await captureHeader('desktop');
+  await page.keyboard.press('w');
+  await search.waitFor();
+  await captureHeader('switcher');
+  await switcher.click();
+  await search.waitFor({state: 'hidden'});
+  await switcher.click();
+  await search.waitFor();
+  assert(await search.evaluate(el => el === document.activeElement));
+  await search.press('ArrowDown');
+  await page.waitForFunction(() => {
+    const focused = document.querySelector('[aria-label="Search workflows"]')?.getAttribute('aria-activedescendant');
+    return focused && document.getElementById(focused)?.innerText.includes('Send confirmation');
+  });
+  await search.fill('no such project');
+  await page.getByText('No matching workflows').waitFor();
+  await page.keyboard.press('Escape');
+  await search.waitFor({state: 'hidden'});
+  await page.setViewportSize({width: 390, height: 844});
+  await page.getByRole('button', {name:'Toggle workspace sidebar',exact:true}).waitFor();
+  await switcher.click();
+  await search.waitFor();
+  const popup = await page.getByRole('dialog', {name:'Switch workflow'}).boundingBox();
+  assert(popup.x >= 0 && popup.x + popup.width <= 390);
+  await captureHeader('mobile');
+  await page.keyboard.press('Escape');
+  await search.waitFor({state: 'hidden'});
+  assert(await switcher.evaluate(el => el === document.activeElement));
+  if (process.env.RUNLOOM_SCREENSHOT_DIR) await toolbar.screenshot({path: process.env.RUNLOOM_SCREENSHOT_DIR + '/editor-compact.png', animations: 'disabled'});
+  assert(await toolbar.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.setViewportSize({width: 1440, height: 1000});
   await page.getByLabel('Workflow name', {exact: true}).fill('Unsaved edit');
-  await page.getByRole('button', {name: 'Back to workflows', exact: true}).click();
+  await switcher.click();
+  await search.fill('Messaging');
+  await search.press('Enter');
+  await page.getByRole('button', {name:'Keep editing',exact:true}).click();
+  assert.equal(await page.getByLabel('Workflow name', {exact:true}).inputValue(), 'Unsaved edit');
+  const beforeSwitch = releases;
+  await switcher.click();
+  await page.getByRole('option', {name:/Send confirmation/}).click();
+  await page.getByRole('button', {name:'Discard changes',exact:true}).click();
+  await page.waitForURL('**/workflows/definitions/child');
+  await page.waitForFunction(() => document.querySelector('input[aria-label="Workflow name"]')?.value === 'Send confirmation');
+  assert(releases > beforeSwitch, 'Switching releases the previous edit lock');
+  assert(await page.getByLabel('Workflow name', {exact: true}).isDisabled());
+  await switcher.click();
+  await search.fill('billing');
+  await search.press('Enter');
+  await page.waitForURL('**/workflows/definitions/billing');
+  await page.getByRole('button', {name: 'Edit workflow', exact: true}).click();
+  await page.getByLabel('Workflow name', {exact: true}).fill('Unsaved edit');
+  await page.getByLabel('Workflow name', {exact: true}).blur();
+  await page.keyboard.press('b');
   await page.getByRole('dialog').getByRole('button', {name: 'Keep editing', exact: true}).click();
   assert.equal(await page.getByLabel('Workflow name', {exact: true}).inputValue(), 'Unsaved edit');
   await page.getByRole('button', {name: 'Back to workflows', exact: true}).click();
@@ -165,5 +242,5 @@ try {
   assert(mobileLayout.x >= 0 && mobileLayout.x + mobileLayout.width <= 390, 'Dashboard must fit the mobile viewport');
   assert(await details('Billing approval').evaluate(el => el.getBoundingClientRect().right <= innerWidth), 'Details must remain visible on mobile');
   assert.deepEqual(errors, []);
-  console.log('PASS workflow dashboard: explicit Details, project/search/status filters, empty/error recovery, edit/discard guards, refresh, theme and mobile layout. Workflow APIs mocked; no persisted changes.');
+  console.log('PASS workflow dashboard: toolbar, switching, explicit Details, project/search/status filters, empty/error recovery, edit/discard guards, refresh, theme and mobile layout. Workflow APIs mocked; no persisted changes.');
 } finally { await browser.close(); }

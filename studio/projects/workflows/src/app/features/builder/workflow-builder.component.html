@@ -70,18 +70,19 @@
     <header class="editor-header">
       <div class="brand-block">
         <button
-          class="plain-button"
+          class="tool"
           type="button"
           [disabled]="versions.saving || edit.acquiringEdit"
+          aria-label="Back to workflows" aria-keyshortcuts="B" data-tip="Back (B)"
           (click)="showDashboard(false)"
         >
-          Back to workflows
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
         </button>
         <button
           *ngIf="showNavigationToggle"
           class="editor-sidebar-toggle"
           type="button"
-          aria-label="Toggle workspace sidebar"
+          aria-label="Toggle workspace sidebar" data-tip="Toggle workspace sidebar"
           aria-controls="workspace-sidebar"
           [attr.aria-expanded]="navigationExpanded"
           (click)="toggleNavigation.emit()"
@@ -89,13 +90,19 @@
           <runloom-icon name="sidebar" />
         </button>
         <div class="breadcrumb">
-          <span>{{ auth.team()?.name }}</span
-          ><b>/</b
-          ><input
+          <input
             aria-label="Workflow name"
+            [title]="definition.name"
             [disabled]="!edit.canEditWorkflow"
             [(ngModel)]="definition.name"
             (ngModelChange)="markChanged()"
+          />
+          <runloom-workflow-switcher
+            [definitions]="definitions"
+            [projects]="projects"
+            [currentId]="definition.id"
+            [disabled]="definitionsLoading || !!openingDefinitionId || versions.saving || projectBusy || edit.acquiringEdit"
+            (selected)="openDefinition($event)"
           />
         </div>
         <button
@@ -103,12 +110,12 @@
           type="button"
           [class.published]="definition.version > 0"
           aria-keyshortcuts="H"
-          title="History (H)"
+          [attr.aria-label]="publishLabel + ' · History'" data-tip="Version history (H)"
           (click)="versions.openVersions()"
         >
-          {{ publishLabel }} · History
+          <runloom-icon name="commit" /> {{ publishLabel }}
         </button>
-        <span class="unsaved-indicator" role="status" aria-live="polite">{{ saveStatus }}</span>
+        <span class="unsaved-indicator" [class.attention]="hasUnsavedChanges" role="status" aria-live="polite">{{ saveStatus }}</span>
         <button
           *ngIf="hasUnsavedChanges && (autosave.failed || versions.saveFailed)"
           class="plain-button"
@@ -119,72 +126,80 @@
           Retry save
         </button>
       </div>
-      <div class="header-actions">
+      <div class="header-actions" role="group" aria-label="Workflow actions">
         <span class="engine-status" [class.offline]="!connected"
           ><i></i>{{ connected ? 'Engine ready' : 'Engine offline' }}</span
         >
         <button
-          class="plain-button"
+          class="tool"
           type="button"
-          title="Undo (Ctrl/Cmd+Z)"
+          aria-label="Undo"
+          [attr.data-tip]="'Undo (' + shortcutModifier + '+Z)'"
           aria-keyshortcuts="Control+Z Meta+Z"
           [disabled]="!canUseHistory || !history.canUndo"
           (click)="restoreHistory()"
         >
-          Undo
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-6 6 6 6M3 10h11a7 7 0 0 1 7 7v2" /></svg>
         </button>
         <button
-          class="plain-button"
+          class="tool"
           type="button"
-          title="Redo (Ctrl/Cmd+Shift+Z)"
+          aria-label="Redo"
+          [attr.data-tip]="'Redo (' + shortcutModifier + '+Shift+Z)'"
           aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z"
           [disabled]="!canUseHistory || !history.canRedo"
           (click)="restoreHistory(true)"
         >
-          Redo
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 6 6-6 6m6-6H10a7 7 0 0 0-7 7v2" /></svg>
         </button>
+        <span class="tool-divider" aria-hidden="true"></span>
         <button
-          class="plain-button"
+          class="tool"
           type="button"
           aria-haspopup="dialog"
           aria-keyshortcuts="?"
-          title="Keyboard shortcuts (?)"
+          aria-label="Keyboard shortcuts"
+          data-tip="Keyboard shortcuts (?)"
           (click)="shortcuts.showModal()"
         >
-          Keyboard shortcuts
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm2 4h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8" /></svg>
         </button>
-        <button class="plain-button" type="button" (click)="openJson()">JSON</button>
+        <button class="tool" type="button" aria-label="JSON" aria-keyshortcuts="J" data-tip="Workflow JSON (J)" (click)="openJson()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H7a2 2 0 0 0-2 2v4a3 3 0 0 1-3 3 3 3 0 0 1 3 3v4a2 2 0 0 0 2 2h2M15 3h2a2 2 0 0 1 2 2v4a3 3 0 0 0 3 3 3 3 0 0 0-3 3v4a2 2 0 0 1-2 2h-2" /></svg>
+        </button>
         <button
-          class="plain-button"
+          class="tool"
           type="button"
-          title="Save draft (Ctrl/Cmd+S)"
+          [attr.aria-label]="versions.saving ? 'Saving…' : 'Save'"
+          [attr.data-tip]="'Save draft (' + shortcutModifier + '+S)'"
           aria-keyshortcuts="Control+S Meta+S"
           [disabled]="versions.saving || projectBusy || !edit.canEditWorkflow"
           (click)="versions.save()"
         >
-          {{ versions.saving ? 'Saving…' : 'Save' }}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 0v6h9V3M7 21v-8h10v8" /></svg>
         </button>
         <button
-          class="publish-button"
+          class="tool publish"
           type="button"
           [disabled]="
             versions.saving || projectBusy || !edit.canEditWorkflow || !!draftValidationError
           "
           aria-keyshortcuts="Shift+P"
-          title="Publish (Shift+P)"
+          aria-label="Publish"
+          data-tip="Publish (Shift+P)"
           (click)="versions.publish()"
         >
-          Publish
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3M6 9l6-6 6 6M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" /></svg>
         </button>
         <button
-          class="test-button"
+          class="tool test"
           type="button"
           aria-keyshortcuts="T"
-          title="Test workflow (T)"
+          [attr.aria-label]="definition.kind === 'child' ? 'Test child workflow' : 'Test workflow'"
+          [attr.data-tip]="definition.kind === 'child' ? 'Test child workflow (T)' : 'Test workflow (T)'"
           (click)="testRun.openRun()"
         >
           <runloom-icon name="play" />
-          {{ definition.kind === 'child' ? 'Test child workflow' : 'Test workflow' }}
         </button>
       </div>
     </header>
@@ -2307,6 +2322,18 @@
       <tr>
         <th scope="row">Open test inputs</th>
         <td colspan="2">T</td>
+      </tr>
+      <tr>
+        <th scope="row">Back to workflows</th>
+        <td colspan="2">B</td>
+      </tr>
+      <tr>
+        <th scope="row">Switch workflow</th>
+        <td colspan="2">W</td>
+      </tr>
+      <tr>
+        <th scope="row">Open workflow JSON</th>
+        <td colspan="2">J</td>
       </tr>
       <tr>
         <th scope="row">Open history</th>
