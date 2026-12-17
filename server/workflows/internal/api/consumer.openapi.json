@@ -21,7 +21,7 @@
         "operationId": "listWorkflows",
         "summary": "List granted workflow versions",
         "tags": ["Workflows"],
-        "description": "Requires workflows:read in token and account policy. One item per granted main version, including version 0 for explicitly granted saved drafts; no workflow steps or credentials. Schema defaults/examples are stripped. limit defaults to 50 (1–100); pass next_cursor as after until empty. Restart pagination after grants change.",
+        "description": "Requires workflows:read in token and account policy. One item per granted main version, including version 0 for explicitly granted saved drafts. Only the newest published version has is_latest=true. No workflow steps or credentials. Schema defaults/examples are stripped. limit defaults to 50 (1–100); pass next_cursor as after until empty. Restart pagination after grants change.",
         "x-required-scope": "workflows:read",
         "responses": {
           "200": {
@@ -156,7 +156,7 @@
         "operationId": "getWorkflowVersions",
         "summary": "Get accessible versions of one workflow",
         "tags": ["Workflows"],
-        "description": "Returns an items/next_cursor envelope, not a single object. Returns permitted main workflow versions, including version 0 for a granted draft. Unknown/ungranted definitions return 404. All-workflows accounts automatically include newly published versions in their team.",
+        "description": "Returns an items/next_cursor envelope, not a single object. Returns permitted main workflow versions, including version 0 for a granted draft. Unknown/ungranted definitions return 404. All-workflows accounts automatically include newly published versions in their team. is_latest is false for drafts and older versions, even when newer versions are outside the grant.",
         "x-required-scope": "workflows:read",
         "responses": {
           "200": {
@@ -508,7 +508,7 @@
             }
           }
         },
-        "description": "An explicit version is required. Use version 0 for a granted saved main draft. Draft starts execute real actions. Same key and canonical request returns the same run; changed request gives 409. Retry lost responses only with the same key. After five minutes an uncertain start fails closed for operator review.",
+        "description": "Provide a published version number, the string latest to resolve the newest publication, or version 0 for a granted saved main draft. The resolved version must be granted. Replaying the same key and selector keeps the original version across publishes. Draft starts execute real actions. Same key and canonical request returns the same run; changed request gives 409. Retry lost responses only with the same key. After five minutes an uncertain start fails closed for operator review.",
         "parameters": [
           {
             "in": "header",
@@ -1529,9 +1529,11 @@
             "type": "string"
           },
           "version": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Use a published version, or 0 for the saved main workflow draft when the account grants draft access."
+            "oneOf": [
+              { "type": "integer", "minimum": 0 },
+              { "type": "string", "enum": ["latest"] }
+            ],
+            "description": "Use a positive publication number, 0 for a granted draft, or latest for the newest publication. No published version returns 404 for an authorized workflow. An ungranted version returns 403."
           },
           "input": {
             "type": "object",
@@ -1551,6 +1553,10 @@
           },
           "version": {
             "type": "integer"
+          },
+          "is_latest": {
+            "type": "boolean",
+            "description": "True only for the current latest published version of this workflow."
           },
           "input_schema": {
             "type": "object"
@@ -1594,7 +1600,18 @@
             "type": "string"
           },
           "version": {
-            "type": "integer"
+            "type": "integer",
+            "description": "The pinned numeric version, including for requests that used latest."
+          },
+          "requested_version": {
+            "type": "string",
+            "enum": ["latest"],
+            "description": "Present for runs started with the latest alias."
+          },
+          "resolved_version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The published version selected at start. Present when requested_version is latest."
           },
           "status": {
             "type": "string",

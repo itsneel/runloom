@@ -61,7 +61,7 @@
   },
   "docs/api.md": {
     "destination": "content/imported/api.md",
-    "sha256": "ca53f34641fc7da35d00b1558158ace682e5593bf943b9907258a0bca8cf2af2"
+    "sha256": "8ad9e0131529a358031354bbad4edb95de952050de1c6ce5c466013ed46c3109"
   },
   "docs/mcp.md": {
     "destination": "content/imported/mcp.md",
@@ -69,7 +69,7 @@
   },
   "docs/consumer-api.md": {
     "destination": "content/imported/consumer-api.md",
-    "sha256": "c9487cbc1b9d8a91a8a1b18417955d8c4c905468a1a4c213ecd501866e19f79d"
+    "sha256": "40a985f8a562fc61b14ed4fc273358c82c835fd0fbc63e0f6018831ed581bdfb"
   },
   "docs/studio-api.md": {
     "destination": "content/imported/studio-api.md",
@@ -225,7 +225,7 @@
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
-    "sha256": "0712bcf0db63226d55fc7b24e3c02c909f1d081a1442d28016b3172b1aa5e2a2"
+    "sha256": "17a453b443e4e7b4bc3c68f63cbe35efda7e3f4263fc8cae1043f4490cfe560e"
   },
   "examples/order-signals.json": {
     "destination": "content/sources/examples/order-signals.json",
@@ -237,11 +237,11 @@
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
-    "sha256": "b8259ac911c554eaab512bd60c1f51c3023c07aca2852d71bb2bea60fcbd474a"
+    "sha256": "75bb34ce32dc264313ea34b66e8ea50f8a7bc725cef2f189c908e72259ef1efa"
   },
   "server/workflows/internal/consumer/model.go": {
     "destination": "content/sources/server/workflows/internal/consumer/model.go",
-    "sha256": "a0581199850f222d6b49a451a7ab6e306e7df27dd88499dc27eb7ad0e7f926e7"
+    "sha256": "eddecd107b9bc3f41b42c53226b57db1b7e4854f7d39b20a1a00dd43ec988576"
   },
   "server/workflows/internal/api/gateway.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway.go",

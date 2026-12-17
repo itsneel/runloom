@@ -24,8 +24,8 @@ A workflow definition is the reusable design. A run is one execution of a publis
 
 | Operation | Studio | Consumer |
 | --- | --- | --- |
-| List accessible workflows | Team definitions, including drafts | Explicitly granted published main versions |
-| Start a published main workflow | Editor/admin | `runs:start` and exact workflow/version grant |
+| List accessible workflows | Team definitions, including drafts | Granted main versions with `is_latest` marking the newest publication |
+| Start a published main workflow | Editor/admin | `runs:start` and a grant covering the requested number or [resolved `latest` version](consumer-api.md#follow-the-latest-published-version) |
 | List runs and get status | Authorized team's runs | `runs:read`, own root runs and retained version grant |
 | Stop permanently | Request cancellation | Request cancellation with `runs:cancel` |
 | Stop temporarily or pause on demand | No general run endpoint; design a Pause node | Not implemented |

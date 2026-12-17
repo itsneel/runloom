@@ -73,6 +73,7 @@ Illustrative HTTP 200 response:
     "id": "invoice",
     "name": "Process invoice",
     "version": 1,
+    "is_latest": true,
     "input_schema": {"type":"object","required":["invoice_id"],"properties":{"invoice_id":{"type":"string"}}},
     "full_run_data": true,
     "exposed_input_fields": null,
@@ -82,18 +83,20 @@ Illustrative HTTP 200 response:
 }
 ```
 
+Runloom Studio shows `latest → v3` in **Workflows** when version 3 is the newest publication. The saved draft is listed separately. The consumer catalog marks that same publication with `is_latest: true`. Drafts and older versions have `is_latest: false`. If the newest publication is outside the account’s grant, no visible version is marked as latest.
+
 No workflow steps, code or credentials are returned. Schema `default` and `examples` fields are removed recursively. The catalog sorts by definition ID, then version. Unknown/ungranted definition details return 404; a catalog with no visible items returns an empty array. Use `after=<next_cursor>` for subsequent pages and stop on an empty cursor. `limit` is 1–100, default 50; both list and definition-detail routes accept it. Restart catalog pagination after a grant change.
 
 Retired workflows disappear from the callable catalog. A new start against a granted retired workflow or a retired pinned child returns HTTP 409 with `workflow_retired`. An account can still inspect its existing runs with its usual grants. Retrying an acknowledged start with its original idempotency key and identical input returns the existing run ID.
 
 ## Start a workflow run
 
-`POST /api/v1/runs` requires `runs:start`, an exact version grant and `Idempotency-Key` containing 8–200 characters without leading/trailing whitespace.
+`POST /api/v1/runs` requires `runs:start`, a grant covering the resolved version and `Idempotency-Key` containing 8–200 characters without leading/trailing whitespace.
 
 | Body field | Contract |
 | --- | --- |
 | `definition_id` | Required granted main workflow ID |
-| `version` | Required. Use a positive published version or 0 for an authorized saved draft |
+| `version` | Required. Use `"latest"`, a positive publication number, or `0` for an authorized saved draft |
 | `input` | JSON object satisfying the selected version’s input schema; omitted/null becomes `{}` |
 
 ```http
@@ -120,6 +123,25 @@ Start, list and status responses distinguish three identifiers.
 | `run_id` | The Temporal Run ID recorded for the root execution. Use it to correlate the execution with `${run.run_id}` in that workflow. Runloom omits this field when the execution ID is unavailable or pending confirmation. |
 
 An accepted run still needs a worker to execute it. Repeating the same key and body under the same account resolves to the same run, including after completion. Its status can change between requests. Reusing a key with a different body returns 409 `idempotency_conflict`. After a timeout or 503, retry with the **same** key and body. Never generate a new key merely because the response was lost.
+
+### Follow the latest published version
+
+Send the exact string `"latest"` in `POST /api/v1/runs` to follow publications without editing the application. Each new run needs a new `Idempotency-Key`. For example, assume the newest publication of `invoice` is version 3.
+
+```json
+{"definition_id":"invoice","version":"latest","input":{"invoice_id":"INV-42"}}
+```
+
+The HTTP 202 response, the run list and the individual run status include the selector and its resolution. The existing `version` field stays numeric.
+
+```json
+{"id":"<id>","run_id":"01939b2a-a6f7-7110-9143-4036628cf295","definition_id":"invoice","requested_version":"latest","resolved_version":3,"version":3,"status":"running"}
+```
+
+1. Saving a draft leaves `latest` on version 3. Publishing version 4 moves `latest` for new requests. Running executions keep version 3.
+2. Retrying the original request with the same key still returns the run pinned to version 3, provided its grant remains in place. Changing `"latest"` to `3` with the same key returns HTTP 409.
+3. Runloom checks the newest publication against the current account policy. If the account only has access to version 3, a new request for `"latest"` after version 4 publishes returns HTTP 403. Runloom never substitutes an older version. Grant version 4 explicitly or use the existing team-wide policy if appropriate.
+4. A workflow without a publication has no `latest` target. An authorized lookup returns HTTP 404. An invalid selector such as `"3"`, `"Latest"` or `null` returns HTTP 422. Existing retirement and child workflow restrictions still apply.
 
 ## List runs and get status
 

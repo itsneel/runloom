@@ -77,6 +77,11 @@ try {
   assert.equal(lockReads, 0, 'Landing must not request edit locks');
   assert.equal(await page.locator('runloom-workflow-graph').count(), 0);
   assert.equal(await dashboard.locator('tbody tr').count(), 2);
+  const publishedRow = dashboard.locator('tbody tr').filter({hasText: 'Billing approval'});
+  const draftRow = dashboard.locator('tbody tr').filter({hasText: 'Customer onboarding'});
+  assert.equal((await publishedRow.locator('.badge').innerText()).trim(), 'latest → v3');
+  assert.equal((await publishedRow.locator('.draft-label').innerText()).trim(), 'Draft available');
+  assert.equal((await draftRow.locator('.badge').innerText()).trim(), 'Not published');
   assert.equal(historyReads, 0, 'History is fetched on demand');
   const historyButton = dashboard.getByRole('button', {name: 'Publish history for Billing approval'});
   const historyDialog = page.getByRole('dialog', {name: 'Publish history'});
