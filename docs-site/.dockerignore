@@ -11,6 +11,12 @@
 !src/**
 !public/**
 !content/**
+content/contracts/**
+!content/contracts/consumer.json
+!content/contracts/platform.json
+!content/contracts/studio.json
+!content/contracts/workflow.schema.json
+!scripts/sync-content.mjs
 !scripts/build-content.mjs
 !scripts/markdown.mjs
 src/app/core/content/generated/**

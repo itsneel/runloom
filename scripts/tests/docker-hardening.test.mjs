@@ -57,6 +57,17 @@ for (const directory of [...services, ...apps, 'docs-site']) {
       assert(rules.indexOf(pattern) > rules.findLastIndex(line => line.startsWith('!')), 'secret exclusions must follow all allow rules');
     }
     assert(rules.includes('!LICENSE'));
+    if (directory === 'docs-site') {
+      assert(rules.includes('!scripts/sync-content.mjs'));
+      const exclude = rules.indexOf('content/contracts/**');
+      assert(exclude > rules.indexOf('!content/**'));
+      assert.deepEqual(rules.slice(exclude + 1).filter(rule => rule.startsWith('!content/contracts/')).sort(), [
+        '!content/contracts/consumer.json',
+        '!content/contracts/platform.json',
+        '!content/contracts/studio.json',
+        '!content/contracts/workflow.schema.json',
+      ]);
+    }
   });
 }
 

@@ -91,3 +91,6 @@ jobs:
           package-manager-cache: false
       - run: npm ci --no-audit --no-fund
       - run: npm test
+      - name: Build documentation with the repository contracts
+        if: matrix.project == 'docs-site'
+        run: npm run build

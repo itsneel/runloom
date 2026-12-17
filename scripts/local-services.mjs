@@ -5,7 +5,7 @@ import { chmod, mkdir, readFile, writeFile, lstat, rename } from 'node:fs/promis
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validateDockerEndpoint } from './local-stack.mjs';
+import { syncDocsContracts, validateDockerEndpoint } from './local-stack.mjs';
 import { ensureLocalConsumer } from './local-consumer-auth.mjs';
 import { localAccountTable } from './local-account-table.mjs';
 
@@ -107,6 +107,7 @@ async function main() {
   await json('gateway.yaml',{RUNLOOM_API_ADDRESS:'0.0.0.0:8080',...discovery,RUNLOOM_ASSISTANT_URL:'http://assistant:8080',...(telemetry?{RUNLOOM_TELEMETRY_ENDPOINT:'http://127.0.0.1:4318'}:{})});
   run([...args,'--profile','local-setup','config','--quiet'],true);
   if(action==='config') { console.log(`Validated fresh ${driver} configuration for ${project}. No containers started.`); return; }
+  syncDocsContracts();
   run([...args,'build','api','auth','local-admin','workflows','worker','management','assistant','database-setup','ui','workflows-ui','management-ui','review-ui','platform-ui','docs']);
   run([...args,'up','-d','--wait','--wait-timeout','240','identity-db','mailpit','keycloak',driver,'temporal']);
   run([...args,'run','--rm','--no-deps','database-setup']);

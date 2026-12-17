@@ -8,7 +8,8 @@
     "node": "26.13.0"
   },
   "scripts": {
-    "content": "node scripts/build-content.mjs",
+    "content": "npm run sync:contracts && node scripts/build-content.mjs",
+    "sync:contracts": "node scripts/sync-content.mjs --contracts-only",
     "sync": "node scripts/sync-content.mjs",
     "sync:check": "node scripts/sync-content.mjs --check",
     "start": "npm run content && ng serve --host 127.0.0.1 --port 4400",

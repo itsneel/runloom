@@ -67,6 +67,7 @@ The key-generation command creates a new `0600` file and never prints the value 
 Compose mounts the key only into API and worker. Ensure container UID 65532 can read it without making it world-readable. For native development, set `RUNLOOM_SECRETS_KEY_FILE` to this file in both processes. To enable both consumer provisioning and workflow secrets, preserve both overlays:
 
 ```sh
+make sync-docs-contracts && \
 docker compose --project-directory . -f compose/compose.yaml -f compose/compose.consumer.yaml -f compose/compose.secrets.yaml up --build --detach --wait
 ```
 

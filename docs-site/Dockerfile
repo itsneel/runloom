@@ -9,7 +9,7 @@ COPY --chown=node:node angular.json tsconfig.json tsconfig.app.json site.config.
 COPY --chown=node:node src ./src
 COPY --chown=node:node public ./public
 COPY --chown=node:node content ./content
-COPY --chown=node:node scripts/build-content.mjs scripts/markdown.mjs ./scripts/
+COPY --chown=node:node scripts/build-content.mjs scripts/markdown.mjs scripts/sync-content.mjs ./scripts/
 RUN --network=none npm run build -- --configuration production --source-map=false
 
 FROM nginx:1.31.0-alpine-slim@sha256:241b0d0fe06250e026e7a35a008d022c9a1d3bec19442d65cc33b84d0b5dd64d

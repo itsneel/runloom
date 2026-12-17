@@ -185,7 +185,8 @@ help:
 	@echo "  make test-docs-browser     Build and run desktop/mobile browser checks"
 	@echo "  make sync-docs             Explicitly refresh packaged guides and API contracts"
 	@echo "  make check-docs-sync       Check packaged content against repository sources"
-	@echo "  make docker-build-docs     Build the independent documentation image"
+	@echo "  make sync-docs-contracts   Prepare the four public contracts for a direct Docker build"
+	@echo "  make docker-build-docs     Prepare contracts and build the independent docs image"
 	@echo "  make docker-up-docs        Run documentation alone on localhost:4400"
 	@echo "  make k8s-docs              Forward Kind documentation to localhost:4400"
 	@echo ""
@@ -472,12 +473,14 @@ check-docs-sync:
 
 docker-build: check-docker-security docker-build-go docker-build-ui docker-build-docs
 
-.PHONY: docker-build-docs docker-up-docs k8s-docs
+.PHONY: sync-docs-contracts docker-build-docs docker-up-docs k8s-docs
 DOCS_IMAGE ?= runloom-docs:local
 DOCS_PORT ?= 4400
-docker-build-docs:
-	docker build -t "$(DOCS_IMAGE)" docs-site
-docker-up-docs:
+sync-docs-contracts:
+	$(NODE) docs-site/scripts/sync-content.mjs --contracts-only
+docker-build-docs: sync-docs-contracts
+	$(DOCKER) build -t "$(DOCS_IMAGE)" docs-site
+docker-up-docs: sync-docs-contracts
 	DOCS_IMAGE="$(DOCS_IMAGE)" DOCS_PORT="$(DOCS_PORT)" $(DOCKER) compose --project-directory . -p runloom-docs -f compose/compose.yaml up -d --build --wait --no-deps docs
 k8s-docs:
 	node scripts/local-k8s.mjs docs

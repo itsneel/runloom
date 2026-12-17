@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { validateDockerEndpoint } from './local-stack.mjs';
+import { syncDocsContracts, validateDockerEndpoint } from './local-stack.mjs';
 import { command } from './local-k8s-command.mjs';
 import { localServiceValues, provisionLocalDatabases } from './local-k8s-services.mjs';
 export { command } from './local-k8s-command.mjs';
@@ -188,6 +188,7 @@ export function execute(action, c = configuration(), run = command, log = consol
     }
     // Validate the effective upgrade values before builds; never print rendered Secrets.
     run(c.helm, ['lint', '--strict', 'charts/runloom', ...preserved, ...settings]);
+    syncDocsContracts(run);
     for (const [, repository, context, dockerfile] of buildComponents) run(c.docker, ['build', '--tag', `${repository}:${tag}`, ...(dockerfile ? ['--file', `${context}/${dockerfile}`] : []), context]);
     run(c.kind, ['load', 'docker-image', ...buildComponents.map(([, repository]) => `${repository}:${tag}`), '--name', c.cluster]);
     if (managed) (dependencies.databases || provisionLocalDatabases)(c, {fullname, database, tag}, run);
