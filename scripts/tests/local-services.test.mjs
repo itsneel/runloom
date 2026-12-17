@@ -18,8 +18,10 @@ test('fresh topology mounts only owner credentials and no migration dependency',
   assert(!script.includes('migrate-services'));
   assert(!script.includes('deploy/local.env'));
   assert(script.includes('ensureLocalConsumer'));
-  const sync = script.indexOf('syncDocsContracts();');
-  assert(sync >= 0 && sync < script.indexOf("run([...args,'build'"));
+  for (const call of ['syncAssistantContract();', 'syncDocsContracts();']) {
+    const sync = script.indexOf(call);
+    assert(sync >= 0 && sync < script.indexOf("run([...args,'build'"));
+  }
   assert(script.includes("'--no-deps','database-setup'"));
   const compose=await readFile(new URL('../../compose/compose.services.yaml',import.meta.url),'utf8');
   assert(compose.includes('secrets: !override []'));

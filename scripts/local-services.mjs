@@ -1,4 +1,5 @@
 // Fresh local-only deployments. Existing monolith data and volumes are never touched.
+import { syncAssistantContract } from './assistant-contract.mjs';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { chmod, mkdir, readFile, writeFile, lstat, rename } from 'node:fs/promises';
@@ -107,6 +108,7 @@ async function main() {
   await json('gateway.yaml',{RUNLOOM_API_ADDRESS:'0.0.0.0:8080',...discovery,RUNLOOM_ASSISTANT_URL:'http://assistant:8080',...(telemetry?{RUNLOOM_TELEMETRY_ENDPOINT:'http://127.0.0.1:4318'}:{})});
   run([...args,'--profile','local-setup','config','--quiet'],true);
   if(action==='config') { console.log(`Validated fresh ${driver} configuration for ${project}. No containers started.`); return; }
+  syncAssistantContract();
   syncDocsContracts();
   run([...args,'build','api','auth','local-admin','workflows','worker','management','assistant','database-setup','ui','workflows-ui','management-ui','review-ui','platform-ui','docs']);
   run([...args,'up','-d','--wait','--wait-timeout','240','identity-db','mailpit','keycloak',driver,'temporal']);

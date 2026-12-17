@@ -21,7 +21,7 @@
   },
   "docs/assistant.md": {
     "destination": "content/imported/assistant.md",
-    "sha256": "bfba536aec9d048beb5207265057c79e3692576696b7f8ade4f7b01bef7cddea"
+    "sha256": "be704e2c875486ce329c1e2f43c36083b11ffb604101dd9680063bf1d7ad8e12"
   },
   "docs/database-connections.md": {
     "destination": "content/imported/database-connections.md",

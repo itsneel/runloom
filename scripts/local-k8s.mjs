@@ -1,4 +1,5 @@
 // Local kind only. No shell interpolation, credential output, or implicit data deletion.
+import { syncAssistantContract } from './assistant-contract.mjs';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
@@ -188,6 +189,7 @@ export function execute(action, c = configuration(), run = command, log = consol
     }
     // Validate the effective upgrade values before builds; never print rendered Secrets.
     run(c.helm, ['lint', '--strict', 'charts/runloom', ...preserved, ...settings]);
+    syncAssistantContract(run);
     syncDocsContracts(run);
     for (const [, repository, context, dockerfile] of buildComponents) run(c.docker, ['build', '--tag', `${repository}:${tag}`, ...(dockerfile ? ['--file', `${context}/${dockerfile}`] : []), context]);
     run(c.kind, ['load', 'docker-image', ...buildComponents.map(([, repository]) => `${repository}:${tag}`), '--name', c.cluster]);

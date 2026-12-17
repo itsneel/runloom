@@ -297,7 +297,7 @@ help:
 setup: setup-go setup-ui
 
 .PHONY: vendor-go
-vendor-go:
+vendor-go: sync-assistant-contract
 	@GO="$(GO)" sh scripts/vendor-go.sh
 
 setup-go: vendor-go
@@ -328,7 +328,7 @@ verify: check test-go-race build-ui docker-config helm-lint
 check-branding:
 	node scripts/check-branding.mjs
 
-test-go: check-assistant-contract
+test-go:
 	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup; do $(MAKE) -C $$dir test || exit $$?; done
 
 .PHONY: test-email test-llm-costs test-ui-costs-email test-llm-costs-live
@@ -487,7 +487,7 @@ k8s-docs:
 
 .PHONY: check-docker-security test-docker-images scan-docker-images
 check-docker-security:
-	$(NODE) --test scripts/tests/docker-hardening.test.mjs
+	$(NODE) --test scripts/tests/docker-hardening.test.mjs scripts/tests/assistant-contract.test.mjs
 test-docker-images:
 	$(NODE) scripts/verify-docker-images.mjs
 scan-docker-images:
@@ -685,9 +685,9 @@ build-assistant:
 test-assistant:
 	$(MAKE) -C server/assistant test
 .PHONY: eval-lumi eval-lumi-live
-eval-lumi:
+eval-lumi: sync-assistant-contract
 	cd server/assistant && GOWORK=off RUNLOOM_LUMI_EVAL_LIVE=0 $(GO) test -mod=vendor -count=1 -v ./internal/chat -run '^TestLumiWorkflowEval$$'
-eval-lumi-live:
+eval-lumi-live: sync-assistant-contract
 	cd server/assistant && GOWORK=off RUNLOOM_LUMI_EVAL_LIVE=1 $(GO) test -mod=vendor -count=1 -timeout=30m -v ./internal/chat -run '^TestLumiWorkflowEval$$'
 
 .PHONY: test-assistant-live
@@ -718,10 +718,16 @@ test-building-browser:
 	$(NODE) studio/projects/workflows/tests/building-nodes.browser.mjs
 
 .PHONY: sync-assistant-contract check-assistant-contract
+ASSISTANT_CONTRACT := server/assistant/internal/chat/workflow.schema.json
+# Parallel build and test invocations must never embed a partially written file.
 sync-assistant-contract:
-	cp spec/workflow.schema.json server/assistant/internal/chat/workflow.schema.json
+	@set -e; cmp -s spec/workflow.schema.json "$(ASSISTANT_CONTRACT)" && exit 0; \
+	tmp=$$(mktemp "$(ASSISTANT_CONTRACT).XXXXXX"); \
+	trap 'rm -f "$$tmp"' EXIT; \
+	cp spec/workflow.schema.json "$$tmp"; \
+	mv -f "$$tmp" "$(ASSISTANT_CONTRACT)"
 check-assistant-contract:
-	cmp spec/workflow.schema.json server/assistant/internal/chat/workflow.schema.json
+	cmp spec/workflow.schema.json "$(ASSISTANT_CONTRACT)"
 
 .PHONY: list-preview-tags delete-preview-tags
 list-preview-tags:

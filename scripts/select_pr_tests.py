@@ -37,6 +37,8 @@ def select(paths):
     for path in paths:
         if path in PROSE:
             continue
+        if path == "spec/workflow.schema.json":
+            selected.add("server/assistant")
         if path.endswith(".openapi.json"):
             selected.add("docs-site")
         for root, projects in PROJECTS.items():
