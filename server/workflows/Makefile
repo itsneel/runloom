@@ -9,9 +9,13 @@ build:
 	$(GO) build -mod=vendor -o bin/runloom-workflows ./cmd/workflows
 	$(GO) build -mod=vendor -o bin/runloom-worker ./cmd/worker
 	$(GO) build -mod=vendor -o bin/runloom-code ./cmd/code
-test:
+.PHONY: sync-testdata
+sync-testdata:
+	@sh testdata/sync.sh
+
+test: sync-testdata
 	$(GO) test -mod=vendor ./...
-race:
+race: sync-testdata
 	$(GO) test -mod=vendor -race ./...
 vet:
 	$(GO) vet -mod=vendor ./...

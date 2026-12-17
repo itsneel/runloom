@@ -1,4 +1,5 @@
 // Disposable local fixtures only. Never touches the application's containers/data.
+import { syncWorkflowTestdata } from './workflow-testdata.mjs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { randomBytes } from 'node:crypto';
@@ -13,6 +14,7 @@ const docker = process.env.DOCKER || 'docker';
 const command = async (file, args, env = process.env) => (await exec(file, args, {cwd:root,env,timeout:180000,maxBuffer:2*1024*1024})).stdout.trim();
 const endpoint = process.env.DOCKER_HOST || await command(docker,['context','inspect','--format','{{.Endpoints.docker.Host}}']);
 validateDockerEndpoint(endpoint);
+syncWorkflowTestdata();
 async function availablePort(){const server=createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;}
 let current = '';
 let fixturePassword = '';

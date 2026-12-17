@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+
+const root = new URL('../../', import.meta.url);
+const service = 'server/workflows';
+const files = readFileSync(new URL(service + '/testdata/.gitignore', root), 'utf8')
+  .split('\n').filter(line => line.startsWith('/')).map(line => line.slice(1));
+
+function write(path, value) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, value);
+}
+
+function checkout(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'runloom-fixtures-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const repo = join(dir, 'repo');
+  const module = join(repo, service);
+  const data = join(module, 'testdata');
+  mkdirSync(data, { recursive: true });
+  for (const path of ['Makefile', service + '/Makefile', service + '/testdata/sync.sh']) {
+    copyFileSync(new URL(path, root), join(repo, path));
+  }
+  assert.equal(new Set(files).size, 20);
+  for (const path of files) write(join(repo, path), path);
+  return { dir, repo, module, data };
+}
+
+function make(cwd, target, expectedError) {
+  const result = spawnSync('make', [target, 'GO=sh probe.sh'], { cwd, encoding: 'utf8' });
+  if (expectedError) {
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, expectedError);
+  } else {
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  }
+}
+
+test('test and race refresh all ignored inputs before invoking Go and preserve local fixtures', t => {
+  const { repo, module, data } = checkout(t);
+  const local = ['spec/workflow.schema.json', 'docs/workflow-api.md', 'histories/v0.2.5-baseline.json'];
+  for (const path of local) {
+    write(join(repo, path), 'different');
+    write(join(data, path), 'local');
+  }
+  write(join(module, 'probe.sh'), 'set -e\n' + files.map(path =>
+    `cmp "../../${path}" "testdata/${path}"`).join('\n'));
+  make(module, 'test');
+  write(join(repo, files[0]), 'updated');
+  write(join(data, files[1]), 'stale');
+  make(module, 'race');
+  for (const path of local) assert.equal(readFileSync(join(data, path), 'utf8'), 'local');
+  rmSync(join(repo, files[0]));
+  make(module, 'test', /Missing or empty workflow test input/);
+});
+
+test('the root sync target prepares an offline service and incomplete copies fail clearly', t => {
+  const { dir, repo, module } = checkout(t);
+  make(repo, 'sync-workflow-testdata');
+  const isolated = join(dir, 'isolated', 'workflows');
+  mkdirSync(dirname(isolated));
+  renameSync(module, isolated);
+  make(isolated, 'sync-testdata');
+  rmSync(join(isolated, 'testdata', files[0]));
+  make(isolated, 'sync-testdata', /Run make sync-workflow-testdata/);
+});

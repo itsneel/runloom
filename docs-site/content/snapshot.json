@@ -237,7 +237,7 @@
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
-    "sha256": "467c63e9a5f131d611fb769b1876ecc87855fc54d1771eef459c80df180c0d6c"
+    "sha256": "702eb105ad6082a950da50f26950aac9d7df629295838ae2980e78f5655b38a7"
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
@@ -309,7 +309,7 @@
   },
   "scripts/services-smoke.mjs": {
     "destination": "content/sources/scripts/services-smoke.mjs",
-    "sha256": "f379d170d6563aa85956b5ff6ded3bc3f054c31606b9b42fff3fb37125dc93d2"
+    "sha256": "e8fb01972bf9efa17939f220f2e2023793ef5aced60fe15953fcd2f3dbcc868c"
   },
   "server/workflows/internal/services/tests/llm_live_test.go": {
     "destination": "content/sources/server/workflows/internal/services/tests/llm_live_test.go",

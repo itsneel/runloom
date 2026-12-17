@@ -86,7 +86,7 @@ test-observability-live:
 test-services-live:
 	$(NODE) scripts/test-services.mjs
 .PHONY: test-security-live
-test-security-live:
+test-security-live: sync-workflow-testdata
 	$(MAKE) test-auth-sdk
 	cd server/workflows && go test -race ./internal/protection ./internal/api
 	$(MAKE) local-services-up SERVICES_DATABASE=mongodb
@@ -127,7 +127,7 @@ export RUNLOOM_CONSUMER_CONFIG_PATH RUNLOOM_VAULT_CONFIG_PATH RUNLOOM_EMAIL_CONF
 
 .DEFAULT_GOAL := help
 .PHONY: test-edit-locks
-test-edit-locks:
+test-edit-locks: sync-workflow-testdata
 	cd server/workflows && go test -race ./internal/store ./internal/api -run 'EditLock|EditLease|WorkflowEditLock'
 	node scripts/edit-locks-smoke.mjs
 .PHONY: test-auth-theme
@@ -162,7 +162,7 @@ setup-api-docs:
 build-api-docs:
 	cd server/api-docs && npm run build
 
-test-api-docs:
+test-api-docs: sync-workflow-testdata
 	cd server/api-docs && npm test
 	cd server/workflows && go test ./internal/api -run 'TestAPIDocs|TestStudioOpenAPI|TestConsumerOpenAPI|TestAPIVersionRouting|TestSwaggerBrowser' -count=1
 
@@ -328,20 +328,24 @@ verify: check test-go-race build-ui docker-config helm-lint
 check-branding:
 	node scripts/check-branding.mjs
 
+.PHONY: sync-workflow-testdata
+sync-workflow-testdata:
+	$(MAKE) -C server/workflows sync-testdata
+
 test-go:
 	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup; do $(MAKE) -C $$dir test || exit $$?; done
 
 .PHONY: test-email test-llm-costs test-ui-costs-email test-llm-costs-live
-test-email:
+test-email: sync-workflow-testdata
 	cd server/workflows && go test -race ./internal/mailnode ./internal/definition ./internal/engine -run 'Email|SMTP|SendEnvelope'
 
-test-llm-costs:
+test-llm-costs: sync-workflow-testdata
 	cd server/workflows && go test -race ./internal/budget ./internal/usage ./internal/store ./internal/activities ./internal/api ./internal/engine -run 'Policy|Budget|Usage|Analytics|Metered|LLM|GatewayTenant|ConsumerAuthorization'
 
 test-ui-costs-email:
 	node scripts/costs-email-smoke.mjs
 
-test-llm-costs-live:
+test-llm-costs-live: sync-workflow-testdata
 	@test -n "$$RUNLOOM_TEST_TEMPORAL_ADDRESS" || { echo "Set RUNLOOM_TEST_TEMPORAL_ADDRESS to local/disposable Temporal." >&2; exit 1; }
 	cd server/workflows && go test ./internal/api -run '^TestLLM(Usage|Budget)Live$$' -count=1 -timeout 120s
 
@@ -351,7 +355,7 @@ test-go-race:
 vet-go:
 	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup; do $(MAKE) -C $$dir vet || exit $$?; done
 
-test-consumer:
+test-consumer: sync-workflow-testdata
 	cd server/workflows && go test ./internal/consumer ./internal/api
 
 check-go:
@@ -386,10 +390,10 @@ test-ui-browser:
 	node studio/projects/host/tests/account.browser.mjs
 	node studio/projects/management/tests/workflow-variables.browser.mjs
 
-test-keycloak-live:
+test-keycloak-live: sync-workflow-testdata
 	cd server/workflows && RUNLOOM_TEST_KEYCLOAK=1 go test ./internal/consumer -run '^TestKeycloakProvisioningLive$$' -count=1 -timeout 4m
 
-test-temporal-live:
+test-temporal-live: sync-workflow-testdata
 	@test -n "$$RUNLOOM_TEST_TEMPORAL_ADDRESS" || { echo "Set RUNLOOM_TEST_TEMPORAL_ADDRESS to a disposable Temporal server." >&2; exit 1; }
 	cd server/workflows && go test ./internal/api -run '^(TestConsumerExecutionLive|TestSchedulesAndChildrenLive)$$' -count=1 -timeout 4m
 
@@ -432,7 +436,7 @@ build-code:
 	cd server/workflows && go build -o bin/runloom-code ./cmd/code
 
 .PHONY: test-code
-test-code:
+test-code: sync-workflow-testdata
 	cd server/workflows && go test ./internal/coderunner ./internal/codeexec ./internal/activities ./internal/definition ./internal/engine ./internal/api
 
 run-ui:
@@ -674,6 +678,7 @@ run-management:
 run-gateway:
 	$(MAKE) -C server/gateway run
 check-service-boundaries:
+	$(NODE) --test scripts/tests/workflow-testdata.test.mjs
 	$(NODE) scripts/check-service-boundaries.mjs
 .PHONY: test-database-connections
 test-database-connections:
@@ -706,11 +711,11 @@ test-authoring:
 	$(NODE) scripts/test-authoring.mjs
 
 .PHONY: test-building test-building-live test-building-browser
-test-building:
+test-building: sync-workflow-testdata
 	cd server/workflows && go test -race ./tests -run 'Building|ForEach|Integration|LLMTask' -count=1
 	cd studio/projects/workflows && npm test
 
-test-building-live:
+test-building-live: sync-workflow-testdata
 	@test -n "$$RUNLOOM_TEST_TEMPORAL_ADDRESS" || { echo "Set RUNLOOM_TEST_TEMPORAL_ADDRESS to a disposable local Temporal server." >&2; exit 1; }
 	cd server/workflows && go test ./tests ./internal/api -run 'TestBuildingLiveReplay|TestDecisionLive' -count=1 -timeout 120s
 
