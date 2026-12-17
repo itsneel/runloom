@@ -138,6 +138,17 @@ test('chart rejects monolith keys, missing references, shared credentials and in
   ]) render(['--set', setting], false);
 });
 
+test('bundled Keycloak defaults to the Compose image and accepts a Helm override', () => {
+  const compose = readFileSync(root + 'compose/compose.yaml', 'utf8');
+  const image = compose.match(/^  keycloak:\s*\n    image: (quay\.io\/keycloak\/keycloak:\d+\.\d+\.\d+(?:-\d+)?)$/m)?.[1];
+  assert.ok(image, 'Pin the Compose Keycloak image to a release');
+  const keycloakImage = settings => deployment(render(settings), 'keycloak').match(/image: "([^"]+)"/)?.[1];
+  assert.equal(keycloakImage([]), image);
+  assert.equal(keycloakImage(['-f', 'charts/runloom/values-production.yaml', '--set', 'keycloak.enabled=true,keycloak.existingSecret=kc-passwords']), image);
+  const override = 'registry.example.com/keycloak:custom';
+  assert.equal(keycloakImage(['--set', 'development.keycloakImage=' + override]), override);
+});
+
 test('Keycloak selection controls its realm, database, proxy and issuer independently of Temporal', () => {
   const local = render();
   assert.match(deployment(local, 'keycloak'), /args: \[start, --import-realm\]/);
@@ -147,6 +158,9 @@ test('Keycloak selection controls its realm, database, proxy and issuer independ
   assert.match(bundled, /kind: StatefulSet\s+metadata:\s+name: split-runloom-identity-db/);
   assert.match(bundled, /location \/auth\//);
   assert.match(bundled, /"organizationsEnabled": true/);
+  const realm = JSON.parse(bundled.split('runloom-realm.json: |')[1].split('\n---')[0]);
+  const adminClients = realm.clients.filter(c => c.defaultClientScopes?.includes('kc-admin-api'));
+  assert.deepEqual(adminClients.map(c => c.clientId), ['runloom-provisioner']);
   assert.match(bundled, /helm.sh\/hook: post-install,post-upgrade/);
   assert.match(config(bundled, 'auth'), /RUNLOOM_KEYCLOAK_ADMIN_URL: http:\/\/split-runloom-keycloak:8080\/auth/);
   assert.doesNotMatch(bundled, /development-only|args: \[start-dev|name: split-runloom-temporal\n/);

@@ -26,6 +26,7 @@ test('operator bootstrap creates or restores a missing client without rewriting 
         res.writeHead(201, {Location: '/admin/realms/runloom/clients/provisioner'});
         res.end();
       } else if (req.method !== 'GET') { res.writeHead(204); res.end(); }
+      else if (req.url.endsWith('/client-scopes')) res.end(JSON.stringify(reuseCredential ? [] : [{id: 'admin', name: 'kc-admin-api'}]));
       else if (req.url.endsWith('/service-account-user')) res.end(JSON.stringify({id: 'service-user'}));
       else if (req.url.includes('?clientId=realm-management')) res.end(JSON.stringify([{id: 'management'}]));
       else if (req.url.includes('/roles/')) res.end(JSON.stringify({id: req.url.split('/').at(-1), name: req.url.split('/').at(-1)}));
@@ -40,7 +41,9 @@ test('operator bootstrap creates or restores a missing client without rewriting 
       assert.equal(client.body.enabled, false);
       assert.equal(client.body.serviceAccountsEnabled, true);
       assert.ok(requests.every(r => r.authorization === 'Bearer synthetic-admin-token'));
-      assert.ok(requests.some(r => r.method === 'POST' && r.path.includes('/role-mappings/') && r.body.length === 3));
+      assert.deepEqual(client.body.defaultClientScopes, reuseCredential ? ['basic', 'roles'] : ['basic', 'roles', 'kc-admin-api']);
+      const roles = requests.find(r => r.method === 'POST' && r.path.includes('/role-mappings/')).body.map(r => r.name);
+      assert.deepEqual(roles, ['manage-clients', 'view-clients', 'query-clients', ...(reuseCredential ? [] : ['manage-realm'])]);
       assert.ok(requests.some(r => r.method === 'PUT' && r.body.enabled === true));
       if (reuseCredential) {
         assert.equal(credential, saved);

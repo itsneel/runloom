@@ -68,11 +68,17 @@ export async function ensureLocalConsumer({ baseURL, secretFile, storedSecret, m
     await bootstrap(true);
     token = await authenticate();
   }
-  secret = '';
   if (!token.access_token) throw new Error('Provisioner token missing.');
+  if (organizations && managed) {
+    const changed = await (dependencies.organizations || ensureLocalOrganizations)(baseURL, clientID, fetcher);
+    if (changed) {
+      token = await authenticate();
+      if (!token.access_token) throw new Error('Provisioner token missing.');
+    }
+  }
+  secret = '';
   for (const resource of ['client-scopes', 'clients']) await request(`/admin/realms/runloom/${resource}`, { headers: { Authorization: 'Bearer ' + token.access_token } });
   token.access_token = '';
-  if (organizations && managed) await (dependencies.organizations || ensureLocalOrganizations)(baseURL, clientID, fetcher);
   file = await lstat(secretFile).catch(error => { if (error.code !== 'ENOENT') throw error; });
   if (managed && file) {
     if (!file.isFile() || file.uid !== process.getuid?.()) throw new Error('Managed provisioner file must be owned by the local user.');

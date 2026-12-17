@@ -27,7 +27,7 @@ func TestKeycloakProvisioningLive(t *testing.T) {
 	defer cancel()
 	name := "runloom-consumer-test-" + uuid.NewString()
 	password := uuid.NewString() + uuid.NewString()
-	err := exec.CommandContext(ctx, "docker", "run", "--detach", "--name", name, "--publish", "127.0.0.1::8080", "--env", "KC_BOOTSTRAP_ADMIN_USERNAME=bootstrap", "--env", "KC_BOOTSTRAP_ADMIN_PASSWORD="+password, "quay.io/keycloak/keycloak:26.4.7", "start-dev").Run()
+	err := exec.CommandContext(ctx, "docker", "run", "--detach", "--name", name, "--publish", "127.0.0.1::8080", "--env", "KC_BOOTSTRAP_ADMIN_USERNAME=bootstrap", "--env", "KC_BOOTSTRAP_ADMIN_PASSWORD="+password, "quay.io/keycloak/keycloak:26.8.3", "start-dev").Run()
 	require.NoError(t, err)
 	defer exec.Command("docker", "rm", "--force", name).Run()
 	port, err := exec.CommandContext(ctx, "docker", "port", name, "8080/tcp").Output()
@@ -69,7 +69,7 @@ func TestKeycloakProvisioningLive(t *testing.T) {
 	tokenFile := filepath.Join(dir, "admin-token")
 	secretFile := filepath.Join(dir, "provisioner-secret")
 	require.NoError(t, os.WriteFile(tokenFile, []byte(adminToken), 0600))
-	setup := exec.CommandContext(ctx, "node", "../../../scripts/setup-consumer-auth.mjs", base, realm, tokenFile, secretFile)
+	setup := exec.CommandContext(ctx, "node", "../../../../scripts/setup-consumer-auth.mjs", base, realm, tokenFile, secretFile)
 	output, err := setup.CombinedOutput()
 	require.NoError(t, err, "operator bootstrap failed: %s", string(output))
 	k := &Keycloak{BaseURL: base, Realm: realm, ClientID: "runloom-provisioner", SecretFile: secretFile, Audience: "runloom-execution"}

@@ -36,7 +36,7 @@ data:
     {{- $_ := set $realm "smtpServer" $smtp }}
     {{- end }}
     {{- $id := .Values.consumer.provisioning.clientID }}
-    {{- $client := dict "clientId" $id "protocol" "openid-connect" "secret" "${RUNLOOM_PROVISIONER_SECRET}" "publicClient" false "serviceAccountsEnabled" true "standardFlowEnabled" false "directAccessGrantsEnabled" false "defaultClientScopes" (list "basic" "roles") }}
+    {{- $client := dict "clientId" $id "protocol" "openid-connect" "secret" "${RUNLOOM_PROVISIONER_SECRET}" "publicClient" false "serviceAccountsEnabled" true "standardFlowEnabled" false "directAccessGrantsEnabled" false "defaultClientScopes" (list "basic" "roles" "kc-admin-api") }}
     {{- $_ := set $realm "clients" (append $realm.clients $client) }}
     {{- $roles := list "manage-clients" "view-clients" "query-clients" "manage-realm" "manage-users" "view-users" "query-users" }}
     {{- $_ := set $realm "users" (list (dict "username" (printf "service-account-%s" $id) "enabled" true "serviceAccountClientId" $id "clientRoles" (dict "realm-management" $roles))) }}
