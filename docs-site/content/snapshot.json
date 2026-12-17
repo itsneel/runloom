@@ -57,7 +57,7 @@
   },
   "docs/platform-administration.md": {
     "destination": "content/imported/platform-administration.md",
-    "sha256": "98ae7fd656c753dffac8b67b0ac6b4331cda8d59d4fb9375296db709654814dc"
+    "sha256": "631ae782f2bc7683f4a2b3b7cad7dd30c3017bf277abcf1555c7987baee450c8"
   },
   "docs/api.md": {
     "destination": "content/imported/api.md",
@@ -321,7 +321,7 @@
   },
   "server/auth/internal/api/platform.openapi.json": {
     "destination": "content/contracts/platform.json",
-    "sha256": "f390a034cfad9808f5efd2e8b254de4c61fb4022b326288dd74da77f74188a19"
+    "sha256": "426998eebe887b93f97c9963993128da14209a26f4dfb9d08a884e1c50e00a0d"
   },
   "LICENSE": {
     "destination": "LICENSE",

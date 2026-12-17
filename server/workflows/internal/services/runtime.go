@@ -204,7 +204,7 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		return id, err
 	})
 	gateway.TemporalNamespace = cfg.TemporalNamespace
-	internal := &Internal{Role: role, Trust: trust, Directory: directory, Verifier: verifier, OpenTeam: func(r *http.Request, team string) (store.Backend, func(), error) {
+	internal := &Internal{Role: role, Namespaces: namespaces, Trust: trust, Directory: directory, Verifier: verifier, OpenTeam: func(r *http.Request, team string) (store.Backend, func(), error) {
 		b, e := pool.Acquire(r.Context(), team)
 		return b, func() {
 			if b != nil {

@@ -4,7 +4,7 @@ Platform operations use `/api/v1/platform`. A human Studio access token and a Ru
 
 ## Permissions
 
-Platform staff may view platform identity, service health and organization metadata. Platform administrators may additionally manage staff access and read platform audit events. These permissions do not grant tenant workflow access.
+Platform staff may view platform identity, service health and organization metadata. Platform administrators may additionally manage staff access, read platform audit events and inspect system workflow schedules and run history. These permissions do not grant tenant workflow access.
 
 Hosted installations also enforce configured authentication context and session age requirements. See [Platform administration](/management/platform) for setup and limitations.
 

@@ -88,6 +88,9 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		return
 	}
 	gateway.PlatformHealth = platformHealth
+	gateway.SystemWorkflows = func(ctx context.Context, q api.SystemQuery, out any) error {
+		return workflows.call(ctx, "system-workflows", q, out)
+	}
 	gateway.PlatformVerifier = access.NewPlatformOIDC(ctx, oidc)
 	audience := config.Value("RUNLOOM_EXECUTION_AUDIENCE")
 	if audience == "" {

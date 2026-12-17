@@ -808,6 +808,271 @@
         }
       }
     },
+    "/system-workflows": {
+      "get": {
+        "operationId": "listSystemWorkflows",
+        "summary": "List webhook reconciliation schedules for up to 20 teams at a time.",
+        "description": "Required permission: platform.system-workflows.read. Platform roles do not grant tenant-content access.",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "organization": {
+                            "type": "string"
+                          },
+                          "team": {
+                            "type": "string"
+                          },
+                          "team_id": {
+                            "type": "string"
+                          },
+                          "interval_seconds": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "paused": {
+                            "type": "boolean"
+                          },
+                          "last_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "last_status": {
+                            "type": "string",
+                            "enum": [
+                              "completed",
+                              "running",
+                              "failed",
+                              "timed_out",
+                              "cancelled",
+                              "terminated",
+                              "unknown"
+                            ]
+                          },
+                          "next_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "maxItems": 20
+                    },
+                    "total_teams": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "unavailable": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or last administrator protection"
+          },
+          "401": {
+            "description": "Verified human Studio token required; machine tokens rejected"
+          },
+          "403": {
+            "description": "Insufficient platform permission or recent MFA required"
+          },
+          "503": {
+            "description": "System workflow data unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Number of teams to skip, including teams without a schedule.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ]
+      }
+    },
+    "/system-workflows/{team}/runs": {
+      "get": {
+        "operationId": "getSystemWorkflowRuns",
+        "summary": "Read webhook reconciliation history, newest first. Counts may be unavailable for older runs.",
+        "description": "Required permission: platform.system-workflows.read. Platform roles do not grant tenant-content access.",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "execution_id": {
+                            "type": "string"
+                          },
+                          "run_id": {
+                            "type": "string"
+                          },
+                          "started_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "closed_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "completed",
+                              "running",
+                              "failed",
+                              "timed_out",
+                              "cancelled",
+                              "terminated",
+                              "unknown"
+                            ]
+                          },
+                          "attempts": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "counts": {
+                            "type": "object",
+                            "properties": {
+                              "scanned": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "reconciled": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "skipped": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "error_code": {
+                            "type": "string",
+                            "enum": [
+                              "sweep_failed",
+                              "sweep_timed_out",
+                              "workflow_failed",
+                              "workflow_timed_out"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "maxItems": 20
+                    },
+                    "next_before": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or last administrator protection"
+          },
+          "401": {
+            "description": "Verified human Studio token required; machine tokens rejected"
+          },
+          "403": {
+            "description": "Insufficient platform permission or recent MFA required"
+          },
+          "404": {
+            "description": "Team or reconciliation schedule not found"
+          },
+          "503": {
+            "description": "System workflow data unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "team",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "description": "Filter by start time before paging.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1h",
+                "6h",
+                "24h",
+                "7d",
+                "all"
+              ],
+              "default": "1h"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Exclusive start time from next_before. Keep the same window.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "getPlatformHealth",

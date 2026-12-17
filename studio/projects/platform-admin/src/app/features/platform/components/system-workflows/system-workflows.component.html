@@ -1,0 +1,209 @@
+<header class="row">
+  <h2>Schedules</h2>
+  <button type="button" [disabled]="state.busy()" (click)="state.refresh()">Refresh</button>
+</header>
+@if (state.error()) {
+  <p class="failure message" role="alert">{{ state.error() }}</p>
+}
+@if (state.schedules(); as schedules) {
+  @if (schedules.unavailable) {
+    <p class="failure message" role="alert">
+      Could not check {{ schedules.unavailable }} team(s). Refresh to try again.
+    </p>
+  }
+  <section class="panel schedules" aria-label="Reconciliation schedules">
+    @for (item of schedules.items; track item.id) {
+      <article [class.selected]="item.id === state.selected()?.id">
+        <div class="identity">
+          <span class="icon"><runloom-icon name="calendar" /></span>
+          <div>
+            <h3>Webhook reconciliation</h3>
+            <p>{{ item.organization }} / {{ item.team }}</p>
+          </div>
+        </div>
+        <div><small>Frequency</small>{{ interval(item.interval_seconds) }}</div>
+        <div>
+          <small>Last run</small>
+          @if (item.last_at) {
+            <span class="dot" [attr.data-status]="item.last_status"></span>
+            <span class="capitalize">{{ status(item.last_status) }}</span>
+            <small>{{ item.last_at | date: 'MMM d, HH:mm:ss' : 'UTC' }}</small>
+          } @else {
+            No runs
+          }
+        </div>
+        <div>
+          <small>Next run</small
+          >{{ item.paused ? 'Paused' : (item.next_at | date: 'MMM d, HH:mm:ss' : 'UTC') || '—' }}
+        </div>
+        <button
+          type="button"
+          [attr.aria-pressed]="item.id === state.selected()?.id"
+          (click)="select(item)"
+          [attr.aria-label]="'Run history for ' + item.organization + ' / ' + item.team"
+        >
+          Run history <runloom-icon name="arrow" />
+        </button>
+      </article>
+    } @empty {
+      <p class="message">
+        {{
+          schedules.total_teams > schedules.limit
+            ? 'No reconciliation schedules were found for these teams.'
+            : 'No reconciliation schedules found.'
+        }}
+      </p>
+    }
+  </section>
+  @if (schedules.total_teams > schedules.limit) {
+    <nav class="pager" aria-label="Schedule pages">
+      <button
+        [disabled]="!schedules.offset || state.busy()"
+        (click)="state.refresh(schedules.offset - schedules.limit)"
+      >
+        Previous
+      </button>
+      <span
+        >Teams {{ schedules.offset + 1 }}–{{
+          min(schedules.offset + schedules.limit, schedules.total_teams)
+        }}
+        of {{ schedules.total_teams }}</span
+      >
+      <button
+        [disabled]="schedules.offset + schedules.limit >= schedules.total_teams || state.busy()"
+        (click)="state.refresh(schedules.offset + schedules.limit)"
+      >
+        Next
+      </button>
+    </nav>
+  }
+}
+@if (state.selected(); as selected) {
+  <header class="row history">
+    <div>
+      <h2 #historyTitle tabindex="-1">Run history</h2>
+      <p>{{ selected.organization }} / {{ selected.team }} · Webhook reconciliation</p>
+    </div>
+    <label
+      >Start time
+      <select #range [value]="state.window()" (change)="state.setWindow(range.value)">
+        <option value="1h">Last hour</option>
+        <option value="6h">Last 6 hours</option>
+        <option value="24h">Last 24 hours</option>
+        <option value="7d">Last 7 days</option>
+        <option value="all">All retained runs</option>
+      </select>
+    </label>
+  </header>
+  @if (state.history(); as history) {
+    @if (history.items.length) {
+      <div class="panel">
+        <div class="trend" aria-label="Outcomes on this page, newest first">
+          <small>Newest</small>
+          @for (run of history.items; track run.run_id) {
+            <span
+              [attr.data-status]="run.status"
+              [title]="
+                (run.started_at | date: 'MMM d, HH:mm:ss' : 'UTC') + ' · ' + status(run.status)
+              "
+            ></span>
+          }
+          <small>Oldest</small>
+        </div>
+        <div class="scroll" tabindex="0" role="region" aria-label="Run history table">
+          <table>
+            <thead>
+              <tr>
+                <th>Started (UTC)</th>
+                <th>Status</th>
+                <th>Duration</th>
+                <th>Attempts</th>
+                <th>Scanned</th>
+                <th>Reconciled</th>
+                <th>Skipped</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            @for (run of history.items; track run.run_id) {
+              <tbody>
+                <tr>
+                  <td>{{ run.started_at | date: 'MMM d, HH:mm:ss' : 'UTC' }}</td>
+                  <td>
+                    <span class="badge" [attr.data-status]="run.status">{{
+                      status(run.status)
+                    }}</span>
+                  </td>
+                  <td>{{ duration(run) }}</td>
+                  <td>{{ run.attempts ?? '—' }}</td>
+                  <td>{{ run.counts?.scanned ?? '—' }}</td>
+                  <td>{{ run.counts?.reconciled ?? '—' }}</td>
+                  <td>{{ run.counts?.skipped ?? '—' }}</td>
+                  <td>
+                    <button
+                      class="expand"
+                      type="button"
+                      [attr.aria-expanded]="expanded() === run.run_id"
+                      [attr.aria-label]="'Details for run ' + run.run_id"
+                      (click)="expanded.set(expanded() === run.run_id ? '' : run.run_id)"
+                    >
+                      <runloom-icon
+                        [name]="expanded() === run.run_id ? 'chevron-up' : 'chevron-down'"
+                      />
+                    </button>
+                  </td>
+                </tr>
+                @if (expanded() === run.run_id) {
+                  <tr class="detail">
+                    <td colspan="8">
+                      @if (run.error_code) {
+                        <p class="failure">
+                          {{ errors[run.error_code] || 'Reconciliation did not complete.' }}
+                        </p>
+                      }
+                      <dl>
+                        <dt>Execution ID</dt>
+                        <dd>{{ run.execution_id }}</dd>
+                        <dt>Run ID</dt>
+                        <dd>{{ run.run_id }}</dd>
+                        <dt>Started</dt>
+                        <dd>{{ run.started_at | date: 'yyyy-MM-dd HH:mm:ss.SSS' : 'UTC' }} UTC</dd>
+                        @if (run.closed_at) {
+                          <dt>Closed</dt>
+                          <dd>{{ run.closed_at | date: 'yyyy-MM-dd HH:mm:ss.SSS' : 'UTC' }} UTC</dd>
+                        }
+                      </dl>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            }
+          </table>
+        </div>
+      </div>
+    } @else {
+      <p class="panel message" role="status">
+        No runs started in this time range. Try a wider range.
+      </p>
+    }
+    <footer class="row">
+      <small
+        >Counts refer to workflow runs checked by the final attempt. A dash means
+        unavailable.</small
+      >
+      @if (history.next_before || state.page()) {
+        <nav class="pager" aria-label="History pages">
+          <button [disabled]="!state.page()" (click)="select(selected, state.page() - 1)">
+            Newer
+          </button>
+          <span>Page {{ state.page() + 1 }}</span>
+          <button [disabled]="!history.next_before" (click)="select(selected, state.page() + 1)">
+            Older
+          </button>
+        </nav>
+      }
+    </footer>
+  }
+}
+@if (state.busy()) {
+  <p class="message" role="status">Loading system workflows…</p>
+}

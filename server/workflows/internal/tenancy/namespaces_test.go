@@ -87,6 +87,8 @@ func TestNamespaceOwnershipFailsClosed(t *testing.T) {
 	require.NoError(t, err)
 	_, _, err = p.Ensure(context.Background(), "00000000-0000-4000-8000-000000000001")
 	require.ErrorContains(t, err, "ownership")
+	_, err = p.Existing(t.Context(), "00000000-0000-4000-8000-000000000001")
+	require.ErrorContains(t, err, "ownership")
 }
 
 func TestAttributeProvisioningIdempotencyAndFailures(t *testing.T) {
