@@ -45,7 +45,8 @@ try {
     assert.equal((await history).status(), 200);
   }
   await navigation.getByRole('link', { name: 'Organizations', exact: true }).click();
-  await page.locator('.pagination').waitFor();
+  phase = 'organization scrolling';
+  await page.getByLabel('Maximum child organizations', { exact: true }).waitFor();
   assert.equal(
     await page.locator('runloom-theme-picker').count(),
     1,
@@ -102,7 +103,14 @@ try {
   assert.equal(Math.round((await sidebar.boundingBox()).width), 72);
   assert.ok(await navigation.getByRole('link', { name: 'Organizations', exact: true }).isVisible());
   const tooltip = page.getByRole('tooltip');
-  for (const label of ['System health', 'Organizations', 'Staff & access', 'Platform audit']) {
+  for (const label of [
+    'System health',
+    'System workflows',
+    'Organizations',
+    'Staff & access',
+    'Workflow storage',
+    'Platform audit',
+  ]) {
     phase = 'collapsed tooltip ' + label;
     await navigation.getByRole('link', { name: label, exact: true }).hover();
     await tooltip.filter({ hasText: label }).waitFor();
@@ -160,6 +168,7 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     'No horizontal page overflow on mobile',
   );
+  await page.getByLabel('Maximum child organizations', { exact: true }).waitFor();
   const mobileBox = await content.boundingBox();
   phase = 'mobile wheel scrolling';
   await page.mouse.move(200, mobileBox.y + 200);
