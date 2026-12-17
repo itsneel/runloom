@@ -1,3 +1,3 @@
 module github.com/itsneel/runloom/sdk/go-webhooks
 
-go 1.25.4
+go 1.27.5
