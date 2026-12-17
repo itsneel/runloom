@@ -28,3 +28,13 @@ input {
   color: var(--rl-ink);
 }
 .error, .remove { color: var(--rl-danger); }
+
+label.signal-mode {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  cursor: pointer;
+  input { width: 16px; height: 16px; margin: 0; }
+}

@@ -163,16 +163,16 @@ try {
   const settings = page.getByRole('button', {name: 'Settings', exact: true});
   assert(await settings.evaluate(el => {
     const divider = el.previousElementSibling;
-    return divider?.classList.contains('tool-divider') && divider.previousElementSibling?.getAttribute('aria-label') === 'Signals (0)';
+    return divider?.classList.contains('tool-divider') && divider.previousElementSibling?.getAttribute('aria-label') === 'On Signal (0)';
   }));
-  const signals = page.getByRole('dialog', {name: 'Signals'});
-  await page.getByRole('button', {name: 'Signals (0)'}).click();
+  const signals = page.getByRole('dialog', {name: 'On Signal'});
+  await page.getByRole('button', {name: 'On Signal (0)'}).click();
   await signals.getByText('No signal handlers configured.').waitFor();
   assert.equal(await signals.getByRole('textbox').count(), 0);
   await page.keyboard.press('Escape');
   await signals.waitFor({state: 'hidden'});
   assert(await page.getByLabel('Workflow name', {exact: true}).isDisabled());
-  await page.getByRole('button', {name: 'Signals (0)'}).click();
+  await page.getByRole('button', {name: 'On Signal (0)'}).click();
   await signals.getByRole('button', {name: 'Edit workflow'}).click();
   await signals.getByLabel('New signal handler event').waitFor();
   await signals.getByRole('button', {name: 'Close'}).click();
@@ -218,7 +218,7 @@ try {
   assert(await page.locator('#workspace-sidebar').isHidden());
   assert((await page.locator('runloom-workflow-graph').boundingBox()).height > 300);
   await page.mouse.move(0, 0);
-  const signalsButton = page.getByRole('button', {name: 'Signals (0)'});
+  const signalsButton = page.getByRole('button', {name: 'On Signal (0)'});
   assert.equal((await signalsButton.boundingBox()).y, (await settings.boundingBox()).y);
   await captureHeader('mobile-edit');
   await switcher.click();

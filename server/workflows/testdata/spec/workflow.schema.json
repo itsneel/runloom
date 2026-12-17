@@ -1673,6 +1673,13 @@
         "signal_name",
         "prompt"
       ],
+      "not": {
+        "required": ["external_only", "on_timeout"],
+        "properties": {
+          "external_only": { "const": true },
+          "on_timeout": { "const": "continue" }
+        }
+      },
       "properties": {
         "id": {
           "$ref": "#/$defs/identifier"
@@ -1683,6 +1690,11 @@
         },
         "type": {
           "const": "signal"
+        },
+        "external_only": {
+          "type": "boolean",
+          "default": false,
+          "description": "Only the owning service account with runs:signal can send this event."
         },
         "signal_name": {
           "$ref": "#/$defs/activity-name"
@@ -2440,6 +2452,11 @@
         "name": {
           "type": "string",
           "maxLength": 120
+        },
+        "external_only": {
+          "type": "boolean",
+          "default": false,
+          "description": "Only the owning service account with runs:signal can send this event."
         },
         "signal_name": {
           "$ref": "#/$defs/activity-name"

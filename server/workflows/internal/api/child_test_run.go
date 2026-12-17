@@ -61,6 +61,10 @@ func (s *Server) testWorkflow(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 422, fmt.Errorf("Studio child tests require kind child"))
 		return
 	}
+	if len(value.ExternalSignals()) != 0 {
+		writeError(w, 422, fmt.Errorf("external-only signals require a service account with runs:signal. To test this draft, save it and start version 0 through the consumer API with draft access"))
+		return
+	}
 	if value.RequiresCallbackFiles() {
 		writeError(w, 422, fmt.Errorf("this workflow requires a file callback. Test version 0 through the consumer API with a service account granted draft access and runs:callback"))
 		return

@@ -171,9 +171,11 @@ Set `connection_id` to a writable team storage connection. Supply 1–16 unique 
 
 Top-level `signal_handlers` define independent event entry paths within the same running execution. Handler actions use `${signal.payload.field}`, `${signal.actor}` and `${signal.name}`. They run serially while the main path continues; End returns from the handler, and main completion drains received work before closing. Names are unique across handlers and inline waits. See [signal-handler authoring, delivery, lifecycle and rollout](signal-handlers.md).
 
-### Named signal wait
+### Wait for Signal
 
-A signal node pauses at a durable gate identified by `signal_name`. The integration endpoint accepts JSON `payload` plus an optional `actor`. A matching event can arrive before the workflow reaches the node and is consumed when that node becomes active. Signal names must be unique across a definition. An optional timeout can fail the run or continue with a timed-out output.
+A `signal` node waits for a unique `signal_name`. By default, a matching event can arrive early and the timeout can fail the run or continue with a timed-out output. The authenticated sender determines the actor.
+
+Both a `signal` step and an entry in `signal_handlers` accept `external_only`, a boolean that defaults to false. A true value requires a consumer-owned main workflow. Only the starting service account with `runs:signal` can deliver to that target. A protected wait accepts events only while active. Omit `timeout_seconds` to wait indefinitely. If supplied, `on_timeout` must be `fail`. See [consumer delivery and retries](consumer-api.md#send-an-external-signal).
 
 ### Approval
 

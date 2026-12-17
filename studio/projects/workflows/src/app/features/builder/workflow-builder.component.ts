@@ -241,6 +241,21 @@ export class App implements OnInit, OnDestroy {
     return this.storageCatalog()?.items.some(connection => connection.id === id && connection.writable);
   }
   clearUnusedUploadCondition(step:WorkflowStep){ if(!step.review_upload && step.review_form) delete step.review_form.upload_when; }
+  get requiresExternalSignals(): boolean {
+    return !!this.definition.signal_handlers?.some(h => h.external_only) ||
+      allDefinitionSteps(this.definition).some(s => s.type === 'signal' && s.external_only);
+  }
+
+  setExternalSignal(step: WorkflowStep, enabled: boolean) {
+    if (enabled) {
+      step.external_only = true;
+      step.on_timeout = 'fail';
+    } else {
+      delete step.external_only;
+    }
+    this.markChanged();
+  }
+
   setCallbackUploads(step: WorkflowStep, enabled: boolean) {
     if (enabled) {
       step.callback_upload = {

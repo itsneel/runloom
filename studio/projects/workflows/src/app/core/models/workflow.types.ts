@@ -118,6 +118,7 @@ export interface WorkflowStep {
   review_evidence?: string;
   message?: string;
   signal_name?: string;
+  external_only?: boolean;
   on_timeout?: 'reject' | 'fail' | 'continue' | 'resume';
   continue_on_error?: boolean;
   if?: { left: unknown; operator: string; right?: unknown };
@@ -170,6 +171,7 @@ export interface DatabaseOperation {
 }
 
 export interface WorkflowSignalHandler {
+  external_only?: boolean;
   id: string;
   name?: string;
   signal_name: string;
@@ -257,6 +259,7 @@ export interface RunState {
     {
       id: string;
       signal_name: string;
+      external_only?: boolean;
       status: string;
       accepting: boolean;
       received: number;
@@ -267,8 +270,8 @@ export interface RunState {
       output?: unknown;
     }
   >;
-  waiting_signal?: { step_id: string; signal_name: string; prompt: string } | null;
-  waiting_signals?: Record<string, { step_id: string; signal_name: string; prompt: string }>;
+  waiting_signal?: { step_id: string; signal_name: string; prompt: string; external_only?: boolean } | null;
+  waiting_signals?: Record<string, { step_id: string; signal_name: string; prompt: string; external_only?: boolean }>;
   output?: unknown;
   error?: string | null;
 }

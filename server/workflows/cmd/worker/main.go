@@ -175,6 +175,7 @@ func main() {
 		w.RegisterActivityWithOptions(httpActivity.Integration, activity.RegisterOptions{Name: "runloom.internal.integration"})
 		w.RegisterActivityWithOptions((&activities.Files{MountRoot: filenode.MountRoot, MaxBytes: fileLimit, Directory: directoryRepo, Secrets: vault}).Execute, activity.RegisterOptions{Name: "runloom.internal.file"})
 		w.RegisterActivityWithOptions(databaseActivity.Execute, activity.RegisterOptions{Name: "runloom.internal.database"})
+		w.RegisterWorkflowWithOptions(engine.RunloomWorkflowWithExternalSignals, workflow.RegisterOptions{Name: "RunloomWorkflowWithExternalSignals"})
 		w.RegisterWorkflowWithOptions(engine.RunloomWorkflowWithCallbackFiles, workflow.RegisterOptions{Name: "RunloomWorkflowWithCallbackFiles"})
 		w.RegisterWorkflowWithOptions(engine.RunloomDraftTestWorkflowWithCallbackFiles, workflow.RegisterOptions{Name: "RunloomDraftTestWorkflowWithCallbackFiles"})
 		w.RegisterWorkflowWithOptions(engine.RunloomWorkflowWithSignalHandlers, workflow.RegisterOptions{Name: "RunloomWorkflowWithSignalHandlers"})

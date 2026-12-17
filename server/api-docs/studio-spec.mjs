@@ -399,6 +399,7 @@ export function studioSpec(workflow, schedule) {
           additionalProperties: obj({
             id: str(),
             signal_name: str(),
+            external_only: bool,
             status: str(),
             accepting: bool,
             received: integer(),
@@ -421,6 +422,7 @@ export function studioSpec(workflow, schedule) {
         completed_steps: { type: 'array', items: { type: 'string' } },
         waiting_approval: {},
         waiting_callback: {},
+        external_signals: array(str()),
         waiting_signal: {},
         paused_step: {},
         waiting_approvals: { type: 'object', additionalProperties: true },
@@ -509,11 +511,12 @@ export function studioSpec(workflow, schedule) {
               'runs:read',
               'runs:cancel',
               'runs:callback',
+              'runs:signal',
               'mcp:access',
             ]),
           ),
           minItems: 1,
-          maxItems: 6,
+          maxItems: 7,
         },
         requests_per_minute: integer(1, 10000),
         max_concurrent_runs: integer(1, 10000),
@@ -1519,7 +1522,7 @@ export function studioSpec(workflow, schedule) {
     body: ref('Payload'),
     result: obj({ accepted: bool }),
     description:
-      'Deliver to a declared independent signal handler or an inline named-signal wait. Human editor/admin authentication and team scope required. With event_id, known handler payloads are prevalidated; 409 means closed and 429 means a queue/event limit. Accepted does not mean processed. Consumer service-account delivery is not provided.',
+      'Deliver to a declared independent signal handler or an inline named-signal wait. Human editor/admin authentication and team scope required. With event_id, known handler payloads are prevalidated; 409 means closed and 429 means a queue/event limit. Accepted does not mean processed. External-only targets return 403 here. Use the consumer signals endpoint with the owning account and runs:signal. If the status check fails, retry after 503.',
   });
   add(
     'post',

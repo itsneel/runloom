@@ -40,6 +40,8 @@ type interpreter struct {
 	callbacks        map[string]model.WorkflowEvent
 	resumes          map[string]model.WorkflowEvent
 	signals          map[string]model.WorkflowEvent
+	externalEvents   map[string]model.WorkflowEvent
+	externalSeen     map[string][32]byte
 }
 
 type branchOutcome struct {
@@ -138,6 +140,7 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 		}
 	}
 	state := &model.RunState{
+		ExternalSignals:   input.Definition.ExternalSignals(),
 		Metadata:          input.Metadata,
 		IsTest:            input.IsTest,
 		ChildWorkflows:    map[string]string{},
@@ -263,6 +266,13 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 	}
 	if err := workflow.SetUpdateHandler(ctx, "callback-files", runner.deliverCallbackFiles); err != nil {
 		return result, err
+	}
+	if len(state.ExternalSignals) > 0 {
+		runner.externalEvents = map[string]model.WorkflowEvent{}
+		runner.externalSeen = map[string][32]byte{}
+		if err := workflow.SetUpdateHandler(ctx, model.ExternalSignalUpdate, runner.deliverExternalSignal); err != nil {
+			return result, err
+		}
 	}
 	mainCtx := ctx
 	var cancelHandlers workflow.CancelFunc
@@ -1006,7 +1016,12 @@ func (r *interpreter) waitForSignal(ctx workflow.Context, step model.Step, value
 	if !ok {
 		return nil, fmt.Errorf("signal prompt must resolve to text")
 	}
-	gate := model.SignalGate{StepID: step.ID, SignalName: step.SignalName, Prompt: promptText}
+	gate := model.SignalGate{StepID: step.ID, SignalName: step.SignalName, Prompt: promptText, ExternalOnly: step.ExternalOnly}
+	events := r.signals
+	if step.ExternalOnly {
+		// Manual and early named signals cannot satisfy a protected wait.
+		events = r.externalEvents
+	}
 	r.recordInput(ctx, gate)
 	r.state.WaitingSignals[step.SignalName] = gate
 	if trackState {
@@ -1020,7 +1035,7 @@ func (r *interpreter) waitForSignal(ctx workflow.Context, step model.Step, value
 			r.state.WaitingSignal = nil
 		}
 	}()
-	condition := func() bool { _, present := r.signals[step.SignalName]; return present }
+	condition := func() bool { _, present := events[step.SignalName]; return present }
 	if step.TimeoutSeconds == nil {
 		err = workflow.Await(ctx, condition)
 	} else {
@@ -1036,8 +1051,8 @@ func (r *interpreter) waitForSignal(ctx workflow.Context, step model.Step, value
 	if err != nil {
 		return nil, err
 	}
-	event := r.signals[step.SignalName]
-	delete(r.signals, step.SignalName)
+	event := events[step.SignalName]
+	delete(events, step.SignalName)
 	r.notify(ctx, "signal.received", webhooks.Event{Data: webhooks.Fields{"signal_name": step.SignalName, "signal_id": event.EventID}, Signal: step.SignalName, Actor: event.Actor, Payload: event.Payload})
 	return map[string]any{"payload": event.Payload, "actor": event.Actor, "signal_name": step.SignalName}, nil
 }

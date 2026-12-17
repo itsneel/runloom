@@ -86,5 +86,5 @@ test('existing realm repair creates only missing scopes and can be repeated', as
   const url = `http://127.0.0.1:${server.address().port}`;
   await syncScopes(url, 'runloom', tokenFile);
   await syncScopes(url, 'runloom', tokenFile);
-  assert.deepEqual(created, ['mcp:access']);
+  assert.deepEqual(created, ['runs:signal', 'mcp:access']);
 });

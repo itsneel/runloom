@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -890,41 +891,45 @@ func (s *Server) signalRun(w http.ResponseWriter, r *http.Request) {
 		}
 		body.EventID = id.String()
 	}
-	// Optional live prevalidation. The workflow validates native deliveries too.
-	if body.EventID != "" {
-		if encoded, err := s.temporal.QueryWorkflow(r.Context(), r.PathValue("id"), "", "status"); err == nil {
-			var state model.RunState
-			if encoded.Get(&state) == nil {
-				if handler, known := state.SignalHandlers[r.PathValue("signal")]; known {
-					if !handler.Accepting {
-						writeError(w, 409, fmt.Errorf("signal handler is closed"))
-						return
-					}
-					total, pending := 0, 0
-					for _, value := range state.SignalHandlers {
-						total += value.Received
-						pending += value.Pending
-					}
-					if pending >= 100 || total >= 1000 {
-						writeError(w, 429, fmt.Errorf("signal handler queue or execution limit reached"))
-						return
-					}
-					raw, payloadErr := definition.CanonicalDataJSON(body.Payload)
-					if payloadErr != nil {
-						writeError(w, 422, payloadErr)
-						return
-					}
-					if len(raw) > 64*1024 {
-						writeError(w, 422, fmt.Errorf("handler payload exceeds 64 KiB"))
-						return
-					}
-					if len(handler.InputSchema) > 0 {
-						if err := definition.ValidateInput(handler.InputSchema, body.Payload); err != nil {
-							writeError(w, 422, err)
-							return
-						}
-					}
-				}
+	// Always check the execution snapshot. A caller may omit event_id.
+	encoded, err := s.temporal.QueryWorkflow(r.Context(), r.PathValue("id"), "", "status")
+	var state model.RunState
+	if err != nil || encoded.Get(&state) != nil {
+		writeError(w, 503, fmt.Errorf("signal permissions unavailable"))
+		return
+	}
+	name := r.PathValue("signal")
+	if slices.Contains(state.ExternalSignals, name) || state.SignalHandlers[name].ExternalOnly || state.WaitingSignals[name].ExternalOnly {
+		writeError(w, 403, fmt.Errorf("external only: send this signal through the owning service account"))
+		return
+	}
+	if handler, known := state.SignalHandlers[r.PathValue("signal")]; known {
+		if !handler.Accepting {
+			writeError(w, 409, fmt.Errorf("signal handler is closed"))
+			return
+		}
+		total, pending := 0, 0
+		for _, value := range state.SignalHandlers {
+			total += value.Received
+			pending += value.Pending
+		}
+		if pending >= 100 || total >= 1000 {
+			writeError(w, 429, fmt.Errorf("signal handler queue or execution limit reached"))
+			return
+		}
+		raw, payloadErr := definition.CanonicalDataJSON(body.Payload)
+		if payloadErr != nil {
+			writeError(w, 422, payloadErr)
+			return
+		}
+		if len(raw) > 64*1024 {
+			writeError(w, 422, fmt.Errorf("handler payload exceeds 64 KiB"))
+			return
+		}
+		if len(handler.InputSchema) > 0 {
+			if err := definition.ValidateInput(handler.InputSchema, body.Payload); err != nil {
+				writeError(w, 422, err)
+				return
 			}
 		}
 	}

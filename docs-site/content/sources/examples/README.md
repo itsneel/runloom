@@ -1,5 +1,7 @@
 # Runnable workflow samples
 
+To try both signal paths, import [order-signals.json](order-signals.json) and follow the [consumer API example](../docs/consumer-api.md#send-an-external-signal). The example creates a run and waits indefinitely for payment confirmation. It makes no external calls.
+
 For a JavaScript-only transformation, import [javascript-transform.json](javascript-transform.json) and use [order.json](inputs/order.json). It returns `{"order":{"total":40,"itemCount":2}}` without external integrations. See [Custom Code](../docs/custom-code.md) for the editor and runtime limits.
 
 The greeting and schedule examples below use only the built-in echo action. They do not send email, call an LLM, or need integration credentials. They create real execution records when you run them. Child versions are explicitly pinned; schedule timing is separate from workflow JSON.

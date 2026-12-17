@@ -25,12 +25,14 @@ export class SignalHandlers implements OnChanges {
   readonly acquiring = signal(false);
   readonly dialogs = injectDialogs();
   eventName = '';
+  externalOnly = false;
   error = '';
   ngOnChanges(changes: SimpleChanges): void {
     const previous = changes['definition']?.previousValue;
     if (previous && previous.id !== this.definition.id) {
       this.panel?.nativeElement.close();
       this.eventName = '';
+      this.externalOnly = false;
       this.error = '';
     }
   }
@@ -45,7 +47,7 @@ export class SignalHandlers implements OnChanges {
     this.error = '';
     try {
       if (!(await this.beginEdit()) && this.panel?.nativeElement.open)
-        this.error = 'Could not start editing. Close Signals to check the workflow status.';
+        this.error = 'Could not start editing. Close On Signal to check the workflow status.';
     } finally {
       this.acquiring.set(false);
     }
@@ -83,9 +85,11 @@ export class SignalHandlers implements OnChanges {
       id,
       name,
       signal_name: name,
+      ...(this.externalOnly && this.definition.kind !== 'child' ? { external_only: true } : {}),
       steps: [{ id: end, name: 'Return from handler', type: 'end', with: {} }],
     });
     this.eventName = '';
+    this.externalOnly = false;
     this.changed.emit();
     this.focusHandler(id);
   }

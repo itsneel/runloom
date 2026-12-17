@@ -28,7 +28,7 @@ export const workflowPalette: PaletteItem[] = [
   { type: 'subworkflow', label: 'Subworkflow', summary: 'Call a published workflow and use its result' },
   { type: 'wait', label: 'Wait', summary: 'Continue automatically after time' },
   { type: 'callback', label: 'Callback', summary: 'Wait for data from a system' },
-  { type: 'signal', label: 'Signal', summary: 'Wait for a named business event' },
+  { type: 'signal', label: 'Wait for Signal', summary: 'Hold this path until a named event arrives' },
   { type: 'approval', label: 'Approval', summary: 'Wait for a human decision' },
   { type: 'pause', label: 'Pause', summary: 'Stop until an operator resumes' },
   { type: 'condition', label: 'Decision', summary: 'Choose a path using data' },

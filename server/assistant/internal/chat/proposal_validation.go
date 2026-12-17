@@ -241,7 +241,7 @@ func geminiDraftParameters() map[string]any {
 	properties["steps"] = steps
 	properties["id"] = defs["identifier"]
 	properties["trigger"] = map[string]any{"type": "object", "properties": map[string]any{"type": map[string]any{"type": "string", "enum": []string{"manual", "webhook"}}, "path": map[string]string{"type": "string"}, "method": map[string]string{"type": "string"}}, "required": []string{"type"}}
-	properties["signal_handlers"] = map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"id": defs["identifier"], "name": map[string]string{"type": "string"}, "signal_name": map[string]string{"type": "string"}, "input_schema": map[string]string{"type": "object"}, "steps": steps}, "required": []string{"id", "signal_name", "steps"}}}
+	properties["signal_handlers"] = map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"id": defs["identifier"], "name": map[string]string{"type": "string"}, "signal_name": map[string]string{"type": "string"}, "external_only": map[string]string{"type": "boolean"}, "input_schema": map[string]string{"type": "object"}, "steps": steps}, "required": []string{"id", "signal_name", "steps"}}}
 	properties["layout"] = map[string]string{"type": "object"}
 	return map[string]any{"type": "object", "properties": map[string]any{"operation": map[string]any{"type": "string", "enum": []string{"create", "update"}}, "workflow_json": map[string]any{"type": "object", "properties": properties, "required": []string{"schema_version", "id", "name", "kind", "trigger", "steps"}}}, "required": []string{"operation", "workflow_json"}}
 }

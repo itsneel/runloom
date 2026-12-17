@@ -30,6 +30,7 @@ Access requires all applicable checks, not just a valid token. Runloom does not 
 | Start a run | `runs:start` | Exact definition/version grant; schema-valid input; request and concurrency quotas |
 | List runs | `runs:read` | Only the account's own root runs whose definition/version is still granted |
 | Get run status | `runs:read` | Same account owns the root run and retains its definition/version grant |
+| Deliver an external-only signal | `runs:signal` | Starting account with retained grant and an active target |
 | Cancel a run | `runs:cancel` | Same account owns the root run and retains its definition/version grant |
 | Resume, pause, stop or terminate a run | None available | Unsupported; adding a scope to a token does not create an operation |
 
@@ -176,6 +177,38 @@ HTTP 202 response:
 
 Cancellation is cooperative and asynchronous. Poll using an account also granted `runs:read`; a cancel-only account cannot verify the result itself. The run may complete before cancellation takes effect. A confirmed terminal run can still return this acknowledgment without another Temporal cancellation. A pending run without a confirmed execution ID returns 409 `start_pending`; reconcile via status before retrying. Repeated cancel requests may create repeated audit events; start-request idempotency does not apply to this route. Cancellation cannot undo external side effects or resume a closed run.
 
+## Send an external signal
+
+Use **On Signal** for an event that starts work alongside the main path. Use **Wait for Signal** for a step that must receive a specific event to proceed. Enable **External only** on each target the integration owns. These runs require a service account start. An operator cannot use Studio to send a protected event or resume this wait.
+
+1. Import [order-signals.json](../examples/order-signals.json) into Runloom Studio and save the draft. This example uses a timer and returns synthetic data. Starting it creates a real run. The wait stays open until you send the payment event or cancel the run.
+2. Use a service account with `runs:start`, `runs:read` and `runs:signal`. For this test, enable draft runs and grant version `0` of `order-signals`. For production, grant the published version. Scopes are fixed when an account is created. Use a new account if the old one lacks `runs:signal`.
+3. Send `POST /api/v1/runs` with a fresh `Idempotency-Key` and `{"definition_id":"order-signals","version":0,"input":{}}`. Authenticate all requests with a bearer token for that same account. Use the response `id` in the following paths. Retain the grant for the whole run.
+4. Read `GET /api/v1/runs/{id}`. With both read and signal scopes, `external_signals` lists accepting handlers and active waits by `signal_name`, `kind` and `step_id`. Use the returned names, including any runtime suffix. If no targets are visible, check the run status and scopes before retrying.
+5. Send `order.updated`. The three-second action runs alongside the payment wait. Sending another update with a fresh event ID queues another invocation. A retry with the same event ID and payload does not add work.
+
+```http
+POST /api/v1/runs/{id}/signals/order.updated
+Authorization: Bearer <consumer-access-token>
+Content-Type: application/json
+
+{"event_id":"9d3b6189-e367-4272-b7b8-4bdc15644609","payload":{"order":"demo-123"}}
+```
+
+6. Send `payment.received` once the wait is listed. The main path returns the payment payload. Runloom finishes outstanding handler work before closing the run.
+
+```http
+POST /api/v1/runs/{id}/signals/payment.received
+Authorization: Bearer <consumer-access-token>
+Content-Type: application/json
+
+{"event_id":"2ec0c549-5f3f-48e2-bc85-3518119e6935","payload":{"receipt":"demo-456"}}
+```
+
+HTTP 202 with `{"accepted":true,"duplicate":false}` confirms acceptance. Repeating an accepted event while the target remains active returns `duplicate: true`. Each new event needs a lowercase UUID unique within the run. Send only `event_id` and `payload`. The API derives the actor. Use JSON up to 64 KiB after canonicalization and respect any handler input schema. Avoid sensitive data in history and webhook payloads.
+
+A missing scope returns 403. Another account or a revoked workflow grant returns 404. An inactive wait, a closed run, an ordinary Studio target or reuse of an ID with different content returns 409. Check run status after a lost response before deciding whether to retry. Early external events are never buffered for later waits. Invalid data returns 422. Quota or queue limits return 429. Each run accepts up to 1,000 handler invocations with up to 100 queued. These limits do not block events for active waits. See [signal behavior and rollout](signal-handlers.md).
+
 ## Deliver a machine callback
 
 Start the workflow with a service account granted `runs:start` and `runs:callback` for the published workflow version. When its Callback node is waiting, the same account can deliver the decision to that execution:
@@ -291,7 +324,7 @@ The upload window defaults to 900 seconds and covers both upload and callback de
 
 There are no consumer `/stop`, `/pause`, `/resume` or `/terminate` routes in v1, and no supported corresponding scopes. With valid configured consumer authentication, these POST actions return 404 `not_found`; authentication/configuration checks can fail first. They are deliberately absent from OpenAPI, not undocumented aliases.
 
-If “stop” means permanently stop work, use cancellation above. If it means temporarily suspend and later continue, the consumer API cannot do that today. A workflow can reach its designed Pause node or be paused by a budget policy. An authorized human operator can use [Studio resume](studio-api.md#stop-and-resume-semantics), addressing the actual paused run/step and checking the result. Do not hand the consumer human credentials to bypass the boundary. Consumer accounts can deliver a payload to a waiting Callback node. Approval and named-signal delivery remain Studio operations.
+If “stop” means permanently stop work, use cancellation above. If it means temporarily suspend and later continue, the consumer API cannot do that today. A workflow can reach its designed Pause node or be paused by a budget policy. An authorized human operator can use [Studio resume](studio-api.md#stop-and-resume-semantics), addressing the actual paused run/step and checking the result. Do not hand the consumer human credentials to bypass the boundary. Consumer accounts can deliver a payload to a waiting Callback node. Approvals remain Studio operations. The owning account can [send an external-only signal](#send-an-external-signal) to a configured target.
 
 Adding consumer pause/resume is a separate implementation task requiring operation scopes, ownership and current-grant enforcement, safe pause/checkpoint targeting, invalid-state behavior, idempotency, auditing and updated OpenAPI/tests. No future route or scope is promised by this document.
 
@@ -356,7 +389,7 @@ node scripts/setup-consumer-auth.mjs --scopes-only \
   https://identity.example.com/auth runloom /private/path/admin-access-token
 ```
 
-Keycloak must retain its `basic` scope for service-account subjects. The bootstrap adds `workflows:read`, `runs:start`, `runs:read`, `runs:cancel`, `runs:callback` and `mcp:access` scopes without replacing existing realm or Studio configuration. New consumer clients have browser, implicit and password grants disabled and refresh tokens disabled. Only selected execution scopes are assigned. Provisioning uses the Keycloak Admin REST API; Runloom never retrieves an existing consumer secret from that API.
+Keycloak must retain its `basic` scope for service-account subjects. The bootstrap adds `workflows:read`, `runs:start`, `runs:read`, `runs:cancel`, `runs:callback`, `runs:signal` and `mcp:access` scopes without replacing existing realm or Studio configuration. New consumer clients have browser, implicit and password grants disabled and refresh tokens disabled. Only selected execution scopes are assigned. Provisioning uses the Keycloak Admin REST API; Runloom never retrieves an existing consumer secret from that API.
 
 ## Docker Compose and Helm
 
@@ -428,6 +461,7 @@ The machine-readable [OpenAPI document](../server/workflows/internal/api/consume
 | GET | `/runs/{id}` | `runs:read` | 200, owned run status and optional permitted data |
 | POST | `/runs/{id}/callbacks/{step}/uploads` | `runs:callback` | 201, file ID, mode, URL, method, headers and expiry |
 | PUT | `/runs/{id}/callbacks/{step}/uploads/{file}` | `runs:callback` | 204, empty response for proxy uploads |
+| POST | `/runs/{id}/signals/{signal}` | `runs:signal` | 202, accepted and duplicate flags |
 | POST | `/runs/{id}/callbacks/{step}` | `runs:callback` | 202, `{accepted:true}` |
 | POST | `/runs/{id}/cancel` | `runs:cancel` | 202, `{id,cancel_requested:true}` |
 

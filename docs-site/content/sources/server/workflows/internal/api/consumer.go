@@ -124,6 +124,8 @@ func (g *Gateway) serveAccountExecution(w http.ResponseWriter, r *http.Request, 
 		scope = "runs:start"
 	case r.Method == "GET" && (path == "runs" || strings.HasPrefix(path, "runs/")):
 		scope = "runs:read"
+	case r.Method == "POST" && len(parts) == 4 && parts[0] == "runs" && parts[2] == "signals" && parts[3] != "":
+		scope = "runs:signal"
 	case isCallbackRoute(r.Method, parts):
 		scope = "runs:callback"
 	case r.Method == "POST" && len(parts) == 3 && parts[0] == "runs" && parts[2] == "cancel":
@@ -427,6 +429,12 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	}
 	if err != nil {
 		return err
+	}
+	if len(prepared.Definition.ExternalSignals()) > 0 {
+		if !slices.Contains(a.Scopes, "runs:signal") {
+			return cerror(403, "insufficient_scope", "External-only signals require a service account granted runs:signal.")
+		}
+		prepared.SignalOwner = a.ClientID
 	}
 	if prepared.Definition.RequiresCallbackFiles() && !slices.Contains(a.Scopes, "runs:callback") {
 		return cerror(403, "insufficient_scope", "This workflow requires a service account granted runs:callback.")
@@ -1104,6 +1112,9 @@ func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server,
 	if err != nil {
 		return err
 	}
+	if scope == "runs:signal" {
+		return consumerSignal(w, r, s, run, parts[3], a.ClientID)
+	}
 	if scope == "runs:callback" {
 		return g.consumerCallback(w, r, s, run, parts, a)
 	}
@@ -1131,6 +1142,11 @@ func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server,
 		encoded, queryErr := s.temporal.QueryWorkflow(r.Context(), id, run.TemporalRunID, "status")
 		var state model.RunState
 		if queryErr == nil && encoded.Get(&state) == nil {
+			if slices.Contains(a.Scopes, "runs:signal") && slices.Contains(scopes, "runs:signal") {
+				if targets := externalSignalTargets(state); len(targets) > 0 {
+					response["external_signals"] = targets
+				}
+			}
 			if slices.Contains(a.Scopes, "runs:callback") && slices.Contains(scopes, "runs:callback") {
 				if waiting := waitingFileCallbacks(state); len(waiting) > 0 {
 					response["waiting_callbacks"] = waiting

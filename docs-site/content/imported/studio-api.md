@@ -121,7 +121,7 @@ Schedule bodies choose an interval, cron expression or one-time timestamp; see t
 | POST | `/runs/{id}/approvals` | `{"step_id":"review","approved":true,"comment":"Reviewed"}` |
 | POST | `/runs/{id}/callbacks` | `{"step_id":"callback","payload":{"reference":"example"}}` |
 | POST | `/callbacks/{id}/{step}` | `{"payload":{"reference":"example"}}`; step comes from the URL |
-| POST | `/runs/{id}/signals/{signal}` | `{"payload":{"ready":true}}`; named signal comes from the URL |
+| POST | `/runs/{id}/signals/{signal}` | `{"payload":{"ready":true}}`; ordinary target only. External-only targets return 403. If the permission query fails, retry after 503. See [consumer delivery](consumer-api.md#send-an-external-signal) |
 | POST | `/runs/{id}/resume` | `{"step_id":"paused-step","payload":{}}` |
 | POST | `/runs/{id}/cancel` | Request cancellation, 200 |
 | POST | `/runs/{id}/terminate` | Immediately terminate a specific open execution with a reason, 200 |

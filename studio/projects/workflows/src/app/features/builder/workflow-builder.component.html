@@ -279,9 +279,9 @@
             Webhooks <span class="count">{{ definition.webhooks?.length || 0 }}</span>
           </button>
           <button type="button" aria-haspopup="dialog" (click)="handlerList.open()"
-            [attr.aria-label]="'Signals (' + (definition.signal_handlers?.length || 0) + ')'">
+            [attr.aria-label]="'On Signal (' + (definition.signal_handlers?.length || 0) + ')'">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><path d="M8 8a5.7 5.7 0 0 0 0 8M16 8a5.7 5.7 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg>
-            Signals <span class="count">{{ definition.signal_handlers?.length || 0 }}</span>
+            On Signal <span class="count">{{ definition.signal_handlers?.length || 0 }}</span>
           </button>
           <span class="tool-divider settings-divider" aria-hidden="true"></span>
           <button type="button" aria-haspopup="dialog" (click)="openNodeSettings()"
@@ -402,10 +402,9 @@
             <div>
               <runloom-workflow-node-icon class="rule-icon" type="signal" />
               <p>
-                <strong>Signal</strong
+                <strong>Wait for Signal</strong
                 ><small
-                  >A named event wakes the matching signal node without exposing Temporal
-                  details.</small
+                  >Wait for a named event on this path. Use On Signal to run actions alongside it.</small
                 >
               </p>
             </div>
@@ -1322,6 +1321,15 @@
                   </div>
 
                   <div *ngSwitchCase="'signal'">
+                    <p>Hold this path until the named event arrives. Leave the timeout blank to wait indefinitely.</p>
+                    <label class="signal-mode">
+                      <input type="checkbox" [ngModel]="!!step.external_only"
+                        [disabled]="definition.kind === 'child' && !step.external_only"
+                        (ngModelChange)="setExternalSignal(step, $event)" />
+                      External only
+                    </label>
+                    <small>{{ definition.kind === 'child' ? 'External only requires a main workflow.' :
+                      'External only lets the starting service account release this wait with runs:signal. It blocks manual delivery.' }}</small>
                     <label class="field"
                       ><span>Signal name</span
                       ><input
@@ -1347,13 +1355,13 @@
                       ><span>On timeout</span
                       ><select [(ngModel)]="step.on_timeout" (ngModelChange)="markChanged()">
                         <option value="fail">Fail the run</option>
-                        <option value="continue">Continue without data</option>
+                        <option *ngIf="!step.external_only" value="continue">Continue without data</option>
                       </select></label
                     >
                     <div class="endpoint-preview">
                       <span>Signal endpoint</span
                       ><code
-                        >POST /api/v1/studio/runs/&lt;run-id&gt;/signals/{{
+                        >POST /api/v1/{{ step.external_only ? '' : 'studio/' }}runs/&lt;run-id&gt;/signals/{{
                           step.signal_name
                         }}</code
                       >
@@ -1890,7 +1898,10 @@
         dismissLabel="Dismiss message"
         (dismissed)="message = ''"
       />
-      <div class="trigger-summary" *ngIf="definition.kind !== 'child'">
+      @if (requiresExternalSignals) {
+        <div class="publish-warning" role="status">External only requires a service account. Save this draft and start version 0 through the consumer API with draft access, runs:start and runs:signal.</div>
+      }
+      <div class="trigger-summary" *ngIf="definition.kind !== 'child' && !requiresExternalSignals">
         <runloom-workflow-node-icon [type]="triggerIconType" />
         <p>
           <strong>{{
@@ -1986,6 +1997,7 @@
         type="button"
         [disabled]="
           !auth.canEdit() ||
+          requiresExternalSignals ||
           testRun.invalidFields ||
           workflowRetired || testRun.startingTest ||
           (!!testRun.run && !testRun.runFinished)
@@ -2106,55 +2118,63 @@
           }
         </div>
         <div class="gate-card signal" *ngFor="let handler of testRun.signalHandlers">
-          <span class="gate-label">Independent signal handler</span>
+          <span class="gate-label">On Signal</span>
           <h3>{{ handler.signal_name }}</h3>
           <p>
             {{ handler.status }} · {{ handler.received }} received ·
             {{ handler.completed }} completed · {{ handler.pending }} queued
           </p>
           <p *ngIf="handler.error" role="alert">{{ handler.error }}</p>
-          <label class="field"
-            ><span>Event payload (JSON)</span
-            ><textarea
-              class="code"
-              rows="4"
-              [ngModel]="testRun.handlerPayloads[handler.signal_name] || '{}'"
-              (ngModelChange)="testRun.handlerPayloads[handler.signal_name] = $event"
-            ></textarea></label
-          ><button
-            class="test-button full"
-            type="button"
-            [disabled]="
-              !auth.canEdit() ||
-              testRun.runFinished ||
-              !handler.accepting ||
-              testRun.handlerSending.has(handler.signal_name)
-            "
-            (click)="testRun.sendHandlerSignal(handler.signal_name)"
-          >
-            Send handler event</button
-          ><small
-            >Accepted means received, not completed. Retrying the same payload after an error reuses
-            its event ID.</small
-          >
+          @if (handler.external_only) {
+            <p>External only · The service account that started this run must send the signal.</p>
+          } @else {
+            <label class="field"
+              ><span>Event payload (JSON)</span
+              ><textarea
+                class="code"
+                rows="4"
+                [ngModel]="testRun.handlerPayloads[handler.signal_name] || '{}'"
+                (ngModelChange)="testRun.handlerPayloads[handler.signal_name] = $event"
+              ></textarea></label
+            ><button
+              class="test-button full"
+              type="button"
+              [disabled]="
+                !auth.canEdit() ||
+                testRun.runFinished ||
+                !handler.accepting ||
+                testRun.handlerSending.has(handler.signal_name)
+              "
+              (click)="testRun.sendHandlerSignal(handler.signal_name)"
+            >
+              Send handler event</button
+            ><small
+              >Accepted means received, not completed. Retrying the same payload after an error reuses
+              its event ID.</small
+            >
+          }
         </div>
         <div class="gate-card signal" *ngIf="testRun.activeSignal as gate">
-          <span class="gate-label">Named signal expected</span>
+          <span class="gate-label">Wait for Signal</span>
           <h3>{{ gate.prompt }}</h3>
           <p>
             Signal: <code>{{ gate.signal_name }}</code>
           </p>
-          <label class="field"
-            ><span>Test signal data</span
-            ><textarea class="code" rows="5" [(ngModel)]="testRun.signalPayload"></textarea></label
-          ><button
-            class="test-button full"
-            type="button"
-            [disabled]="!auth.canEdit()"
-            (click)="testRun.sendSignal()"
-          >
-            Send signal
-          </button>
+          @if (gate.external_only) {
+            <p>External only · The service account that started this run must send the signal.</p>
+          } @else {
+            <label class="field"
+              ><span>Test signal data</span
+              ><textarea class="code" rows="5" [(ngModel)]="testRun.signalPayload"></textarea></label
+            ><button
+              class="test-button full"
+              type="button"
+              [disabled]="!auth.canEdit()"
+              (click)="testRun.sendSignal()"
+            >
+              Send signal
+            </button>
+          }
         </div>
         <div class="gate-card pause" *ngIf="testRun.activePause as gate">
           <span class="gate-label">{{

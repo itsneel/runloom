@@ -97,7 +97,7 @@ export class WorkflowTestRun {
     return Object.values(this.runState?.signal_handlers ?? {});
   }
   async sendHandlerSignal(name: string): Promise<void> {
-    if (!this.run || this.runFinished || this.handlerSending.has(name)) return;
+    if (!this.run || this.runFinished || this.handlerSending.has(name) || this.runState?.signal_handlers?.[name]?.external_only) return;
     const key = this.run.workflow_id + '/' + name,
       raw = this.handlerPayloads[name] || '{}';
     this.handlerSending.add(name);
@@ -117,7 +117,7 @@ export class WorkflowTestRun {
       this.context.markForCheck();
     }
   }
-  get activeSignal(): { step_id: string; signal_name: string; prompt: string } | undefined {
+  get activeSignal(): { step_id: string; signal_name: string; prompt: string; external_only?: boolean } | undefined {
     return this.runState?.waiting_signal ?? this.firstValue(this.runState?.waiting_signals);
   }
 
@@ -232,7 +232,7 @@ export class WorkflowTestRun {
 
   async sendSignal(): Promise<void> {
     const gate = this.activeSignal;
-    if (!this.run || !gate) return;
+    if (!this.run || !gate || gate.external_only) return;
     try {
       await this.api.signal(this.run.workflow_id, gate.signal_name, JSON.parse(this.signalPayload));
       await this.pollRun();

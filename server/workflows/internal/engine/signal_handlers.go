@@ -42,7 +42,11 @@ func newSignalHandlers(ctx workflow.Context, runner *interpreter, cancel workflo
 	runner.state.SignalHandlers = map[string]model.SignalHandlerState{}
 	for _, handler := range runner.input.Definition.SignalHandlers {
 		p.definitions[handler.SignalName] = handler
-		runner.state.SignalHandlers[handler.SignalName] = model.SignalHandlerState{ID: handler.ID, SignalName: handler.SignalName, Status: "listening", Accepting: true, InputSchema: handler.InputSchema}
+		runner.state.SignalHandlers[handler.SignalName] = model.SignalHandlerState{ID: handler.ID, SignalName: handler.SignalName, Status: "listening", Accepting: true, InputSchema: handler.InputSchema, ExternalOnly: handler.ExternalOnly}
+		if handler.ExternalOnly {
+			// Protected handlers have no native Temporal signal listener.
+			continue
+		}
 		channel := workflow.GetSignalChannel(ctx, handler.SignalName)
 		p.channels = append(p.channels, handlerChannel{handler.SignalName, channel})
 		name := handler.SignalName
@@ -154,6 +158,12 @@ func (p *signalHandlers) native(name string, raw any) {
 	p.enqueue(model.WorkflowEvent{SignalName: name, Payload: payload, EventID: eventID, Actor: "temporal-client"})
 }
 func (p *signalHandlers) enqueue(event model.WorkflowEvent) bool {
+	if p.definitions[event.SignalName].ExternalOnly {
+		return true
+	}
+	return p.enqueueTrusted(event)
+}
+func (p *signalHandlers) enqueueTrusted(event model.WorkflowEvent) bool {
 	handler, known := p.definitions[event.SignalName]
 	if !known {
 		return false

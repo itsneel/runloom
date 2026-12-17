@@ -17,7 +17,10 @@ let definition = {
   version: 0,
   trigger: { type: 'manual' },
   input_schema: { type: 'object' },
-  steps: [{ id: 'wait', type: 'wait', seconds: 1 }],
+  steps: [
+    { id: 'wait', type: 'wait', seconds: 1 },
+    { id: 'payment', name: 'Wait for Signal', type: 'signal', prompt: 'Await payment', signal_name: 'payment.received', on_timeout: 'continue' },
+  ],
 };
 let locked = true,
   writes = 0,
@@ -197,20 +200,31 @@ try {
   assert.equal(definition.webhooks[0].delivery.timeout_seconds, undefined);
   assert.equal(definition.webhooks[0].events.length, 4);
   assert.equal(publishes, 0);
-  await button('Signals (0)').click();
-  const signals = page.getByRole('dialog', { name: 'Signals' });
+  await button('Edit Wait for Signal').click();
+  const external = page.getByRole('checkbox', { name: 'External only', exact: true });
+  await external.check();
+  await page.locator('button.test-button').filter({hasText:/^Save$/}).click();
+  await page.waitForFunction(() => document.querySelector('.unsaved-indicator')?.textContent.trim() === 'Saved');
+  assert.equal(definition.steps[1].external_only, true);
+  assert.equal(definition.steps[1].on_timeout, 'fail');
+  await page.keyboard.press('Escape');
+  await button('On Signal (0)').click();
+  const signals = page.getByRole('dialog', { name: 'On Signal' });
+  await signals.getByRole('checkbox', {name: 'External only', exact: true}).check();
   await signals.getByLabel('New signal handler event').fill('order.updated');
   await signals.getByRole('button', { name: 'Add signal handler' }).click();
   await signals.getByLabel(/^Signal handler event /).waitFor();
   await page.keyboard.press('Escape');
   await signals.waitFor({ state: 'hidden' });
-  await button('Signals (1)').waitFor();
+  await button('On Signal (1)').waitFor();
   await page.waitForFunction(
     () => document.querySelector('.unsaved-indicator')?.textContent.trim() === 'Saved',
   );
+  assert.equal(definition.signal_handlers[0].external_only, true);
   assert.equal(definition.signal_handlers[0].signal_name, 'order.updated');
   await button('Test workflow').click();
   await page.getByText('Live webhook delivery', { exact: true }).waitFor();
+  await page.getByText(/External only requires a service account/).waitFor();
   assert.deepEqual(errors, []);
   console.log(
     'PASS lock conflict, automatic editing, Everything, draft opt-in, autosave and test warning.',

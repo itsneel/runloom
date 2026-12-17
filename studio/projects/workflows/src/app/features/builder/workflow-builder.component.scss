@@ -250,3 +250,13 @@ h2 { font-size: 15px; letter-spacing: -.02em; }
 
 .builder-workspace { position: relative; flex: 1; min-width: 0; min-height: 0; height: 100%; }
 .rule-icon { --rl-node-chip-size: 20px; }
+
+label.signal-mode {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  cursor: pointer;
+  input { width: 16px; height: 16px; margin: 0; }
+}

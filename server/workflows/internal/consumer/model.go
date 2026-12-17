@@ -9,7 +9,7 @@ import (
 
 const MaxConcurrentRunsLimit = 10000
 
-var Scopes = []string{"workflows:read", "runs:start", "runs:read", "runs:cancel", "runs:callback", "mcp:access"}
+var Scopes = []string{"workflows:read", "runs:start", "runs:read", "runs:cancel", "runs:callback", "runs:signal", "mcp:access"}
 
 type Grant struct {
 	DefinitionID string   `json:"definition_id"`
