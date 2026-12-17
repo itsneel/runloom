@@ -1,5 +1,11 @@
-{{- if and (include "runloom.bundledKeycloak" .) (not .Values.development.enabled) }}
-# Create the Runloom scopes after realm import so Keycloak also installs its built-in scopes.
+{{- /* Local setup enables the provisioner in its second Helm pass. */ -}}
+{{- if and (include "runloom.bundledKeycloak" .) .Values.consumer.provisioning.enabled }}
+{{- $realm := .Files.Get "files/runloom-realm.json" | fromJson }}
+{{- $role := "runloom-bootstrap-platform-admin" }}
+{{- $description := "" }}
+{{- range $realm.roles.client.runloom }}
+  {{- if eq .name $role }}{{ $description = .description }}{{ end }}
+{{- end }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -28,17 +34,36 @@ spec:
             - |
               umask 077
               kc() { /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/runloom-kcadm.config; }
+              # Local setup creates the Secret from a newline-terminated file.
+              CLIENT_SECRET=${CLIENT_SECRET%$'\n'}
+              CLIENT_SECRET=${CLIENT_SECRET%$'\r'}
               for attempt in {1..180}; do
                 if kc config credentials --server "$SERVER" --realm runloom --client "$CLIENT" --secret "$CLIENT_SECRET" >/dev/null 2>&1; then break; fi
+                if (( attempt == 180 )); then echo "Keycloak provisioner login failed" >&2; exit 1; fi
                 sleep 3
               done
+              # Realm import skips existing realms. Only create the missing Studio role.
+              studio=$(kc get clients -r runloom -q clientId=runloom --fields id --format csv --noquotes)
+              if [[ ! "$studio" =~ ^[a-zA-Z0-9_-]+$ ]]; then
+                echo "Expected exactly one Runloom Studio client" >&2
+                exit 1
+              fi
+              roles=$(kc get "clients/$studio/roles" -r runloom -q "search=$ROLE" --fields name --format csv --noquotes)
+              if [[ $'\n'"$roles"$'\n' != *$'\n'"$ROLE"$'\n'* ]]; then
+                kc create "clients/$studio/roles" -r runloom -s "name=$ROLE" -s "description=$ROLE_DESCRIPTION"
+              fi
+              {{- if not .Values.development.enabled }}
+              # Hosted installs also need execution scopes after Keycloak installs its built-ins.
               scopes=$(kc get client-scopes -r runloom --fields name --format csv --noquotes)
               for scope in workflows:read runs:start runs:read runs:cancel runs:callback runs:signal mcp:access; do
                 if [[ $'\n'"$scopes"$'\n' != *$'\n'"$scope"$'\n'* ]]; then
                   kc create client-scopes -r runloom -s "name=$scope" -s protocol=openid-connect -s 'attributes={"include.in.token.scope":"true","display.on.consent.screen":"false"}'
                 fi
               done
+              {{- end }}
           env:
+            - {name: ROLE, value: {{ $role | quote }}}
+            - {name: ROLE_DESCRIPTION, value: {{ required "Missing Studio bootstrap role in bundled realm" $description | quote }}}
             - {name: JAVA_TOOL_OPTIONS, value: "-Xms16m -Xmx96m -XX:ActiveProcessorCount=1"}
             - {name: SERVER, value: {{ printf "http://%s-keycloak:8080/auth" (include "runloom.fullname" .) | quote }}}
             - {name: CLIENT, value: {{ .Values.consumer.provisioning.clientID | quote }}}

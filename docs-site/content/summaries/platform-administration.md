@@ -17,7 +17,7 @@ Neither role automatically grants access to tenant workflows or their data. An o
 
 This works only before the first administrator has been assigned.
 
-1. In Keycloak, open the Studio client's **Roles** tab. Create `runloom-bootstrap-platform-admin` if missing.
+1. In Keycloak, open the Studio client's **Roles** tab. Helm provisions `runloom-bootstrap-platform-admin` for bundled Keycloak. In an externally managed or existing Compose realm, create it if missing.
 2. Under **Users → Role mapping**, assign the client role directly to one verified user. Have them sign in to Studio with multi-factor authentication.
 3. Confirm access in **Platform → Staff & access**, then remove the Keycloak mapping. Runloom keeps the assignment and manages all later changes.
 

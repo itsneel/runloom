@@ -49,7 +49,7 @@
   },
   "docs/authentication.md": {
     "destination": "content/imported/authentication.md",
-    "sha256": "b932270736c4b389bbed2bdace70459e54896054d3638b3bff0ffac5a883ea6b"
+    "sha256": "b614482d31c1d4fb9cab13552a6b07317a87b31c3a5923c03c4ac922de7a7d0f"
   },
   "docs/llm-costs.md": {
     "destination": "content/imported/llm-costs.md",
@@ -57,7 +57,7 @@
   },
   "docs/platform-administration.md": {
     "destination": "content/imported/platform-administration.md",
-    "sha256": "7335fd1ff2595b686177d16a1ee3e2fcf3b54e6cb15447306645def94de8b9a7"
+    "sha256": "460aa6f2bfac1a6f7ad37fc62c3732d96c776bd2c02dcf57b980e54024f4f1b0"
   },
   "docs/api.md": {
     "destination": "content/imported/api.md",
@@ -177,7 +177,7 @@
   },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "d9d7cf908d9388eeff0f50de0e69f24d00aab3f69872f476508405eede72daa1"
+    "sha256": "0b7bb9c983040dba615dd1338793f55280e28daa700153adebda06f4b46091bb"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
