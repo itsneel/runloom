@@ -3,7 +3,7 @@ module github.com/itsneel/runloom/gateway
 go 1.27.5
 
 require (
-	github.com/itsneel/runloom/sdk/go-observability v0.2.0
+	github.com/itsneel/runloom/sdk/go-observability v0.2.1
 	gopkg.in/yaml.v3 v3.0.1
 )
 

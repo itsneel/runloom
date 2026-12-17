@@ -89,7 +89,7 @@
   },
   "docs/service-split.md": {
     "destination": "content/imported/service-split.md",
-    "sha256": "9dd3a4e4d09b052705efb9cef533e644a2bd9a468276220ba401044ba8de9460"
+    "sha256": "30db94bc8602fd7e4e5f7da024a0733f3de0602e4eec9d25146f6571b2c0f5ca"
   },
   "docs/database.md": {
     "destination": "content/imported/database.md",
@@ -101,7 +101,7 @@
   },
   "docs/observability.md": {
     "destination": "content/imported/observability.md",
-    "sha256": "09fdf5e64ba557de701fd6cdd639e62471316ae399927bf471285c7341531cb9"
+    "sha256": "e490fbadf55b4d13484073d5f83075f4a24ee24842242a867a17521c67382a29"
   },
   "docs/signal-handlers.md": {
     "destination": "content/sources/docs/signal-handlers.md",
@@ -301,7 +301,7 @@
   },
   "sdk/go-auth/README.md": {
     "destination": "content/sources/sdk/go-auth/README.md",
-    "sha256": "f919e8586c3157bea76bef54ca085e064c438a0ca5dc7119bab5db616d21e08d"
+    "sha256": "a30eec9a1cf2d816c5e1c2a056dec135d9bc62b48a12331ae76f0a52daaf901d"
   },
   "scripts/services-smoke.mjs": {
     "destination": "content/sources/scripts/services-smoke.mjs",

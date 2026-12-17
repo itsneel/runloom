@@ -2,7 +2,7 @@ module github.com/itsneel/runloom/workflows
 
 go 1.27.5
 
-require github.com/itsneel/runloom/sdk/go-auth v0.1.0
+require github.com/itsneel/runloom/sdk/go-auth v0.1.1
 
 require (
 	github.com/Azure/azure-sdk-for-go/sdk/azidentity v1.10.1
@@ -97,7 +97,7 @@ require (
 	github.com/golang/mock v1.6.0 // indirect
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.2 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.28.0 // indirect
-	github.com/itsneel/runloom/sdk/go-observability v0.2.0
+	github.com/itsneel/runloom/sdk/go-observability v0.2.1
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.2 // indirect

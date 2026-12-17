@@ -24,6 +24,19 @@ class WorkflowApprovalTest < Minitest::Test
     end
   end
 
+  def test_release_sets_up_the_sdk_toolchain_before_running_go
+    jobs = workflow('release.yml').fetch('jobs')
+    %w[prepare publish].each do |job|
+      steps = jobs.fetch(job).fetch('steps')
+      setup = steps.index { |step| step['uses'].to_s.start_with?('actions/setup-go@') }
+      sdk = steps.index { |step| step['run'].to_s.include?('release-go-sdks.py') }
+      refute_nil setup, job
+      refute_nil sdk, job
+      assert_operator setup, :<, sdk, job
+      assert_equal 'sdk/go-auth/go.mod', steps[setup].dig('with', 'go-version-file')
+    end
+  end
+
   def test_unit_tests_are_an_unprivileged_pull_request_workflow
     ci = workflow('pr-unit-tests.yml')
     # Psych versions that implement YAML 1.1 parse the key "on" as true.

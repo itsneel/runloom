@@ -78,7 +78,7 @@ Metrics describe API response time, not the time for an asynchronous workflow to
 
 ## Verification and SDK ownership
 
-`sdk/go-observability` is an independent Go module. Services consume its pinned v0.2.0 vendor snapshot, not sibling source. Run its race tests, each affected service's tests, `make check-service-boundaries`, and `make helm-lint`. `scripts/test-observability.mjs` checks six scrape targets (including Lumi), requests, latency, active requests, gateway request-ID replacement, and exclusion of synthetic sensitive markers and IDs from metrics against a running local stack. It makes deliberately unauthorized requests without accessing user data.
+`sdk/go-observability` is an independent Go module. Services build from the vendor snapshot pinned by their `go.mod` files. Run its race tests, each affected service's tests, `make check-service-boundaries`, and `make helm-lint`. `scripts/test-observability.mjs` checks six scrape targets (including Lumi), requests, latency, active requests, gateway request-ID replacement, and exclusion of synthetic sensitive markers and IDs from metrics against a running local stack. It makes deliberately unauthorized requests without accessing user data.
 
 Verification on 2026-10-21:
 

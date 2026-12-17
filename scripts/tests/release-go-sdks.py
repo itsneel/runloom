@@ -18,7 +18,8 @@ def exercise(temp):
     work.mkdir()
     env = {**os.environ, "GIT_ALLOW_PROTOCOL": "file", "GIT_CONFIG_NOSYSTEM": "1",
            "GIT_CONFIG_GLOBAL": str(temp / "gitconfig"), "GOPROXY": "direct",
-           "GOSUMDB": "off", "GOWORK": "off", "GOMODCACHE": str(temp / "modcache")}
+           "GOSUMDB": "off", "GOWORK": "off", "GOTOOLCHAIN": "local",
+           "GOMODCACHE": str(temp / "modcache")}
     env.pop("GITHUB_SHA", None)
 
     def run(*args, ok=True):
