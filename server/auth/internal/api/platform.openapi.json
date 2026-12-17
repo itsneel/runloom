@@ -24,7 +24,7 @@
       "get": {
         "operationId": "getPlatformIdentity",
         "summary": "Read own role and permissions",
-        "description": "Required permission: any verified human; no MFA step-up for discovery. Platform roles do not grant tenant-content access.",
+        "description": "Any verified Studio user can discover their role. Before the first platform administrator exists, this sign-in lookup can grant and audit the first assignment for the authenticated subject with a direct runloom-bootstrap-platform-admin mapping on the Studio client. The grant requires full platform authentication including recent MFA on hosted installations. Later lookups use Runloom assignments only. Platform roles do not grant tenant-content access.",
         "security": [
           {
             "platformBearer": []
@@ -68,7 +68,7 @@
             "description": "Insufficient platform permission or recent MFA required"
           },
           "503": {
-            "description": "Identity database unavailable"
+            "description": "Identity directory or initial Keycloak role lookup unavailable"
           }
         }
       }

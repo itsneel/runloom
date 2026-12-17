@@ -30,6 +30,16 @@
     "starttls": "false",
     "ssl": "false"
   },
+  "roles": {
+    "client": {
+      "runloom": [
+        {
+          "name": "runloom-bootstrap-platform-admin",
+          "description": "Assign directly to one verified user to set up the first Runloom platform administrator. Remove after setup."
+        }
+      ]
+    }
+  },
   "clients": [
     {
       "clientId": "runloom",

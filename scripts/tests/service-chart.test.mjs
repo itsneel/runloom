@@ -159,6 +159,10 @@ test('Keycloak selection controls its realm, database, proxy and issuer independ
   assert.match(bundled, /location \/auth\//);
   assert.match(bundled, /"organizationsEnabled": true/);
   const realm = JSON.parse(bundled.split('runloom-realm.json: |')[1].split('\n---')[0]);
+  const bootstrapRole = 'runloom-bootstrap-platform-admin';
+  assert.ok(realm.roles.client.runloom.some(role => role.name === bootstrapRole));
+  assert.ok(!JSON.stringify(realm.users).includes(bootstrapRole));
+  assert.ok(!JSON.stringify(realm.defaultRole || {}).includes(bootstrapRole));
   const adminClients = realm.clients.filter(c => c.defaultClientScopes?.includes('kc-admin-api'));
   assert.deepEqual(adminClients.map(c => c.clientId), ['runloom-provisioner']);
   assert.match(bundled, /helm.sh\/hook: post-install,post-upgrade/);

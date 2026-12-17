@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	_ "embed"
 	"fmt"
 	"net/http"
@@ -49,6 +50,23 @@ func (g *Gateway) platformState(w http.ResponseWriter, r *http.Request, permissi
 		return s, false
 	}
 	return s, true
+}
+
+// Studio requests its platform identity at sign-in. Discovery is available
+// without step-up, but creating an assignment requires full platform assurance.
+func (g *Gateway) tryPlatformBootstrap(ctx context.Context, token string, user access.User) error {
+	if g.PlatformVerifier == nil || g.HasBootstrapRole == nil {
+		return nil
+	}
+	verified, err := g.PlatformVerifier.Verify(ctx, token)
+	if err != nil || verified.ID != user.ID {
+		return nil
+	}
+	mapped, err := g.HasBootstrapRole(ctx, user.ID, g.Config.ClientID)
+	if err != nil || !mapped {
+		return err
+	}
+	return g.Directory.BootstrapMappedPlatformAdmin(ctx, user)
 }
 
 func (g *Gateway) platformMe(w http.ResponseWriter, r *http.Request) {

@@ -2,6 +2,8 @@
 
 Runloom uses Keycloak for login, organization names, hierarchy, membership and organization roles. Auth verifies signed OIDC tokens and reads the organization directory from Keycloak. Application storage holds product team-access bindings, platform permissions, policies and audit history, rather than another organization identity directory. Passwords, Google credentials and reset tokens never enter workflow definitions.
 
+For a new installation, [assign the first platform administrator in Keycloak](platform-administration.md#assign-the-first-platform-administrator-in-keycloak). An organization administrator can keep their organization role. Manage subsequent platform assignments in **Platform → Staff & access**.
+
 Backend integrations use separate [service accounts and the consumer execution API](consumer-api.md), with client credentials, an execution-specific audience, explicit version grants, one-time secret display and immediate application revocation. The human login verifier remains separate; service-account tokens cannot access Studio or management routes.
 
 ## Local start
