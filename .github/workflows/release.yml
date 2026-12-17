@@ -81,6 +81,10 @@ jobs:
         run: ruby scripts/tests/workflow-approval.rb
       - name: Test release channels and preview cleanup
         run: python3 scripts/tests/release-channel.py
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: sdk/go-auth/go.mod
+          cache: false
       - name: Test Go SDK tag publication and downloads
         run: python3 scripts/tests/release-go-sdks.py
       - name: Test Helm repository indexing and downloads
@@ -167,6 +171,10 @@ jobs:
           ref: ${{ needs.source.outputs.sha }}
           path: source
           persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: sdk/go-auth/go.mod
+          cache: false
       - name: Authenticate Docker and Helm to GHCR
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin

@@ -101,7 +101,7 @@ No database migration, credential rotation or password reset is required. Repeat
 
 Run `make build`, `make test`, `make race`, `make vet` or `make docker-build` inside any of `server/auth`, `server/workflows`, `server/management`, `server/gateway` and `tools/database-setup`. Binaries go into that project's `bin/` directory. Copying any one of those directories to another repository preserves its build. Root `make build-server` and `make test-server` only orchestrate the independent projects.
 
-The separate SDK is pinned to `v0.1.0` and vendored in each consuming service. It is not published remotely by this change. Dependency updates are explicit maintenance operations: update the SDK version and regenerate each consumer's vendor snapshot, reviewing the diff and its tests. Normal builds do not read `sdk/` or regenerate dependencies. Preserve all vendored upstream license files. Repository-wide contract tests may compare projects, but are not required to compile a service.
+Each consuming service pins the SDK in its `go.mod` and vendors that version. It is not published remotely by this change. Dependency updates are explicit maintenance operations: update the SDK version and regenerate each consumer's vendor snapshot, reviewing the diff and its tests. Normal builds do not read `sdk/` or regenerate dependencies. Preserve all vendored upstream license files. Repository-wide contract tests may compare projects, but are not required to compile a service.
 
 ## 6. Verification
 

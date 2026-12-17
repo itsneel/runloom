@@ -288,10 +288,10 @@ github.com/grpc-ecosystem/go-grpc-middleware/v2/util/backoffutils
 github.com/grpc-ecosystem/grpc-gateway/v2/internal/httprule
 github.com/grpc-ecosystem/grpc-gateway/v2/runtime
 github.com/grpc-ecosystem/grpc-gateway/v2/utilities
-# github.com/itsneel/runloom/sdk/go-auth v0.1.0
+# github.com/itsneel/runloom/sdk/go-auth v0.1.1
 ## explicit; go 1.27.5
 github.com/itsneel/runloom/sdk/go-auth
-# github.com/itsneel/runloom/sdk/go-observability v0.2.0
+# github.com/itsneel/runloom/sdk/go-observability v0.2.1
 ## explicit; go 1.27.5
 github.com/itsneel/runloom/sdk/go-observability
 # github.com/jackc/pgpassfile v1.0.0
