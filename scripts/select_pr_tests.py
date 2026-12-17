@@ -30,6 +30,8 @@ PROJECTS.update({
     "docs": ("docs-site",),
 })
 PROJECTS["common/spec"] = ("server/assistant", *PROJECTS["spec"])
+PROJECTS["common/examples"] = PROJECTS["examples"]
+PROJECTS["common/deploy"] = PROJECTS["common/docs"] = ("server/workflows", "docs-site")
 PROSE = {"README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md"}
 
 

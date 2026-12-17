@@ -714,16 +714,21 @@ test-building-live:
 test-building-browser:
 	$(NODE) studio/projects/workflows/tests/building-nodes.browser.mjs
 
-.PHONY: sync-assistant-contract check-assistant-contract
+.PHONY: sync-assistant-contract check-assistant-contract check-workflow-fixtures
 sync-assistant-contract:
 	$(MAKE) -C server/assistant sync-schema
-check-assistant-contract: sync-assistant-contract
-	@for link in spec/workflow.schema.json server/workflows/testdata/spec/workflow.schema.json; do \
-		if [ ! -L "$$link" ] || [ ! "$$link" -ef common/spec/workflow.schema.json ]; then \
-			echo "$$link must link to common/spec/workflow.schema.json" >&2; exit 1; \
-		fi; \
-	done
+check-assistant-contract: sync-assistant-contract check-workflow-fixtures
 	cmp common/spec/workflow.schema.json server/assistant/internal/chat/workflow.schema.json
+check-workflow-fixtures:
+	@for source in common/spec/*.schema.json common/examples/*.json common/examples/*/*.json \
+		common/deploy/llm-pricing.example.json common/docs/workflow-api.md; do \
+		file=$${source#common/}; \
+		for link in "$$file" "server/workflows/testdata/$$file"; do \
+			if [ ! -L "$$link" ] || [ ! "$$link" -ef "$$source" ]; then \
+				echo "$$link must link to $$source" >&2; exit 1; \
+			fi; \
+		done; \
+	done
 
 .PHONY: list-preview-tags delete-preview-tags
 list-preview-tags:

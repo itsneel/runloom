@@ -54,6 +54,12 @@ class ProjectRules(unittest.TestCase):
             "server/api-docs", "studio/projects/workflows", "studio/projects/management", "docs-site",
         ])
 
+    def test_shared_workflow_fixtures(self):
+        self.check(["common/examples/inputs/order.json"], go=["server/workflows"],
+                   node=["studio/projects/workflows", "docs-site"])
+        for path in ("common/docs/workflow-api.md", "common/deploy/llm-pricing.example.json"):
+            self.check([path], go=["server/workflows"], node=["docs-site"])
+
     def test_unmapped_and_ci_changes_select_everything(self):
         self.assertEqual((len(GO), len(NODE)), (8, 8))
         for path in ["Website-new/index.html", ".github/workflows/pr-unit-tests.yml",
