@@ -14,7 +14,7 @@ npm start
 docker build -t runloom-ui:local .
 ```
 
-Production output is `dist/browser/`; the development server defaults to port 4200. Dependencies and caches are local to this project. `npm test` verifies source boundaries, separate HTML/SCSS files and the license adapter. Building never starts or builds the feature applications or the platform library.
+Production output is `dist/browser/`; the development server defaults to port 4200. Dependencies and caches are local to this project. `npm test` verifies source boundaries, separate HTML/SCSS files and remote loading. Building never starts or builds the feature applications or the platform library.
 
 ## Runtime configuration
 
@@ -63,11 +63,11 @@ For development, `proxy.conf.cjs` forwards remote paths to ports 4201 and 4202. 
 
 Angular, RxJS and the platform package are shared only at runtime as strict-version singletons. Independent builds still require compatible runtime contracts. Keep feature contracts backward compatible or coordinate breaking releases. The host initializes authentication once; tokens remain in memory, and Keycloak manages its cookies.
 
-The workflow and management applications are separate deployments. Their direct URL shows an availability screen; authenticated features are mounted by this host. This is runtime Module Federation, not Angular feature modules in one build.
+Workflows, Management and Platform admin are separate deployments. Their direct URL shows an availability screen; authenticated features are mounted by this host. This is runtime Native Federation, not Angular feature modules in one build.
 
 ## Release
 
-Run the checks above, build and push this image alone, then update only the host deployment's image. No publication or deployment runs implicitly. Keep prior hashed assets available for active browser sessions. Run end-to-end federation/login tests against the intended remote versions before promoting a release.
+The first switch to Native Federation requires a coordinated rollout of the host and all three remotes. For subsequent compatible host changes, run the checks above and update the host image independently. No publication or deployment runs implicitly. Keep prior hashed assets available for active browser sessions. Run end-to-end federation/login tests against the intended remote versions before promoting a release.
 
 ## My account
 

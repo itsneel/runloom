@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const {chromium} = await import(process.env.RUNLOOM_PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.RUNLOOM_UI_URL || 'http://127.0.0.1:4300';
 assert(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
-const browser = await chromium.launch({headless: true});
+const browser = await chromium.launch({headless: true, ...(process.env.RUNLOOM_CHROME ? {executablePath: process.env.RUNLOOM_CHROME} : {})});
 const page = await browser.newPage({viewport: {width: 1600, height: 1000}});
 page.setDefaultTimeout(20000);
 let definition = {schema_version: '1.0', id: 'autosave', name: 'Autosave example', kind: 'main', version: 0, trigger: {type: 'manual'}, input_schema: {type: 'object'}, steps: [{id: 'wait', type: 'wait', seconds: 1}]};

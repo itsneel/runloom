@@ -96,7 +96,9 @@
       @if (mode === 'duplicate') {
         <label
           >Destination team<select [ngModel]="team" (ngModelChange)="changeTeam($event)">
-            <option *ngFor="let t of teams" [value]="t.id">{{ t.label }}</option>
+            @for (t of teams; track t.id) {
+              <option [value]="t.id">{{ t.label }}</option>
+            }
           </select></label
         >
       }

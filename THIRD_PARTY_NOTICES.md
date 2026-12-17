@@ -46,9 +46,10 @@ Website accessibility tests use `@axe-core/playwright` and `axe-core`, whose ins
 | keycloak-js | Apache-2.0 | [Keycloak JavaScript adapter](https://github.com/keycloak/keycloak-js/blob/26.2.4/LICENSE.txt) |
 | tslib | 0BSD | [tslib](https://github.com/microsoft/tslib) |
 | TypeScript | Apache-2.0 | [TypeScript](https://github.com/microsoft/TypeScript) |
-| Webpack | MIT | [Webpack](https://github.com/webpack/webpack) |
-| @angular-architects/module-federation and runtime | MIT | [Angular Architects Module Federation](https://github.com/angular-architects/module-federation-plugin) |
-| @angular-builders/custom-webpack | MIT | [Angular Builders](https://github.com/just-jeb/angular-builders) |
+| @angular-architects/native-federation | MIT | [Angular adapter](https://github.com/native-federation/angular-adapter) |
+| @softarc/native-federation | MIT | [Native Federation core](https://github.com/native-federation/native-federation-core) |
+| @softarc/native-federation-orchestrator | MIT | [Orchestrator](https://github.com/native-federation/orchestrator) |
+| es-module-shims | MIT | [ES Module Shims](https://github.com/guybedford/es-module-shims) |
 | ng-packagr (platform library build) | MIT | [ng-packagr](https://github.com/ng-packagr/ng-packagr) |
 | Prettier | MIT | [Prettier](https://github.com/prettier/prettier) |
 

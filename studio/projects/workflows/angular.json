@@ -42,11 +42,33 @@
       "prefix": "app",
       "architect": {
         "build": {
-          "builder": "@angular-builders/custom-webpack:browser",
+          "builder": "@angular-architects/native-federation:build",
+          "configurations": {
+            "production": {
+              "target": "workflows:esbuild:production"
+            },
+            "development": {
+              "target": "workflows:esbuild:development",
+              "dev": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular-architects/native-federation:build",
           "options": {
-            "outputPath": "dist/browser",
+            "target": "workflows:serve-original:development",
+            "dev": true,
+            "rebuildDelay": 500,
+            "devServer": true,
+            "port": 0
+          }
+        },
+        "esbuild": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": "dist",
             "index": "src/index.html",
-            "main": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "assets": [
@@ -64,10 +86,10 @@
             "styles": [
               "node_modules/@runloom/studio-platform/styles.scss"
             ],
-            "customWebpackConfig": {
-              "path": "webpack.config.cjs"
-            },
-            "indexTransform": "index-transform.cjs"
+            "browser": "src/main.ts",
+            "polyfills": [
+              "es-module-shims"
+            ]
           },
           "configurations": {
             "production": {
@@ -84,7 +106,8 @@
                   "maximumError": "36kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "sourceMap": false
             },
             "development": {
               "optimization": false,
@@ -94,19 +117,20 @@
           },
           "defaultConfiguration": "production"
         },
-        "serve": {
-          "builder": "@angular-builders/custom-webpack:dev-server",
+        "serve-original": {
+          "builder": "@angular/build:dev-server",
           "options": {
             "liveReload": false,
             "host": "127.0.0.1",
-            "port": 4201
+            "port": 4201,
+            "prebundle": false
           },
           "configurations": {
             "production": {
-              "buildTarget": "workflows:build:production"
+              "buildTarget": "workflows:esbuild:production"
             },
             "development": {
-              "buildTarget": "workflows:build:development"
+              "buildTarget": "workflows:esbuild:development"
             }
           },
           "defaultConfiguration": "development"

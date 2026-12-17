@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 const children = [
   ['host', ...process.argv.slice(2)],
   ['workflows', '--port', process.env.RUNLOOM_WORKFLOWS_PORT || '4201'],
+  ['platform-admin', '--port', process.env.RUNLOOM_PLATFORM_ADMIN_PORT || '4203'],
   ['management', '--port', process.env.RUNLOOM_MANAGEMENT_PORT || '4202'],
 ].map(([project,...args]) => {
   const cwd = fileURLToPath(new URL(`../studio/projects/${project}/`, import.meta.url));

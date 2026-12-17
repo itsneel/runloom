@@ -2,6 +2,7 @@
   "name": "@runloom/studio-host",
   "version": "1.0.0",
   "license": "MIT",
+  "type": "module",
   "scripts": {
     "ng": "ng",
     "start": "ng serve host",
@@ -15,6 +16,7 @@
   "private": true,
   "packageManager": "npm@11.20.0",
   "dependencies": {
+    "@angular-architects/native-federation": "22.3.1",
     "@angular/common": "22.2.1",
     "@angular/compiler": "22.2.1",
     "@angular/core": "22.2.1",
@@ -22,19 +24,16 @@
     "@angular/platform-browser": "22.2.1",
     "@angular/router": "22.2.1",
     "@runloom/studio-platform": "file:vendor/runloom-studio-platform-1.12.0.tgz",
+    "es-module-shims": "2.8.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
   "devDependencies": {
-    "@angular-architects/module-federation": "22.0.0",
-    "@angular-builders/custom-webpack": "22.0.1",
-    "@angular-devkit/build-angular": "22.3.1",
+    "@angular/build": "22.3.1",
     "@angular/cli": "22.3.1",
     "@angular/compiler-cli": "22.2.1",
-    "license-webpack-plugin": "4.0.2",
     "prettier": "3.9.9",
-    "typescript": "~6.0.2",
-    "webpack": "5.112.2"
+    "typescript": "~6.0.2"
   },
   "engines": {
     "node": "26.13.0"

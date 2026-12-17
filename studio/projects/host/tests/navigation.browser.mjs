@@ -58,6 +58,7 @@ try {
   await assertSection('teams');
   await page.getByRole('button', { name: 'Secrets and variables', exact: true }).click();
   await assertSection('secrets');
+  await page.getByRole('button', { name: 'Add secret', exact: true }).click();
   await page.getByLabel('Secret name', { exact: true }).fill('synthetic-name');
   await page.getByLabel('Secret value', { exact: true }).fill('synthetic-value');
   await page.evaluate(() => history.back());

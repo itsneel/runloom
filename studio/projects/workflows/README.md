@@ -36,7 +36,7 @@ npm start
 docker build -t runloom-workflows-ui:local .
 ```
 
-The development server defaults to port 4201. Output is `dist/browser/`, including `remoteEntry.js`. Neither the host, management project nor platform library source is needed for any command. `npm test` checks independent source/configuration boundaries, external HTML/SCSS files, license extraction compatibility and nested graph helpers.
+The development server defaults to port 4201. Output is `dist/browser/`, including `remoteEntry.json`. Neither the host, management project nor platform library source is needed for any command. `npm test` checks independent source/configuration boundaries, external HTML/SCSS files and nested graph helpers.
 
 The canvas supports free node positioning, background panning, pointer-centred zoom, fit to view and automatic arrangement. Positions save as optional `layout.positions` authoring metadata; moving a card does not change execution order. Nested Parallel paths and Decision routes, branch management, explicit execution-path moves and subtree duplication use the structured JSON contract, not arbitrary edges or cycles. Graph logic, template and styles live separately in `src/app/features/builder/components/canvas/workflow-graph.component.ts`, `src/app/features/builder/components/canvas/workflow-graph.component.html` and `src/app/features/builder/components/canvas/workflow-graph.component.scss`. Upgrade the API before deploying this UI so saved layout metadata is accepted. When working in the full Runloom checkout, `make test-ui-browser` includes graph interaction and save/reopen checks against a development host with mocked APIs.
 
@@ -73,7 +73,7 @@ The builder feature owns authoring and its private editors/canvas. Domain contra
 
 ## Runtime integration and releases
 
-The runtime host loads `./Application` from this application's Module Federation entry after authenticating. The direct URL shows an Angular availability screen; authenticated workflow features require the host-provided session/context. Requests use relative `/api` URLs on the host origin. Publish this asset server independently; the host maps `/remotes/workflows/` to it through a reverse proxy. Missing assets return 404, never SPA HTML. The container listens on 8080 and exposes `/healthz`.
+The runtime host loads `./Application` from this application's Native Federation entry after authenticating. The direct URL shows an Angular availability screen; authenticated workflow features require the host-provided session/context. Requests use relative `/api` URLs on the host origin. Publish this asset server independently; the host maps `/remotes/workflows/` to it through a reverse proxy. Missing assets return 404, never SPA HTML. The container listens on 8080 and exposes `/healthz`.
 
 The only first-party package dependency is the compiled `@runloom/studio-platform` release vendored inside this repository. Install an updated tarball explicitly and commit its manifest, lockfile and artifact. Never link another project's source or invoke the library build during application builds. The same package can be installed from an npm registry when available.
 
