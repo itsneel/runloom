@@ -100,8 +100,21 @@ func (d *Directory) SetPlatformRole(ctx context.Context, actor User, email, role
 	})
 }
 
-// BootstrapPlatformAdmin is an operator-only first-admin operation. There is
-// deliberately no HTTP route. Repeated setup cannot restore revoked access.
+// KeycloakBootstrapOpen also checks history so a missing assignment cannot
+// reopen automatic enrollment after an administrator has been provisioned.
+func (s State) KeycloakBootstrapOpen() bool {
+	if platformAdmins(&s) != 0 {
+		return false
+	}
+	for _, event := range s.PlatformEvents {
+		if event.Role == PlatformAdmin || event.PreviousRole == PlatformAdmin || event.Action == "platform.admin.bootstrapped" {
+			return false
+		}
+	}
+	return true
+}
+
+// BootstrapPlatformAdmin is the explicit operator-only CLI path.
 func (d *Directory) BootstrapPlatformAdmin(ctx context.Context, user User) error {
 	return d.Update(ctx, func(s *State) error {
 		if s.Users[user.ID].ID == "" {
@@ -110,11 +123,34 @@ func (d *Directory) BootstrapPlatformAdmin(ctx context.Context, user User) error
 		if platformAdmins(s) > 0 {
 			return nil
 		}
-		if s.PlatformRoles == nil {
-			s.PlatformRoles = map[string]string{}
-		}
-		s.PlatformRoles[user.ID] = PlatformAdmin
-		s.PlatformEvents = append(s.PlatformEvents, PlatformEvent{Actor: "operator:bootstrap", Target: user.ID, Action: "platform.admin.bootstrapped", Role: PlatformAdmin, Reason: "Explicit first platform administrator setup", CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+		s.grantFirstPlatformAdmin(user, "operator:bootstrap", "Explicit first platform administrator setup")
 		return nil
 	})
+}
+
+// BootstrapMappedPlatformAdmin runs after platform authentication and a direct
+// Keycloak mapping check. Recheck eligibility on every compare-and-swap retry.
+func (d *Directory) BootstrapMappedPlatformAdmin(ctx context.Context, user User) error {
+	return d.Update(ctx, func(s *State) error {
+		if !s.KeycloakBootstrapOpen() {
+			return nil
+		}
+		if user.ID == "" || s.Users[user.ID].ID != user.ID || reviewOnly(*s, user) {
+			return ErrForbidden
+		}
+		s.grantFirstPlatformAdmin(user, user.ID, "Direct Keycloak client role "+platformBootstrapRole)
+		return nil
+	})
+}
+
+func (s *State) grantFirstPlatformAdmin(user User, actor, reason string) {
+	if s.PlatformRoles == nil {
+		s.PlatformRoles = map[string]string{}
+	}
+	s.PlatformEvents = append(s.PlatformEvents, PlatformEvent{
+		Actor: actor, Target: user.ID, Action: "platform.admin.bootstrapped",
+		PreviousRole: s.PlatformRoles[user.ID], Role: PlatformAdmin, Reason: reason,
+		CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+	})
+	s.PlatformRoles[user.ID] = PlatformAdmin
 }

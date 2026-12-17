@@ -79,6 +79,8 @@ The helper builds and loads images using independent Docker contexts and uses th
 
 The bundled image defaults to `quay.io/keycloak/keycloak:26.8.3`. Set `development.keycloakImage` to override it for either development or hosted bundled installations. A configured external Keycloak remains under its operator’s control.
 
+For hosted platform access, configure Keycloak multi-factor authentication and set `platformAccess.requiredACR` to the matching authentication context. To [assign the first platform administrator](../../docs/platform-administration.md#assign-the-first-platform-administrator-in-keycloak), map the Studio client role `runloom-bootstrap-platform-admin` directly to one verified user. Fresh bundled realms include the unassigned role. Create it manually in existing or external realms. Manage subsequent grants in **Platform → Staff & access**.
+
 Before upgrading an existing hosted realm, back up its database and review the [Keycloak upgrade guide](https://www.keycloak.org/docs/latest/upgrading/). Realm import skips existing realms. After Keycloak adds its built-in `kc-admin-api` scope, assign that scope as a default to the Runloom provisioner and confirm its `realm-management` roles include `manage-realm` for protocol mappers. Obtain a new provisioner access token before running the scope setup job. Keep this scope off Studio and consumer clients. Existing managed local installations apply this binding during the next local setup.
 
 For an existing Keycloak, set `keycloak.enabled=false` and configure `auth.url`, `auth.realm`, `auth.clientID`, `auth.issuer`, `auth.jwksURL` and `consumer.provisioning` as in [values-production.yaml](values-production.yaml). Helm leaves that realm and its database under your management.

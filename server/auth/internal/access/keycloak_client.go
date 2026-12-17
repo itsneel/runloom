@@ -100,6 +100,40 @@ func (k *KeycloakDirectory) call(ctx context.Context, method, path string, body,
 	return resp.Header, nil
 }
 
+const platformBootstrapRole = "runloom-bootstrap-platform-admin"
+
+// HasPlatformBootstrapRole checks direct user mappings on the Studio client.
+// Effective roles (groups and composites) and token role claims are ineligible.
+func (k *KeycloakDirectory) HasPlatformBootstrapRole(ctx context.Context, subject, studioClient string) (bool, error) {
+	if subject == "" || subject == "." || subject == ".." || strings.ContainsAny(subject, "/\\") || studioClient == "" {
+		return false, nil
+	}
+	var result struct {
+		Clients map[string]struct {
+			ID       string `json:"id"`
+			Client   string `json:"client"`
+			Mappings []struct {
+				Name        string `json:"name"`
+				ClientRole  bool   `json:"clientRole"`
+				ContainerID string `json:"containerId"`
+			} `json:"mappings"`
+		} `json:"clientMappings"`
+	}
+	if _, err := k.call(ctx, http.MethodGet, "/users/"+url.PathEscape(subject)+"/role-mappings", nil, &result); err != nil {
+		return false, err
+	}
+	client := result.Clients[studioClient]
+	if client.ID == "" || client.Client != studioClient {
+		return false, nil
+	}
+	for _, role := range client.Mappings {
+		if role.ClientRole && role.ContainerID == client.ID && role.Name == platformBootstrapRole {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 type nativeOrganization struct {
 	ID          string              `json:"id,omitempty"`
 	Name        string              `json:"name"`

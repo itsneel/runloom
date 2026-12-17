@@ -77,7 +77,8 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	if !providerReady && !bootstrapPending {
 		return nil, fmt.Errorf("Keycloak organization directory provisioning must be configured")
 	}
-	repo = access.WithKeycloakOrganizations(repo, &access.KeycloakDirectory{BaseURL: config.Value("RUNLOOM_KEYCLOAK_ADMIN_URL"), Realm: oidc.Realm, ClientID: config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_CLIENT_ID"), SecretFile: config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE")})
+	keycloak := &access.KeycloakDirectory{BaseURL: config.Value("RUNLOOM_KEYCLOAK_ADMIN_URL"), Realm: oidc.Realm, ClientID: config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_CLIENT_ID"), SecretFile: config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE")}
+	repo = access.WithKeycloakOrganizations(repo, keycloak)
 	directory := &access.Directory{Repo: repo}
 	verifier := access.NewOIDC(ctx, oidc)
 	gateway := api.NewServiceGateway(directory, verifier, oidc, func(ctx context.Context, team string) (store.Backend, error) {
@@ -92,6 +93,9 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		return workflows.call(ctx, "system-workflows", q, out)
 	}
 	gateway.PlatformVerifier = access.NewPlatformOIDC(ctx, oidc)
+	if providerReady {
+		gateway.HasBootstrapRole = keycloak.HasPlatformBootstrapRole
+	}
 	audience := config.Value("RUNLOOM_EXECUTION_AUDIENCE")
 	if audience == "" {
 		audience = "runloom-execution"
