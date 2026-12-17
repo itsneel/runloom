@@ -1,4 +1,3 @@
-<button type="button" (click)="open()">Webhooks ({{ definition.webhooks?.length || 0 }})</button>
 <dialog #dialog (cancel)="$event.stopPropagation()" aria-label="Workflow webhooks">
   <header>
     <h2>{{ draft ? 'Webhook subscription' : 'Outgoing webhooks' }}</h2>
@@ -132,11 +131,30 @@
       }
       <details>
         <summary>Delivery and retries</summary>
-        <label
-          ><input type="checkbox" [(ngModel)]="d.delivery!.inherit_defaults" /> Use destination
-          settings</label
-        >
-        @if (!d.delivery!.inherit_defaults) {
+        <label>
+          <input type="checkbox" [(ngModel)]="d.delivery!.inherit_defaults" />
+          Use default delivery and retry settings
+        </label>
+        @if (d.delivery!.inherit_defaults) {
+          <div aria-live="polite">
+            @if (catalog().effective_delivery?.[d.destination_id]; as policy) {
+              <dl class="inherited-delivery" aria-label="Inherited delivery settings">
+                <div><dt>Total attempts</dt><dd>{{ policy.maximum_attempts }}</dd></div>
+                <div>
+                  <dt>Request timeout</dt>
+                  <dd>{{ policy.timeout_seconds }} {{ policy.timeout_seconds === 1 ? 'second' : 'seconds' }}</dd>
+                </div>
+                <div>
+                  <dt>Delivery window</dt>
+                  <dd>{{ policy.max_age_hours }} {{ policy.max_age_hours === 1 ? 'hour' : 'hours' }}</dd>
+                </div>
+                <div><dt>Retry HTTP 409</dt><dd>{{ policy.retry_conflict ? 'Enabled' : 'Disabled' }}</dd></div>
+              </dl>
+            } @else {
+              <small>Delivery settings are unavailable for this destination.</small>
+            }
+          </div>
+        } @else {
           <label
             >Total attempts<input
               type="number"
@@ -163,7 +181,7 @@
       </details>
       <div class="bar">
         <button (click)="render(d)">Preview payload</button
-        ><button (click)="test(d.destination_id)">Send test event</button>
+        ><button [disabled]="testing() || !target(d.destination_id)" (click)="test(d.destination_id)">Send test event</button>
       </div>
       @if (preview) {
         <small>Example structure with synthetic values or mapping expressions</small>

@@ -20,6 +20,9 @@ func (s *Server) prepareRun(r *http.Request, value model.Definition, input map[s
 }
 
 func (s *Server) prepareRunSnapshots(r *http.Request, value model.Definition, input map[string]any, scheduled bool) (model.RunInput, error) {
+	if len(value.ExternalSignals()) != 0 {
+		return model.RunInput{}, fmt.Errorf("external-only signals require a consumer API run started by a service account with runs:signal")
+	}
 	if value.RequiresCallbackFiles() {
 		return model.RunInput{}, fmt.Errorf("this workflow requires a file callback. Start it with a service account granted runs:callback through the consumer API")
 	}

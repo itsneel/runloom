@@ -6,7 +6,7 @@ Implemented contract: 2026-10-21. Platform administration is separate from organ
 
 | Role | Allowed operations |
 | --- | --- |
-| Platform admin | Read service status and organization metadata; assign/revoke platform roles; read platform access audit |
+| Platform admin | Read service status and organization metadata; assign/revoke platform roles; read platform access audit and system workflow history |
 | Platform staff | Read service status and organization metadata only |
 | Organization/team owner or admin | No platform access unless separately assigned |
 
@@ -16,7 +16,7 @@ Organization metadata contains only ID, name, team count and member count. Neith
 
 `studio/projects/platform-admin` is an independent Angular/Webpack application with its own package/lockfile, tests, build, distribution and Dockerfile. The host loads it through runtime federation, using the existing versioned session library. Platform features are not compiled into the host or Management app.
 
-Open `/platform` or the Platform console navigation button. Canonical pages are `/platform/health`, `/platform/organizations`, `/platform/staff` and `/platform/audit`. Unauthorized direct links show an access-restricted page, while APIs independently return 403. The console does not require selecting an organization/team and does not mount Lumi.
+Open `/platform` or the Platform console navigation button. Canonical pages are `/platform/health`, `/platform/system-workflows`, `/platform/organizations`, `/platform/staff` and `/platform/audit`. Unauthorized direct links show an access-restricted page, while APIs independently return 403. The console does not require selecting an organization/team and does not mount Lumi.
 
 Platform staff and administrators signing in from `/` or the default `/workflows` landing page go directly to `/platform/health`. Explicit deep links are preserved. Initial workspace rendering waits for the platform identity lookup to avoid briefly showing the workflow dashboard. The Platform console entry uses the same sidebar rows, collapsed icons and tooltips as Workflows and Projects.
 
@@ -36,13 +36,27 @@ Role changes and their actor, target, previous/new roles, reason and UTC timesta
 
 Existing records require no destructive migration: absent platform fields mean no access. Deploy Auth instances consistently before enabling role mutations; older Auth writers do not understand the new fields. Rollback to an older writer is not safe after platform assignments have been created. No automatic conversion of existing organization roles is performed.
 
+## System workflows
+
+Only a **Platform administrator** can open **Platform → System workflows**. The page lists each team's existing webhook reconciliation schedule, its frequency, last outcome and next scheduled start. A paused schedule has no upcoming start. Viewing this page cannot create, run, pause or delete a schedule.
+
+1. Select **Run history** for a team. The first schedule is selected automatically.
+2. **Start time** defaults to **Last hour**. Choose **Last 6 hours**, **Last 24 hours**, **Last 7 days** or **All retained runs** to look further back. The range applies to the start of each run, including runs still in progress. Times are in UTC. **Refresh** returns to the newest page for the chosen range.
+3. Read the outcome strip from newest to oldest. It covers the displayed page. Use **Older** and **Newer** to move through the selected range. Expand a row for its execution and run IDs, timestamps and a safe failure description when available.
+
+**Attempts** counts attempts of the reconciliation activity, including the first. **Scanned** counts closed workflow runs checked by the successful attempt. **Reconciled** counts runs for which at least one new webhook delivery was started. **Skipped** counts the rest, including duplicate deliveries and runs without subscriptions. These counters do not establish successful delivery. A dash means the detail was unavailable, including runs recorded before the worker began returning counts. History is limited by Temporal retention. Payloads, failure text and worker identities stay private.
+
+Both read endpoints require `platform.system-workflows.read`. Restricted staff, organization and team roles alone cannot read them. The list endpoint `GET /api/v1/platform/system-workflows?offset=0` checks 20 teams per page, including teams without schedules. Advance by `limit` until reaching `total_teams`. The `unavailable` count indicates incomplete results. Retry with **Refresh**.
+
+Use the returned `team_id` with `GET /api/v1/platform/system-workflows/{team}/runs?window=1h`. Valid windows are `1h` (default), `6h`, `24h`, `7d` and `all`. Each request returns up to 20 runs in descending start time. Pass `next_before` unchanged as the URL-encoded `before` parameter for older results. A missing cursor ends the list. A missing team or schedule returns HTTP 404. Invalid ranges, offsets and cursors return HTTP 400.
+
 ## Health and API contract
 
 The console checks Auth's identity database and the configured Workflows, Worker, Management and Lumi readiness endpoints. Gateway is checked for process responsiveness to avoid using aggregate dependency status as a substitute for per-service results. Targets are fixed by operator configuration, never supplied by the browser. Upstream response bodies, URLs and secrets are not exposed. Missing configuration is reported as unknown; failed readiness is degraded; a transport failure is unavailable. Checks time out after three seconds and run concurrently. Health checks do not establish LLM provider availability or complete workflow correctness.
 
 The health page refreshes every 30 seconds while visible. It remains dependent on Runloom's gateway and identity services and is not an independent outage monitor. A separate external status system remains future work.
 
-Platform OpenAPI: `/api/v1/platform/openapi.json`. Interactive reference: `/api/docs/platform/`. Auth owns `/api/v1/platform/me`, `/organizations`, `/health`, `/staff` (GET/PUT) and `/audit`. Lists use `limit` (1–100, default 50) and `offset`; they return `items`, `total`, `offset`, `limit`. Audit sorts newest first. Other lists sort by ID. Pagination is not a snapshot across concurrent changes. Protected endpoints require a human Studio bearer token and platform permission, without `X-Runloom-Team`. Invalid input or last-admin removal returns 400, authentication failure 401, denied role/MFA 403, unavailable storage 503.
+Platform OpenAPI: `/api/v1/platform/openapi.json`. Interactive reference: `/api/docs/platform/`. Auth owns `/api/v1/platform/me`, `/organizations`, `/health`, `/staff` (GET/PUT) and `/audit`. Organization, staff and audit lists use `limit` (1–100, default 50) and `offset`; they return `items`, `total`, `offset`, `limit`. Audit sorts newest first. Other lists sort by ID. Pagination is not a snapshot across concurrent changes. Protected endpoints require a human Studio bearer token and platform permission, without `X-Runloom-Team`. Invalid input or last-admin removal returns 400, authentication failure 401, denied role/MFA 403, unavailable storage 503.
 
 ## Verification
 

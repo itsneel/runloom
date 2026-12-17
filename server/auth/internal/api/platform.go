@@ -28,6 +28,8 @@ func (g *Gateway) registerPlatformRoutes() {
 	g.management.HandleFunc("PUT /api/v1/platform/staff", g.platformSetRole)
 	g.management.HandleFunc("GET /api/v1/platform/audit", g.platformAudit)
 	g.management.HandleFunc("GET /api/v1/platform/health", g.platformHealth)
+	g.management.HandleFunc("GET /api/v1/platform/system-workflows", g.systemWorkflows)
+	g.management.HandleFunc("GET /api/v1/platform/system-workflows/{team}/runs", g.systemWorkflows)
 	g.management.HandleFunc("GET /api/v1/platform/organization-settings", g.organizationSettings)
 	g.management.HandleFunc("PUT /api/v1/platform/organization-settings", g.organizationSettings)
 	g.management.HandleFunc("GET /api/v1/platform/organizations/{org}/child-limit", g.organizationChildLimit)

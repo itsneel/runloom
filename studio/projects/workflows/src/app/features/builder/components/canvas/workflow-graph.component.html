@@ -85,7 +85,7 @@
           (click)="select($event, node)"
         >
           <runloom-workflow-node-icon type="handler" />
-          <small>SIGNAL HANDLER</small><strong>{{ node.handler?.name || node.label }}</strong
+          <small>On Signal{{ node.handler?.external_only ? ' · External only' : '' }}</small><strong>{{ node.handler?.name || node.label }}</strong
           ><code>{{ node.label }}</code>
         </button>
         <ng-container *ngSwitchCase="'step'">

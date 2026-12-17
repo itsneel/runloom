@@ -1,43 +1,12 @@
-:host {
-  display: inline-flex;
-}
-dialog {
-  margin: 0 0 0 auto;
-  width: min(680px, 100vw);
-  height: 100dvh;
-  max-height: none;
-  max-width: none;
-  box-sizing: border-box;
-  padding: 0 24px 28px;
-  background: var(--rl-surface);
-  border: 1px solid var(--rl-border);
-  color: var(--rl-ink);
-  font-size: 13px;
-  text-align: left;
-  white-space: normal;
-}
-dialog::backdrop {
-  backdrop-filter: blur(4px);
-  background: #0f172a66;
-}
-header,
+@use '../../workflow-drawer';
+
 .bar {
   display: flex;
-  gap: 10px;
   align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
-header {
-  position: sticky;
-  top: 0;
-  background: var(--rl-surface);
-  padding: 16px 0;
-  border-bottom: 1px solid var(--rl-border);
-  z-index: 2;
-}
-h2 {
-  font-size: 17px;
-  margin-right: auto;
-}
+fieldset, input, select { min-width: 0; max-width: 100%; box-sizing: border-box; }
 strong {
   margin-right: auto;
   text-transform: capitalize;
@@ -73,7 +42,6 @@ label:has(input[type='checkbox']) {
   display: flex;
   align-items: center;
 }
-button,
 textarea,
 input:not([type='checkbox']),
 select {
@@ -89,22 +57,12 @@ textarea {
   box-sizing: border-box;
   font: 13px monospace;
 }
-button {
-  cursor: pointer;
-}
-button:disabled {
-  opacity: 0.5;
-}
-button.primary {
-  background: #5046cc;
-  color: white;
-}
 p,
 small {
   color: var(--rl-muted);
 }
 a {
-  color: var(--rl-primary);
+  color: var(--rl-accent);
 }
 pre {
   white-space: pre-wrap;
@@ -121,4 +79,16 @@ pre {
   border-radius: 8px;
   label { margin: 0 0 6px; font-weight: 600; }
   small { display: block; line-height: 1.5; }
+}
+
+.inherited-delivery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--rl-soft);
+  border-radius: 8px;
+  dt { font-size: 12px; color: var(--rl-secondary); }
+  dd { margin: 4px 0 0; font-weight: 600; }
 }

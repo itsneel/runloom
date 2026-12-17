@@ -66,7 +66,7 @@ export class WorkflowExamples {
       const input = { ...guided.invoice.input };
       if (matched) input.amount = input.expected;
       await this.context.accept(saved, input, project);
-      if(current())this.context.notify(matched?'Choose Test workflow to see matching totals complete automatically.':'Choose Test workflow, then claim the discrepancy in the Review inbox.');
+      if(current())this.context.notify(matched?'Choose Test workflow to see matching totals complete automatically.':'Choose Test workflow, then open Tasks in Review to claim the discrepancy.');
     }catch(error){if(current())this.context.notify(this.context.errorText(error),true)}
     finally{this.context.busy=false;this.context.markForCheck()}
   }

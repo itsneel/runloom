@@ -48,11 +48,56 @@ export interface Health {
   checked_at: string;
 }
 
+export interface SystemSchedule {
+  id: string;
+  team_id: string;
+  team: string;
+  organization: string;
+  paused: boolean;
+  interval_seconds: number;
+  last_at?: string;
+  last_status?: string;
+  next_at?: string;
+}
+export interface SystemSchedules {
+  items: SystemSchedule[];
+  offset: number;
+  limit: number;
+  total_teams: number;
+  unavailable: number;
+}
+export interface SystemRun {
+  execution_id: string;
+  run_id: string;
+  started_at: string;
+  closed_at?: string;
+  status: string;
+  attempts?: number;
+  counts?: { scanned: number; reconciled: number; skipped: number };
+  error_code?: string;
+}
+export interface SystemHistory {
+  items: SystemRun[];
+  next_before?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PlatformApi {
   private readonly auth = inject(AuthService);
   list<T>(kind: string, offset: number): Promise<Page<T>> {
     return this.auth.request('/api/v1/platform/' + kind + '?limit=25&offset=' + offset);
+  }
+  systemSchedules(offset: number): Promise<SystemSchedules> {
+    return this.auth.request('/api/v1/platform/system-workflows?offset=' + offset);
+  }
+  systemRuns(team: string, window: string, before?: string): Promise<SystemHistory> {
+    const query =
+      '?window=' +
+      encodeURIComponent(window) +
+      (before ? '&before=' + encodeURIComponent(before) : '');
+    return this.auth.request(
+      '/api/v1/platform/system-workflows/' + encodeURIComponent(team) + '/runs' + query,
+    );
   }
   health(): Promise<Health> {
     return this.auth.request('/api/v1/platform/health');

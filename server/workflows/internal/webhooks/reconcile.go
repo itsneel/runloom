@@ -18,9 +18,11 @@ import (
 
 const ReconcileName = "RunloomWebhookReconciliation"
 
+func ScheduleID(team string) string { return "webhook-reconciliation-" + team }
+
 func EnsureSchedule(ctx context.Context, c client.Client, team string) error {
 	o := Settings()
-	name := "webhook-reconciliation-" + team
+	name := ScheduleID(team)
 	_, err := c.ScheduleClient().Create(ctx, client.ScheduleOptions{ID: name, Spec: client.ScheduleSpec{Intervals: []client.ScheduleIntervalSpec{{Every: time.Duration(o.IntervalSeconds) * time.Second}}}, Overlap: enum.SCHEDULE_OVERLAP_POLICY_SKIP, Action: &client.ScheduleWorkflowAction{ID: name, Workflow: ReconcileName, TaskQueue: o.TaskQueue, Args: []any{team, time.Now().UTC()}}})
 	if err != nil && !errors.Is(err, temporal.ErrScheduleAlreadyRunning) {
 		return errors.New("cannot provision the Temporal webhook reconciliation schedule")
@@ -31,7 +33,25 @@ func Reconcile(ctx workflow.Context, team string, start time.Time) error {
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 10 * time.Minute, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 3}})
 	return workflow.ExecuteActivity(ctx, "hooks.sweep", team, start, workflow.Now(ctx)).Get(ctx, nil)
 }
-func (a *Activities) Sweep(ctx context.Context, team string, start, end time.Time) error {
+
+// SweepCounts describes closed workflow executions examined by the successful
+// activity attempt. A duplicate delivery is not a new reconciliation.
+type SweepCounts struct {
+	Scanned    int `json:"scanned"`
+	Reconciled int `json:"reconciled"`
+	Skipped    int `json:"skipped"`
+}
+
+// Existing workflows wait for hooks.sweep without decoding its result.
+// Returning only aggregate counts keeps the workflow command sequence unchanged.
+func (a *Activities) Sweep(ctx context.Context, team string, start, end time.Time) (SweepCounts, error) {
+	var counts SweepCounts
+	err := a.sweep(ctx, team, start, end, &counts)
+	counts.Skipped = counts.Scanned - counts.Reconciled
+	return counts, err
+}
+
+func (a *Activities) sweep(ctx context.Context, team string, start, end time.Time, counts *SweepCounts) error {
 	if !Settings().Enabled {
 		return nil
 	}
@@ -69,7 +89,8 @@ func (a *Activities) Sweep(ctx context.Context, team string, start, end time.Tim
 			return err
 		}
 		for _, x := range page.Executions {
-			if err = a.recoverRun(ctx, team, x.Execution.GetWorkflowId(), x.Execution.GetRunId()); err != nil {
+			counts.Scanned++
+			if err = a.recoverRun(ctx, team, x.Execution.GetWorkflowId(), x.Execution.GetRunId(), counts); err != nil {
 				return err
 			}
 		}
@@ -88,13 +109,31 @@ func (a *Activities) Sweep(ctx context.Context, team string, start, end time.Tim
 	return err
 }
 func (a *Activities) Launch(ctx context.Context, j Job) error {
-	_, err := a.Client.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: j.Key(), TaskQueue: Settings().TaskQueue, WorkflowIDReusePolicy: enum.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE}, DeliveryName, j)
-	if temporal.IsWorkflowExecutionAlreadyStartedError(err) {
-		return nil
-	}
+	_, err := a.launch(ctx, j)
 	return err
 }
-func (a *Activities) recoverRun(ctx context.Context, team, wid, rid string) error {
+func (a *Activities) launch(ctx context.Context, j Job) (bool, error) {
+	_, err := a.Client.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
+		ID: j.Key(), TaskQueue: Settings().TaskQueue,
+		WorkflowIDReusePolicy: enum.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE,
+		// Otherwise the SDK returns an existing execution as a successful start.
+		WorkflowExecutionErrorWhenAlreadyStarted: true,
+	}, DeliveryName, j)
+	if temporal.IsWorkflowExecutionAlreadyStartedError(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+func (a *Activities) recoverRun(ctx context.Context, team, wid, rid string, counts *SweepCounts) error {
+	reconciled := false
+	launch := func(j Job) error {
+		created, err := a.launch(ctx, j)
+		if created && !reconciled {
+			counts.Reconciled++
+			reconciled = true
+		}
+		return err
+	}
 	dc, err := protection.DataConverter()
 	if err != nil {
 		return err
@@ -160,7 +199,7 @@ func (a *Activities) recoverRun(ctx context.Context, team, wid, rid string) erro
 		}
 	}
 	for _, j := range pending {
-		if err = a.Launch(ctx, j); err != nil {
+		if err = launch(j); err != nil {
 			return err
 		}
 	}
@@ -172,7 +211,7 @@ func (a *Activities) recoverRun(ctx context.Context, team, wid, rid string) erro
 	event.Data["completed_at"] = event.At
 	event.Data["duration_ms"] = event.At.Sub(start).Milliseconds()
 	for _, j := range event.Jobs() {
-		if err = a.Launch(ctx, j); err != nil {
+		if err = launch(j); err != nil {
 			return err
 		}
 	}

@@ -8,11 +8,12 @@ import { pathToFileURL } from 'node:url';
 
 export async function ensureExecutionScopes(request) {
   const available = await (await request('GET', '/client-scopes')).json();
-  for (const name of ['workflows:read', 'runs:start', 'runs:read', 'runs:cancel', 'runs:callback', 'mcp:access']) {
+  for (const name of ['workflows:read', 'runs:start', 'runs:read', 'runs:cancel', 'runs:callback', 'runs:signal', 'mcp:access']) {
     if (!available.some(scope => scope.name === name)) {
       await request('POST', '/client-scopes', { name, protocol: 'openid-connect', attributes: { 'include.in.token.scope': 'true', 'display.on.consent.screen': 'false' } });
     }
   }
+  return available.find(scope => scope.name === 'kc-admin-api');
 }
 
 async function adminRequest(baseURL, realm, tokenFile) {
@@ -48,8 +49,8 @@ export async function setup({ baseURL, realm, tokenFile, secretFile, clientID = 
     } else secret = randomBytes(32).toString('base64url');
   } catch (error) { await output.close(); throw error; }
   try {
-    await ensureExecutionScopes(request);
-    const created = await request('POST', '/clients', { clientId: clientID, protocol: 'openid-connect', enabled: false, publicClient: false, clientAuthenticatorType: 'client-secret', secret, serviceAccountsEnabled: true, standardFlowEnabled: false, implicitFlowEnabled: false, directAccessGrantsEnabled: false, fullScopeAllowed: true, defaultClientScopes: ['basic', 'roles'], optionalClientScopes: [] });
+    const adminScope = await ensureExecutionScopes(request);
+    const created = await request('POST', '/clients', { clientId: clientID, protocol: 'openid-connect', enabled: false, publicClient: false, clientAuthenticatorType: 'client-secret', secret, serviceAccountsEnabled: true, standardFlowEnabled: false, implicitFlowEnabled: false, directAccessGrantsEnabled: false, fullScopeAllowed: true, defaultClientScopes: ['basic', 'roles', ...(adminScope ? [adminScope.name] : [])], optionalClientScopes: [] });
     const id = created.headers.get('location')?.split('/').pop();
     if (!id) throw new Error('Keycloak omitted provisioner ID');
     const user = await (await request('GET', `/clients/${id}/service-account-user`)).json();
@@ -57,7 +58,10 @@ export async function setup({ baseURL, realm, tokenFile, secretFile, clientID = 
     if (!user.id || !management[0]?.id) throw new Error('Keycloak management identity missing');
     const managementID = management[0].id;
     const roles = [];
-    for (const role of ['manage-clients', 'view-clients', 'query-clients']) roles.push(await (await request('GET', `/clients/${managementID}/roles/${role}`)).json());
+    // Keycloak 26.8 checks realm permissions when a client defines protocol mappers.
+    const roleNames = ['manage-clients', 'view-clients', 'query-clients'];
+    if (adminScope) roleNames.push('manage-realm');
+    for (const role of roleNames) roles.push(await (await request('GET', `/clients/${managementID}/roles/${role}`)).json());
     await request('POST', `/users/${user.id}/role-mappings/clients/${managementID}`, roles);
     if (!reuseCredential) {
       await output.writeFile(secret + '\n');

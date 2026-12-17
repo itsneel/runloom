@@ -369,7 +369,7 @@ development:
   enabled: true
   temporalImage: temporalio/temporal:1.10.2
   postgresImage: postgres:17-alpine
-  keycloakImage: quay.io/keycloak/keycloak:26.4.7
+  keycloakImage: quay.io/keycloak/keycloak:26.8.3
   # Leave room for native/JIT memory within the development container's 1Gi limit.
   keycloakJavaOptsHeap: "-Xms128m -Xmx384m"
   keycloakJavaOptsAppend: "-XX:ActiveProcessorCount=2"

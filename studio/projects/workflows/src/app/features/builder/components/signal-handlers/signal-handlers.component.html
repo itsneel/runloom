@@ -1,10 +1,22 @@
-<details #panel class="signal-handlers" [open]="!!definition.signal_handlers?.length">
-  <summary>Signal handler paths ({{ definition.signal_handlers?.length || 0 }})</summary>
-  <p>
-    Receive events while the main flow continues. Each handler has its own action path below the
-    main canvas. Return ends that handler; finishing the main flow drains received events and closes
-    the workflow.
-  </p>
+<dialog #panel aria-labelledby="signals-title" (cancel)="$event.stopPropagation()">
+  <header>
+    <h2 id="signals-title">On Signal</h2>
+    <button type="button" (click)="panel.close()">Close</button>
+    @if (!editable && beginEdit) {
+      <button type="button" class="primary" (click)="startEditing()" [disabled]="saving || acquiring()">
+        {{ acquiring() ? 'Opening editor…' : 'Edit workflow' }}
+      </button>
+    }
+  </header>
+  <p>Each signal starts its own path below the main flow. The main flow continues while the handler runs.</p>
+  <p>{{ definition.kind === 'child' ? 'External only requires a main workflow.' :
+    'External only blocks manual events. The service account that started the run needs runs:signal to send this event.' }}</p>
+  @if (!editable && !beginEdit) {
+    <p>View only. Editing access is required to change signals.</p>
+  }
+  @if (!definition.signal_handlers?.length) {
+    <p>No signal handlers configured.</p>
+  }
   <div class="handler" *ngFor="let handler of definition.signal_handlers">
     <label
       >Event name<input
@@ -22,7 +34,13 @@
         [(ngModel)]="handler.name"
         (ngModelChange)="changed.emit()"
     /></label>
-    <button
+    <label class="signal-mode">
+      <input type="checkbox" [attr.aria-label]="'External only for ' + handler.signal_name"
+        [disabled]="!editable || saving || (definition.kind === 'child' && !handler.external_only)"
+        [(ngModel)]="handler.external_only" (ngModelChange)="changed.emit()" />
+      External only
+    </label>
+    <button *ngIf="editable" class="remove"
       type="button"
       [disabled]="!editable || saving"
       [attr.aria-label]="'Remove signal handler ' + handler.signal_name"
@@ -31,7 +49,7 @@
       Remove
     </button>
   </div>
-  <div class="add-handler">
+  <div class="add-handler" *ngIf="editable">
     <label
       >New event name<input
         aria-label="New signal handler event"
@@ -39,7 +57,12 @@
         [disabled]="!editable || saving"
         [(ngModel)]="eventName"
         (keydown.enter)="$event.preventDefault(); add()" /></label
-    ><button type="button" [disabled]="!editable || saving || !eventName.trim()" (click)="add()">
+    >
+    <label class="signal-mode">
+      <input type="checkbox" [disabled]="!editable || saving || definition.kind === 'child'" [(ngModel)]="externalOnly" />
+      External only
+    </label>
+    <button type="button" class="primary" [disabled]="!editable || saving || !eventName.trim()" (click)="add()">
       Add signal handler
     </button>
   </div>
@@ -49,4 +72,4 @@
     action mappings. To change payload validation, edit the handler’s <code>input_schema</code> in
     workflow JSON.</small
   >
-</details>
+</dialog>

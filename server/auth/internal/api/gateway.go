@@ -29,6 +29,7 @@ type Gateway struct {
 	ConsumerProvider   consumer.Provider
 	OrganizationEvents func(context.Context, string) ([]access.Event, error)
 	PlatformHealth     func(context.Context) []ServiceStatus
+	SystemWorkflows    func(context.Context, SystemQuery, any) error
 	management         *http.ServeMux
 	mu                 sync.Mutex
 	teams              map[string]tenantServer

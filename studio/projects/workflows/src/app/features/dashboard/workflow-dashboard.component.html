@@ -1,6 +1,5 @@
 <main class="dashboard" aria-labelledby="workflows-heading" [attr.aria-busy]="loading">
   <button *ngIf="showNavigationToggle" class="navigation-toggle" type="button" aria-label="Toggle workspace sidebar" aria-controls="workspace-sidebar" [attr.aria-expanded]="navigationExpanded" (click)="toggleNavigation.emit()"><runloom-icon name="sidebar" /></button>
-  <button *ngIf="showProjectsBack" class="navigation-toggle" type="button" (click)="backToProjects.emit()">Back to projects</button>
   <header class="page-heading">
     <div><p class="eyebrow">Workflow library / {{ projectName }}</p><h1 id="workflows-heading">Workflows</h1><p>Open a workflow to view its graph or start editing.</p></div>
     <button class="primary" type="button" [disabled]="!canCreate || !!openingId" (click)="create.emit()"><runloom-icon name="plus" /> New workflow</button>
@@ -45,7 +44,18 @@
             <thead><tr><th scope="col">Workflow</th><th scope="col">Published version</th><th scope="col">Saved draft</th><th scope="col" class="actions-heading">Actions</th></tr></thead>
             <tbody><tr *ngFor="let item of rows; trackBy: trackWorkflow">
               <td><div class="identity"><span class="workflow-icon"><runloom-icon name="workflow" /></span><div><strong>{{ item.name }}</strong><code>{{ item.id }}</code></div></div></td>
-              <td><span class="badge" [class.published]="!item.retired && item.latest_version > 0">{{ item.retired ? 'Retired' : item.latest_version > 0 ? 'Published · v' + item.latest_version : 'Not published' }}</span><small *ngIf="item.latest_version > 0 && item.published_kind">{{ item.published_kind === 'child' ? 'Child workflow' : 'Main workflow' }}</small></td>
+              <td>
+                <span class="badge" [class.published]="!item.retired && item.latest_version > 0">
+                  @if (item.retired) {
+                    Retired
+                  } @else if (item.latest_version > 0) {
+                    <span [attr.title]="'Latest published version is v' + item.latest_version">latest → v{{ item.latest_version }}</span>
+                  } @else {
+                    Not published
+                  }
+                </span>
+                <small *ngIf="item.latest_version > 0 && item.published_kind">{{ item.published_kind === 'child' ? 'Child workflow' : 'Main workflow' }}</small>
+              </td>
               <td><span class="draft-label">{{ item.has_draft ? 'Draft available' : 'No saved draft' }}</span></td>
               <td class="actions"><div class="row-actions">
                 <button type="button" [actionLabel]="'Details for ' + item.name" [disabled]="busy || !!openingId" (click)="details.emit(item.id)" rlTableAction="arrow"></button>

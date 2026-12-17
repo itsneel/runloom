@@ -612,7 +612,10 @@ func TestConsumerOpenAPI(t *testing.T) {
 	require.Equal(t, "uuid", runID["format"])
 	require.NotContains(t, run["required"], "run_id")
 	paths := spec["paths"].(map[string]any)
-	require.Len(t, paths, 8)
+	require.Len(t, paths, 9)
+	require.Contains(t, run["properties"], "external_signals")
+	signal := paths["/runs/{id}/signals/{signal}"].(map[string]any)["post"].(map[string]any)
+	require.Equal(t, "runs:signal", signal["x-required-scope"])
 	responses := func(path, method string) map[string]any {
 		operation := paths[path].(map[string]any)[method].(map[string]any)
 		return operation["responses"].(map[string]any)
@@ -625,7 +628,7 @@ func TestConsumerOpenAPI(t *testing.T) {
 	cancel := responses("/runs/{id}/cancel", "post")["409"].(map[string]any)
 	require.Contains(t, cancel["description"], "start_pending")
 	require.NotContains(t, cancel["description"], "idempotency")
-	for _, path := range []string{"/workflows", "/workflows/{id}", "/runs", "/runs/{id}", "/runs/{id}/cancel", "/runs/{id}/callbacks/{step}", "/runs/{id}/callbacks/{step}/uploads", "/runs/{id}/callbacks/{step}/uploads/{file}"} {
+	for _, path := range []string{"/workflows", "/workflows/{id}", "/runs", "/runs/{id}", "/runs/{id}/cancel", "/runs/{id}/signals/{signal}", "/runs/{id}/callbacks/{step}", "/runs/{id}/callbacks/{step}/uploads", "/runs/{id}/callbacks/{step}/uploads/{file}"} {
 		require.Contains(t, paths, path)
 	}
 	f := newConsumerFixture(t)

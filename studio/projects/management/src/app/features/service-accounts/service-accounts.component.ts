@@ -61,7 +61,7 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
   accounts: Account[] = [];
   usage?: CredentialUsage;
   definitions: { id: string; name: string; latest_version: number; published_versions: number[]; published_kind: string; has_draft: boolean; draft_kind?: string }[] = [];
-  scopes = ['workflows:read', 'runs:start', 'runs:read', 'runs:cancel', 'runs:callback', 'mcp:access'];
+  scopes = ['workflows:read', 'runs:start', 'runs:read', 'runs:cancel', 'runs:callback', 'runs:signal', 'mcp:access'];
   policy: Policy = this.emptyPolicy();
   editing = '';
   credentials?: Credentials;

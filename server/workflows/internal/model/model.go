@@ -47,6 +47,7 @@ type Repeat struct {
 	Output        any                  `json:"output,omitempty"`
 }
 type Step struct {
+	ExternalOnly    bool                 `json:"external_only,omitempty"`
 	File            *filenode.Operation  `json:"file,omitempty"`
 	Repeat          *Repeat              `json:"repeat,omitempty"`
 	Integration     *Integration         `json:"integration,omitempty"`
@@ -173,6 +174,7 @@ type DecisionConfig struct {
 }
 
 type RunInput struct {
+	SignalOwner           string                       `json:"signal_owner,omitempty"`
 	Tags                  []string                     `json:"tags,omitempty"`
 	InheritedHooks        []Subscription               `json:"inherited_hooks,omitempty"`
 	ScheduledStart        *time.Time                   `json:"scheduled_start,omitempty"`
@@ -287,9 +289,10 @@ type PauseGate struct {
 }
 
 type SignalGate struct {
-	StepID     string `json:"step_id"`
-	SignalName string `json:"signal_name"`
-	Prompt     string `json:"prompt"`
+	ExternalOnly bool   `json:"external_only,omitempty"`
+	StepID       string `json:"step_id"`
+	SignalName   string `json:"signal_name"`
+	Prompt       string `json:"prompt"`
 }
 
 type WorkflowEvent struct {
@@ -306,6 +309,7 @@ type StepState struct {
 }
 
 type RunState struct {
+	ExternalSignals   []string                      `json:"external_signals,omitempty"`
 	ReviewActivity    []ReviewActivity              `json:"review_activity,omitempty"`
 	ReviewLogFull     bool                          `json:"review_activity_truncated,omitempty"`
 	Files             []filenode.Reference          `json:"files,omitempty"`
@@ -341,13 +345,15 @@ type RunState struct {
 
 // Signal handlers are separate execution paths, never inline wait nodes.
 type SignalHandler struct {
-	ID          string         `json:"id"`
-	Name        string         `json:"name,omitempty"`
-	SignalName  string         `json:"signal_name"`
-	InputSchema map[string]any `json:"input_schema,omitempty"`
-	Steps       []Step         `json:"steps"`
+	ExternalOnly bool           `json:"external_only,omitempty"`
+	ID           string         `json:"id"`
+	Name         string         `json:"name,omitempty"`
+	SignalName   string         `json:"signal_name"`
+	InputSchema  map[string]any `json:"input_schema,omitempty"`
+	Steps        []Step         `json:"steps"`
 }
 type SignalHandlerState struct {
+	ExternalOnly bool           `json:"external_only,omitempty"`
 	Output       any            `json:"output,omitempty"`
 	ID           string         `json:"id"`
 	SignalName   string         `json:"signal_name"`
@@ -374,6 +380,10 @@ func ExecutionSteps(d Definition) []Step {
 // Handler-enabled snapshots use new workflow types. Old workers cannot silently
 // decode away the new field and execute only the main path during a rollout.
 func WorkflowType(base string, input RunInput) string {
+	// Older workers must never silently ignore a sender restriction.
+	if len(input.Definition.ExternalSignals()) != 0 {
+		return base + "WithExternalSignals"
+	}
 	// A worker that predates file callbacks must not decode away required files.
 	if len(input.Definition.CallbackUploads()) != 0 {
 		return base + "WithCallbackFiles"

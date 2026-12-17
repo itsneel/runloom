@@ -13,6 +13,12 @@ Use a webhook to notify another system when a published workflow progresses. Del
 
 A destination is live team configuration. Updating it affects all subscribers. Restrict edits to trusted administrators. A queued request fails if its resolved recipient or token URL changes after preparation. Suspending a destination holds deliveries until resume or expiry. Deletion is blocked while a draft, published version or active delivery references it.
 
+## Check delivery and retry settings
+
+In the subscription, expand **Delivery and retries**. With **Use default delivery and retry settings** checked, Runloom Studio shows the selected destination’s total attempts, request timeout, delivery window and whether HTTP 409 responses are retried. The values include installation defaults and limits. Switching destinations updates the preview. New deliveries use the settings in effect when the worker prepares them.
+
+Clear the checkbox to set a custom attempt count, timeout or delivery window for this subscription. Once you enter an override, blank fields use installation defaults and the destination’s HTTP 409 retry setting no longer applies. Recheck the box to inherit the destination’s full policy.
+
 ## Send events from a draft
 
 1. In **Webhooks**, open a subscription, select **Send events during draft runs** and choose **Save**. The option is off by default for each subscription. It sends real requests with the selected data. Use a test receiver if the destination can trigger external actions.
@@ -20,7 +26,7 @@ A destination is live team configuration. Updating it affects all subscribers. R
 3. Open **Run history**, select the run and choose **Webhooks**. For a successful single End node with **Everything** selected and no filters, expect `run.started`, `node.scheduled`, `node.started`, `node.completed` and `run.completed`. Delivery order can vary. The worker discovers final events during reconciliation, every 60 seconds by default. Choose **Refresh** after that interval.
 4. Clear the option and save to stop delivery on future draft tests. Running executions retain their snapshot. Standard payloads identify a draft test with `execution.is_test` set to `true`. For a custom body, map `${run.is_test}` explicitly.
 
-**Send test event** checks the destination from the workflow service. Real runs use the delivery worker. If the test succeeds but the run has no deliveries, confirm the run version, subscription, filters and destination status. For published runs, check the exact version that ran. If those settings match, verify that a worker polls the configured webhook task queue in the same Temporal namespace and can reach the receiver. If only final events are missing, check the team's reconciliation schedule.
+Select **Send test event** in the workflow designer or on the **Webhooks** page. Check the destination name in the confirmation dialog. **Cancel** or Escape closes the dialog without sending anything. Confirming sends a real request with sample data from the workflow service and can trigger actions at the destination. Real runs use the delivery worker. If the test succeeds but the run has no deliveries, confirm the run version, subscription, filters and destination status. For published runs, check the exact version that ran. If those settings match, verify that a worker polls the configured webhook task queue in the same Temporal namespace and can reach the receiver. If only final events are missing, check the team's reconciliation schedule.
 
 ## Test a receiver in Developer mode
 

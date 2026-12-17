@@ -10,6 +10,26 @@ export function platformSpec() {
   const get = (operationId,summary,permission,schema,paginated=false) => ({operationId,summary,description:'Required permission: '+permission+'. Platform roles do not grant tenant-content access.',security:[{platformBearer:[]}],
     ...(paginated?{parameters:[{name:'offset',in:'query',schema:{type:'integer',minimum:0,default:0}},{name:'limit',in:'query',schema:{type:'integer',minimum:1,maximum:100,default:50}}]}:{}),
     responses:{200:{description:'Success',content:{'application/json':{schema}}},400:{description:'Invalid request or last administrator protection'},401:{description:'Verified human Studio token required; machine tokens rejected'},403:{description:'Insufficient platform permission or recent MFA required'},503:{description:'Identity database unavailable'}}});
+  const timestamp = {type:'string',format:'date-time'};
+  const count = {type:'integer',minimum:0};
+  const status = {type:'string',enum:['completed','running','failed','timed_out','cancelled','terminated','unknown']};
+  const schedule = object({id:string,organization:string,team:string,team_id:string,interval_seconds:count,paused:{type:'boolean'},last_at:timestamp,last_status:status,next_at:timestamp});
+  const run = object({execution_id:string,run_id:string,started_at:timestamp,closed_at:timestamp,status,attempts:count,
+    counts:object({scanned:count,reconciled:count,skipped:count}),
+    error_code:{type:'string',enum:['sweep_failed','sweep_timed_out','workflow_failed','workflow_timed_out']}});
+  const systemRead = (id, summary, schema, parameters) => {
+    const operation = get(id,summary,'platform.system-workflows.read',schema);
+    operation.parameters = parameters;
+    operation.responses[503] = {description:'System workflow data unavailable'};
+    return operation;
+  };
+  const history = systemRead('getSystemWorkflowRuns','Read webhook reconciliation history, newest first. Counts may be unavailable for older runs.',
+    object({items:{type:'array',items:run,maxItems:20},next_before:timestamp}),[
+      {name:'team',in:'path',required:true,schema:{type:'string',format:'uuid'}},
+      {name:'window',in:'query',description:'Filter by start time before paging.',schema:{type:'string',enum:['1h','6h','24h','7d','all'],default:'1h'}},
+      {name:'before',in:'query',description:'Exclusive start time from next_before. Keep the same window.',schema:timestamp}
+    ]);
+  history.responses[404]={description:'Team or reconciliation schedule not found'};
   const assign = {...get('setPlatformRole','Assign or remove platform access','platform.staff.manage',object({saved:{type:'boolean'}})),requestBody:{required:true,content:{'application/json':{schema:{...object({email:{type:'string',format:'email'},role,reason:{type:'string',minLength:3,maxLength:300}}),required:['email','role','reason']}}}}};
   const childOperation = (id, summary, write) => ({...get(id,summary,write?'platform.organizations.configure':'platform.organizations.read',childPolicy),parameters:[{name:'org',in:'path',required:true,schema:string}],description:'Root organizations only. Limits count children excluding the parent. Overrides replace the platform default, allow 0–10, and preserve existing children. Changes are audited. Keycloak administrators can override Runloom creation rules.'});
   return {openapi:'3.1.0',info:{title:'Runloom Platform API',version:'1.0.0',description:'Separate platform administration. No team header is required. Existing users only; role changes are audited atomically and checked on every request. Hosted access requires operator-configured MFA. Password-only access is local opt-in.'},servers:[{url:'/api/v1/platform'}],components:{securitySchemes:{platformBearer:{type:'http',scheme:'bearer',bearerFormat:'JWT'}}},paths:{
@@ -23,6 +43,10 @@ export function platformSpec() {
     },
     '/staff':{get:get('listPlatformStaff','List platform assignments','platform.staff.manage',page(member),true),put:assign},
     '/audit':{get:get('listPlatformAudit','List newest platform access changes first','platform.audit.read',page(event),true)},
+    '/system-workflows':{get:systemRead('listSystemWorkflows','List webhook reconciliation schedules for up to 20 teams at a time.',
+      object({items:{type:'array',items:schedule,maxItems:20},total_teams:count,limit:count,offset:count,unavailable:count}),
+      [{name:'offset',in:'query',description:'Number of teams to skip, including teams without a schedule.',schema:{...count,default:0}}])},
+    '/system-workflows/{team}/runs':{get:history},
     '/health':{get:get('getPlatformHealth','Check configured service readiness','platform.health.read',object({checked_at:{type:'string',format:'date-time'},items:{type:'array',items:object({service:string,status:{type:'string',enum:['healthy','degraded','unavailable','unknown']},detail:string,latency_ms:{type:'integer'}})}}))},
   }};
 }

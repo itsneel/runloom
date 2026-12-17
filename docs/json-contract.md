@@ -171,9 +171,11 @@ Set `connection_id` to a writable team storage connection. Supply 1–16 unique 
 
 Top-level `signal_handlers` define independent event entry paths within the same running execution. Handler actions use `${signal.payload.field}`, `${signal.actor}` and `${signal.name}`. They run serially while the main path continues; End returns from the handler, and main completion drains received work before closing. Names are unique across handlers and inline waits. See [signal-handler authoring, delivery, lifecycle and rollout](signal-handlers.md).
 
-### Named signal wait
+### Wait for Signal
 
-A signal node pauses at a durable gate identified by `signal_name`. The integration endpoint accepts JSON `payload` plus an optional `actor`. A matching event can arrive before the workflow reaches the node and is consumed when that node becomes active. Signal names must be unique across a definition. An optional timeout can fail the run or continue with a timed-out output.
+A `signal` node waits for a unique `signal_name`. By default, a matching event can arrive early and the timeout can fail the run or continue with a timed-out output. The authenticated sender determines the actor.
+
+Both a `signal` step and an entry in `signal_handlers` accept `external_only`, a boolean that defaults to false. A true value requires a consumer-owned main workflow. Only the starting service account with `runs:signal` can deliver to that target. A protected wait accepts events only while active. Omit `timeout_seconds` to wait indefinitely. If supplied, `on_timeout` must be `fail`. See [consumer delivery and retries](consumer-api.md#send-an-external-signal).
 
 ### Approval
 
@@ -268,9 +270,9 @@ Each implementation rejects definitions larger than 1 MiB, more than 500 total s
 
 ## Publish history and retirement
 
-Open a saved workflow in Runloom Studio and select **History** in the builder header. Publishing an unchanged draft returns the latest published version. A change to the definition, including its canvas layout, creates a new version. The publish graph lists immutable versions newest first. Select a version to inspect its snapshot. Publish records show the author, time, message and commit identifier when available. Draft saves and restores appear in the separate commit history.
+Open a saved workflow in Runloom Studio and select the version badge in the builder header. Publishing an unchanged draft returns the latest published version. A change to the definition, including its canvas layout, creates a new version. The publish graph lists immutable versions newest first. Select a version to inspect its snapshot. Publish records show the author, time, message and commit identifier when available. Draft saves and restores appear in the separate commit history.
 
-In Runloom Studio, open **Workflows → Details** for a saved workflow. As a team editor or admin, select **Edit workflow**, then **Retire workflow** in the editing banner and confirm. You can also open **History** and choose **Edit to retire workflow** while in preview. Retirement belongs to the team’s workflow ID. It blocks new runs of all versions, including draft tests and versions published later. Schedules that use the workflow directly or as a pinned child are paused. An existing Temporal run keeps its pinned definitions and can receive signals, complete approvals and finish. Viewers, editors and admins can open **Run history** for their team and inspect runs started by another member.
+In Runloom Studio, open **Workflows → Details** for a saved workflow. As a team editor or admin, select **Edit workflow**, then the **Retire workflow** archive icon in the header and confirm. You can also open **History** and choose **Edit to retire workflow** while in preview. Retirement belongs to the team’s workflow ID. It blocks new runs of all versions, including draft tests and versions published later. Schedules that use the workflow directly or as a pinned child are paused. An existing Temporal run keeps its pinned definitions and can receive signals, complete approvals and finish. Viewers, editors and admins can open **Run history** for their team and inspect runs started by another member.
 
 A [File operation](file-operations.md) reads, writes, lists or deletes files through a team storage connection. Every File operation requires a nonempty `allowed_extensions` list. Use `max_size_bytes` to lower the per-file transfer limit.
 

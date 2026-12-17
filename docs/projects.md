@@ -10,7 +10,7 @@ The Studio's **Test workflow** action runs a snapshot of the current draft, incl
 
 1. Select the organization and team in the workspace bar.
 2. Select **Projects** in the sidebar to open `/workflows/projects`, then use **New project** to create a folder. Names must be unique within the team, ignoring case, and contain 1–80 characters after trimming whitespace.
-3. Search the project table by name or ID and choose **Open project**. Each row shows the project name, ID, workflow count and permitted actions. Its workflow list and search show only that project's workflows. **Back to projects** returns to the directory. The separate **Workflows** also offers a Project selector.
+3. Search the project table by name or ID and choose **Open project**. Each row shows the project name, ID, workflow count and permitted actions. Its workflow list and search show only that project's workflows. Select **Projects** in the sidebar to return to the directory. You can also switch projects using the **Project** selector in **Workflows**.
 4. Use **New workflow** beside the project name, build the workflow, and save it. New workflows and guided examples receive unique IDs and save into the selected project.
 5. Use **Rename** on a project row, or **Rename project** in its workflow dashboard, to rename the folder without changing its ID.
 6. Change **Project** above the canvas to move a saved workflow immediately. For an unsaved new workflow, this chooses where the next save will put it. Moving a saved workflow does not save outstanding builder edits.

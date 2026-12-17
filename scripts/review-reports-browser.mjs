@@ -28,6 +28,9 @@ try{
     desk.session.call=async(path)=>{
       if(path==='me')return {subject:'sam',teams:[{...team}],user:{name:'Sam Rivera',email:'sam@example.test'}};
       if(path.includes('/tasks?'))return {tasks:[],next:''};
+      if(path.includes('/runs?offset='))return {runs:[],next:0};
+      const run=rows.find(r=>path.endsWith('/runs/'+r.workflow+'?run='+r.run));
+      if(run)return {summary:{...run,version:1,status:'completed',started_at:run.opened},tasks:[],nodes:[],decisions:[]};
       if(path.includes('/reports?')){
         if(window.deny)throw new Error('Access denied');
         const data=path.includes('scope=team') ? rows.map((r,i)=>({...r,
@@ -41,8 +44,29 @@ try{
   });
   const button=name=>page.getByRole('button',{name,exact:true});
   const metric=name=>page.locator('.metrics article').filter({hasText:name}).locator('strong').innerText();
+  const sidebar=page.getByRole('complementary',{name:'Review sidebar'});
+  assert.equal((await sidebar.boundingBox()).width,268);
+  await button('Collapse sidebar').click();
+  await button('Expand sidebar').waitFor();
+  assert.equal((await sidebar.boundingBox()).width,64);
+  assert(await button('My performance').locator('runloom-icon').isVisible());
+  await button('My performance').focus();
+  await page.getByRole('tooltip',{name:'My performance'}).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('tooltip').waitFor({state:'hidden'});
+  await button('Tasks').hover();
+  await page.getByRole('tooltip',{name:'Tasks'}).waitFor();
+  await button('My performance').click();
+  await page.getByRole('button',{name:/^Open run /}).first().click();
+  await page.getByRole('region',{name:'Run timeline'}).waitFor();
+  assert.equal(await button('Tasks').getAttribute('aria-current'),'page');
+  assert.equal(await button('Workflow runs').getAttribute('aria-pressed'),'true');
   await button('My performance').click();
   await page.getByLabel('Period').selectOption('30');
+  assert.equal(await button('My performance').getAttribute('aria-current'),'page');
+  await button('Expand sidebar').click();
+  await button('Collapse sidebar').waitFor();
+  assert.equal((await sidebar.boundingBox()).width,268);
   assert.equal(await metric('Open reviews'),'3');
   assert.equal(await metric('Completed'),'18');
   assert.equal(await metric('Avg. resolution'),'20m 0s');
@@ -74,8 +98,13 @@ try{
   await button('Refresh').click();
   await page.getByRole('alert').waitFor();
   assert.equal(await page.locator('tbody tr').count(),0);
-  await page.evaluate(()=>{window.pending=false;window.deny=false;window.stale=false;window.reportTeam.role='review_manager';});
-  await button('Inbox').click();
+  await page.evaluate(()=>{
+    window.pending=false;
+    window.deny=false;
+    window.stale=false;
+    Object.assign(window.reportTeam,{role:'review_manager',manage:true});
+  });
+  await button('Tasks').click();
   await button('Team performance').click();
   await page.getByText('Team workload',{exact:true}).first().waitFor();
   const table=page.getByRole('table',{name:'Team workload'});
@@ -87,10 +116,33 @@ try{
   await page.getByLabel('Group',{exact:true}).selectOption('Returns');
   await page.getByText('Group only').first().waitFor();
   assert.equal(await page.getByRole('button',{name:/Open run /}).count(),0);
+  await button('Collapse sidebar').click();
+  await button('Expand sidebar').waitFor();
+  const icons=await sidebar.getByRole('navigation').locator('runloom-icon svg path')
+    .evaluateAll(paths=>paths.map(path=>path.getAttribute('d')));
+  assert.equal(icons.length,4);
+  assert.equal(new Set(icons).size,4);
+  await sidebar.getByRole('button',{name:/^Appearance:/}).click();
+  await page.getByRole('group',{name:'Color theme'}).waitFor();
+  await page.keyboard.press('Escape');
+  await button('My account').click();
+  await button('Close profile').click();
   await page.setViewportSize({width:390,height:844});
+  const toggle=button('Toggle workspace sidebar');
+  await toggle.waitFor();
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await toggle.click();
+  await button('Close sidebar').waitFor();
+  await page.keyboard.press('Escape');
+  await button('Close sidebar').waitFor({state:'hidden'});
+  assert(await toggle.evaluate(el=>el===document.activeElement));
+  await toggle.click();
   await button('My performance').click();
   await table.waitFor({state:'detached'});
+  await button('Close sidebar').waitFor({state:'hidden'});
+  await page.setViewportSize({width:900,height:720});
+  await button('Expand sidebar').waitFor();
+  assert.equal((await sidebar.boundingBox()).width,64);
   assert.deepEqual(errors,[]);
   console.log('PASS: personal metrics, pagination, filters, CSV, group changes revoked access and team workload');
 }finally{await browser.close()}

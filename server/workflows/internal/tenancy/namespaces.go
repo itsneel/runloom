@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/protection"
-	"github.com/google/uuid"
 	enums "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/operatorservice/v1"
 	"go.temporal.io/api/serviceerror"
@@ -56,6 +56,28 @@ func Attributes() map[string]enums.IndexedValueType {
 	return a
 }
 
+func (p *Pool) owned(desc *workflowservice.DescribeNamespaceResponse, org string) bool {
+	info := desc.GetNamespaceInfo()
+	return info.GetData()["runloom_org_id"] == org && info.GetData()["runloom_prefix"] == p.prefix && info.GetState() == enums.NAMESPACE_STATE_REGISTERED
+}
+
+// Existing checks namespace ownership without provisioning a namespace, search
+// attributes or a worker as a side effect of reading platform history.
+func (p *Pool) Existing(ctx context.Context, org string) (string, error) {
+	name, err := p.Name(org)
+	if err != nil {
+		return "", err
+	}
+	desc, err := p.Cluster.WorkflowService().DescribeNamespace(ctx, &workflowservice.DescribeNamespaceRequest{Namespace: name})
+	if err != nil {
+		return "", err
+	}
+	if !p.owned(desc, org) {
+		return "", fmt.Errorf("namespace ownership or state mismatch")
+	}
+	return name, nil
+}
+
 // Ensure is safe across replicas. Existing namespaces must bear the correct
 // ownership marker; a name collision or incompatible attribute type fails closed.
 func (p *Pool) Ensure(ctx context.Context, org string) (client.Client, string, error) {
@@ -88,8 +110,7 @@ func (p *Pool) Ensure(ctx context.Context, org string) (client.Client, string, e
 	if err != nil {
 		return nil, "", err
 	}
-	info := desc.GetNamespaceInfo()
-	if info.GetData()["runloom_org_id"] != org || info.GetData()["runloom_prefix"] != p.prefix || info.GetState() != enums.NAMESPACE_STATE_REGISTERED {
+	if !p.owned(desc, org) {
 		return nil, "", fmt.Errorf("namespace ownership or state mismatch")
 	}
 	if err = p.ensureAttributes(ctx, name); err != nil {

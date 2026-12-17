@@ -13,7 +13,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { TableAction } from '@runloom/studio-platform';
+import { injectDialogs, TableAction } from '@runloom/studio-platform';
 import type {
   WorkflowDefinition,
   WebhookSubscription,
@@ -21,6 +21,12 @@ import type {
 import { allDefinitionSteps } from '../../model/workflow-tree';
 interface List {
   subscription_limit?: number;
+  effective_delivery?: Record<string, {
+    maximum_attempts: number;
+    timeout_seconds: number;
+    max_age_hours: number;
+    retry_conflict?: boolean;
+  }>;
   items: {
     id: string;
     name: string;
@@ -49,6 +55,7 @@ export class WebhookSubscriptions implements OnChanges {
   readonly catalog = signal<List>({ items: [], events: [], fields: [] });
   readonly error = signal('');
   readonly url = '/api/v1/studio/webhook-destinations';
+  private readonly dialogs = injectDialogs();
   private http = inject(HttpClient);
   readonly groups = ['run', 'node', 'signal', 'callback', 'child'];
   readonly presets = [
@@ -76,6 +83,7 @@ export class WebhookSubscriptions implements OnChanges {
     this.draft = undefined;
     this.error.set('');
     this.dialog?.nativeElement.showModal();
+    this.catalog.set({ items: [], events: [], fields: [] });
     this.loading.set(true);
     try {
       this.catalog.set(await firstValueFrom(this.http.get<List>(this.url)));
@@ -140,7 +148,11 @@ export class WebhookSubscriptions implements OnChanges {
     d.payload.mode ??= 'standard';
     d.payload.include ??= [];
     d.filters ??= {};
-    d.delivery ??= { inherit_defaults: true };
+    // An empty policy inherits the destination, including on older subscriptions.
+    const policy = d.delivery;
+    if (!policy?.maximum_attempts && !policy?.timeout_seconds && !policy?.max_age_hours && !policy?.retry_conflict) {
+      d.delivery = { inherit_defaults: true };
+    }
     this.body = JSON.stringify(
       d.payload.body ?? { event: '${event.type}', execution: '${run.run_id}' },
       null,
@@ -230,15 +242,25 @@ export class WebhookSubscriptions implements OnChanges {
       this.error.set('Invalid JSON body.');
     }
   }
+  readonly testing = signal(false);
   async test(id: string) {
-    if (!confirm('Send a real test request with synthetic data?')) return;
+    const target = this.target(id);
+    if (!target || this.testing()) return;
+    const accepted = await this.dialogs.confirm(
+      `Runloom will send a real request with sample data to “${target.name}”. This may trigger actions at the destination.`,
+      { title: 'Send test event?', confirmText: 'Send test event' },
+    );
+    if (!accepted || this.draft?.destination_id !== id || this.target(id) !== target) return;
+    this.testing.set(true);
     try {
       const res = await firstValueFrom(
         this.http.post<{ status: number; error: string }>(this.url + '/' + id + '/test', {}),
       );
-      this.error.set(res.error || 'Test delivered · HTTP ' + res.status);
+      if (this.draft?.destination_id === id) this.error.set(res.error || 'Test delivered · HTTP ' + res.status);
     } catch {
-      this.error.set('Test could not be sent.');
+      if (this.draft?.destination_id === id) this.error.set('Test could not be sent.');
+    } finally {
+      this.testing.set(false);
     }
   }
   save(d: WebhookSubscription) {
@@ -265,8 +287,14 @@ export class WebhookSubscriptions implements OnChanges {
     this.draft = undefined;
     this.error.set('');
   }
-  remove(i: number) {
-    if (this.editable && !this.saving && confirm('Remove this subscription from the draft?')) {
+  async remove(i: number) {
+    const subscription = this.definition.webhooks?.[i];
+    if (!subscription || !this.editable || this.saving) return;
+    const accepted = await this.dialogs.confirm(
+      'This removes the subscription from the draft. Published versions keep their subscriptions.',
+      { title: 'Remove subscription?', confirmText: 'Remove subscription', danger: true },
+    );
+    if (accepted && this.editable && !this.saving && this.definition.webhooks?.[i] === subscription) {
       this.definition.webhooks?.splice(i, 1);
       this.changed.emit();
     }

@@ -2,6 +2,8 @@ import type { EditLockStatus, WorkflowApiService } from '../../../core/api/workf
 import type { WorkflowDefinition } from '../../../core/models/workflow.types';
 import type { BuilderFeedback } from './builder-context';
 
+const reloadKey = 'runloom.workflow.edit-reload';
+
 interface EditLockContext extends BuilderFeedback {
   readonly definition: WorkflowDefinition;
   readonly isNewWorkflow: boolean;
@@ -11,6 +13,7 @@ interface EditLockContext extends BuilderFeedback {
   readonly destroyed: boolean;
   readonly builderOpen: boolean;
   canEdit(): boolean;
+  editorScope(): string;
   confirmDiscardChanges(): Promise<boolean>;
   replaceDefinition(definition: WorkflowDefinition, saved: boolean): void;
   openDefinition(id: string, discardConfirmed: boolean): Promise<void>;
@@ -42,13 +45,6 @@ export class WorkflowEditLock {
       : 'You can inspect this workflow with viewer access.';
   }
   get editingInterrupted(): boolean { return this.editLost || (!!this.editingToken && !this.ownsEdit); }
-  get editHeading(): string {
-    if (this.editingInterrupted) return 'Editing paused';
-    if (this.ownsEdit) return 'Editing reserved for you';
-    if (this.editLock?.locked) return 'Another session is editing';
-    return 'Preview mode';
-  }
-
   async releaseEditing(): Promise<void> {
     const id = this.editingId, token = this.editingToken;
     this.editingId = ''; this.editingToken = ''; this.editUntil = 0;
@@ -58,17 +54,65 @@ export class WorkflowEditLock {
     try { await this.api.editLock(id, 'DELETE', token); } catch { /* Lease expires if the network is unavailable. */ }
   }
 
-  async editWorkflow(): Promise<WorkflowDefinition | undefined> {
+  // Only hand off the token when the document is leaving. A new tab can copy
+  // sessionStorage from its opener, so never keep the live token there.
+  prepareReload(): void {
+    if (!this.ownsEdit || this.editLost || this.context.destroyed || this.context.isNewWorkflow || !this.context.canEdit()) return;
+    try {
+      const scope = this.context.editorScope();
+      if (!scope) return;
+      sessionStorage.setItem(reloadKey, JSON.stringify({
+        scope, path: location.pathname, id: this.editingId, token: this.editingToken, until: this.editUntil,
+      }));
+    } catch { /* Storage can be disabled. The server lease will expire normally. */ }
+  }
+
+  takeReload(): { id: string; token: string } | undefined {
+    try {
+      const raw = sessionStorage.getItem(reloadKey);
+      if (!raw) return;
+      sessionStorage.removeItem(reloadKey);
+      const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+      if (!this.context.canEdit()) return;
+      if (navigation?.type !== 'reload') {
+        // Keycloak login-required redirects a reload back to this path as a
+        // navigation. Its callback query has already been removed from location.
+        if (navigation?.type !== 'navigate' || !navigation.name) return;
+        const callback = new URL(navigation.name);
+        if (callback.pathname !== location.pathname || !callback.searchParams.has('code') ||
+            !callback.searchParams.has('state')) return;
+      }
+      const saved = JSON.parse(raw);
+      if (saved.scope && saved.scope === this.context.editorScope() && saved.path === location.pathname &&
+          typeof saved.id === 'string' && typeof saved.token === 'string' &&
+          /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(saved.token) && Date.now() < saved.until) {
+        return { id: saved.id, token: saved.token };
+      }
+    } catch { /* Missing or invalid tab state opens the normal preview. */ }
+    return undefined;
+  }
+
+  async editWorkflow(resumeToken?: string): Promise<WorkflowDefinition | undefined> {
     const id = this.context.definition.id, generation = this.context.documentGeneration;
     if (!this.context.canEdit() || this.acquiringEdit || this.context.saving || this.context.projectBusy ||
         !(await this.context.confirmDiscardChanges())) return;
     if (this.acquiringEdit || this.context.destroyed || generation !== this.context.documentGeneration) return;
     this.acquiringEdit = true;
-    const token = crypto.randomUUID();
+    const token = resumeToken ?? crypto.randomUUID();
+    let acquired = false;
     await this.releaseEditing();
     try {
       const started = Date.now();
-      const lock = await this.api.editLock(id, 'POST', token);
+      // Reload can renew this exact lease, never acquire a replacement.
+      let lock = await this.api.editLock(id, resumeToken ? 'PUT' : 'POST', token);
+      // An autosave from the previous page may still be committing.
+      for (let attempt = 0; resumeToken && lock.writing && attempt < 5; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+        if (this.context.destroyed || generation !== this.context.documentGeneration) return;
+        lock = await this.api.editLock(id, 'PUT', token);
+      }
+      acquired = true;
+      if (lock.writing) throw new Error('A previous write is still in progress.');
       const latest = await this.api.getDefinition(id, 0);
       if (this.context.destroyed || generation !== this.context.documentGeneration) {
         await this.api.editLock(id, 'DELETE', token); return;
@@ -81,6 +125,7 @@ export class WorkflowEditLock {
       this.context.notify('Latest draft loaded. You have exclusive editing access.');
       return latest;
     } catch (error) {
+      if (resumeToken && !acquired) return undefined;
       await this.api.editLock(id, 'DELETE', token).catch(() => undefined);
       if (!this.context.destroyed && generation === this.context.documentGeneration) this.context.handleError(error);
       return undefined;

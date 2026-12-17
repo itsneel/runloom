@@ -1,20 +1,22 @@
 package services
 
 import (
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/tenancy"
 	"github.com/itsneel/runloom/workflows/internal/usage"
-	"github.com/google/uuid"
 	"net/http"
 	"strings"
 )
 
 type Internal struct {
-	Role      string
-	Trust     Trust
-	Directory *access.Directory
-	Verifier  access.Verifier
-	OpenTeam  func(*http.Request, string) (store.Backend, func(), error)
+	Role       string
+	Namespaces *tenancy.Pool
+	Trust      Trust
+	Directory  *access.Directory
+	Verifier   access.Verifier
+	OpenTeam   func(*http.Request, string) (store.Backend, func(), error)
 }
 
 func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -28,6 +30,19 @@ func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/internal/v1/")
+	if h.Role == "workflows" && path == "system-workflows" {
+		if caller != "auth" {
+			reply(w, nil, access.ErrForbidden)
+			return
+		}
+		var q systemQuery
+		if !decode(w, r, &q) {
+			return
+		}
+		out, err := h.systemWorkflows(r.Context(), q)
+		reply(w, out, err)
+		return
+	}
 	if h.Role == "auth" && (caller == "workflows" || caller == "management") {
 		switch path {
 		case "identity/bind":

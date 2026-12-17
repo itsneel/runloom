@@ -5,12 +5,12 @@
   @if(!embedded()){
   <section aria-label="Runs">
     <header class="list-heading">
-      <h2>Cases</h2>
+      <h2>Runs</h2>
       <button (click)="page(0)" [disabled]="busy()">Refresh</button>
     </header>
     <div class="filters">
-      <input #text type="search" placeholder="Search loaded cases" aria-label="Search loaded cases" (input)="query.set(text.value)" />
-      <select #status aria-label="Case status" [value]="state()" (change)="state.set(status.value)">
+      <input #text type="search" placeholder="Search loaded runs" aria-label="Search loaded runs" (input)="query.set(text.value)" />
+      <select #status aria-label="Run status" [value]="state()" (change)="state.set(status.value)">
         <option value="">All statuses</option>
         @for(name of statuses();track name){<option [value]="name">{{name}}</option>}
       </select>
@@ -24,9 +24,9 @@
       ><span>{{r.started_at|date:'medium'}} · {{r.status}}</span>
       @if(r.tags?.length){<span class="custom-tags">@for(tag of r.tags;track $index){<span>{{tag}}</span>}</span>}</button
     >}@empty{
-    <p>{{busy()?'Loading runs…':'No matching cases on this page.'}}</p>
+    <p>{{busy()?'Loading runs…':'No matching runs on this page.'}}</p>
     } @if(next()){<button (click)="page(next())" [disabled]="busy()">
-      Load more cases</button
+      Load more runs</button
     >}
   </section>
   } @if(detail();as d){
@@ -67,7 +67,7 @@
         @if(d.activity_truncated){<small>Activity is incomplete for this run.</small>}
       </details>
       @if(related().length){
-        <details><summary>Other loaded cases with matching tags</summary>
+        <details><summary>Other loaded runs with matching tags</summary>
           @for(r of related();track r.run){
             <button class="run" (click)="open(r)">{{r.definition}} · {{r.tags?.join(' · ')}}<small>{{r.started_at|date:'medium'}}</small></button>
           }
@@ -109,6 +109,6 @@
     }
   </section>
   }@else{
-  <section><p>Select a case to see its tasks, decisions and workflow progress.</p></section>
+  <section><p>Select a run to see its tasks, decisions and workflow progress.</p></section>
   }
 </div>

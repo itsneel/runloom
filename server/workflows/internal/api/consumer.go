@@ -124,6 +124,8 @@ func (g *Gateway) serveAccountExecution(w http.ResponseWriter, r *http.Request, 
 		scope = "runs:start"
 	case r.Method == "GET" && (path == "runs" || strings.HasPrefix(path, "runs/")):
 		scope = "runs:read"
+	case r.Method == "POST" && len(parts) == 4 && parts[0] == "runs" && parts[2] == "signals" && parts[3] != "":
+		scope = "runs:signal"
 	case isCallbackRoute(r.Method, parts):
 		scope = "runs:callback"
 	case r.Method == "POST" && len(parts) == 3 && parts[0] == "runs" && parts[2] == "cancel":
@@ -243,6 +245,7 @@ scan:
 		versions := append([]int(nil), grant.Versions...)
 		sort.Ints(versions)
 		versions = slices.Compact(versions)
+		latest := 0
 		for _, v := range versions {
 			d, err := s.modules.Catalog.Get(grant.DefinitionID, &v)
 			if err != nil {
@@ -260,7 +263,18 @@ scan:
 				break scan
 			}
 			matched++
-			items = append(items, map[string]any{"id": d.ID, "name": d.Name, "version": v, "input_schema": safeSchema(d.InputSchema), "full_run_data": grant.FullRunData, "exposed_input_fields": grant.InputFields, "exposed_output_fields": grant.OutputFields})
+			if v > 0 && latest == 0 {
+				// Team-wide grants already include the complete published list.
+				latest = versions[len(versions)-1]
+				if !a.AllWorkflows {
+					current, err := s.latestPublication(d.ID)
+					if err != nil {
+						return err
+					}
+					latest = current.Version
+				}
+			}
+			items = append(items, map[string]any{"id": d.ID, "name": d.Name, "version": v, "is_latest": v > 0 && v == latest, "input_schema": safeSchema(d.InputSchema), "full_run_data": grant.FullRunData, "exposed_input_fields": grant.InputFields, "exposed_output_fields": grant.OutputFields})
 		}
 	}
 	if selected != "" && matched == 0 {
@@ -295,15 +309,15 @@ func hashValue(v any) string {
 }
 func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Server, a consumer.Account) error {
 	var body struct {
-		DefinitionID string         `json:"definition_id"`
-		Version      *int           `json:"version"`
-		Input        map[string]any `json:"input"`
-		Tags         []string       `json:"tags,omitempty"`
+		DefinitionID string                `json:"definition_id"`
+		Version      *consumerStartVersion `json:"version"`
+		Input        map[string]any        `json:"input"`
+		Tags         []string              `json:"tags,omitempty"`
 	}
 	if decodeJSON(w, r, &body) != nil || body.Version == nil {
-		return cerror(422, "invalid_request", "Provide definition_id, an explicit workflow version and a JSON input object.")
+		return cerror(422, "invalid_request", "Provide definition_id, a version (non-negative integer or \"latest\") and a JSON input object.")
 	}
-	version := *body.Version
+	version := body.Version.number
 	if len(body.Tags) > 3 {
 		return cerror(422, "invalid_tags", "Provide at most three tags.")
 	}
@@ -321,7 +335,7 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	if body.Input == nil {
 		body.Input = map[string]any{}
 	}
-	if _, ok := a.Grant(body.DefinitionID, version); !ok {
+	if !body.Version.allowed(a, body.DefinitionID) {
 		return cerror(403, "workflow_forbidden", "Workflow version is not granted.")
 	}
 	key := r.Header.Get("Idempotency-Key")
@@ -346,7 +360,21 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	if found && existing.Fingerprint != fingerprint {
 		return cerror(409, "idempotency_conflict", "This key was already used for a different request.")
 	}
-	source := consumerTriggerType(version)
+	var publication model.Definition
+	if body.Version.latest {
+		if found {
+			version = existing.Version
+		} else {
+			publication, err = s.latestPublication(body.DefinitionID)
+			if err != nil {
+				return err
+			}
+			version = publication.Version
+		}
+		if _, ok := a.Grant(body.DefinitionID, version); version < 1 || !ok {
+			return cerror(403, "workflow_forbidden", "Workflow version is not granted.")
+		}
+	}
 	// recordStart writes the run record and the workflow.started audit. Both writes are
 	// idempotent, so a retry repairs either one after an earlier storage failure.
 	recordStart := func(run consumer.Run, loadInput func() (model.RunInput, error)) error {
@@ -355,7 +383,7 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 			if err != nil {
 				return err
 			}
-			_, err = s.modules.Runs.RecordRunStart(store.RunRecord{Tags: body.Tags, Metadata: input.Metadata, WorkflowID: id, TemporalRunID: run.TemporalRunID, DefinitionID: body.DefinitionID, DefinitionVersion: version, TriggerType: source, Input: input.Input, TemporalStatus: run.Status})
+			_, err = s.modules.Runs.RecordRunStart(store.RunRecord{Tags: body.Tags, Metadata: input.Metadata, WorkflowID: id, TemporalRunID: run.TemporalRunID, DefinitionID: body.DefinitionID, DefinitionVersion: run.Version, TriggerType: consumerTriggerType(run.Version), Input: input.Input, TemporalStatus: run.Status})
 			if err != nil {
 				if _, readErr := s.modules.Runs.GetRun(id); readErr != nil {
 					return err
@@ -364,7 +392,7 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 		} else if err != nil {
 			return err
 		}
-		_, err := s.modules.Audits.AppendAudit(consumerStartAudit(id, body.DefinitionID, a.ClientID, version, requestActor(r, "service-account:"+a.ClientID)))
+		_, err := s.modules.Audits.AppendAudit(consumerStartAudit(id, body.DefinitionID, a.ClientID, run.Version, requestActor(r, "service-account:"+a.ClientID)))
 		return err
 	}
 	if found && existing.TemporalRunID != "" && consumer.Terminal(existing.Status) {
@@ -382,37 +410,66 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	if found && existing.TemporalRunID == "" && consumer.Terminal(existing.Status) {
 		return cerror(409, "start_uncertain", "Start outcome is uncertain; operator review required.")
 	}
-	// A retry after a draft edit must use the snapshot from the original admission.
-	var prepared model.RunInput
-	haveSnapshot := false
-	if version == 0 && found {
-		_, err = g.ConsumerStore.Read(r.Context(), "payload_"+id, &prepared)
-		if err != nil && !errors.Is(err, consumer.ErrNotFound) {
-			return err
-		}
-		haveSnapshot = err == nil
-	}
-	if !haveSnapshot {
-		prepared, err = s.prepareConsumerInput(r, body.DefinitionID, version, body.Input)
-		if err == nil {
-			prepared.Tags = body.Tags
-			tagRun(&prepared, id, source, version == 0)
-		}
-	} else {
-		var retired map[string]time.Time
-		retired, err = s.modules.Catalog.Retirements(r.Context())
-		if err == nil {
-			if _, ok := retired[body.DefinitionID]; ok {
-				err = store.ErrRetired
+	prepare := func(version int) (model.RunInput, error) {
+		// A retry after a draft edit must use the snapshot from the original admission.
+		var err error
+		var prepared model.RunInput
+		haveSnapshot := false
+		if version == 0 && found {
+			_, err = g.ConsumerStore.Read(r.Context(), "payload_"+id, &prepared)
+			if err != nil && !errors.Is(err, consumer.ErrNotFound) {
+				return prepared, err
 			}
-			for _, child := range prepared.Definitions {
-				if _, ok := retired[child.ID]; ok {
+			haveSnapshot = err == nil
+		}
+		if !haveSnapshot {
+			// Reuse the publication read during alias resolution. Retries and
+			// concurrent admissions must load the already pinned number.
+			value := publication
+			if value.ID == "" || value.Version != version {
+				value, err = s.modules.Catalog.Get(body.DefinitionID, &version)
+				if errors.Is(err, store.ErrNotFound) {
+					return prepared, cerror(404, "not_found", "Workflow version not found.")
+				}
+				if err != nil {
+					return prepared, err
+				}
+			}
+			prepared, err = s.prepareConsumerInput(r, value, body.Input)
+			if err == nil {
+				prepared.Tags = body.Tags
+				tagRun(&prepared, id, consumerTriggerType(version), version == 0)
+			}
+		} else {
+			var retired map[string]time.Time
+			retired, err = s.modules.Catalog.Retirements(r.Context())
+			if err == nil {
+				if _, ok := retired[body.DefinitionID]; ok {
 					err = store.ErrRetired
-					break
+				}
+				for _, child := range prepared.Definitions {
+					if _, ok := retired[child.ID]; ok {
+						err = store.ErrRetired
+						break
+					}
 				}
 			}
 		}
+		if err != nil {
+			return prepared, err
+		}
+		if len(prepared.Definition.ExternalSignals()) > 0 {
+			if !slices.Contains(a.Scopes, "runs:signal") {
+				return prepared, cerror(403, "insufficient_scope", "External-only signals require a service account granted runs:signal.")
+			}
+			prepared.SignalOwner = a.ClientID
+		}
+		if prepared.Definition.RequiresCallbackFiles() && !slices.Contains(a.Scopes, "runs:callback") {
+			return prepared, cerror(403, "insufficient_scope", "This workflow requires a service account granted runs:callback.")
+		}
+		return prepared, nil
 	}
+	prepared, err := prepare(version)
 	if errors.Is(err, store.ErrRetired) {
 		if found && existing.TemporalRunID != "" {
 			writeConsumerStart(w, existing)
@@ -428,15 +485,13 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	if err != nil {
 		return err
 	}
-	if prepared.Definition.RequiresCallbackFiles() && !slices.Contains(a.Scopes, "runs:callback") {
-		return cerror(403, "insufficient_scope", "This workflow requires a service account granted runs:callback.")
-	}
 	candidate := consumer.Run{
 		ID:           id,
 		KeyHash:      keyHash,
 		Fingerprint:  fingerprint,
 		DefinitionID: body.DefinitionID,
 		Version:      version,
+		UsedLatest:   body.Version.latest,
 		CreatedAt:    time.Now().UTC(),
 		Status:       "pending",
 		Tags:         body.Tags,
@@ -467,6 +522,21 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	case consumer.ReservationExisting:
 		if run.Fingerprint != fingerprint {
 			return cerror(409, "idempotency_conflict", "This key was already used for a different request.")
+		}
+		// Two requests with the same key can straddle a publish. The first
+		// reservation owns the version, including when its payload is still absent.
+		if run.Version != version {
+			if !body.Version.latest || run.Version < 1 {
+				return cerror(409, "idempotency_conflict", "The reserved version changed.")
+			}
+			if _, ok := a.Grant(body.DefinitionID, run.Version); !ok {
+				return cerror(403, "workflow_forbidden", "Workflow version is not granted.")
+			}
+			version = run.Version
+			prepared, err = prepare(version)
+			if err != nil {
+				return err
+			}
 		}
 	case consumer.ReservationExpired:
 		return cerror(409, "idempotency_key_expired", "Idempotency key has expired after retention pruning.")
@@ -512,7 +582,7 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 		run, err = g.ConsumerStore.Update(r.Context(), a.ClientID, id, func(current *consumer.Run) error {
 			// Reconciliation may release this unattempted reservation and another request
 			// may reserve the key with a different body; never start that run with this input.
-			if current.Fingerprint != fingerprint {
+			if current.Fingerprint != fingerprint || current.Version != version {
 				return cerror(409, "idempotency_conflict", "This key was already used for a different request.")
 			}
 			if current.AttemptedAt.IsZero() {
@@ -573,15 +643,10 @@ func (g *Gateway) consumerStart(w http.ResponseWriter, r *http.Request, s *Serve
 	return nil
 }
 
-func (s *Server) prepareConsumerInput(r *http.Request, id string, version int, fields map[string]any) (model.RunInput, error) {
+func (s *Server) prepareConsumerInput(r *http.Request, value model.Definition, fields map[string]any) (model.RunInput, error) {
 	var out model.RunInput
-	value, err := s.modules.Catalog.Get(id, &version)
-	if errors.Is(err, store.ErrNotFound) {
-		return out, cerror(404, "not_found", "Workflow version not found.")
-	}
-	if err != nil {
-		return out, err
-	}
+	var err error
+	version := value.Version
 	if value.Kind == "child" {
 		return out, cerror(422, "child_only", "Child workflows require a parent.")
 	}
@@ -1017,6 +1082,10 @@ func writeConsumerStart(w http.ResponseWriter, run consumer.Run) {
 // by Temporal, since a pending reservation may not have an execution yet.
 func consumerRunSummary(run consumer.Run) map[string]any {
 	out := map[string]any{"id": run.ID, "definition_id": run.DefinitionID, "version": run.Version, "status": run.Status}
+	if run.UsedLatest {
+		out["requested_version"] = "latest"
+		out["resolved_version"] = run.Version
+	}
 	if run.TemporalRunID != "" {
 		out["run_id"] = run.TemporalRunID
 	}
@@ -1104,6 +1173,9 @@ func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server,
 	if err != nil {
 		return err
 	}
+	if scope == "runs:signal" {
+		return consumerSignal(w, r, s, run, parts[3], a.ClientID)
+	}
 	if scope == "runs:callback" {
 		return g.consumerCallback(w, r, s, run, parts, a)
 	}
@@ -1131,6 +1203,11 @@ func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server,
 		encoded, queryErr := s.temporal.QueryWorkflow(r.Context(), id, run.TemporalRunID, "status")
 		var state model.RunState
 		if queryErr == nil && encoded.Get(&state) == nil {
+			if slices.Contains(a.Scopes, "runs:signal") && slices.Contains(scopes, "runs:signal") {
+				if targets := externalSignalTargets(state); len(targets) > 0 {
+					response["external_signals"] = targets
+				}
+			}
 			if slices.Contains(a.Scopes, "runs:callback") && slices.Contains(scopes, "runs:callback") {
 				if waiting := waitingFileCallbacks(state); len(waiting) > 0 {
 					response["waiting_callbacks"] = waiting

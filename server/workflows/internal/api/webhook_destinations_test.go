@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/stretchr/testify/require"
 	"net/http/httptest"
@@ -34,7 +35,7 @@ func TestWebhookDestinations(t *testing.T) {
 	require.Equal(t, 200, call("POST", "", "admin", private).Code)
 	require.Contains(t, call("GET", "", "admin", "").Body.String(), `"private":true`)
 	require.Equal(t, 422, call("POST", "", "admin", `{"name":"Bad","url":"https://127.0.0.1/","private":true}`).Code)
-	body := `{"name":"Invoices","url":"https://example.org/events"}`
+	body := `{"name":"Invoices","url":"https://example.org/events","delivery":{"maximum_attempts":7,"retry_conflict":true}}`
 	require.Equal(t, 403, call("POST", "", "viewer", body).Code)
 	w := call("POST", "", "editor", body)
 	require.Equal(t, 200, w.Code, w.Body.String())
@@ -44,6 +45,19 @@ func TestWebhookDestinations(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &x))
 	require.NotEmpty(t, x.Key)
+	for _, role := range []string{"editor", "admin", "viewer"} {
+		var catalog struct {
+			Effective map[string]model.HookPolicy `json:"effective_delivery"`
+		}
+		res := call("GET", "", role, "")
+		require.Equal(t, 200, res.Code)
+		require.NoError(t, json.Unmarshal(res.Body.Bytes(), &catalog))
+		if role == "viewer" {
+			require.Empty(t, catalog.Effective)
+			continue
+		}
+		require.Equal(t, model.HookPolicy{Attempts: 7, Timeout: 15, Age: 24, RetryConflict: true}, catalog.Effective[x.Destination.ID])
+	}
 	require.Contains(t, w.Body.String(), `"content":"id_timestamp_body","encoding":"hex","header":"Webhook-Signature","prefix":"sha256="`)
 	require.Equal(t, 422, call("POST", "", "admin", `{"name":"Bad","url":"https://example.org","signing":{"content":"body","encoding":"hex","header":"host"}}`).Code)
 	path := "/" + x.Destination.ID

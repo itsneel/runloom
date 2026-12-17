@@ -113,7 +113,7 @@ export class App implements OnInit, OnDestroy {
     if (!this.builderOpen || this.openingDefinitionId || this.edit.acquiringEdit ||
         this.versions.saving || this.projectBusy) return;
     const preview = this.definition;
-    if (this.edit.canEditWorkflow || !this.auth.canEdit() || this.edit.editingInterrupted)
+    if (this.edit.canEditWorkflow || !this.auth.canEdit() || this.edit.editingInterrupted || this.lockedByAnother)
       return preview;
 
     const latest = await this.edit.editWorkflow();
@@ -123,7 +123,19 @@ export class App implements OnInit, OnDestroy {
     return undefined;
   }
 
-  readonly beginWebhookEdit = async (): Promise<WorkflowDefinition | undefined> => {
+  get lockedByAnother(): boolean {
+    return !!this.edit.editLock?.locked && !this.edit.ownsEdit && !this.edit.editingInterrupted && !this.edit.acquiringEdit;
+  }
+
+  get canBeginPanelEdit(): boolean {
+    return this.auth.canEdit() && !this.edit.editingInterrupted && !this.lockedByAnother;
+  }
+
+  get saveFailed(): boolean {
+    return !this.versions.saving && (this.autosave.failed || this.versions.saveFailed) && (this.isNewWorkflow || this.hasUnsavedChanges);
+  }
+
+  readonly beginPanelEdit = async (): Promise<WorkflowDefinition | undefined> => {
     const id = this.definition.id;
     const draft = await this.draftForNodeDetails();
     if (!this.destroyed && this.builderOpen && draft === this.definition &&
@@ -229,6 +241,21 @@ export class App implements OnInit, OnDestroy {
     return this.storageCatalog()?.items.some(connection => connection.id === id && connection.writable);
   }
   clearUnusedUploadCondition(step:WorkflowStep){ if(!step.review_upload && step.review_form) delete step.review_form.upload_when; }
+  get requiresExternalSignals(): boolean {
+    return !!this.definition.signal_handlers?.some(h => h.external_only) ||
+      allDefinitionSteps(this.definition).some(s => s.type === 'signal' && s.external_only);
+  }
+
+  setExternalSignal(step: WorkflowStep, enabled: boolean) {
+    if (enabled) {
+      step.external_only = true;
+      step.on_timeout = 'fail';
+    } else {
+      delete step.external_only;
+    }
+    this.markChanged();
+  }
+
   setCallbackUploads(step: WorkflowStep, enabled: boolean) {
     if (enabled) {
       step.callback_upload = {
@@ -412,10 +439,9 @@ export class App implements OnInit, OnDestroy {
     if (this.versions.saving) return 'Saving…';
     if (!this.edit.canEditWorkflow)
       return this.hasUnsavedChanges ? 'Unsaved changes · editing paused' : 'Read-only';
+    if (this.saveFailed) return 'Save failed · changes kept locally';
     if (this.isNewWorkflow) return 'Save once to enable autosave';
     if (!this.hasUnsavedChanges) return 'Saved';
-    if (this.autosave.failed || this.versions.saveFailed)
-      return 'Save failed · changes kept locally';
     if (this.hasUnappliedJson || this.editor.stepDataDrafts.size || this.editor.schemaDrafts.size)
       return 'Autosave paused · finish JSON edits';
     return 'Unsaved changes';
@@ -536,7 +562,7 @@ export class App implements OnInit, OnDestroy {
   private savedProjectId = 'default';
   projectBusy = false;
   workflowSearch = '';
-  rulesOpen = true;
+  rulesOpen = false;
   jsonOpen = false;
   connected = false;
   message = '';
@@ -546,19 +572,22 @@ export class App implements OnInit, OnDestroy {
   jsonDraft = '';
 
   async ngOnInit(): Promise<void> {
-    this.routeLoading = !!(this.routeProjectId || this.routeDefinitionId);
+    const reload = this.edit.takeReload();
+    this.routeLoading = !!(this.routeProjectId || this.routeDefinitionId || reload);
     this.edit.start();
     this.syncJson();
     await Promise.all([this.refreshHealth(), this.loadDefinitions(), this.loadProjects()]);
     if (this.destroyed) return;
     if (this.routeLoading) {
+      // A newly saved workflow may still be displayed on its project route.
+      const id = this.routeDefinitionId || this.definitions.find(item => item.id === reload?.id)?.id;
       if (this.projectsError || this.definitionsError)
         this.routeError = this.projectsError || this.definitionsError;
-      else if (this.routeDefinitionId)
-        await this.openDefinition(this.routeDefinitionId, true, true);
-      else if (!this.projects.some((project) => project.id === this.routeProjectId))
+      else if (id)
+        await this.openDefinition(id, true, true, reload?.id === id ? reload.token : undefined);
+      else if (this.routeProjectId && !this.projects.some((project) => project.id === this.routeProjectId))
         this.routeError = 'This project does not exist or is not available in the selected team.';
-      else await this.selectProject(this.routeProjectId, true);
+      else if (this.routeProjectId) await this.selectProject(this.routeProjectId, true);
     }
     this.routeLoading = false;
     const example =
@@ -618,6 +647,11 @@ export class App implements OnInit, OnDestroy {
       generation === this.documentGeneration &&
       snapshot === this.editSnapshot()
     );
+  }
+
+  @HostListener('window:pagehide', ['$event'])
+  prepareReload(event: PageTransitionEvent): void {
+    if (!event.persisted) this.edit.prepareReload();
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -774,7 +808,7 @@ export class App implements OnInit, OnDestroy {
     this.notify('Example loaded with test input. Review the steps before saving or testing.');
   }
 
-  async openDefinition(id: string, discardConfirmed = false, fromRoute = false): Promise<void> {
+  async openDefinition(id: string, discardConfirmed = false, fromRoute = false, resumeToken?: string): Promise<void> {
     if (this.projectBusy || this.versions.saving || this.openingDefinitionId) return;
     if (!fromRoute && this.router && this.routeDefinitionId !== id) {
       await this.router.navigateByUrl(definitionUrl(id));
@@ -802,7 +836,7 @@ export class App implements OnInit, OnDestroy {
       this.builderOpen = true;
       this.syncJson();
       this.message = '';
-      await this.edit.refreshEditLock();
+      if (!resumeToken || !(await this.edit.editWorkflow(resumeToken))) await this.edit.refreshEditLock();
     } catch (error) {
       if (fromRoute) this.routeError = this.errorText(error);
       this.handleError(error);
@@ -1134,11 +1168,6 @@ export class App implements OnInit, OnDestroy {
     }
     if (await this.selectProject(id)) this.projectOpened = true;
     this.changeDetector.markForCheck();
-  }
-
-  async backToProjects(): Promise<void> {
-    if (this.router) await this.router.navigateByUrl('/workflows/projects');
-    else await this.showDashboard();
   }
 
   async selectProject(id: string, fromRoute = false): Promise<boolean> {
@@ -1636,6 +1665,10 @@ export class App implements OnInit, OnDestroy {
         return app.builderOpen;
       },
       canEdit: () => app.auth.canEdit(),
+      editorScope: () => {
+        const user = app.auth.profile()?.user.id, org = app.auth.organizationId(), team = app.auth.teamId();
+        return user && org && team ? JSON.stringify([user, org, team]) : '';
+      },
       confirmDiscardChanges: () => app.confirmDiscardChanges(),
       replaceDefinition: (definition, saved) => app.replaceDefinition(definition, saved),
       openDefinition: (id, discardConfirmed) => app.openDefinition(id, discardConfirmed),

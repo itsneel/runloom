@@ -20,7 +20,11 @@
           <div>
             <p class="eyebrow">RUNLOOM · PLATFORM</p>
             <h1>{{ pageTitle }}</h1>
-            <p>Operational visibility. Explicit access. No tenant permission bypass.</p>
+            @if (section() === 'system-workflows') {
+              <p>Inspect scheduled maintenance and recent runs across organizations. All times are in UTC.</p>
+            } @else {
+              <p>Operational visibility. Explicit access. No tenant permission bypass.</p>
+            }
           </div>
         </header>
         @if (loadingAccess()) {
@@ -48,6 +52,8 @@
                 do not grant platform access.
               </p>
             </section>
+          } @else if (section() === 'system-workflows') {
+            <runloom-system-workflows />
           } @else if (section() === 'storage') {
             <runloom-workflow-storage />
           } @else {

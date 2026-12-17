@@ -10754,7 +10754,7 @@
           "Events"
         ],
         "summary": "Deliver named signal",
-        "description": "Required access: team editor/admin. Deliver to a declared independent signal handler or an inline named-signal wait. Human editor/admin authentication and team scope required. With event_id, known handler payloads are prevalidated; 409 means closed and 429 means a queue/event limit. Accepted does not mean processed. Consumer service-account delivery is not provided.",
+        "description": "Required access: team editor/admin. Deliver to a declared independent signal handler or an inline named-signal wait. Human editor/admin authentication and team scope required. With event_id, known handler payloads are prevalidated; 409 means closed and 429 means a queue/event limit. Accepted does not mean processed. External-only targets return 403 here. Use the consumer signals endpoint with the owning account and runs:signal. If the status check fails, retry after 503.",
         "x-required-role": "team editor/admin",
         "parameters": [
           {
@@ -21582,6 +21582,20 @@
               "signal_name",
               "prompt"
             ],
+            "not": {
+              "required": [
+                "external_only",
+                "on_timeout"
+              ],
+              "properties": {
+                "external_only": {
+                  "const": true
+                },
+                "on_timeout": {
+                  "const": "continue"
+                }
+              }
+            },
             "properties": {
               "id": {
                 "$ref": "#/components/schemas/WorkflowDefinition/$defs/identifier"
@@ -21592,6 +21606,11 @@
               },
               "type": {
                 "const": "signal"
+              },
+              "external_only": {
+                "type": "boolean",
+                "default": false,
+                "description": "Only the owning service account with runs:signal can send this event."
               },
               "signal_name": {
                 "$ref": "#/components/schemas/WorkflowDefinition/$defs/activity-name"
@@ -22417,6 +22436,11 @@
               "name": {
                 "type": "string",
                 "maxLength": 120
+              },
+              "external_only": {
+                "type": "boolean",
+                "default": false,
+                "description": "Only the owning service account with runs:signal can send this event."
               },
               "signal_name": {
                 "$ref": "#/components/schemas/WorkflowDefinition/$defs/activity-name"
@@ -23471,6 +23495,9 @@
                 "signal_name": {
                   "type": "string"
                 },
+                "external_only": {
+                  "type": "boolean"
+                },
                 "status": {
                   "type": "string"
                 },
@@ -23527,6 +23554,12 @@
           },
           "waiting_approval": {},
           "waiting_callback": {},
+          "external_signals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "waiting_signal": {},
           "paused_step": {},
           "waiting_approvals": {
@@ -23779,11 +23812,12 @@
                 "runs:read",
                 "runs:cancel",
                 "runs:callback",
+                "runs:signal",
                 "mcp:access"
               ]
             },
             "minItems": 1,
-            "maxItems": 6
+            "maxItems": 7
           },
           "requests_per_minute": {
             "type": "integer",

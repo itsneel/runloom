@@ -12,13 +12,23 @@ export async function ensureLocalOrganizations(baseURL, clientID, fetcher = fetc
     if(!response.ok) throw new Error(`Local organization setup failed (HTTP ${response.status}); provider response omitted.`);
     return response;
   }
-  await ensureExecutionScopes(request);
+  const adminScope = await ensureExecutionScopes(request);
   async function call(method,path,body) {
     const response = await request(method,path,body);
     return response.status === 204 ? undefined : response.json();
   }
   const client=(await call('GET','/clients?clientId='+encodeURIComponent(clientID)))[0];
   if(!client) throw new Error('Local organization provisioner is missing.');
+  // An imported realm is retained across Keycloak upgrades. Bind only the
+  // built-in admin scope and leave the provisioner's credential untouched.
+  let refreshToken = false;
+  if (adminScope?.id) {
+    const path = `/clients/${client.id}/default-client-scopes`;
+    if (!(await call('GET', path)).some(scope => scope.id === adminScope.id)) {
+      await request('PUT', path + '/' + encodeURIComponent(adminScope.id));
+      refreshToken = true;
+    }
+  }
   const serviceUser=await call('GET',`/clients/${client.id}/service-account-user`);
   const management=(await call('GET','/clients?clientId=realm-management'))[0];
   const roles=[];
@@ -35,4 +45,5 @@ export async function ensureLocalOrganizations(baseURL, clientID, fetcher = fetc
       await call('PUT',flow,{id:execution.id,requirement:'DISABLED'});
     }
   }
+  return refreshToken;
 }

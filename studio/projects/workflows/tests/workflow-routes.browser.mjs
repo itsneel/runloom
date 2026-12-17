@@ -5,13 +5,14 @@ const base = process.env.RUNLOOM_UI_URL || 'http://127.0.0.1:4300';
 const api = 'http://127.0.0.1:17395';
 assert(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
 const browser = await chromium.launch({headless: true, ...(process.env.RUNLOOM_CHROME ? {executablePath: process.env.RUNLOOM_CHROME} : {})});
-const page = await browser.newPage({viewport: {width: 1500, height: 1000}});
+const context = await browser.newContext({viewport: {width: 1500, height: 1000}});
+const page = await context.newPage();
 page.setDefaultTimeout(15000);
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
-async function signIn() {
-  await page.waitForFunction(() => window.ng?.getComponent(document.querySelector('app-root'))?.auth.ready());
-  await page.evaluate(() => {
+async function signIn(target = page) {
+  await target.waitForFunction(() => window.ng?.getComponent(document.querySelector('app-root'))?.auth.ready());
+  await target.evaluate(() => {
     const auth = window.ng.getComponent(document.querySelector('app-root')).auth;
     auth.bearer = async () => 'synthetic-token';
     auth.profile.set({user: {id: 'tester', email: 'test@example.test'}, organizations: [{id: 'org', name: 'Fixture', role: 'owner', teams: [{id: 'team', name: 'Team', role: 'admin'}]}]});
@@ -23,7 +24,7 @@ async function highlighted(name) {
   assert.equal(await page.getByRole('navigation', {name: 'Workspace'}).getByRole('button', {name, exact: true}).getAttribute('aria-current'), 'page');
 }
 try {
-  await page.route('**/api/**', async route => {
+  await context.route('**/api/**', async route => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/auth/config')) return route.fulfill({status: 503, json: {}});
     if (url.pathname.endsWith('/health')) return route.fulfill({json: {temporal: false, database: true}});
@@ -55,6 +56,19 @@ try {
   await page.reload(); await signIn();
   await page.getByLabel('Workflow name', {exact: true}).waitFor();
   assert.equal(await page.getByLabel('Workflow name', {exact: true}).inputValue(), 'assigned');
+  await page.getByRole('button', {name: 'Edit workflow', exact: true}).click();
+  const editing = page.getByRole('button', {name: 'Finish editing', exact: true});
+  await editing.waitFor();
+  await page.reload(); await signIn();
+  await editing.waitFor();
+  const other = await context.newPage();
+  await other.goto(page.url()); await signIn(other);
+  await other.getByText('browser-tester is editing', {exact: true}).waitFor({timeout: 10000});
+  assert.equal(await other.getByLabel('Workflow name', {exact: true}).isDisabled(), true);
+  await other.close();
+  await editing.click();
+  await page.getByRole('button', {name: 'Edit workflow', exact: true}).waitFor();
+  await page.reload(); await signIn();
   await page.getByRole('button', {name: 'Edit workflow', exact: true}).click();
   await page.getByLabel('Workflow name', {exact: true}).fill('Unsaved route test');
   await page.goBack();
@@ -89,7 +103,8 @@ try {
   await page.getByRole('button', {name: 'Back to workflows', exact: true}).click();
   await pathIs(projectPath);
   await page.getByRole('button', {name: 'Details for editable', exact: true}).waitFor();
-  await page.getByRole('button', {name: 'Back to projects', exact: true}).click();
+  assert.equal(await page.getByRole('button', {name: 'Back to projects', exact: true}).count(), 0);
+  await page.getByRole('navigation', {name: 'Workspace'}).getByRole('button', {name: 'Projects', exact: true}).click();
   await pathIs('/workflows/projects');
   await page.getByRole('heading', {name: 'Projects', exact: true}).waitFor();
   await highlighted('Projects');
@@ -101,7 +116,7 @@ try {
     assert.equal(await page.getByRole('button', {name: 'New workflow', exact: true}).count(), 0);
   }
   assert.deepEqual(errors, []);
-  console.log('PASS project/editor deep links, highlights, reload, parameter changes, Back/Forward guards, moved workflows and missing IDs.');
+  console.log('PASS project/editor deep links, highlights, reload with exclusive edit ownership, parameter changes, Back/Forward guards, moved workflows and missing IDs.');
 } finally {
   await browser.close();
   await fetch(api + '/__test__/stop', {method: 'POST'}).catch(() => {});

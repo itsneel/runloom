@@ -24,16 +24,17 @@ A workflow definition is the reusable design. A run is one execution of a publis
 
 | Operation | Studio | Consumer |
 | --- | --- | --- |
-| List accessible workflows | Team definitions, including drafts | Explicitly granted published main versions |
-| Start a published main workflow | Editor/admin | `runs:start` and exact workflow/version grant |
+| List accessible workflows | Team definitions, including drafts | Granted main versions with `is_latest` marking the newest publication |
+| Start a published main workflow | Editor/admin | `runs:start` and a grant covering the requested number or [resolved `latest` version](consumer-api.md#follow-the-latest-published-version) |
 | List runs and get status | Authorized team's runs | `runs:read`, own root runs and retained version grant |
 | Stop permanently | Request cancellation | Request cancellation with `runs:cancel` |
 | Stop temporarily or pause on demand | No general run endpoint; design a Pause node | Not implemented |
 | Resume an existing pause | Editor/admin, addressed to the paused run/step | Not implemented; do not use a Studio token as a workaround |
+| Send a named signal | Editor/admin for ordinary targets | `runs:signal` for [external-only targets](consumer-api.md#send-an-external-signal) on owned runs with retained grants |
 | Deliver to a waiting Callback node | Editor/admin | `runs:callback`, own root run and retained version grant |
 | Cancel a run | Editor/admin | `runs:cancel`, own root run and retained version grant |
 | Force terminate | No public Runloom endpoint | No endpoint |
-| Test unpublished main/child draft | Separate Studio test action | Not permitted |
+| Test unpublished main/child draft | Studio test for workflows without external-only targets | Main draft with draft access and a version 0 grant |
 
 Cancellation is asynchronous and cannot be undone by resuming. A schedule's pause/resume actions control future triggers, not an already-running workflow. Consumer pause/resume requires a separately implemented and authorized API extension; this documentation does not add it.
 

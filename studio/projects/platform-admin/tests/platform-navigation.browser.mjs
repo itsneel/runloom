@@ -28,10 +28,25 @@ try {
   const navigation = page.getByRole('navigation', { name: 'Platform navigation' });
   assert.deepEqual(await navigation.getByRole('link').allTextContents(), [
     'System health',
+    'System workflows',
     'Organizations',
     'Staff & access',
+    'Workflow storage',
     'Platform audit',
   ]);
+  phase = 'platform administrator workflow history';
+  await navigation.getByRole('link', { name: 'System workflows' }).click();
+  await page.getByRole('region', { name: 'Reconciliation schedules' }).waitFor();
+  if (await page.getByRole('button', { name: /^Run history for/ }).count()) {
+    const filter = page.getByRole('combobox', { name: 'Start time' });
+    assert.equal(await filter.inputValue(), '1h');
+    const history = page.waitForResponse((r) => r.url().includes('/runs?window=6h'));
+    await filter.selectOption('6h');
+    assert.equal((await history).status(), 200);
+  }
+  await navigation.getByRole('link', { name: 'Organizations', exact: true }).click();
+  phase = 'organization scrolling';
+  await page.getByLabel('Maximum child organizations', { exact: true }).waitFor();
   assert.equal(
     await page.locator('runloom-theme-picker').count(),
     1,
@@ -88,7 +103,14 @@ try {
   assert.equal(Math.round((await sidebar.boundingBox()).width), 72);
   assert.ok(await navigation.getByRole('link', { name: 'Organizations', exact: true }).isVisible());
   const tooltip = page.getByRole('tooltip');
-  for (const label of ['System health', 'Organizations', 'Staff & access', 'Platform audit']) {
+  for (const label of [
+    'System health',
+    'System workflows',
+    'Organizations',
+    'Staff & access',
+    'Workflow storage',
+    'Platform audit',
+  ]) {
     phase = 'collapsed tooltip ' + label;
     await navigation.getByRole('link', { name: label, exact: true }).hover();
     await tooltip.filter({ hasText: label }).waitFor();
@@ -146,6 +168,7 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     'No horizontal page overflow on mobile',
   );
+  await page.getByLabel('Maximum child organizations', { exact: true }).waitFor();
   const mobileBox = await content.boundingBox();
   phase = 'mobile wheel scrolling';
   await page.mouse.move(200, mobileBox.y + 200);
@@ -161,6 +184,9 @@ try {
     'Organizations',
   ]);
   assert.equal(await staff.getByLabel('Maximum child organizations', { exact: true }).count(), 0);
+  await staff.goto(base + '/platform/system-workflows');
+  await staff.getByRole('heading', { name: 'Access restricted' }).waitFor();
+  assert.equal(await staff.locator('runloom-system-workflows').count(), 0);
   assert.deepEqual(errors, []);
   console.log(
     'PASS live platform navigation: wheel scrolling, reachable pagination, fixed sidebar, deep links, collapse persistence, light/dark themes, mobile focus/Escape and staff permissions.',

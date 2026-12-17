@@ -130,6 +130,9 @@ func NormalizeDraftSnapshot(value model.Definition) (model.Definition, error) {
 			return value, err
 		}
 	}
+	if value.Kind == "child" && len(value.ExternalSignals()) > 0 {
+		return value, fmt.Errorf("external-only signals require a consumer-owned main workflow")
+	}
 	if value.Kind == "child" && len(value.CallbackUploads()) > 0 {
 		return value, fmt.Errorf("callback uploads require a consumer-owned main workflow")
 	}
@@ -237,6 +240,9 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 	*count = *count + 1
 	if *count > MaxSteps {
 		return step, fmt.Errorf("definition cannot exceed %d total steps", MaxSteps)
+	}
+	if step.ExternalOnly && (step.Type != "signal" || step.OnTimeout == "continue") {
+		return step, fmt.Errorf("%s.external_only requires a signal wait that cannot continue on timeout", stepPath)
 	}
 	if step.CallbackUpload != nil && (step.Type != "callback" || !step.CallbackUpload.Valid()) {
 		return step, fmt.Errorf("%s.callback_upload requires a callback, a storage connection, allowed extensions and valid limits", stepPath)

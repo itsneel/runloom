@@ -76,7 +76,8 @@ try {
   await page.getByRole('button', {name: 'Open project Messaging', exact: true}).click();
   await page.getByRole('button', {name: 'Details for Sample workflow', exact: true}).waitFor();
   assert.equal(await sidebar.locator('[aria-label="Project folders"]').count(), 0);
-  await page.getByRole('button', {name: 'Back to projects', exact: true}).click();
+  assert.equal(await page.getByRole('button', {name: 'Back to projects', exact: true}).count(), 0);
+  await navClick('Projects');
   await page.getByRole('button', {name: 'New project', exact: true}).click();
   await page.getByRole('dialog').getByLabel('Project name').fill('Finance');
   await page.getByTestId('dialog-confirm').click();

@@ -1,4 +1,4 @@
-import { Component, ElementRef, EventEmitter, Input, Output, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, Output, ViewChild, OnChanges, SimpleChanges, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { injectDialogs } from '@runloom/studio-platform';
@@ -15,15 +15,44 @@ import { slug } from '../../model/workflow-defaults';
   templateUrl: './signal-handlers.component.html',
   styleUrl: './signal-handlers.component.scss',
 })
-export class SignalHandlers {
+export class SignalHandlers implements OnChanges {
   @Input({ required: true }) definition!: WorkflowDefinition;
   @Input() editable = false;
   @Input() saving = false;
   @Output() changed = new EventEmitter<void>();
-  @ViewChild('panel') panel?: ElementRef<HTMLDetailsElement>;
+  @Input() beginEdit?: () => Promise<WorkflowDefinition | undefined>;
+  @ViewChild('panel') panel?: ElementRef<HTMLDialogElement>;
+  readonly acquiring = signal(false);
   readonly dialogs = injectDialogs();
   eventName = '';
+  externalOnly = false;
   error = '';
+  ngOnChanges(changes: SimpleChanges): void {
+    const previous = changes['definition']?.previousValue;
+    if (previous && previous.id !== this.definition.id) {
+      this.panel?.nativeElement.close();
+      this.eventName = '';
+      this.externalOnly = false;
+      this.error = '';
+    }
+  }
+
+  open(): void {
+    this.panel?.nativeElement.showModal();
+  }
+
+  async startEditing(): Promise<void> {
+    if (!this.beginEdit || this.acquiring() || this.saving) return;
+    this.acquiring.set(true);
+    this.error = '';
+    try {
+      if (!(await this.beginEdit()) && this.panel?.nativeElement.open)
+        this.error = 'Could not start editing. Close On Signal to check the workflow status.';
+    } finally {
+      this.acquiring.set(false);
+    }
+  }
+
   private issue(name: string, ignore?: WorkflowSignalHandler): string {
     if (
       !/^[a-z][a-z0-9.-]{0,127}$/.test(name) ||
@@ -56,9 +85,11 @@ export class SignalHandlers {
       id,
       name,
       signal_name: name,
+      ...(this.externalOnly && this.definition.kind !== 'child' ? { external_only: true } : {}),
       steps: [{ id: end, name: 'Return from handler', type: 'end', with: {} }],
     });
     this.eventName = '';
+    this.externalOnly = false;
     this.changed.emit();
     this.focusHandler(id);
   }
@@ -85,9 +116,9 @@ export class SignalHandlers {
   focusHandler(id: string): void {
     const panel = this.panel?.nativeElement;
     if (!panel) return;
-    panel.open = true;
+    if (!panel.open) panel.showModal();
     setTimeout(() =>
-      panel.querySelector<HTMLInputElement>('[data-handler-id="' + id + '"]')?.focus(),
+      panel.querySelector<HTMLInputElement>('[data-handler-id="' + CSS.escape(id) + '"]')?.focus(),
     );
   }
 }

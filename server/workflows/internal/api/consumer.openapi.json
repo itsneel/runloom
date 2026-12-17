@@ -21,7 +21,7 @@
         "operationId": "listWorkflows",
         "summary": "List granted workflow versions",
         "tags": ["Workflows"],
-        "description": "Requires workflows:read in token and account policy. One item per granted main version, including version 0 for explicitly granted saved drafts; no workflow steps or credentials. Schema defaults/examples are stripped. limit defaults to 50 (1–100); pass next_cursor as after until empty. Restart pagination after grants change.",
+        "description": "Requires workflows:read in token and account policy. One item per granted main version, including version 0 for explicitly granted saved drafts. Only the newest published version has is_latest=true. No workflow steps or credentials. Schema defaults/examples are stripped. limit defaults to 50 (1–100); pass next_cursor as after until empty. Restart pagination after grants change.",
         "x-required-scope": "workflows:read",
         "responses": {
           "200": {
@@ -156,7 +156,7 @@
         "operationId": "getWorkflowVersions",
         "summary": "Get accessible versions of one workflow",
         "tags": ["Workflows"],
-        "description": "Returns an items/next_cursor envelope, not a single object. Returns permitted main workflow versions, including version 0 for a granted draft. Unknown/ungranted definitions return 404. All-workflows accounts automatically include newly published versions in their team.",
+        "description": "Returns an items/next_cursor envelope, not a single object. Returns permitted main workflow versions, including version 0 for a granted draft. Unknown/ungranted definitions return 404. All-workflows accounts automatically include newly published versions in their team. is_latest is false for drafts and older versions, even when newer versions are outside the grant.",
         "x-required-scope": "workflows:read",
         "responses": {
           "200": {
@@ -508,7 +508,7 @@
             }
           }
         },
-        "description": "An explicit version is required. Use version 0 for a granted saved main draft. Draft starts execute real actions. Same key and canonical request returns the same run; changed request gives 409. Retry lost responses only with the same key. After five minutes an uncertain start fails closed for operator review.",
+        "description": "Provide a published version number, the string latest to resolve the newest publication, or version 0 for a granted saved main draft. The resolved version must be granted. Replaying the same key and selector keeps the original version across publishes. Draft starts execute real actions. Same key and canonical request returns the same run; changed request gives 409. Retry lost responses only with the same key. After five minutes an uncertain start fails closed for operator review.",
         "parameters": [
           {
             "in": "header",
@@ -548,7 +548,7 @@
         "operationId": "getRun",
         "summary": "Get status and permitted run data",
         "tags": ["Runs"],
-        "description": "Requires runs:read, ownership and retained workflow/version grant. Inaccessible IDs return 404 before engine access. New workflow grants return the full run input and available final output, with credential-like keys redacted. Older grants retain their configured disclosure. Ordinary pause/wait nodes can still report running. Live status overlays paused only for a detected top-level budget pause; pause_reason is safe, not internal policy/spend data. Poll with backoff; paused is nonterminal. Consumer resume is not supported.",
+        "description": "Requires runs:read, ownership and retained workflow/version grant. Inaccessible IDs return 404 before engine access. New workflow grants return the full run input and available final output, with credential-like keys redacted. Older grants retain their configured disclosure. Ordinary pause/wait nodes can still report running. Live status overlays paused only for a detected top-level budget pause; pause_reason is safe, not internal policy/spend data. Poll with backoff; paused is nonterminal. Consumer resume is not supported. With runs:signal, external_signals lists available external-only handlers and active waits.",
         "x-required-scope": "runs:read",
         "responses": {
           "200": {
@@ -1308,6 +1308,178 @@
           }
         }
       }
+    },
+    "/runs/{id}/signals/{signal}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "signal",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Use signal_name from external_signals in GET /runs/{id}."
+        }
+      ],
+      "post": {
+        "operationId": "deliverExternalSignal",
+        "summary": "Send an external-only event to an owned run",
+        "description": "Only the starting account with the retained workflow grant can deliver. An active On Signal handler queues work alongside the main path. Wait for Signal accepts only while waiting. Retry with the same lowercase UUID and payload while active. The payload must fit in 64 KiB and match any handler schema.",
+        "tags": [
+          "Runs"
+        ],
+        "x-required-scope": "runs:signal",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "event_id",
+                  "payload"
+                ],
+                "properties": {
+                  "event_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "payload": {
+                    "description": "JSON event data"
+                  }
+                }
+              },
+              "example": {
+                "event_id": "9d3b6189-e367-4272-b7b8-4bdc15644609",
+                "payload": {
+                  "order": "demo-123"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted for this execution. A handler can still be running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "accepted",
+                    "duplicate"
+                  ],
+                  "properties": {
+                    "accepted": {
+                      "type": "boolean"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid, inactive or rotated credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope or workflow grant denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Signal is inactive, belongs to Studio, or the event ID conflicts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid event ID, payload or request fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Account quota, handler queue or run limit reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds before retry"
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency failure; start outcome may be ambiguous",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Deployment or node file size exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1357,9 +1529,11 @@
             "type": "string"
           },
           "version": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Use a published version, or 0 for the saved main workflow draft when the account grants draft access."
+            "oneOf": [
+              { "type": "integer", "minimum": 0 },
+              { "type": "string", "enum": ["latest"] }
+            ],
+            "description": "Use a positive publication number, 0 for a granted draft, or latest for the newest publication. No published version returns 404 for an authorized workflow. An ungranted version returns 403."
           },
           "input": {
             "type": "object",
@@ -1379,6 +1553,10 @@
           },
           "version": {
             "type": "integer"
+          },
+          "is_latest": {
+            "type": "boolean",
+            "description": "True only for the current latest published version of this workflow."
           },
           "input_schema": {
             "type": "object"
@@ -1422,7 +1600,18 @@
             "type": "string"
           },
           "version": {
-            "type": "integer"
+            "type": "integer",
+            "description": "The pinned numeric version, including for requests that used latest."
+          },
+          "requested_version": {
+            "type": "string",
+            "enum": ["latest"],
+            "description": "Present for runs started with the latest alias."
+          },
+          "resolved_version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The published version selected at start. Present when requested_version is latest."
           },
           "status": {
             "type": "string",
@@ -1451,6 +1640,33 @@
             "type": "object",
             "additionalProperties": true,
             "description": "Workflow input with credential-like keys redacted. Older grants may limit fields."
+          },
+          "external_signals": {
+            "type": "array",
+            "description": "Active external-only targets for the owner with runs:read and runs:signal. Omitted when none are available.",
+            "items": {
+              "type": "object",
+              "required": [
+                "kind",
+                "signal_name",
+                "step_id"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "handler",
+                    "wait"
+                  ]
+                },
+                "signal_name": {
+                  "type": "string"
+                },
+                "step_id": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "waiting_callbacks": {
             "type": "array",

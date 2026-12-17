@@ -127,3 +127,15 @@ test('invalid explicit or Kubernetes credentials never trigger administrator rec
 test('bootstrap administrator authentication failures identify the failed stage', async t => {
   await assert.rejects(ensureLocalConsumer(await fixture(t), provider({invalid: true})), /bootstrap administrator login.*HTTP 401/);
 });
+
+test('managed upgrades refresh the provisioner token before checking admin endpoints', async t => {
+  const options = await fixture(t), p = provider();
+  await writeFile(options.secretFile, 'existing');
+  p.organizations = async () => {
+    assert.equal(p.calls.length, 1);
+    return true;
+  };
+  await ensureLocalConsumer({...options, organizations: true}, p);
+  assert.deepEqual(p.calls.map(c => new URL(c.url).pathname.split('/').at(-1)), ['token', 'token', 'client-scopes', 'clients']);
+  assert.equal(await readFile(options.secretFile, 'utf8'), 'existing');
+});

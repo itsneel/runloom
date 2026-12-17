@@ -239,7 +239,7 @@ export function makeStep(
     case 'signal':
       return {
         id,
-        name: 'Wait for signal',
+        name: 'Wait for Signal',
         type,
         signal_name: 'business.ready',
         prompt: 'Waiting for the named business event',

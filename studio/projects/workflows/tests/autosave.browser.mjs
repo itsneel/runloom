@@ -116,7 +116,7 @@ try {
   await page.getByRole('dialog', {name: 'Keep your edits?'}).getByRole('button', {name: 'Discard', exact: true}).click();
   await panel.waitFor({state: 'detached'});
   await page.setViewportSize({width: 1440, height: 900});
-  await page.getByRole('button', {name: 'Edit workflow ›'}).click();
+  await page.getByRole('button', {name: 'Settings', exact: true}).click();
   const bounds = await panel.boundingBox();
   assert.equal(bounds.x + bounds.width, 1440);
   assert.equal(bounds.height, 900);

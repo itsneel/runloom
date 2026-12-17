@@ -74,8 +74,8 @@ try {
   phase='owner edit acquisition';
   await alice.page.locator('[aria-label="Workflow name"]:enabled').waitFor();
   phase='second member blocked';
-  await bob.page.getByRole('button',{name:'Edit workflow',exact:true}).click();
-  await bob.page.getByText('Alice Lock Test is editing this workflow.',{exact:false}).waitFor();
+  await bob.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await bob.page.getByText('Alice Lock Test is editing',{exact:true}).waitFor();
   assert(await bob.page.getByLabel('Workflow name',{exact:true}).isDisabled());
   await api(bob,'/api/v1/studio/definitions','POST',draft,team,'',423);
   await api(bob,`/api/v1/studio/definitions/${id}/publish`,'POST',{},team,'',423);
@@ -83,8 +83,8 @@ try {
   const secondTab=await alice.context.newPage();
   await secondTab.goto(base);
   await secondTab.getByRole('button',{name:'Details for Shared lock test',exact:true}).click();
-  await secondTab.getByRole('button',{name:'Edit workflow',exact:true}).click();
-  await secondTab.getByText('Alice Lock Test is editing this workflow.',{exact:false}).waitFor();
+  await secondTab.getByText('Alice Lock Test is editing',{exact:true}).waitFor();
+  assert.equal(await secondTab.getByRole('button',{name:'Edit workflow',exact:true}).count(),0);
   assert(await secondTab.getByLabel('Workflow name',{exact:true}).isDisabled());
   await secondTab.close();
   phase='owner saves';
@@ -98,6 +98,7 @@ try {
   const released=alice.page.waitForResponse(r=>r.url().endsWith('/edit-lock')&&r.request().method()==='DELETE'&&r.ok());
   await alice.page.getByRole('button',{name:'Finish editing',exact:true}).click();
   await released;
+  await bob.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await bob.page.getByRole('button',{name:'Edit workflow',exact:true}).click();
   await bob.page.locator('[aria-label="Workflow name"]:enabled').waitFor();
   assert.equal(await bob.page.getByLabel('Workflow name',{exact:true}).inputValue(),'Alice saved this');
@@ -120,7 +121,8 @@ try {
   await alice.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await alice.page.locator('[aria-label="Workflow name"]:disabled').waitFor();
   assert.equal(await alice.page.getByLabel('Workflow name',{exact:true}).inputValue(),'Unsaved content must survive');
-  assert(await alice.page.getByRole('button',{name:'Save',exact:true}).isDisabled());
+  await alice.page.getByText('Editing paused',{exact:true}).waitFor();
+  assert.equal(await alice.page.getByRole('button',{name:'Save',exact:true}).count(),0);
   await api(alice,'/api/v1/studio/definitions','POST',draft,team,ownerToken,423);
   await alice.page.locator('.editor-header').getByRole('button',{name:'JSON',exact:true}).click();
   assert((await alice.page.getByLabel('Workflow JSON',{exact:true}).inputValue()).includes('Unsaved content must survive'));
