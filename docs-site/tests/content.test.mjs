@@ -96,6 +96,21 @@ test('search finds product terms and includes navigation metadata', async () => 
     assert.ok(results.every((result) => pages.some((page) => page.slug === result.slug)));
   }
 });
+test('guide links and contract downloads share one packaged snapshot', async () => {
+  const snapshot = JSON.parse(await read('content/snapshot.json'));
+  const linkedContracts = {
+    'server/workflows/internal/api/studio.openapi.json': 'studio.json',
+    'server/workflows/internal/api/consumer.openapi.json': 'consumer.json',
+    'spec/workflow.schema.json': 'workflow.schema.json',
+  };
+  for (const [source, name] of Object.entries(linkedContracts)) {
+    assert.equal(snapshot[source].destination, `content/contracts/${name}`);
+    await assert.rejects(fs.access(path.join(root, 'content/sources', source)), { code: 'ENOENT' });
+    const contract = await read(snapshot[source].destination);
+    assert.equal(await read(`public/generated/contracts/${name}`), contract);
+    assert.equal(await read(`public/generated/sources/${source}`), contract);
+  }
+});
 test('downloadable OpenAPI preserves security and real endpoint definitions', async () => {
   for (const api of ['consumer', 'studio', 'platform']) {
     const spec = JSON.parse(await read(`content/contracts/${api}.json`));

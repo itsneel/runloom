@@ -35,7 +35,16 @@ for (const source of sources) {
     if (!target.startsWith('../') && !sources.has(target)) attachments.add(target);
   });
 }
+// Register the contract snapshots first so links in guides reuse their destinations.
+await copy('server/workflows/internal/api/studio.openapi.json', 'content/contracts/studio.json');
+await copy(
+  'server/workflows/internal/api/consumer.openapi.json',
+  'content/contracts/consumer.json',
+);
+await copy('server/auth/internal/api/platform.openapi.json', 'content/contracts/platform.json');
+await copy('spec/workflow.schema.json', 'content/contracts/workflow.schema.json');
 for (const source of attachments) {
+  if (Object.hasOwn(manifest, source)) continue;
   // Only explicitly linked public source documents; never credential or runtime files.
   if (
     !/\.(md|json|ya?ml|go|ts|mjs|txt)$/.test(source) ||
@@ -55,13 +64,6 @@ for (const name of ['callback-requests', 'callback-upload-modes']) {
   const source = `docs/diagrams/${name}.svg`;
   await copy(source, `content/sources/${source}`);
 }
-await copy('server/workflows/internal/api/studio.openapi.json', 'content/contracts/studio.json');
-await copy(
-  'server/workflows/internal/api/consumer.openapi.json',
-  'content/contracts/consumer.json',
-);
-await copy('server/auth/internal/api/platform.openapi.json', 'content/contracts/platform.json');
-await copy('spec/workflow.schema.json', 'content/contracts/workflow.schema.json');
 await copy('LICENSE', 'LICENSE');
 const encoded = JSON.stringify(manifest, null, 2) + '\n';
 const target = path.join(project, 'content/snapshot.json');

@@ -103,6 +103,22 @@
     "destination": "content/imported/observability.md",
     "sha256": "e490fbadf55b4d13484073d5f83075f4a24ee24842242a867a17521c67382a29"
   },
+  "server/workflows/internal/api/studio.openapi.json": {
+    "destination": "content/contracts/studio.json",
+    "sha256": "65741b0e567fed1e39a3681cb0c7d30af1c76cc607236bb8825a7d51724e6f7a"
+  },
+  "server/workflows/internal/api/consumer.openapi.json": {
+    "destination": "content/contracts/consumer.json",
+    "sha256": "17a453b443e4e7b4bc3c68f63cbe35efda7e3f4263fc8cae1043f4490cfe560e"
+  },
+  "server/auth/internal/api/platform.openapi.json": {
+    "destination": "content/contracts/platform.json",
+    "sha256": "eebc0852b1f286f9968feb1c84c2850ba7c8d284e8956ad1c0c3959396b29772"
+  },
+  "spec/workflow.schema.json": {
+    "destination": "content/contracts/workflow.schema.json",
+    "sha256": "bf568a66e10586de6d986537b3701976f55b55ea692db4bfdaf72887652f587d"
+  },
   "docs/signal-handlers.md": {
     "destination": "content/sources/docs/signal-handlers.md",
     "sha256": "2e0758f8dde6c7799a90cc5a107e3870f3b2859769b7e87800f1d50c039c5a07"
@@ -126,10 +142,6 @@
   "docs/file-operations.md": {
     "destination": "content/sources/docs/file-operations.md",
     "sha256": "74933f4967f59a803091ff4aaf9ce38322cd2c06c5a03030093668ecd7ac4787"
-  },
-  "spec/workflow.schema.json": {
-    "destination": "content/contracts/workflow.schema.json",
-    "sha256": "bf568a66e10586de6d986537b3701976f55b55ea692db4bfdaf72887652f587d"
   },
   "examples/README.md": {
     "destination": "content/sources/examples/README.md",
@@ -199,10 +211,6 @@
     "destination": "content/sources/sdk/node-webhooks/verify.mjs",
     "sha256": "fd00cc1f251fa1a86b58793bdd15c851650f63e3d46897d608d49764c0646d8e"
   },
-  "server/workflows/internal/api/studio.openapi.json": {
-    "destination": "content/contracts/studio.json",
-    "sha256": "65741b0e567fed1e39a3681cb0c7d30af1c76cc607236bb8825a7d51724e6f7a"
-  },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
     "sha256": "0468bdc9e35360df8e7ada6c5ac3c24f213bc64467b69211b3f9d63de6f6ea07"
@@ -222,10 +230,6 @@
   "deploy/llm-pricing.example.json": {
     "destination": "content/sources/deploy/llm-pricing.example.json",
     "sha256": "4a794de9001c42f75d13bc46e72c4dbccb9bc1bfccb8194d7d21d05e3ebbf6dc"
-  },
-  "server/workflows/internal/api/consumer.openapi.json": {
-    "destination": "content/contracts/consumer.json",
-    "sha256": "17a453b443e4e7b4bc3c68f63cbe35efda7e3f4263fc8cae1043f4490cfe560e"
   },
   "examples/order-signals.json": {
     "destination": "content/sources/examples/order-signals.json",
@@ -318,10 +322,6 @@
   "docs/diagrams/callback-upload-modes.svg": {
     "destination": "content/sources/docs/diagrams/callback-upload-modes.svg",
     "sha256": "878c79dfa3433bbb4d3f897afce5ae6cb16c80b9cc4aba835d9c7e83034c3407"
-  },
-  "server/auth/internal/api/platform.openapi.json": {
-    "destination": "content/contracts/platform.json",
-    "sha256": "eebc0852b1f286f9968feb1c84c2850ba7c8d284e8956ad1c0c3959396b29772"
   },
   "LICENSE": {
     "destination": "LICENSE",
