@@ -89,8 +89,14 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - run: npm ci --no-audit --no-fund
-      - run: npm test
+      - name: Run Node webhook SDK tests
+        if: matrix.project == 'sdk/node-webhooks'
+        run: make test
+      - name: Run npm tests
+        if: matrix.project != 'sdk/node-webhooks'
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
       - name: Build documentation with the repository contracts
         if: matrix.project == 'docs-site'
         run: npm run build

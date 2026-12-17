@@ -30,6 +30,10 @@ class ProjectRules(unittest.TestCase):
                     "README.md", "tools/database-setup/main.go"],
                    go=["tools/database-setup"], node=["studio/projects/management"])
 
+    def test_webhook_sdks_are_independent(self):
+        self.check(["sdk/go-webhooks/verify.go"], go=["sdk/go-webhooks"])
+        self.check(["sdk/node-webhooks/verify.mjs"], node=["sdk/node-webhooks"])
+
     def test_shared_consumers(self):
         clients = ["server/assistant", "server/auth", "server/management", "server/workflows"]
         self.check(["sdk/go-auth/auth.go"], go=["sdk/go-auth", *clients])
@@ -56,7 +60,7 @@ class ProjectRules(unittest.TestCase):
         ])
 
     def test_unmapped_and_ci_changes_select_everything(self):
-        self.assertEqual((len(GO), len(NODE)), (8, 8))
+        self.assertEqual((len(GO), len(NODE)), (9, 9))
         for path in ["Website-new/index.html", ".github/workflows/pr-unit-tests.yml",
                      "scripts/select_pr_tests.py", ".nvmrc", "server/new-project/main.go"]:
             self.check(["Website/src/app.ts", path], GO, NODE)
