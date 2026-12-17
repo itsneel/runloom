@@ -53,11 +53,12 @@ try {
     });
   };
   await signIn();
-  const views = page.getByRole("navigation", { name: "Review inbox views" });
+  const views = page.getByRole("navigation", { name: "Task views" });
+  const runs = views.getByRole("button", { name: "Workflow runs" });
   assert.equal(
     await page
       .getByRole("navigation", { name: "Review navigation" })
-      .getByText("Run history")
+      .getByRole("button", { name: /^(Inbox|Cases|Run history|Workflow runs)$/ })
       .count(),
     0,
   );
@@ -72,7 +73,7 @@ try {
     );
   }
   assert.equal(new Set(colors).size, 4);
-  await views.getByRole("button", { name: "Run history" }).click();
+  await runs.click();
   await page.getByRole("region", { name: "Runs", exact: true }).waitFor();
   await views.getByRole("button", { name: "Available", exact: true }).click();
   await page
@@ -92,7 +93,7 @@ try {
   await page.getByText("Saved draft", { exact: true }).first().waitFor();
   await page.reload();
   await signIn();
-  await page.getByRole("button", { name: "Cases", exact: true }).click();
+  await runs.click();
   const list = page.getByRole("region", { name: "Runs", exact: true });
   await list.locator(".run").first().click();
   await page.getByText(/Review activity ·/).click();

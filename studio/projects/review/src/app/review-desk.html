@@ -17,16 +17,13 @@
     <nav aria-label="Review navigation">
       @if(team(); as team) {
       <button
-        [attr.aria-current]="!roster() && !report() && !history()?'page':null"
+        [attr.aria-current]="!roster() && !report()?'page':null"
         [disabled]="busy()"
         (click)="showRoster(false)"
       >
-        <runloom-icon name="check" /><span>Inbox</span>
+        <runloom-icon name="check" /><span>Tasks</span>
       </button>
       @if(team.role) {
-        <button [attr.aria-current]="history()?'page':null" [disabled]="busy()" (click)="showHistory()">
-          <runloom-icon name="workflow" /><span>Cases</span>
-        </button>
         <button [attr.aria-current]="report()==='mine'?'page':null" [disabled]="busy()" (click)="showReport('mine')">
           <runloom-icon name="target" /><span>My performance</span>
         </button>
@@ -150,7 +147,7 @@
           aria-hidden="true"
           >/</span
         ><strong
-          >{{roster()?'Team members':report()?'Reports':history()?'Cases':'Inbox'}}</strong
+          >{{roster()?'Team members':report()?'Reports':'Tasks'}}</strong
         >}
       </div>
       @if(team();as current){
@@ -181,7 +178,7 @@
       <div class="heading">
         <div>
           <h1>
-            {{roster()?'Review team':report()==='team'?'Team performance':report()?'My performance':history()?'Cases':'Review inbox'}}
+            {{roster()?'Review team':report()==='team'?'Team performance':report()?'My performance':'Tasks'}}
           </h1>
           <p>{{roster() || report()==='team' || !current.role ? current.name : session.reviewGroup}}</p>
         </div>
@@ -208,7 +205,7 @@
         <rl-review-report [scope]="scope" [team]="team()!.id" [session]="session" [group]="session.reviewGroup" (inspect)="showHistory($event)" />
       }
       @if(!roster() && !report() && team()?.role){
-        <nav aria-label="Review inbox views" class="queue-tabs">
+        <nav aria-label="Task views" class="queue-tabs">
           <button data-queue="Board" title="Kanban board" [attr.aria-pressed]="!history() && view()==='Board'"
             [disabled]="busy()" (click)="changeView('Board')">
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -221,7 +218,7 @@
           @for(tab of tabs;track tab){
             <button [attr.data-queue]="tab" [attr.aria-pressed]="!history() && view()===tab" [disabled]="busy()" (click)="changeView(tab)">{{tab}}</button>
           }
-          <button data-queue="History" [attr.aria-pressed]="history()" [disabled]="busy()" (click)="showHistory()">Run history</button>
+          <button data-queue="History" [attr.aria-pressed]="history()" [disabled]="busy()" (click)="showHistory()">Workflow runs</button>
         </nav>
         @if(team()?.role==='review_manager'){
           <nav aria-label="Team deadline queues" class="queue-tabs manager-queues">
@@ -240,7 +237,7 @@
         <p>
           In Team members, add your sign-in email as a reviewer or review
           manager with the group used by your workflow’s Approval node. Then
-          open Inbox to see that group’s tasks.
+          open Tasks to see the group’s review queue.
         </p>
         <button (click)="showRoster(true)" [disabled]="busy()">
           Manage team members

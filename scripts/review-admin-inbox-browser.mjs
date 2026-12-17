@@ -28,8 +28,10 @@ try {
     await desk.ngOnInit();
   });
   await page.getByRole('heading', {name: 'Join a review group to receive tasks'}).waitFor();
-  assert.equal(await page.getByRole('button', {name: 'Inbox', exact: true}).getAttribute('aria-current'), 'page');
-  assert.equal(await page.getByRole('button', {name: 'Run history'}).count(), 0);
+  const tasks = page.getByRole('button', {name: 'Tasks', exact: true});
+  const runs = page.getByRole('button', {name: 'Workflow runs', exact: true});
+  assert.equal(await tasks.getAttribute('aria-current'), 'page');
+  assert.equal(await runs.count(), 0);
   await page.getByRole('button', {name: 'Manage team members'}).click();
   await page.getByRole('heading', {name: 'Members', exact: true}).waitFor();
   await page.evaluate(async () => {
@@ -38,11 +40,11 @@ try {
     desk.importMembers(true);
   });
   await page.getByText('Review membership updated.').waitFor();
-  await page.getByRole('button', {name: 'Inbox', exact: true}).click();
+  await tasks.click();
   await page.getByText('Verify order').waitFor();
-  assert.equal(await page.getByRole('button', {name: 'Run history'}).count(), 1);
+  assert.equal(await runs.count(), 1);
   assert.equal(await page.getByRole('alert').count(), 0);
-  console.log('PASS: admin inbox and reviewer enrollment in the same session');
+  console.log('PASS: admin Tasks page and reviewer enrollment in the same session');
 } finally {
   await browser.close();
 }

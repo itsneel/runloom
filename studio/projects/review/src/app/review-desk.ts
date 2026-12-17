@@ -466,8 +466,7 @@ export class ReviewDesk implements OnInit {
   }
   showHistory(task?: Pick<Task, "workflow" | "run">) {
     if (!this.leave()) return;
-    this.drawer?.nativeElement.close();
-    this.dirty.set(false);
+    this.closeTaskAfterLeave();
     this.report.set(undefined);
     this.initialRun.set(task);
     this.roster.set(false);

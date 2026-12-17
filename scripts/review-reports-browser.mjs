@@ -28,6 +28,9 @@ try{
     desk.session.call=async(path)=>{
       if(path==='me')return {subject:'sam',teams:[{...team}],user:{name:'Sam Rivera',email:'sam@example.test'}};
       if(path.includes('/tasks?'))return {tasks:[],next:''};
+      if(path.includes('/runs?offset='))return {runs:[],next:0};
+      const run=rows.find(r=>path.endsWith('/runs/'+r.workflow+'?run='+r.run));
+      if(run)return {summary:{...run,version:1,status:'completed',started_at:run.opened},tasks:[],nodes:[],decisions:[]};
       if(path.includes('/reports?')){
         if(window.deny)throw new Error('Access denied');
         const data=path.includes('scope=team') ? rows.map((r,i)=>({...r,
@@ -51,8 +54,13 @@ try{
   await page.getByRole('tooltip',{name:'My performance'}).waitFor();
   await page.keyboard.press('Escape');
   await page.getByRole('tooltip').waitFor({state:'hidden'});
-  await button('Cases').hover();
-  await page.getByRole('tooltip',{name:'Cases'}).waitFor();
+  await button('Tasks').hover();
+  await page.getByRole('tooltip',{name:'Tasks'}).waitFor();
+  await button('My performance').click();
+  await page.getByRole('button',{name:/^Open run /}).first().click();
+  await page.getByRole('region',{name:'Run timeline'}).waitFor();
+  assert.equal(await button('Tasks').getAttribute('aria-current'),'page');
+  assert.equal(await button('Workflow runs').getAttribute('aria-pressed'),'true');
   await button('My performance').click();
   await page.getByLabel('Period').selectOption('30');
   assert.equal(await button('My performance').getAttribute('aria-current'),'page');
@@ -96,7 +104,7 @@ try{
     window.stale=false;
     Object.assign(window.reportTeam,{role:'review_manager',manage:true});
   });
-  await button('Inbox').click();
+  await button('Tasks').click();
   await button('Team performance').click();
   await page.getByText('Team workload',{exact:true}).first().waitFor();
   const table=page.getByRole('table',{name:'Team workload'});
@@ -112,8 +120,8 @@ try{
   await button('Expand sidebar').waitFor();
   const icons=await sidebar.getByRole('navigation').locator('runloom-icon svg path')
     .evaluateAll(paths=>paths.map(path=>path.getAttribute('d')));
-  assert.equal(icons.length,5);
-  assert.equal(new Set(icons).size,5);
+  assert.equal(icons.length,4);
+  assert.equal(new Set(icons).size,4);
   await sidebar.getByRole('button',{name:/^Appearance:/}).click();
   await page.getByRole('group',{name:'Color theme'}).waitFor();
   await page.keyboard.press('Escape');

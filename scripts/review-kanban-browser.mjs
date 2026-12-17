@@ -1,4 +1,4 @@
-// Run against the development review app with a synthetic session, never a hosted inbox.
+// Run against the development review app with a synthetic session.
 import assert from 'node:assert/strict';
 const { chromium } = await import(process.env.RUNLOOM_PLAYWRIGHT_MODULE || 'playwright');
 const url = new URL('/review/', process.env.RUNLOOM_REVIEW_URL || 'http://127.0.0.1:4205');
@@ -64,6 +64,10 @@ try {
   const cards = name => lane(name).locator('.ticket');
   const dialog = page.getByRole('dialog');
   const operations = () => page.evaluate(() => window.operations);
+  const nav = page.getByRole('navigation', {name: 'Review navigation'});
+  assert.equal(await nav.getByRole('button', {name: /^(Inbox|Cases|Workflow runs|Run history)$/}).count(), 0);
+  assert.equal(await button('Tasks').getAttribute('aria-current'), 'page');
+  assert.equal(await button('Available').getAttribute('aria-pressed'), 'true');
   await button('Board').click();
   await lane('Completed').getByText('INV-2009').waitFor();
   assert.deepEqual(await Promise.all(['Available','Mine','With others','Completed'].map(name => cards(name).count())), [3,2,1,2]);
@@ -116,6 +120,9 @@ try {
   await button('Close review').click();
   await cards('Completed').filter({hasText: 'INV-2009'}).click();
   await page.getByRole('region', {name: 'Run timeline'}).waitFor();
+  assert.equal(await button('Tasks').getAttribute('aria-current'), 'page');
+  assert.equal(await button('Workflow runs').getAttribute('aria-pressed'), 'true');
+  assert.equal(await button('Board').getAttribute('aria-pressed'), 'false');
   await button('Board').click();
   await search.fill('INV-2009');
   await page.getByLabel('Review group').selectOption({label: 'Returns'});
@@ -133,6 +140,18 @@ try {
   await button('Mine').click();
   await page.getByText('Check the purchase order total').click();
   await button('Approve').waitFor();
+  await page.getByLabel('Decision reason').fill('Check the total');
+  page.once('dialog', prompt => prompt.dismiss());
+  await button('Workflow runs').click();
+  assert.equal(await page.getByLabel('Decision reason').inputValue(), 'Check the total');
+  page.once('dialog', prompt => prompt.accept());
+  await button('Workflow runs').click();
+  await page.getByRole('searchbox', {name: 'Search loaded runs'}).waitFor();
+  assert.equal(await dialog.count(), 0);
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await button('Mine').click();
+  await page.getByText('Check the purchase order total').waitFor();
+  assert.equal(await button('Workflow runs').getAttribute('aria-pressed'), 'false');
   assert.deepEqual(errors, []);
   console.log('PASS: review board lanes, search, paging, claims, draft, approval, history, groups, mobile and list');
 } finally {
