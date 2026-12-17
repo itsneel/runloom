@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -149,6 +149,22 @@ test('bundled Keycloak defaults to the Compose image and accepts a Helm override
   assert.equal(keycloakImage(['--set', 'development.keycloakImage=' + override]), override);
 });
 
+function importedRealm(manifest) {
+  return JSON.parse(manifest.split('runloom-realm.json: |')[1].split('\n---')[0]);
+}
+
+test('Compose and development Helm import the same Keycloak realm from the chart', () => {
+  const realmPath = root + 'charts/runloom/files/runloom-realm.json';
+  const compose = JSON.parse(execFileSync('docker', [
+    'compose', '--project-directory', root, '-f', 'compose/compose.yaml', 'config', '--format', 'json',
+  ], {cwd: root, encoding: 'utf8'}));
+  const mount = compose.services.keycloak.volumes.find(v => v.target === '/opt/keycloak/data/import/runloom-realm.json');
+  assert.equal(mount?.type, 'bind');
+  assert.equal(mount.source, realmPath);
+  assert.equal(mount.read_only, true);
+  assert.deepEqual(importedRealm(render()), JSON.parse(readFileSync(realmPath, 'utf8')));
+});
+
 test('Keycloak selection controls its realm, database, proxy and issuer independently of Temporal', () => {
   const local = render();
   assert.match(deployment(local, 'keycloak'), /args: \[start, --import-realm\]/);
@@ -158,7 +174,7 @@ test('Keycloak selection controls its realm, database, proxy and issuer independ
   assert.match(bundled, /kind: StatefulSet\s+metadata:\s+name: split-runloom-identity-db/);
   assert.match(bundled, /location \/auth\//);
   assert.match(bundled, /"organizationsEnabled": true/);
-  const realm = JSON.parse(bundled.split('runloom-realm.json: |')[1].split('\n---')[0]);
+  const realm = importedRealm(bundled);
   const bootstrapRole = 'runloom-bootstrap-platform-admin';
   assert.ok(realm.roles.client.runloom.some(role => role.name === bootstrapRole));
   assert.ok(!JSON.stringify(realm.users).includes(bootstrapRole));
