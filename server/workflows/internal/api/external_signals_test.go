@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/testfixture"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/stretchr/testify/require"
 	enumspb "go.temporal.io/api/enums/v1"
@@ -50,11 +51,11 @@ func TestExternalSignalAccountAndExecution(t *testing.T) {
 	f := newConsumerFixtureClient(t, c, "queue")
 	tenant, err := f.g.tenant(context.Background(), f.team)
 	require.NoError(t, err)
-	data, err := os.ReadFile("../../testdata/examples/order-signals.json")
+	data, err := os.ReadFile(testfixture.Path(t, "examples/order-signals.json"))
 	require.NoError(t, err)
 	var raw any
 	require.NoError(t, json.Unmarshal(data, &raw))
-	schema, err := jsonschema.NewCompiler().Compile("../../testdata/spec/workflow.schema.json")
+	schema, err := jsonschema.NewCompiler().Compile(testfixture.Path(t, "spec/workflow.schema.json"))
 	require.NoError(t, err)
 	require.NoError(t, schema.Validate(raw))
 	var draft model.Definition

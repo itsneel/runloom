@@ -11,12 +11,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/activities"
 	"github.com/itsneel/runloom/workflows/internal/engine"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/testfixture"
 	"github.com/itsneel/runloom/workflows/internal/usage"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	enumspb "go.temporal.io/api/enums/v1"
 	historypb "go.temporal.io/api/history/v1"
@@ -59,7 +60,7 @@ func TestLLMUsageLive(t *testing.T) {
 	b, err := openTeam(ctx, team)
 	require.NoError(t, err)
 	defer b.Close(context.Background())
-	prices, err := usage.Load("../../testdata/deploy/llm-pricing.example.json")
+	prices, err := usage.Load(testfixture.Path(t, "deploy/llm-pricing.example.json"))
 	require.NoError(t, err)
 	meter := activities.MeteredLLM{OpenTeam: func(ctx context.Context, id string) (activities.MeteringStore, error) { return openTeam(ctx, id) }, Prices: prices, Provider: "local-test", Ancestors: activities.LLMAncestors(c)}
 	recorder := activities.RunRecorder{OpenTeam: func(ctx context.Context, id string) (activities.RecordingStore, error) { return openTeam(ctx, id) }}

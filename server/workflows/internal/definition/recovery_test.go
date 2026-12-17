@@ -8,6 +8,7 @@ import (
 
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/prompts"
+	"github.com/itsneel/runloom/workflows/internal/testfixture"
 	"github.com/stretchr/testify/require"
 )
 
@@ -193,7 +194,7 @@ func TestDynamicRepeatBoundsValidationAndEnvironmentScan(t *testing.T) {
 }
 
 func TestRepeatWaitSecondsContract(t *testing.T) {
-	raw, err := os.ReadFile("../../testdata/spec/workflow.schema.json")
+	raw, err := os.ReadFile(testfixture.Path(t, "spec/workflow.schema.json"))
 	require.NoError(t, err)
 	var contract map[string]any
 	require.NoError(t, json.Unmarshal(raw, &contract))

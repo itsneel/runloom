@@ -13,6 +13,7 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/engine"
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/testfixture"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/stretchr/testify/require"
 	enumspb "go.temporal.io/api/enums/v1"
@@ -24,12 +25,12 @@ import (
 
 func buildingSample(t *testing.T) model.Definition {
 	t.Helper()
-	raw, err := os.ReadFile("../testdata/examples/data-building.json")
+	raw, err := os.ReadFile(testfixture.Path(t, "examples/data-building.json"))
 	require.NoError(t, err)
 	var value any
 	require.NoError(t, json.Unmarshal(raw, &value))
 	compiler := jsonschema.NewCompiler()
-	schema, err := compiler.Compile("../testdata/spec/workflow.schema.json")
+	schema, err := compiler.Compile(testfixture.Path(t, "spec/workflow.schema.json"))
 	require.NoError(t, err)
 	require.NoError(t, schema.Validate(value))
 	var d model.Definition

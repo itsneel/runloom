@@ -13,6 +13,7 @@ import (
 
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/testfixture"
 	"github.com/stretchr/testify/require"
 	commonpb "go.temporal.io/api/common/v1"
 	enumspb "go.temporal.io/api/enums/v1"
@@ -65,7 +66,7 @@ func (c *documentedClient) SignalWorkflow(_ context.Context, id, _ string, signa
 }
 
 func TestDocumentedWorkflowAPI(t *testing.T) {
-	doc, err := os.ReadFile("../../testdata/docs/workflow-api.md")
+	doc, err := os.ReadFile(testfixture.Path(t, "docs/workflow-api.md"))
 	require.NoError(t, err)
 	examples := regexp.MustCompile("(?s)```json\\n(.*?)\\n```").FindAllSubmatch(doc, -1)
 	require.Len(t, examples, 6)
@@ -76,7 +77,7 @@ func TestDocumentedWorkflowAPI(t *testing.T) {
 	backend, err := store.New(t.TempDir())
 	require.NoError(t, err)
 	defer backend.Close(context.Background())
-	fixture, err := os.ReadFile("../../testdata/examples/employee-onboarding.json")
+	fixture, err := os.ReadFile(testfixture.Path(t, "examples/employee-onboarding.json"))
 	require.NoError(t, err)
 	var definition model.Definition
 	require.NoError(t, json.Unmarshal(fixture, &definition))

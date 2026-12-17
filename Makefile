@@ -723,11 +723,13 @@ check-workflow-fixtures:
 	@for source in common/spec/*.schema.json common/examples/*.json common/examples/*/*.json \
 		common/deploy/llm-pricing.example.json common/docs/workflow-api.md; do \
 		file=$${source#common/}; \
-		for link in "$$file" "server/workflows/testdata/$$file"; do \
-			if [ ! -L "$$link" ] || [ ! "$$link" -ef "$$source" ]; then \
-				echo "$$link must link to $$source" >&2; exit 1; \
-			fi; \
-		done; \
+		if [ ! -L "$$file" ] || [ ! "$$file" -ef "$$source" ]; then \
+			echo "$$file must link to $$source" >&2; exit 1; \
+		fi; \
+		fixture="server/workflows/testdata/$$file"; \
+		if [ -e "$$fixture" ] || [ -L "$$fixture" ]; then \
+			echo "Use $$source directly instead of $$fixture" >&2; exit 1; \
+		fi; \
 	done
 
 .PHONY: list-preview-tags delete-preview-tags

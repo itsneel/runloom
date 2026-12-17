@@ -10,6 +10,7 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/testfixture"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/stretchr/testify/require"
 )
@@ -17,7 +18,7 @@ import (
 func TestScheduleSampleContracts(t *testing.T) {
 	read := func(path string, target any) {
 		t.Helper()
-		raw, err := os.ReadFile("../../testdata/" + path)
+		raw, err := os.ReadFile(testfixture.Path(t, path))
 		require.NoError(t, err)
 		require.NoError(t, json.Unmarshal(raw, target))
 	}

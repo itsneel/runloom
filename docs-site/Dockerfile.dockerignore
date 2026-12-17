@@ -51,7 +51,6 @@ docs-site/public/generated/**
 !compose/config/README.md
 !compose/config/assistant.yaml
 !config.example.yaml
-!deploy/keycloak/runloom-realm.json
 !deploy/llm-pricing.example.json
 !docs/api-nodes-and-secrets.md
 !docs/api.md

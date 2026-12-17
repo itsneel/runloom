@@ -3,14 +3,15 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/activities"
 	"github.com/itsneel/runloom/workflows/internal/budget"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/engine"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/testfixture"
 	"github.com/itsneel/runloom/workflows/internal/usage"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	enumspb "go.temporal.io/api/enums/v1"
 	historypb "go.temporal.io/api/history/v1"
@@ -56,7 +57,7 @@ func TestLLMBudgetLive(t *testing.T) {
 	defer b.Close(context.Background())
 	p, err := b.SaveBudgetPolicy(ctx, budget.Policy{ID: uuid.NewString(), Name: "Monthly budget", Enabled: true, SoftUSD: "0", HardUSD: "0", Reason: "Synthetic verification"}, "test-admin")
 	require.NoError(t, err)
-	prices, err := usage.Load("../../testdata/deploy/llm-pricing.example.json")
+	prices, err := usage.Load(testfixture.Path(t, "deploy/llm-pricing.example.json"))
 	require.NoError(t, err)
 	meter := activities.MeteredLLM{OpenTeam: func(ctx context.Context, id string) (activities.MeteringStore, error) { return open(ctx, id) }, Ancestors: activities.LLMAncestors(c), Prices: prices, Provider: "local-test"}
 	recorder := activities.RunRecorder{OpenTeam: func(ctx context.Context, id string) (activities.RecordingStore, error) { return open(ctx, id) }}

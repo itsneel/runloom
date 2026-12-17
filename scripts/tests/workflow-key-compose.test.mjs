@@ -22,6 +22,9 @@ test('Compose entry points retain independent build contexts, mounts and secret 
       assert.equal(config.services[service].build.context, resolve(root, directory));
       assert.ok(existsSync(resolve(config.services[service].build.context, config.services[service].build.dockerfile || 'Dockerfile')));
     }
+    const realm = config.services.keycloak.volumes.find(mount => mount.target === '/opt/keycloak/data/import/runloom-realm.json');
+    assert.equal(realm.source, resolve(root, 'common/keycloak/runloom-realm.json'));
+    assert.equal(realm.read_only, true);
     for (const mount of config.services.keycloak.volumes.filter(mount => mount.type === 'bind')) {
       assert.ok(existsSync(mount.source), 'Keycloak bind source must exist');
     }

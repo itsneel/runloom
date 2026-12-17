@@ -13,6 +13,7 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/testfixture"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
@@ -22,7 +23,7 @@ import (
 
 func workflowExample(t *testing.T) model.Definition {
 	t.Helper()
-	data, err := os.ReadFile("../../testdata/examples/employee-onboarding.json")
+	data, err := os.ReadFile(testfixture.Path(t, "examples/employee-onboarding.json"))
 	require.NoError(t, err)
 	var value model.Definition
 	require.NoError(t, json.Unmarshal(data, &value))

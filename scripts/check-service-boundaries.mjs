@@ -1,8 +1,8 @@
 // Copy each project alone, then compile and test with no sibling source or network.
 import assert from 'node:assert/strict';
-import { cp, copyFile, lstat, mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promises';
+import { cp, copyFile, glob, mkdir, mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { relative, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -14,7 +14,7 @@ for(const project of projects) {
   if(['server/auth','server/management'].includes(project)) assert(!/go\.temporal\.io|quickjs|wazero/.test(module),`${project}: execution dependency`);
   async function scan(dir) {
     for(const e of await readdir(dir,{withFileTypes:true})) {
-      if(['vendor','bin','.git','testdata'].includes(e.name)) continue;
+      if(['vendor','bin','.git'].includes(e.name)) continue;
       const path=resolve(dir,e.name);
       assert(!e.isSymbolicLink(),`${project}: source symlink`);
       if(e.isDirectory()) await scan(path);
@@ -30,25 +30,24 @@ for(const project of projects) {
   await scan(source);
   const temporary=await mkdtemp(resolve(tmpdir(),'runloom-isolated-'));
   try {
-    const isolated=resolve(temporary,'project');
-    // Materialize only approved shared files. Isolated tests must not read back into the checkout.
-    const shared = new Map();
+    const isolated = resolve(temporary, project);
+    const embedded = resolve(source, 'internal/chat/workflow.schema.json');
+    await cp(source, isolated, {recursive: true, filter: p =>
+      !(project === 'server/assistant' && p === embedded) && !p.split('/').some(s => ['bin', '.git'].includes(s))});
     if (project === 'server/assistant') {
-      shared.set(resolve(source, 'internal/chat/workflow.schema.json'), resolve(root, 'common/spec/workflow.schema.json'));
+      await copyFile(resolve(root, 'common/spec/workflow.schema.json'), resolve(isolated, 'internal/chat/workflow.schema.json'));
     }
     if (project === 'server/workflows') {
-      const fixtures = resolve(source, 'testdata');
-      for (const name of await readdir(fixtures, {recursive: true})) {
-        const file = resolve(fixtures, name);
-        if (!(await lstat(file)).isSymbolicLink()) continue;
-        const expected = resolve(root, 'common', name);
-        assert.equal(await realpath(file), expected, `Unexpected fixture link: ${name}`);
-        shared.set(file, expected);
+      // Preserve the relative layout without linking back to the checkout.
+      const fixtures = ['common/spec/*.schema.json', 'common/examples/**/*.json',
+        'common/deploy/llm-pricing.example.json', 'common/docs/workflow-api.md'];
+      for await (const name of glob(fixtures, {cwd: root})) {
+        const file = resolve(root, name);
+        assert.equal(await realpath(file), file, `Unexpected fixture link: ${name}`);
+        const destination = resolve(temporary, name);
+        await mkdir(dirname(destination), {recursive: true});
+        await copyFile(file, destination);
       }
-    }
-    await cp(source, isolated, {recursive: true, filter: p => !shared.has(p) && !p.split('/').some(s => ['bin', '.git'].includes(s))});
-    for (const [file, original] of shared) {
-      await copyFile(original, resolve(isolated, relative(source, file)));
     }
     const env={...process.env,GOWORK:'off',GOPROXY:'off',GOMODCACHE:resolve(temporary,'module-cache')};
     for(const key of Object.keys(env)) if(key.startsWith('RUNLOOM_TEST_') || key.endsWith('_BROWSER')) delete env[key];

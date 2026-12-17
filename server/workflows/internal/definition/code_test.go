@@ -4,19 +4,20 @@ import (
 	"encoding/json"
 	"github.com/itsneel/runloom/workflows/internal/codecontract"
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/testfixture"
 	"github.com/stretchr/testify/require"
 	"os"
 	"testing"
 )
 
 func TestCodeSampleMatchesJSONSchema(t *testing.T) {
-	raw, err := os.ReadFile("../../testdata/spec/workflow.schema.json")
+	raw, err := os.ReadFile(testfixture.Path(t, "spec/workflow.schema.json"))
 	require.NoError(t, err)
 	var schemaObject map[string]any
 	require.NoError(t, json.Unmarshal(raw, &schemaObject))
 	schema, err := compileInputSchema(schemaObject)
 	require.NoError(t, err)
-	raw, err = os.ReadFile("../../testdata/examples/javascript-transform.json")
+	raw, err = os.ReadFile(testfixture.Path(t, "examples/javascript-transform.json"))
 	require.NoError(t, err)
 	var value map[string]any
 	require.NoError(t, json.Unmarshal(raw, &value))

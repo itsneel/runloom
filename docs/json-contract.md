@@ -1,6 +1,6 @@
 # JSON contract version 1.0
 
-Edit the authoritative structural contract in `common/spec/workflow.schema.json`. The public [workflow schema](../spec/workflow.schema.json) and the Workflows test fixture both link to that file.
+Edit the authoritative structural contract in `common/spec/workflow.schema.json`. The public [workflow schema](../spec/workflow.schema.json) links to that file. Workflows tests read it directly.
 
 ## Canvas layout
 

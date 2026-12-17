@@ -7,17 +7,18 @@ import (
 
 	"github.com/itsneel/runloom/workflows/internal/mailnode"
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/testfixture"
 	"github.com/stretchr/testify/require"
 )
 
 func TestEmailSampleAndValidation(t *testing.T) {
-	raw, err := os.ReadFile("../../testdata/spec/workflow.schema.json")
+	raw, err := os.ReadFile(testfixture.Path(t, "spec/workflow.schema.json"))
 	require.NoError(t, err)
 	var contract map[string]any
 	require.NoError(t, json.Unmarshal(raw, &contract))
 	schema, err := compileInputSchema(contract)
 	require.NoError(t, err)
-	raw, err = os.ReadFile("../../testdata/examples/email-notification.json")
+	raw, err = os.ReadFile(testfixture.Path(t, "examples/email-notification.json"))
 	require.NoError(t, err)
 	var value map[string]any
 	require.NoError(t, json.Unmarshal(raw, &value))

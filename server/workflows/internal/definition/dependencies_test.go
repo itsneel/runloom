@@ -8,12 +8,13 @@ import (
 	"testing"
 
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/testfixture"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/stretchr/testify/require"
 )
 
 func TestSubworkflowExamplesMatchSchema(t *testing.T) {
-	schemaRaw, err := os.ReadFile("../../testdata/spec/workflow.schema.json")
+	schemaRaw, err := os.ReadFile(testfixture.Path(t, "spec/workflow.schema.json"))
 	require.NoError(t, err)
 	var schemaValue any
 	require.NoError(t, json.Unmarshal(schemaRaw, &schemaValue))
@@ -22,7 +23,7 @@ func TestSubworkflowExamplesMatchSchema(t *testing.T) {
 	schema, err := compiler.Compile("urn:runloom:workflow")
 	require.NoError(t, err)
 	for _, name := range []string{"reusable-greeting", "parent-with-subworkflow", "parent-with-two-subworkflows", "parallel-greeting", "parent-with-parallel-subworkflows", "external-api"} {
-		raw, err := os.ReadFile("../../testdata/examples/" + name + ".json")
+		raw, err := os.ReadFile(testfixture.Path(t, "examples/"+name+".json"))
 		require.NoError(t, err)
 		var value any
 		require.NoError(t, json.Unmarshal(raw, &value))
