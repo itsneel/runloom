@@ -74,14 +74,14 @@ func Start(ctx context.Context, service, endpoint string) (*Telemetry, error) {
 	return t, nil
 }
 
-func (t *Telemetry) event(ctx context.Context, name string, attrs ...otellog.KeyValue) {
+func (t *Telemetry) event(ctx context.Context, name string, attrs ...attribute.KeyValue) {
 	if t.logger == nil {
 		return
 	}
 	var r otellog.Record
 	r.SetTimestamp(time.Now())
 	r.SetSeverity(otellog.SeverityInfo)
-	r.SetBody(otellog.StringValue(name))
+	r.SetBody(attribute.StringValue(name))
 	r.AddAttributes(attrs...)
 	t.logger.Emit(ctx, r)
 }
@@ -182,7 +182,13 @@ func (t *Telemetry) Wrap(next http.Handler) http.Handler {
 			t.active.Add(r.Context(), -1, active)
 			// Fixed fields only: never bodies, query strings, tokens, email or error text.
 			if path != "/healthz" && path != "/readyz" && !strings.Contains(path, "/health") && !strings.Contains(path, "/readyz") {
-				t.event(r.Context(), "http.request.completed", otellog.String("request_id", id), otellog.String("http.route", path), otellog.String("http.request.method", m), otellog.Int("http.response.status_code", status), otellog.Float64("duration_seconds", elapsed))
+				t.event(r.Context(), "http.request.completed",
+					attribute.String("request_id", id),
+					attribute.String("http.route", path),
+					attribute.String("http.request.method", m),
+					attribute.Int("http.response.status_code", status),
+					attribute.Float64("duration_seconds", elapsed),
+				)
 			}
 		}()
 		next.ServeHTTP(out, r)

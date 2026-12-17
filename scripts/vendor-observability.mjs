@@ -6,7 +6,7 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const versions={'go-auth':'v0.1.1','go-observability':'v0.2.1'};
+const versions={'go-auth':'v0.1.2','go-observability':'v0.2.2'};
 const tmp=await mkdtemp(resolve(tmpdir(),'runloom-sdk-release-'));
 const run=(cmd,args,cwd,env=process.env)=>{const r=spawnSync(cmd,args,{cwd,env,stdio:'inherit'});if(r.status!==0)throw new Error(`${cmd} failed`)};
 try {
@@ -18,7 +18,8 @@ try {
   await writeFile(resolve(dest,version+'.mod'),await readFile(resolve(staged,'go.mod')));
   await writeFile(resolve(dest,version+'.info'),JSON.stringify({Version:version,Time:name==='go-observability'?'2026-10-20T00:00:00Z':'2026-10-14T00:00:00Z'}));
   await writeFile(resolve(dest,'list'),version+'\n');
-  run('zip',['-qr',resolve(dest,version+'.zip'),module+'@'+version],resolve(tmp,'stage'));
+  // Go's VCS module archives omit directory entries, which affect go.sum hashes.
+  run('zip',['-qrD',resolve(dest,version+'.zip'),module+'@'+version],resolve(tmp,'stage'));
  }
  const env={...process.env,GOWORK:'off',GONOSUMDB:'github.com/itsneel/runloom/sdk/*',GOPROXY:`file://${tmp}/proxy,https://proxy.golang.org`,GOMODCACHE:resolve(tmp,'cache')};
  for(const name of ['auth','workflows','management','gateway','assistant']) {
