@@ -64,12 +64,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - name: Prepare the embedded Assistant workflow schema
-        if: matrix.module == 'server/assistant'
-        run: make sync-assistant-contract
       - name: Run Go tests
         working-directory: ${{ matrix.module }}
-        run: go test ./...
+        run: make test
 
   node:
     needs: select
@@ -92,8 +89,14 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - run: npm ci --no-audit --no-fund
-      - run: npm test
+      - name: Run Node webhook SDK tests
+        if: matrix.project == 'sdk/node-webhooks'
+        run: make test
+      - name: Run npm tests
+        if: matrix.project != 'sdk/node-webhooks'
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
       - name: Build documentation with the repository contracts
         if: matrix.project == 'docs-site'
         run: npm run build
