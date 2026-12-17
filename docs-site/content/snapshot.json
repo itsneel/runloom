@@ -33,7 +33,7 @@
   },
   "docs/api-nodes-and-secrets.md": {
     "destination": "content/imported/api-nodes-and-secrets.md",
-    "sha256": "6ea5eeee3098e1ba979d87a04f0c7b91d1ecd1ec2c848f535ca44a88c50dcd59"
+    "sha256": "d34704c03323b5d052b3283ff2d677b8e86d2cedd0fdc6a5d2688d3e5fa35ad3"
   },
   "docs/outgoing-webhooks.md": {
     "destination": "content/imported/outgoing-webhooks.md",
@@ -69,7 +69,7 @@
   },
   "docs/consumer-api.md": {
     "destination": "content/imported/consumer-api.md",
-    "sha256": "40a985f8a562fc61b14ed4fc273358c82c835fd0fbc63e0f6018831ed581bdfb"
+    "sha256": "451e0b113ac71e2a44e3c6200bfcb14742ce3be20946fa07adff6b2a09f4bc6c"
   },
   "docs/studio-api.md": {
     "destination": "content/imported/studio-api.md",
@@ -293,7 +293,7 @@
   },
   "compose/compose.yaml": {
     "destination": "content/sources/compose/compose.yaml",
-    "sha256": "d8d05a3b1e58a3eb7ccf902c4ac72e00e6c5063615b8f052592a1afc2f889ced"
+    "sha256": "d885bd118eadf6e49073f51b86a6f7de4029c2f176ca8b73dedd89884d35cbc1"
   },
   "charts/runloom/values-production.yaml": {
     "destination": "content/sources/charts/runloom/values-production.yaml",

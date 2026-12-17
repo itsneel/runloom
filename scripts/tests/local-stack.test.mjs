@@ -34,6 +34,7 @@ function harness({ supplied = '', mounted = '', invalid = false, keyError = fals
         if (args.includes('config')) return JSON.stringify(model);
         return '';
       },
+      syncDocsContracts: () => calls.push({ args: ['sync-contracts'] }),
       ensureKey: async env => {
         keyRequests.push(env);
         if (keyError) throw new Error('invalid key');
@@ -53,6 +54,8 @@ test('local and fresh startup automatically mount the managed key before buildin
     const h = harness({ fresh });
     await h.run(fresh ? 'fresh-up' : 'up');
     assert.equal(h.keyRequests.length, 1);
+    const sync = h.calls.findIndex(call => call.args.includes('sync-contracts'));
+    assert.ok(sync >= 0 && sync < h.calls.findIndex(call => call.args.includes('build')));
     const launch = h.calls.find(call => call.args.includes('--build'));
     assert.ok(launch.args.includes('--project-directory'));
     assert.ok(launch.args.includes('compose/compose.yaml'));
@@ -78,6 +81,7 @@ test('env-file key overrides are respected; config, down and admin do not create
   assert.equal(previous.keyRequests[0].RUNLOOM_SECRETS_KEY_PATH, '/previous/key');
   for (const action of ['config', 'down', 'admin', 'reset']) {
     const h = harness(); await h.run(action);
+    assert.ok(!h.calls.some(call => call.args.includes('sync-contracts')));
     assert.equal(h.keyRequests.length, 0);
     assert.equal(h.consumerRequests.length, 0);
   }

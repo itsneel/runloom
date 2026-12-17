@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const render = (...args) => execFileSync('helm', ['template', 'check', 'charts/runloom', ...args], {encoding: 'utf8'});
 test('both database selections include independent static docs with no database or token mounts', () => {
@@ -28,11 +29,20 @@ test('chart rejects docs subpaths, embedded credentials and the Studio origin', 
     assert.notEqual(spawnSync('helm', ['template', 'check', 'charts/runloom', '--set', setting], {encoding: 'utf8'}).status, 0);
   }
 });
+test('Make prepares docs contracts before Docker and Compose collect the build context', () => {
+  for (const target of ['docker-build-docs', 'docker-up-docs']) {
+    const plan = execFileSync('make', ['-n', target, 'DOCKER=docker', 'NODE=node'], {encoding: 'utf8'});
+    const sync = plan.indexOf('node docs-site/scripts/sync-content.mjs --contracts-only');
+    const build = plan.indexOf(target === 'docker-build-docs' ? 'docker build' : 'docker compose');
+    assert(sync >= 0 && sync < build, target);
+    if (target === 'docker-build-docs') assert.match(plan, /docker build .* docs-site$/m);
+  }
+});
 test('Compose mounts public destination files and binds the independent docs port to loopback', () => {
   const output = JSON.parse(execFileSync('docker', ['compose', '--project-directory', '.', '-f', 'compose/compose.yaml', 'config', '--format', 'json'], {encoding: 'utf8'}));
   const docs = output.services.docs;
-  assert.equal(docs.build.context, process.cwd());
-  assert.equal(docs.build.dockerfile, 'docs-site/Dockerfile');
+  assert.equal(docs.build.context, resolve('docs-site'));
+  assert.equal(docs.build.dockerfile || 'Dockerfile', 'Dockerfile');
   assert.equal(docs.ports[0].host_ip, '127.0.0.1');
   assert.equal(docs.ports[0].target, 8080);
   assert.equal(docs.read_only, true);

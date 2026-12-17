@@ -209,8 +209,7 @@ services:
   docs:
     image: ${DOCS_IMAGE:-runloom-docs:local}
     build:
-      context: .
-      dockerfile: docs-site/Dockerfile
+      context: ./docs-site
     restart: unless-stopped
     read_only: true
     tmpfs: [/tmp]

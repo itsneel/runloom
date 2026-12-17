@@ -51,7 +51,7 @@ async function syncContracts() {
         digest(await fs.readFile(target)) !== snapshot[source]?.sha256
       )
         throw new Error(
-          `Missing or stale ${destination}. Run npm run sync in a full Runloom checkout before copying docs-site.`,
+          `Missing or stale ${destination}. Run make sync-docs-contracts before building the image. If the source changed, run make sync-docs in a full checkout to refresh the recorded hashes.`,
         );
     } else {
       await copy(source, destination);

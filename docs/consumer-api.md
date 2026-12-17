@@ -418,6 +418,7 @@ Keycloak must retain its `basic` scope for service-account subjects. The bootstr
 For Compose, first bootstrap against the running Keycloak, then enable the overlay:
 
 ```sh
+make sync-docs-contracts && \
 RUNLOOM_PROVISIONER_SECRET_PATH=/absolute/private/new-provisioner-secret \
   docker compose --project-directory . -f compose/compose.yaml -f compose/compose.consumer.yaml up --build --detach --wait
 ```

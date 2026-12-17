@@ -10,7 +10,7 @@ const apps = ['studio/projects/host', 'studio/projects/workflows', 'studio/proje
 const read = file => readFileSync(resolve(root, file), 'utf8');
 
 for (const directory of [...services, ...apps, 'docs-site']) {
-  for (const filename of readdirSync(resolve(root, directory)).filter(name => name.startsWith('Dockerfile') && !name.endsWith('.dockerignore'))) {
+  for (const filename of readdirSync(resolve(root, directory)).filter(name => name.startsWith('Dockerfile'))) {
     test(`${directory}/${filename}: pinned multi-stage build and least-privilege runtime`, () => {
       const text = read(`${directory}/${filename}`);
       const stages = [...text.matchAll(/^FROM (\S+)(?: AS (\w+))?$/gm)];
@@ -49,23 +49,24 @@ for (const directory of [...services, ...apps, 'docs-site']) {
     });
   }
   test(`${directory}: context is allowlisted and credential files stay excluded`, () => {
-    const docs = directory === 'docs-site';
-    const ignore = read(docs ? 'docs-site/Dockerfile.dockerignore' : `${directory}/.dockerignore`);
+    const ignore = read(`${directory}/.dockerignore`);
     const rules = ignore.split('\n').filter(line => line && !line.startsWith('#'));
     assert.equal(rules[0], '**');
     for (const pattern of ['**/.env', '**/.env.*', '**/.npmrc', '**/.netrc', '**/*.key', '**/*.pem', '**/*.p12', '**/*.pfx', '**/.git']) {
       assert(rules.includes(pattern), `missing ${pattern}`);
       assert(rules.indexOf(pattern) > rules.findLastIndex(line => line.startsWith('!')), 'secret exclusions must follow all allow rules');
     }
-    assert(rules.includes(docs ? '!docs-site/LICENSE' : '!LICENSE'));
-    if (docs) {
-      assert.deepEqual(rules.filter(line => line.startsWith('!') && !line.startsWith('!docs-site/')).sort(), [
-        '!server/auth/internal/api/platform.openapi.json',
-        '!server/workflows/internal/api/consumer.openapi.json',
-        '!server/workflows/internal/api/studio.openapi.json',
-        '!spec/workflow.schema.json',
+    assert(rules.includes('!LICENSE'));
+    if (directory === 'docs-site') {
+      assert(rules.includes('!scripts/sync-content.mjs'));
+      const exclude = rules.indexOf('content/contracts/**');
+      assert(exclude > rules.indexOf('!content/**'));
+      assert.deepEqual(rules.slice(exclude + 1).filter(rule => rule.startsWith('!content/contracts/')).sort(), [
+        '!content/contracts/consumer.json',
+        '!content/contracts/platform.json',
+        '!content/contracts/studio.json',
+        '!content/contracts/workflow.schema.json',
       ]);
-      assert(rules.indexOf('docs-site/content/contracts/**') > rules.indexOf('!docs-site/content/**'));
     }
   });
 }

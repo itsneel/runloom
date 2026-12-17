@@ -1,5 +1,5 @@
 // Local-only orchestration. No credentials, tokens, or provider responses are logged.
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -45,6 +45,12 @@ export function validateLocalConfig(config, expectedProject = 'runloom-local') {
   const databaseMount = name => config.services[name].secrets?.find(secret => ['/run/secrets/database-url', 'database-url'].includes(secret.target || secret.source))?.source;
   if (!databaseMount('api') || databaseMount('api') !== databaseMount('local-admin')) throw new Error('Bootstrap and API must mount the same database credential.');
   if (seed.RUNLOOM_ENV !== 'local' || seed.RUNLOOM_LOCAL_BOOTSTRAP !== '1') throw new Error('Local bootstrap opt-in is missing.');
+}
+
+// Prepare the docs-only build context before Docker reads it. No npm install is needed.
+export function syncDocsContracts(run = execFileSync) {
+  const script = fileURLToPath(new URL('../docs-site/scripts/sync-content.mjs', import.meta.url));
+  run(process.execPath, [script, '--contracts-only']);
 }
 
 export function validateDockerEndpoint(endpoint) {
@@ -125,6 +131,7 @@ export async function executeLocalStack(action, env = process.env, dependencies 
         supplied = paths[0];
       }
     }
+    (dependencies.syncDocsContracts || syncDocsContracts)();
     const key = await (dependencies.ensureKey || ensureLocalWorkflowKey)({ ...env, RUNLOOM_SECRETS_KEY_PATH: supplied });
     composeEnv.RUNLOOM_SECRETS_KEY_PATH = key.path;
     composeEnv.RUNLOOM_SECRETS_KEY_GID = key.gid;
