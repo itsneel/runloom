@@ -5,7 +5,12 @@ node --test scripts/tests/local-mongodb.test.mjs scripts/tests/local-k8s-service
 node --test scripts/tests/ingress-chart.test.mjs
 helm lint --strict charts/runloom-ingress
 helm lint --strict charts/runloom-ingress --set nginx.enabled=true
-cmp deploy/keycloak/runloom-realm.json charts/runloom/files/runloom-realm.json
+for realm in deploy/keycloak/runloom-realm.json charts/runloom/files/runloom-realm.json; do
+  if [ ! -L "$realm" ] || [ ! "$realm" -ef common/keycloak/runloom-realm.json ]; then
+    echo "$realm must link to common/keycloak/runloom-realm.json" >&2
+    exit 1
+  fi
+done
 node --test scripts/tests/workflow-key-chart.test.mjs
 node --test scripts/tests/service-chart.test.mjs
 node --test scripts/tests/assistant-chart.test.mjs

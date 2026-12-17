@@ -68,6 +68,12 @@ package() {
     cp -R "charts/$chart/." "$charts/$chart/"
     yq -i '.annotations."org.opencontainers.image.source" = strenv(GITHUB_SERVER_URL) + "/" + strenv(GITHUB_REPOSITORY)' "$charts/$chart/Chart.yaml"
   done
+  # The staged chart lives outside the checkout's relative symlink layout.
+  local realm="$charts/runloom/files/runloom-realm.json"
+  if [[ -L "$realm" ]]; then
+    unlink "$realm"
+    cp common/keycloak/runloom-realm.json "$realm"
+  fi
   keys=$(yq -r '.images | keys | .[]' "$values")
   for key in $keys docs; do
     path=".images[\"$key\"]"
