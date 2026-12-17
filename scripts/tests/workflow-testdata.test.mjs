@@ -22,7 +22,7 @@ function checkout(t) {
   const module = join(repo, service);
   const data = join(module, 'testdata');
   mkdirSync(data, { recursive: true });
-  for (const path of ['Makefile', service + '/Makefile', service + '/testdata/sync.sh']) {
+  for (const path of ['Makefile', service + '/Makefile', service + '/testdata/.gitignore']) {
     copyFileSync(new URL(path, root), join(repo, path));
   }
   assert.equal(new Set(files).size, 20);
@@ -67,4 +67,19 @@ test('the root sync target prepares an offline service and incomplete copies fai
   make(isolated, 'sync-testdata');
   rmSync(join(isolated, 'testdata', files[0]));
   make(isolated, 'sync-testdata', /Run make sync-workflow-testdata/);
+});
+
+test('the root authoring target prepares both services before starting Node', t => {
+  const { repo } = checkout(t);
+  write(join(repo, 'spec/workflow.schema.json'), 'schema');
+  mkdirSync(join(repo, 'server/assistant/internal/chat'), { recursive: true });
+  write(join(repo, 'probe.sh'), [
+    'set -e',
+    'cmp spec/workflow.schema.json server/assistant/internal/chat/workflow.schema.json',
+    'cmp examples/order-signals.json server/workflows/testdata/examples/order-signals.json',
+    'touch ran-probe',
+  ].join('\n'));
+  const result = spawnSync('make', ['test-authoring', 'NODE=sh probe.sh'], { cwd: repo, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(readFileSync(join(repo, 'ran-probe'), 'utf8'), '');
 });

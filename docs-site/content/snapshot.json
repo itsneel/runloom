@@ -21,7 +21,7 @@
   },
   "docs/assistant.md": {
     "destination": "content/imported/assistant.md",
-    "sha256": "be704e2c875486ce329c1e2f43c36083b11ffb604101dd9680063bf1d7ad8e12"
+    "sha256": "c7eb905363cad92d5a8147857dc3b08936fe78de17aeff659e3d4b6e0866f044"
   },
   "docs/database-connections.md": {
     "destination": "content/imported/database-connections.md",
@@ -309,7 +309,7 @@
   },
   "scripts/services-smoke.mjs": {
     "destination": "content/sources/scripts/services-smoke.mjs",
-    "sha256": "e8fb01972bf9efa17939f220f2e2023793ef5aced60fe15953fcd2f3dbcc868c"
+    "sha256": "f379d170d6563aa85956b5ff6ded3bc3f054c31606b9b42fff3fb37125dc93d2"
   },
   "server/workflows/internal/services/tests/llm_live_test.go": {
     "destination": "content/sources/server/workflows/internal/services/tests/llm_live_test.go",

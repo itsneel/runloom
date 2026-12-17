@@ -116,7 +116,7 @@ The [OpenAPI document](../server/assistant/api/openapi.yaml) describes versioned
 ```sh
 make test-assistant
 make test-assistant-live
-node scripts/test-authoring.mjs
+make test-authoring
 make build-assistant
 cd studio/projects/host && npm test && npm run build
 ```

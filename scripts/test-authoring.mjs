@@ -1,14 +1,10 @@
 // Only disposable, loopback-bound test containers. Never use installation data.
-import { syncWorkflowTestdata } from './workflow-testdata.mjs';
-import { syncAssistantContract } from './assistant-contract.mjs';
 import {spawnSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function docker(args){const r=spawnSync('docker',args,{encoding:'utf8'});if(r.status!==0)throw new Error('Disposable authoring database operation failed');return r.stdout.trim();}
-syncAssistantContract();
-syncWorkflowTestdata();
 for(const driver of ['postgres','mongodb']){
  const name='runloom-authoring-test-'+randomUUID().slice(0,8),dbPort=driver==='postgres'?'5432':'27017';
  try{
