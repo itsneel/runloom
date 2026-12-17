@@ -1,4 +1,5 @@
 // Copy each project alone, then compile and test with no sibling source or network.
+import { syncAssistantContract } from './assistant-contract.mjs';
 import assert from 'node:assert/strict';
 import { cp, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -7,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const projects=['server/auth','server/workflows','server/management','server/gateway','server/assistant','tools/database-setup'];
+syncAssistantContract();
 for(const project of projects) {
   const source=resolve(root,project), module=await readFile(resolve(source,'go.mod'),'utf8');
   assert(!/^replace\s/m.test(module),`${project}: source replacement is forbidden`);

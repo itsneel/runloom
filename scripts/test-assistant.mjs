@@ -1,4 +1,5 @@
 // Disposable databases only. No current Runloom installation or data is changed.
+import { syncAssistantContract } from './assistant-contract.mjs';
 import {spawn, spawnSync} from 'node:child_process';
 import {randomUUID, randomBytes} from 'node:crypto';
 import {mkdtemp, writeFile, rm} from 'node:fs/promises';
@@ -7,6 +8,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 function docker(args){const r=spawnSync('docker',args,{encoding:'utf8'});if(r.status!==0)throw new Error('Disposable assistant database operation failed');return r.stdout.trim();}
+syncAssistantContract();
 for(const driver of ['postgres','mongodb']){
   const name='runloom-assistant-test-'+randomUUID().slice(0,8);
   const directory=await mkdtemp(join(tmpdir(),'runloom-assistant-owner-test-'));
