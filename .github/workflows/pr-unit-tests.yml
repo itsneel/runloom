@@ -64,12 +64,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - name: Prepare the embedded Assistant workflow schema
-        if: matrix.module == 'server/assistant'
-        run: make sync-assistant-contract
       - name: Run Go tests
         working-directory: ${{ matrix.module }}
-        run: go test ./...
+        run: make test
 
   node:
     needs: select
