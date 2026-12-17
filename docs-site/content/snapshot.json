@@ -49,7 +49,7 @@
   },
   "docs/authentication.md": {
     "destination": "content/imported/authentication.md",
-    "sha256": "b932270736c4b389bbed2bdace70459e54896054d3638b3bff0ffac5a883ea6b"
+    "sha256": "d8f379a4282e182a226ebd7d78c862dabae3bc16d414b481936b2e004dd647b7"
   },
   "docs/llm-costs.md": {
     "destination": "content/imported/llm-costs.md",
@@ -215,8 +215,8 @@
     "destination": "content/sources/examples/inputs/order.json",
     "sha256": "2da295b3f2d902ed3ab3a576a6c23a410be0c50c3ec661a9526b16716ebd8a33"
   },
-  "deploy/keycloak/runloom-realm.json": {
-    "destination": "content/sources/deploy/keycloak/runloom-realm.json",
+  "charts/runloom/files/runloom-realm.json": {
+    "destination": "content/sources/charts/runloom/files/runloom-realm.json",
     "sha256": "a76ac0b18d97b4ba6f5a6b0094256502c224481f8875447508f496f728bee0aa"
   },
   "deploy/llm-pricing.example.json": {
@@ -233,7 +233,7 @@
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
-    "sha256": "e16d6014cc2eb29ad00db4ad946c3057f804ab2ea15d7b5318af5568ce20caf5"
+    "sha256": "f1bc4e9c65fa1993c1e384df6f39562fc0a6859fa5bb7247f14c7b7b52f89460"
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
@@ -289,7 +289,7 @@
   },
   "compose/compose.yaml": {
     "destination": "content/sources/compose/compose.yaml",
-    "sha256": "94c9eaaf8003579d25bb598504d05987e183edeb29678f8ba3f1abae730d9b22"
+    "sha256": "d885bd118eadf6e49073f51b86a6f7de4029c2f176ca8b73dedd89884d35cbc1"
   },
   "charts/runloom/values-production.yaml": {
     "destination": "content/sources/charts/runloom/values-production.yaml",

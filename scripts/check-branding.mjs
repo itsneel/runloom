@@ -30,9 +30,8 @@ for (const folder of ['Website', 'docs-site', 'studio/projects/host', 'studio/pr
 for (const service of ['auth','workflows','management','assistant']) assert(read(`server/${service}/go.mod`).startsWith(`module github.com/itsneel/runloom/${service}\n`));
 assert.match(read('charts/runloom/Chart.yaml'), /^name: runloom$/m);
 assert.match(read('compose/compose.yaml'), /^name: runloom$/m);
-const realm = json('deploy/keycloak/runloom-realm.json');
+const realm = json('charts/runloom/files/runloom-realm.json');
 assert.equal(realm.realm, 'runloom');
 assert(realm.clients.some(client => client.clientId === 'runloom'));
-assert.equal(read('deploy/keycloak/runloom-realm.json'), read('charts/runloom/files/runloom-realm.json'));
 for (const folder of ['server','server/auth','server/workflows','server/management','server/gateway','tools/database-setup','sdk/go-auth', 'Website', 'docs-site', 'charts/runloom', 'studio/projects/host', 'studio/projects/workflows', 'studio/projects/management', 'studio/projects/platform-admin', 'studio/libraries/platform']) assert.equal(read(folder + '/LICENSE'), read('LICENSE'));
 console.log('PASS Runloom naming, packages, chart, identity realm and license consistency');
