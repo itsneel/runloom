@@ -1,6 +1,6 @@
 # Platform administration
 
-Implemented contract: 2026-10-21. Platform administration is separate from organization and team membership. Keycloak authenticates users; Runloom Auth owns platform assignments and enforces platform operations.
+Platform administration is separate from organization and team membership. Keycloak authenticates users and can designate the first platform administrator. Runloom Auth stores and enforces platform assignments.
 
 ## Roles and boundaries
 
@@ -24,9 +24,26 @@ Platform staff and administrators signing in from `/` or the default `/workflows
 
 1. `make local-services-up SERVICES_DATABASE=mongodb` or `SERVICES_DATABASE=postgres` provisions dedicated `platform-admin@runloom.test` and `platform-staff@runloom.test` accounts. Their public local-only default passwords are `RunloomPlatformAdmin!123` and `RunloomPlatformStaff!123`. Kind setup uses the same dedicated bootstrap image. Neither account receives tenant memberships. The organization administrator and team member remain separate accounts.
 2. Setup grants the dedicated platform accounts their roles once, with an atomic audit marker. Subsequent setup preserves their passwords, role changes and revocations, including when `local-admin-reset` resets passwords. The tenant account `admin@runloom.test` is an organization administrator only: local setup removes its legacy platform grant with an audit event after confirming that the dedicated platform administrator has active access. If that prerequisite is missing, setup fails without removing the legacy grant or restoring revoked dedicated access. Organization/team roles remain unchanged. Existing accounts with conflicting identity subjects cause setup to fail rather than being rebound. Public defaults are never provisioned by hosted Helm installs.
-3. For hosted setup, first sign in with a verified user so its subject exists in Auth. Build the Auth-owned setup executable with `make -C server/auth build`, then run `RUNLOOM_CONFIG_FILE=/secure/auth/config.yaml server/auth/bin/runloom-local-admin --platform-admin-subject <subject>`. This explicit operator operation requires Auth database credentials. It neither creates an identity nor changes organization access; it refuses to replace an existing administrator. Do not expose this command through HTTP.
-4. Hosted platform endpoints fail closed until `platformAccess.requiredACR` identifies a Keycloak authentication context backed by an MFA flow. `platformAccess.maxAuthAge` defaults to `15m`; older sessions must sign in again. Merely naming an ACR does not configure MFA in Keycloak. The application verifies the signed context and authentication time using its existing token SDK. No automatic step-up redirect is added in this release.
-5. Development Helm and local Compose explicitly enable `RUNLOOM_PLATFORM_ALLOW_PASSWORD_ONLY=true`. Never enable this override in a hosted deployment. Hosted YAML uses `RUNLOOM_PLATFORM_REQUIRED_ACR` and optionally `RUNLOOM_PLATFORM_MAX_AUTH_AGE`.
+3. Hosted setup requires multi-factor authentication (MFA). Configure a Keycloak authentication flow that performs MFA and returns the matching authentication context in the signed `acr` claim. Set Helm `platformAccess.requiredACR` to that value. Naming a context alone does not enable MFA. Runloom also checks `auth_time` against `platformAccess.maxAuthAge` (default `15m`). Sign in again if the session is older.
+4. Development Helm and local Compose explicitly enable `RUNLOOM_PLATFORM_ALLOW_PASSWORD_ONLY=true`. Never enable this override in a hosted deployment. Hosted YAML uses `RUNLOOM_PLATFORM_REQUIRED_ACR` and optionally `RUNLOOM_PLATFORM_MAX_AUTH_AGE`.
+
+### Assign the first platform administrator in Keycloak
+
+Use this once per installation, before any platform administrator has been assigned. An existing organization administrator can hold both roles. Restrict permission to assign this Keycloak role to trusted operators. A mapped user with an eligible session can receive access as soon as Runloom Studio checks their platform identity.
+
+1. In the Keycloak Admin Console select your Studio realm (default `runloom`). Open **Clients → runloom → Roles**. If you use a custom Studio client, select that client.
+2. Find `runloom-bootstrap-platform-admin`. Fresh bundled realms include it. For [Helm-managed Keycloak](../charts/runloom/README.md#choose-bundled-or-existing-keycloak), the provisioner creates it when missing on install or upgrade, without assigning users. For external Keycloak or an existing Compose realm, choose **Create role** if it is missing, enter that exact name and save. Keep it off groups and default roles.
+3. Open **Users**, select one verified Studio user and choose **Role mapping → Assign role**. Filter by client roles, select `runloom-bootstrap-platform-admin` for the Studio client and choose **Assign**. Assign it directly. Realm roles and roles inherited from groups or composites do not qualify.
+4. Have that user sign out and sign back in to Runloom Studio with MFA. Open **Platform → Staff & access** and verify the administrator assignment. **Platform audit** shows one `platform.admin.bootstrapped` event for the signed-in subject with the Keycloak role in the reason.
+5. Remove the temporary mapping from Keycloak. The Runloom assignment persists. Use **Staff & access** for all subsequent grants and revocations. Leaving or reassigning the Keycloak role cannot restore revoked access.
+
+During `GET /api/v1/platform/me`, Auth checks the signed Studio identity, platform authentication and the user's direct [Keycloak role mappings](https://www.keycloak.org/docs/latest/server_admin/index.html#proc-assigning-role-mappings_server_administration_guide). It uses the configured provisioner and the verified subject as the Keycloak user ID. No token mapper is required. The first grant and audit event commit together, even if two eligible users sign in concurrently. Existing administrator assignments or recorded administrator history close this path.
+
+If the console stays hidden, check the realm, Studio client, direct assignment, verified email and recent MFA. Confirm the token subject matches the Keycloak user ID. If the lookup returns HTTP 503, check that the Auth provisioner can read user role mappings in that realm, then retry. An inaccessible or disabled administrator still counts as assigned. Recover that identity in Keycloak.
+
+### Alternative operator setup
+
+First sign in with a verified user so its subject exists in Auth. Build the Auth-owned setup executable with `make -C server/auth build`, then run `RUNLOOM_CONFIG_FILE=/secure/auth/config.yaml server/auth/bin/runloom-local-admin --platform-admin-subject <subject>`. This explicit operator operation requires Auth database credentials. It preserves organization access and refuses to replace an existing administrator. Do not expose this command through HTTP.
 
 ## Staff lifecycle and storage
 

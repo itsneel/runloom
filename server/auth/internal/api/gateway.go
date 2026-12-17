@@ -23,6 +23,7 @@ type Gateway struct {
 	Directory          *access.Directory
 	Verifier           access.Verifier
 	PlatformVerifier   access.Verifier
+	HasBootstrapRole   func(ctx context.Context, subject, studioClient string) (bool, error)
 	Config             access.Config
 	OpenTeam           TeamOpener
 	MCPVerifier        consumer.Verifier
@@ -144,7 +145,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.management.ServeHTTP(w, r.WithContext(context.WithValue(ctx, principalKey{}, u)))
 		return
 	}
-	_, err = g.Directory.Bind(ctx, u)
+	bound, err := g.Directory.Bind(ctx, u)
 	if errors.Is(err, access.ErrForbidden) {
 		accessError(w, err)
 		return
@@ -152,6 +153,16 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, 503, fmt.Errorf("account directory unavailable"))
 		return
+	}
+	if r.Method == http.MethodGet && r.URL.Path == "/api/v1/platform/me" && bound.KeycloakBootstrapOpen() {
+		if err := g.tryPlatformBootstrap(ctx, token, u); err != nil {
+			if errors.Is(err, access.ErrForbidden) {
+				accessError(w, err)
+				return
+			}
+			writeError(w, http.StatusServiceUnavailable, fmt.Errorf("platform setup unavailable"))
+			return
+		}
 	}
 	r = r.WithContext(context.WithValue(r.Context(), principalKey{}, u))
 	g.management.ServeHTTP(w, r)

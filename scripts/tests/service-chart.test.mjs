@@ -159,6 +159,10 @@ test('Keycloak selection controls its realm, database, proxy and issuer independ
   assert.match(bundled, /location \/auth\//);
   assert.match(bundled, /"organizationsEnabled": true/);
   const realm = JSON.parse(bundled.split('runloom-realm.json: |')[1].split('\n---')[0]);
+  const bootstrapRole = 'runloom-bootstrap-platform-admin';
+  assert.ok(realm.roles.client.runloom.some(role => role.name === bootstrapRole));
+  assert.ok(!JSON.stringify(realm.users).includes(bootstrapRole));
+  assert.ok(!JSON.stringify(realm.defaultRole || {}).includes(bootstrapRole));
   const adminClients = realm.clients.filter(c => c.defaultClientScopes?.includes('kc-admin-api'));
   assert.deepEqual(adminClients.map(c => c.clientId), ['runloom-provisioner']);
   assert.match(bundled, /helm.sh\/hook: post-install,post-upgrade/);
@@ -169,6 +173,48 @@ test('Keycloak selection controls its realm, database, proxy and issuer independ
   assert.match(external, /name: split-runloom-temporal\n/);
   assert.doesNotMatch(external, /name: split-runloom-(keycloak|identity-db|login-theme|realm)\n|location \/auth\//);
   assert.match(config(external, 'auth'), /RUNLOOM_OIDC_ISSUER: https:\/\/accounts.example.com/);
+});
+
+test('bundled Keycloak reconciles only the Studio bootstrap role on provisioned Helm upgrades', () => {
+  const hosted = ['-f', 'charts/runloom/values-production.yaml'];
+  const local = ['--set', 'consumer.provisioning.enabled=true,consumer.provisioning.existingSecret=local-provisioner,consumer.provisioning.adminURL=http://split-runloom-keycloak:8080/auth'];
+  const hook = settings => render(['--is-upgrade', ...settings]).split(/\n---\n/).find(doc =>
+    doc.includes('kind: Job\n') && doc.includes('name: split-runloom-keycloak-scopes\n'));
+  assert.equal(hook([]), undefined, 'Local setup has no provisioner on its initial pass');
+  assert.equal(hook(hosted), undefined, 'External realms stay under operator control');
+  const production = hook([...hosted, '--set', 'keycloak.enabled=true,keycloak.existingSecret=kc-passwords']);
+  assert.match(production, /kc get client-scopes/);
+  assert.match(production, /kc create "clients\/\$studio\/roles"/);
+  const job = hook(local);
+  assert.match(job, /helm.sh\/hook: post-install,post-upgrade/);
+  assert.match(job, /secretKeyRef: \{name: "local-provisioner", key: "client-secret"\}/);
+  assert.doesNotMatch(job, /client-scopes|development-only|role-mappings|kc (update|delete)/);
+  const role = 'runloom-bootstrap-platform-admin';
+  assert.ok(job.includes(`name: ROLE, value: "${role}"`));
+
+  // Execute the rendered script with a stand-in for kcadm. All other calls fail.
+  const script = job.split('args:\n')[1].split('\n          env:')[0].split('\n').slice(1).join('\n')
+    .replace(/^ +kc\(\).*$/m, `
+      kc() {
+        case "$1 $2" in
+          "config credentials") [[ "$*" == *" --secret test-secret" ]] || exit 2 ;;
+          "get clients") echo "$STUDIO" ;;
+          "get clients/studio-id/roles") echo "$ROLES" ;;
+          "create clients/studio-id/roles") echo "$@" ;;
+          *) return 1 ;;
+        esac
+      }`);
+  const run = (roles, studio = 'studio-id') => spawnSync('bash', ['-ec', script], {
+    encoding: 'utf8', timeout: 3000,
+    env: {ROLE: role, ROLE_DESCRIPTION: 'setup', ROLES: roles, STUDIO: studio, CLIENT_SECRET: 'test-secret\n'},
+  });
+  const missing = run(role + '-other');
+  assert.equal(missing.status, 0);
+  assert.equal(missing.stdout.trim(), `create clients/studio-id/roles -r runloom -s name=${role} -s description=setup`);
+  const existing = run('other\n' + role);
+  assert.equal(existing.status, 0);
+  assert.equal(existing.stdout, '');
+  for (const studio of ['', 'one\ntwo']) assert.equal(run('', studio).status, 1);
 });
 
 test('chart-managed Keycloak can use a separate hosted PostgreSQL database', () => {
