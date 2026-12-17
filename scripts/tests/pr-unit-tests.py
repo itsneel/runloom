@@ -45,6 +45,9 @@ class ProjectRules(unittest.TestCase):
     def test_contracts(self):
         for service in ("server/auth", "server/workflows"):
             self.check([service + "/internal/api/routes.go"], go=[service], node=["server/api-docs"])
+        for service, name in (("auth", "platform"), ("workflows", "consumer"), ("workflows", "studio")):
+            self.check([f"server/{service}/internal/api/{name}.openapi.json"],
+                       go=[f"server/{service}"], node=["docs-site", "server/api-docs"])
         self.check(["server/api-docs/build.mjs"], go=["server/auth", "server/workflows"],
                    node=["server/api-docs"])
         self.check(["spec/workflow.schema.json"], go=["server/workflows"], node=[

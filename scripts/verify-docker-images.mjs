@@ -11,7 +11,8 @@ const tag = process.env.RUNLOOM_IMAGE_TEST_TAG || 'local';
 assert(/^[a-zA-Z0-9_.-]+$/.test(tag), 'Invalid image tag');
 const scan = process.argv.includes('--scan');
 const trivy = 'aquasec/trivy@sha256:2416d1f74045b57274df1a340eee6b510cacd73c66a6ccb8da092b117eb7d222';
-const apps = ['auth', 'workflows', 'worker', 'management', 'assistant', 'gateway', 'database-setup', 'local-admin', 'ui', 'workflows-ui', 'management-ui', 'review-ui', 'platform-ui'];
+const staticApps = ['workflows-ui', 'management-ui', 'review-ui', 'platform-ui', 'ui', 'docs'];
+const apps = ['auth', 'workflows', 'worker', 'management', 'assistant', 'gateway', 'database-setup', 'local-admin', ...staticApps];
 const runtime = ['--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges', '--tmpfs', '/tmp:rw,nosuid,nodev,noexec,size=64m'];
 const suffix = randomUUID().slice(0, 8), network = `runloom-image-test-${suffix}`;
 const containers = [];
@@ -35,12 +36,12 @@ async function ready(url) {
 try {
   for (const app of apps) {
     const config = JSON.parse(docker(['image', 'inspect', image(app)]))[0].Config;
-    assert.equal(config.User, app.endsWith('ui') ? '101:101' : '65532:65532');
+    assert.equal(config.User, staticApps.includes(app) ? '101:101' : '65532:65532');
     assert(config.Entrypoint?.length, `${app}: missing exec entrypoint`);
     assert(!config.Env?.some(value => /^(?:.*TOKEN|.*PASSWORD|.*SECRET|.*API_KEY)=.+/.test(value)), `${app}: credential environment baked into image`);
   }
   docker(['network', 'create', network]); networkCreated = true;
-  for (const app of ['workflows-ui', 'management-ui', 'review-ui', 'platform-ui', 'ui']) {
+  for (const app of staticApps) {
     const name = `runloom-image-${app}-${suffix}`;
     const args = ['run', '-d', '--name', name, ...runtime, '--network', network, '--network-alias', app,
       '-p', '127.0.0.1::8080', image(app)];
@@ -50,7 +51,17 @@ try {
     const health = await ready(base + '/healthz');
     assert.equal(health.headers.get('server'), 'nginx', 'Nginx must not advertise its version');
     assert((await fetch(base + '/')).ok);
-    if (app === 'ui') {
+    if (app === 'docs') {
+      const snapshot = JSON.parse(await readFile(new URL('../docs-site/content/snapshot.json', import.meta.url), 'utf8'));
+      for (const [source, {destination}] of Object.entries(snapshot)) {
+        if (!destination.startsWith('content/contracts/')) continue;
+        const expected = await readFile(new URL('../' + source, import.meta.url));
+        for (const file of [destination.slice('content/'.length), 'sources/' + source]) {
+          const response = await fetch(base + '/generated/' + file);
+          assert(response.ok && expected.equals(Buffer.from(await response.arrayBuffer())), `Missing or stale docs asset: ${file}`);
+        }
+      }
+    } else if (app === 'ui') {
       assert((await fetch(base + '/workflows/definitions/test-link')).ok, 'SPA deep link fallback');
       assert((await (await fetch(base + '/review/')).text()).includes('<rl-review>'), 'independent review app entry');
       for (const remote of ['workflows', 'management', 'platform']) {

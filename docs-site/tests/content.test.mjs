@@ -96,9 +96,10 @@ test('search finds product terms and includes navigation metadata', async () => 
     assert.ok(results.every((result) => pages.some((page) => page.slug === result.slug)));
   }
 });
-test('guide links and contract downloads share one packaged snapshot', async () => {
+test('source URLs and downloads share each generated contract', async () => {
   const snapshot = JSON.parse(await read('content/snapshot.json'));
   const linkedContracts = {
+    'server/auth/internal/api/platform.openapi.json': 'platform.json',
     'server/workflows/internal/api/studio.openapi.json': 'studio.json',
     'server/workflows/internal/api/consumer.openapi.json': 'consumer.json',
     'spec/workflow.schema.json': 'workflow.schema.json',
@@ -146,8 +147,9 @@ test('Studio destinations accept HTTPS and loopback only, never embedded secrets
   ])
     assert.equal(safeStudioUrl(url), null, url);
 });
-test('project has no workspace or sibling build dependency', async () => {
+test('contract preparation requires no npm workspace or sibling build', async () => {
   const pkg = JSON.parse(await read('package.json'));
+  assert.match(pkg.scripts.content, /^npm run sync:contracts && /);
   assert.equal(pkg.workspaces, undefined);
   for (const version of Object.values({ ...pkg.dependencies, ...pkg.devDependencies }))
     assert.doesNotMatch(version, /^(?:file:|link:|workspace:)/);

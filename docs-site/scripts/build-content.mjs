@@ -100,16 +100,18 @@ await fs.writeFile(
   path.join(assets, 'link-report.json'),
   JSON.stringify({ detachedSourceReferences: [...detached] }, null, 2),
 );
-await fs.cp(path.join(root, 'content/contracts'), path.join(assets, 'contracts'), {
-  recursive: true,
-});
+await fs.mkdir(path.join(assets, 'contracts'), { recursive: true });
 await fs.cp(path.join(root, 'content/workflow-samples'), path.join(assets, 'workflow-samples'), {
   recursive: true,
 });
 for (const [source, entry] of Object.entries(snapshot)) {
+  const file = path.join(root, entry.destination);
+  if (entry.destination.startsWith('content/contracts/')) {
+    await fs.copyFile(file, path.join(assets, 'contracts', path.basename(file)));
+  }
   const target = path.join(assets, 'sources', source);
   await fs.mkdir(path.dirname(target), { recursive: true });
-  await fs.copyFile(path.join(root, entry.destination), target);
+  await fs.copyFile(file, target);
 }
 const swagger = path.join(assets, 'swagger');
 await fs.mkdir(swagger, { recursive: true });

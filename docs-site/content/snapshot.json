@@ -237,7 +237,7 @@
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
-    "sha256": "f1bc4e9c65fa1993c1e384df6f39562fc0a6859fa5bb7247f14c7b7b52f89460"
+    "sha256": "467c63e9a5f131d611fb769b1876ecc87855fc54d1771eef459c80df180c0d6c"
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
@@ -293,7 +293,7 @@
   },
   "compose/compose.yaml": {
     "destination": "content/sources/compose/compose.yaml",
-    "sha256": "d885bd118eadf6e49073f51b86a6f7de4029c2f176ca8b73dedd89884d35cbc1"
+    "sha256": "d8d05a3b1e58a3eb7ccf902c4ac72e00e6c5063615b8f052592a1afc2f889ced"
   },
   "charts/runloom/values-production.yaml": {
     "destination": "content/sources/charts/runloom/values-production.yaml",

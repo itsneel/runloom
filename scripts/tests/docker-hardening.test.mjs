@@ -10,7 +10,7 @@ const apps = ['studio/projects/host', 'studio/projects/workflows', 'studio/proje
 const read = file => readFileSync(resolve(root, file), 'utf8');
 
 for (const directory of [...services, ...apps, 'docs-site']) {
-  for (const filename of readdirSync(resolve(root, directory)).filter(name => name.startsWith('Dockerfile'))) {
+  for (const filename of readdirSync(resolve(root, directory)).filter(name => name.startsWith('Dockerfile') && !name.endsWith('.dockerignore'))) {
     test(`${directory}/${filename}: pinned multi-stage build and least-privilege runtime`, () => {
       const text = read(`${directory}/${filename}`);
       const stages = [...text.matchAll(/^FROM (\S+)(?: AS (\w+))?$/gm)];
@@ -49,14 +49,24 @@ for (const directory of [...services, ...apps, 'docs-site']) {
     });
   }
   test(`${directory}: context is allowlisted and credential files stay excluded`, () => {
-    const ignore = read(`${directory}/.dockerignore`);
+    const docs = directory === 'docs-site';
+    const ignore = read(docs ? 'docs-site/Dockerfile.dockerignore' : `${directory}/.dockerignore`);
     const rules = ignore.split('\n').filter(line => line && !line.startsWith('#'));
     assert.equal(rules[0], '**');
     for (const pattern of ['**/.env', '**/.env.*', '**/.npmrc', '**/.netrc', '**/*.key', '**/*.pem', '**/*.p12', '**/*.pfx', '**/.git']) {
       assert(rules.includes(pattern), `missing ${pattern}`);
       assert(rules.indexOf(pattern) > rules.findLastIndex(line => line.startsWith('!')), 'secret exclusions must follow all allow rules');
     }
-    assert(rules.includes('!LICENSE'));
+    assert(rules.includes(docs ? '!docs-site/LICENSE' : '!LICENSE'));
+    if (docs) {
+      assert.deepEqual(rules.filter(line => line.startsWith('!') && !line.startsWith('!docs-site/')).sort(), [
+        '!server/auth/internal/api/platform.openapi.json',
+        '!server/workflows/internal/api/consumer.openapi.json',
+        '!server/workflows/internal/api/studio.openapi.json',
+        '!spec/workflow.schema.json',
+      ]);
+      assert(rules.indexOf('docs-site/content/contracts/**') > rules.indexOf('!docs-site/content/**'));
+    }
   });
 }
 

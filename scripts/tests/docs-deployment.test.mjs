@@ -31,6 +31,8 @@ test('chart rejects docs subpaths, embedded credentials and the Studio origin', 
 test('Compose mounts public destination files and binds the independent docs port to loopback', () => {
   const output = JSON.parse(execFileSync('docker', ['compose', '--project-directory', '.', '-f', 'compose/compose.yaml', 'config', '--format', 'json'], {encoding: 'utf8'}));
   const docs = output.services.docs;
+  assert.equal(docs.build.context, process.cwd());
+  assert.equal(docs.build.dockerfile, 'docs-site/Dockerfile');
   assert.equal(docs.ports[0].host_ip, '127.0.0.1');
   assert.equal(docs.ports[0].target, 8080);
   assert.equal(docs.read_only, true);

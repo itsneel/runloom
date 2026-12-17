@@ -25,7 +25,7 @@ const components = [
   ['management-ui', 'runloom-management-ui', 'studio/projects/management'],
   ['review-ui', 'runloom-review-ui', 'studio/projects/review'],
   ['platform-ui', 'runloom-platform-ui', 'studio/projects/platform-admin'],
-  ['docs', 'runloom-docs', 'docs-site'],
+  ['docs', 'runloom-docs', '.', 'docs-site/Dockerfile'],
 ];
 
 export function configuration(env = process.env) {
