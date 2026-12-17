@@ -183,8 +183,8 @@ help:
 	@echo "  make preview-docs          Preview the production documentation on port 4400"
 	@echo "  make test-docs             Test content and boundaries, then build"
 	@echo "  make test-docs-browser     Build and run desktop/mobile browser checks"
-	@echo "  make sync-docs             Explicitly refresh packaged guides and API contracts"
-	@echo "  make check-docs-sync       Check packaged content against repository sources"
+	@echo "  make sync-docs             Prepare ignored documentation build inputs"
+	@echo "  make check-docs-sync       Verify prepared documentation against repository sources"
 	@echo "  make docker-build-docs     Build the independent documentation image"
 	@echo "  make docker-up-docs        Run documentation alone on localhost:4400"
 	@echo "  make k8s-docs              Forward Kind documentation to localhost:4400"
@@ -476,7 +476,7 @@ docker-build: check-docker-security docker-build-go docker-build-ui docker-build
 DOCS_IMAGE ?= runloom-docs:local
 DOCS_PORT ?= 4400
 docker-build-docs:
-	docker build -t "$(DOCS_IMAGE)" docs-site
+	docker build -t "$(DOCS_IMAGE)" -f docs-site/Dockerfile .
 docker-up-docs:
 	DOCS_IMAGE="$(DOCS_IMAGE)" DOCS_PORT="$(DOCS_PORT)" $(DOCKER) compose --project-directory . -p runloom-docs -f compose/compose.yaml up -d --build --wait --no-deps docs
 k8s-docs:

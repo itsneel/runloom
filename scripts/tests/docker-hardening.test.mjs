@@ -10,7 +10,7 @@ const apps = ['studio/projects/host', 'studio/projects/workflows', 'studio/proje
 const read = file => readFileSync(resolve(root, file), 'utf8');
 
 for (const directory of [...services, ...apps, 'docs-site']) {
-  for (const filename of readdirSync(resolve(root, directory)).filter(name => name.startsWith('Dockerfile'))) {
+  for (const filename of readdirSync(resolve(root, directory)).filter(name => name.startsWith('Dockerfile') && !name.endsWith('.dockerignore'))) {
     test(`${directory}/${filename}: pinned multi-stage build and least-privilege runtime`, () => {
       const text = read(`${directory}/${filename}`);
       const stages = [...text.matchAll(/^FROM (\S+)(?: AS ([\w-]+))?$/gm)];
@@ -45,7 +45,7 @@ for (const directory of [...services, ...apps, 'docs-site']) {
           assert.match(text, /COPY .*federation.config.mjs/);
           assert.match(read(directory + '/.dockerignore'), /^!federation\.config\.mjs$/m);
         } else {
-          assert.match(text, /RUN --network=none npm run build -- --configuration production --source-map=false/);
+          assert.match(text, /RUN --network=none --mount=type=bind,target=\/repository RUNLOOM_DOCS_ROOT=\/repository npm run build -- --configuration production --source-map=false/);
         }
         assert.match(runtime, /nginx:[^@\s]+-alpine-slim@/);
         assert.match(read(`${directory}/nginx-main.conf`), /server_tokens off;/);
@@ -53,7 +53,7 @@ for (const directory of [...services, ...apps, 'docs-site']) {
     });
   }
   test(`${directory}: context is allowlisted and credential files stay excluded`, () => {
-    const ignore = read(`${directory}/.dockerignore`);
+    const ignore = read(directory === 'docs-site' ? 'docs-site/Dockerfile.dockerignore' : `${directory}/.dockerignore`);
     const rules = ignore.split('\n').filter(line => line && !line.startsWith('#'));
     assert.equal(rules[0], '**');
     for (const pattern of ['**/.env', '**/.env.*', '**/.npmrc', '**/.netrc', '**/*.key', '**/*.pem', '**/*.p12', '**/*.pfx', '**/.git']) {

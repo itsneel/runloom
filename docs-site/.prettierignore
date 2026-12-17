@@ -7,5 +7,6 @@ package-lock.json
 content/imported/
 content/contracts/
 content/sources/
+content/snapshot.json
 src/app/core/content/generated/
 public/generated/

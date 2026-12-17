@@ -60,6 +60,17 @@ class ProjectRules(unittest.TestCase):
         for path in ("common/docs/workflow-api.md", "common/deploy/llm-pricing.example.json"):
             self.check([path], go=["server/workflows"], node=["docs-site"])
 
+    def test_docs_build_inputs_also_select_docs_tests(self):
+        self.check(["CONTRIBUTING.md"], node=["docs-site"])
+        for path in ("server/workflows/internal/api/consumer.openapi.json",
+                     "server/workflows/internal/api/server.go"):
+            self.check([path], go=["server/workflows"], node=["server/api-docs", "docs-site"])
+        self.check(["server/auth/internal/api/platform.openapi.json"],
+                   go=["server/auth"], node=["server/api-docs", "docs-site"])
+        self.check(["server/assistant/internal/chat/guardrails.txt"],
+                   go=["server/assistant"], node=["docs-site"])
+        self.assertIn("docs-site", select(["common/keycloak/runloom-realm.json"])[1])
+
     def test_unmapped_and_ci_changes_select_everything(self):
         self.assertEqual((len(GO), len(NODE)), (8, 8))
         for path in ["Website-new/index.html", ".github/workflows/pr-unit-tests.yml",

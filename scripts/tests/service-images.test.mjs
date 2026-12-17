@@ -33,6 +33,8 @@ test('Compose assigns independent contexts and images to each owner',()=>{
  const result=spawnSync('docker',args,{cwd:root,encoding:'utf8',env:{...process.env,RUNLOOM_SERVICES_CONFIG_DIR:'/private/synthetic',RUNLOOM_SECRETS_KEY_PATH:'/private/synthetic/key',RUNLOOM_PROVISIONER_SECRET_PATH:'/private/synthetic/provisioner'}});
  assert.equal(result.status,0,'Compose render failed; configuration not printed');
  const c=JSON.parse(result.stdout);
+ assert.equal(c.services.docs.build.context,root.slice(0,-1));
+ assert.equal(c.services.docs.build.dockerfile,'docs-site/Dockerfile');
  assert.equal(c.services.assistant.build.context,root+'server/assistant');
  assert.equal(c.services.assistant.build.additional_contexts['workflow-schema'],root+'common/spec');
  const contexts={auth:'server/auth',workflows:'server/workflows',management:'server/management',worker:'server/workflows',api:'server/gateway','database-setup':'tools/database-setup','local-admin':'server/auth'};

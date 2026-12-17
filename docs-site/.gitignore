@@ -7,3 +7,7 @@
 /public/generated/
 *.log
 .DS_Store
+/content/imported/
+/content/contracts/
+/content/sources/
+/content/snapshot.json

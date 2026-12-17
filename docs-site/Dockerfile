@@ -3,19 +3,19 @@ WORKDIR /app
 ENV NG_CLI_ANALYTICS=false
 RUN chown node:node /app
 USER node
-COPY --chown=node:node package.json package-lock.json ./
+COPY --chown=node:node docs-site/package.json docs-site/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
-COPY --chown=node:node angular.json tsconfig.json tsconfig.app.json site.config.json LICENSE ./
-COPY --chown=node:node src ./src
-COPY --chown=node:node public ./public
-COPY --chown=node:node content ./content
-COPY --chown=node:node scripts/build-content.mjs scripts/markdown.mjs ./scripts/
-RUN --network=none npm run build -- --configuration production --source-map=false
+COPY --chown=node:node docs-site/angular.json docs-site/tsconfig.json docs-site/tsconfig.app.json docs-site/site.config.json LICENSE ./
+COPY --chown=node:node docs-site/src ./src
+COPY --chown=node:node docs-site/public ./public
+COPY --chown=node:node docs-site/content ./content
+COPY --chown=node:node docs-site/scripts ./scripts
+RUN --network=none --mount=type=bind,target=/repository RUNLOOM_DOCS_ROOT=/repository npm run build -- --configuration production --source-map=false
 
 FROM nginx:1.31.0-alpine-slim@sha256:241b0d0fe06250e026e7a35a008d022c9a1d3bec19442d65cc33b84d0b5dd64d
 LABEL org.opencontainers.image.licenses="MIT"
-COPY --chmod=0444 nginx-main.conf /etc/nginx/nginx.conf
-COPY --chmod=0444 nginx.conf /etc/nginx/conf.d/default.conf
+COPY --chmod=0444 docs-site/nginx-main.conf /etc/nginx/nginx.conf
+COPY --chmod=0444 docs-site/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/runloom-docs/browser /usr/share/nginx/html
 USER 101:101
 EXPOSE 8080

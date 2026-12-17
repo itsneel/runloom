@@ -8,13 +8,13 @@
     "node": "26.13.0"
   },
   "scripts": {
-    "content": "node scripts/build-content.mjs",
+    "content": "npm run sync && node scripts/build-content.mjs",
     "sync": "node scripts/sync-content.mjs",
     "sync:check": "node scripts/sync-content.mjs --check",
     "start": "npm run content && ng serve --host 127.0.0.1 --port 4400",
     "build": "npm run content && ng build",
     "preview": "serve dist/runloom-docs/browser -l tcp://127.0.0.1:4400",
-    "test": "npm run content && node --experimental-strip-types --test tests/*.test.mjs",
+    "test": "npm run content && npm run sync:check && node --experimental-strip-types --test tests/*.test.mjs",
     "test:e2e": "npm run build && playwright test",
     "format": "prettier --write \"**/*.{ts,js,mjs,html,scss,css,json}\"",
     "format:check": "prettier --check \"**/*.{ts,js,mjs,html,scss,css,json}\""

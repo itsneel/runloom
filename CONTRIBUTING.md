@@ -152,7 +152,7 @@ The workflow checks the tags before reserving the application version. After ver
 
 ## Pull requests and review
 
-The independent documentation application lives in `docs-site/`. Run `make test-docs` and `make test-docs-browser` for changes to its UI or rendering. Existing guides remain canonical in `docs/`; `make sync-docs` explicitly refreshes packaged guide and OpenAPI snapshots, while `make check-docs-sync` detects drift. Ordinary documentation builds never read or build sibling projects. New introductory tutorials belong in `docs-site/content/`. See [documentation maintenance](docs-site/README.md).
+The documentation application lives in [docs-site/](docs-site/README.md). Run `make test-docs` and `make test-docs-browser` for UI or rendering changes. Edit the original guides, contracts or examples. Development, tests and production builds copy approved repository files into ignored directories automatically. Review [the public file list](docs-site/Dockerfile.dockerignore) when adding a guide or linked download. Include both paths for a symlink and its target. Use `make sync-docs` to prepare inputs alone and `make check-docs-sync` to compare them against their sources.
 
 The independent product website lives in `Website/`. Run `make setup-website` and `make test-website` for website changes; use its documented Playwright checks for interactive or responsive changes. Keep it independent of the studio/backend, avoid unsupported product claims, and do not add it to the product's container or Helm builds. See [website development](Website/README.md).
 

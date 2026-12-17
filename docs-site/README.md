@@ -4,7 +4,7 @@ An independent Angular application with prerendered articles, light/dark themes,
 
 ## Develop and build
 
-Use the Node.js version range declared in `package.json`. Run inside this directory:
+Use the Node.js version range declared in `package.json`. Use a repository checkout and run inside `docs-site/`. Starting, testing and building the site automatically prepare public sources from the checkout.
 
 ```sh
 npm ci
@@ -27,7 +27,7 @@ The native aliases are `make setup-docs`, `make run-docs`, `make build-docs`, `m
 
 Documentation uses a separate browser origin, never a Studio subpath. Studio's **Documentation** menu opens it in a new tab without navigating away from an unsaved workflow.
 
-1. `make docker-build-docs` builds this directory alone. Its pinned multi-stage Dockerfile ships only static output and Nginx, running non-root with a read-only filesystem and `/tmp` scratch space. `make docker-up-docs` starts only documentation on http://localhost:4400; stop any native preview using that port first.
+1. `make docker-build-docs` runs `docker build -f docs-site/Dockerfile .` from the repository root. [The Dockerfile ignore file](Dockerfile.dockerignore) limits the context to the application and reviewed public inputs. The build reads them through a read-only mount. Its pinned multi-stage Dockerfile ships only static output and Nginx, running non-root with a read-only filesystem and `/tmp` scratch space. `make docker-up-docs` starts only documentation on http://localhost:4400; stop any native preview using that port first.
 2. Normal `make local-services-up SERVICES_DATABASE=mongodb` includes docs at http://localhost:34400 with Studio at http://localhost:34200. PostgreSQL uses docs http://localhost:35400 and Studio http://localhost:35200. Both selections mount public JSON configuration for reciprocal links; no database or credentials are passed to docs.
 3. Raw Compose uses `DOCS_PORT` (default 4400), `DOCS_IMAGE`, `RUNLOOM_DOCUMENTATION_CONFIG_PATH` and `RUNLOOM_DOCS_STUDIO_CONFIG_PATH`. The first JSON file contains `{"url":"https://docs.example.com"}` and mounts into Studio as `/documentation.json`; the second contains `{"studioUrl":"https://studio.example.com"}` and mounts into docs as `/studio.json`. Set the URL to the address reachable by the browser, not a container DNS name. Restart the corresponding container after replacing a mounted file.
 4. Helm enables the independent docs Deployment and ClusterIP Service by default. Set `docs.image.repository`, `docs.image.tag` and `docs.publicURL`. Enable `docs.ingress.enabled` with a class and TLS configuration to serve the origin's root. Its hostname is derived from `docs.publicURL`, independently of Studio ingress. Set `docs.enabled=false` and an external `docs.publicURL` when hosting static docs elsewhere.
@@ -35,13 +35,13 @@ Documentation uses a separate browser origin, never a Studio subpath. Studio's *
 
 The docs site reads public `studio.json` after hydration, falling back to `site.config.json` if unavailable. A saved user preference takes precedence. Neither file contains authentication tokens. The independent marketing app in `Website/` is not part of these container builds.
 
-## Content ownership and independence
+## Content ownership and build inputs
 
 1. `content/pages.json` defines stable routes, navigation groups and descriptions. Introductory tutorials are authored in `content/*.md`.
-2. Detailed guides remain canonical in the repository's `docs/`, as required by AGENTS.md. `content/imported/` is a committed release snapshot, not a second editing location. API contracts in `content/contracts/` are explicit snapshots from the API owners. `content/sources/` contains directly linked public reference files, not runtime data or credentials.
+2. Edit detailed guides at their public paths in [docs/](../docs/) and contracts in their owning projects. The build prepares `content/imported/`, `content/contracts/`, `content/sources/` and `content/snapshot.json`. Git ignores these outputs. Each build clears previous imports and computes SHA-256 hashes from the original files. A contract can appear at both download URLs from one staged copy.
    Each imported article has an editorial introduction in `content/summaries/`, selected by its `summary` field. Keep it under 250 words, use short paragraphs and actionable steps, and keep critical safety warnings visible. Full source content remains in the collapsed **Full technical reference** section. Summaries explain existing behavior; they do not define a second contract. Review them when syncing changed sources.
-3. Run `npm run sync` or root `make sync-docs` explicitly when updating those guides or contracts. It records SHA-256 provenance in `content/snapshot.json`. `npm run sync:check` or `make check-docs-sync` compares snapshots with the repository. These are the only commands that read siblings and are intentionally not part of installation, build or start.
-4. A separate checkout of this directory builds from its committed snapshots alone. Future independent repositories can exchange versioned content artifacts rather than introduce source imports or backend builds.
+3. When adding a guide or download, review it for public distribution. Add its exact repository path to [Dockerfile.dockerignore](Dockerfile.dockerignore) with a leading `!`. For symlinks, also include the target in `common/`. The same list controls native builds, Docker inputs and pull request test selection. A Markdown link alone cannot publish a file. Unavailable links appear as text in the article and are recorded in the generated link report.
+4. Use `npm run sync` or root `make sync-docs` to prepare inputs without rendering. Use `npm run sync:check` or `make check-docs-sync` to validate source files on a clean checkout or detect changes since preparation. A bare copy of `docs-site/` lacks the repository source inputs. Deploy the built static output or container independently.
 5. `npm run content` uses Marked, github-slugger and sanitize-html to generate safe article HTML, heading metadata, lazy route modules and a MiniSearch index. Raw HTML is stripped; executable links are rejected. Generated outputs are ignored. New tutorials must use site-absolute internal links; the build rejects nonexistent page routes. Historic references to repository directories or unavailable source files are plain text and listed in `public/generated/link-report.json`.
 6. Keep component TypeScript, HTML and SCSS separate. Follow `core`, `layout`, `features`, `shared` and `routing` boundaries, as in the other independent Angular apps. Tests live in `tests/`.
 

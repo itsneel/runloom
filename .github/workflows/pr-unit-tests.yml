@@ -23,10 +23,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Keep history for the PR merge base, but only check out the selector.
+          # Keep history for the PR merge base, but check out only the selector and its inputs.
           fetch-depth: 0
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /docs-site/Dockerfile.dockerignore
             /scripts/select_pr_tests.py
             /scripts/tests/pr-unit-tests.py
       - name: Check selection rules

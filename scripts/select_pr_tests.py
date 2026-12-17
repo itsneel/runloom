@@ -2,6 +2,7 @@
 import json
 import os
 import subprocess
+from pathlib import Path
 
 AUTH_CLIENTS = ("server/assistant", "server/auth", "server/management", "server/workflows")
 SERVICES = (*AUTH_CLIENTS, "server/gateway")
@@ -35,9 +36,20 @@ PROJECTS["common/deploy"] = PROJECTS["common/docs"] = ("server/workflows", "docs
 PROSE = {"README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md"}
 
 
+# Public guides can also include API contracts, examples and source downloads.
+# Read the same exact paths as the docs build, including shared symlink targets.
+DOCS_RULES = Path(__file__).resolve().parents[1] / "docs-site/Dockerfile.dockerignore"
+DOCS_INPUTS = {
+    rule[1:] for rule in DOCS_RULES.read_text().splitlines()
+    if rule.startswith("!") and not rule.startswith("!docs-site/")
+}
+
+
 def select(paths):
     selected = set()
     for path in paths:
+        if path in DOCS_INPUTS:
+            selected.add("docs-site")
         if path in PROSE:
             continue
         for root, projects in PROJECTS.items():

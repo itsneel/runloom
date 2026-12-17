@@ -131,13 +131,16 @@ test('Studio destinations accept HTTPS and loopback only, never embedded secrets
   ])
     assert.equal(safeStudioUrl(url), null, url);
 });
-test('project has no workspace or sibling build dependency', async () => {
+test('start, tests and builds prepare current inputs without building sibling projects', async () => {
   const pkg = JSON.parse(await read('package.json'));
   assert.equal(pkg.workspaces, undefined);
   for (const version of Object.values({ ...pkg.dependencies, ...pkg.devDependencies }))
     assert.doesNotMatch(version, /^(?:file:|link:|workspace:)/);
-  for (const script of ['start', 'build', 'test'])
-    assert.doesNotMatch(pkg.scripts[script], /sync|\.\.\//);
+  assert.match(pkg.scripts.content, /^npm run sync && node scripts\/build-content\.mjs$/);
+  for (const script of ['start', 'build', 'test']) {
+    assert.match(pkg.scripts[script], /^npm run content && /);
+    assert.doesNotMatch(pkg.scripts[script], /\.\.\//);
+  }
   const angular = JSON.parse(await read('angular.json'));
   assert.equal(angular.projects['runloom-docs'].architect.build.options.outputMode, 'static');
 });
