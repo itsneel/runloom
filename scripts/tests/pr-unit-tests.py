@@ -50,6 +50,9 @@ class ProjectRules(unittest.TestCase):
         self.check(["spec/workflow.schema.json"], go=["server/workflows"], node=[
             "server/api-docs", "studio/projects/workflows", "studio/projects/management", "docs-site",
         ])
+        self.check(["common/spec/workflow.schema.json"], go=["server/assistant", "server/workflows"], node=[
+            "server/api-docs", "studio/projects/workflows", "studio/projects/management", "docs-site",
+        ])
 
     def test_unmapped_and_ci_changes_select_everything(self):
         self.assertEqual((len(GO), len(NODE)), (8, 8))

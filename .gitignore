@@ -6,6 +6,7 @@ node_modules/
 # Go
 bin/
 coverage.out
+/server/assistant/internal/chat/workflow.schema.json
 /dist/
 .env
 .env.local

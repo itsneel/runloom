@@ -1,15 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root=fileURLToPath(new URL('../../',import.meta.url));
+
+test('Assistant prepares the shared schema on fresh and stale checkouts', t => {
+  const checkout = mkdtempSync(join(tmpdir(), 'runloom-schema-'));
+  t.after(() => rmSync(checkout, {recursive: true, force: true}));
+  const assistant = join(checkout, 'server/assistant');
+  const source = join(checkout, 'common/spec/workflow.schema.json');
+  const embedded = join(assistant, 'internal/chat/workflow.schema.json');
+  mkdirSync(join(checkout, 'common/spec'), {recursive: true});
+  mkdirSync(join(assistant, 'internal/chat'), {recursive: true});
+  copyFileSync(root + 'server/assistant/Makefile', join(assistant, 'Makefile'));
+  const prepare = () => spawnSync('make', ['sync-schema'], {cwd: assistant, encoding: 'utf8'});
+  writeFileSync(source, '{"title":"current"}');
+  for (const stale of [false, true]) {
+    if (stale) writeFileSync(embedded, '{"title":"stale"}');
+    const result = prepare();
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(readFileSync(embedded), readFileSync(source));
+  }
+  rmSync(source);
+  assert.notEqual(prepare().status, 0, 'Missing source must fail even when a copy exists');
+});
 
 test('Compose assigns independent contexts and images to each owner',()=>{
  const args=['compose','--project-directory',root,'-f','compose/compose.yaml','-f','compose/compose.local.yaml','-f','compose/compose.secrets.yaml','-f','compose/compose.consumer.yaml','-f','compose/compose.services.yaml','--profile','local-setup','config','--format','json'];
  const result=spawnSync('docker',args,{cwd:root,encoding:'utf8',env:{...process.env,RUNLOOM_SERVICES_CONFIG_DIR:'/private/synthetic',RUNLOOM_SECRETS_KEY_PATH:'/private/synthetic/key',RUNLOOM_PROVISIONER_SECRET_PATH:'/private/synthetic/provisioner'}});
  assert.equal(result.status,0,'Compose render failed; configuration not printed');
  const c=JSON.parse(result.stdout);
+ assert.equal(c.services.assistant.build.context,root+'server/assistant');
+ assert.equal(c.services.assistant.build.additional_contexts['workflow-schema'],root+'common/spec');
  const contexts={auth:'server/auth',workflows:'server/workflows',management:'server/management',worker:'server/workflows',api:'server/gateway','database-setup':'tools/database-setup','local-admin':'server/auth'};
  for(const [role,path]of Object.entries(contexts))assert.equal(c.services[role].build.context,root+path);
  assert.equal(new Set(['auth','workflows','worker','management','api'].map(n=>c.services[n].image)).size,5);

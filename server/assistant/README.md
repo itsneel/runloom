@@ -10,7 +10,11 @@ make test
 RUNLOOM_CONFIG_FILE=/absolute/path/config.yaml make run
 ```
 
-The module and vendored SDKs build without sibling directories. From the repository root, `make test-assistant-live` starts disposable PostgreSQL and MongoDB containers and verifies storage, streaming, cancellation, idempotency, worker fencing and recovery. It removes only its own test containers and volumes.
+The Make targets copy `../../common/spec/workflow.schema.json` into `internal/chat/` before Go embeds it. The generated copy is ignored by Git. Run `make sync-schema` before invoking Go directly or exporting the service directory on its own. Include the generated file in standalone exports.
+
+Use `make docker-build` for the image. Make, Docker Compose and local Kubernetes builds pass `common/spec/` as a separate Docker build context. A standalone Docker build uses the prepared file from the export.
+
+The prepared module and vendored SDKs build without sibling directories. From the repository root, `make test-assistant-live` starts disposable PostgreSQL and MongoDB containers and verifies storage, streaming, cancellation, idempotency, worker fencing and recovery. It removes only its own test containers and volumes.
 
 See [the operator and user guide](../../docs/assistant.md) and [OpenAPI contract](api/openapi.yaml).
 

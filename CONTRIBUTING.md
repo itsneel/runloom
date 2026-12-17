@@ -26,7 +26,7 @@ Manual formatting changes working-tree files; it does not stage or commit anythi
 ## Design and code conventions
 
 1. Go owns the API, Temporal workflow interpreter, activities, and persistence. Angular lives under `studio/` and uses relative `/api` calls. Keep UI language understandable to non-technical users.
-2. Treat [the JSON schema](spec/workflow.schema.json), [the contract guide](docs/json-contract.md), Go validation, and UI types as one public contract. Update affected examples and documentation alongside behavior changes.
+2. Treat [the workflow schema](common/spec/workflow.schema.json), [the contract guide](docs/json-contract.md), Go validation, and UI types as one public contract. Update affected examples and documentation alongside behavior changes.
 3. Keep workflow code deterministic. Use Temporal timers and concurrency primitives; put network calls, database access, credentials, and other side effects in activities or API adapters. Definitions may configure supported HTTP/database nodes and contain sandboxed JavaScript through [Custom Code](docs/custom-code.md); never evaluate that code in the deterministic workflow interpreter or permit unrestricted host execution.
 4. Preserve immutable published definitions and the snapshot embedded in each run. Changes to Temporal command sequences require a compatibility strategy and representative history replay checks; definition versioning alone does not version worker code.
 5. Test the affected wait, callback, signal, approval, pause/resume, cancellation, and parallel paths when modifying execution behavior. Document any changed builder rules.
@@ -87,7 +87,7 @@ GitHub Actions runs **Unit tests** when a pull request opens, reopens or receive
 
 A website-only PR runs the Website suite. A shared Studio library change runs the library and its four tested apps. A root README-only PR runs the selector and skips both project matrices. Changes to CI, unmapped paths, unavailable or empty diffs, and PRs targeting `release` run every suite. The separate release workflow is unchanged.
 
-Run a failing suite locally with `go test ./...` in its module, or `npm ci` followed by `npm test` in its project using the Node version in `.nvmrc`. The Review app has a browser journey test and no unit-test script. When adding a project or changing shared dependencies, update the [selection rules](scripts/select_pr_tests.py) and run `python3 -B scripts/tests/pr-unit-tests.py` from the repository root.
+For the Assistant, use `make test-assistant` from the repository root to refresh the embedded schema automatically. Run other failing suites locally with `go test ./...` in the Go module, or `npm ci` followed by `npm test` in its project using the Node version in `.nvmrc`. The Review app has a browser journey test and no unit-test script. When adding a project or changing shared dependencies, update the [selection rules](scripts/select_pr_tests.py) and run `python3 -B scripts/tests/pr-unit-tests.py` from the repository root.
 
 ## Configure owner approval for GitHub Actions
 
@@ -173,4 +173,4 @@ Preserve third-party copyright notices, license texts, and any required NOTICE f
 
 Keep the root `LICENSE` and the copies in `server/`, each independent service, `server/gateway/`, `tools/database-setup/`, `sdk/go-auth/`, `Website/`, `charts/runloom/`, each Studio application and the platform library identical. Preserve upstream licenses in vendored dependencies. Run `make check-branding` to verify naming and license consistency.
 
-Backend services must build and test from their own directory alone. Do not add sibling imports, local module replacements, a parent Go workspace or hidden SDK builds. Each project owns its module, dependencies, Docker context and binary output. The token SDK is a pinned vendored dependency, updated explicitly. Use HTTP contracts and owner-restricted databases across services. Run `make check-service-boundaries` and both database selections of `make test-services-live` for cross-service changes.
+Backend services must build and test from their own directory after source preparation. For isolated exports, `make check-service-boundaries` copies the shared workflow schema into the Assistant package and Workflows test fixtures before building offline. Do not add sibling imports, local module replacements, a parent Go workspace or hidden SDK builds. Each project owns its module, dependencies, Docker context and binary output. The token SDK is a pinned vendored dependency, updated explicitly. Use HTTP contracts and owner-restricted databases across services. Run `make check-service-boundaries` and both database selections of `make test-services-live` for cross-service changes.

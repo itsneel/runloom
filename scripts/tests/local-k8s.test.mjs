@@ -32,6 +32,8 @@ test('fresh up orders cluster, independent builds, install, provisioning and con
   assert.equal(of(h, 'kind', 'create').length, 1);
   assert.deepEqual(of(h, 'docker', 'build').map(c => c.args.at(-1)), ['server/assistant','server/auth','server/auth','server/workflows','server/workflows','server/management','server/gateway','studio/projects/host','studio/projects/workflows','studio/projects/management', 'studio/projects/review', 'studio/projects/platform-admin', 'docs-site']);
   assert(of(h, 'docker', 'build').some(c => c.args.includes('server/auth/Dockerfile.local-admin')));
+  const withSchema = of(h, 'docker', 'build').filter(c => c.args.includes('--build-context'));
+  assert.deepEqual(withSchema.map(c => c.args.slice(-3)), [['--build-context', 'workflow-schema=common/spec', 'server/assistant']]);
   assert(of(h, 'docker', 'build').some(c => c.args.includes('server/workflows/Dockerfile.worker')));
   const images = of(h, 'docker', 'build').map(c => c.args[c.args.indexOf('--tag') + 1]);
   assert.equal(new Set(images.map(image => image.split(':')[1])).size, 1);

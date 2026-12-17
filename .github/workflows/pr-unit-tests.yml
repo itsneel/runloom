@@ -64,6 +64,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+      - name: Prepare and verify the shared workflow schema
+        if: matrix.module == 'server/assistant' || matrix.module == 'server/workflows'
+        run: make check-assistant-contract
       - name: Run Go tests
         working-directory: ${{ matrix.module }}
         run: go test ./...

@@ -9,7 +9,7 @@
   },
   "docs/json-contract.md": {
     "destination": "content/imported/json-contract.md",
-    "sha256": "8565528a0794d31b4f2d8d19750af137765811abb2a1e1f9fb959ef98891d168"
+    "sha256": "1acc60cc7adac81246fcbde0de23ca2ab5211ea3ee7f6744d1a52d31253fecfd"
   },
   "docs/versioning.md": {
     "destination": "content/imported/versioning.md",
@@ -21,7 +21,7 @@
   },
   "docs/assistant.md": {
     "destination": "content/imported/assistant.md",
-    "sha256": "bfba536aec9d048beb5207265057c79e3692576696b7f8ade4f7b01bef7cddea"
+    "sha256": "c959214a773beccee6e4aecc804111effac7f0f59387b5e73e18d82ed69c7d52"
   },
   "docs/database-connections.md": {
     "destination": "content/imported/database-connections.md",
@@ -107,6 +107,10 @@
     "destination": "content/sources/docs/signal-handlers.md",
     "sha256": "2e0758f8dde6c7799a90cc5a107e3870f3b2859769b7e87800f1d50c039c5a07"
   },
+  "spec/workflow.schema.json": {
+    "destination": "content/contracts/workflow.schema.json",
+    "sha256": "bf568a66e10586de6d986537b3701976f55b55ea692db4bfdaf72887652f587d"
+  },
   "docs/review-dashboard.md": {
     "destination": "content/sources/docs/review-dashboard.md",
     "sha256": "35d2fa2feb49c9060e524d93a6fa4038d539fe4ce50ce21a916115467d2762fa"
@@ -126,10 +130,6 @@
   "docs/file-operations.md": {
     "destination": "content/sources/docs/file-operations.md",
     "sha256": "74933f4967f59a803091ff4aaf9ce38322cd2c06c5a03030093668ecd7ac4787"
-  },
-  "spec/workflow.schema.json": {
-    "destination": "content/contracts/workflow.schema.json",
-    "sha256": "bf568a66e10586de6d986537b3701976f55b55ea692db4bfdaf72887652f587d"
   },
   "examples/README.md": {
     "destination": "content/sources/examples/README.md",
@@ -233,7 +233,7 @@
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
-    "sha256": "d789541072b7af4e1713e284135b033ab11292434bea2b8a3b32c44d3d69f9ed"
+    "sha256": "71875952e01ceeea657edc8bec62a18fd21223e1e4269f8d99634139a34f9ef8"
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",

@@ -188,7 +188,10 @@ export function execute(action, c = configuration(), run = command, log = consol
     }
     // Validate the effective upgrade values before builds; never print rendered Secrets.
     run(c.helm, ['lint', '--strict', 'charts/runloom', ...preserved, ...settings]);
-    for (const [, repository, context, dockerfile] of buildComponents) run(c.docker, ['build', '--tag', `${repository}:${tag}`, ...(dockerfile ? ['--file', `${context}/${dockerfile}`] : []), context]);
+    for (const [key, repository, context, dockerfile] of buildComponents) {
+      const schema = key === 'assistant' ? ['--build-context', 'workflow-schema=common/spec'] : [];
+      run(c.docker, ['build', '--tag', `${repository}:${tag}`, ...schema, ...(dockerfile ? ['--file', `${context}/${dockerfile}`] : []), context]);
+    }
     run(c.kind, ['load', 'docker-image', ...buildComponents.map(([, repository]) => `${repository}:${tag}`), '--name', c.cluster]);
     if (managed) (dependencies.databases || provisionLocalDatabases)(c, {fullname, database, tag}, run);
     run(c.helm, [release ? 'upgrade' : 'install', c.release, 'charts/runloom', ...helm,

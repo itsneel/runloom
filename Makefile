@@ -296,7 +296,7 @@ help:
 setup: setup-go setup-ui
 
 .PHONY: vendor-go
-vendor-go:
+vendor-go: sync-assistant-contract
 	@GO="$(GO)" sh scripts/vendor-go.sh
 
 setup-go: vendor-go
@@ -682,9 +682,9 @@ build-assistant:
 test-assistant:
 	$(MAKE) -C server/assistant test
 .PHONY: eval-lumi eval-lumi-live
-eval-lumi:
+eval-lumi: sync-assistant-contract
 	cd server/assistant && GOWORK=off RUNLOOM_LUMI_EVAL_LIVE=0 $(GO) test -mod=vendor -count=1 -v ./internal/chat -run '^TestLumiWorkflowEval$$'
-eval-lumi-live:
+eval-lumi-live: sync-assistant-contract
 	cd server/assistant && GOWORK=off RUNLOOM_LUMI_EVAL_LIVE=1 $(GO) test -mod=vendor -count=1 -timeout=30m -v ./internal/chat -run '^TestLumiWorkflowEval$$'
 
 .PHONY: test-assistant-live
@@ -716,9 +716,14 @@ test-building-browser:
 
 .PHONY: sync-assistant-contract check-assistant-contract
 sync-assistant-contract:
-	cp spec/workflow.schema.json server/assistant/internal/chat/workflow.schema.json
-check-assistant-contract:
-	cmp spec/workflow.schema.json server/assistant/internal/chat/workflow.schema.json
+	$(MAKE) -C server/assistant sync-schema
+check-assistant-contract: sync-assistant-contract
+	@for link in spec/workflow.schema.json server/workflows/testdata/spec/workflow.schema.json; do \
+		if [ ! -L "$$link" ] || [ ! "$$link" -ef common/spec/workflow.schema.json ]; then \
+			echo "$$link must link to common/spec/workflow.schema.json" >&2; exit 1; \
+		fi; \
+	done
+	cmp common/spec/workflow.schema.json server/assistant/internal/chat/workflow.schema.json
 
 .PHONY: list-preview-tags delete-preview-tags
 list-preview-tags:

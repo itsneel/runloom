@@ -138,7 +138,10 @@ services:
       <<: *service-healthcheck
       test: [CMD, /runloom-assistant, healthcheck, http://127.0.0.1:8080/readyz]
     image: ${ASSISTANT_IMAGE:-runloom-assistant:local}
-    build: {context: ./server/assistant}
+    build:
+      context: ./server/assistant
+      additional_contexts:
+        workflow-schema: ./common/spec
     configs:
       - {source: services-assistant, target: /etc/runloom/config.yaml}
     secrets:

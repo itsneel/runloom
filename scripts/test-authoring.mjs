@@ -1,8 +1,9 @@
 // Only disposable, loopback-bound test containers. Never use installation data.
-import {spawnSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
+execFileSync('make', ['-C', 'server/assistant', 'sync-schema'], {cwd: root});
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function docker(args){const r=spawnSync('docker',args,{encoding:'utf8'});if(r.status!==0)throw new Error('Disposable authoring database operation failed');return r.stdout.trim();}
 for(const driver of ['postgres','mongodb']){

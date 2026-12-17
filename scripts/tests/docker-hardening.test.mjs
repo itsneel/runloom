@@ -13,7 +13,11 @@ for (const directory of [...services, ...apps, 'docs-site']) {
   for (const filename of readdirSync(resolve(root, directory)).filter(name => name.startsWith('Dockerfile'))) {
     test(`${directory}/${filename}: pinned multi-stage build and least-privilege runtime`, () => {
       const text = read(`${directory}/${filename}`);
-      const stages = [...text.matchAll(/^FROM (\S+)(?: AS (\w+))?$/gm)];
+      const stages = [...text.matchAll(/^FROM (\S+)(?: AS ([\w-]+))?$/gm)];
+      if (directory === 'server/assistant' && filename === 'Dockerfile') {
+        assert.equal(stages.shift()?.[0], 'FROM scratch AS workflow-schema');
+        assert.match(text, /^COPY --from=workflow-schema \/workflow\.schema\.json \.\/internal\/chat\/workflow\.schema\.json$/m);
+      }
       assert.equal(stages.length, 2);
       for (const [, image] of stages) assert.match(image, /@sha256:[a-f0-9]{64}$/);
       assert.doesNotMatch(text, /^COPY(?: --\S+)* \. \.$/m, 'do not copy the whole context');
