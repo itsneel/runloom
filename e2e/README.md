@@ -48,3 +48,13 @@ Tests use Go, Resty and Testify. They start real runs, publish versions, create 
 The extended suite uses [workflow authoring scenarios](api/authoring.mjs), [HTTP and MCP cases](api/interfaces.mjs) and [executed draft snapshots](api/execution.mjs). The authoring tests submit one definition per case to the deployed validator and check its response. They cover node fields, boundaries, references and branching. They do not establish delivery to a live provider. The execution cases start distinct Temporal runs, verify the terminal status and compare persisted outputs and execution IDs. The API runner limits parallel checks to four. Variable and MCP mutations use isolated names and restore test-team access on completion.
 
 Use `MODULE=execution`, `MODULE=signals`, `MODULE=http`, `MODULE=files` or `MODULE=ai` to focus on these additional areas. A GitHub Actions run is unnecessary.
+
+## Browser tests
+
+Run `make e2e-ui` on the desktop to start Playwright on the build Mac. Run `make e2e-ui MODULE=workflow-builder` for just the editor or `make e2e-smoke MODULE=workflows` to exercise both API and browser smoke cases for workflows. See the [browser cases](ui/suite.mjs) for other filters.
+
+The default Chromium project uses Google Chrome at `/usr/bin/google-chrome-stable` when present. Otherwise install the matching Playwright Chromium browser. For optional `BROWSER=firefox` or `BROWSER=webkit`, install the corresponding Playwright browser and its operating system dependencies on the build Mac first. The suite does not install browsers or change the system.
+
+Each case signs in through Keycloak in an isolated browser context. Two cases can run concurrently. The builder cases seed synthetic drafts through Studio APIs and use real browser controls to edit and publish. Tests also exercise run detail links, the review team screen and management forms. They leave external webhook delivery, real invitations, provider credentials and CSV imports untouched.
+
+On a failure after team selection, the runner attempts to capture a screenshot of Studio with input fields masked. Reports can still contain account details and test data. Keep them private. API credentials and browser login state are held in memory. Traces and video are off.
