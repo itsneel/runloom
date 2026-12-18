@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 	observability "github.com/itsneel/runloom/sdk/go-observability"
 	"github.com/itsneel/runloom/workflows/internal/healthcheck"
 	"log"
@@ -37,6 +38,9 @@ import (
 )
 
 func main() {
+	if handled, code := servicetls.Probe(os.Args[1:]); handled {
+		os.Exit(code)
+	}
 	if handled, code := healthcheck.Handle(os.Args[1:]); handled {
 		os.Exit(code)
 	}
@@ -231,7 +235,7 @@ func main() {
 	}
 	server := &http.Server{Addr: address, Handler: telemetry.Wrap(mux), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
-		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME")).Serve(server); err != nil && err != http.ErrServerClosed {
 			log.Printf("worker health server: %v", err)
 			stop()
 		}

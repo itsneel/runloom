@@ -7,6 +7,7 @@ import (
 	"github.com/itsneel/runloom/assistant/internal/config"
 	"github.com/itsneel/runloom/assistant/internal/healthcheck"
 	auth "github.com/itsneel/runloom/sdk/go-auth"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 	observability "github.com/itsneel/runloom/sdk/go-observability"
 	"log"
 	"net/http"
@@ -18,6 +19,9 @@ import (
 )
 
 func main() {
+	if handled, code := servicetls.Probe(os.Args[1:]); handled {
+		os.Exit(code)
+	}
 	if handled, code := healthcheck.Handle(os.Args[1:]); handled {
 		os.Exit(code)
 	}
@@ -76,7 +80,7 @@ func run() error {
 		_ = server.Shutdown(shutdown)
 	}()
 	log.Print("Runloom assistant listening; workflow draft authoring enabled; publishing and execution unavailable")
-	err = server.ListenAndServe()
+	err = servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME")).Serve(server)
 	stop()
 	<-workerDone
 	if errors.Is(err, http.ErrServerClosed) {

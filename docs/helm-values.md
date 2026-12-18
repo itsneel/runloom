@@ -38,6 +38,64 @@ A default Secret name tells a workload where to read its credentials. Create the
 | Scaling and availability | Per-workload autoscaling and disruption budgets disabled | Enable selected entries under `autoscaling.workloads` and `podDisruptionBudgets.workloads`. Autoscaling needs a working metrics API and nonzero requests for the measured resources. |
 | Telemetry | `observability.enabled=false` | Enable the collector when collecting telemetry. Review nested Prometheus storage and retention before enabling the stack. See [observability](observability.md). |
 
+## Internal service mTLS
+
+Set `internalMTLS.enabled: true` to require mutual Transport Layer Security (mTLS) on private HTTP calls between the Runloom Go services. Both ends verify certificates against a private certificate authority (CA). The chart uses the existing Kubernetes Service names. No new domain, public DNS record, ingress rule, service mesh or certificate controller is needed.
+
+The gateway still accepts browser and ingress traffic on its original port. Its internal health listener uses port 8443. Keep that port private and allow Auth to reach it. Workload tokens and permission checks still apply. Configure ingress, Keycloak, Temporal, database and outbound webhook transport separately.
+
+### Enable and verify
+
+This example enables automatic issuance and rotation with the default lifetimes. Merge it into the values file for your installation. Use matching chart and service images that support mTLS.
+
+```yaml
+internalMTLS:
+  enabled: true
+  autoGenerate: true
+  autoRotate: true
+  caValidityDays: 3650
+  certificateValidityDays: 90
+  renewBeforeDays: 30
+  rotationSchedule: ""
+```
+
+Plan a maintenance window when enabling or disabling mTLS. Old and new pods use different protocols during that rollout. For an existing release named `runloom` in the `runloom` namespace, run these commands from the repository root with your full installation settings in `my-values.yaml`. The upgrade changes the running release.
+
+```sh
+helm upgrade runloom ./charts/runloom -n runloom -f my-values.yaml --wait --wait-for-jobs
+kubectl -n runloom get jobs,cronjobs,pods
+```
+
+Expect the revision-specific issuer Job to complete, the application pods to become ready and the `runloom-tls` CronJob to show its UTC schedule. Resource names change with the release name or chart name overrides. The issuer uses the gateway image and needs access to the Kubernetes API. Its namespace Role permits only reading and patching the named certificate Secrets. The CA signing key stays in the issuer's Secret, outside the Helm values and application pods.
+
+### Renewal schedule and recovery
+
+An empty `rotationSchedule` derives the check frequency from `renewBeforeDays`. For windows of six days or more, the interval is one third of the window rounded down, capped at ten days. Checks run at 02:00 UTC starting on day one of each month. For shorter windows the interval is four hours times the window in days, capped at twelve hours.
+
+| Renewal window | Derived UTC schedule | Check times |
+| --- | --- | --- |
+| 30 days | `0 2 */10 * *` | Days 1, 11, 21 and 31 when present |
+| 15 days | `0 2 */5 * *` | Days 1, 6, 11, 16, 21, 26 and 31 when present |
+| 2 days | `0 */8 * * *` | 00:00, 08:00 and 16:00 UTC |
+
+To override the schedule, use a five-field cron expression such as `"0 2 * * 1"` for Mondays at 02:00 UTC. Allow several checks within the renewal window so a missed check can be retried. The window must be positive and shorter than the service certificate lifetime. The CA lifetime must exceed the sum of both.
+
+A check leaves healthy certificates unchanged. The issuer renews certificates in the renewal window and replaces certificates that exceed a shortened lifetime. Services read mounted certificates on new TLS handshakes after Kubernetes propagates the update. CA rotation distributes both roots first, switches signing keys on a later check at least one hour later and removes old trust on a check at least 24 hours after that switch.
+
+Monitor failed Jobs. If issuance fails, inspect Job logs, the issuer's API access and Secret availability before proceeding. Never delete a signing Secret to force renewal. Restore a lost CA from a protected backup. After correcting a failure, trigger an extra check when no issuer Job is running.
+
+```sh
+kubectl -n runloom create job --from=cronjob/runloom-tls runloom-tls-check-$(date +%s)
+```
+
+To roll back the protocol change, restore the previous complete values and compatible images in a coordinated upgrade. Disabling managed issuance or mTLS can remove chart-owned Secrets. Back up managed credentials securely before changing ownership.
+
+### Operator-managed alternatives
+
+With `autoRotate: false`, the chart checks certificates only on install and upgrade. Plan renewal before expiry. With `autoGenerate: false`, supply your own Secrets and handle all renewals. The chart then creates no issuer, CA or rotation schedule.
+
+For each enabled role (`api`, `auth`, `management`, `workflows`, `worker` and optional `assistant`), provision `<fullname>-mtls-<role>` with PEM files `ca.crt`, `tls.crt` and `tls.key`. Use a dedicated release CA, issue a distinct certificate for each role with both client and server authentication usage and include its exact service name as a DNS subject alternative name. For example, `runloom-mtls-api` identifies `runloom-api`. The dedicated webhook worker shares the worker identity.
+
 ## Check values before installing
 
 From the repository root, run the following offline checks with Helm installed. The example renders hosted manifests using placeholder references. Repeat with your own values file before deployment.

@@ -33,7 +33,7 @@ The gateway mounts no database, workflow-encryption or provisioning credentials.
 
 Internal `/internal/v1/` calls use independent workload credentials and operation allowlists. Each process receives only its own token. The trust ConfigMap contains SHA-256 hashes of those tokens, not the raw tokens. Auth re-verifies the human JWT when binding a user; a caller cannot assert a trusted user ID. Secret values/ciphertexts are excluded from identity projections. Only the worker can write usage through the Management internal API.
 
-Local service calls use HTTP on the Compose network. Hosted use requires a private network and encrypted transport, such as a TLS-enabled service mesh. Automated workload-token rotation and application-managed inbound TLS are not implemented. Do not expose internal service ports publicly.
+Local service calls use HTTP on the Compose network. Hosted use requires a private network and encrypted transport. Helm can enable [native mutual TLS](helm-values.md#internal-service-mtls) between the Go services. Certificate renewal leaves the existing workload tokens and their manual rotation process unchanged. Do not expose internal service ports publicly.
 
 ## 3. Fresh local setup
 

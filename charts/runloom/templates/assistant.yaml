@@ -1,10 +1,14 @@
 {{- if .Values.assistant.enabled }}
 {{- if and .Values.databaseSetup.enabled (ne .Values.assistant.databaseName "runloom_assistant") }}{{ fail "databaseSetup requires assistant.databaseName=runloom_assistant" }}{{ end }}
+{{- $component := "assistant" }}
 {{- $base := fromYaml (include "runloom.runtimeConfig" (dict "root" . "component" "api")) }}
 {{- $cfg := pick $base "RUNLOOM_OIDC_ISSUER" "RUNLOOM_OIDC_JWKS_URL" "RUNLOOM_OIDC_CLIENT_ID" "RUNLOOM_OIDC_REQUIRED_ACR" "RUNLOOM_OIDC_MAX_AUTH_AGE" }}
 {{- $_ := set $cfg "RUNLOOM_API_ADDRESS" "0.0.0.0:8080" }}
-{{- $_ := set $cfg "RUNLOOM_AUTH_URL" (printf "http://%s-auth:8080" (include "runloom.fullname" .)) }}
-{{- $_ := set $cfg "RUNLOOM_WORKFLOWS_URL" (printf "http://%s-workflows:8080" (include "runloom.fullname" .)) }}
+{{- if ((.Values.internalMTLS | default dict).enabled | default false) }}
+{{- $_ := set $cfg "RUNLOOM_INTERNAL_MTLS_NAME" (printf "%s-assistant" (include "runloom.fullname" .)) }}
+{{- end }}
+{{- $_ := set $cfg "RUNLOOM_AUTH_URL" (printf "%s://%s-auth:8080" (ternary "https" "http" ((.Values.internalMTLS | default dict).enabled | default false)) (include "runloom.fullname" .)) }}
+{{- $_ := set $cfg "RUNLOOM_WORKFLOWS_URL" (printf "%s://%s-workflows:8080" (ternary "https" "http" ((.Values.internalMTLS | default dict).enabled | default false)) (include "runloom.fullname" .)) }}
 {{- $_ := set $cfg "RUNLOOM_DATABASE_DRIVER" .Values.database.driver }}
 {{- $_ := set $cfg "RUNLOOM_DATABASE_NAME" .Values.assistant.databaseName }}
 {{- $_ := set $cfg "RUNLOOM_DATABASE_URL_FILE" "/var/run/runloom-database/url" }}
@@ -81,19 +85,22 @@ spec:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
           startupProbe:
-            httpGet: {path: /healthz, port: http}
+            {{- include "runloom.probe" (dict "root" $ "role" $component "path" "/healthz") | nindent 12 }}
             periodSeconds: 5
             failureThreshold: 60
           readinessProbe:
-            httpGet: {path: /readyz, port: http}
+            {{- include "runloom.probe" (dict "root" $ "role" $component "path" "/readyz") | nindent 12 }}
             periodSeconds: 5
             timeoutSeconds: 3
           livenessProbe:
-            httpGet: {path: /healthz, port: http}
+            {{- include "runloom.probe" (dict "root" $ "role" $component "path" "/healthz") | nindent 12 }}
             periodSeconds: 10
           resources:
             {{- toYaml .Values.assistant.resources | nindent 12 }}
           volumeMounts:
+            {{- if (($.Values.internalMTLS | default dict).enabled | default false) }}
+            - {name: internal-mtls, mountPath: /var/run/runloom-mtls, readOnly: true}
+            {{- end }}
             - {name: configuration, mountPath: /etc/runloom, readOnly: true}
             - {name: database, mountPath: /var/run/runloom-database, readOnly: true}
             {{- if .Values.assistant.apiKeySecret }}
@@ -119,6 +126,9 @@ spec:
             - {name: telemetry-logs, mountPath: /var/log/telemetry}
         {{- end }}
       volumes:
+        {{- if (($.Values.internalMTLS | default dict).enabled | default false) }}
+        {{- include "runloom.mtlsVolume" (dict "root" $ "role" $component) | nindent 8 }}
+        {{- end }}
         {{- if .Values.observability.enabled }}
         - name: telemetry-config
           configMap:

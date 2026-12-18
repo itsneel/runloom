@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 	"net/http"
 	"strings"
 	"sync"
@@ -35,6 +36,10 @@ func platformHealth(ctx context.Context) []api.ServiceStatus {
 			}
 			start := time.Now()
 			client := &http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+			if config.Value("RUNLOOM_INTERNAL_MTLS_NAME") != "" {
+				client.Transport = servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME")).Transport(nil)
+				defer client.CloseIdleConnections()
+			}
 			req, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(base, "/")+target.path, nil)
 			item.Status, item.Detail = "unavailable", "Service did not respond"
 			if err != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 	"net/http"
 	"time"
 
@@ -40,7 +41,7 @@ func Serve(ctx context.Context, handler http.Handler) error {
 		case <-done:
 		}
 	}()
-	err = s.ListenAndServe()
+	err = servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME")).Serve(s)
 	close(done)
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil

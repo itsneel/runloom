@@ -24,4 +24,7 @@ spec:
     - name: http
       port: {{ if eq $component "ui" }}80{{ else if eq $component "worker" }}8081{{ else }}8080{{ end }}
       targetPort: http
+    {{- if and (eq $component "api") (($.Values.internalMTLS | default dict).enabled | default false) }}
+    - {name: mtls-health, port: 8443, targetPort: 8443}
+    {{- end }}
 {{- end }}

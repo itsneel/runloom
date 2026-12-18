@@ -13,7 +13,7 @@ NODE = ("Website", "docs-site", "server/api-docs", "sdk/node-webhooks", "studio/
 
 # Match a changed project once. Its consumers do not themselves count as edits.
 DEPENDENTS = {
-    "sdk/go-auth": AUTH_CLIENTS,
+    "sdk/go-auth": SERVICES,
     "sdk/go-observability": SERVICES,
     "studio/libraries/platform": STUDIO_APPS,
     # The Go workflow tests consume the builder's invoice example.

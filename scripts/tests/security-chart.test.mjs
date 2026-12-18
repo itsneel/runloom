@@ -38,3 +38,58 @@ test('org namespace configuration is shared by execution services only for both 
   assert.equal((r.stdout.match(/TEMPORAL_RETENTION_DAYS: "14"/g)||[]).length,2);
  }
 });
+
+test('native mTLS is opt-in, uses private names and keeps signing credentials out of servers', () => {
+  const plain = render();
+  assert.equal(plain.status, 0);
+  assert(!plain.stdout.includes('mtls-'));
+  const secure = render(['--set', 'internalMTLS.enabled=true,webhooks.worker.dedicated=true']);
+  assert.equal(secure.status, 0);
+  const manifests = secure.stdout.split(/\n---\n/);
+  const deployments = manifests.filter(d => /^kind: Deployment$/m.test(d));
+  for (const role of ['api', 'auth', 'management', 'workflows', 'worker', 'assistant']) {
+    const d = deployments.find(d => d.includes('name: security-runloom-' + role + '\n'));
+    assert.ok(d?.includes('secretName: security-runloom-mtls-' + role));
+    assert.equal(d.includes('"mtls-probe"'), role !== 'api');
+    if (role !== 'api') assert.equal(d.match(/"mtls-probe"/g).length, 3);
+    assert(secure.stdout.includes('RUNLOOM_INTERNAL_MTLS_NAME: security-runloom-' + role));
+  }
+  for (const role of ['auth', 'management', 'workflows', 'worker', 'assistant'])
+    assert(secure.stdout.includes('https://security-runloom-' + role + ':'));
+  assert(secure.stdout.includes('RUNLOOM_GATEWAY_URL: https://security-runloom-api:8443'));
+  assert(deployments.every(d => !d.includes('secretName: security-runloom-mtls-ca')));
+  assert(!secure.stdout.includes('BEGIN PRIVATE KEY'));
+  const role = manifests.find(d => /^kind: Role$/m.test(d) && d.includes('name: security-runloom-mtls'));
+  assert(role?.includes('verbs: ["get", "patch"]'));
+  assert(role.includes('resourceNames:'));
+  assert(!role.includes('*'));
+});
+
+test('renewal window controls the default UTC cadence and explicit schedules win', () => {
+  for (const [days, cron] of [[30, '0 2 */10 * *'], [15, '0 2 */5 * *'], [6, '0 2 */2 * *'], [1, '0 */4 * * *']]) {
+    const r = render(['--set', 'internalMTLS.enabled=true,internalMTLS.renewBeforeDays=' + days]);
+    assert.equal(r.status, 0);
+    assert(r.stdout.includes('schedule: "' + cron + '"'));
+    assert(r.stdout.includes('concurrencyPolicy: Forbid'));
+    assert(r.stdout.includes('timeZone: Etc/UTC'));
+    assert(r.stdout.includes('--renew-days=' + days));
+  }
+  const override = render(['--set', 'internalMTLS.enabled=true', '--set-string', 'internalMTLS.rotationSchedule=5 1 * * 2']);
+  assert.equal(override.status, 0);
+  assert(override.stdout.includes('schedule: "5 1 * * 2"'));
+  for (const invalid of ['renewBeforeDays=0', 'renewBeforeDays=90', 'caValidityDays=120', 'rotationSchedule=invalid']) {
+    assert.notEqual(render(['--set', 'internalMTLS.enabled=true,internalMTLS.' + invalid]).status, 0);
+  }
+});
+
+test('external identities and bootstrap-only mode omit periodic issuer permissions or jobs', () => {
+  const ext = render(['--set', 'internalMTLS.enabled=true,internalMTLS.autoGenerate=false']);
+  assert.equal(ext.status, 0);
+  assert(!ext.stdout.includes('mtls-rotate'));
+  assert(ext.stdout.includes('secretName: security-runloom-mtls-workflows'));
+  const once = render(['--set', 'internalMTLS.enabled=true,internalMTLS.autoRotate=false,assistant.enabled=false']);
+  assert.equal(once.status, 0);
+  assert(once.stdout.includes('mtls-rotate'));
+  assert(!once.stdout.includes('security-runloom-mtls-assistant'));
+  assert(!once.stdout.includes('kind: CronJob'));
+});

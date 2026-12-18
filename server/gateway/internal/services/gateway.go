@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/itsneel/runloom/gateway/internal/api"
 	"github.com/itsneel/runloom/gateway/internal/config"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 	observability "github.com/itsneel/runloom/sdk/go-observability"
 	"net/http"
 	"net/http/httputil"
@@ -16,8 +17,9 @@ import (
 // NewGateway is a stateless router: no token, database or Temporal credentials.
 // Services independently authenticate/authorize every public request.
 func NewGateway() (http.Handler, error) {
+	identity := servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME"))
 	proxies := map[string]*httputil.ReverseProxy{}
-	endpoints := map[string]string{}
+	probes := map[string]http.RoundTripper{}
 	var filesProxy *httputil.ReverseProxy
 	for role, key := range map[string]string{"auth": "RUNLOOM_AUTH_URL", "workflows": "RUNLOOM_WORKFLOWS_URL", "management": "RUNLOOM_MANAGEMENT_URL", "assistant": "RUNLOOM_ASSISTANT_URL"} {
 		raw := config.Value(key)
@@ -28,9 +30,9 @@ func NewGateway() (http.Handler, error) {
 		if e != nil || u.Host == "" || u.User != nil || (u.Scheme != "http" && u.Scheme != "https") || u.RawQuery != "" || u.Fragment != "" || u.Path != "" {
 			return nil, fmt.Errorf("invalid gateway service endpoint")
 		}
-		endpoints[role] = raw
+		probes[raw] = observability.InternalTransport(identity.Transport(nil), raw)
 		proxy := httputil.NewSingleHostReverseProxy(u)
-		proxy.Transport = observability.InternalTransport(&http.Transport{ResponseHeaderTimeout: 25 * time.Second, IdleConnTimeout: 60 * time.Second}, raw)
+		proxy.Transport = observability.InternalTransport(identity.Transport(&http.Transport{ResponseHeaderTimeout: 25 * time.Second, IdleConnTimeout: 60 * time.Second}), raw)
 		proxy.ModifyResponse = func(response *http.Response) error {
 			// The outer middleware already set the canonical response ID.
 			// ReverseProxy adds headers rather than replacing them: discard
@@ -42,7 +44,7 @@ func NewGateway() (http.Handler, error) {
 		proxies[role] = proxy
 		if role == "workflows" {
 			archive := *proxy
-			archive.Transport = observability.InternalTransport(&http.Transport{ResponseHeaderTimeout: 10 * time.Minute, IdleConnTimeout: 60 * time.Second}, raw)
+			archive.Transport = observability.InternalTransport(identity.Transport(&http.Transport{ResponseHeaderTimeout: 10 * time.Minute, IdleConnTimeout: 60 * time.Second}), raw)
 			filesProxy = &archive
 		}
 	}
@@ -58,8 +60,8 @@ func NewGateway() (http.Handler, error) {
 		if r.URL.Path == "/readyz" || r.URL.Path == "/api/v1/health" {
 			ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 			defer cancel()
-			for _, endpoint := range endpoints {
-				client := &http.Client{Timeout: 2 * time.Second, Transport: observability.InternalTransport(nil, endpoint), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+			for endpoint := range probes {
+				client := &http.Client{Timeout: 2 * time.Second, Transport: probes[endpoint], CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 				req, _ := http.NewRequestWithContext(ctx, "GET", endpoint+"/readyz", nil)
 				resp, err := client.Do(req)
 				if err != nil {
@@ -72,7 +74,7 @@ func NewGateway() (http.Handler, error) {
 					return
 				}
 			}
-			reply(w, map[string]any{"status": "ok", "services": len(endpoints), "database": true, "temporal": true}, nil)
+			reply(w, map[string]any{"status": "ok", "services": len(probes), "database": true, "temporal": true}, nil)
 			return
 		}
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
