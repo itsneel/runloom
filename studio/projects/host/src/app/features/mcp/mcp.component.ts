@@ -60,6 +60,8 @@ export class McpComponent {
   private readonly http = inject(HttpClient);
   private readonly dialogs = injectDialogs();
   private generation = 0;
+  private copyTimer?: ReturnType<typeof setTimeout>;
+  readonly copyStatus = signal<'copied' | 'manual' | ''>('');
   readonly endpoint = new URL('/api/v1/mcp', location.origin).href;
   readonly policy = signal<Policy | null>(null);
   readonly permissionGroups = computed(() => {
@@ -107,9 +109,21 @@ export class McpComponent {
       });
     });
     inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.copyTimer);
       this.generation++;
       this.token.set('');
     });
+  }
+
+  async copyEndpoint(): Promise<void> {
+    clearTimeout(this.copyTimer);
+    try {
+      await navigator.clipboard.writeText(this.endpoint);
+      this.copyStatus.set('copied');
+      this.copyTimer = setTimeout(() => this.copyStatus.set(''), 2000);
+    } catch {
+      this.copyStatus.set('manual');
+    }
   }
 
   switchTab(tab: Tab) {

@@ -46,3 +46,23 @@ export function duration(run: RunRecord): number {
   const value = Date.parse(run.completed_at) - Date.parse(run.created_at);
   return Number.isFinite(value) ? Math.max(0, value) : -1;
 }
+
+export function durationLabel(run: RunRecord): string {
+  const ms = duration(run);
+  return ms < 0
+    ? '—'
+    : ms < 1000
+      ? ms + ' ms'
+      : ms < 60000
+        ? (ms / 1000).toFixed(1) + ' s'
+        : (ms / 60000).toFixed(1) + ' min';
+}
+export function runTone(run: RunRecord): string {
+  return ['failed', 'timedout', 'timed_out'].includes(run.temporal_status)
+    ? 'danger'
+    : run.temporal_status === 'completed'
+      ? 'success'
+      : run.temporal_status === 'running'
+        ? 'warning'
+        : '';
+}

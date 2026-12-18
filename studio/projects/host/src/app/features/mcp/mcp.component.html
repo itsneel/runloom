@@ -8,9 +8,28 @@
   @if (!auth.canEdit()) {
     <p>Team editor or administrator access is required.</p>
   } @else {
-    <label class="endpoint"
-      >Server URL<input [value]="endpoint" readonly (focus)="$any($event.target).select()"
-    /></label>
+    <div class="endpoint">
+      <span>Server URL</span>
+      <div>
+        <code dir="ltr">{{ endpoint }}</code>
+        @let icon = copyStatus() === 'copied' ? 'check' : 'copy';
+        <button
+          type="button"
+          [rlTableAction]="icon"
+          [attr.rlTableAction]="icon"
+          [class.copied]="copyStatus() === 'copied'"
+          [actionLabel]="copyStatus() === 'copied' ? 'Copied' : 'Copy server URL'"
+          (click)="copyEndpoint()"
+        ></button>
+      </div>
+      <span role="status" [class.manual]="copyStatus() === 'manual'">
+        @if (copyStatus() === 'copied') {
+          Copied
+        } @else if (copyStatus() === 'manual') {
+          Select the URL and copy it manually.
+        }
+      </span>
+    </div>
     <nav aria-label="MCP settings">
       @for (item of ['My connections', 'Service accounts', 'Audit activity']; track item) {
         @if (item !== 'Service accounts' || auth.teamAdmin()) {

@@ -68,7 +68,10 @@
           @for (d of visibleRows; track d.id) {
             <tr>
               <th scope="row">
-                {{ d.name }}<small>{{ d.id }}</small>
+                {{ d.name }}
+                @if (d.id) {
+                  <small><runloom-copy-value [value]="d.id" label="Copy destination ID" /></small>
+                }
               </th>
               <td class="state">
                 <span class="badge" [attr.data-status]="d.status">{{ d.status }}</span>
@@ -207,14 +210,20 @@
               <option value="disabled">Disabled</option>
             </select></label
           >
-          <label class="wide"
-            >Destination URL<input
-              required
-              name="url"
-              [(ngModel)]="draft.url"
-              (ngModelChange)="draft.private = false"
-              placeholder="https://example.org/events"
-          /></label>
+          <div class="wide">
+            <label for="destination-url">Destination URL</label>
+            <div class="destination-url">
+              <input
+                id="destination-url"
+                required
+                name="url"
+                [(ngModel)]="draft.url"
+                (ngModelChange)="draft.private = false"
+                placeholder="https://example.org/events"
+              />
+              <runloom-copy-value [value]="draft.url" label="Copy destination URL" [iconOnly]="true" />
+            </div>
+          </div>
           <div class="wide guidance">
             @if (usingHTTP) {
               <small [class.failure]="!list().developer_mode">{{
@@ -539,12 +548,9 @@
   <dialog #reveal class="credential-dialog" (close)="shown.set('')">
     <h2>Save your signing key</h2>
     <p>Copy this key now. It cannot be displayed again.</p>
-    <input
-      aria-label="Signing key"
-      readonly
-      [value]="shown()"
-      (focus)="$any($event.target).select()"
-    />
+    @if (shown(); as key) {
+      <runloom-copy-value [value]="key" label="Copy signing key" />
+    }
     <footer><button (click)="reveal.close()">Done</button></footer>
   </dialog>
 </div>

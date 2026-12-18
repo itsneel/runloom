@@ -97,7 +97,7 @@
   },
   "docs/temporal-organizations.md": {
     "destination": "content/imported/temporal-organizations.md",
-    "sha256": "ee8fdfedaf06e9ec87447bc12a17ace2a819a27538efcebe11d633c3ee303fa1"
+    "sha256": "4161cf16cc54b36a91a1fa1bd122bb7b808805524ecfc56cb3ecfee35fed7cd6"
   },
   "docs/observability.md": {
     "destination": "content/imported/observability.md",

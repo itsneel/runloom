@@ -1,3 +1,4 @@
+import { CopyValue } from '../../shared/components/copy-value/copy-value.component';
 import { CredentialUsage, CredentialUsageComponent } from '../../shared/components/credential-usage/credential-usage.component';
 import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import { injectDialogs } from '@runloom/studio-platform';
@@ -45,7 +46,7 @@ interface Credentials {
 
 @Component({
   selector: 'runloom-service-accounts',
-  imports: [CredentialUsageComponent, FieldValidation, CommonModule, FormsModule, Notice],
+  imports: [CopyValue, CredentialUsageComponent, FieldValidation, CommonModule, FormsModule, Notice],
   templateUrl: './service-accounts.component.html',
   styleUrls: ['../../shared/styles/management-forms.scss', './service-accounts.component.scss'],
   
@@ -84,17 +85,6 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
       this.consumerApiUrl.set(url.href);
     } catch {
       this.endpointStatus.set('Could not load the consumer API URL. Reload the page to retry.');
-    }
-  }
-
-  async copyEndpoint(input: HTMLInputElement): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(this.consumerApiUrl());
-      this.endpointStatus.set('Copied to clipboard.');
-    } catch {
-      input.focus();
-      input.select();
-      this.endpointStatus.set('URL selected. Use your device’s copy command.');
     }
   }
 

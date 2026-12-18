@@ -64,7 +64,7 @@ try {
     localStorage.setItem('runloom-org', org);
     localStorage.setItem('runloom-team', team);
   }, { org: org.id, team });
-  await page.goto(base + '/management/runs');
+  await page.goto(base + '/management/runs?view=list');
   const dashboard = page.locator('runloom-run-history');
   await dashboard.locator('tbody tr').waitFor();
   assert.equal(await dashboard.locator('tbody .run-tag').count(), 4);
@@ -75,9 +75,11 @@ try {
   assert.equal(await dashboard.getByLabel('Exact tag value', { exact: true }).inputValue(), 'manual');
   phase = 'opening run details';
   await dashboard.getByRole('button', { name: 'Open run ' + runId, exact: true }).click();
-  const details = dashboard.getByRole('region', { name: 'Run details' });
+  const details = dashboard.getByRole('dialog', { name: 'Run details' });
   await details.getByRole('button', { name: 'Namespace', exact: false }).waitFor();
   assert.equal(await details.locator('.run-tag').count(), 10);
+  await details.getByRole('button', { name: 'Close details' }).click();
+  await details.waitFor({ state: 'hidden' });
   phase = 'no-match search';
   await dashboard.getByLabel('Search runs', { exact: true }).fill('nonexistent-' + id);
   await dashboard.getByText('No runs match these filters.', { exact: true }).waitFor();

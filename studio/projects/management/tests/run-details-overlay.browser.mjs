@@ -7,7 +7,7 @@ const browser = await chromium.launch({
 });
 const origin = process.env.RUNLOOM_UI_URL || 'http://localhost:4200';
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 1440, height: 800 } });
   await page.goto(origin + '/management/runs');
   await page.locator('#username').fill(process.env.RUNLOOM_USERNAME);
   await page.locator('#password').fill(process.env.RUNLOOM_PASSWORD);
@@ -23,6 +23,13 @@ try {
     await page.keyboard.press('Escape');
   }
   await page.goto(origin + '/management/runs');
+  const layout = page.getByRole('group', { name: 'Run layout' });
+  await layout.waitFor();
+  assert.deepEqual(await layout.getByRole('button').allTextContents(), ['Tree', 'List']);
+  assert.equal(await layout.getByRole('button', { name: 'Tree' }).getAttribute('aria-pressed'), 'true');
+  await layout.getByRole('button', { name: 'List' }).click();
+  await page.waitForURL((url) => url.searchParams.get('view') === 'list');
+  await page.reload();
   const button = page.locator('runloom-run-history table').getByRole('button', {name: /^Open run /}).first();
   const dialog = page.getByRole('dialog', { name: 'Run details' });
   for (const width of [1440, 390]) {
@@ -61,6 +68,64 @@ try {
     assert(await button.evaluate((el) => el === document.activeElement));
     assert.deepEqual(await button.boundingBox(), before, 'Run list position must be preserved');
   }
+  // A slow child must not collapse the dialog or discard the family's loaded rows.
+  const family = ['parent', 'child', 'grandchild'].map((id, i, ids) => ({
+    workflow_id: id,
+    definition_id: id,
+    temporal_run_id: 'execution-' + id,
+    temporal_status: 'completed',
+    created_at: '2026-12-18T00:00:00Z',
+    metadata: { root_execution_id: ids[0] },
+    state: { parent_workflow_id: ids[i - 1], child_workflows: ids[i + 1] ? { next: ids[i + 1] } : {} },
+  }));
+  let familyRequests = 0;
+  await page.route('**/runs?*', (route) => {
+    if (new URL(route.request().url()).searchParams.has('tag_key')) familyRequests++;
+    return route.fulfill({ json: family });
+  });
+  const { promise, resolve } = Promise.withResolvers();
+  await page.route('**/runs/*/history?trace=true', async (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-2);
+    if (id === 'child') await promise;
+    await route.fulfill({ json: { run: family.find((r) => r.workflow_id === id), events: [] } });
+  });
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+  await layout.getByRole('button', { name: 'Tree' }).click();
+  await page.getByRole('button', { name: 'Open run parent' }).click();
+  const related = dialog.getByRole('region', { name: 'Related runs' });
+  const open = (id) => related.getByRole('button', { name: 'Open run ' + id, exact: true });
+  await open('grandchild').waitFor();
+  await related.getByRole('button', { name: 'Collapse child' }).click();
+  const original = await related.elementHandle();
+  const bounds = await dialog.boundingBox();
+  try {
+    await open('child').click();
+    await dialog.getByText('Loading run details…').waitFor();
+    assert(await original.evaluate((el) => el.closest('dialog')?.matches(':modal')));
+    assert.deepEqual(await dialog.boundingBox(), bounds);
+    assert(await dialog.getByRole('button', { name: 'Download all files' }).isDisabled());
+  } finally {
+    resolve();
+  }
+  await dialog.locator('.run-link').getByText('child', { exact: true }).waitFor();
+  await related.getByRole('button', { name: 'Expand child' }).click();
+  await open('grandchild').click();
+  await dialog.locator('.run-link').getByText('grandchild', { exact: true }).waitFor();
+  assert(await original.evaluate((el) => el.isConnected));
+  assert.equal(familyRequests, 1);
+  await dialog.getByRole('button', { name: 'Copy run link' }).click();
+  await dialog.getByRole('button', { name: 'Copied' }).waitFor();
+  const copied = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+  assert.equal(copied.pathname, '/management/runs/grandchild');
+  assert.ok(copied.searchParams.get('history_team'));
+  await open('parent').click();
+  await dialog.locator('.run-link').getByText('parent', { exact: true }).waitFor();
+  await dialog.getByRole('button', { name: 'Copy run link' }).waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.goto(copied.href);
+  await dialog.locator('.run-link').getByText('grandchild', { exact: true }).waitFor();
+  await open('parent').waitFor();
   console.log(
     'PASS run details overlay, loading state, fixed close control, focus and scroll restoration on desktop and mobile',
   );

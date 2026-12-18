@@ -72,6 +72,7 @@ try {
  await library.getByText('No prompts match your filters.',{exact:true}).waitFor();
  await library.getByRole('searchbox',{name:'Search prompts',exact:true}).fill('');
  await page.getByRole('button',{name:'Run history',exact:true}).click();
+ await runs.getByRole('button',{name:'List',exact:true}).click();
  await runs.locator('tbody tr').first().waitFor();
  const next=runs.getByRole('button',{name:'Next runs',exact:true});
  const pageRows=async n=>{await runs.locator('.pagination span').filter({hasText:`Page ${n} of`}).waitFor();await page.waitForFunction(()=>!window.ng.getComponent(document.querySelector('runloom-run-history')).busy);return runs.locator('small.run-id').allTextContents();};

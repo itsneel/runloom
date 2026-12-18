@@ -276,3 +276,13 @@ dialog.attempts {
     border-top: 1px solid var(--rl-border);
   }
 }
+
+.destination-url {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}

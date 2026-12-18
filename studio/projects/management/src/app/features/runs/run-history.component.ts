@@ -1,3 +1,7 @@
+import { CopyValue } from '../../shared/components/copy-value/copy-value.component';
+import { RelatedRuns } from './components/related-runs/related-runs.component';
+import { RunTree } from './components/run-tree/run-tree.component';
+import { mergeTreePage } from './utils/run-tree';
 import { readRunFilters, runFilterQuery } from './utils/run-filters';
 import { WebhookHistory } from '../webhooks/history.component';
 import { CommonModule, Location } from '@angular/common';
@@ -19,12 +23,12 @@ import { FormsModule } from '@angular/forms';
 import { TableAction, Notice, WorkspaceBridge } from '@runloom/studio-platform';
 import { DashboardApi } from '../../core/api/dashboard-api.service';
 import { errorMessage, sorted } from '../../shared/utils/dashboard-data';
-import { duration, isTest, runStatus, runStatuses, runTagFields, runTags } from './utils/run-history.utils';
+import { duration, durationLabel, runTone, isTest, runStatus, runStatuses, runTagFields, runTags } from './utils/run-history.utils';
 import type { RunCounts, RunHistory, RunRecord } from './models/run.models';
 
 @Component({
   selector: 'runloom-run-history',
-  imports: [WebhookHistory, TableAction, CommonModule, FormsModule, Notice, ExecutionTimelineComponent],
+  imports: [CopyValue, RunTree, RelatedRuns, WebhookHistory, TableAction, CommonModule, FormsModule, Notice, ExecutionTimelineComponent],
   templateUrl: './run-history.component.html',
   styleUrls: ['../../shared/styles/dashboard.scss', './run-history.component.scss'],
 })
@@ -49,8 +53,8 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   // The server's cursor for the page after the one shown; empty on the last page.
   private nextCursor = '';
   customTag = '';
-  linkMessage = '';
-  linkFallback = '';
+  listLink = '';
+  runLink = '';
   wrongTeam = false;
   tagKey = '';
   tagValue = '';
@@ -82,6 +86,16 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   sort: 'started' | 'workflow' | 'status' | 'duration' = 'started';
   ascending = false;
   readonly pageSize = 10;
+  tree = true;
+  get switchingRun(): boolean {
+    return !!this.detail && this.detail.run.workflow_id !== this.selectedId;
+  }
+  setView(tree: boolean): void {
+    if (this.tree === tree) return;
+    this.tree = tree;
+    this.resetPages();
+    void this.load();
+  }
   page = 0;
   // Totals for every run matching the filters, from the server; null until loaded.
   counts: RunCounts | null = null;
@@ -142,12 +156,10 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   resetFilters(reload = true): void {
     Object.assign(this, readRunFilters(new URLSearchParams()));
     this.wrongTeam = false;
-    this.linkMessage = this.linkFallback = '';
     if (reload) this.searchChanged();
   }
   // Every filter is applied by the server, so a change reloads page 1 (typing is debounced).
   searchChanged(): void {
-    this.linkMessage = this.linkFallback = '';
     clearTimeout(this.searchTimer);
     this.requestGeneration++;
     this.resetPages();
@@ -176,31 +188,16 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   }
 
   // Share just the filters and the current team, never a cursor or an unrelated route parameter.
-  private listUrl(filters: URLSearchParams) {
-    return this.router.createUrlTree(['runs'], {
+  private historyUrl(filters: URLSearchParams, runId = '') {
+    return this.router.createUrlTree(runId ? ['runs', runId] : ['runs'], {
       relativeTo: this.route,
-      queryParams: { ...Object.fromEntries(filters), history_team: this.teamId },
+      queryParams: { ...Object.fromEntries(filters), history_team: this.teamId, view: this.tree ? 'tree' : 'list' },
     });
   }
 
-  async copyLink(): Promise<void> {
-    let filters: URLSearchParams;
-    try {
-      filters = runFilterQuery(this);
-    } catch (error) {
-      this.error = errorMessage(error);
-      return;
-    }
-    const url = this.router.serializeUrl(this.listUrl(filters));
-    const link = new URL(this.location.prepareExternalUrl(url), window.location.href).href;
-    const request = this.requestGeneration;
-    try {
-      await navigator.clipboard.writeText(link);
-      if (request === this.requestGeneration) this.linkMessage = 'Link copied';
-    } catch {
-      if (request === this.requestGeneration) this.linkFallback = link;
-    }
-    this.cd.markForCheck();
+  private shareLink(filters: URLSearchParams, runId = ''): string {
+    const url = this.router.serializeUrl(this.historyUrl(filters, runId));
+    return new URL(this.location.prepareExternalUrl(url), window.location.href).href;
   }
 
   constructor() {
@@ -231,6 +228,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.resetFilters(false);
     const params = this.route.snapshot.queryParamMap;
     const linkedTeam = params.get('history_team');
+    this.tree = params.get('view') !== 'list';
     if (linkedTeam === this.teamId || (!linkedTeam && !changes['teamId'].previousValue)) {
       Object.assign(this, readRunFilters(params));
     } else if (linkedTeam && !changes['teamId'].previousValue) {
@@ -270,22 +268,26 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.pageLoad = page === this.page ? '' : 'loading';
     try {
       const filters = runFilterQuery(this);
+      this.listLink = this.shareLink(filters);
       // Keep a pasted link accurate when it is edited or cleared.
-      if (!this.selectedId && this.route.snapshot.queryParamMap.has('history_team')) {
-        const target = this.listUrl(filters);
+      const route = this.route.snapshot;
+      if (!this.selectedId && !route.firstChild?.paramMap.has('runId') &&
+          (!this.tree || route.queryParamMap.has('history_team'))) {
+        const target = this.historyUrl(filters);
         if (this.router.serializeUrl(target) !== this.router.url)
           void this.router.navigateByUrl(target, { replaceUrl: true });
       }
       const query = new URLSearchParams(filters);
-      query.set('limit', String(this.pageSize));
+      query.set('limit', this.tree ? '50' : String(this.pageSize));
       if (this.cursors[page]) query.set('cursor', this.cursors[page]);
       // Totals load on their own: the rows show as soon as they arrive, and still work if the totals fail.
       if (counts) void this.loadCounts(filters);
       const result = await this.api.page<RunRecord[]>(this.teamId, `runs?${query}`);
       if (generation !== this.generation || request !== this.requestGeneration) return;
       // Its runs left the filter since it was paged (a status changed, say): show the last page with runs.
-      if (page > 0 && !result.body.length && !result.next) return await this.load(page - 1, false);
-      this.runs = result.body;
+      if (!this.tree && page > 0 && !result.body.length && !result.next) return await this.load(page - 1, false);
+      // Tree pages accumulate so a later parent joins its existing children.
+      this.runs = this.tree ? mergeTreePage(page ? this.runs : [], result.body) : result.body;
       this.page = page;
       this.nextCursor = result.next;
       this.cursors = [...this.cursors.slice(0, page + 1), ...(result.next ? [result.next] : [])];
@@ -315,12 +317,16 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     }
     this.cd.markForCheck();
   }
-  open(id: string): void {
+  open(id: string, related = false): void {
+    // Related runs replace the dialog entry, preserving the original list or
+    // the absence of a list entry for a pasted detail link.
+    const state = this.location.getState() as { runListTeam?: string } | null;
     void this.router.navigate(['runs', id], {
       relativeTo: this.route,
       queryParamsHandling: 'preserve',
       preserveFragment: true,
-      state: { runListTeam: this.teamId },
+      replaceUrl: related,
+      state: { runListTeam: related ? state?.runListTeam : this.teamId },
     });
   }
   private clearRunUrl() {
@@ -335,10 +341,15 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     clearTimeout(this.detailTimer);
     const generation = this.generation,
       detailGeneration = ++this.detailGeneration;
-    const reveal = this.selectedId !== id;
-    if (reveal) this.showWebhooks = false;
-    this.selectedId = id;
-    if (reveal) { this.detail = undefined; this.resetDownload(); this.resetTermination(); }
+    if (this.selectedId !== id) {
+      // Keep the displayed run and its tree mounted until the next history is ready.
+      this.selectedId = id;
+      // Direct links omit search text and tags from the list.
+      this.runLink = this.shareLink(new URLSearchParams(), id);
+      this.showWebhooks = false;
+      this.resetDownload();
+      this.resetTermination();
+    }
     this.detailError = '';
     this.detailBusy = true;
     const dialog = this.detailsDialog()?.nativeElement;
@@ -370,7 +381,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.downloadMessage = '';
   }
   async downloadFiles(): Promise<void> {
-    if (this.downloading || !this.detail) return;
+    if (this.switchingRun || this.downloading || !this.detail) return;
     const run = this.detail.run;
     const generation = ++this.downloadGeneration;
     this.downloading = true;
@@ -406,7 +417,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   async terminate(): Promise<void> {
     const run = this.detail?.run;
     const reason = this.terminationReason.trim();
-    if (!this.canTerminate || !this.terminationOpen || this.terminationBusy || !reason ||
+    if (this.switchingRun || !this.canTerminate || !this.terminationOpen || this.terminationBusy || !reason ||
         !run?.temporal_run_id || run.temporal_status !== 'running') return;
     const generation = ++this.terminationGeneration;
     this.terminationBusy = true;
@@ -444,27 +455,11 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.detailGeneration++;
     this.showWebhooks = false;
     this.selectedId = '';
+    this.runLink = '';
     this.detail = undefined;
     this.detailError = '';
     this.detailBusy = false;
   }
-  durationLabel(run: RunRecord): string {
-    const ms = duration(run);
-    return ms < 0
-      ? '—'
-      : ms < 1000
-        ? ms + ' ms'
-        : ms < 60000
-          ? (ms / 1000).toFixed(1) + ' s'
-          : (ms / 60000).toFixed(1) + ' min';
-  }
-  tone(run: RunRecord): string {
-    return ['failed', 'timedout', 'timed_out'].includes(run.temporal_status)
-      ? 'danger'
-      : run.temporal_status === 'completed'
-        ? 'success'
-        : run.temporal_status === 'running'
-          ? 'warning'
-          : '';
-  }
+  readonly durationLabel = durationLabel;
+  readonly tone = runTone;
 }

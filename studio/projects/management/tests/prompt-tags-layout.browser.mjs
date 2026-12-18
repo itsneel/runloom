@@ -64,7 +64,7 @@ try {
   for (const width of [1440, 1000, 390]) {
     await page.setViewportSize({width, height: 1050});
     for (const path of ['/management/prompts', '/management/runs']) {
-      await page.goto(base + path);
+      await page.goto(base + path + (path.endsWith('runs') ? '?view=list' : ''));
       await page.locator(path.endsWith('prompts') ? 'runloom-prompt-library .toolbar' : 'runloom-run-history .toolbar').first().waitFor();
       const controls = await page.locator('.toolbar').evaluateAll(toolbars => toolbars.map(toolbar => [...toolbar.querySelectorAll('input, select, :scope > button')].map(control => {const box = control.getBoundingClientRect();return {top: box.top, bottom: box.bottom, height: box.height};})));
       for (const row of controls) for (const a of row) for (const b of row) {
