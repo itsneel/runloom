@@ -1,3 +1,4 @@
+import { CopyValue } from '../../shared/components/copy-value/copy-value.component';
 import { Component, ElementRef, Input, OnChanges, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -55,7 +56,7 @@ type List = {
 };
 @Component({
   selector: 'runloom-webhooks',
-  imports: [FormsModule, TableAction, KeyValuePipe, UiIcon],
+  imports: [CopyValue, FormsModule, TableAction, KeyValuePipe, UiIcon],
   templateUrl: './webhooks.component.html',
   styleUrls: [
     '../../shared/styles/management-forms.scss',

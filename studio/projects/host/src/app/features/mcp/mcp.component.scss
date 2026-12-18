@@ -40,7 +40,21 @@ input:not([type='checkbox']), select {
 }
 input[readonly] { background-color: var(--rl-soft); font-family: ui-monospace, monospace; }
 input[type='checkbox'] { margin: 0; width: 15px; height: 15px; }
-.endpoint { margin-block: 18px 24px; max-width: 46rem; }
+.endpoint {
+  margin-block: 18px 24px;
+  max-width: 46rem;
+  span { font-size: 12px; color: var(--rl-secondary); }
+  > div { display: flex; align-items: center; gap: 4px; }
+  code { overflow-wrap: anywhere; user-select: all; }
+  button[rlTableAction].copied:enabled { color: var(--rl-success); background: var(--rl-success-soft); }
+  [role='status']:not(.manual) {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
 
 button, .action {
   display: inline-flex;

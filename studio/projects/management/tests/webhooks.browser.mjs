@@ -49,7 +49,7 @@ await page.route('**/api/**', (route) => {
   if (path.endsWith('/auth/config')) return route.fulfill({ status: 503, json: {} });
   if (path.endsWith('/webhook-destinations') && route.request().method() === 'POST') {
     created = route.request().postDataJSON();
-    return route.fulfill({ json: {} });
+    return route.fulfill({ json: { signing_key: 'example-one-time-key' } });
   }
   if (path.endsWith('/webhook-destinations/wh_finance/test'))
     return route.fulfill({ json: { status: 204 } });
@@ -193,6 +193,13 @@ try {
   assert.ok(await button('Resume').isVisible());
   assert.equal(await table.locator('summary').count(), 1);
   assert.equal(await table.getByText('API key').count(), 1);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {
+    origin: new URL(page.url()).origin,
+  });
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  await destinations.first().getByRole('button', { name: 'Copy destination ID' }).click();
+  await destinations.first().getByRole('button', { name: 'Copied' }).waitFor();
+  assert.equal(await clipboard(), 'wh_finance');
   await capture('destinations');
   await button('Sort by name').click();
   await table.locator('th[aria-sort=descending]').waitFor();
@@ -226,8 +233,11 @@ try {
   await button('Add webhook').click();
   await checkBackdrop(page.getByRole('dialog'));
   await page.getByLabel('Name', { exact: true }).fill('Invoice processing');
-  await page.getByLabel('Destination URL').fill('https://example.org/events');
+  await page.getByLabel('Destination URL', { exact: true }).fill('https://example.org/events');
   const editor = page.getByRole('dialog');
+  await button('Copy destination URL').click();
+  await editor.getByRole('button', { name: 'Copied' }).waitFor();
+  assert.equal(await clipboard(), 'https://example.org/events');
   const format = editor.getByLabel('Signed content');
   assert.equal(await format.inputValue(), 'id_timestamp_body');
   assert.equal(await editor.getByLabel('Signature encoding').inputValue(), 'hex');
@@ -275,6 +285,12 @@ try {
   if (process.env.WEBHOOK_SCREENSHOT)
     await page.screenshot({ path: process.env.WEBHOOK_SCREENSHOT });
   await button('Save').click();
+  const reveal = page.getByRole('dialog').filter({ hasText: 'Save your signing key' });
+  await reveal.getByRole('button', { name: 'Copy signing key' }).click();
+  await reveal.getByRole('button', { name: 'Copied' }).waitFor();
+  assert.equal(await clipboard(), 'example-one-time-key');
+  await button('Done').click();
+  await page.getByText('example-one-time-key', { exact: true }).waitFor({ state: 'detached' });
   await editor.waitFor({ state: 'hidden' });
   assert.equal(created.private, true);
   assert.deepEqual(created.signing, {content:'body',encoding:'base64',header:'X-Event-MAC',prefix:'sha256='});

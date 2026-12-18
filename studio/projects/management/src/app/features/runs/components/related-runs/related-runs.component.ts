@@ -47,9 +47,9 @@ export class RelatedRuns implements OnChanges, OnDestroy {
   }
 
   ngOnChanges(): void {
-    const key = JSON.stringify([this.teamId, this.run.workflow_id, this.root]);
+    const key = JSON.stringify([this.teamId, this.root || this.run.workflow_id]);
     if (key === this.identity) {
-      // Run details polls live executions. Keep the open branches and loaded pages.
+      // Polling and navigation within the same family keep open branches and loaded pages.
       this.rows = mergeTreePage(this.rows, [this.run]);
       return;
     }

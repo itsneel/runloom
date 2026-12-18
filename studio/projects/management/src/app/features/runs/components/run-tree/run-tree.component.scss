@@ -60,10 +60,10 @@ button {
   font-weight: 600;
   line-height: 24px;
   overflow-wrap: anywhere;
-  &:hover:enabled {
+  &:hover:not([aria-disabled]) {
     text-decoration: underline;
   }
-  &:disabled {
+  &[aria-disabled] {
     cursor: default;
     color: var(--rl-ink);
   }

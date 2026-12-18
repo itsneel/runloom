@@ -1,0 +1,20 @@
+@if (!iconOnly || feedback() === 'manual') {
+  <code dir="ltr">{{ value }}</code>
+}
+@let icon = feedback() === 'copied' ? 'check' : 'copy';
+<button
+  type="button"
+  [disabled]="!value"
+  [rlTableAction]="icon"
+  [attr.rlTableAction]="icon"
+  [class.copied]="feedback() === 'copied'"
+  [actionLabel]="feedback() === 'copied' ? 'Copied' : label"
+  (click)="copy()"
+></button>
+<span role="status" [class.manual]="feedback() === 'manual'">
+  @if (feedback() === 'copied') {
+    Copied
+  } @else if (feedback() === 'manual') {
+    Select the text and copy it manually.
+  }
+</span>

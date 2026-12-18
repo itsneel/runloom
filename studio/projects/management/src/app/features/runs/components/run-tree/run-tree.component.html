@@ -28,10 +28,10 @@
               <button
                 type="button"
                 class="open"
-                [disabled]="branch.id === current"
+                [attr.aria-disabled]="branch.id === current ? 'true' : null"
                 [attr.aria-current]="branch.id === current ? 'true' : null"
                 [attr.aria-label]="'Open run ' + branch.id"
-                (click)="openRun.emit(branch.id)"
+                (click)="branch.id !== current && openRun.emit(branch.id)"
               >
                 {{
                   branch.run?.definition_id ||

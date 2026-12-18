@@ -1,0 +1,33 @@
+:host {
+  display: inline-grid;
+  align-items: center;
+  grid-auto-flow: column;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+}
+code {
+  min-width: 0;
+  font: inherit;
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+button[rlTableAction].copied:enabled {
+  color: var(--rl-success);
+  background: var(--rl-success-soft);
+}
+span:not(.manual) {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.manual {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  font-size: 12px;
+  color: var(--rl-secondary);
+}
