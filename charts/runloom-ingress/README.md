@@ -1,6 +1,6 @@
 # Optional ingress for Runloom
 
-Updated: 2026-12-11. Audience: operators. The controller is a separate Helm release from the application. Both controller installation and application Ingress creation default to disabled. This chart wraps F5 NGINX Ingress Controller with NGINX Open Source, not the retired Kubernetes community `ingress-nginx` project. Upstream chart 2.9.1/controller 5.8.1 is pinned in `Chart.lock` and the included dependency archive. Normal application builds and upgrades do not fetch or deploy it.
+Operators can install F5 NGINX Ingress Controller with NGINX Open Source as a separate Helm release. Both controller installation and application Ingress creation default to disabled. The bundled nginx-ingress chart 2.9.2 deploys controller 5.8.2. Normal application builds and upgrades do not fetch or deploy it.
 
 ## Choose ownership
 
