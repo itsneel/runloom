@@ -83,6 +83,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+      # Standalone Go tests use vendor and cannot detect stale SDK archive checksums.
+      - name: Verify Go SDK tags and consumer checksums in local Git repositories
+        if: strategy.job-index == 0
+        run: python3 scripts/tests/release-go-sdks.py
       - name: Run Go tests
         working-directory: ${{ matrix.module }}
         run: make test
