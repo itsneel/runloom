@@ -119,7 +119,8 @@ async function service(p: Page, { label, kind }: Row) {
     await access.selectOption({ index: 1 });
     await expect(remove).toBeHidden();
     await access.selectOption({ index: 0 });
-    if (!(await remove.count())) await add.click();
+    // Switching back must restore the unsaved grant, without adding another.
+    await expect(remove).toHaveCount(1);
     await expect(box(p, "Published main workflow")).toBeVisible();
   } else {
     await add.click();
@@ -226,8 +227,27 @@ async function hook(d: Locator, { kind, label }: Row) {
     const [option, ...parts] = label.split("_");
     const value = parts.join("_");
     const select = box(d, option);
-    await select.selectOption(value);
+    // Wait for the previous modal values to be replaced by the new model.
+    const defaults: Record<string, string> = {
+      Method: "none",
+      Status: "active",
+      "Signed content": "id_timestamp_body",
+      "Signature encoding": "hex",
+    };
+    await expect(select).toHaveValue(defaults[option]);
+    await select.selectOption({ value });
     await expect(select).toHaveValue(value);
+    if (option === "Signed content") {
+      const prefix =
+        value === "body"
+          ? ""
+          : value === "timestamp_body"
+            ? "1797465600."
+            : "evt_123.1797465600.";
+      await expect(
+        d.locator("code").filter({ hasText: '{"amount":500}' }).first(),
+      ).toHaveText(prefix + '{"amount":500}');
+    }
     if (option === "Method") {
       await expect(box(d, "Credential secret")).toHaveCount(
         ["none", "custom"].includes(value) ? 0 : 1,
