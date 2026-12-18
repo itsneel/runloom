@@ -1,3 +1,7 @@
+import { execution } from "./execution.mjs";
+import { interfaces } from "./interfaces.mjs";
+import { writeFileSync } from "node:fs";
+import { authoring } from "./authoring.mjs";
 import { spawnSync } from "node:child_process";
 export const tests = [
   ["ConsumerContract", "consumer"],
@@ -19,10 +23,36 @@ export const tests = [
   ["Projects", "management"],
   ["Variables", "management"],
   ["Secrets", "management", true],
-].map(([name, group, smoke]) => ({ name, group, smoke }));
+].map(([name, group, smoke]) => ({ name, group, smoke, quick: true }));
+tests.push(...authoring, ...interfaces, ...execution);
+const smokeNames = new Set([
+  "Approval",
+  "EditingLease",
+  "Termination",
+  "Variables",
+  "MCP",
+  "Schedule",
+  "Webhooks",
+  "CallbackSignalResume",
+  "Projects",
+  "Run_Greater",
+  "Run_Approval",
+  "Run_Reject",
+  "Code_Sum",
+  "Accept_http_Basic",
+  "McpContract_activity",
+]);
+for (const test of tests) if (smokeNames.has(test.name)) test.smoke = true;
 
 export function run(cases, env) {
-  const pattern = "^Test(" + cases.map((t) => t.name).join("|") + ")$";
+  const matrix = cases.filter((t) => t.kind);
+  const plain = cases.filter((t) => !t.kind).map((t) => t.name);
+  if (matrix.length) {
+    env.E2E_CASES = env.E2E_DIR + "/cases.json";
+    writeFileSync(env.E2E_CASES, JSON.stringify(matrix), { mode: 0o600 });
+    plain.push("Matrix");
+  }
+  const pattern = "^Test(" + plain.join("|") + ")$";
   const child = spawnSync(
     "go",
     [
@@ -30,6 +60,7 @@ export function run(cases, env) {
       "-mod=readonly",
       "-count=1",
       "-json",
+      "-parallel=4",
       "-run",
       pattern,
       "-timeout=5m",
@@ -48,8 +79,13 @@ export function run(cases, env) {
     if (!line.startsWith("{")) continue;
     const e = JSON.parse(line);
     if (!e.Test) continue;
-    if (e.Test.includes("/") && e.Action !== "output") continue;
-    const name = e.Test.slice(4).split("/")[0];
+    const nested = e.Test.startsWith("TestMatrix/");
+    if (
+      e.Test === "TestMatrix" ||
+      (!nested && e.Test.includes("/") && e.Action !== "output")
+    )
+      continue;
+    const name = nested ? e.Test.split("/")[1] : e.Test.slice(4).split("/")[0];
     if (e.Action === "run") data.set(name, { name, start: Date.parse(e.Time) });
     const row = data.get(name);
     if (!row) continue;
