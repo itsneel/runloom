@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers/promises";
 import {
   test as base,
   expect,
@@ -22,14 +23,32 @@ export const test = base.extend<{ app: Page }>({
   },
 });
 export async function post(page: Page, route: string, data: unknown) {
-  const res = await page.request.post("/api/v1/studio/" + route, {
-    headers: {
-      Authorization: process.env.E2E_AUTH!,
-      "X-Runloom-Team": process.env.E2E_TEAM!,
-    },
-    data,
-    maxRedirects: 0,
-  });
+  const send = () =>
+    page.request.post("/api/v1/studio/" + route, {
+      headers: {
+        Authorization: process.env.E2E_AUTH!,
+        "X-Runloom-Team": process.env.E2E_TEAM!,
+      },
+      data,
+      maxRedirects: 0,
+    });
+  let res = await send();
+  // Two workers can seed independent drafts in the same team concurrently.
+  // Retry only conflict responses for this test's deterministic seed ID.
+  if (
+    route === "definitions" &&
+    typeof data === "object" &&
+    data &&
+    "id" in data &&
+    typeof data.id === "string" &&
+    data.id.startsWith(process.env.E2E_RUN + "-ui-")
+  ) {
+    for (const delay of [150, 400, 1000]) {
+      if (res.status() !== 409) break;
+      await setTimeout(delay);
+      res = await send();
+    }
+  }
   expect(res.ok(), "Fixture HTTP " + res.status()).toBe(true);
   return res.json();
 }
