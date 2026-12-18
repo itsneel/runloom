@@ -141,6 +141,9 @@ type HTTPRequest struct {
 	UnredactedKeys  []string                `json:"unredacted_keys,omitempty"`
 	Body            any                     `json:"body,omitempty"`
 }
+
+const MaxHTTPTimeoutSeconds = 900
+
 type HTTPActivityInput struct {
 	TimeoutSeconds int         `json:"timeout_seconds,omitempty"`
 	BaseVariable   string      `json:"base_variable,omitempty"`

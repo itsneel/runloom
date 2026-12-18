@@ -39,6 +39,13 @@ func TestEveryDiscoveredNodeHasAValidExample(t *testing.T) {
 			compiled, err := compiler.Compile("urn:runloom:node")
 			require.NoError(t, err)
 			require.NoError(t, compiled.Validate(example))
+			if node.Type == "http" {
+				step := example.(map[string]any)
+				step["timeout_seconds"] = 900
+				require.NoError(t, compiled.Validate(step))
+				step["timeout_seconds"] = 901
+				require.Error(t, compiled.Validate(step))
+			}
 		})
 	}
 }

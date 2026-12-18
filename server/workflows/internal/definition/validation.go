@@ -420,8 +420,8 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 				timeout := 30
 				step.TimeoutSeconds = &timeout
 			}
-			if *step.TimeoutSeconds < 1 || *step.TimeoutSeconds > 300 {
-				return step, fmt.Errorf("%s.timeout_seconds must be 1 to 300", stepPath)
+			if *step.TimeoutSeconds < 1 || *step.TimeoutSeconds > model.MaxHTTPTimeoutSeconds {
+				return step, fmt.Errorf("%s.timeout_seconds must be 1 to %d", stepPath, model.MaxHTTPTimeoutSeconds)
 			}
 			if step.Retry == nil {
 				step.Retry = &model.RetryPolicy{MaximumAttempts: 1}

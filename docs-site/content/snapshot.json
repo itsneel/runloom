@@ -33,7 +33,7 @@
   },
   "docs/api-nodes-and-secrets.md": {
     "destination": "content/imported/api-nodes-and-secrets.md",
-    "sha256": "2445be75be5464b326d9deb3a6fa6a0f790da1ab2314f61157fc36ed8639dd50"
+    "sha256": "d8908fe4a0159d54fd9c16e2b4691aff5aad141b47aa4c748e44570fbf013fd4"
   },
   "docs/outgoing-webhooks.md": {
     "destination": "content/imported/outgoing-webhooks.md",
@@ -105,7 +105,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "65741b0e567fed1e39a3681cb0c7d30af1c76cc607236bb8825a7d51724e6f7a"
+    "sha256": "f8e7aa97816aaa4b66688397e2d7740118dfbef213cdf5802592d06222c5e50d"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
@@ -117,7 +117,7 @@
   },
   "spec/workflow.schema.json": {
     "destination": "content/contracts/workflow.schema.json",
-    "sha256": "bf568a66e10586de6d986537b3701976f55b55ea692db4bfdaf72887652f587d"
+    "sha256": "690e25cec022d87b4db1335c52e4281cce421da21ed789bb98d45c3d15d1f804"
   },
   "docs/signal-handlers.md": {
     "destination": "content/sources/docs/signal-handlers.md",

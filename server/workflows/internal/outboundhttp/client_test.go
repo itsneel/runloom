@@ -27,7 +27,7 @@ func TestApprovedWebhookHostIsExactAndOnlyAcceptsOrdinaryPrivateAddresses(t *tes
 }
 
 func TestResponseHeaderBudget(t *testing.T) {
-	for _, seconds := range []int{1, 30, 120, 300} {
+	for _, seconds := range []int{1, 30, 120, 300, 301, 900} {
 		c := (Policy{}).Client(model.HTTPActivityInput{TimeoutSeconds: seconds})
 		tr := c.Transport.(*http.Transport)
 		require.Equal(t, time.Duration(seconds)*time.Second, tr.ResponseHeaderTimeout)

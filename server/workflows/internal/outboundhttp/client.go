@@ -105,7 +105,7 @@ func (a Policy) Client(input model.HTTPActivityInput) *http.Client {
 	// Only External API steps supply a timeout. Keep webhook, integration and
 	// legacy activity defaults independent of the workflow setting.
 	headers, total := 30*time.Second, 300*time.Second
-	if input.TimeoutSeconds >= 1 && input.TimeoutSeconds <= 300 {
+	if input.TimeoutSeconds >= 1 && input.TimeoutSeconds <= model.MaxHTTPTimeoutSeconds {
 		total = time.Duration(input.TimeoutSeconds) * time.Second
 		headers = total
 	}
