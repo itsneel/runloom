@@ -1,4 +1,9 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type Page,
+  type TestInfo,
+} from "@playwright/test";
 import { appendFileSync } from "node:fs";
 const teamName = process.env.E2E_TEAM_NAME!;
 export const button = (p: Page, name: string) =>
@@ -6,75 +11,11 @@ export const button = (p: Page, name: string) =>
 const switcher = (p: Page) => button(p, "Switch organization or team");
 export const test = base.extend<{ app: Page }>({
   app: async ({ page }, use, info) => {
-    await page.goto("/workflows");
-    await expect(page).toHaveURL(
-      (url) =>
-        url.origin === "http://localhost:4200" &&
-        url.pathname.startsWith("/auth/realms/runloom/"),
-    );
-    await page.locator("#username").fill(process.env.E2E_USER!);
-    await page.locator("#password").fill(process.env.E2E_PASSWORD!);
-    await page.locator("#kc-login").click();
-    await switcher(page).click();
-    await page
-      .getByRole("combobox", { name: "Team", exact: true })
-      .selectOption(process.env.E2E_TEAM!);
-    await expect(switcher(page)).toContainText(teamName);
-    await page.keyboard.press("Escape");
-    await expect(button(page, "Refresh")).toBeEnabled();
-    // Page teardown can race Studio's asynchronous unlock. Release only leases held by this journey.
-    const leases = new Map<string, string>();
-    page.on("request", (req) => {
-      const url = new URL(req.url());
-      const key = req.headers()["x-runloom-edit-token"];
-      if (
-        key &&
-        req.method() === "POST" &&
-        url.origin === "http://localhost:4200" &&
-        url.pathname.startsWith(
-          "/api/v1/studio/definitions/" + process.env.E2E_RUN + "-ui-",
-        ) &&
-        url.pathname.endsWith("/edit-lock")
-      )
-        leases.set(url.pathname, key);
-    });
+    await login(page);
+    const release = watchLeases(page);
     await use(page);
-    if (
-      info.status !== info.expectedStatus &&
-      !page.isClosed() &&
-      (
-        await switcher(page)
-          .textContent({ timeout: 1000 })
-          .catch(() => "")
-      )?.includes(teamName)
-    ) {
-      const path = info.outputPath("failure.png");
-      await page
-        .screenshot({
-          path,
-          timeout: 3000,
-          mask: [
-            page.locator("input,textarea,[contenteditable=true],pre,code"),
-          ],
-        })
-        .then(() => info.attach("failure", { path, contentType: "image/png" }))
-        .catch(() => {});
-    }
-    if (!page.isClosed()) {
-      for (const [path, key] of leases) {
-        await page.request
-          .delete(path, {
-            headers: {
-              Authorization: process.env.E2E_AUTH!,
-              "X-Runloom-Team": process.env.E2E_TEAM!,
-              "X-Runloom-Edit-Token": key,
-            },
-            maxRedirects: 0,
-            timeout: 3000,
-          })
-          .catch(() => {});
-      }
-    }
+    await captureFailure(page, info);
+    await release();
   },
 });
 export async function post(page: Page, route: string, data: unknown) {
@@ -125,4 +66,80 @@ export async function builder(page: Page, slug: string) {
   await details.click();
   await expect(button(page, "Edit Echo sample")).toBeVisible();
   return id;
+}
+
+export async function login(page: Page) {
+  await page.goto("/workflows");
+  await expect(page).toHaveURL(
+    (url) =>
+      url.origin === "http://localhost:4200" &&
+      url.pathname.startsWith("/auth/realms/runloom/"),
+  );
+  await page.locator("#username").fill(process.env.E2E_USER!);
+  await page.locator("#password").fill(process.env.E2E_PASSWORD!);
+  await page.locator("#kc-login").click();
+  await switcher(page).click();
+  await page
+    .getByRole("combobox", { name: "Team", exact: true })
+    .selectOption(process.env.E2E_TEAM!);
+  await expect(switcher(page)).toContainText(teamName);
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Refresh")).toBeEnabled();
+}
+export function watchLeases(page: Page) {
+  // Page teardown can race Studio's asynchronous unlock. Release only leases held by this journey.
+  const leases = new Map<string, string>();
+  page.on("request", (req) => {
+    const url = new URL(req.url());
+    const key = req.headers()["x-runloom-edit-token"];
+    if (
+      key &&
+      req.method() === "POST" &&
+      url.origin === "http://localhost:4200" &&
+      url.pathname.startsWith(
+        "/api/v1/studio/definitions/" + process.env.E2E_RUN + "-ui-",
+      ) &&
+      url.pathname.endsWith("/edit-lock")
+    )
+      leases.set(url.pathname, key);
+  });
+  return async () => {
+    if (!page.isClosed()) {
+      for (const [path, key] of leases) {
+        await page.request
+          .delete(path, {
+            headers: {
+              Authorization: process.env.E2E_AUTH!,
+              "X-Runloom-Team": process.env.E2E_TEAM!,
+              "X-Runloom-Edit-Token": key,
+            },
+            maxRedirects: 0,
+            timeout: 3000,
+          })
+          .catch(() => {});
+      }
+    }
+  };
+}
+
+export async function captureFailure(page: Page, info: TestInfo) {
+  if (
+    info.status !== info.expectedStatus &&
+    !page.isClosed() &&
+    (
+      await switcher(page)
+        .textContent({ timeout: 1000 })
+        .catch(() => "")
+    )?.includes(teamName)
+  ) {
+    const path = info.outputPath("failure.png");
+    await page
+      .screenshot({
+        path,
+        timeout: 3000,
+        mask: [page.locator("input,textarea,[contenteditable=true],pre,code")],
+      })
+      .then(() => info.attach("failure", { path, contentType: "image/png" }))
+      .catch(() => {});
+  }
 }

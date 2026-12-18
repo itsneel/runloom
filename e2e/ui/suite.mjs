@@ -1,3 +1,4 @@
+import { catalog } from "./catalog.mjs";
 import { spawnSync, execFileSync } from "node:child_process";
 import { email, password } from "../session.mjs";
 
@@ -17,7 +18,8 @@ export const tests = [
   ["ServiceAccountForm", "consumer"],
   ["ProjectDialog", "management"],
   ["PersonalAccess", "mcp"],
-].map(([name, group, smoke]) => ({ name, group, smoke }));
+].map(([name, group, smoke]) => ({ name, group, smoke, quick: true }));
+tests.push(...catalog);
 
 export function run(cases, env) {
   execFileSync("node_modules/.bin/tsc", ["-p", "ui"], { stdio: "inherit" });
@@ -40,8 +42,8 @@ export function run(cases, env) {
         E2E_PASSWORD: password(),
       },
       encoding: "utf8",
-      timeout: 360000,
-      maxBuffer: 16 * 1024 * 1024,
+      timeout: 1000000,
+      maxBuffer: 64 * 1024 * 1024,
     },
   );
   if (!child.stdout?.trim()) throw Error("No browser report");
@@ -57,7 +59,11 @@ export function run(cases, env) {
       const where = result.error?.location;
       const issue = ok
         ? undefined
-        : result.status + " in " + spec.file + ":" + (where?.line ?? spec.line);
+        : result.status +
+          " in " +
+          (where?.file?.split("/").pop() ?? spec.file) +
+          ":" +
+          (where?.line ?? spec.line);
       rows.push({
         name: spec.title,
         ok,

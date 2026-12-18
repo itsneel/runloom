@@ -10,7 +10,7 @@ if (
 const chrome = "/usr/bin/google-chrome-stable";
 export default defineConfig({
   testDir: ".",
-  testMatch: "live.spec.ts",
+  testMatch: "*.spec.ts",
   outputDir: process.env.E2E_DIR + "/browser",
   workers: 2,
   fullyParallel: true,
