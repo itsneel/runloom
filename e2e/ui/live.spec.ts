@@ -1,3 +1,4 @@
+import { track } from "../lifecycle.mjs";
 import { expect } from "@playwright/test";
 import { test, button, builder, find, post, seed } from "./fixtures";
 
@@ -91,6 +92,7 @@ test("RunDetails", async ({ app: p }) => {
     definition_id: id,
     input: {},
   });
+  track(id, "run", workflow_id);
   await button(p, "Run history").click();
   await button(p, "Open run " + workflow_id).click();
   await expect(p.getByRole("heading", { name: "Run details" })).toBeVisible();

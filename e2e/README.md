@@ -57,6 +57,8 @@ The default Chromium project uses Google Chrome at `/usr/bin/google-chrome-stabl
 
 The main journeys sign in through Keycloak in isolated browser contexts. The [browser catalog](ui/catalog.mjs) groups related cases by editor or management screen and signs in once per group. Each group restores the controls it changes or discards its test page. Two workers run concurrently. The [editor tests](ui/catalog.spec.ts) seed synthetic drafts through Studio APIs and use real browser controls to edit and publish. Tests also exercise run detail links, the review team screen and [management forms](ui/management.ts). The MCP group temporarily enables personal access for the synthetic team if necessary. The variable tests write synthetic values and remove them through the API. They leave external webhook delivery, real invitations, provider credentials and CSV imports untouched.
 
+Browser teardown releases edit leases and closes pages, even if restoring a form fails. The suite tracks synthetic variables, the run started from Run history tests and changes to personal MCP access for recovery.
+
 On a failure after team selection, the runner attempts to capture a screenshot of Studio with input fields masked. Reports can still contain account details and test data. Keep them private. API credentials and browser login state are held in memory. Traces and video are off.
 
 ## Choosing a profile

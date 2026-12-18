@@ -162,8 +162,11 @@ for (const section of new Set(catalog.map((r) => r.section))) {
     });
     test.afterAll(async () => {
       try {
-        await restore?.();
-        await release?.();
+        try {
+          await restore?.();
+        } finally {
+          await release?.();
+        }
       } finally {
         await page?.close();
       }

@@ -13,9 +13,12 @@ export const test = base.extend<{ app: Page }>({
   app: async ({ page }, use, info) => {
     await login(page);
     const release = watchLeases(page);
-    await use(page);
-    await captureFailure(page, info);
-    await release();
+    try {
+      await use(page);
+      await captureFailure(page, info);
+    } finally {
+      await release();
+    }
   },
 });
 export async function post(page: Page, route: string, data: unknown) {

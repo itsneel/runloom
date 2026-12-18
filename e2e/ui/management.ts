@@ -1,3 +1,4 @@
+import { track } from "../lifecycle.mjs";
 import { setTimeout } from "node:timers/promises";
 import { expect, type Page, type Locator } from "@playwright/test";
 import { button } from "./fixtures";
@@ -49,6 +50,11 @@ export async function openArea(p: Page, section: string) {
     expect(resp.ok()).toBeTruthy();
     const { enabled } = await resp.json();
     if (!enabled) {
+      const restored = track(
+        process.env.E2E_RUN + "-ui-mcp",
+        "access",
+        "disabled",
+      );
       await button(p, "Enable for me").click();
       await expect(check(p, "Select all permissions")).toBeEnabled();
       return async () => {
@@ -57,6 +63,7 @@ export async function openArea(p: Page, section: string) {
           data: { enabled: false },
         });
         expect(r.ok()).toBeTruthy();
+        restored();
       };
     }
   }
@@ -425,6 +432,7 @@ async function variable(p: Page, d: Locator, { kind, label }: Row) {
     return;
   }
   const url = "/api/v1/studio/environment/" + id;
+  const removed = track(id.toLowerCase().replaceAll("_", "-"), "variable", id);
   const [response] = await Promise.all([
     p.waitForResponse(
       (r) =>
@@ -450,6 +458,7 @@ async function variable(p: Page, d: Locator, { kind, label }: Row) {
       deleted = await p.request.delete(url, { headers: headers() });
     }
     expect(deleted.status(), "Delete the test variable").toBe(200);
+    removed();
   }
 }
 export async function management(p: Page, row: Row) {
