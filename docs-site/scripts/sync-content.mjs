@@ -1,4 +1,4 @@
-// Ordinary builds prepare only the four public contracts. Full sync also imports guides.
+// Builds use the reviewed manifest. Explicit full sync discovers links and updates hashes.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const root = path.resolve(project, '..');
 const check = process.argv.includes('--check');
+const prepare = process.argv.includes('--prepare');
 const contractsOnly = process.argv.includes('--contracts-only');
 const contracts = new Map([
   ['server/workflows/internal/api/studio.openapi.json', 'studio.json'],
@@ -17,14 +18,19 @@ const contracts = new Map([
 const snapshotPath = path.join(project, 'content/snapshot.json');
 const manifest = {};
 const digest = (data) => createHash('sha256').update(data).digest('hex');
+// Go snippets and the license stay tracked. Everything else in the manifest is generated.
+function generated(destination) {
+  return destination.startsWith('content/') && !destination.endsWith('.go');
+}
 async function copy(source, destination) {
   const data = await fs.readFile(path.join(root, source));
   manifest[source] = { destination, sha256: digest(data) };
   const target = path.join(project, destination);
   if (check) {
-    // A clean checkout has no generated contracts. The manifest still checks their hashes.
-    if (contracts.has(source) && !(await fileExists(target))) return;
-    if (!(await fs.readFile(target)).equals(data)) throw new Error(`Stale snapshot: ${source}`);
+    // A clean checkout has no generated files. The manifest still checks their hashes.
+    if (!generated(destination) || (await fileExists(target))) {
+      if (!(await fs.readFile(target)).equals(data)) throw new Error(`Stale snapshot: ${source}`);
+    }
   } else {
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.writeFile(target, data);
@@ -35,15 +41,30 @@ async function fileExists(file) {
   return (await fs.stat(file, { throwIfNoEntry: false })) !== undefined;
 }
 
-async function syncContracts() {
+async function syncInputs() {
   // A prepared standalone directory can be built without the repository.
   const standalone =
-    contractsOnly &&
+    (prepare || contractsOnly) &&
     !(await fileExists(path.join(root, 'server'))) &&
     !(await fileExists(path.join(root, 'spec')));
-  const snapshot = standalone && JSON.parse(await fs.readFile(snapshotPath, 'utf8'));
-  for (const [source, name] of contracts) {
-    const destination = `content/contracts/${name}`;
+  const snapshot = (standalone || prepare) && JSON.parse(await fs.readFile(snapshotPath, 'utf8'));
+  const inputs = new Map(
+    [...contracts].map(([source, name]) => [source, 'content/contracts/' + name]),
+  );
+  if (prepare) {
+    for (const [source, { destination }] of Object.entries(snapshot)) {
+      if (!generated(destination) || contracts.has(source)) continue;
+      if (
+        path.isAbsolute(source) ||
+        source.split('/').includes('..') ||
+        (destination !== 'content/imported/' + path.basename(source) &&
+          destination !== 'content/sources/' + source)
+      )
+        throw new Error('Invalid docs input: ' + source);
+      inputs.set(source, destination);
+    }
+  }
+  for (const [source, destination] of inputs) {
     if (standalone) {
       const target = path.join(project, destination);
       if (
@@ -51,17 +72,18 @@ async function syncContracts() {
         digest(await fs.readFile(target)) !== snapshot[source]?.sha256
       )
         throw new Error(
-          `Missing or stale ${destination}. Run make sync-docs-contracts before building the image. If the source changed, run make sync-docs in a full checkout to refresh the recorded hashes.`,
+          `Missing or stale ${destination}. Run make prepare-docs before building the image. If the source changed, run make sync-docs in a full checkout to refresh the recorded hashes.`,
         );
     } else {
       await copy(source, destination);
     }
   }
+  return inputs.size;
 }
 
-if (contractsOnly) {
-  await syncContracts();
-  console.log(`Prepared ${contracts.size} public contracts.`);
+if (prepare || contractsOnly) {
+  const count = await syncInputs();
+  console.log('Prepared ' + count + ' public docs inputs.');
 } else {
   await syncAll();
 }
@@ -83,7 +105,7 @@ async function syncAll() {
     });
   }
   // Register the contract snapshots first so links in guides reuse their destinations.
-  await syncContracts();
+  await syncInputs();
   for (const source of attachments) {
     if (Object.hasOwn(manifest, source)) continue;
     // Only explicitly linked public source documents; never credential or runtime files.

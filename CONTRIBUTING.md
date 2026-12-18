@@ -12,6 +12,18 @@ Contributions to the Go runtime, Angular studio, JSON contract, examples, and do
 
 Use synthetic inputs and local credentials. Never include secrets, real customer data, Temporal histories containing private data, or runtime database files in an issue or pull request. See [config.example.yaml](config.example.yaml), [mounted configuration](docs/deployment.md#mounted-application-configuration), and [the database guide](docs/database.md). Native commands read this YAML only when `RUNLOOM_CONFIG_FILE` points to it.
 
+## Commit messages
+
+Start with a short action and its outcome, such as `Restore missing guides before the docs build`. For a larger change, leave a blank line and explain why it matters, what you verified and any steps users need to take.
+
+To enable the optional [commit template](.github/commit-template.txt) for this clone, run the following command from the repository root.
+
+```sh
+git config --local commit.template .github/commit-template.txt
+```
+
+Run `git commit` to open the template in your editor. Supplying a message with `git commit -m` bypasses it.
+
 ## Formatting
 
 Each Node/Angular project owns its Prettier dependency, lockfile, configuration and ignore rules. Install dependencies with `npm ci` inside that project, then run `npm run format` or `npm run format:check`. Go uses the standard `gofmt` tool. There is no root npm package, automatic commit-formatting hook or GitHub Actions formatting workflow.
@@ -152,7 +164,7 @@ The workflow checks the tags before reserving the application version. After ver
 
 ## Pull requests and review
 
-The independent documentation application lives in `docs-site/`. Run `make test-docs` and `make test-docs-browser` for changes to its UI or rendering. Edit guides in `docs/` and contracts in their owning projects. Docs builds generate the three OpenAPI files and workflow schema in the ignored `docs-site/content/contracts/` directory from the public JSON sources. No server build is required. Run `make sync-docs` to refresh guide snapshots and source hashes, then `make check-docs-sync` to check for drift. New introductory tutorials belong in `docs-site/content/`. See [documentation maintenance](docs-site/README.md).
+The independent documentation application lives in `docs-site/`. Run `make test-docs` and `make test-docs-browser` for changes to its UI or rendering. Edit guides in `docs/` and contracts in their owning projects. Tests and builds prepare ignored guides, linked references and public contracts from the inputs listed in `docs-site/content/snapshot.json`. No server build is required. Run `make sync-docs` after editing those inputs to refresh the manifest and discover changed links, then `make check-docs-sync` to check for drift. Commit the updated manifest alongside the source changes. New introductory tutorials belong in `docs-site/content/`. See [documentation maintenance](docs-site/README.md).
 
 The independent product website lives in `Website/`. Run `make setup-website` and `make test-website` for website changes; use its documented Playwright checks for interactive or responsive changes. Keep it independent of the studio/backend, avoid unsupported product claims, and do not add it to the product's container or Helm builds. See [website development](Website/README.md).
 

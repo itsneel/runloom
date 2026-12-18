@@ -1,0 +1,36 @@
+
+# Subject
+# Start with a verb and name the outcome. Aim for 72 characters or less.
+# Small change? Stop after the subject. All prompts below are optional.
+
+# Why
+# Who ran into the problem, and under what conditions?
+# What failed or was difficult before this change?
+
+# What changed
+# Describe the new behavior and the decision that made it possible.
+# Mention a trade-off only if it helps explain the decision.
+
+# Compatibility and rollout
+# Could this affect published workflows, active runs, Temporal replay,
+# API clients or stored data? Note any migration or rollback steps.
+
+# Verification
+# Which checks did you run, and what did they show?
+# Mention any important case you could not verify and why.
+
+# Related work
+# Use Refs #123 for context. Use Fixes #123 only to close that issue.
+# Keep secrets, private run payloads and customer details out of commits.
+#
+# Example
+# Restore missing guides before building the docs site
+#
+# A clean checkout lacks the generated guides. Read the tracked
+# snapshot before packaging so Docker can build from docs-site alone.
+#
+# Existing build commands still work. Direct Docker users can run
+# make prepare-docs before collecting the build context.
+#
+# Built the image from a clean checkout and verified all 82 served
+# source files against the repository.

@@ -147,9 +147,9 @@ test('Studio destinations accept HTTPS and loopback only, never embedded secrets
   ])
     assert.equal(safeStudioUrl(url), null, url);
 });
-test('contract preparation requires no npm workspace or sibling build', async () => {
+test('docs preparation requires no npm workspace or sibling build', async () => {
   const pkg = JSON.parse(await read('package.json'));
-  assert.match(pkg.scripts.content, /^npm run sync:contracts && /);
+  assert.match(pkg.scripts.content, /^npm run sync:inputs && /);
   assert.equal(pkg.workspaces, undefined);
   for (const version of Object.values({ ...pkg.dependencies, ...pkg.devDependencies }))
     assert.doesNotMatch(version, /^(?:file:|link:|workspace:)/);

@@ -23,12 +23,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Keep history for the PR merge base, but only check out the selector.
+          # Keep history for the PR merge base, but only check out the selector, its tests and the docs input list.
           fetch-depth: 0
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /scripts/select_pr_tests.py
             /scripts/tests/pr-unit-tests.py
+            /docs-site/content/snapshot.json
       - name: Check selection rules
         run: python3 -B scripts/tests/pr-unit-tests.py
       - name: Select projects from the complete PR diff
@@ -97,6 +98,6 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm test
-      - name: Build documentation with the repository contracts
+      - name: Build documentation with the repository guides, references and contracts
         if: matrix.project == 'docs-site'
         run: npm run build

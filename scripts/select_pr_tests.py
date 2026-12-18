@@ -1,6 +1,7 @@
 """Select existing unit-test projects from the complete pull request diff."""
 import json
 import os
+from pathlib import Path
 import subprocess
 
 AUTH_CLIENTS = ("server/assistant", "server/auth", "server/management", "server/workflows")
@@ -29,12 +30,17 @@ PROJECTS.update({
     "examples": ("server/workflows", "studio/projects/workflows", "docs-site"),
     "docs": ("docs-site",),
 })
+# Generated docs inputs can live in otherwise independent projects.
+SNAPSHOT = Path(__file__).resolve().parents[1] / "docs-site/content/snapshot.json"
+DOCS_INPUTS = {source for source in json.loads(SNAPSHOT.read_text()) if not source.endswith(".go")}
 PROSE = {"README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md"}
 
 
 def select(paths):
     selected = set()
     for path in paths:
+        if path in DOCS_INPUTS:
+            selected.add("docs-site")
         if path in PROSE:
             continue
         if path == "spec/workflow.schema.json":
