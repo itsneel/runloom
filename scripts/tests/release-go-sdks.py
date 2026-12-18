@@ -103,9 +103,16 @@ exec "$REAL_GIT" "$@"
         for gomod in consumers:
             requirements = json.loads(run("go", "mod", "edit", "-json", gomod))["Require"]
             if any(pin["Path"] == module for pin in requirements):
-                sums = gomod.with_suffix(".sum").read_text().splitlines()
-                assert f"{module} {version} {info['Sum']}" in sums, gomod
-                assert f"{module} {version}/go.mod {info['GoModSum']}" in sums, gomod
+                sumfile = gomod.with_suffix(".sum")
+                sums = sumfile.read_text().splitlines()
+                for suffix, key in (("", "Sum"), ("/go.mod", "GoModSum")):
+                    expected = f"{module} {version}{suffix} {info[key]}"
+                    if expected not in sums:
+                        raise AssertionError(
+                            f"{sumfile.relative_to(work)}: missing or stale {module} {version}{suffix} checksum. "
+                            "If SDK contents changed, bump the affected version in scripts/vendor-observability.mjs "
+                            "and run node scripts/vendor-observability.mjs to refresh consumers."
+                        )
                 found = True
         assert found, module
 
