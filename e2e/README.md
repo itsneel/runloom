@@ -16,4 +16,8 @@ Use `make e2e-list` to see unique case IDs, modules and the smallest profile tha
 
 ## Cleanup and recovery
 
-Each run uses a new prefix. The runner deletes its journaled drafts through Studio and retires published fixtures. Published versions, execution records, audit history and the test team remain under normal retention rules. After an interrupted run, use `make e2e-cleanup` to retry journaled workflow cleanup. Wait for outstanding edit leases to expire before retrying. Other resources use per-test cleanup and may need inspection after a forced shutdown. No team-wide delete or database reset runs.
+Each selected suite signs in, checks deployment health and verifies the reserved team. Setup retries outstanding cleanup before any tests start. Teardown runs after each suite, including on test failure. It signs in again, cleans up recorded fixtures and stops the command if any remain. The next suite waits for teardown to succeed.
+
+The test workers record resource IDs in a private team-specific cleanup journal. A completed per-test cleanup removes the corresponding obligation. The runner deletes test drafts and retires published fixtures through Studio. The team, immutable releases, execution records, revoked credentials, audit history and local reports remain under normal retention rules.
+
+After an interruption, the next setup retries outstanding work. Use `make e2e-cleanup` for immediate recovery without running tests. Wait for any outstanding edit leases to expire before retrying. A hard stop between server creation and recording a generated ID can require manual inspection of the reserved team. The runner never resets a database or purges an entire team.
