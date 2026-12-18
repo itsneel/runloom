@@ -21,7 +21,7 @@
   },
   "docs/assistant.md": {
     "destination": "content/imported/assistant.md",
-    "sha256": "be704e2c875486ce329c1e2f43c36083b11ffb604101dd9680063bf1d7ad8e12"
+    "sha256": "c7eb905363cad92d5a8147857dc3b08936fe78de17aeff659e3d4b6e0866f044"
   },
   "docs/database-connections.md": {
     "destination": "content/imported/database-connections.md",
@@ -237,7 +237,7 @@
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
-    "sha256": "467c63e9a5f131d611fb769b1876ecc87855fc54d1771eef459c80df180c0d6c"
+    "sha256": "702eb105ad6082a950da50f26950aac9d7df629295838ae2980e78f5655b38a7"
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",

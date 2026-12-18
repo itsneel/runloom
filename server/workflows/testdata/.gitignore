@@ -1,0 +1,21 @@
+# make sync-workflow-testdata reads these literal paths. Keep service-specific fixtures tracked.
+/deploy/llm-pricing.example.json
+/examples/ai-decision-modes.json
+/examples/data-building.json
+/examples/email-notification.json
+/examples/employee-onboarding.json
+/examples/external-api.json
+/examples/inputs/customer-and-reviewer.json
+/examples/inputs/greeting.json
+/examples/inputs/order.json
+/examples/javascript-transform.json
+/examples/order-signals.json
+/examples/parallel-greeting.json
+/examples/parent-with-parallel-subworkflows.json
+/examples/parent-with-subworkflow.json
+/examples/parent-with-two-subworkflows.json
+/examples/reusable-greeting.json
+/examples/schedules/hourly-greeting.json
+/examples/schedules/weekday-greetings.json
+/examples/typed-prompt.json
+/spec/schedule.schema.json

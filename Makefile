@@ -328,6 +328,16 @@ verify: check test-go-race build-ui docker-config helm-lint
 check-branding:
 	node scripts/check-branding.mjs
 
+.PHONY: sync-workflow-testdata
+sync-workflow-testdata:
+	$(MAKE) -C server/workflows sync-testdata
+
+# These targets run Go directly or copy the service before testing.
+test-security-live test-edit-locks test-api-docs test-email test-llm-costs test-llm-costs-live \
+test-consumer test-keycloak-live test-temporal-live test-code test-building test-building-live \
+test-services-live test-k8s-services test-database-connections test-authoring check-service-boundaries: sync-workflow-testdata
+test-authoring: sync-assistant-contract
+
 test-go:
 	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup; do $(MAKE) -C $$dir test || exit $$?; done
 
@@ -674,6 +684,7 @@ run-management:
 run-gateway:
 	$(MAKE) -C server/gateway run
 check-service-boundaries:
+	$(NODE) --test scripts/tests/workflow-testdata.test.mjs
 	$(NODE) scripts/check-service-boundaries.mjs
 .PHONY: test-database-connections
 test-database-connections:

@@ -9,9 +9,34 @@ build:
 	$(GO) build -mod=vendor -o bin/runloom-workflows ./cmd/workflows
 	$(GO) build -mod=vendor -o bin/runloom-worker ./cmd/worker
 	$(GO) build -mod=vendor -o bin/runloom-code ./cmd/code
-test:
+
+# The anchored JSON paths in .gitignore are the list of generated fixtures.
+.PHONY: sync-testdata
+sync-testdata:
+	@set -eu; \
+	files=$$(sed -n '/\.\./d; s|^/\([a-zA-Z0-9_./-]*\.json\)$$|\1|p' testdata/.gitignore); \
+	test -n "$$files"; \
+	if [ ! -d ../../examples ] && [ ! -f ../../server/workflows/Makefile ]; then \
+		for file in $$files; do \
+			test -s "testdata/$$file" || { echo "Run make sync-workflow-testdata before copying Workflows. Missing $$file" >&2; exit 1; }; \
+		done; \
+		exit 0; \
+	fi; \
+	for file in $$files; do \
+		test -s "../../$$file" || { echo "Missing or empty workflow test input: $$file" >&2; exit 1; }; \
+	done; \
+	for file in $$files; do \
+		src="../../$$file"; dst="testdata/$$file"; \
+		cmp -s "$$src" "$$dst" && continue; \
+		mkdir -p "$$(dirname "$$dst")"; \
+		tmp=$$(mktemp "$$dst.XXXXXX"); trap 'rm -f "$$tmp"' EXIT; \
+		cp "$$src" "$$tmp"; mv -f "$$tmp" "$$dst"; \
+		trap - EXIT; \
+	done
+
+test: sync-testdata
 	$(GO) test -mod=vendor ./...
-race:
+race: sync-testdata
 	$(GO) test -mod=vendor -race ./...
 vet:
 	$(GO) vet -mod=vendor ./...
