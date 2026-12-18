@@ -4,9 +4,9 @@ import {mkdtemp, mkdir, cp, readFile, writeFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {spawnSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const versions={'go-auth':'v0.1.4','go-observability':'v0.2.2'};
+const versions={'go-auth':'v0.1.5','go-observability':'v0.2.3'};
 const tmp=await mkdtemp(resolve(tmpdir(),'runloom-sdk-release-'));
 const run=(cmd,args,cwd,env=process.env)=>{const r=spawnSync(cmd,args,{cwd,env,stdio:'inherit'});if(r.status!==0)throw new Error(`${cmd} failed`)};
 try {
@@ -22,9 +22,13 @@ try {
   run('zip',['-qrD',resolve(dest,version+'.zip'),module+'@'+version],resolve(tmp,'stage'));
  }
  const env={...process.env,GOWORK:'off',GONOSUMDB:'github.com/itsneel/runloom/sdk/*',GOPROXY:`file://${tmp}/proxy,https://proxy.golang.org`,GOMODCACHE:resolve(tmp,'cache')};
- for(const name of ['auth','workflows','management','gateway','assistant']) {
-  const dir=resolve(root,'server',name);
-  run('go',['mod','edit',`-require=github.com/itsneel/runloom/sdk/go-observability@${versions['go-observability']}`],dir,env);
+ for(const project of ['server/auth','server/workflows','server/management','server/gateway','server/assistant','tools/runloom-operator']) {
+  const dir=resolve(root,project);
+  const {Require=[]}=JSON.parse(execFileSync('go',['mod','edit','-json'],{cwd:dir,env,encoding:'utf8'}));
+  for(const [name,version] of Object.entries(versions)) {
+   const module=`github.com/itsneel/runloom/sdk/${name}`;
+   if(Require.some(pin=>pin.Path===module)) run('go',['mod','edit',`-require=${module}@${version}`],dir,env);
+  }
   run('go',['mod','tidy'],dir,env);
   run('go',['mod','vendor'],dir,env);
  }
