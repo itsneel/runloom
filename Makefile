@@ -749,8 +749,13 @@ delete-preview-tags:
 	python3 scripts/release-channel.py delete-previews
 
 # Live E2E suites use an existing development release on the build Mac.
-.PHONY: e2e e2e-api e2e-ui e2e-smoke e2e-regression e2e-failed e2e-report e2e-check e2e-cleanup
-e2e e2e-api e2e-ui e2e-smoke e2e-regression e2e-failed e2e-report e2e-check e2e-cleanup: export E2E_MODULE := $(MODULE)
-e2e e2e-api e2e-ui e2e-smoke e2e-regression e2e-failed e2e-report e2e-check e2e-cleanup: export E2E_BROWSER := $(BROWSER)
-e2e e2e-api e2e-ui e2e-smoke e2e-regression e2e-failed e2e-report e2e-check e2e-cleanup:
+.PHONY: e2e e2e-api e2e-ui e2e-smoke e2e-quick e2e-regression e2e-failed e2e-report e2e-check e2e-cleanup
+e2e e2e-api e2e-ui e2e-smoke e2e-quick e2e-regression e2e-failed e2e-report e2e-check e2e-cleanup: export E2E_MODULE := $(MODULE)
+e2e e2e-api e2e-ui e2e-smoke e2e-quick e2e-regression e2e-failed e2e-report e2e-check e2e-cleanup: export E2E_BROWSER := $(BROWSER)
+e2e e2e-api e2e-ui e2e-smoke e2e-quick e2e-regression e2e-failed e2e-report e2e-check e2e-cleanup:
 	@bash e2e/launch.sh $@
+
+.PHONY: e2e-list
+e2e-list: export E2E_MODULE := $(MODULE)
+e2e-list:
+	cd e2e && node run.mjs e2e-list "$${E2E_MODULE:-all}"

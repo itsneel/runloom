@@ -25,3 +25,10 @@ test("smoke and module filters intersect", () => {
   assert(!use("api", "publish", "workflows", false));
   assert(!use("api", "secret", "management", true));
 });
+
+test("quick includes the smoke subset and excludes regression-only scenarios", () => {
+  const use = filter("e2e-quick", "all", "");
+  assert(use("ui", "Open", "auth", true));
+  assert(use("api", "Create", "auth", false, true));
+  assert(!use("api", "Rotate", "auth", false, false));
+});
