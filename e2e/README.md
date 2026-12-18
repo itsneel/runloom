@@ -10,7 +10,7 @@ Run the Make targets at the repository root. The launcher sends tracked files un
 
 ## Running suites
 
-Run `make e2e` for all installed suites, `make e2e-smoke` for critical paths or `make e2e-failed` to replay failures from the last run. A module filter restricts the selected tests. An empty selection or an unfinished test fails the command. Test retries are explicit. A host lock serializes runs.
+Use `make e2e-list` to see unique case IDs, modules and the smallest profile that includes each test. This lists cases without contacting the cluster. Run `make e2e-quick` for smoke plus selected regression cases. Run `make e2e` for all installed suites, `make e2e-smoke` for critical paths or `make e2e-failed` to replay failures from the last run. A module filter restricts the selected tests. An empty selection or an unfinished test fails the command. Test retries are explicit. A host lock serializes runs.
 
 `make e2e-report` copies the latest single-file Allure report to the desktop checkout at `e2e/.results/index.html`. On the build host it prints the report path. Reports include a deployed image inventory. The private state directory contains prior results and history. Keep it local and remove old report directories when no longer needed.
 

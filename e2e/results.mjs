@@ -20,10 +20,11 @@ export function filter(target, module, state) {
         .map((t) => t.id)
     : [];
   if (retry && !failed.length) throw Error("No failed tests to rerun");
-  return (suite, name, group, smoke) =>
+  return (suite, name, group, smoke, quick) =>
     (!retry || failed.includes(suite + "/" + name)) &&
     (module === "all" || group === module) &&
-    (target !== "e2e-smoke" || smoke);
+    (target !== "e2e-smoke" || smoke) &&
+    (target !== "e2e-quick" || smoke || quick);
 }
 
 export function report(state, id, results) {
