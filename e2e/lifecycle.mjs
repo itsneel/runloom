@@ -53,7 +53,8 @@ function parse(line) {
   return { kind, owner, id, line };
 }
 
-async function remove({ kind, id, owner }, auth, request) {
+async function remove(entry, auth, request) {
+  const { kind, id, owner } = entry;
   const studio = base + "/api/v1/studio";
   const team =
     "/orgs/" +
@@ -87,10 +88,22 @@ async function remove({ kind, id, owner }, auth, request) {
     const result = await send(path, "GET");
     if (!result.ok) return result.status === 404;
     const run = await result.json();
-    if (run.definition_id !== owner) return false;
     if (run.temporal_status === "running") {
-      if (!(await send(path + "/cancel", "POST", {})).ok) return false;
-      return false; // Recheck the terminal state before deleting its definition.
+      if (entry.cancelRequested) return false;
+      // The live response nests definition_id inside state. Check the persisted
+      // owner as well, since the workflow might still be initializing.
+      if (run.state?.definition_id && run.state.definition_id !== owner)
+        return false;
+      const history = await send(path + "/history", "GET");
+      if (!history.ok) return false;
+      const { run: record } = await history.json();
+      if (
+        record?.definition_id !== owner ||
+        record?.metadata?.team_id !== auth.E2E_TEAM
+      )
+        return false;
+      entry.cancelRequested = (await send(path + "/cancel", "POST", {})).ok;
+      return false; // Confirm the terminal state on the next pass.
     }
     return [
       "completed",
@@ -134,6 +147,13 @@ export async function cleanup(file, auth, request = fetch) {
     if (delay) await sleep(delay);
     const failed = [];
     for (const entry of pending) {
+      if (
+        entry.kind === "definition" &&
+        failed.some((e) => e.kind === "run" && e.owner === entry.id)
+      ) {
+        failed.push(entry);
+        continue;
+      }
       try {
         if (await remove(entry, auth, request)) continue;
       } catch {

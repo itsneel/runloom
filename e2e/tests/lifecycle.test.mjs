@@ -119,3 +119,49 @@ test("invalid resource paths and keys fail closed before any requests", async (t
     );
   }
 });
+
+test("cancel only a matching run, then wait for termination before removing its draft", async (t) => {
+  const file = ledger(t, [owner, "run " + owner + " execution"]);
+  let canceled = false,
+    terminal = false;
+  const calls = [];
+  await cleanup(file, auth, async (url, opts) => {
+    calls.push(opts.method);
+    if (url.endsWith("/history"))
+      return Response.json({
+        run: { definition_id: owner, metadata: { team_id: "team" } },
+      });
+    if (opts.method === "GET") {
+      terminal = canceled;
+      return Response.json({
+        temporal_status: terminal ? "canceled" : "running",
+        state: { definition_id: owner },
+      });
+    }
+    if (url.endsWith("/cancel")) canceled = true;
+    if (opts.method === "DELETE") assert.equal(terminal, true);
+    return new Response();
+  });
+  assert.deepEqual(calls, ["GET", "GET", "POST", "GET", "DELETE"]);
+});
+
+test("refuse cancellation on a team mismatch and retain the dependent draft", async (t) => {
+  const file = ledger(t, [owner, "run " + owner + " execution"]);
+  const writes = [];
+  await assert.rejects(
+    cleanup(file, auth, async (url, opts) => {
+      if (opts.method !== "GET") writes.push(opts.method);
+      if (url.endsWith("/history"))
+        return Response.json({
+          run: { definition_id: owner, metadata: { team_id: "other-team" } },
+        });
+      return Response.json({
+        temporal_status: "running",
+        state: { definition_id: owner },
+      });
+    }),
+    /Cleanup incomplete/,
+  );
+  assert.deepEqual(writes, []);
+  assert.match(readFileSync(file, "utf8"), /execution/);
+});
