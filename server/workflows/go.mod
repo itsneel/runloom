@@ -13,7 +13,7 @@ require (
 	github.com/go-jose/go-jose/v4 v4.1.6
 	github.com/go-sql-driver/mysql v1.9.3
 	github.com/google/uuid v1.6.0
-	github.com/itsneel/runloom/sdk/go-auth v0.1.2
+	github.com/itsneel/runloom/sdk/go-auth v0.1.3
 	github.com/itsneel/runloom/sdk/go-observability v0.2.2
 	github.com/jackc/pgx/v5 v5.8.0
 	github.com/modelcontextprotocol/go-sdk v1.9.0

@@ -11,6 +11,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/itsneel/runloom/auth/internal/config"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 	"io"
 	"net/http"
 	"net/url"
@@ -40,7 +42,7 @@ func NewClient(endpoint, role, tokenFile string) (*Client, error) {
 	if err != nil || len(strings.TrimSpace(string(b))) < 32 {
 		return nil, fmt.Errorf("service credential file is missing or invalid")
 	}
-	return &Client{URL: strings.TrimRight(endpoint, "/"), Role: role, Token: strings.TrimSpace(string(b)), HTTP: &http.Client{Transport: observability.InternalTransport(nil, endpoint), Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+	return &Client{URL: strings.TrimRight(endpoint, "/"), Role: role, Token: strings.TrimSpace(string(b)), HTTP: &http.Client{Transport: observability.InternalTransport(servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME")).Transport(nil), endpoint), Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
 func (c *Client) call(ctx context.Context, path string, input, output any) error {

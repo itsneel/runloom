@@ -98,6 +98,13 @@
 {{- if $.Values.observability.enabled -}}
 {{- $_ := set $c "RUNLOOM_TELEMETRY_ENDPOINT" "http://127.0.0.1:4318" -}}
 {{- end -}}
+{{- if (($.Values.internalMTLS | default dict).enabled | default false) -}}
+{{- $_ := set $c "RUNLOOM_INTERNAL_MTLS_NAME" (printf "%s-%s" (include "runloom.fullname" $) $component) -}}
+{{- if eq $component "auth" }}{{ $_ := set $c "RUNLOOM_GATEWAY_URL" (printf "https://%s-api:8443" (include "runloom.fullname" $)) }}{{ end -}}
+{{- range $key := list "RUNLOOM_AUTH_URL" "RUNLOOM_WORKFLOWS_URL" "RUNLOOM_MANAGEMENT_URL" "RUNLOOM_WORKER_URL" "RUNLOOM_ASSISTANT_URL" -}}
+{{- if hasKey $c $key }}{{ $_ := set $c $key (replace "http://" "https://" (get $c $key)) }}{{ end -}}
+{{- end -}}
+{{- end -}}
 {{- toYaml $c -}}
 {{- end -}}
 {{- end -}}

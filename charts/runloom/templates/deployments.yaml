@@ -99,22 +99,25 @@ spec:
               value: /etc/runloom/config.yaml
           {{- end }}
           startupProbe:
-            httpGet: {path: /healthz, port: http}
+            {{- include "runloom.probe" (dict "root" $ "role" $component "path" "/healthz") | nindent 12 }}
             periodSeconds: 5
             failureThreshold: 60
           livenessProbe:
-            httpGet: {path: /healthz, port: http}
+            {{- include "runloom.probe" (dict "root" $ "role" $component "path" "/healthz") | nindent 12 }}
             periodSeconds: 10
             timeoutSeconds: 3
           readinessProbe:
-            httpGet:
-              path: {{ if $isUI }}/healthz{{ else if $vault }}/readyz/vault{{ else }}/readyz{{ end }}
-              port: http
+            {{- $ready := "/readyz" }}
+            {{- if $isUI }}{{ $ready = "/healthz" }}{{ else if $vault }}{{ $ready = "/readyz/vault" }}{{ end }}
+            {{- include "runloom.probe" (dict "root" $ "role" $component "path" $ready) | nindent 12 }}
             periodSeconds: 5
             timeoutSeconds: 5
           resources:
             {{- toYaml $settings.resources | nindent 12 }}
           volumeMounts:
+            {{- if and (($.Values.internalMTLS | default dict).enabled | default false) (not $isUI) }}
+            - {name: internal-mtls, mountPath: /var/run/runloom-mtls, readOnly: true}
+            {{- end }}
             {{- if eq $component "workflows" }}
             {{- range $i,$mount := $.Values.reviewDashboard.uploads.mounts }}
             - name: review-files-{{ $i }}
@@ -203,6 +206,9 @@ spec:
             - {name: telemetry-logs, mountPath: /var/log/telemetry}
         {{- end }}
       volumes:
+        {{- if and (($.Values.internalMTLS | default dict).enabled | default false) (not $isUI) }}
+        {{- include "runloom.mtlsVolume" (dict "root" $ "role" $component) | nindent 8 }}
+        {{- end }}
         {{- if eq $component "workflows" }}
         {{- range $i,$mount := $.Values.reviewDashboard.uploads.mounts }}
         - name: review-files-{{ $i }}

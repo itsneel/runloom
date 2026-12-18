@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/itsneel/runloom/assistant/internal/config"
 	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 	observability "github.com/itsneel/runloom/sdk/go-observability"
 	"io"
 	"net/http"
@@ -20,7 +22,7 @@ type Authorize func(context.Context, *http.Request, string, string) (Scope, erro
 // Authentication is verified locally; live membership comes from the owner API.
 // No caller identity headers, privileged service token or persisted user token.
 func Authorization(v *runloomauth.Verifier, authURL string) Authorize {
-	client := &http.Client{Transport: observability.InternalTransport(nil, authURL), Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Transport: observability.InternalTransport(servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME")).Transport(nil), authURL), Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	return func(ctx context.Context, r *http.Request, org, team string) (Scope, error) {
 		raw, err := runloomauth.Bearer(r)
 		if err != nil {

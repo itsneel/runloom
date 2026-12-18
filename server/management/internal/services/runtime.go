@@ -7,6 +7,7 @@ import (
 	"github.com/itsneel/runloom/management/internal/access"
 	"github.com/itsneel/runloom/management/internal/api"
 	"github.com/itsneel/runloom/management/internal/config"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 	observability "github.com/itsneel/runloom/sdk/go-observability"
 
 	"github.com/itsneel/runloom/management/internal/model"
@@ -144,7 +145,7 @@ func Serve(ctx context.Context, handler http.Handler) error {
 		case <-done:
 		}
 	}()
-	err = s.ListenAndServe()
+	err = servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME")).Serve(s)
 	close(done)
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil

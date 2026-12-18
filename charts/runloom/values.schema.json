@@ -2,6 +2,19 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
+    "internalMTLS": {
+      "type": "object", "additionalProperties": false,
+      "required": ["enabled", "autoGenerate", "autoRotate", "caValidityDays", "certificateValidityDays", "renewBeforeDays", "rotationSchedule"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "autoGenerate": {"type": "boolean"},
+        "autoRotate": {"type": "boolean"},
+        "caValidityDays": {"type": "integer", "minimum": 3, "maximum": 36500},
+        "certificateValidityDays": {"type": "integer", "minimum": 2, "maximum": 36500},
+        "renewBeforeDays": {"type": "integer", "minimum": 1, "maximum": 36500},
+        "rotationSchedule": {"type": "string", "pattern": "^$|^[^\\s]+( +[^\\s]+){4}$"}
+      }
+    },
     "global": {
       "type": "object",
       "properties": {

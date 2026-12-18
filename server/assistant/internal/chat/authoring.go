@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"github.com/google/uuid"
+	"github.com/itsneel/runloom/assistant/internal/config"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 	"io"
 	"net/http"
 	"net/url"
@@ -57,7 +59,7 @@ type AuthoringClient struct {
 func NewAuthoringClient(base string) *AuthoringClient {
 	u, err := url.Parse(base)
 	valid := err == nil && u.Host != "" && u.User == nil && u.RawQuery == "" && u.Fragment == "" && (u.Scheme == "http" || u.Scheme == "https")
-	return &AuthoringClient{strings.TrimRight(base, "/"), &http.Client{Transport: observability.InternalTransport(nil, base), Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, valid}
+	return &AuthoringClient{strings.TrimRight(base, "/"), &http.Client{Transport: observability.InternalTransport(servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME")).Transport(nil), base), Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, valid}
 }
 
 type authoringError struct {

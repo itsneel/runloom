@@ -6,6 +6,16 @@ global:
   developerMode: false
   # Optional literal private IP:port pairs reachable from the API and worker.
   developerHttpAddresses: []
+# Private Go service traffic only. No additional ingress or public DNS.
+internalMTLS:
+  enabled: false
+  autoGenerate: true
+  autoRotate: true
+  caValidityDays: 3650
+  certificateValidityDays: 90
+  renewBeforeDays: 30
+  # Empty derives the UTC schedule from renewBeforeDays.
+  rotationSchedule: ""
 nameOverride: ""
 assistant:
   enabled: true

@@ -19,6 +19,9 @@ github.com/google/uuid
 github.com/grpc-ecosystem/grpc-gateway/v2/internal/httprule
 github.com/grpc-ecosystem/grpc-gateway/v2/runtime
 github.com/grpc-ecosystem/grpc-gateway/v2/utilities
+# github.com/itsneel/runloom/sdk/go-auth v0.1.3
+## explicit; go 1.27.5
+github.com/itsneel/runloom/sdk/go-auth/servicetls
 # github.com/itsneel/runloom/sdk/go-observability v0.2.2
 ## explicit; go 1.27.5
 github.com/itsneel/runloom/sdk/go-observability

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/itsneel/runloom/gateway/internal/certificates"
 	"github.com/itsneel/runloom/gateway/internal/config"
 	"github.com/itsneel/runloom/gateway/internal/healthcheck"
 	"github.com/itsneel/runloom/gateway/internal/services"
@@ -12,6 +13,12 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "mtls-rotate" {
+		if err := certificates.Run(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if handled, code := healthcheck.Handle(os.Args[1:]); handled {
 		os.Exit(code)
 	}

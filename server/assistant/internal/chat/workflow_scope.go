@@ -3,6 +3,8 @@ package chat
 import (
 	"context"
 	"errors"
+	"github.com/itsneel/runloom/assistant/internal/config"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -24,7 +26,7 @@ type WorkflowAccess func(context.Context, *http.Request, Scope) error
 func WorkflowAuthorization(base string) WorkflowAccess {
 	u, err := url.Parse(base)
 	valid := err == nil && u.Host != "" && u.User == nil && u.RawQuery == "" && u.Fragment == "" && (u.Scheme == "http" || u.Scheme == "https")
-	client := &http.Client{Transport: observability.InternalTransport(nil, base), Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Transport: observability.InternalTransport(servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME")).Transport(nil), base), Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	return func(ctx context.Context, r *http.Request, scope Scope) error {
 		if !valid {
 			return ErrWorkflowUnavailable

@@ -1,11 +1,12 @@
 package services
 
-import observability "github.com/itsneel/runloom/sdk/go-observability"
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"github.com/itsneel/runloom/gateway/internal/config"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
+	observability "github.com/itsneel/runloom/sdk/go-observability"
 	"net/http"
 	"time"
 )
@@ -28,6 +29,22 @@ func Serve(ctx context.Context, handler http.Handler) error {
 	defer telemetry.Close()
 	handler = telemetry.Wrap(handler)
 	s := &http.Server{Addr: config.FromEnv().APIAddress, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
+	// The gateway's public listener remains available to ingress. Auth probes
+	// its private health endpoint with the same transport as other services.
+	identity := servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME"))
+	privateErr := make(chan error, 1)
+	if identity.Name != "" {
+		health := http.NewServeMux()
+		health.Handle("GET /healthz", handler)
+		private := &http.Server{Addr: ":8443", Handler: health, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
+		defer private.Close()
+		go func() {
+			if err := identity.Serve(private); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				privateErr <- err
+				_ = s.Close()
+			}
+		}()
+	}
 	done := make(chan struct{})
 	go func() {
 		select {
@@ -40,6 +57,11 @@ func Serve(ctx context.Context, handler http.Handler) error {
 	}()
 	err = s.ListenAndServe()
 	close(done)
+	select {
+	case e := <-privateErr:
+		return e
+	default:
+	}
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}

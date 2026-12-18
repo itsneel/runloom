@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/healthcheck"
 	"github.com/itsneel/runloom/workflows/internal/services"
@@ -12,6 +13,9 @@ import (
 )
 
 func main() {
+	if handled, code := servicetls.Probe(os.Args[1:]); handled {
+		os.Exit(code)
+	}
 	if handled, code := healthcheck.Handle(os.Args[1:]); handled {
 		os.Exit(code)
 	}

@@ -1,0 +1,72 @@
+{{- $cfg := .Values.internalMTLS | default dict -}}
+{{- if and $cfg.enabled $cfg.autoGenerate }}
+{{- if or (lt (int $cfg.renewBeforeDays) 1) (ge (int $cfg.renewBeforeDays) (int $cfg.certificateValidityDays)) (le (int $cfg.caValidityDays) (add $cfg.certificateValidityDays $cfg.renewBeforeDays)) }}
+{{- fail "internalMTLS requires 0 < renewBeforeDays < certificateValidityDays and caValidityDays > certificateValidityDays + renewBeforeDays" }}
+{{- end }}
+{{- $base := include "runloom.fullname" . -}}
+{{- $roles := list "ca" "auth" "workflows" "management" "api" "worker" -}}
+{{- if .Values.assistant.enabled }}{{ $roles = append $roles "assistant" }}{{ end }}
+{{- range $role := $roles }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $base }}-mtls-{{ $role }}
+type: Opaque
+{{- end }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $base }}-mtls
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $base }}-mtls
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "patch"]
+    resourceNames:
+      {{- range $role := $roles }}
+      - {{ $base }}-mtls-{{ $role }}
+      {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $base }}-mtls
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $base }}-mtls
+subjects:
+  - kind: ServiceAccount
+    name: {{ $base }}-mtls
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $base }}-mtls-{{ .Release.Revision }}
+spec:
+  {{- include "runloom.mtlsJob" . | nindent 2 }}
+{{- if $cfg.autoRotate }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $base }}-tls
+spec:
+  schedule: {{ include "runloom.mtlsSchedule" . | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      {{- include "runloom.mtlsJob" . | nindent 6 }}
+{{- end }}
+{{- end }}

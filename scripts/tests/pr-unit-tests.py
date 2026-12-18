@@ -38,11 +38,11 @@ class ProjectRules(unittest.TestCase):
     def test_public_docs_inputs(self):
         self.check(["CONTRIBUTING.md"], node=["docs-site"])
         self.check(["server/assistant/api/openapi.yaml"], go=["server/assistant"], node=["docs-site"])
-        self.check(["sdk/go-auth/README.md"], go=["sdk/go-auth", "server/assistant", "server/auth", "server/management", "server/workflows"], node=["docs-site"])
+        self.check(["sdk/go-auth/README.md"], go=["sdk/go-auth", "server/assistant", "server/auth", "server/management", "server/workflows", "server/gateway"], node=["docs-site"])
 
     def test_shared_consumers(self):
         clients = ["server/assistant", "server/auth", "server/management", "server/workflows"]
-        self.check(["sdk/go-auth/auth.go"], go=["sdk/go-auth", *clients])
+        self.check(["sdk/go-auth/auth.go"], go=["sdk/go-auth", *clients, "server/gateway"])
         self.check(["sdk/go-observability/go.mod"],
                    go=["sdk/go-observability", *clients, "server/gateway"])
         self.check(["studio/libraries/platform/src/button.ts"], node=[

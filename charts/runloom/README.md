@@ -225,6 +225,10 @@ Execution payloads are encrypted by default using a domain-separated key derived
 
 The local profile uses development credentials, Temporal’s development server and Mailpit. Bundled Keycloak uses the production startup command in both profiles. Do not use that mode for production. Application APIs enforce verified-token login and team permissions. Hosted mode requires HTTPS and an SMTP service for identity email; Google requires its own OAuth client. See [authentication](../../docs/authentication.md) for setup, roles, and remaining production controls.
 
+## Internal service mTLS
+
+Set `internalMTLS.enabled=true` to authenticate private Runloom Go service calls using mutual TLS. The chart uses existing Service names and generates certificates in the namespace. The default 30-day renewal window schedules checks at 02:00 UTC on days 1, 11, 21 and 31 when present. Adjust `internalMTLS.renewBeforeDays` or override `internalMTLS.rotationSchedule`. Plan a maintenance window when switching protocols. See [certificate management and recovery](../../docs/helm-values.md#internal-service-mtls).
+
 ## Autoscaling, availability and ingress
 
 Chart 0.3.0 includes `autoscaling/v2` HPAs, `policy/v1` disruption budgets, per-workload ServiceAccounts, explicit rolling-update settings and optional topology spreading. Existing application ConfigMaps, Secret mounts, health probes, bootstrap Job, dependency PVCs and ingress remain part of the chart. No Kubernetes API permissions are granted to application accounts, and token automounting is disabled. Database bootstrap hooks also have token automounting disabled and do not depend on ServiceAccounts created later in the release.
