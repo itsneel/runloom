@@ -1,0 +1,16 @@
+
+# Start with a verb and name the outcome in one short line.
+# For a small change, the subject alone is enough.
+#
+# If context matters, leave a blank line and explain the problem,
+# the change and any action users need to take. Include checks you ran.
+# Link a related issue with "Refs #123" when useful.
+#
+# Example
+# Generate linked docs before building the site
+#
+# Fresh checkouts lack the ignored guide copies. Prepare them from
+# the snapshot so the Docker build can use the docs directory alone.
+#
+# Verified the production build and compared the served files with
+# their repository sources.
