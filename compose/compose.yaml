@@ -29,7 +29,7 @@ services:
       retries: 30
 
   mailpit:
-    image: axllent/mailpit:v1.34
+    image: axllent/mailpit:v1.35
     restart: unless-stopped
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
@@ -87,7 +87,7 @@ services:
       retries: 30
 
   mongodb:
-    image: mongo:8
+    image: mongo:9
     command: ["mongod", "--replSet", "runloom", "--bind_ip_all"]
     restart: unless-stopped
     ports:
