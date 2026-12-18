@@ -34,6 +34,14 @@ func TestMatrix(t *testing.T) {
 			break
 		}
 	}
+	calendar := setup(t, "calendar")
+	for _, tc := range scenarios {
+		if tc.Kind == "schedule" {
+			calendar.save()
+			calendar.publish()
+			break
+		}
+	}
 	runtime := setup(t, "snapshots")
 	for _, tc := range scenarios {
 		if tc.Kind == "run" {
@@ -60,6 +68,8 @@ func TestMatrix(t *testing.T) {
 				if res.StatusCode() != tc.Status {
 					t.Fatalf("expected %d got %d", tc.Status, res.StatusCode())
 				}
+			case "schedule":
+				testCalendar(t, c, calendar.id, tc)
 			case "run":
 				t.Parallel()
 				c.id = runtime.id
@@ -179,4 +189,34 @@ func runSnapshot(t *testing.T, c client, tc scenario) {
 	run := c.get(path + "/history")["run"].(obj)
 	require.Equal(t, started["run_id"], run["temporal_run_id"])
 	require.Equal(t, tc.Want, run["output"])
+}
+
+func testCalendar(t *testing.T, c client, definition string, tc scenario) {
+	body := obj{"name": c.id, "definition_id": definition, "version": 1, "paused": true}
+	for k, v := range tc.Body.(obj) {
+		body[k] = v
+	}
+	path := studio + "/schedules"
+	r := c.call("POST", path, body)
+	if r.IsSuccess() {
+		var created obj
+		require.NoError(t, json.Unmarshal(r.Body(), &created))
+		id := text(created, "id")
+		require.NotEmpty(t, id)
+		path += "/" + id
+		t.Cleanup(func() { c.ok("DELETE", path, nil) })
+		saved := c.get(path)
+		require.Equal(t, true, saved["paused"])
+		require.Equal(t, definition, saved["definition_id"])
+		require.Equal(t, c.id, saved["name"])
+		for _, key := range []string{"cron", "time_zone", "interval_seconds"} {
+			if v, ok := body[key]; ok {
+				require.Equal(t, v, saved[key])
+			}
+		}
+		if body["at"] != nil {
+			require.Equal(t, "2090-05-12T14:30:00Z", saved["at"])
+		}
+	}
+	require.Equal(t, tc.Status, r.StatusCode())
 }

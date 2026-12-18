@@ -220,3 +220,44 @@ for (const [name, body] of Object.entries({
     status: 422,
   });
 }
+
+// Always create paused schedules against a synthetic published workflow.
+// The calendar inputs are absolute future dates, independent of the runner time zone.
+const future = "2090-05-12T14:30:00Z";
+for (const [name, body, valid] of [
+  ["EveryMinute", { interval_seconds: 60 }, true],
+  ["YearlyInterval", { interval_seconds: 31536000 }, true],
+  ["WeekdaysIndia", { cron: "0 9 * * 1-5", time_zone: "Asia/Kolkata" }, true],
+  [
+    "SundaysNewYork",
+    { cron: "0 10 * * 0", time_zone: "America/New_York" },
+    true,
+  ],
+  ["UtcOnce", { at: future }, true],
+  ["OffsetOnce", { at: "2090-05-12T20:00:00+05:30" }, true],
+  ["ShortInterval", { interval_seconds: 59 }],
+  ["LongInterval", { interval_seconds: 31536001 }],
+  ["NegativeInterval", { interval_seconds: -60 }],
+  ["NoFrequency", {}],
+  ["IntervalAndCron", { interval_seconds: 60, cron: "0 9 * * *" }],
+  ["IntervalAndDate", { interval_seconds: 60, at: future }],
+  ["DateAndCron", { cron: "0 9 * * *", at: future }],
+  ["UnknownZone", { cron: "0 9 * * *", time_zone: "Not/A_Zone" }],
+  ["MissingZoneOffset", { at: "2090-05-12T14:30:00" }],
+  ["InvalidDate", { at: "2090-02-30T14:30:00Z" }],
+  ["PastDate", { at: "2000-01-01T00:00:00Z" }],
+  ["CronHasSeconds", { cron: "0 0 9 * * *" }],
+  ["CronTooShort", { cron: "0 9 * *" }],
+  ["Unnamed", { interval_seconds: 60, name: "  " }],
+  ["NameTooLong", { interval_seconds: 60, name: "x".repeat(121) }],
+  ["DraftVersion", { interval_seconds: 60, version: 0 }],
+  ["NegativeVersion", { interval_seconds: 60, version: -1 }],
+]) {
+  interfaces.push({
+    name: "Calendar_" + name,
+    kind: "schedule",
+    group: "schedules",
+    body,
+    status: valid ? 201 : 422,
+  });
+}
