@@ -101,7 +101,7 @@
   },
   "docs/observability.md": {
     "destination": "content/imported/observability.md",
-    "sha256": "e490fbadf55b4d13484073d5f83075f4a24ee24842242a867a17521c67382a29"
+    "sha256": "3ce5895c98e3af210823b67ef5420b1179f6f3736cecda3762b73a8fa1daaa1e"
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",

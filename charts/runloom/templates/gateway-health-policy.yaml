@@ -1,0 +1,22 @@
+{{- $mtls := .Values.internalMTLS | default dict -}}
+{{- if and .Values.observability.enabled $mtls.enabled }}
+# Telemetry isolates all backend pods. Only Auth probes the gateway's private listener.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "runloom.fullname" . }}-gateway-health
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: api
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: auth
+      ports:
+        - {protocol: TCP, port: 8443}
+{{- end }}

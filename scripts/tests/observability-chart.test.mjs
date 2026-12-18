@@ -49,3 +49,25 @@ test('Assistant collector supports operator config and contains no application s
  assert(d.includes('name: custom-collector'));
  assert(r.stdout.includes('values: [api, auth, workflows, management, worker, assistant]'));
 });
+test('only same-release Auth can probe the gateway mTLS port under telemetry isolation',()=>{
+ for(const [telemetry,mtls,prometheus] of [
+  [true,true,true], [true,true,false], [true,false,true], [false,true,false]
+ ]) {
+  const r=render(['--set',`observability.enabled=${telemetry},internalMTLS.enabled=${mtls},observability.prometheus.enabled=${prometheus}`]);
+  assert.equal(r.status,0,'render failed; output withheld');
+  const healthPolicies=r.stdout.split('\n---\n').filter(d=>/^kind: NetworkPolicy$/m.test(d)&&d.includes('8443'));
+  assert.equal(healthPolicies.length,telemetry&&mtls?1:0);
+  if(!healthPolicies.length) continue;
+  const [policy]=healthPolicies;
+  assert.match(policy,/^  name: observe-runloom-gateway-health$/m);
+  assert.match(policy,/^  podSelector:\n    matchLabels:\n      app\.kubernetes\.io\/instance: observe\n      app\.kubernetes\.io\/component: api$/m);
+  assert.equal(policy.slice(policy.indexOf('  ingress:')).trimEnd(),`  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: observe
+              app.kubernetes.io/component: auth
+      ports:
+        - {protocol: TCP, port: 8443}`);
+ }
+});
