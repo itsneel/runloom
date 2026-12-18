@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers/promises";
 import { expect, type Page, type Locator } from "@playwright/test";
 import { button } from "./fixtures";
 import type { catalog } from "./catalog.mjs";
@@ -440,8 +441,15 @@ async function variable(p: Page, d: Locator, { kind, label }: Row) {
     });
     expect((await result.json())[id]).toEqual(data);
   } finally {
-    const deleted = await p.request.delete(url, { headers: headers() });
-    expect(deleted.ok()).toBe(true);
+    // The other browser worker can still be changing this team's drafts.
+    // Retry only conflicts deleting this run's synthetic key, never the save.
+    let deleted = await p.request.delete(url, { headers: headers() });
+    for (const delay of [150, 400, 1000]) {
+      if (deleted.status() !== 409) break;
+      await setTimeout(delay);
+      deleted = await p.request.delete(url, { headers: headers() });
+    }
+    expect(deleted.status(), "Delete the test variable").toBe(200);
   }
 }
 export async function management(p: Page, row: Row) {
