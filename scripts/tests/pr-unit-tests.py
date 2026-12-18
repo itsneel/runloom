@@ -32,7 +32,13 @@ class ProjectRules(unittest.TestCase):
 
     def test_webhook_sdks_are_independent(self):
         self.check(["sdk/go-webhooks/verify.go"], go=["sdk/go-webhooks"])
-        self.check(["sdk/node-webhooks/verify.mjs"], node=["sdk/node-webhooks"])
+        self.check(["sdk/node-webhooks/verify.mjs"], node=["sdk/node-webhooks", "docs-site"])
+        self.check(["sdk/node-webhooks/test.mjs"], node=["sdk/node-webhooks"])
+
+    def test_public_docs_inputs(self):
+        self.check(["CONTRIBUTING.md"], node=["docs-site"])
+        self.check(["server/assistant/api/openapi.yaml"], go=["server/assistant"], node=["docs-site"])
+        self.check(["sdk/go-auth/README.md"], go=["sdk/go-auth", "server/assistant", "server/auth", "server/management", "server/workflows"], node=["docs-site"])
 
     def test_shared_consumers(self):
         clients = ["server/assistant", "server/auth", "server/management", "server/workflows"]

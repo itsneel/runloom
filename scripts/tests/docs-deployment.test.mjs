@@ -29,10 +29,10 @@ test('chart rejects docs subpaths, embedded credentials and the Studio origin', 
     assert.notEqual(spawnSync('helm', ['template', 'check', 'charts/runloom', '--set', setting], {encoding: 'utf8'}).status, 0);
   }
 });
-test('Make prepares docs contracts before Docker and Compose collect the build context', () => {
+test('Make prepares docs inputs before Docker and Compose collect the build context', () => {
   for (const target of ['docker-build-docs', 'docker-up-docs']) {
     const plan = execFileSync('make', ['-n', target, 'DOCKER=docker', 'NODE=node'], {encoding: 'utf8'});
-    const sync = plan.indexOf('node docs-site/scripts/sync-content.mjs --contracts-only');
+    const sync = plan.indexOf('node docs-site/scripts/sync-content.mjs --prepare');
     const build = plan.indexOf(target === 'docker-build-docs' ? 'docker build' : 'docker compose');
     assert(sync >= 0 && sync < build, target);
     if (target === 'docker-build-docs') assert.match(plan, /docker build .* docs-site$/m);

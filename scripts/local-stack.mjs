@@ -50,7 +50,7 @@ export function validateLocalConfig(config, expectedProject = 'runloom-local') {
 // Prepare the docs-only build context before Docker reads it. No npm install is needed.
 export function syncDocsContracts(run = execFileSync) {
   const script = fileURLToPath(new URL('../docs-site/scripts/sync-content.mjs', import.meta.url));
-  run(process.execPath, [script, '--contracts-only']);
+  run(process.execPath, [script, '--prepare']);
 }
 
 export function validateDockerEndpoint(endpoint) {

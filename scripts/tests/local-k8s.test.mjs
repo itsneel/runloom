@@ -33,7 +33,7 @@ test('fresh up orders cluster, independent builds, install, provisioning and con
   assert.deepEqual(of(h, 'docker', 'build').map(c => c.args.at(-1)), ['server/assistant','server/auth','server/auth','server/workflows','server/workflows','server/management','server/gateway','studio/projects/host','studio/projects/workflows','studio/projects/management', 'studio/projects/review', 'studio/projects/platform-admin', 'docs-site']);
   const assistantSync = h.calls.findIndex(c => c.tool === 'make' && c.args.includes('sync-assistant-contract'));
   assert(assistantSync >= 0 && assistantSync < h.calls.indexOf(of(h, 'docker', 'build')[0]));
-  const sync = h.calls.findIndex(c => c.tool === process.execPath && c.args[0].endsWith('/docs-site/scripts/sync-content.mjs') && c.args[1] === '--contracts-only');
+  const sync = h.calls.findIndex(c => c.tool === process.execPath && c.args[0].endsWith('/docs-site/scripts/sync-content.mjs') && c.args[1] === '--prepare');
   assert(sync >= 0 && sync < h.calls.indexOf(of(h, 'docker', 'build')[0]));
   assert(of(h, 'docker', 'build').some(c => c.args.includes('server/auth/Dockerfile.local-admin')));
   assert(of(h, 'docker', 'build').some(c => c.args.includes('server/workflows/Dockerfile.worker')));

@@ -6,5 +6,9 @@
 /src/app/core/content/generated/
 /public/generated/
 /content/contracts/
+/content/imported/
+/content/sources/**
+!/content/sources/**/
+!/content/sources/**/*.go
 *.log
 .DS_Store
