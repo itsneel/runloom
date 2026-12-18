@@ -55,6 +55,18 @@ Run `make e2e-ui` on the desktop to start Playwright on the build Mac. Run `make
 
 The default Chromium project uses Google Chrome at `/usr/bin/google-chrome-stable` when present. Otherwise install the matching Playwright Chromium browser. For optional `BROWSER=firefox` or `BROWSER=webkit`, install the corresponding Playwright browser and its operating system dependencies on the build Mac first. The suite does not install browsers or change the system.
 
-Each case signs in through Keycloak in an isolated browser context. Two cases can run concurrently. The builder cases seed synthetic drafts through Studio APIs and use real browser controls to edit and publish. Tests also exercise run detail links, the review team screen and management forms. They leave external webhook delivery, real invitations, provider credentials and CSV imports untouched.
+The main journeys sign in through Keycloak in isolated browser contexts. The [browser catalog](ui/catalog.mjs) groups related cases by editor or management screen and signs in once per group. Each group restores the controls it changes or discards its test page. Two workers run concurrently. The [editor tests](ui/catalog.spec.ts) seed synthetic drafts through Studio APIs and use real browser controls to edit and publish. Tests also exercise run detail links, the review team screen and [management forms](ui/management.ts). The MCP group temporarily enables personal access for the synthetic team if necessary. The variable tests write synthetic values and remove them through the API. They leave external webhook delivery, real invitations, provider credentials and CSV imports untouched.
 
 On a failure after team selection, the runner attempts to capture a screenshot of Studio with input fields masked. Reports can still contain account details and test data. Keep them private. API credentials and browser login state are held in memory. Traces and video are off.
+
+## Choosing a profile
+
+| Command | API | Browser | Total |
+| --- | ---: | ---: | ---: |
+| `make e2e-smoke` | 20 | 15 | 35 |
+| `make e2e-quick` | 108 | 99 | 207 |
+| `make e2e` | 612 | 430 | 1,042 |
+
+Counts describe the initial expanded catalog. Use `make e2e-list` for the checked-out revision. Profiles overlap. A case represents one independently reported scenario, including individual positive or negative parameter combinations. Replaying a case does not increase the catalog size. A validation case, a UI control interaction and a workflow execution exercise different parts of the system. For example, the HTTP timeout boundary cases submit real definitions to the validator without waiting 900 seconds or contacting another service.
+
+The default development administrator and a temporary service account provide the identities for these checks. The suite does not provision a full set of real user roles, restart cluster services, inject network outages or benchmark concurrent load. The storage and external provider checks validate configuration without requiring live cloud credentials.
