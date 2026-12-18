@@ -747,3 +747,10 @@ list-preview-tags:
 	python3 scripts/release-channel.py list-previews
 delete-preview-tags:
 	python3 scripts/release-channel.py delete-previews
+
+# Live E2E suites use an existing development release on the build Mac.
+.PHONY: e2e e2e-api e2e-ui e2e-smoke e2e-regression e2e-failed e2e-report e2e-check e2e-cleanup
+e2e e2e-api e2e-ui e2e-smoke e2e-regression e2e-failed e2e-report e2e-check e2e-cleanup: export E2E_MODULE := $(MODULE)
+e2e e2e-api e2e-ui e2e-smoke e2e-regression e2e-failed e2e-report e2e-check e2e-cleanup: export E2E_BROWSER := $(BROWSER)
+e2e e2e-api e2e-ui e2e-smoke e2e-regression e2e-failed e2e-report e2e-check e2e-cleanup:
+	@bash e2e/launch.sh $@
