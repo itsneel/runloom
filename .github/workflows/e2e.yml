@@ -6,13 +6,13 @@ on:
       suite:
         description: Tests to run against the existing build Mac cluster
         type: choice
-        options: [smoke, api, ui, regression]
+        options: [smoke, quick, api, ui, regression]
         default: smoke
         required: true
       module:
         description: Optional group filter
         type: choice
-        options: [all, auth, connections, consumer, health, management, mcp, reviews, schedules, webhooks, workflow-builder, workflows]
+        options: [all, ai, auth, connections, consumer, execution, files, health, http, management, mcp, reviews, schedules, signals, webhooks, workflow-builder, workflows]
         default: all
         required: true
       browser:
@@ -68,7 +68,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$SUITE" in
-            api|ui|smoke|regression) ;;
+            api|ui|smoke|quick|regression) ;;
             *) exit 2 ;;
           esac
           [[ "$MODULE" =~ ^[a-z][a-z0-9-]*$ ]]
@@ -81,7 +81,12 @@ jobs:
             printf '## Runloom %s results\n\n' "$SUITE"
             printf 'Group `%s`, browser `%s`\n\n' "$MODULE" "$BROWSER"
             echo '```'
-            awk '/^(PASS|FAIL) (api|ui)\/[a-zA-Z0-9]+ / {print $1, $2} /^[0-9]+\/[0-9]+ passed$/ {print}' "$log"
+            awk '
+              /^(api|ui) (setup|teardown)$/ {print}
+              /^(api|ui) teardown complete / {print $1, $2, $3}
+              /^(PASS|FAIL) (api|ui)\/[a-zA-Z0-9_]+ / {print $1, $2}
+              /^[0-9]+\/[0-9]+ passed$/ {print}
+            ' "$log"
             echo '```'
             if [[ "$rc" != 0 ]]; then echo 'The run failed. See the job log for details.'; fi
           } >> "$GITHUB_STEP_SUMMARY"
