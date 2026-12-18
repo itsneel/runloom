@@ -6,7 +6,7 @@ The website has its own package manifest, lockfile, Angular configuration, sourc
 
 ## Requirements
 
-Use Node.js 26.13.0 with npm 11.20.0 (`nvm install` and `nvm use`). No globally installed Angular CLI is needed. Commands below run inside `Website/` unless stated otherwise.
+Use Node.js 26.14.0 with npm 11.21.3 (`nvm install` and `nvm use`). No globally installed Angular CLI is needed. Commands below run inside `Website/` unless stated otherwise.
 
 ## Local development
 

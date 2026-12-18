@@ -5,7 +5,7 @@ Contributions to the Go runtime, Angular studio, JSON contract, examples, and do
 ## Local setup
 
 1. Fork or clone the repository and create a branch named `feature/<short-description>`.
-2. Install Go 1.27.5 or later, Node.js 26.13.0 (run `nvm install` and `nvm use` from the repository root), npm, and Make. Docker with Compose is needed for container builds and bundled databases. The Temporal CLI is needed for the native local server.
+2. Install Go 1.27.5 or later, Node.js 26.14.0 (run `nvm install` and `nvm use` from the repository root), npm, and Make. Docker with Compose is needed for container builds and bundled databases. The Temporal CLI is needed for the native local server.
 3. Run `make setup` from the repository root to refresh Go dependencies, build the services and install UI dependencies. `make setup-go` performs only the Go preparation and builds; `make vendor-go` refreshes the six standalone vendor trees without building. Refreshing requires network access for uncached dependencies and copies the repository’s local SDK sources into each consuming service. It preserves the service `go.mod` and `go.sum` files and does not add permanent sibling-source replacements. Review and commit the refreshed vendor files with any SDK or dependency changes. Ordinary builds and Docker builds use the prepared vendor trees without refreshing them.
 4. Run `make run-temporal`, `make run-go-worker`, `make run-go-api`, and `make run-ui` in separate terminals from the repository root. Open [the studio](http://localhost:4200). Native development defaults to filesystem storage.
 5. Alternatively, run `make docker-up-go` for the Compose stack using PostgreSQL, or `make docker-up-go-mongo` for application storage in MongoDB. Stop it with `make docker-down-go`.
