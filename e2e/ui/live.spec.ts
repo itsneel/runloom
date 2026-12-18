@@ -80,6 +80,8 @@ test("PublishDraft", async ({ app: p }) => {
   expect(published.ok()).toBe(true);
   await expect(modal).toBeHidden();
   await expect(button(p, "Published v1 · History")).toBeVisible();
+  await button(p, "Finish editing").click();
+  await expect(button(p, "Edit workflow")).toBeVisible();
   await button(p, "Workflows").click();
 });
 test("RunDetails", async ({ app: p }) => {

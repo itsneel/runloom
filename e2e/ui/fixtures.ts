@@ -22,7 +22,7 @@ export const test = base.extend<{ app: Page }>({
     await expect(switcher(page)).toContainText(teamName);
     await page.keyboard.press("Escape");
     await expect(button(page, "Refresh")).toBeEnabled();
-    // Keep only this test's own edit tokens in memory for interrupted journeys.
+    // Page teardown can race Studio's asynchronous unlock. Release only leases held by this journey.
     const leases = new Map<string, string>();
     page.on("request", (req) => {
       const url = new URL(req.url());
@@ -60,7 +60,7 @@ export const test = base.extend<{ app: Page }>({
         .then(() => info.attach("failure", { path, contentType: "image/png" }))
         .catch(() => {});
     }
-    if (info.status !== info.expectedStatus && !page.isClosed()) {
+    if (!page.isClosed()) {
       for (const [path, key] of leases) {
         await page.request
           .delete(path, {
