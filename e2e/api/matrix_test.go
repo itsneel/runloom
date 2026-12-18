@@ -77,8 +77,8 @@ func TestMatrix(t *testing.T) {
 			case "variable":
 				key := strings.ToUpper(strings.ReplaceAll(c.id, "-", "_"))
 				path := studio + "/environment/" + key
+				c.cleanupDelete("variable", key, path)
 				c.ok("PUT", path, tc.Body)
-				t.Cleanup(func() { c.ok("DELETE", path, nil) })
 				require.Equal(t, tc.Body.(obj)["value"], c.get(studio + "/environment")[key])
 			case "code":
 				r := c.call("POST", studio+"/code/test", tc.Body)
@@ -143,14 +143,11 @@ func TestMatrix(t *testing.T) {
 func matrixConnection(t *testing.T) client {
 	c := setup(t, "contracts")
 	path := studio + "/mcp/access/"
-	if c.get(path + "status")["enabled"] != true {
-		c.ok("PUT", path+"enabled", obj{"enabled": true})
-		t.Cleanup(func() { c.ok("PUT", path+"enabled", obj{"enabled": false}) })
-	}
+	c.enableMCP()
 	res := c.post(path+"connections", obj{"name": c.id, "project": "default", "permissions": []string{"drafts:read", "connections:read"}, "days": 1})
 	id := text(res["connection"].(obj), "id")
 	require.NotEmpty(t, id)
-	t.Cleanup(func() { c.ok("DELETE", path+"connections/"+id, nil) })
+	c.cleanupDelete("connection", id, path+"connections/"+id)
 	return c.as("Bearer " + text(res, "token"))
 }
 
@@ -163,7 +160,7 @@ func runSnapshot(t *testing.T, c client, tc scenario) {
 	require.NotEmpty(t, id)
 	path := runs + "/" + id
 	finished := false
-	t.Cleanup(func() {
+	c.cleanup("run", id, func() {
 		if !finished && c.get(path)["temporal_status"] == "running" {
 			c.ok("POST", path+"/cancel", obj{})
 		}
@@ -204,7 +201,7 @@ func testCalendar(t *testing.T, c client, definition string, tc scenario) {
 		id := text(created, "id")
 		require.NotEmpty(t, id)
 		path += "/" + id
-		t.Cleanup(func() { c.ok("DELETE", path, nil) })
+		c.cleanupDelete("schedule", id, path)
 		saved := c.get(path)
 		require.Equal(t, true, saved["paused"])
 		require.Equal(t, definition, saved["definition_id"])

@@ -71,13 +71,46 @@ func (c client) json(method, path string, body any, headers ...string) obj {
 }
 func (c client) get(path string) obj         { c.t.Helper(); return c.json("GET", path, nil) }
 func (c client) post(path string, v any) obj { c.t.Helper(); return c.json("POST", path, v) }
-func (c client) record() {
+func (c client) record(line string) {
 	c.t.Helper()
 	file, err := os.OpenFile(os.Getenv("E2E_LEDGER"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 	require.NoError(c.t, err)
-	_, err = file.WriteString(c.id + "\n")
+	_, err = file.WriteString(line + "\n")
 	require.NoError(c.t, file.Close())
 	require.NoError(c.t, err)
+}
+
+// A completion record is written only after the cleanup request succeeds.
+// The suite runner replays outstanding entries on teardown or next setup.
+func (c client) track(kind, id string) func() {
+	c.t.Helper()
+	require.NotEmpty(c.t, id)
+	require.NotContains(c.t, id, "\n")
+	record := kind + " " + c.id + " " + id
+	c.record(record)
+	return func() { c.record("-" + record) }
+}
+
+func (c client) cleanup(kind, id string, release func()) {
+	c.t.Helper()
+	done := c.track(kind, id)
+	c.t.Cleanup(func() {
+		release()
+		done()
+	})
+}
+func (c client) cleanupDelete(kind, id, path string) {
+	c.t.Helper()
+	c.cleanup(kind, id, func() { c.ok("DELETE", path, nil) })
+}
+
+func (c client) enableMCP() {
+	c.t.Helper()
+	path := studio + "/mcp/access/"
+	if c.get(path + "status")["enabled"] != true {
+		c.cleanup("access", "disabled", func() { c.ok("PUT", path+"enabled", obj{"enabled": false}) })
+		c.ok("PUT", path+"enabled", obj{"enabled": true})
+	}
 }
 func (c client) draft(steps ...obj) obj {
 	if len(steps) == 0 {
@@ -91,7 +124,7 @@ func (c client) draft(steps ...obj) obj {
 }
 func (c client) save(steps ...obj) {
 	c.t.Helper()
-	c.record()
+	c.record(c.id)
 	c.ok("POST", defs, c.draft(steps...))
 }
 func (c client) publish() {
@@ -103,7 +136,7 @@ func (c client) start() string {
 	res := c.post(runs, obj{"definition_id": c.id, "input": obj{"value": c.id}})
 	id, ok := res["workflow_id"].(string)
 	require.True(c.t, ok && id != "")
-	c.t.Cleanup(func() {
+	c.cleanup("run", id, func() {
 		if c.get(runs + "/" + id)["temporal_status"] == "running" {
 			c.ok("POST", runs+"/"+id+"/cancel", obj{})
 		}

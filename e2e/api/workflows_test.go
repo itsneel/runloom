@@ -105,7 +105,7 @@ func TestProjects(t *testing.T) {
 	id := text(project, "id")
 	require.NotEmpty(t, id)
 	path := studio + "/projects/" + id
-	t.Cleanup(func() { c.ok("DELETE", path, nil) })
+	c.cleanupDelete("project", id, path)
 	renamed := c.post(path+"/rename", obj{"name": c.id + " renamed"})
 	require.Equal(t, c.id+" renamed", renamed["name"])
 	require.True(t, strings.Contains(c.ok("GET", studio+"/projects", nil).String(), id))
@@ -115,8 +115,8 @@ func TestSecrets(t *testing.T) {
 	c := setup(t, "secret")
 	path := c.prefix + "/secrets/" + c.id
 	value := uuid.NewString()
+	c.cleanupDelete("secret", c.id, path)
 	c.ok("PUT", path, obj{"value": value})
-	t.Cleanup(func() { c.ok("DELETE", path, nil) })
 	data := c.ok("GET", c.prefix+"/secrets", nil).String()
 	require.True(t, strings.Contains(data, c.id))
 	require.False(t, strings.Contains(data, value), "secret leaked in metadata")
@@ -127,8 +127,8 @@ func TestVariables(t *testing.T) {
 	key := strings.ToUpper(strings.ReplaceAll(c.id, "-", "_"))
 	path := studio + "/environment/" + key
 	value := obj{"enabled": true, "count": float64(3)}
+	c.cleanupDelete("variable", key, path)
 	c.ok("PUT", path, obj{"value": value})
-	t.Cleanup(func() { c.ok("DELETE", path, nil) })
 	require.Equal(t, value, c.get(studio + "/environment")[key])
 	c.save(obj{"id": "echo", "type": "activity", "activity": "runloom.echo", "with": obj{"config": "${env." + key + "}"}})
 	require.Equal(t, 409, c.call("DELETE", path, nil).StatusCode())

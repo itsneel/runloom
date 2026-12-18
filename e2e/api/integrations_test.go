@@ -18,7 +18,8 @@ func TestConsumer(t *testing.T) {
 	a := c.post(accounts, obj{"name": c.id, "scopes": []string{"workflows:read", "runs:start", "runs:read", "runs:cancel"}, "grants": []obj{{"definition_id": c.id, "versions": []int{1}}}, "requests_per_minute": 120, "max_concurrent_runs": 2})
 	id := text(a, "client_id")
 	require.NotEmpty(t, id)
-	revoke := func() { c.ok("POST", accounts+"/"+id+"/revoke", obj{}) }
+	done := c.track("account", id)
+	revoke := func() { c.ok("POST", accounts+"/"+id+"/revoke", obj{}); done() }
 	active := true
 	t.Cleanup(func() {
 		if active {
@@ -46,7 +47,7 @@ func TestConsumer(t *testing.T) {
 	run := text(first, "id")
 	require.NotEmpty(t, run)
 	finished := false
-	t.Cleanup(func() {
+	c.cleanup("run", run, func() {
 		if !finished {
 			c.ok("POST", runs+"/"+run+"/cancel", obj{})
 		}
@@ -75,7 +76,7 @@ func TestWebhooks(t *testing.T) {
 	created := c.post(path, body)
 	id := text(created["destination"].(obj), "id")
 	require.NotEmpty(t, id)
-	t.Cleanup(func() { c.ok("DELETE", path+"/"+id, nil) })
+	c.cleanupDelete("webhook", id, path+"/"+id)
 	key := text(created, "signing_key")
 	require.NotEmpty(t, key)
 	list := c.ok("GET", path, nil).String()
@@ -95,7 +96,7 @@ func TestSchedule(t *testing.T) {
 	id := text(s, "id")
 	require.NotEmpty(t, id)
 	path += "/" + id
-	t.Cleanup(func() { c.ok("DELETE", path, nil) })
+	c.cleanupDelete("schedule", id, path)
 	require.Equal(t, true, c.get(path)["paused"])
 	require.Equal(t, c.id, c.get(path)["definition_id"])
 }
@@ -103,16 +104,16 @@ func TestSchedule(t *testing.T) {
 func TestMCP(t *testing.T) {
 	c := setup(t, "mcp")
 	path := studio + "/mcp/access/"
-	if c.get(path + "status")["enabled"] != true {
-		c.ok("PUT", path+"enabled", obj{"enabled": true})
-		t.Cleanup(func() { c.ok("PUT", path+"enabled", obj{"enabled": false}) })
-	}
+	c.enableMCP()
 	result := c.post(path+"connections", obj{"name": c.id, "project": "default", "permissions": []string{"drafts:read"}, "days": 1})
-	endpoint := path + "connections/" + text(result["connection"].(obj), "id")
+	id := text(result["connection"].(obj), "id")
+	endpoint := path + "connections/" + id
+	done := c.track("connection", id)
 	active := true
 	t.Cleanup(func() {
 		if active {
 			c.ok("DELETE", endpoint, nil)
+			done()
 		}
 	})
 	mcp := c.as("Bearer " + text(result, "token"))
@@ -124,6 +125,7 @@ func TestMCP(t *testing.T) {
 	require.True(t, strings.Contains(init.String(), "serverInfo"))
 	require.True(t, strings.Contains(rpc("tools/list", obj{}).String(), "get_node_definition"))
 	c.ok("DELETE", endpoint, nil)
+	done()
 	active = false
 	require.Equal(t, 401, rpc("tools/list", obj{}).StatusCode())
 }
