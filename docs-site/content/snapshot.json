@@ -201,7 +201,7 @@
   },
   "charts/runloom/values.yaml": {
     "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "38bd692d6f14f4b947edd7d30f12419aae5ab312764ece92dec5ef9efe67094d"
+    "sha256": "f310ed3bc25d9fc81c8bcea4591d5e96c0606f416e04a0bc40756acc653d923a"
   },
   "sdk/go-webhooks/verify.go": {
     "destination": "content/sources/sdk/go-webhooks/verify.go",
@@ -237,7 +237,7 @@
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
-    "sha256": "1eab9d85b2f36114e28c07cbbd62ab980854776ae10342df14353ef5a16597fb"
+    "sha256": "7dcd0e887a00deb53d32c87e3306da53593d9919c044f02a3f4d381cb7574de2"
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
@@ -293,7 +293,7 @@
   },
   "compose/compose.yaml": {
     "destination": "content/sources/compose/compose.yaml",
-    "sha256": "d885bd118eadf6e49073f51b86a6f7de4029c2f176ca8b73dedd89884d35cbc1"
+    "sha256": "bb4c339b6e69d2d377d6116cca547712bd6fd2d9e45e9a89e3abad996e2ffa7f"
   },
   "charts/runloom/values-production.yaml": {
     "destination": "content/sources/charts/runloom/values-production.yaml",

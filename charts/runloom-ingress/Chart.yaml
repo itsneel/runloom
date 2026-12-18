@@ -3,11 +3,11 @@ name: runloom-ingress
 description: Optional, separately managed F5 NGINX Open Source ingress controller
 type: application
 version: 0.1.0
-appVersion: "5.8.1"
+appVersion: "5.8.2"
 kubeVersion: ">=1.26.0-0"
 dependencies:
   - name: nginx-ingress
     alias: nginx
-    version: 2.9.1
+    version: 2.9.2
     repository: oci://ghcr.io/nginx/charts
     condition: nginx.enabled
