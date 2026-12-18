@@ -1,0 +1,88 @@
+name: Runloom E2E
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Tests to run against the existing build Mac cluster
+        type: choice
+        options: [smoke, api, ui, regression]
+        default: smoke
+        required: true
+      module:
+        description: Optional group filter
+        type: choice
+        options: [all, auth, connections, consumer, health, management, mcp, reviews, schedules, webhooks, workflow-builder, workflows]
+        default: all
+        required: true
+      browser:
+        description: Installed UI browser
+        type: choice
+        options: [chromium, firefox, webkit]
+        default: chromium
+        required: true
+      expected_image:
+        description: Optional exact imageID required among running containers
+        type: string
+        required: false
+
+permissions: {}
+
+concurrency:
+  group: runloom-build-mac-e2e
+  cancel-in-progress: false
+
+jobs:
+  approval:
+    if: github.repository == 'itsneel/runloom' && github.ref == 'refs/heads/master' && github.actor_id == '6545006' && github.triggering_actor == 'itsneel'
+    uses: ./.github/workflows/owner-approval.yml
+    with:
+      operation: end-to-end tests on the build Mac
+    permissions:
+      actions: read
+
+  test:
+    needs: approval
+    if: github.repository == 'itsneel/runloom' && github.ref == 'refs/heads/master' && github.actor_id == '6545006' && github.triggering_actor == 'itsneel'
+    runs-on: [self-hosted, linux, x64, runloom-build-mac]
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check the build Mac before checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(hostname)" = itsneel-apple-macbookpro114
+          grep -qx ID=omarchy /etc/os-release
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run selected live tests
+        shell: bash
+        env:
+          SUITE: ${{ inputs.suite }}
+          MODULE: ${{ inputs.module }}
+          BROWSER: ${{ inputs.browser }}
+          EXPECTED_IMAGE: ${{ inputs.expected_image }}
+        run: |
+          set -euo pipefail
+          case "$SUITE" in
+            api|ui|smoke|regression) ;;
+            *) exit 2 ;;
+          esac
+          [[ "$MODULE" =~ ^[a-z][a-z0-9-]*$ ]]
+          [[ "$BROWSER" =~ ^(chromium|firefox|webkit)$ ]]
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          rc=0
+          make "e2e-$SUITE" 2>&1 | tee "$log" || rc=$?
+          {
+            printf '## Runloom %s results\n\n' "$SUITE"
+            printf 'Group `%s`, browser `%s`\n\n' "$MODULE" "$BROWSER"
+            echo '```'
+            awk '/^(PASS|FAIL) (api|ui)\/[a-zA-Z0-9]+ / {print $1, $2} /^[0-9]+\/[0-9]+ passed$/ {print}' "$log"
+            echo '```'
+            if [[ "$rc" != 0 ]]; then echo 'The run failed. See the job log for details.'; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"

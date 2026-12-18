@@ -82,3 +82,13 @@ On a failure after team selection, the runner attempts to capture a screenshot o
 The [test tree](catalog/README.md#test-tree) shows counts by suite and profile. A case represents one independently reported scenario, including individual positive or negative parameter combinations. Replaying a case does not increase the catalog size. A validation case, a UI control interaction and a workflow execution exercise different parts of the system. For example, the HTTP timeout boundary cases submit real definitions to the validator without waiting 900 seconds or contacting another service.
 
 The default development administrator and a temporary service account provide the identities for these checks. The suite does not provision a full set of real user roles, restart cluster services, inject network outages or benchmark concurrent load. The storage and external provider checks validate configuration without requiring live cloud credentials.
+
+## Optional manual GitHub run
+
+After the stack is merged, open Actions → Runloom E2E → Run workflow on protected `master`. Choose smoke, API, UI or regression, plus a group and installed browser. The default runs smoke cases. Empty group selections fail. The optional image ID must match one running container in the local namespace. This check does not establish that every deployed component matches the selected commit.
+
+The workflow accepts owner dispatches only, uses the existing release approval gate and checks the initiating identity again on retries. It has no pull request, push or schedule trigger. It runs against the existing local installation. It does not deploy the checked-out revision or rebuild images.
+
+A trusted self-hosted Linux x64 runner on the verified Omarchy build Mac must have the `runloom-build-mac` label and the local toolchain, browser and cluster access described above. Restrict the runner to this trusted workflow on protected master before registering it. A label alone does not restrict other jobs. If runner isolation is unavailable, keep using local Make commands. Do not expose the build Mac to untrusted pull requests.
+
+The job summary includes test names and outcomes. HTML reports and screenshots stay under the runner account on the build Mac. No report artifact is uploaded. The desktop report command reads from the SSH account, which needs to be the runner account to retrieve its reports.
