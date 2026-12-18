@@ -97,6 +97,40 @@ func TestRunTagSearch(t *testing.T) {
 				ids[r.WorkflowID] = true
 			}
 			require.Len(t, find(RunFilter{Search: "legacy"}), 1)
+			// Two independent starts share a tag. Children created without
+			// outbound webhooks have only root metadata on their stored rows.
+			const tag = "Order:+42&[]%_"
+			for i, r := range []RunRecord{
+				{WorkflowID: "root", Tags: []string{"priority", tag}},
+				{WorkflowID: "second", Tags: []string{tag}},
+				{WorkflowID: "child", Metadata: &model.ExecutionMetadata{RootExecutionID: "root", Source: "child"}},
+				{WorkflowID: "grandchild", Metadata: &model.ExecutionMetadata{RootExecutionID: "root", Source: "child"}},
+				{WorkflowID: "other", Tags: []string{tag + "0"}},
+				{WorkflowID: "unrelated", Metadata: &model.ExecutionMetadata{RootExecutionID: "other", Source: "child"}},
+			} {
+				r.TemporalStatus = "running"
+				r.DefinitionID = "process"
+				r.CreatedAt = time.Date(2026, 2, 1, 0, i, 0, 0, time.UTC).Format(time.RFC3339Nano)
+				_, err = b.RecordRunStart(r)
+				require.NoError(t, err)
+			}
+			require.Len(t, find(RunFilter{CustomTag: tag}), 4)
+			require.Empty(t, find(RunFilter{CustomTag: strings.ToLower(tag)}))
+			require.Empty(t, find(RunFilter{CustomTag: "not-searchable-payload"}))
+			require.Len(t, find(RunFilter{Search: strings.ToLower(tag)}), 3)
+			f = RunFilter{CustomTag: tag, TagKey: "source", TagValue: "child", Limit: 1}
+			c, err := b.CountRuns(ctx, f)
+			require.NoError(t, err)
+			require.Equal(t, RunCounts{Total: 2, Open: 2}, c)
+			for _, want := range []string{"grandchild", "child"} {
+				page, err := b.SearchRunPage(ctx, f)
+				require.NoError(t, err)
+				require.Len(t, page.Runs, 1)
+				require.Equal(t, want, page.Runs[0].WorkflowID)
+				f.Cursor = page.Next
+			}
+			require.Nil(t, f.Cursor)
+
 			for _, f := range []RunFilter{{TagKey: "input", TagValue: "secret"}, {TagKey: "is_test", TagValue: "yes"}, {TagKey: "definition_version", TagValue: "1 OR 1=1"}, {TagKey: "source"}, {Offset: -1}, {TagKey: "source'", TagValue: "x"}} {
 				f.Limit = 200
 				_, err := b.SearchRuns(ctx, f)

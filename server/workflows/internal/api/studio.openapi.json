@@ -8950,13 +8950,24 @@
             "description": "Case-insensitive text in run ID, workflow ID or tag values."
           },
           {
+            "name": "custom_tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "Case-sensitive consumer tag on the run or its recorded root."
+          },
+          {
             "name": "tag_key",
             "in": "query",
             "required": false,
             "schema": {
               "type": "string"
             },
-            "description": "Exact tag to match; send with tag_value."
+            "description": "Exact metadata tag to match with tag_value."
           },
           {
             "name": "tag_value",

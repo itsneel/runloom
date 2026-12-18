@@ -1,6 +1,17 @@
 <runloom-notice *ngIf="error" [message]="error" tone="error" (dismissed)="error = ''" />
 <p class="empty" *ngIf="!teamId">Choose a team to view its workflow runs.</p>
-<ng-container *ngIf="teamId">
+<p class="notice" *ngIf="teamId && wrongTeam">
+  This link is for another team. Switch to that team or
+  <button type="button" (click)="resetFilters()">show this team's runs</button>.
+</p>
+<ng-container *ngIf="teamId && !wrongTeam">
+  <ng-template #customTags let-run>
+    <div class="run-tags custom-tags" aria-label="Consumer tags" *ngIf="run.tags?.length">
+      <button type="button" *ngFor="let tag of run.tags" class="run-tag"
+        [attr.aria-label]="'Filter by custom tag ' + tag" [attr.aria-pressed]="tag === customTag"
+        (click)="filterCustomTag(tag)">{{ tag }}</button>
+    </div>
+  </ng-template>
   <div class="metrics" aria-label="Filtered recent run summary">
     <div class="metric">
       <small>Completed · filtered runs</small><strong>{{ total(counts?.completed) }}</strong>
@@ -41,6 +52,8 @@
     >
   </div>
   <div class="toolbar tag-filters">
+    <label>Custom tag<input type="search" [(ngModel)]="customTag" (ngModelChange)="searchChanged()"
+      placeholder="Exact match, e.g. order:1042" /></label>
     <label
       >Tag<select [(ngModel)]="tagKey" (ngModelChange)="searchChanged()">
         <option value="">No exact tag filter</option>
@@ -60,8 +73,11 @@
     ><label>Through (UTC)<input type="date" [(ngModel)]="to" (ngModelChange)="searchChanged()" /></label
     ><button (click)="resetFilters()">Clear filters</button
     ><button [disabled]="busy" (click)="load(page, true)">{{ busy && !pageLoad ? 'Refreshing…' : 'Refresh runs' }}</button
+    ><button type="button" [disabled]="busy || !!error" (click)="copyLink()">Copy link</button
     ><button (click)="bridge.host?.openManagement('analytics')">View cost analytics</button>
   </div>
+  <span role="status" *ngIf="linkMessage">{{ linkMessage }}</span>
+  <label *ngIf="linkFallback">Copy this link<input readonly [value]="linkFallback" (focus)="$any($event.target).select()" /></label>
   <p class="notice">
     Filters and totals cover all stored runs in this team, newest first. Sorting orders the
     current page. Open runs include paused and waiting workflows.
@@ -105,8 +121,8 @@
               ><small *ngIf="testRun(run)">Test execution</small>
             </td>
             <td>
-              <div class="run-tags" aria-label="Consumer tags" *ngIf="run.tags?.length"><span class="run-tag" *ngFor="let tag of run.tags">{{ tag }}</span></div>
-          <div class="run-tags" *ngIf="tagsOf(run).length; else legacyTags">
+              <ng-container *ngTemplateOutlet="customTags; context: { $implicit: run }" />
+              <div class="run-tags" *ngIf="tagsOf(run).length; else legacyTags">
                 <span *ngFor="let tag of tagsOf(run).slice(0, 4)" class="run-tag">
                   <span>{{ tag.label }}</span><strong>{{ tag.value }}</strong>
                   <button type="button" rlTableAction="filter" [actionLabel]="'Filter by ' + tag.label + ': ' + tag.value" (click)="filterTag(tag.key, tag.value)"></button>
@@ -132,7 +148,7 @@
       {{
         hasNext
           ? 'No matches in the runs checked so far. Select Next runs to check older runs.'
-          : search || tagKey || workflow || status || classification || from || to
+          : search || customTag || tagKey || workflow || status || classification || from || to
             ? 'No runs match these filters.'
             : 'No workflow runs yet. Test a workflow from the builder to get started.'
       }}
@@ -210,7 +226,7 @@
             Recorded {{ history.run.updated_at | date: 'medium' }} · Duration
             {{ durationLabel(history.run) }}
           </p>
-          <div class="run-tags" aria-label="Consumer tags" *ngIf="history.run.tags?.length"><span class="run-tag" *ngFor="let tag of history.run.tags">{{ tag }}</span></div>
+          <ng-container *ngTemplateOutlet="customTags; context: { $implicit: history.run }" />
           <div class="run-tags" aria-label="Run tags">
             <button
               *ngFor="let tag of tagsOf(history.run)"
