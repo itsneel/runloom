@@ -125,6 +125,9 @@ func (n *Nodes) Tool(name, kind string) (any, error) {
 	}
 	// Include reference definitions so recursive and nested schemas resolve locally.
 	result := map[string]any{"type": kind, "name": labels[kind], "schema": map[string]any{"$ref": "#/$defs/" + key, "$defs": n.defs}, "example": raw, "expression_fields": expressions[kind], "expression_roots": []string{"input", "steps", "env", "run"}, "expression_examples": []string{"${input.order_id}", "${steps.lookup.output}", "${env.ORDERS_API_URL}", "${run.workflow_id}", "${run.root_workflow_id}", "${run.run_id}"}, "contextual_roots": map[string]string{"signal": "inside a signal handler", "item": "inside collection expressions", "loop": "inside iteration bodies; loop.index starts at zero", "failure": "inside the failure handler path"}, "example_output_schema": definition.StepOutputSchema(example)}
+	if kind == "http" {
+		result["authoring_hints"] = []string{"Set timeout_seconds on the step (1–300 seconds, default 30). Each attempt shares one deadline across connection, response headers and body. A retry gets a new deadline. Connection and TLS handshake limits are 10 seconds each."}
+	}
 	if kind == "callback" {
 		result["authoring_hints"] = []string{"To receive documents from a service account, set callback_upload.connection_id to a writable ID from list_storage_connections and set extensions, for example [.pdf]. Use a main workflow started by that account.", "Request one upload per file and then submit the file IDs with the callback payload. Read output.file.path for the first attachment and output.files for all attachments."}
 	}

@@ -1,8 +1,10 @@
 package outboundhttp
 
 import (
+	"net/http"
 	"net/netip"
 	"testing"
+	"time"
 
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
@@ -22,4 +24,17 @@ func TestApprovedWebhookHostIsExactAndOnlyAcceptsOrdinaryPrivateAddresses(t *tes
 	for _, addr := range []string{"127.0.0.1", "169.254.169.254", "::1", "fd00:ec2::254"} {
 		require.Error(t, check(policy, addr))
 	}
+}
+
+func TestResponseHeaderBudget(t *testing.T) {
+	for _, seconds := range []int{1, 30, 120, 300} {
+		c := (Policy{}).Client(model.HTTPActivityInput{TimeoutSeconds: seconds})
+		tr := c.Transport.(*http.Transport)
+		require.Equal(t, time.Duration(seconds)*time.Second, tr.ResponseHeaderTimeout)
+		require.Equal(t, c.Timeout, tr.ResponseHeaderTimeout)
+		require.Equal(t, 10*time.Second, tr.TLSHandshakeTimeout)
+	}
+	other := (Policy{}).Client(model.HTTPActivityInput{})
+	require.Equal(t, 30*time.Second, other.Transport.(*http.Transport).ResponseHeaderTimeout)
+	require.Equal(t, 300*time.Second, other.Timeout)
 }

@@ -33,7 +33,7 @@
   },
   "docs/api-nodes-and-secrets.md": {
     "destination": "content/imported/api-nodes-and-secrets.md",
-    "sha256": "d34704c03323b5d052b3283ff2d677b8e86d2cedd0fdc6a5d2688d3e5fa35ad3"
+    "sha256": "2445be75be5464b326d9deb3a6fa6a0f790da1ab2314f61157fc36ed8639dd50"
   },
   "docs/outgoing-webhooks.md": {
     "destination": "content/imported/outgoing-webhooks.md",

@@ -23,6 +23,9 @@ func TestEveryDiscoveredNodeHasAValidExample(t *testing.T) {
 			value, err := n.Tool("get_node_definition", node.Type)
 			require.NoError(t, err)
 			require.Contains(t, value.(map[string]any)["expression_examples"], "${run.run_id}")
+			if node.Type == "http" {
+				require.Contains(t, value.(map[string]any)["authoring_hints"].([]string)[0], "response headers")
+			}
 			schema := value.(map[string]any)["schema"]
 			var document, example any
 			raw, err := json.Marshal(schema)
