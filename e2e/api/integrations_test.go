@@ -2,12 +2,12 @@ package e2e
 
 import (
 	"encoding/json"
+	"strings"
+	"testing"
+
 	"github.com/go-resty/resty/v2"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
-	"strings"
-	"testing"
-	"time"
 )
 
 func TestConsumer(t *testing.T) {
@@ -133,10 +133,7 @@ func TestApproval(t *testing.T) {
 	c.save(obj{"id": "approve", "type": "approval", "prompt": "Approve this test?"})
 	c.publish()
 	id := c.start()
-	require.Eventually(t, func() bool {
-		state, _ := c.get(runs + "/" + id)["state"].(obj)
-		return state["waiting_approval"] != nil
-	}, 20*time.Second, 350*time.Millisecond)
+	c.wait(id, "waiting_approval")
 	c.ok("POST", runs+"/"+id+"/approvals", obj{"step_id": "approve", "approved": true, "comment": "Reviewed"})
 	c.wait(id, "completed")
 }

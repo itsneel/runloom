@@ -116,7 +116,10 @@ func (c client) wait(id, expected string) obj {
 	for {
 		v := c.get(runs + "/" + id)
 		s, _ := v["state"].(obj)
-		if v["temporal_status"] == expected || (expected == "paused" || strings.HasPrefix(expected, "waiting_")) && s["status"] == expected {
+		if expected == "waiting_approval" && s["waiting_approval"] != nil {
+			return v
+		}
+		if v["temporal_status"] == expected || (expected == "paused" || expected != "waiting_approval" && strings.HasPrefix(expected, "waiting_")) && s["status"] == expected {
 			return v
 		}
 		if time.Now().After(deadline) || strings.Contains(" failed completed canceled cancelled terminated timed_out ", " "+text(v, "temporal_status")+" ") {
