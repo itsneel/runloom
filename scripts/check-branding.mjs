@@ -33,5 +33,5 @@ assert.match(read('compose/compose.yaml'), /^name: runloom$/m);
 const realm = json('charts/runloom/files/runloom-realm.json');
 assert.equal(realm.realm, 'runloom');
 assert(realm.clients.some(client => client.clientId === 'runloom'));
-for (const folder of ['server','server/auth','server/workflows','server/management','server/gateway','tools/database-setup','sdk/go-auth', 'Website', 'docs-site', 'charts/runloom', 'studio/projects/host', 'studio/projects/workflows', 'studio/projects/management', 'studio/projects/platform-admin', 'studio/libraries/platform']) assert.equal(read(folder + '/LICENSE'), read('LICENSE'));
+for (const folder of ['server','server/auth','server/workflows','server/management','server/gateway','tools/database-setup','tools/runloom-operator','sdk/go-auth', 'Website', 'docs-site', 'charts/runloom', 'studio/projects/host', 'studio/projects/workflows', 'studio/projects/management', 'studio/projects/platform-admin', 'studio/libraries/platform']) assert.equal(read(folder + '/LICENSE'), read('LICENSE'));
 console.log('PASS Runloom naming, packages, chart, identity realm and license consistency');

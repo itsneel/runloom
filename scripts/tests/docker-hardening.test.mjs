@@ -5,7 +5,7 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const services = ['server/auth', 'server/workflows', 'server/management', 'server/assistant', 'server/gateway', 'tools/database-setup'];
+const services = ['server/auth', 'server/workflows', 'server/management', 'server/assistant', 'server/gateway', 'tools/database-setup', 'tools/runloom-operator'];
 const apps = ['studio/projects/host', 'studio/projects/workflows', 'studio/projects/management', 'studio/projects/platform-admin'];
 const read = file => readFileSync(resolve(root, file), 'utf8');
 
@@ -22,7 +22,8 @@ for (const directory of [...services, ...apps, 'docs-site']) {
       assert.match(text, /^COPY --from=build /m);
       const runtime = text.slice(text.lastIndexOf('\nFROM '));
       assert.doesNotMatch(runtime, /\b(npm ci|go build|apk add|apt-get|node_modules|\/src)\b/);
-      assert.match(text, /org\.opencontainers\.image\.licenses="MIT"/);
+      const license = directory === 'tools/runloom-operator' ? 'Apache-2.0' : 'MIT';
+      assert(text.includes(`org.opencontainers.image.licenses="${license}"`));
       if (services.includes(directory)) {
         assert.doesNotMatch(text, /runloom-healthcheck|cmd\/healthcheck/);
         assert.match(text, /GOTOOLCHAIN=local GOPROXY=off/);

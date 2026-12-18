@@ -136,7 +136,9 @@ spec:
             {{- if not $gateway }}
             - {name: database, mountPath: /var/run/runloom-database, readOnly: true}
             - {name: service-token, mountPath: /var/run/runloom-service, readOnly: true}
+            {{- if not ($.Values.serviceTokenRotation | default dict).enabled }}
             - {name: service-trust, mountPath: /var/run/runloom-trust, readOnly: true}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- if and (eq $component "worker") $.Values.llm.pricingConfigMap }}
@@ -262,6 +264,11 @@ spec:
             items: [{key: {{ (index $.Values.splitServices.databases $owner).secretKey | quote }}, path: url}]
         - name: service-token
           secret:
+            {{- if ($.Values.serviceTokenRotation | default dict).enabled }}
+            secretName: {{ include "runloom.fullname" $ }}-tokens-{{ $component }}
+            defaultMode: 0440
+            items: [{key: credentials.json, path: credentials.json}]
+            {{- else }}
             secretName: {{ required (printf "splitServices.credentials.%s is required" $component) (index $.Values.splitServices.credentials $component) }}
             defaultMode: 0440
             items: [{key: token, path: token}]
@@ -269,6 +276,7 @@ spec:
           configMap:
             name: {{ required "splitServices.trustConfigMap is required" $.Values.splitServices.trustConfigMap }}
             items: [{key: trust.json, path: trust.json}]
+            {{- end }}
         {{- end }}
         {{- end }}
         {{- if and (eq $component "worker") $.Values.llm.pricingConfigMap }}

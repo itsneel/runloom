@@ -32,6 +32,8 @@ httpGet: {path: {{ .path }}, port: http}
 {{- end -}}
 
 {{- define "runloom.mtlsJob" -}}
+{{- $bootstrap := .bootstrap -}}
+{{- with .root -}}
 {{- $cfg := .Values.internalMTLS | default dict -}}
 backoffLimit: 4
 activeDeadlineSeconds: 300
@@ -55,16 +57,18 @@ template:
       seccompProfile: {type: RuntimeDefault}
     containers:
       - name: issuer
-        image: {{ printf "%s:%s" .Values.images.gateway.repository .Values.images.gateway.tag | quote }}
-        imagePullPolicy: {{ .Values.images.gateway.pullPolicy }}
-        command: ["/runloom-gateway"]
+        {{- include "runloom.operatorContainer" . | nindent 8 }}
         args:
-          - mtls-rotate
+          - certificates
+          - {{ ternary "bootstrap" "rotate" $bootstrap }}
           - "--prefix={{ include "runloom.fullname" . }}"
           - "--ca-days={{ int $cfg.caValidityDays }}"
           - "--cert-days={{ int $cfg.certificateValidityDays }}"
           - "--renew-days={{ int $cfg.renewBeforeDays }}"
           - "--assistant={{ .Values.assistant.enabled }}"
+          {{- if (.Values.serviceTokenRotation | default dict).enabled }}
+          - "--token-rotation"
+          {{- end }}
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
@@ -72,4 +76,5 @@ template:
         resources:
           requests: {cpu: 10m, memory: 16Mi}
           limits: {memory: 64Mi}
+{{- end -}}
 {{- end -}}

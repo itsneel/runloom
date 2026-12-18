@@ -42,6 +42,9 @@ images:
   database-setup:
     repository: registry.example.com/team/runloom-database-setup
     tag: "0.1.0"
+  operator:
+    repository: registry.example.com/team/runloom-operator
+    tag: "0.1.0"
   auth:
     repository: registry.example.com/team/runloom-auth
     tag: "0.1.0"

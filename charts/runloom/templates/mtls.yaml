@@ -6,6 +6,7 @@
 {{- $base := include "runloom.fullname" . -}}
 {{- $roles := list "ca" "auth" "workflows" "management" "api" "worker" -}}
 {{- if .Values.assistant.enabled }}{{ $roles = append $roles "assistant" }}{{ end }}
+{{- if (.Values.serviceTokenRotation | default dict).enabled }}{{ $roles = append $roles "rotator" }}{{ end }}
 {{- range $role := $roles }}
 ---
 apiVersion: v1
@@ -52,7 +53,7 @@ kind: Job
 metadata:
   name: {{ $base }}-mtls-{{ .Release.Revision }}
 spec:
-  {{- include "runloom.mtlsJob" . | nindent 2 }}
+  {{- include "runloom.mtlsJob" (dict "root" . "bootstrap" true) | nindent 2 }}
 {{- if $cfg.autoRotate }}
 ---
 apiVersion: batch/v1
@@ -67,6 +68,6 @@ spec:
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
-      {{- include "runloom.mtlsJob" . | nindent 6 }}
+      {{- include "runloom.mtlsJob" (dict "root" . "bootstrap" false) | nindent 6 }}
 {{- end }}
 {{- end }}

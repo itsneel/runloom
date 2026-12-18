@@ -22,6 +22,7 @@ updates:
       - /server/management
       - /server/workflows
       - /tools/database-setup
+      - /tools/runloom-operator
     schedule:
       interval: monthly
     open-pull-requests-limit: 1
@@ -61,6 +62,7 @@ updates:
       - /server/workflows
       - /studio/projects/*
       - /tools/database-setup
+      - /tools/runloom-operator
     schedule:
       interval: monthly
     open-pull-requests-limit: 1

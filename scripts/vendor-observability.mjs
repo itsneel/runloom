@@ -6,7 +6,7 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const versions={'go-auth':'v0.1.3','go-observability':'v0.2.2'};
+const versions={'go-auth':'v0.1.4','go-observability':'v0.2.2'};
 const tmp=await mkdtemp(resolve(tmpdir(),'runloom-sdk-release-'));
 const run=(cmd,args,cwd,env=process.env)=>{const r=spawnSync(cmd,args,{cwd,env,stdio:'inherit'});if(r.status!==0)throw new Error(`${cmd} failed`)};
 try {

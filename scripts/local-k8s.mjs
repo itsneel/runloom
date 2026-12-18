@@ -21,6 +21,7 @@ const components = [
   ['worker', 'runloom-worker', 'server/workflows', 'Dockerfile.worker'],
   ['management', 'runloom-management', 'server/management'],
   ['gateway', 'runloom-gateway', 'server/gateway'],
+  ['operator', 'runloom-operator', 'tools/runloom-operator'],
   ['ui', 'runloom-ui', 'studio/projects/host'],
   ['workflows-ui', 'runloom-workflows-ui', 'studio/projects/workflows'],
   ['management-ui', 'runloom-management-ui', 'studio/projects/management'],

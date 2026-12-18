@@ -15,8 +15,13 @@
 {{- else -}}
 {{- $owner := $component -}}{{- if eq $component "worker" }}{{- $owner = "workflows" }}{{- end -}}
 {{- $_ := set $c "RUNLOOM_DATABASE_NAME" (required (printf "splitServices.databases.%s.name is required" $owner) (index $.Values.splitServices.databases $owner).name) -}}
+{{- if ($.Values.serviceTokenRotation | default dict).enabled -}}
+{{- $_ := set $c "RUNLOOM_SERVICE_TOKEN_FILE" "/var/run/runloom-service/credentials.json" -}}
+{{- $_ := set $c "RUNLOOM_SERVICE_RELOAD_SECONDS" (toString $.Values.serviceTokenRotation.reloadIntervalSeconds) -}}
+{{- else -}}
 {{- $_ := set $c "RUNLOOM_SERVICE_TOKEN_FILE" "/var/run/runloom-service/token" -}}
 {{- $_ := set $c "RUNLOOM_SERVICE_TRUST_FILE" "/var/run/runloom-trust/trust.json" -}}
+{{- end -}}
 {{- if not (has $component (list "workflows" "worker")) }}{{- $_ := unset $c "RUNLOOM_SECRETS_KEY_FILE" }}{{- end -}}
 {{- if has $component (list "workflows" "worker") -}}
 {{- $_ := set $c "RUNLOOM_DEVELOPER_MODE" (toString $.Values.global.developerMode) -}}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
 	"net/http"
 	"time"
 
@@ -63,11 +64,11 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 			_ = repo.Close(context.Background())
 		}
 	}()
-	trust, err := LoadTrust(config.Value("RUNLOOM_SERVICE_TRUST_FILE"))
+	trust, err := servicetoken.Open(role, config.Value)
 	if err != nil {
 		return nil, err
 	}
-	workflows, err := NewClient(config.Value("RUNLOOM_WORKFLOWS_URL"), "auth", config.Value("RUNLOOM_SERVICE_TOKEN_FILE"))
+	workflows, err := newClient(config.Value("RUNLOOM_WORKFLOWS_URL"), "auth", trust.Token)
 	if err != nil {
 		return nil, err
 	}
@@ -137,6 +138,7 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		return nil, err
 	}
 	mailCtx, stopMail := context.WithCancel(ctx)
+	trust.Register(mailCtx, mux)
 	mailDone := make(chan struct{})
 	if mail.Host != "" {
 		go func() { defer close(mailDone); invitations.Run(mailCtx, metadataRepo, mail.Send) }()

@@ -301,7 +301,7 @@ vendor-go: sync-assistant-contract
 	@GO="$(GO)" sh scripts/vendor-go.sh
 
 setup-go: vendor-go
-	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup; do $(MAKE) -C $$dir build || exit $$?; done
+	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup tools/runloom-operator; do $(MAKE) -C $$dir build || exit $$?; done
 
 setup-ui:
 	cd studio/projects/host && npm ci
@@ -314,7 +314,7 @@ setup-ui:
 build: build-go build-ui
 
 build-go:
-	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup; do $(MAKE) -C $$dir build || exit $$?; done
+	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup tools/runloom-operator; do $(MAKE) -C $$dir build || exit $$?; done
 
 build-ui: build-review build-host build-workflows build-management build-platform-admin
 
@@ -339,7 +339,7 @@ test-services-live test-k8s-services test-database-connections test-authoring ch
 test-authoring: sync-assistant-contract
 
 test-go:
-	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup; do $(MAKE) -C $$dir test || exit $$?; done
+	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup tools/runloom-operator; do $(MAKE) -C $$dir test || exit $$?; done
 
 .PHONY: test-email test-llm-costs test-ui-costs-email test-llm-costs-live
 test-email:
@@ -356,10 +356,10 @@ test-llm-costs-live:
 	cd server/workflows && go test ./internal/api -run '^TestLLM(Usage|Budget)Live$$' -count=1 -timeout 120s
 
 test-go-race:
-	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup; do $(MAKE) -C $$dir race || exit $$?; done
+	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup tools/runloom-operator; do $(MAKE) -C $$dir race || exit $$?; done
 
 vet-go:
-	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup; do $(MAKE) -C $$dir vet || exit $$?; done
+	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup tools/runloom-operator; do $(MAKE) -C $$dir vet || exit $$?; done
 
 test-consumer:
 	cd server/workflows && go test ./internal/consumer ./internal/api
@@ -518,7 +518,7 @@ docker-build-auth-api:
 	$(MAKE) -C server/auth docker-build-api
 
 docker-build-go:
-	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup; do $(MAKE) -C $$dir docker-build || exit $$?; done
+	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup tools/runloom-operator; do $(MAKE) -C $$dir docker-build || exit $$?; done
 
 .PHONY: docker-build-host docker-build-workflows docker-build-management build-host build-workflows build-management build-platform
 docker-build-ui: docker-build-review docker-build-host docker-build-workflows docker-build-management docker-build-platform-admin

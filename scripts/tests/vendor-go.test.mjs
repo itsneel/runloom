@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import test from 'node:test';
 
-const projects = ['server/auth', 'server/workflows', 'server/management', 'server/gateway', 'server/assistant', 'tools/database-setup'];
+const projects = ['server/auth', 'server/workflows', 'server/management', 'server/gateway', 'server/assistant', 'tools/database-setup', 'tools/runloom-operator'];
 
 for (const fail of [false, true]) {
   test(`vendor refresh ${fail ? 'preserves all vendors on preparation failure' : 'copies dependencies without permanent SDK replacements'}`, async () => {

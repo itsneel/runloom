@@ -1,0 +1,73 @@
+{{- $cfg := .Values.serviceTokenRotation | default dict -}}
+{{- if $cfg.enabled }}
+{{- if or (ge (int $cfg.renewBeforeDays) (int $cfg.rotationIntervalDays)) (ge (int $cfg.gracePeriodHours) (mul $cfg.renewBeforeDays 24)) }}
+{{- fail "serviceTokenRotation requires gracePeriodHours < 24 * renewBeforeDays and renewBeforeDays < rotationIntervalDays" }}
+{{- end }}
+{{- $base := include "runloom.fullname" . -}}
+{{- $roles := list "state" "auth" "management" "workflows" "worker" -}}
+{{- range $role := $roles }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $base }}-tokens-{{ $role }}
+type: Opaque
+{{- end }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $base }}-tokens
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $base }}-tokens
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "patch"]
+    resourceNames:
+      {{- range $role := $roles }}
+      - {{ $base }}-tokens-{{ $role }}
+      {{- end }}
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $base }}-tokens
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $base }}-tokens
+subjects:
+  - kind: ServiceAccount
+    name: {{ $base }}-tokens
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $base }}-tokens-{{ .Release.Revision }}
+spec:
+  {{- include "runloom.tokenJob" (dict "root" . "bootstrap" true) | nindent 2 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $base }}-rot
+spec:
+  schedule: {{ include "runloom.tokenSchedule" . | quote }}
+  timeZone: Etc/UTC
+  suspend: {{ $cfg.suspend | default false }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      {{- include "runloom.tokenJob" (dict "root" . "bootstrap" false) | nindent 6 }}
+{{- end }}

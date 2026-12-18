@@ -16,6 +16,18 @@ internalMTLS:
   renewBeforeDays: 30
   # Empty derives the UTC schedule from renewBeforeDays.
   rotationSchedule: ""
+# Opt in to rotating internal workload credentials. Existing installations
+# import the legacy Secret values on first enablement only.
+serviceTokenRotation:
+  enabled: false
+  # Pause scheduled checks without deleting managed credentials.
+  suspend: false
+  rotationIntervalDays: 90
+  renewBeforeDays: 15
+  gracePeriodHours: 24
+  reloadIntervalSeconds: 300
+  # Empty derives a UTC check cadence from the renewal and grace windows.
+  rotationSchedule: ""
 nameOverride: ""
 assistant:
   enabled: true
@@ -138,6 +150,10 @@ images:
     pullPolicy: IfNotPresent
   database-setup:
     repository: runloom-database-setup
+    tag: local
+    pullPolicy: IfNotPresent
+  operator:
+    repository: runloom-operator
     tag: local
     pullPolicy: IfNotPresent
   auth:
