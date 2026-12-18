@@ -7,6 +7,7 @@ import test from 'node:test';
 
 const root = new URL('../../', import.meta.url);
 const service = 'server/workflows';
+const workflowSchema = 'spec/workflow.schema.json';
 const files = readFileSync(new URL(service + '/testdata/.gitignore', root), 'utf8')
   .split('\n').filter(line => line.startsWith('/')).map(line => line.slice(1));
 
@@ -25,7 +26,9 @@ function checkout(t) {
   for (const path of ['Makefile', service + '/Makefile', service + '/testdata/.gitignore']) {
     copyFileSync(new URL(path, root), join(repo, path));
   }
-  assert.equal(new Set(files).size, 20);
+  assert.equal(files.length, 21);
+  assert.equal(new Set(files).size, files.length);
+  assert.ok(files.includes(workflowSchema), 'the workflow schema must come from the repository spec');
   for (const path of files) write(join(repo, path), path);
   return { dir, repo, module, data };
 }
@@ -42,7 +45,7 @@ function make(cwd, target, expectedError) {
 
 test('test and race refresh all ignored inputs before invoking Go and preserve local fixtures', t => {
   const { repo, module, data } = checkout(t);
-  const local = ['spec/workflow.schema.json', 'docs/workflow-api.md', 'histories/v0.2.5-baseline.json'];
+  const local = ['docs/workflow-api.md', 'histories/v0.2.5-baseline.json'];
   for (const path of local) {
     write(join(repo, path), 'different');
     write(join(data, path), 'local');
@@ -51,7 +54,7 @@ test('test and race refresh all ignored inputs before invoking Go and preserve l
     `cmp "../../${path}" "testdata/${path}"`).join('\n'));
   make(module, 'test');
   write(join(repo, files[0]), 'updated');
-  write(join(data, files[1]), 'stale');
+  write(join(data, workflowSchema), 'stale');
   make(module, 'race');
   for (const path of local) assert.equal(readFileSync(join(data, path), 'utf8'), 'local');
   rmSync(join(repo, files[0]));
@@ -65,7 +68,7 @@ test('the root sync target prepares an offline service and incomplete copies fai
   mkdirSync(dirname(isolated));
   renameSync(module, isolated);
   make(isolated, 'sync-testdata');
-  rmSync(join(isolated, 'testdata', files[0]));
+  rmSync(join(isolated, 'testdata', workflowSchema));
   make(isolated, 'sync-testdata', /Run make sync-workflow-testdata/);
 });
 
@@ -76,6 +79,7 @@ test('the root authoring target prepares both services before starting Node', t 
   write(join(repo, 'probe.sh'), [
     'set -e',
     'cmp spec/workflow.schema.json server/assistant/internal/chat/workflow.schema.json',
+    'cmp spec/workflow.schema.json server/workflows/testdata/spec/workflow.schema.json',
     'cmp examples/order-signals.json server/workflows/testdata/examples/order-signals.json',
     'touch ran-probe',
   ].join('\n'));
