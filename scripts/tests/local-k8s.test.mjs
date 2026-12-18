@@ -30,7 +30,7 @@ test('fresh up orders cluster, independent builds, install, provisioning and con
   const h = harness({ present: false });
   await executeAction('up', configuration({K8S_SERVICE_VALUES:'/local/service-values.yaml'}), { run: h.run, log: () => {}, provision: async () => h.calls.push({ tool: 'provision', args: [] }) });
   assert.equal(of(h, 'kind', 'create').length, 1);
-  assert.deepEqual(of(h, 'docker', 'build').map(c => c.args.at(-1)), ['server/assistant','server/auth','server/auth','server/workflows','server/workflows','server/management','server/gateway','studio/projects/host','studio/projects/workflows','studio/projects/management', 'studio/projects/review', 'studio/projects/platform-admin', 'docs-site']);
+  assert.deepEqual(of(h, 'docker', 'build').map(c => c.args.at(-1)), ['server/assistant','server/auth','server/auth','server/workflows','server/workflows','server/management','server/gateway','tools/runloom-operator','studio/projects/host','studio/projects/workflows','studio/projects/management', 'studio/projects/review', 'studio/projects/platform-admin', 'docs-site']);
   const assistantSync = h.calls.findIndex(c => c.tool === 'make' && c.args.includes('sync-assistant-contract'));
   assert(assistantSync >= 0 && assistantSync < h.calls.indexOf(of(h, 'docker', 'build')[0]));
   const sync = h.calls.findIndex(c => c.tool === process.execPath && c.args[0].endsWith('/docs-site/scripts/sync-content.mjs') && c.args[1] === '--prepare');
@@ -69,7 +69,7 @@ test('plain k8s-up bootstraps databases, consumer provisioning and admin before 
         ...Object.fromEntries(['platform_admin', 'platform_staff'].map(role => [role, {email: role + '@example.test', role, created: false, default_password: 'synthetic'}]))};
     },
   });
-  assert.equal(of(h, 'docker', 'build').length, 14);
+  assert.equal(of(h, 'docker', 'build').length, 15);
   const index = tool => h.calls.findIndex(c => c.tool === tool);
   const install = h.calls.indexOf(of(h, 'helm', 'install')[0]);
   assert.ok(index('databases') < install);

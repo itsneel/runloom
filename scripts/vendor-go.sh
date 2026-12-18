@@ -7,7 +7,7 @@ export GOWORK=off
 stage=$(mktemp -d "${TMPDIR:-/tmp}/runloom-vendor.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
-for project in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup; do
+for project in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup tools/runloom-operator; do
     echo "Refreshing Go dependencies: $project"
     mkdir -p "$stage/$project"
     cp "$root/$project/go.mod" "$stage/$project/go.mod"
@@ -28,7 +28,7 @@ for project in server/auth server/workflows server/management server/gateway ser
     mv "$stage/$project/modules.txt" "$stage/$project/vendor/modules.txt"
 done
 # Publish only after every module has been successfully prepared.
-for project in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup; do
+for project in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup tools/runloom-operator; do
     rm -rf "$root/$project/vendor"
     mv "$stage/$project/vendor" "$root/$project/vendor"
 done

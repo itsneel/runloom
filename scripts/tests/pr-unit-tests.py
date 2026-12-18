@@ -38,11 +38,14 @@ class ProjectRules(unittest.TestCase):
     def test_public_docs_inputs(self):
         self.check(["CONTRIBUTING.md"], node=["docs-site"])
         self.check(["server/assistant/api/openapi.yaml"], go=["server/assistant"], node=["docs-site"])
-        self.check(["sdk/go-auth/README.md"], go=["sdk/go-auth", "server/assistant", "server/auth", "server/management", "server/workflows", "server/gateway"], node=["docs-site"])
+        self.check(["sdk/go-auth/README.md"], go=["sdk/go-auth", "server/assistant", "server/auth", "server/management", "server/workflows", "server/gateway", "tools/runloom-operator"], node=["docs-site"])
+
+    def test_operator_is_independent(self):
+        self.check(["tools/runloom-operator/internal/rotation/check.go"], go=["tools/runloom-operator"])
 
     def test_shared_consumers(self):
         clients = ["server/assistant", "server/auth", "server/management", "server/workflows"]
-        self.check(["sdk/go-auth/auth.go"], go=["sdk/go-auth", *clients, "server/gateway"])
+        self.check(["sdk/go-auth/auth.go"], go=["sdk/go-auth", *clients, "server/gateway", "tools/runloom-operator"])
         self.check(["sdk/go-observability/go.mod"],
                    go=["sdk/go-observability", *clients, "server/gateway"])
         self.check(["studio/libraries/platform/src/button.ts"], node=[
@@ -66,7 +69,7 @@ class ProjectRules(unittest.TestCase):
         ])
 
     def test_unmapped_and_ci_changes_select_everything(self):
-        self.assertEqual((len(GO), len(NODE)), (9, 9))
+        self.assertEqual((len(GO), len(NODE)), (10, 9))
         for path in ["Website-new/index.html", ".github/workflows/pr-unit-tests.yml",
                      "scripts/select_pr_tests.py", ".nvmrc", "server/new-project/main.go"]:
             self.check(["Website/src/app.ts", path], GO, NODE)

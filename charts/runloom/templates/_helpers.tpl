@@ -69,3 +69,10 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
 {{- end -}}
 {{- dict "baseUrl" $url | toJson -}}
 {{- end -}}
+
+{{- define "runloom.operatorContainer" -}}
+{{- $image := required "Credential Jobs require images.operator. Upgrade with the new chart defaults and your installation values." .Values.images.operator -}}
+image: {{ printf "%s:%s" $image.repository $image.tag | quote }}
+imagePullPolicy: {{ $image.pullPolicy }}
+command: ["/runloom-operator"]
+{{- end -}}

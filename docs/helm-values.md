@@ -38,6 +38,12 @@ A default Secret name tells a workload where to read its credentials. Create the
 | Scaling and availability | Per-workload autoscaling and disruption budgets disabled | Enable selected entries under `autoscaling.workloads` and `podDisruptionBudgets.workloads`. Autoscaling needs a working metrics API and nonzero requests for the measured resources. |
 | Telemetry | `observability.enabled=false` | Enable the collector when collecting telemetry. Review nested Prometheus storage and retention before enabling the stack. See [observability](observability.md). |
 
+## Credential management jobs
+
+Helm runs `runloom-operator` in short-lived Jobs for installation and upgrade and in CronJobs for scheduled checks. Use the operator image shipped with the chart. If you mirror images, include `runloom-operator` and configure `images.operator.repository`, `tag` and `pullPolicy`. When upgrading from a gateway-based issuer, use the new chart defaults with your installation values so that Helm picks up the operator image. Existing Secret names, issuing authority and rotation state stay in place.
+
+The certificate issuer and token rotator use distinct Kubernetes service accounts. Only the issuer can read the certificate authority's signing key. Only the rotator can change managed service tokens. Application pods reload mounted credentials and verify peers. They need no Kubernetes write permissions. With both automatic certificate generation and managed token rotation disabled, Helm starts no operator Jobs.
+
 ## Service token rotation
 
 Enable `serviceTokenRotation` to renew the internal bearer tokens used by Auth, Management, Workflows and Worker. The dedicated webhook worker shares the Worker identity. The gateway and Assistant have no workload bearer token. This setting leaves user sessions, consumer service accounts, workflow secrets and TLS certificate renewal unchanged.
@@ -88,6 +94,8 @@ A scheduled check advances at most one phase. The rotator lists pods in the rele
 
 ### Recovery and rollback
 
+The token Job runs `runloom-operator tokens bootstrap` with `--mode=install` or `--mode=upgrade`. The scheduled command is `runloom-operator tokens rotate`. To inspect the saved phase without advancing it, run `runloom-operator tokens status --prefix runloom` in a one-off Job with the token rotator's identity in the release namespace. Replace `runloom` with the full release name. The command prints the phase and applicable timestamps only.
+
 Monitor failed Jobs and the phase in the rotator logs. An unreachable, outdated or unready replica blocks advancement. Check the named pod, Secret projection, network access and image version. After correcting the issue, wait for the next scheduled check or run one additional check below. This can advance rotation, so first confirm no other rotation Job is running.
 
 ```sh
@@ -128,7 +136,7 @@ helm upgrade runloom ./charts/runloom -n runloom -f my-values.yaml --wait --wait
 kubectl -n runloom get jobs,cronjobs,pods
 ```
 
-Expect the revision-specific issuer Job to complete, the application pods to become ready and the `runloom-tls` CronJob to show its UTC schedule. Resource names change with the release name or chart name overrides. The issuer uses the gateway image and needs access to the Kubernetes API. Its namespace Role permits only reading and patching the named certificate Secrets. The CA signing key stays in the issuer's Secret, outside the Helm values and application pods.
+Expect the revision-specific issuer Job to complete, the application pods to become ready and the `runloom-tls` CronJob to show its UTC schedule. Resource names change with the release name or chart name overrides. The issuer runs `runloom-operator certificates bootstrap` on installation and upgrade and `runloom-operator certificates rotate` on schedule. Both need Kubernetes API access. Its namespace Role permits only reading and patching the named certificate Secrets. The CA signing key stays in the issuer's Secret, outside the Helm values and application pods.
 
 ### Renewal schedule and recovery
 

@@ -158,7 +158,7 @@ Run `make list-preview-tags` to list the matching tags on `origin`. After active
 
 ## Go SDK tags in a manual release
 
-**Release Runloom** also publishes the versions of `sdk/go-auth` and `sdk/go-observability` pinned in the services’ `go.mod` files. Stable and release-candidate runs both use these SDK pins. For example, an application release of `1.2.3-rc.1` can publish `sdk/go-auth/v0.1.0` and reuse `sdk/go-observability/v0.2.0`.
+**Release Runloom** also publishes the versions of `sdk/go-auth` and `sdk/go-observability` pinned in the service and tool `go.mod` files. Stable and release-candidate runs both use these SDK pins. For example, an application release of `1.2.3-rc.1` can publish `sdk/go-auth/v0.1.0` and reuse `sdk/go-observability/v0.2.0`.
 
 The workflow checks the tags before reserving the application version. After verifying the images and packaging and checking the charts, it creates missing SDK tags on the selected commit in one atomic Git push. It then uploads the charts and publishes the GitHub Release. If a later step fails, a retry reuses the published SDK tags. Each existing SDK tag must match the contents of its module directory. If those contents have changed, bump that SDK’s pin in its consumers, refresh the corresponding checksums and vendor snapshots, and rerun the release. Consumers can then install a published version with a command such as `go get github.com/itsneel/runloom/sdk/go-auth@v0.1.0`.
 
@@ -183,6 +183,6 @@ By intentionally submitting a contribution for inclusion, you agree to license t
 
 Preserve third-party copyright notices, license texts, and any required NOTICE files. Identify the source and license of copied code or assets in the pull request and update [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) when dependencies or attribution change. Do not represent third-party material as original Apache-2.0-licensed project code.
 
-Keep the root `LICENSE` and the copies in `server/`, each independent service, `server/gateway/`, `tools/database-setup/`, `sdk/go-auth/`, `Website/`, `charts/runloom/`, each Studio application and the platform library identical. Preserve upstream licenses in vendored dependencies. Run `make check-branding` to verify naming and license consistency.
+Keep the root `LICENSE` and the copies in `server/`, each independent service, `server/gateway/`, `tools/database-setup/`, `tools/runloom-operator/`, `sdk/go-auth/`, `Website/`, `charts/runloom/`, each Studio application and the platform library identical. Preserve upstream licenses in vendored dependencies. Run `make check-branding` to verify naming and license consistency.
 
 Backend services must build and test from their own directory alone. Do not add sibling imports, local module replacements, a parent Go workspace or hidden SDK builds. Each project owns its module, dependencies, Docker context and binary output. The token SDK is a pinned vendored dependency, updated explicitly. Use HTTP contracts and owner-restricted databases across services. Run `make check-service-boundaries` and both database selections of `make test-services-live` for cross-service changes.

@@ -37,7 +37,7 @@ def exercise(temp):
         return dict(line.split() for line in lines.splitlines())
 
     archive = temp / "source.tar"
-    run("git", "-C", ROOT, "archive", "-o", archive, "HEAD", "sdk", "server/*/go.mod", "server/*/go.sum")
+    run("git", "-C", ROOT, "archive", "-o", archive, "HEAD", "sdk", "server/*/go.mod", "server/*/go.sum", "tools/*/go.mod", "tools/*/go.sum")
     run("tar", "-xf", archive)
     run("git", "init", "-q")
     run("git", "config", "user.name", "Release fixture")
@@ -92,6 +92,7 @@ exec "$REAL_GIT" "$@"
     head = run("git", "rev-parse", "HEAD")
     for tag, sha in initial.items():
         assert sha == (first_commit if tag.startswith("sdk/go-auth/") else head)
+    consumers = [path for root in ("server", "tools") for path in sorted((work / root).glob("*/go.mod"))]
     for directory in ("sdk/go-auth", "sdk/go-observability"):
         tag, = [name for name in initial if name.startswith(directory + "/")]
         module = f"github.com/itsneel/runloom/{directory}"
@@ -99,7 +100,7 @@ exec "$REAL_GIT" "$@"
         info = json.loads(run("go", "mod", "download", "-json", module + "@" + version))
         # Check that real VCS downloads match every pinned consumer's committed checksums.
         found = False
-        for gomod in (work / "server").glob("*/go.mod"):
+        for gomod in consumers:
             requirements = json.loads(run("go", "mod", "edit", "-json", gomod))["Require"]
             if any(pin["Path"] == module for pin in requirements):
                 sums = gomod.with_suffix(".sum").read_text().splitlines()
@@ -119,7 +120,7 @@ exec "$REAL_GIT" "$@"
     assert refs() == initial
 
     module = "github.com/itsneel/runloom/sdk/go-auth"
-    for gomod in sorted((work / "server").glob("*/go.mod")):
+    for gomod in consumers:
         if module in gomod.read_text():
             run("go", "mod", "edit", "-require=" + module + "@v1.999.0-test.1", gomod)
     run("git", "commit", "-qam", "Bump the changed SDK pin")

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsneel/runloom/gateway/internal/kube"
+	"github.com/itsneel/runloom/runloom-operator/internal/kube"
 )
 
 type secrets struct{ kube.Client }
@@ -14,9 +14,9 @@ type secrets struct{ kube.Client }
 func (s secrets) read(name string) (secret, error)  { return s.Read(name) }
 func (s secrets) patch(name string, v secret) error { return s.Patch(name, v) }
 
-func Run(args []string) error {
+func Run(action string, args []string) error {
 	var p policy
-	flags := flag.NewFlagSet("mtls-rotate", flag.ContinueOnError)
+	flags := flag.NewFlagSet("certificates "+action, flag.ContinueOnError)
 	flags.StringVar(&p.prefix, "prefix", "", "release service prefix")
 	flags.IntVar(&p.caDays, "ca-days", 3650, "CA lifetime")
 	flags.IntVar(&p.leafDays, "cert-days", 90, "service certificate lifetime")

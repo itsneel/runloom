@@ -53,7 +53,7 @@ kind: Job
 metadata:
   name: {{ $base }}-mtls-{{ .Release.Revision }}
 spec:
-  {{- include "runloom.mtlsJob" . | nindent 2 }}
+  {{- include "runloom.mtlsJob" (dict "root" . "bootstrap" true) | nindent 2 }}
 {{- if $cfg.autoRotate }}
 ---
 apiVersion: batch/v1
@@ -68,6 +68,6 @@ spec:
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
-      {{- include "runloom.mtlsJob" . | nindent 6 }}
+      {{- include "runloom.mtlsJob" (dict "root" . "bootstrap" false) | nindent 6 }}
 {{- end }}
 {{- end }}

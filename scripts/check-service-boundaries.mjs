@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const projects=['server/auth','server/workflows','server/management','server/gateway','server/assistant','tools/database-setup'];
+const projects=['server/auth','server/workflows','server/management','server/gateway','server/assistant','tools/database-setup', 'tools/runloom-operator'];
 syncAssistantContract();
 for(const project of projects) {
   const source=resolve(root,project), module=await readFile(resolve(source,'go.mod'),'utf8');
@@ -24,7 +24,7 @@ for(const project of projects) {
         const text=await readFile(path,'utf8');
         for(const match of text.matchAll(/"(github\.com\/itsneel\/runloom\/[^\"]+)"/g)) {
           const own=module.match(/^module (\S+)/m)[1];
-          assert(match[1].startsWith(own+'/') || ['github.com/itsneel/runloom/sdk/go-auth','github.com/itsneel/runloom/sdk/go-observability'].includes(match[1]),`${project}: sibling import ${match[1]}`);
+          assert(match[1].startsWith(own+'/') || ['github.com/itsneel/runloom/sdk/go-auth','github.com/itsneel/runloom/sdk/go-observability'].some(sdk => match[1] === sdk || match[1].startsWith(sdk + '/')),`${project}: sibling import ${match[1]}`);
         }
       }
     }

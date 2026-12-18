@@ -1,0 +1,51 @@
+// Command runloom-operator performs one bounded task per Helm Job.
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+
+	"github.com/itsneel/runloom/runloom-operator/internal/certificates"
+	"github.com/itsneel/runloom/runloom-operator/internal/rotation"
+)
+
+const usage = `Usage:
+  runloom-operator certificates bootstrap|rotate --prefix NAME [flags]
+  runloom-operator tokens bootstrap --mode install|upgrade --prefix NAME --release NAME [flags]
+  runloom-operator tokens rotate --prefix NAME --release NAME [flags]
+  runloom-operator tokens status --prefix NAME
+
+Run inside the target Kubernetes namespace with the corresponding Job identity.`
+
+func main() {
+	if err := run(os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
+		fmt.Println(usage)
+		return nil
+	}
+	if len(args) >= 2 {
+		switch args[1] {
+		case "bootstrap", "rotate":
+			switch args[0] {
+			case "certificates":
+				// Both jobs reconcile the same identities and preserve valid certificates.
+				return certificates.Run(args[1], args[2:])
+			case "tokens":
+				return rotation.Run(args[1], args[2:])
+			}
+		case "status":
+			if args[0] == "tokens" {
+				return rotation.Status(args[2:], os.Stdout)
+			}
+		}
+	}
+	return errors.New(usage)
+}

@@ -2,7 +2,7 @@
 
 The [Apache License 2.0](LICENSE) applies to original Runloom code, documentation, schemas, and examples. It does not replace the licenses of dependencies, database servers, container base images, or externally hosted services.
 
-This document identifies dependencies from the independent `server/*/go.mod`, `server/gateway/go.mod`, `tools/database-setup/go.mod`, `sdk/go-auth/go.mod`, Studio package lockfiles and the Website package lockfile. It is a license summary, not an exhaustive transitive dependency audit. Preserve the authoritative LICENSE and NOTICE files in each project's vendored dependencies.
+This document identifies dependencies from the independent `server/*/go.mod`, `server/gateway/go.mod`, `tools/database-setup/go.mod`, `tools/runloom-operator/go.mod`, `sdk/go-auth/go.mod`, Studio package lockfiles and the Website package lockfile. It is a license summary, not an exhaustive transitive dependency audit. Preserve the authoritative LICENSE and NOTICE files in each project's vendored dependencies.
 
 ## Go dependencies
 

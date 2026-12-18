@@ -472,6 +472,7 @@
         "management-ui"
       ],
       "properties": {
+        "operator": {"$ref": "#/definitions/image"},
         "database-setup": {"$ref": "#/definitions/image"},
         "localAdmin": {"$ref": "#/definitions/image"},
         "worker": {"$ref": "#/definitions/image"},

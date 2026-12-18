@@ -12,7 +12,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/itsneel/runloom/gateway/internal/kube"
+	"github.com/itsneel/runloom/runloom-operator/internal/kube"
 	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
 )
 

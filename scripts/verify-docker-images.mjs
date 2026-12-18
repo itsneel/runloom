@@ -12,7 +12,7 @@ assert(/^[a-zA-Z0-9_.-]+$/.test(tag), 'Invalid image tag');
 const scan = process.argv.includes('--scan');
 const trivy = 'aquasec/trivy@sha256:2416d1f74045b57274df1a340eee6b510cacd73c66a6ccb8da092b117eb7d222';
 const staticApps = ['workflows-ui', 'management-ui', 'review-ui', 'platform-ui', 'ui', 'docs'];
-const apps = ['auth', 'workflows', 'worker', 'management', 'assistant', 'gateway', 'database-setup', 'local-admin', ...staticApps];
+const apps = ['auth', 'workflows', 'worker', 'management', 'assistant', 'gateway', 'database-setup', 'operator', 'local-admin', ...staticApps];
 const runtime = ['--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges', '--tmpfs', '/tmp:rw,nosuid,nodev,noexec,size=64m'];
 const suffix = randomUUID().slice(0, 8), network = `runloom-image-test-${suffix}`;
 const containers = [];

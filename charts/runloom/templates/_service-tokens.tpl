@@ -41,11 +41,10 @@ template:
       seccompProfile: {type: RuntimeDefault}
     containers:
       - name: rotator
-        image: {{ printf "%s:%s" $root.Values.images.gateway.repository $root.Values.images.gateway.tag | quote }}
-        imagePullPolicy: {{ $root.Values.images.gateway.pullPolicy }}
-        command: ["/runloom-gateway"]
+        {{- include "runloom.operatorContainer" $root | nindent 8 }}
         args:
-          - service-token-rotate
+          - tokens
+          - {{ ternary "bootstrap" "rotate" .bootstrap }}
           - "--prefix={{ $base }}"
           - "--release={{ $root.Release.Name }}"
           - "--interval-days={{ int $cfg.rotationIntervalDays }}"
@@ -53,7 +52,7 @@ template:
           - "--grace-hours={{ int $cfg.gracePeriodHours }}"
           - "--dedicated={{ and $root.Values.webhooks.enabled $root.Values.webhooks.worker.dedicated }}"
           {{- if .bootstrap }}
-          - "--bootstrap={{ ternary "upgrade" "install" $root.Release.IsUpgrade }}"
+          - "--mode={{ ternary "upgrade" "install" $root.Release.IsUpgrade }}"
           {{- else if $tls }}
           - "--mtls"
           {{- end }}

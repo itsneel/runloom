@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsneel/runloom/gateway/internal/kube"
+	"github.com/itsneel/runloom/runloom-operator/internal/kube"
 	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
 )
@@ -103,12 +103,14 @@ func (f fleet) matches(addr, role string, bundle []byte) bool {
 	return res.StatusCode == http.StatusNoContent && hmac.Equal([]byte(expected), []byte(res.Header.Get("X-Runloom-Proof")))
 }
 
-func Run(args []string) error {
+func Run(action string, args []string) error {
 	var f fleet
 	p := policy{seedDir: "/var/run/seed"}
-	flags := flag.NewFlagSet("service-token-rotate", flag.ContinueOnError)
+	flags := flag.NewFlagSet("tokens "+action, flag.ContinueOnError)
 	flags.StringVar(&p.prefix, "prefix", "", "service prefix")
-	flags.StringVar(&p.bootstrap, "bootstrap", "", "install or upgrade")
+	if action == "bootstrap" {
+		flags.StringVar(&p.bootstrap, "mode", "", "install or upgrade (required)")
+	}
 	flags.StringVar(&f.release, "release", "", "Helm release")
 	flags.BoolVar(&f.dedicated, "dedicated", false, "expect webhook worker replicas")
 	flags.BoolVar(&p.rotateNow, "rotate-now", false, "start renewal early from stable")
@@ -119,6 +121,9 @@ func Run(args []string) error {
 	grace := flags.Int("grace-hours", 24, "minimum overlap after adoption")
 	if err := flags.Parse(args); err != nil {
 		return err
+	}
+	if action == "bootstrap" && p.bootstrap != "install" && p.bootstrap != "upgrade" {
+		return errors.New("tokens bootstrap requires --mode=install or --mode=upgrade")
 	}
 	if (p.rotateNow && p.retireNow) || ((p.rotateNow || p.retireNow) && p.bootstrap != "") {
 		return errors.New("conflicting rotation actions")

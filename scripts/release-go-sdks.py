@@ -19,14 +19,14 @@ def manifest(path):
 
 
 def sdk_tags():
-    consumers = [manifest(path) for path in sorted(Path("server").glob("*/go.mod"))]
+    consumers = [manifest(path) for root in ("server", "tools") for path in sorted(Path(root).glob("*/go.mod"))]
     tags = {}
     for directory in SDK_DIRS:
         module = manifest(Path(directory) / "go.mod")["Module"]["Path"]
         versions = {pin["Version"] for consumer in consumers for pin in consumer.get("Require", [])
                     if pin["Path"] == module}
         if len(versions) != 1:
-            sys.exit(f"Expected one version of {module} across the service go.mod files, found {sorted(versions)}")
+            sys.exit(f"Expected one version of {module} across the service and tool go.mod files, found {sorted(versions)}")
         version = versions.pop()
         tag = f"{directory}/{version}"
         git("check-ref-format", f"refs/tags/{tag}")

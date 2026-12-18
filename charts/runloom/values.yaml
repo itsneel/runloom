@@ -152,6 +152,10 @@ images:
     repository: runloom-database-setup
     tag: local
     pullPolicy: IfNotPresent
+  operator:
+    repository: runloom-operator
+    tag: local
+    pullPolicy: IfNotPresent
   auth:
     repository: runloom-auth
     tag: local

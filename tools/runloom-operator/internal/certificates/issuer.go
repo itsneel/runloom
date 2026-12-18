@@ -13,7 +13,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"github.com/itsneel/runloom/gateway/internal/kube"
+	"github.com/itsneel/runloom/runloom-operator/internal/kube"
 	"math/big"
 	"slices"
 	"strconv"
