@@ -40,7 +40,7 @@ Schedules are owned by Management: team-scoped listing, search/status filters, n
 
 ## Commands
 
-Use Node.js 26.13.0 (`nvm install` and `nvm use`). From this directory:
+Use Node.js 26.14.0 (`nvm install` and `nvm use`). From this directory:
 
 ```sh
 npm ci

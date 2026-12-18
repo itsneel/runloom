@@ -5,7 +5,7 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": "26.13.0"
+    "node": "26.14.0"
   },
   "scripts": {
     "content": "npm run sync:inputs && node scripts/build-content.mjs",
@@ -44,12 +44,12 @@
     "sanitize-html": "2.18.2",
     "swagger-ui-dist": "5.36.0",
     "serve": "14.2.8",
-    "typescript": "~7.0.2",
+    "typescript": "~6.0.2",
     "prettier": "3.10.3"
   },
   "overrides": {
     "compression": "1.8.2",
     "vite": "8.3.3"
   },
-  "packageManager": "npm@11.20.0"
+  "packageManager": "npm@11.21.3"
 }

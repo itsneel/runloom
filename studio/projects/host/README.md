@@ -4,7 +4,7 @@ This directory is a complete independent Angular application, ready to become a 
 
 ## Commands
 
-Use Node.js 26.13.0 (`nvm install` and `nvm use`). Run these commands from this directory:
+Use Node.js 26.14.0 (`nvm install` and `nvm use`). Run these commands from this directory:
 
 ```sh
 npm ci

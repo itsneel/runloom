@@ -4,7 +4,7 @@ Start the independent services with Docker Compose, then create your first workf
 
 ## Before you begin
 
-Install and start Docker with Compose. Install Make and Node.js 26.13.0 (`nvm install` and `nvm use` from the repository root). Allow Docker enough resources for the application services, databases, Keycloak and Temporal.
+Install and start Docker with Compose. Install Make and Node.js 26.14.0 (`nvm install` and `nvm use` from the repository root). Allow Docker enough resources for the application services, databases, Keycloak and Temporal.
 
 Use synthetic data. The accounts provisioned here have public local-only passwords and must never be exposed as hosted accounts.
 

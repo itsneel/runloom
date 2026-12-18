@@ -4,7 +4,7 @@ Independent npm library: `@runloom/studio-platform`. This directory is a complet
 
 ## Build and package
 
-Use Node.js 26.13.0 (`nvm install` and `nvm use`). From this directory:
+Use Node.js 26.14.0 (`nvm install` and `nvm use`). From this directory:
 
 ```sh
 npm ci
