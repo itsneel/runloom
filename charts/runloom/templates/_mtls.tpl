@@ -65,6 +65,9 @@ template:
           - "--cert-days={{ int $cfg.certificateValidityDays }}"
           - "--renew-days={{ int $cfg.renewBeforeDays }}"
           - "--assistant={{ .Values.assistant.enabled }}"
+          {{- if (.Values.serviceTokenRotation | default dict).enabled }}
+          - "--token-rotation"
+          {{- end }}
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true

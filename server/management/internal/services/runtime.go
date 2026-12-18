@@ -8,6 +8,7 @@ import (
 	"github.com/itsneel/runloom/management/internal/api"
 	"github.com/itsneel/runloom/management/internal/config"
 	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
 	observability "github.com/itsneel/runloom/sdk/go-observability"
 
 	"github.com/itsneel/runloom/management/internal/model"
@@ -42,11 +43,11 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		return nil, fmt.Errorf("service database unavailable")
 	}
 	cleanups = append(cleanups, func() { _ = local.Close(context.Background()) })
-	trust, err := LoadTrust(config.Value("RUNLOOM_SERVICE_TRUST_FILE"))
+	trust, err := servicetoken.Open(role, config.Value)
 	if err != nil {
 		return nil, err
 	}
-	credential := config.Value("RUNLOOM_SERVICE_TOKEN_FILE")
+
 	peers := map[string]*Client{}
 	for name, key := range map[string]string{"auth": "RUNLOOM_AUTH_URL", "workflows": "RUNLOOM_WORKFLOWS_URL", "management": "RUNLOOM_MANAGEMENT_URL"} {
 		if name == role {
@@ -56,7 +57,7 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		if role == "auth" && name == "management" {
 			continue
 		}
-		peers[name], err = NewClient(config.Value(key), role, credential)
+		peers[name], err = newClient(config.Value(key), role, trust.Token)
 		if err != nil {
 			return nil, err
 		}
@@ -101,6 +102,9 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		}, e
 	}}
 	mux := http.NewServeMux()
+	tokenCtx, stopTokens := context.WithCancel(ctx)
+	cleanups = append(cleanups, stopTokens)
+	trust.Register(tokenCtx, mux)
 	mux.Handle("/internal/v1/", internal)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, map[string]string{"service": role, "status": "ok"}, nil)

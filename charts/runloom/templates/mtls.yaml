@@ -6,6 +6,7 @@
 {{- $base := include "runloom.fullname" . -}}
 {{- $roles := list "ca" "auth" "workflows" "management" "api" "worker" -}}
 {{- if .Values.assistant.enabled }}{{ $roles = append $roles "assistant" }}{{ end }}
+{{- if (.Values.serviceTokenRotation | default dict).enabled }}{{ $roles = append $roles "rotator" }}{{ end }}
 {{- range $role := $roles }}
 ---
 apiVersion: v1

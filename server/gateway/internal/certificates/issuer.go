@@ -13,6 +13,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"github.com/itsneel/runloom/gateway/internal/kube"
 	"math/big"
 	"slices"
 	"strconv"
@@ -22,12 +23,7 @@ import (
 const day = 24 * time.Hour
 
 type material map[string][]byte
-type secret struct {
-	Metadata struct {
-		ResourceVersion string `json:"resourceVersion"`
-	} `json:"metadata"`
-	Data material `json:"data"`
-}
+type secret = kube.Secret
 
 type store interface {
 	read(string) (secret, error)

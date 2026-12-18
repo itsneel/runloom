@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
 	observability "github.com/itsneel/runloom/sdk/go-observability"
 	"github.com/itsneel/runloom/workflows/internal/healthcheck"
 	"log"
@@ -101,12 +102,19 @@ func main() {
 	if len(provider) > 100 {
 		log.Fatal("LLM provider identifier exceeds 100 bytes")
 	}
+	var credentials *servicetoken.Source
+	if config.Value("RUNLOOM_MANAGEMENT_URL") != "" {
+		credentials, err = servicetoken.Open("worker", config.Value)
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
 	teamStores := store.NewTeamPool(16, func(ctx context.Context, team string) (store.Backend, error) {
 		b, err := store.OpenTeam(ctx, settings.DatabaseDriver, settings.DatabaseURL, settings.DatabaseName, settings.DataDir, team)
 		if err != nil {
 			return nil, err
 		}
-		wrapped, err := services.WorkerBackend(b, team)
+		wrapped, err := services.WorkerBackend(b, team, credentials)
 		if err != nil {
 			_ = b.Close(ctx)
 		}
@@ -205,6 +213,9 @@ func main() {
 	go func() { defer close(fleetDone); fleet.Run(ctx) }()
 	defer func() { stop(); <-fleetDone }()
 	mux := http.NewServeMux()
+	if credentials != nil {
+		credentials.Register(ctx, mux)
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	ready := func(w http.ResponseWriter, r *http.Request) {
 		if !fleet.Ready() {

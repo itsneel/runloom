@@ -18,7 +18,7 @@ A default Secret name tells a workload where to read its credentials. Create the
 | --- | --- | --- |
 | `images.<component>.repository`, `tag`; `docs.image` | For every enabled workload | Local image names use the `local` tag. For hosted use, publish the gateway, services, worker and Studio images to a reachable registry. Supply the docs and bootstrap images when used. Set `imagePullSecrets` for registries that require credentials. |
 | `database.driver`, `splitServices.databases.<owner>` | Every installation | Choose `postgres` (chart default) or `mongodb`. Set a unique database name and URL Secret for each of `auth`, `workflows` and `management`. The default Secret key is `url`. The worker uses the Workflows database. Keep `splitServices.enabled=true`. |
-| `splitServices.credentials`, `splitServices.trustConfigMap` | Every installation | Supply distinct token Secrets for Auth, Workflows, Management and worker, plus the trust ConfigMap. See [service credential requirements](service-split.md#4-helm-and-externally-supplied-databases). |
+| `splitServices.credentials`, `splitServices.trustConfigMap` | Static credentials or first upgrade to [managed rotation](#service-token-rotation) | Supply distinct token Secrets for Auth, Workflows, Management and worker, plus the trust ConfigMap. See [service credential requirements](service-split.md#4-helm-and-externally-supplied-databases). |
 | `auth.publicURL`, `auth.url`, `auth.issuer`, `auth.jwksURL` | External identity in hosted mode | Set the Studio browser origin and the Keycloak base, issuer and signing-key URLs. The development Studio origin is `http://localhost:4200`. |
 | `consumer.provisioning` | Hosted Auth | Set `enabled=true`, `adminURL`, `clientID`, `existingSecret` and its `secretKey`. Auth uses the provisioner for organization membership and service accounts. See [authentication](authentication.md). |
 | `temporal.address`, `temporal.namespace`, `temporal.tls` | External Temporal in hosted mode | Set a reachable frontend and an existing bootstrap namespace. Use TLS for hosted connections. Supply the CA Secret for a private CA. For client certificates set both `certKey` and `keyKey` with TLS enabled and an existing Secret. Keep `namespacePrefix` stable across upgrades. |
@@ -37,6 +37,68 @@ A default Secret name tells a workload where to read its credentials. Create the
 | Documentation site | `docs.enabled=true`, `docs.ingress.enabled=false` | Give hosted docs their own image and browser origin via `docs.publicURL`. Enable docs Ingress only when the chart should own that route. |
 | Scaling and availability | Per-workload autoscaling and disruption budgets disabled | Enable selected entries under `autoscaling.workloads` and `podDisruptionBudgets.workloads`. Autoscaling needs a working metrics API and nonzero requests for the measured resources. |
 | Telemetry | `observability.enabled=false` | Enable the collector when collecting telemetry. Review nested Prometheus storage and retention before enabling the stack. See [observability](observability.md). |
+
+## Service token rotation
+
+Enable `serviceTokenRotation` to renew the internal bearer tokens used by Auth, Management, Workflows and Worker. The dedicated webhook worker shares the Worker identity. The gateway and Assistant have no workload bearer token. This setting leaves user sessions, consumer service accounts, workflow secrets and TLS certificate renewal unchanged.
+
+```yaml
+serviceTokenRotation:
+  enabled: true
+  suspend: false
+  rotationIntervalDays: 90
+  renewBeforeDays: 15
+  gracePeriodHours: 24
+  reloadIntervalSeconds: 300
+  rotationSchedule: ""
+```
+
+### First installation and upgrades
+
+1. Use the matching chart and backend images. Rotation defaults to off. For a fresh Helm install with rotation enabled, the bootstrap Job creates four independent tokens. You can omit provisioning the four static Secrets and their trust ConfigMap. Database credentials and other installation requirements still apply.
+2. To enable rotation on an existing release, keep the original `splitServices.credentials` references and `splitServices.trustConfigMap` in your installation values. The upgrade Job verifies all four tokens against the existing hashes and seeds managed Secrets with the same values. A missing or mismatched credential blocks migration. The original objects stay unchanged. The first scheduled check starts renewal once all replicas support the new protocol.
+3. For later upgrades keep `serviceTokenRotation.enabled: true`. The Job reuses the saved generation and deadline, including during an interrupted handoff. A fresh installation with managed credentials can upgrade without legacy Secrets. Use the new chart defaults plus the complete installation values when upgrading from an older chart.
+4. Routine token changes require no restart. First enablement updates the pod templates, so allow for a normal rollout. If also enabling [internal mTLS](#internal-service-mtls) for the first time, switch the transport separately during a maintenance window.
+
+Example commands from the repository root for a release and namespace both named `runloom`. This changes the selected installation. Use the correct Kubernetes context, the full installation values in `my-values.yaml` and the image tags for this chart.
+
+```sh
+helm upgrade --install runloom ./charts/runloom -n runloom -f my-values.yaml \
+  --set serviceTokenRotation.enabled=true --wait --wait-for-jobs
+kubectl -n runloom get jobs,cronjobs,pods
+```
+
+Expect `runloom-tokens-<revision>` to complete and the `runloom-rot` CronJob to appear. Names use the chart's full release name. When mTLS is enabled the certificate issuer also creates a dedicated rotator identity. For externally managed certificates, provision `runloom-mtls-rotator` for the `runloom-rotator` client before enabling rotation.
+
+### How the handoff works
+
+Each workload mounts a single Secret containing its own outgoing credential and the trusted hashes. Once per reload interval the process checks whether Kubernetes replaced the file. It reloads changed files atomically and keeps the last valid snapshot after a read or validation failure. No request needs a file or Kubernetes API read.
+
+With the example values, renewal becomes due 75 days after adoption. The default schedule checks at 00:00, 08:00 and 16:00 UTC. Shorter grace or renewal windows increase the check frequency. To override it, set a five-field UTC cron expression. Allow time for at least five checks, the full grace period and propagation delays inside the renewal window. The interval is a target, not a hard expiry that would interrupt active calls.
+
+| Phase | Sending | Receiving | Condition for advancing |
+| --- | --- | --- | --- |
+| `stable` | Current token | Current only | Renewal is due and all pods confirm the active credentials |
+| `preparing` | Current token | Both | All replicas confirm the new trust hashes |
+| `switching` | New token | Both | All replicas confirm the new outgoing token |
+| `grace` | New token | Both | Grace deadline has passed and replicas still confirm adoption |
+| `retiring` | New token | New only | Every replica confirms removal of old trust |
+
+A scheduled check advances at most one phase. The rotator lists pods in the release namespace and checks each running replica directly on port 8080 or Worker port 8081. The private `/healthz/service-token` endpoint proves which credentials are in memory using a fresh challenge. Allow the rotator to reach those pods and the Kubernetes API. Use private encrypted transport. The rotator uses mutual TLS when enabled. Its ServiceAccount can list pods and read and patch only the five named token Secrets. It has no access to the TLS signing key.
+
+### Recovery and rollback
+
+Monitor failed Jobs and the phase in the rotator logs. An unreachable, outdated or unready replica blocks advancement. Check the named pod, Secret projection, network access and image version. After correcting the issue, wait for the next scheduled check or run one additional check below. This can advance rotation, so first confirm no other rotation Job is running.
+
+```sh
+kubectl -n runloom create job --from=cronjob/runloom-rot runloom-check-$(date +%s)
+```
+
+Overlapping runs use a versioned lock. If a Job is killed, allow ten minutes for lock expiry. The next check repairs partial writes using the same credentials. Protect the namespace and back up `runloom-tokens-state` securely with the four role Secrets. It contains the active and any pending credentials. Never print their contents. If the journal is missing while managed credentials exist, stop and restore the matching backup.
+
+To pause checks, keep rotation enabled and set `serviceTokenRotation.suspend: true`. An active Job can still finish. Avoid disabling rotation or rolling back to a chart without support after switching tokens. That can delete managed Secrets and restore retired static credentials. A return to static credentials requires a coordinated maintenance window and a matching set of replacement Secrets and trust hashes.
+
+For emergency replacement, operators can append `--rotate-now` to the container arguments of a one-off Job copied from the CronJob in the stable phase. Run normal checks through preparation and switching. Only after every replica confirms adoption can a one-off Job with `--retire-now` end grace early. This can reject requests still carrying an old token. Neither flag is part of scheduled operation.
 
 ## Internal service mTLS
 

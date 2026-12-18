@@ -93,3 +93,53 @@ test('external identities and bootstrap-only mode omit periodic issuer permissio
   assert(!once.stdout.includes('security-runloom-mtls-assistant'));
   assert(!once.stdout.includes('kind: CronJob'));
 });
+
+test('service token bootstrap separates managed bundles from immutable legacy credentials', () => {
+  const plain = render();
+  assert.equal(plain.status, 0);
+  assert(!plain.stdout.includes('service-token-rotate'));
+  assert(!plain.stdout.includes('RUNLOOM_SERVICE_RELOAD_SECONDS'));
+  const args = ['--set', 'serviceTokenRotation.enabled=true,internalMTLS.enabled=true,webhooks.worker.dedicated=true'];
+  const fresh = render(args);
+  assert.equal(fresh.status, 0);
+  const docs = fresh.stdout.split(/\n---\n/);
+  const deployments = docs.filter(doc => /^kind: Deployment$/m.test(doc));
+  for (const role of ['auth', 'management', 'workflows', 'worker', 'webhook-worker']) {
+    const doc = deployments.find(d => d.includes('name: security-runloom-' + role + '\n'));
+    const identity = role === 'webhook-worker' ? 'worker' : role;
+    assert(doc?.includes('secretName: security-runloom-tokens-' + identity));
+    assert(!doc.includes('service-trust'));
+  }
+  assert.equal((fresh.stdout.match(/RUNLOOM_SERVICE_RELOAD_SECONDS: "300"/g) || []).length, 4);
+  assert(deployments.every(d => !d.includes('tokens-state')));
+  assert(fresh.stdout.includes('--bootstrap=install'));
+  assert(!fresh.stdout.includes('mountPath: /var/run/seed'));
+  assert(fresh.stdout.includes('secretName: security-runloom-mtls-rotator'));
+  const role = docs.find(d => /^kind: Role$/m.test(d) && d.includes('name: security-runloom-tokens'));
+  assert(role.includes('resources: ["pods"]'));
+  assert(role.includes('resourceNames:'));
+  assert(!role.includes('mtls-ca') && !role.includes('*'));
+  const upgrade = render([...args, '--is-upgrade']);
+  assert.equal(upgrade.status, 0);
+  assert(upgrade.stdout.includes('--bootstrap=upgrade'));
+  assert.equal(upgrade.stdout.split('mountPath: /var/run/seed').length, 2);
+  assert(upgrade.stdout.includes('name: "runloom-service-trust"'));
+  assert(!upgrade.stdout.split(/\n---\n/).filter(d => d.includes('kind: CronJob')).some(d => d.includes('/var/run/seed')));
+});
+
+test('token rotation cadence, configuration and mTLS-independent deployment', () => {
+  const config = ['--set', 'serviceTokenRotation.enabled=true'];
+  const fresh = render(config);
+  assert.equal(fresh.status, 0);
+  assert(fresh.stdout.includes('schedule: "0 */8 * * *"'));
+  assert(fresh.stdout.includes('concurrencyPolicy: Forbid'));
+  assert(!fresh.stdout.includes('mtls-rotator'));
+  assert(render([...config, '--set', 'serviceTokenRotation.suspend=true']).stdout.includes('suspend: true'));
+  const custom = render([...config, '--set-string', 'serviceTokenRotation.rotationSchedule=5 * * * *']);
+  assert.equal(custom.status, 0);
+  assert(custom.stdout.includes('schedule: "5 * * * *"'));
+  for (const value of ['rotationIntervalDays=15', 'renewBeforeDays=0', 'gracePeriodHours=360',
+    'reloadIntervalSeconds=0', 'rotationSchedule=invalid']) {
+    assert.notEqual(render([...config, '--set', 'serviceTokenRotation.' + value]).status, 0);
+  }
+});

@@ -2,6 +2,7 @@ package services
 
 import (
 	"github.com/google/uuid"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/tenancy"
@@ -13,14 +14,14 @@ import (
 type Internal struct {
 	Role       string
 	Namespaces *tenancy.Pool
-	Trust      Trust
+	Trust      servicetoken.Verifier
 	Directory  *access.Directory
 	Verifier   access.Verifier
 	OpenTeam   func(*http.Request, string) (store.Backend, func(), error)
 }
 
 func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	caller := h.Trust.caller(r)
+	caller := caller(h.Trust, r)
 	if caller == "" {
 		http.Error(w, "service authentication required", 401)
 		return

@@ -2,6 +2,19 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
+    "serviceTokenRotation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["enabled", "rotationIntervalDays", "renewBeforeDays", "gracePeriodHours", "reloadIntervalSeconds", "rotationSchedule"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "suspend": {"type": "boolean"},
+        "rotationIntervalDays": {"type": "integer", "minimum": 2, "maximum": 36500},
+        "renewBeforeDays": {"type": "integer", "minimum": 1, "maximum": 36499},
+        "gracePeriodHours": {"type": "integer", "minimum": 1, "maximum": 8760},
+        "reloadIntervalSeconds": {"type": "integer", "minimum": 1, "maximum": 3600},
+        "rotationSchedule": {"type": "string", "pattern": "^$|^[^\\s]+( +[^\\s]+){4}$"}
+      }
+    },
     "internalMTLS": {
       "type": "object", "additionalProperties": false,
       "required": ["enabled", "autoGenerate", "autoRotate", "caValidityDays", "certificateValidityDays", "renewBeforeDays", "rotationSchedule"],

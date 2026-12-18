@@ -1,6 +1,7 @@
 package services
 
 import (
+	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
 	"net/http"
 	"strings"
 
@@ -8,13 +9,13 @@ import (
 )
 
 type Internal struct {
-	Trust     Trust
+	Trust     servicetoken.Verifier
 	Directory *access.Directory
 	Verifier  access.Verifier
 }
 
 func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	caller := h.Trust.caller(r)
+	caller := caller(h.Trust, r)
 	if caller == "" {
 		http.Error(w, "service authentication required", 401)
 		return

@@ -33,7 +33,7 @@ The gateway mounts no database, workflow-encryption or provisioning credentials.
 
 Internal `/internal/v1/` calls use independent workload credentials and operation allowlists. Each process receives only its own token. The trust ConfigMap contains SHA-256 hashes of those tokens, not the raw tokens. Auth re-verifies the human JWT when binding a user; a caller cannot assert a trusted user ID. Secret values/ciphertexts are excluded from identity projections. Only the worker can write usage through the Management internal API.
 
-Local service calls use HTTP on the Compose network. Hosted use requires a private network and encrypted transport. Helm can enable [native mutual TLS](helm-values.md#internal-service-mtls) between the Go services. Certificate renewal leaves the existing workload tokens and their manual rotation process unchanged. Do not expose internal service ports publicly.
+Local service calls use HTTP on the Compose network. Hosted use requires a private network and encrypted transport. Helm can enable [native mutual TLS](helm-values.md#internal-service-mtls) between the Go services. Helm can also [rotate workload tokens](helm-values.md#service-token-rotation) independently of certificate renewal. Do not expose internal service ports publicly.
 
 ## 3. Fresh local setup
 
@@ -79,7 +79,7 @@ The chart requires `splitServices.enabled=true` (the default) to deploy Auth, Wo
 
 Supply `splitServices.databases.<owner>.name`, `.existingSecret` and `.secretKey` for `auth`, `workflows` and `management`. Each Secret contains its complete connection URL, including database name, authentication source and TLS options as appropriate. The worker mounts the Workflow database Secret. Database URLs must match their configured database names; PostgreSQL selects its database through the URL.
 
-Supply `splitServices.credentials.auth`, `.workflows`, `.management` and `.worker`: four Secret names, each with a `token` key containing a distinct random credential of at least 32 characters. `splitServices.trustConfigMap` identifies a ConfigMap with a `trust.json` key mapping these four workload names to their token SHA-256 hashes. Secret-manager controllers may create these Secrets; no secret values belong in Helm values or ConfigMaps.
+For static credentials or first migration to managed rotation, supply `splitServices.credentials.auth`, `.workflows`, `.management` and `.worker`: four Secret names, each with a `token` key containing a distinct random credential of at least 32 characters. `splitServices.trustConfigMap` identifies a ConfigMap with a `trust.json` key mapping these four workload names to their token SHA-256 hashes. Secret-manager controllers may create these Secrets; no secret values belong in Helm values or ConfigMaps.
 
 The Keycloak provisioner secret mounts only into Auth. The existing workflow-vault configuration mounts the encryption key only into Workflows and the worker. Existing LLM, email, ingress and independent UI configuration still applies. Application settings mount as ConfigMaps, with credential paths pointing to Secret volumes.
 
