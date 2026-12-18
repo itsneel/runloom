@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { session, base } from "./session.mjs";
+import { existsSync, mkdirSync } from "node:fs";
+import { session } from "./session.mjs";
+import { withSuite, cleanup } from "./lifecycle.mjs";
 import { filter, report } from "./results.mjs";
 
 const [target = "e2e", module = "all", browser = "chromium"] =
@@ -46,111 +47,89 @@ async function main() {
     }
     return;
   }
-  const auth = await session(state);
-  let signedAt = Date.now();
-  async function renew(force = false) {
-    if (!force && Date.now() - signedAt < 120000) return;
-    const fresh = await session(state);
-    if (fresh.E2E_TEAM !== auth.E2E_TEAM)
-      throw Error("Test team changed during run");
-    headers.Authorization = auth.E2E_AUTH = fresh.E2E_AUTH;
-    signedAt = Date.now();
+  let team;
+  async function prepare() {
+    const auth = await session(state);
+    team ??= auth.E2E_TEAM;
+    if (team !== auth.E2E_TEAM) throw Error("Test team changed during run");
+    return {
+      ...process.env,
+      ...auth,
+      E2E_RUN: id,
+      E2E_DIR: dir,
+      E2E_LEDGER: state + "/pending-" + team,
+      E2E_BROWSER: browser,
+    };
   }
-  const headers = {
-    Authorization: auth.E2E_AUTH,
-    "X-Runloom-Team": auth.E2E_TEAM,
-    "Content-Type": "application/json",
-  };
-  if (target === "e2e-check")
+  async function setup() {
+    const env = await prepare();
+    const recovered = await cleanup(env.E2E_LEDGER, env);
+    if (recovered) console.log("Recovered", recovered, "pending fixtures");
+    return env;
+  }
+  if (target === "e2e-check") {
+    await prepare();
     return console.log(
       "Ready. Keycloak, Studio, health and test team verified.",
     );
-  const ledger = state + "/pending-" + auth.E2E_TEAM;
-  // Only IDs journaled by these tests are eligible. Never scan or purge another team.
-  async function cleanup() {
-    if (!existsSync(ledger)) return;
-    await renew();
-    const pending = [];
-    for (const entry of new Set(
-      readFileSync(ledger, "utf8").split("\n").filter(Boolean),
-    )) {
-      if (!/^e2e-[a-f0-9-]{13}-[a-z0-9-]+$/.test(entry))
-        throw Error("Invalid E2E journal entry");
-      const url = base + "/api/v1/studio/definitions/" + entry;
-      const send = (method, suffix = "", body) =>
-        fetch(url + suffix, {
-          method,
-          headers,
-          body,
-          redirect: "error",
-          signal: AbortSignal.timeout(15000),
-        });
-      const deleted = await send("DELETE");
-      if (deleted.ok || deleted.status === 404) continue;
-      // The API preserves immutable releases. Retire only the first test release.
-      if (
-        deleted.status === 409 &&
-        (await send("POST", "/retire", JSON.stringify({ through_version: 1 })))
-          .ok
-      )
-        continue;
-      pending.push(entry);
-    }
-    writeFileSync(ledger, pending.join("\n") + (pending.length ? "\n" : ""));
-    if (pending.length)
-      throw Error(
-        "Cleanup incomplete. Retry make e2e-cleanup when test locks expire.",
-      );
   }
-  if (target === "e2e-cleanup") return cleanup();
+  if (target === "e2e-cleanup") {
+    await setup();
+    return;
+  }
+  let interrupted = false;
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
+    process.on(signal, () => {
+      interrupted = true;
+      process.exitCode = 1;
+    });
   mkdirSync(dir);
-  const env = {
-    ...process.env,
-    ...auth,
-    E2E_RUN: id,
-    E2E_DIR: dir,
-    E2E_LEDGER: ledger,
-    E2E_BROWSER: browser,
-  };
   try {
     for (const { suite, adapter, cases } of suites) {
-      const started = Date.now();
-      let observed = [];
-      try {
-        // Each suite starts with a fresh token, independent of the previous suite duration.
-        await renew(results.length > 0);
-        console.log("Running", cases.length, suite, "scenarios");
-        observed = await adapter.run(cases, { ...env, ...auth });
-        const names = new Set(cases.map((c) => c.name));
-        if (observed.some((r) => !names.delete(r.name))) {
-          observed = [];
-          throw Error("Unexpected or duplicate results");
-        }
-      } catch (error) {
-        console.error(suite + " runner failed (" + error.name + ").");
-      }
-      for (const t of cases) {
-        const actual = observed.find((r) => r.name === t.name) ?? {
-          ok: false,
-          issue: "Test did not finish",
-        };
-        const r = {
-          ...actual,
-          id: suite + "/" + t.name,
-          group: t.group,
-          start: actual.start ?? started,
-          stop: actual.stop ?? Date.now(),
-        };
-        console.log(r.ok ? "PASS" : "FAIL", r.id, r.issue || "");
-        results.push(r);
-      }
+      if (interrupted) break;
+      await withSuite(
+        suite,
+        setup,
+        async (env) => {
+          if (interrupted) return;
+          const started = Date.now();
+          let observed = [];
+          try {
+            console.log("Running", cases.length, suite, "scenarios");
+            observed = await adapter.run(cases, env);
+            const names = new Set(cases.map((c) => c.name));
+            if (observed.some((r) => !names.delete(r.name))) {
+              observed = [];
+              throw Error("Unexpected or duplicate results");
+            }
+          } catch (error) {
+            console.error(suite + " runner failed (" + error.name + ").");
+          }
+          for (const t of cases) {
+            const actual = observed.find((r) => r.name === t.name) ?? {
+              ok: false,
+              issue: "Test did not finish",
+            };
+            const r = {
+              ...actual,
+              id: suite + "/" + t.name,
+              group: t.group,
+              start: actual.start ?? started,
+              stop: actual.stop ?? Date.now(),
+            };
+            console.log(r.ok ? "PASS" : "FAIL", r.id, r.issue || "");
+            results.push(r);
+          }
+        },
+        async (env) => {
+          // Obtain a fresh session for cleanup even if a long suite expired its own.
+          const auth = await prepare();
+          return cleanup(env.E2E_LEDGER, auth);
+        },
+      );
     }
   } finally {
-    try {
-      await cleanup();
-    } finally {
-      report(state, id, results);
-    }
+    if (results.length) report(state, id, results);
   }
   console.log(
     results.filter((t) => t.ok).length + "/" + results.length + " passed",
