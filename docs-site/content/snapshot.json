@@ -37,7 +37,7 @@
   },
   "docs/outgoing-webhooks.md": {
     "destination": "content/imported/outgoing-webhooks.md",
-    "sha256": "7d8e9ff4b8e16e573e0904d2634dda07c0832aeccbee02bf12e555f78c41d144"
+    "sha256": "54249b6523f5e6414f24cc17fd61ddfbf716cc3047bcb9ba95c11513a50328c1"
   },
   "docs/email-node.md": {
     "destination": "content/imported/email-node.md",
@@ -65,11 +65,11 @@
   },
   "docs/mcp.md": {
     "destination": "content/imported/mcp.md",
-    "sha256": "b44d7f8519d47f03a09145f2ed0f017a66e13dab943b95da260f5d1cf7305007"
+    "sha256": "9eb3f4b7db4a0789101ecd4a687040d377e7a7b5f047c9cdbc69720f3854f919"
   },
   "docs/consumer-api.md": {
     "destination": "content/imported/consumer-api.md",
-    "sha256": "451e0b113ac71e2a44e3c6200bfcb14742ce3be20946fa07adff6b2a09f4bc6c"
+    "sha256": "8289c5f6823a6a0b6159576626af9296c954114ac277f5329b5363d23a2a3063"
   },
   "docs/studio-api.md": {
     "destination": "content/imported/studio-api.md",
@@ -105,11 +105,11 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "f8e7aa97816aaa4b66688397e2d7740118dfbef213cdf5802592d06222c5e50d"
+    "sha256": "03e88c3dc5c9148cf6087caadba3965a7601fff6e8023fe55a4de7891a8db293"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
-    "sha256": "17a453b443e4e7b4bc3c68f63cbe35efda7e3f4263fc8cae1043f4490cfe560e"
+    "sha256": "cda75c153baf4676fe89abad20e478e6829729820dd9ca8aa76619aa021be097"
   },
   "server/auth/internal/api/platform.openapi.json": {
     "destination": "content/contracts/platform.json",
@@ -241,7 +241,7 @@
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
-    "sha256": "75bb34ce32dc264313ea34b66e8ea50f8a7bc725cef2f189c908e72259ef1efa"
+    "sha256": "e1db275ac52a3a2ea7bd78043946b9a47dd095d5ee6a891c98ce0db92e93b40c"
   },
   "server/workflows/internal/consumer/model.go": {
     "destination": "content/sources/server/workflows/internal/consumer/model.go",
@@ -261,7 +261,7 @@
   },
   "server/workflows/internal/api/server.go": {
     "destination": "content/sources/server/workflows/internal/api/server.go",
-    "sha256": "ec66c25980c14a514431221a6f1e0445219f13b3a61d63e28b7dea851099598a"
+    "sha256": "a95c718db02a43e0b816d01458934751a45dfea212eabee15c8774facc68e049"
   },
   "server/workflows/internal/api/gateway_test.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway_test.go",

@@ -145,9 +145,11 @@ func TestMCPBuildsGroupedApprovalFromDiscovery(t *testing.T) {
 	require.NotContains(t, namesRaw, "sealed-key")
 	require.NotContains(t, namesRaw, "https://")
 	var catalog struct {
-		Example map[string]any `json:"example"`
+		RunFailed string         `json:"run_failed"`
+		Example   map[string]any `json:"example"`
 	}
 	call("list_webhook_events", nil, &catalog)
+	require.Contains(t, catalog.RunFailed, "event.data.failure")
 	catalog.Example["destination_id"] = targets[0].ID
 	body["webhooks"] = []any{catalog.Example}
 	var created reviewedDraft

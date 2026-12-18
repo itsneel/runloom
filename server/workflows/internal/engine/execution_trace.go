@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/runfailure"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -132,6 +133,9 @@ func classifyStepError(err error) map[string]any {
 			*temporal.NexusOperationError, *temporal.QueryRejectedError:
 			return map[string]any{"type": kind}
 		case *temporal.ApplicationError:
+			if typed.Type() == runfailure.Type {
+				continue
+			}
 			if isPublicErrorType(typed.Type()) {
 				kind = typed.Type()
 			}

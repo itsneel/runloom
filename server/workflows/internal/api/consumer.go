@@ -1196,6 +1196,9 @@ func (g *Gateway) consumerRun(w http.ResponseWriter, r *http.Request, s *Server,
 		return nil
 	}
 	response := consumerRunSummary(run)
+	if run.Status == "failed" {
+		response["failure"] = s.failedRun(r.Context(), id, run.TemporalRunID)
+	}
 	response["created_at"] = run.CreatedAt
 	// Budget pauses remain nonterminal in Temporal. Expose only a safe reason,
 	// never policy names, project spend, node data or another consumer's usage.

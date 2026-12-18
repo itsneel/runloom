@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/protection"
+	"github.com/itsneel/runloom/workflows/internal/runfailure"
 	enum "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
@@ -190,6 +191,7 @@ func (a *Activities) recoverRun(ctx context.Context, team, wid, rid string, coun
 		case enum.EVENT_TYPE_WORKFLOW_EXECUTION_FAILED:
 			event.Status = "failed"
 			event.Failure = "WorkflowFailure"
+			event.Data["failure"] = runfailure.Read(h.GetWorkflowExecutionFailedEventAttributes().GetFailure(), dc)
 		case enum.EVENT_TYPE_WORKFLOW_EXECUTION_TERMINATED:
 			event.Status = "terminated"
 		case enum.EVENT_TYPE_WORKFLOW_EXECUTION_TIMED_OUT:

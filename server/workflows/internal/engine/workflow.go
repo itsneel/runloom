@@ -207,6 +207,7 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 			state.Status = "cancelled"
 		} else {
 			state.Status = "failed"
+			runErr = terminalFailure(runErr)
 		}
 	}()
 
@@ -446,7 +447,7 @@ func (r *interpreter) executeSteps(ctx workflow.Context, steps []model.Step, val
 		output, err := r.executeStep(nodeCtx, executionStep, step.ID, values, trackState)
 		if err != nil {
 			r.finishNode(nodeCtx, node, nil, err)
-			r.notify(nodeCtx, "node.failed", webhooks.Event{Failure: fmt.Sprintf("%T", err), Data: webhooks.Fields{"error_handled": step.ContinueOnError}})
+			r.notify(nodeCtx, "node.failed", webhooks.Event{Failure: failureType(err), Data: webhooks.Fields{"error_handled": step.ContinueOnError}})
 			if step.Type == "decision" {
 				state := r.state.Steps[executionStep.ID]
 				state.Status = "failed"
@@ -455,14 +456,14 @@ func (r *interpreter) executeSteps(ctx workflow.Context, steps []model.Step, val
 				}
 				r.state.Steps[executionStep.ID] = state
 			}
-			return err
+			return atStep(step, err)
 		}
 		if step.OutputSchema != nil {
 			validationCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 15 * time.Second, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1}})
 			if err := workflow.ExecuteActivity(validationCtx, "runloom.internal.validate_output", map[string]any{"schema": step.OutputSchema, "output": output}).Get(validationCtx, nil); err != nil {
 				r.finishNode(nodeCtx, node, nil, err)
-				r.notify(nodeCtx, "node.failed", webhooks.Event{Failure: fmt.Sprintf("%T", err), Data: webhooks.Fields{"error_handled": step.ContinueOnError}})
-				return err
+				r.notify(nodeCtx, "node.failed", webhooks.Event{Failure: failureType(err), Data: webhooks.Fields{"error_handled": step.ContinueOnError}})
+				return atStep(step, err)
 			}
 		}
 		r.finishNode(nodeCtx, node, output, nil)

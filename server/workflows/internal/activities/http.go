@@ -123,9 +123,9 @@ func (a *HTTP) call(ctx context.Context, input model.HTTPActivityInput, client *
 	if (response.StatusCode < 200 || response.StatusCode >= 300) && !slices.Contains(h.HandledStatuses, response.StatusCode) {
 		message := fmt.Sprintf("external API returned HTTP %d", response.StatusCode)
 		if response.StatusCode == 429 || response.StatusCode >= 500 {
-			return nil, fmt.Errorf("%s", message)
+			return nil, temporal.NewApplicationError(message, "HTTP_STATUS_ERROR")
 		}
-		return fail(message)
+		return nil, temporal.NewNonRetryableApplicationError(message, "HTTPRequestError", nil, "HTTP_STATUS_ERROR")
 	}
 	raw, err := io.ReadAll(io.LimitReader(response.Body, 256*1024+1))
 	if err != nil && (ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded)) {
