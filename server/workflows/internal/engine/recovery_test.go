@@ -33,6 +33,7 @@ func TestGuardNotifiesAfterRetriesAndPreservesFailure(t *testing.T) {
 	require.NoError(t, err)
 	env.ExecuteWorkflow(RunloomWorkflow, model.RunInput{Definition: d, Input: map[string]any{"id": "one"}})
 	require.ErrorContains(t, env.GetWorkflowError(), "original failure")
+	require.Equal(t, "fetch", publicFailure(t, env.GetWorkflowError()).StepID)
 	require.Equal(t, []string{primary.HTTP.URL, primary.HTTP.URL, notify.HTTP.URL}, calls)
 }
 
@@ -297,6 +298,7 @@ func TestContinueOnErrorPropagatesSignalHandlerFailure(t *testing.T) {
 			env.ExecuteWorkflow(RunloomWorkflow, model.RunInput{Definition: d})
 			require.Error(t, env.GetWorkflowError())
 			require.ErrorContains(t, env.GetWorkflowError(), "signal handler on-abort failed")
+			require.Equal(t, "boom", publicFailure(t, env.GetWorkflowError()).StepID)
 		})
 	}
 }

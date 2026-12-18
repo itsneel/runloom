@@ -94,7 +94,7 @@ func newSignalHandlers(ctx workflow.Context, runner *interpreter, cancel workflo
 			}
 			state = runner.state.SignalHandlers[next.handler.SignalName]
 			if err != nil {
-				child.notify(ctx, "signal.handler_failed", webhooks.Event{Data: webhooks.Fields{"handler_id": next.handler.ID, "signal_name": next.event.SignalName, "invocation_id": state.InvocationID}, Signal: next.event.SignalName, Failure: fmt.Sprintf("%T", err)})
+				child.notify(ctx, "signal.handler_failed", webhooks.Event{Data: webhooks.Fields{"handler_id": next.handler.ID, "signal_name": next.event.SignalName, "invocation_id": state.InvocationID}, Signal: next.event.SignalName, Failure: failureType(err)})
 				state.Status = "failed"
 				state.Error = err.Error()
 				runner.state.SignalHandlers[next.handler.SignalName] = state

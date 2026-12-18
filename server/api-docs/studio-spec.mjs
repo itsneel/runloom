@@ -437,11 +437,20 @@ export function studioSpec(workflow, schedule) {
       },
       additionalProperties: true,
     },
+    RunFailure: obj(
+      {
+        step_id: { type: 'string', pattern: '^[a-z][a-z0-9-]{0,63}$' },
+        error_code: str('Stable category. Handle unknown values as a generic failure.'),
+        message: str('Short description from the Runloom error catalog.'),
+      },
+      ['error_code', 'message'],
+    ),
     RunStatus: obj(
       {
         workflow_id: str(),
         run_id: str('Temporal Run ID for this status snapshot, when available.'),
         temporal_status: status,
+        failure: ref('RunFailure'),
         state: { anyOf: [ref('RunState'), { type: 'null' }] },
       },
       ['workflow_id', 'temporal_status', 'state'],
@@ -1439,7 +1448,7 @@ export function studioSpec(workflow, schedule) {
   add('get', '/runs/{id}', 'getRun', 'Runs', 'Read live execution and builder state', {
     result: ref('RunStatus'),
     description:
-      'Temporal status governs completion. state may be null if the worker cannot answer. Pauses remain temporal_status running; inspect state.paused_step/paused_steps.',
+      'Temporal status governs completion. Failed runs include failure with an optional step_id. state may be null if the worker cannot answer. Pauses remain temporal_status running; inspect state.paused_step/paused_steps.',
   });
   add(
     'get',

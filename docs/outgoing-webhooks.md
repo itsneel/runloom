@@ -68,6 +68,12 @@ Use `node.scheduled` for the next actual node, especially for conditions, parall
 
 `self` covers this workflow, `children` also includes its direct children, and `tree` includes all descendants. Independently configured child subscriptions still apply. Filters support node IDs, node types, signal names, sources, tags and error types. All specified categories must match. Within a category any listed value matches, except tags where every selected tag must be present. A node filter excludes run-level events.
 
+## Failed runs
+
+A standard `run.failed` event includes `data.failure` with `error_code`, a catalog `message` and the definition `step_id` when known. These match the [consumer failure summary](consumer-api.md#understand-a-failed-run). Existing error type filters still match `WorkflowFailure`. A handled `node.failed` event can occur without a failed run.
+
+For a custom payload, subscribe to `run.failed` alone and map the object as `{"problem":"${event.data.failure}"}`. Mapping the entire object also works when the step ID is unavailable. Custom payloads keep their configured shape.
+
 ## Payload and identity
 
 This synthetic example shows the standard envelope with shortened identifiers.

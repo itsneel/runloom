@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/runfailure"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/strictjson"
 	"go.temporal.io/api/serviceerror"
@@ -715,14 +716,19 @@ func (s *Server) getRun(w http.ResponseWriter, r *http.Request) {
 	if changed, updateErr := s.modules.Runs.ObserveRun(r.Context(), id, snapshot.TemporalStatus, snapshot.State, observed); updateErr == nil && changed {
 		s.audit(store.AuditEvent{WorkflowID: id, EventType: "workflow.status_changed", Actor: "system", Payload: map[string]any{"temporal_status": snapshot.TemporalStatus, "state": snapshot.State}})
 	}
+	if snapshot.TemporalStatus == "failed" {
+		failure := s.failedRun(r.Context(), id, snapshot.RunID)
+		snapshot.Failure = &failure
+	}
 	writeJSON(w, http.StatusOK, snapshot)
 }
 
 type runSnapshot struct {
-	WorkflowID     string          `json:"workflow_id"`
-	RunID          string          `json:"run_id,omitempty"`
-	TemporalStatus string          `json:"temporal_status"`
-	State          *model.RunState `json:"state"`
+	Failure        *runfailure.Summary `json:"failure,omitempty"`
+	WorkflowID     string              `json:"workflow_id"`
+	RunID          string              `json:"run_id,omitempty"`
+	TemporalStatus string              `json:"temporal_status"`
+	State          *model.RunState     `json:"state"`
 }
 
 func (s *Server) snapshotRun(ctx context.Context, id string) (runSnapshot, error) {

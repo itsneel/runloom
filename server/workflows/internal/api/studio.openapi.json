@@ -9180,7 +9180,7 @@
           "Runs"
         ],
         "summary": "Read live execution and builder state",
-        "description": "Required access: team viewer/editor/admin. Temporal status governs completion. state may be null if the worker cannot answer. Pauses remain temporal_status running; inspect state.paused_step/paused_steps.",
+        "description": "Required access: team viewer/editor/admin. Temporal status governs completion. Failed runs include failure with an optional step_id. state may be null if the worker cannot answer. Pauses remain temporal_status running; inspect state.paused_step/paused_steps.",
         "x-required-role": "team viewer/editor/admin",
         "parameters": [
           {
@@ -23593,6 +23593,28 @@
         },
         "additionalProperties": true
       },
+      "RunFailure": {
+        "type": "object",
+        "properties": {
+          "step_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,63}$"
+          },
+          "error_code": {
+            "type": "string",
+            "description": "Stable category. Handle unknown values as a generic failure."
+          },
+          "message": {
+            "type": "string",
+            "description": "Short description from the Runloom error catalog."
+          }
+        },
+        "required": [
+          "error_code",
+          "message"
+        ],
+        "additionalProperties": false
+      },
       "RunStatus": {
         "type": "object",
         "properties": {
@@ -23614,6 +23636,9 @@
               "timedout",
               "continuedasnew"
             ]
+          },
+          "failure": {
+            "$ref": "#/components/schemas/RunFailure"
           },
           "state": {
             "anyOf": [

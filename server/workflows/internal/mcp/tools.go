@@ -39,7 +39,7 @@ var tools = []Tool{
 	{"list_published", "workflows:read", "List callable published main versions and input schemas. Pass next_cursor as after.", []string{"limit?", "after?"}},
 	{"start_run", "runs:start", "Start an exact published version. Retry using the same idempotency_key. Use id for get_run. run_id identifies the Temporal execution.", []string{"workflow", "version", "idempotency_key", "input?"}},
 	{"list_runs", "runs:read", "List team runs in the personal connection’s project scope, newest first. Service accounts see their own granted runs. Each item has id and, when known, the recorded Temporal run_id. Pass next_cursor as after.", []string{"limit?", "after?"}},
-	{"get_run", "runs:read", "Inspect status, Temporal run_id when available and permitted results. Pass id from start_run or list_runs, or workflow_id from test_draft.", []string{"run"}},
+	{"get_run", "runs:read", "Inspect status, Temporal run_id when available and permitted results. Failed runs include failure.error_code, failure.message and failure.step_id when known. Pass id from start_run or list_runs, or workflow_id from test_draft.", []string{"run"}},
 	{"cancel_run", "runs:cancel", "Request cancellation using id from start_run or list_runs, or workflow_id from test_draft.", []string{"run"}},
 }
 

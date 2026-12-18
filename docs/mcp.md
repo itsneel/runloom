@@ -66,6 +66,8 @@ Use the following values for the `run` argument to `get_run` or `cancel_run`. Ea
 
 The separate `run_id` identifies a Temporal execution. Workflow expressions can read it as `${run.run_id}`. Starts, draft tests, lists and details include it when available. Personal `get_run` reads the live execution, which can change on a workflow retry. Lists show the recorded ID. Service accounts reading their consumer runs receive the execution ID recorded for that run.
 
+On a failed execution, personal and service-account `get_run` responses include a top-level `failure` object. Use `failure.error_code` for decisions, `failure.message` for display and `failure.step_id` when available to locate the step. See the [failure codes](consumer-api.md#understand-a-failed-run). `list_webhook_events` describes how to include the same summary in a custom `run.failed` payload.
+
 Personal `list_runs` returns summaries newest first. Pass `next_cursor` as `after` for the next page. Results can include workflow inputs and outputs, so review the project scope of existing `runs:read` connections before upgrading. Standalone audit and schedule access remains controlled by `RUNLOOM_SENSITIVE_RUN_ROLES`.
 
 For errors after a write, inspect the audit record and the destination draft or run before retrying. Draft creation and testing can create additional records if repeated.

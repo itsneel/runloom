@@ -182,6 +182,36 @@ New grants return the full submitted workflow input and the available final outp
 
 Treat unknown statuses defensively. Consumer status does **not** expose every ordinary Pause node as `paused`; it reports Temporal lifecycle with the budget-pause exception. A status query failure can also leave a budget-paused execution reported as `running`. Run lists do not include this live pause overlay. Budget reason values are `llm_budget_limit` and `llm_budget_accounting_unavailable`. No policy names, project spend or other accounts' usage is exposed. After Temporal retention, stored outcomes can be stale; a missing outcome is not assumed successful.
 
+### Understand a failed run
+
+When `GET /api/v1/runs/{id}` returns HTTP 200 with `status` set to `failed`, inspect `failure`. The same ownership and workflow grant checks apply. This field is available even when the grant excludes run outputs. Start and list responses remain summaries.
+
+For example, a failed External API step can produce this fragment.
+
+```json
+{
+  "status": "failed",
+  "failure": {
+    "step_id": "fetch-evidence",
+    "error_code": "HTTP_RESPONSE_TIMEOUT",
+    "message": "The external API did not finish responding before the step deadline."
+  }
+}
+```
+
+Use `error_code` for automation. The message comes from a fixed catalog. It excludes provider text, request URLs, credentials, response bodies and workflow-supplied error messages. The optional `step_id` identifies the definition step that failed. If a failure handler also fails, the original step takes precedence. A handled failure in a successful run produces no run failure summary.
+
+| Code | Meaning |
+| --- | --- |
+| `HTTP_RESPONSE_TIMEOUT` | The [External API attempt](api-nodes-and-secrets.md) reached its deadline. The remote service may already have processed the request. |
+| `HTTP_CONNECTION_TIMEOUT`, `HTTP_CONNECTION_FAILED`, `HTTP_DNS_FAILED`, `HTTP_TLS_FAILED` | The connection timed out, failed, the hostname could not be resolved or the certificate could not be verified. |
+| `HTTP_STATUS_ERROR`, `HTTP_REQUEST_ERROR` | An unhandled status or a request or response error ended the step. |
+| `APPROVAL_TIMEOUT`, `CALLBACK_TIMEOUT`, `PAUSE_TIMEOUT`, `SIGNAL_TIMEOUT`, `STEP_TIMEOUT` | The corresponding wait or step timed out. |
+| `STEP_FAILED` | Runloom identified the step but has no more specific public category. |
+| `RUN_FAILED` | The failure has no attributable step, the run predates this feature or its history is unavailable. Expect no `step_id`. |
+
+Treat unknown codes as generic failures. A timeout alone does not establish that repeating a request is safe. See [outgoing webhooks](outgoing-webhooks.md) for the equivalent event.
+
 ## Cancel a run
 
 `POST /api/v1/runs/<id>/cancel` requires `runs:cancel`, ownership and a retained definition/version grant. No body is needed.

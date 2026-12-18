@@ -548,7 +548,7 @@
         "operationId": "getRun",
         "summary": "Get status and permitted run data",
         "tags": ["Runs"],
-        "description": "Requires runs:read, ownership and retained workflow/version grant. Inaccessible IDs return 404 before engine access. New workflow grants return the full run input and available final output, with credential-like keys redacted. Older grants retain their configured disclosure. Ordinary pause/wait nodes can still report running. Live status overlays paused only for a detected top-level budget pause; pause_reason is safe, not internal policy/spend data. Poll with backoff; paused is nonterminal. Consumer resume is not supported. With runs:signal, external_signals lists available external-only handlers and active waits.",
+        "description": "Requires runs:read, ownership and retained workflow/version grant. Inaccessible IDs return 404 before engine access. Failed runs include a safe failure summary with step_id when known. New workflow grants return the full run input and available final output, with credential-like keys redacted. Older grants retain their configured disclosure. Ordinary pause/wait nodes can still report running. Live status overlays paused only for a detected top-level budget pause; pause_reason is safe, not internal policy/spend data. Poll with backoff; paused is nonterminal. Consumer resume is not supported. With runs:signal, external_signals lists available external-only handlers and active waits.",
         "x-required-scope": "runs:read",
         "responses": {
           "200": {
@@ -1578,6 +1578,17 @@
           }
         }
       },
+      "RunFailure": {
+        "type": "object",
+        "description": "Only on failed run detail reads. If failure details are unavailable, error_code is RUN_FAILED and step_id is omitted.",
+        "additionalProperties": false,
+        "required": ["error_code", "message"],
+        "properties": {
+          "step_id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+          "error_code": {"type": "string", "description": "Stable category. Handle unknown values as a generic failure."},
+          "message": {"type": "string", "description": "Short description from the Runloom error catalog."}
+        }
+      },
       "Run": {
         "type": "object",
         "required": [
@@ -1587,6 +1598,7 @@
           "status"
         ],
         "properties": {
+          "failure": {"$ref": "#/components/schemas/RunFailure"},
           "id": {
             "type": "string",
             "description": "Runloom identifier to use in run status, cancellation and callback URLs."

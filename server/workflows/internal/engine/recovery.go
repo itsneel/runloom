@@ -8,6 +8,7 @@ import (
 
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/runfailure"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -25,8 +26,15 @@ func (r *interpreter) executeGuard(ctx workflow.Context, step model.Step, values
 	}
 	kind := "StepFailed"
 	var app *temporal.ApplicationError
-	if errors.As(err, &app) && app.Type() != "" {
-		kind = app.Type()
+	// The run summary envelope on a child must not change failure.type.
+	for cause := err; errors.As(cause, &app); cause = app.Unwrap() {
+		if app.Type() == runfailure.Type {
+			continue
+		}
+		if app.Type() != "" {
+			kind = app.Type()
+		}
+		break
 	}
 	recovery := *values
 	recovery.Failure = map[string]any{"type": kind}
