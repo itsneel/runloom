@@ -17,3 +17,9 @@ Run `make e2e` for all installed suites, `make e2e-smoke` for critical paths or 
 ## Cleanup and recovery
 
 Each run uses a new prefix. The runner deletes its journaled drafts through Studio and retires published fixtures. Published versions, execution records, audit history and the test team remain under normal retention rules. After an interrupted run, use `make e2e-cleanup` to retry journaled workflow cleanup. Wait for outstanding edit leases to expire before retrying. Other resources use per-test cleanup and may need inspection after a forced shutdown. No team-wide delete or database reset runs.
+
+## API tests
+
+Run `make e2e-api` to exercise the deployed APIs without launching a browser. For example, `make e2e-api MODULE=consumer` runs only consumer cases. Other groups are `health`, `auth`, `workflows`, `workflow-builder`, `management`, `connections`, `webhooks`, `mcp`, `schedules` and `reviews`. The [case list](api/suite.mjs) marks the smoke subset.
+
+Tests use Go, Resty and Testify. They start real runs, publish versions, create temporary service accounts and personal MCP credentials, and exercise authorization boundaries. Revoked credentials and retired versions may remain visible. The webhook checks exercise configuration without sending to a remote destination. Connection listing does not probe cloud providers.
