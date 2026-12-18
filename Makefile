@@ -758,4 +758,4 @@ e2e e2e-api e2e-ui e2e-smoke e2e-quick e2e-regression e2e-failed e2e-report e2e-
 .PHONY: e2e-list
 e2e-list: export E2E_MODULE := $(MODULE)
 e2e-list:
-	cd e2e && node run.mjs e2e-list "$${E2E_MODULE:-all}"
+	@cd e2e && node run.mjs e2e-list "$${E2E_MODULE:-all}"

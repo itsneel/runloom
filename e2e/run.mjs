@@ -48,8 +48,8 @@ async function main() {
   }
   const auth = await session(state);
   let signedAt = Date.now();
-  async function renew() {
-    if (Date.now() - signedAt < 120000) return;
+  async function renew(force = false) {
+    if (!force && Date.now() - signedAt < 120000) return;
     const fresh = await session(state);
     if (fresh.E2E_TEAM !== auth.E2E_TEAM)
       throw Error("Test team changed during run");
@@ -117,7 +117,8 @@ async function main() {
       const started = Date.now();
       let observed = [];
       try {
-        await renew();
+        // Each suite starts with a fresh token, independent of the previous suite duration.
+        await renew(results.length > 0);
         console.log("Running", cases.length, suite, "scenarios");
         observed = await adapter.run(cases, { ...env, ...auth });
         const names = new Set(cases.map((c) => c.name));
