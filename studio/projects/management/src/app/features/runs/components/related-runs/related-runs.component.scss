@@ -1,0 +1,41 @@
+section {
+  border-bottom: 1px solid var(--rl-border);
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+}
+h3 {
+  font-size: 14px;
+  margin: 0;
+}
+button {
+  padding: 6px;
+  color: var(--rl-accent);
+  font: 600 12px var(--rl-font);
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  &:hover {
+    background: var(--rl-accent-soft);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--rl-accent);
+  }
+}
+h3 button {
+  color: var(--rl-ink);
+  font-size: inherit;
+}
+p,
+.more {
+  margin: 10px 18px;
+  font-size: 12px;
+}
+p {
+  color: var(--rl-muted);
+}

@@ -25,6 +25,8 @@ export interface RunRecord {
   output?: unknown;
   state?: {
     status?: string;
+    parent_workflow_id?: string;
+    child_workflows?: Record<string, string>;
     error?: unknown;
     steps?: Record<string, { status: string; output?: unknown }>;
     completed_steps?: string[];

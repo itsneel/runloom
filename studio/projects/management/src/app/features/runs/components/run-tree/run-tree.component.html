@@ -1,0 +1,82 @@
+@if (roots.length && !current) {
+  <div class="branch headings" aria-hidden="true">
+    <span>Workflow</span><span>Status</span><span>Custom tags</span><span>Started</span
+    ><span>Duration</span>
+  </div>
+}
+<ng-container *ngTemplateOutlet="branches; context: { $implicit: roots, depth: 0 }" />
+<ng-template #branches let-items let-depth="depth">
+  <ul>
+    @for (branch of items; track branch.id) {
+      <li>
+        <div class="branch" [class.current]="branch.id === current" [style.--level]="depth">
+          <div class="name">
+            @if (branch.children.length) {
+              <button
+                class="toggle"
+                type="button"
+                (click)="toggle(branch.id)"
+                [attr.aria-expanded]="!collapsed.has(branch.id)"
+                [attr.aria-label]="(collapsed.has(branch.id) ? 'Expand ' : 'Collapse ') + branch.id"
+              >
+                <span aria-hidden="true"></span>
+              </button>
+            } @else {
+              <span class="leaf" aria-hidden="true"></span>
+            }
+            <div>
+              <button
+                type="button"
+                class="open"
+                [disabled]="branch.id === current"
+                [attr.aria-current]="branch.id === current ? 'true' : null"
+                [attr.aria-label]="'Open run ' + branch.id"
+                (click)="openRun.emit(branch.id)"
+              >
+                {{
+                  branch.run?.definition_id ||
+                    (current ? 'Related run' : 'Parent outside loaded results')
+                }}
+              </button>
+              @if (branch.id === current) {
+                <span class="marker">Current run</span>
+              }
+              @if (branch.children.length) {
+                <span class="count"
+                  >{{ branch.children.length }}
+                  {{ branch.children.length === 1 ? 'child' : 'children' }}</span
+                >
+              }
+              <small>{{ branch.id }}</small>
+            </div>
+          </div>
+          @if (branch.run; as run) {
+            <span class="status" [ngClass]="tone(run)">{{ status(run).replaceAll('_', ' ') }}</span>
+            @if (!current) {
+              <div class="tags">
+                @for (tag of run.tags; track tag) {
+                  <button
+                    type="button"
+                    [attr.aria-label]="'Filter by custom tag ' + tag"
+                    (click)="selectTag.emit(tag)"
+                  >
+                    {{ tag }}
+                  </button>
+                }
+              </div>
+            }
+            <time [attr.datetime]="run.created_at">{{
+              run.created_at | date: 'MMM d, HH:mm:ss'
+            }}</time>
+            <span class="duration">{{ duration(run) }}</span>
+          }
+        </div>
+        @if (branch.children.length && !collapsed.has(branch.id)) {
+          <ng-container
+            *ngTemplateOutlet="branches; context: { $implicit: branch.children, depth: depth + 1 }"
+          />
+        }
+      </li>
+    }
+  </ul>
+</ng-template>

@@ -72,25 +72,37 @@
     <label>From (UTC)<input type="date" [(ngModel)]="from" (ngModelChange)="searchChanged()" /></label
     ><label>Through (UTC)<input type="date" [(ngModel)]="to" (ngModelChange)="searchChanged()" /></label
     ><button (click)="resetFilters()">Clear filters</button
-    ><button [disabled]="busy" (click)="load(page, true)">{{ busy && !pageLoad ? 'Refreshing…' : 'Refresh runs' }}</button
+    ><button [disabled]="busy" (click)="load(tree ? 0 : page, true)">{{ busy && !pageLoad ? 'Refreshing…' : 'Refresh runs' }}</button
     ><button type="button" [disabled]="busy || !!error" (click)="copyLink()">Copy link</button
     ><button (click)="bridge.host?.openManagement('analytics')">View cost analytics</button>
   </div>
   <span role="status" *ngIf="linkMessage">{{ linkMessage }}</span>
   <label *ngIf="linkFallback">Copy this link<input readonly [value]="linkFallback" (focus)="$any($event.target).select()" /></label>
   <p class="notice">
-    Filters and totals cover all stored runs in this team, newest first. Sorting orders the
-    current page. Open runs include paused and waiting workflows.
+    @if (tree) {
+      Expand a run to see its matching children. Parents outside the loaded results are links only.
+      Load more to join older matches to their branches.
+    } @else {
+      Filters and totals cover all stored runs in this team, newest first. Sorting orders the
+      current page. Open runs include paused and waiting workflows.
+    }
   </p>
   <section class="panel" [attr.aria-busy]="busy">
     <div class="panel-heading">
-      <h2>Workflow runs</h2>
+      <div class="actions">
+        <h2>Workflow runs</h2>
+        <div class="view-toggle" role="group" aria-label="Run layout">
+          <button type="button" [attr.aria-pressed]="!tree" (click)="setView(false)">List</button>
+          <button type="button" [attr.aria-pressed]="tree" (click)="setView(true)">Tree</button>
+        </div>
+      </div>
       <span class="muted"
         >{{ total(counts?.total) }} matching runs ·
         {{ refreshed ? 'Refreshed ' + (refreshed | date: 'shortTime') : 'Loading…' }}</span
       >
     </div>
-    <div class="table-wrap">
+    <runloom-run-tree *ngIf="tree" [runs]="runs" (openRun)="open($event)" (selectTag)="filterCustomTag($event)" />
+    <div class="table-wrap" *ngIf="!tree">
       <table>
         <thead>
           <tr>
@@ -147,13 +159,17 @@
     <p class="empty" *ngIf="!busy && !runs.length">
       {{
         hasNext
-          ? 'No matches in the runs checked so far. Select Next runs to check older runs.'
+          ? (tree ? 'No matches yet. Load more runs to check older results.' : 'No matches in the runs checked so far. Select Next runs to check older runs.')
           : search || customTag || tagKey || workflow || status || classification || from || to
             ? 'No runs match these filters.'
             : 'No workflow runs yet. Test a workflow from the builder to get started.'
       }}
     </p>
-    <div class="pagination">
+    <div class="pagination" *ngIf="tree && (runs.length || hasNext)">
+      <span role="status">{{ pageLoad === 'loading' ? 'Loading runs…' : runs.length + ' runs loaded' }}</span>
+      <button type="button" *ngIf="hasNext" [disabled]="busy" (click)="nextPage()">Load more runs</button>
+    </div>
+    <div class="pagination" *ngIf="!tree">
       <span role="status" [class.error]="pageLoad === 'failed'">{{ pageLoadMessage }}</span>
       <span>{{ pageLabel }}</span
       ><button [disabled]="busy || page === 0" (click)="previousPage()">Previous runs</button
@@ -205,6 +221,8 @@
       </form>
       <p *ngIf="terminationMessage" role="status">{{ terminationMessage }}</p>
       <p *ngIf="downloadMessage" role="status">{{ downloadMessage }}</p>
+      <runloom-related-runs *ngIf="detail as history" [teamId]="teamId" [run]="history.run"
+        (openRun)="open($event, true)" />
       <runloom-execution-timeline *ngIf="detail as history" [history]="history" />
       <div class="detail-grid" *ngIf="detail as history">
         <div class="stack">

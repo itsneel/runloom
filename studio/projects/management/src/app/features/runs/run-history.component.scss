@@ -132,3 +132,25 @@ td .run-tag { align-items: center; }
     font-weight: 600;
   }
 }
+
+.view-toggle {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--rl-border);
+  border-radius: 9px;
+  background: var(--rl-soft);
+  button {
+    background: transparent;
+    border-color: transparent;
+    color: var(--rl-muted);
+    padding: 5px 14px;
+    font-size: 12px;
+    border-radius: 6px;
+    &[aria-pressed='true'] {
+      color: var(--rl-accent);
+      background: var(--rl-surface);
+      box-shadow: 0 1px 3px rgb(15 23 42 / 12%);
+    }
+  }
+}

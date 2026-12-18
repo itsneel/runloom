@@ -1,0 +1,34 @@
+@if (root || hasLinks) {
+  <section aria-label="Related runs">
+    <header>
+      <h3>
+        <button type="button" [attr.aria-expanded]="expanded" (click)="toggle()">
+          <span aria-hidden="true">{{ expanded ? '▾' : '▸' }}</span> Related runs
+        </button>
+      </h3>
+      @if (expanded && root) {
+        <button type="button" [disabled]="busy" (click)="load()">Refresh related runs</button>
+      }
+    </header>
+    @if (expanded) {
+      <runloom-run-tree
+        class="compact"
+        [runs]="rows"
+        [current]="run.workflow_id"
+        (openRun)="openRun.emit($event)"
+      />
+      @if (busy) {
+        <p role="status">Loading related runs…</p>
+      } @else if (failed) {
+        <p role="alert">
+          Couldn’t load related runs.
+          <button type="button" (click)="load(retryCursor)">Retry</button>
+        </p>
+      } @else if (next) {
+        <button class="more" type="button" (click)="load(next)">Load more related runs</button>
+      } @else if (rows.length === 1 && !hasLinks && root === run.workflow_id) {
+        <p>No other stored runs share this root.</p>
+      }
+    }
+  </section>
+}

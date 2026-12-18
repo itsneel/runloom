@@ -1,3 +1,6 @@
+import { RelatedRuns } from './components/related-runs/related-runs.component';
+import { RunTree } from './components/run-tree/run-tree.component';
+import { mergeTreePage } from './utils/run-tree';
 import { readRunFilters, runFilterQuery } from './utils/run-filters';
 import { WebhookHistory } from '../webhooks/history.component';
 import { CommonModule, Location } from '@angular/common';
@@ -19,12 +22,12 @@ import { FormsModule } from '@angular/forms';
 import { TableAction, Notice, WorkspaceBridge } from '@runloom/studio-platform';
 import { DashboardApi } from '../../core/api/dashboard-api.service';
 import { errorMessage, sorted } from '../../shared/utils/dashboard-data';
-import { duration, isTest, runStatus, runStatuses, runTagFields, runTags } from './utils/run-history.utils';
+import { duration, durationLabel, runTone, isTest, runStatus, runStatuses, runTagFields, runTags } from './utils/run-history.utils';
 import type { RunCounts, RunHistory, RunRecord } from './models/run.models';
 
 @Component({
   selector: 'runloom-run-history',
-  imports: [WebhookHistory, TableAction, CommonModule, FormsModule, Notice, ExecutionTimelineComponent],
+  imports: [RunTree, RelatedRuns, WebhookHistory, TableAction, CommonModule, FormsModule, Notice, ExecutionTimelineComponent],
   templateUrl: './run-history.component.html',
   styleUrls: ['../../shared/styles/dashboard.scss', './run-history.component.scss'],
 })
@@ -82,6 +85,14 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   sort: 'started' | 'workflow' | 'status' | 'duration' = 'started';
   ascending = false;
   readonly pageSize = 10;
+  tree = false;
+  setView(tree: boolean): void {
+    if (this.tree === tree) return;
+    this.tree = tree;
+    this.resetPages();
+    this.linkMessage = this.linkFallback = '';
+    void this.load();
+  }
   page = 0;
   // Totals for every run matching the filters, from the server; null until loaded.
   counts: RunCounts | null = null;
@@ -179,7 +190,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   private listUrl(filters: URLSearchParams) {
     return this.router.createUrlTree(['runs'], {
       relativeTo: this.route,
-      queryParams: { ...Object.fromEntries(filters), history_team: this.teamId },
+      queryParams: { ...Object.fromEntries(filters), history_team: this.teamId, view: this.tree ? 'tree' : null },
     });
   }
 
@@ -231,6 +242,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.resetFilters(false);
     const params = this.route.snapshot.queryParamMap;
     const linkedTeam = params.get('history_team');
+    this.tree = params.get('view') === 'tree';
     if (linkedTeam === this.teamId || (!linkedTeam && !changes['teamId'].previousValue)) {
       Object.assign(this, readRunFilters(params));
     } else if (linkedTeam && !changes['teamId'].previousValue) {
@@ -271,21 +283,22 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     try {
       const filters = runFilterQuery(this);
       // Keep a pasted link accurate when it is edited or cleared.
-      if (!this.selectedId && this.route.snapshot.queryParamMap.has('history_team')) {
+      if (!this.selectedId && (this.tree || this.route.snapshot.queryParamMap.has('history_team'))) {
         const target = this.listUrl(filters);
         if (this.router.serializeUrl(target) !== this.router.url)
           void this.router.navigateByUrl(target, { replaceUrl: true });
       }
       const query = new URLSearchParams(filters);
-      query.set('limit', String(this.pageSize));
+      query.set('limit', this.tree ? '50' : String(this.pageSize));
       if (this.cursors[page]) query.set('cursor', this.cursors[page]);
       // Totals load on their own: the rows show as soon as they arrive, and still work if the totals fail.
       if (counts) void this.loadCounts(filters);
       const result = await this.api.page<RunRecord[]>(this.teamId, `runs?${query}`);
       if (generation !== this.generation || request !== this.requestGeneration) return;
       // Its runs left the filter since it was paged (a status changed, say): show the last page with runs.
-      if (page > 0 && !result.body.length && !result.next) return await this.load(page - 1, false);
-      this.runs = result.body;
+      if (!this.tree && page > 0 && !result.body.length && !result.next) return await this.load(page - 1, false);
+      // Tree pages accumulate so a later parent joins its existing children.
+      this.runs = this.tree ? mergeTreePage(page ? this.runs : [], result.body) : result.body;
       this.page = page;
       this.nextCursor = result.next;
       this.cursors = [...this.cursors.slice(0, page + 1), ...(result.next ? [result.next] : [])];
@@ -315,12 +328,16 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     }
     this.cd.markForCheck();
   }
-  open(id: string): void {
+  open(id: string, related = false): void {
+    // Related runs replace the dialog entry, preserving the original list or
+    // the absence of a list entry for a pasted detail link.
+    const state = this.location.getState() as { runListTeam?: string } | null;
     void this.router.navigate(['runs', id], {
       relativeTo: this.route,
       queryParamsHandling: 'preserve',
       preserveFragment: true,
-      state: { runListTeam: this.teamId },
+      replaceUrl: related,
+      state: { runListTeam: related ? state?.runListTeam : this.teamId },
     });
   }
   private clearRunUrl() {
@@ -448,23 +465,6 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.detailError = '';
     this.detailBusy = false;
   }
-  durationLabel(run: RunRecord): string {
-    const ms = duration(run);
-    return ms < 0
-      ? '—'
-      : ms < 1000
-        ? ms + ' ms'
-        : ms < 60000
-          ? (ms / 1000).toFixed(1) + ' s'
-          : (ms / 60000).toFixed(1) + ' min';
-  }
-  tone(run: RunRecord): string {
-    return ['failed', 'timedout', 'timed_out'].includes(run.temporal_status)
-      ? 'danger'
-      : run.temporal_status === 'completed'
-        ? 'success'
-        : run.temporal_status === 'running'
-          ? 'warning'
-          : '';
-  }
+  readonly durationLabel = durationLabel;
+  readonly tone = runTone;
 }
