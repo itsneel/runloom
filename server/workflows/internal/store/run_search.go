@@ -12,9 +12,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 const MaxRunOffset = 1000000
@@ -22,7 +23,7 @@ const MaxRunOffset = 1000000
 // RunFilter searches non-sensitive execution metadata, never payloads.
 // Stores are already team scoped; these filters cannot broaden authorization.
 type RunFilter struct {
-	Search, TagKey, TagValue string
+	Search, TagKey, TagValue, CustomTag string
 	// DefinitionID, Status, RunType ("test" or "other") and From/To (UTC days, YYYY-MM-DD,
 	// inclusive) are the Studio Run history filters. Status is the displayed status: the Temporal
 	// status, or a running run's own state status (paused, waiting_signal…).
@@ -118,6 +119,10 @@ func (f RunFilter) Validate() error {
 			return errors.New("from and to must be dates (YYYY-MM-DD)")
 		}
 	}
+	if tag := f.CustomTag; tag != "" && (!utf8.ValidString(tag) || strings.TrimSpace(tag) != tag ||
+		utf8.RuneCountInString(tag) > 64 || strings.IndexFunc(tag, unicode.IsControl) >= 0) {
+		return errors.New("custom_tag must be a single trimmed tag of 1–64 characters without control characters")
+	}
 	if (f.TagKey == "") != (f.TagValue == "") {
 		return errors.New("tag_key and tag_value must be supplied together")
 	}
@@ -171,6 +176,11 @@ func (f RunFilter) matches(r RunRecord) bool {
 	q := strings.ToLower(f.Search)
 	if q == "" || strings.Contains(strings.ToLower(r.WorkflowID), q) || strings.Contains(strings.ToLower(r.DefinitionID), q) {
 		return true
+	}
+	for _, v := range r.Tags {
+		if strings.Contains(strings.ToLower(v), q) {
+			return true
+		}
 	}
 	for _, v := range tags {
 		if strings.Contains(strings.ToLower(v), q) {
@@ -334,10 +344,23 @@ func (s *Store) fileRuns(ctx context.Context, f RunFilter) ([]RunRecord, error) 
 	if err != nil {
 		return nil, err
 	}
+	// Older children may only carry the root ID. Resolve the tag within this
+	// team before other filters so a failed child can match a completed root.
+	tagged := map[string]bool{}
+	if f.CustomTag != "" {
+		for _, r := range rows {
+			if slices.Contains(r.Tags, f.CustomTag) {
+				tagged[r.WorkflowID] = true
+			}
+		}
+	}
 	result := []RunRecord{}
 	for _, r := range rows {
 		if err := ctx.Err(); err != nil {
 			return nil, err
+		}
+		if f.CustomTag != "" && !tagged[r.WorkflowID] && (r.Metadata == nil || !tagged[r.Metadata.RootExecutionID]) {
+			continue
 		}
 		if f.matches(r) {
 			result = append(result, r)
@@ -406,7 +429,12 @@ func (f RunFilter) postgresWhere(query runQuery, after *RunCursor, args *[]any) 
 		for _, field := range append([]string{"workflow_id", "definition_id"}, runTagFields()...) {
 			parts = append(parts, "strpos(lower(COALESCE("+field+",'')), "+search+") > 0")
 		}
+		parts = append(parts, "EXISTS (SELECT 1 FROM jsonb_array_elements_text(NULLIF(tags, 'null'::jsonb)) AS tag(value) WHERE strpos(lower(tag.value), "+search+") > 0)")
 		conditions = append(conditions, "("+strings.Join(parts, " OR ")+")")
+	}
+	if f.CustomTag != "" {
+		tag := arg(f.CustomTag)
+		conditions = append(conditions, "(tags ? "+tag+" OR metadata->>'root_execution_id' IN (SELECT workflow_id FROM runloom_runs WHERE tags ? "+tag+"))")
 	}
 	if f.TagKey != "" {
 		conditions = append(conditions, fmt.Sprintf("metadata->>'%s' = %s", f.TagKey, arg(f.TagValue)))
@@ -521,7 +549,7 @@ func (f RunFilter) mongoFilter(query runQuery, after *RunCursor) bson.M {
 	}
 	if f.Search != "" {
 		pattern := bson.Regex{Pattern: regexp.QuoteMeta(f.Search), Options: "i"}
-		parts := bson.A{bson.M{"workflow_id": pattern}, bson.M{"definition_id": pattern}}
+		parts := bson.A{bson.M{"workflow_id": pattern}, bson.M{"definition_id": pattern}, bson.M{"tags": pattern}}
 		for _, key := range runTagKeys {
 			if key == "definition_version" || key == "is_test" {
 				parts = append(parts, bson.M{"$expr": bson.M{"$regexMatch": bson.M{"input": bson.M{"$convert": bson.M{"input": "$metadata." + key, "to": "string", "onNull": "", "onError": ""}}, "regex": regexp.QuoteMeta(f.Search), "options": "i"}}})
@@ -582,12 +610,32 @@ func (f RunFilter) mongoFilter(query runQuery, after *RunCursor) bson.M {
 	return bson.M{"$and": and}
 }
 
-func (s *MongoStore) runRows(ctx context.Context, f RunFilter, query runQuery, after *RunCursor, offset, limit int) ([]RunRecord, error) {
-	find := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}, {Key: "workflow_id", Value: -1}}).SetLimit(int64(limit))
-	if offset > 0 {
-		find.SetSkip(int64(offset))
+// Match against this team's run collection only. Project just the ID from
+// the root so the join never copies a second run payload into the result.
+func (s *MongoStore) runPipeline(f RunFilter, query runQuery, after *RunCursor) bson.A {
+	pipeline := bson.A{bson.M{"$match": f.mongoFilter(query, after)}}
+	if query != runExact {
+		pipeline = append(pipeline, bson.M{"$sort": bson.D{{Key: "created_at", Value: -1}, {Key: "workflow_id", Value: -1}}})
 	}
-	cursor, err := s.runs.Find(ctx, f.mongoFilter(query, after), find)
+	if f.CustomTag != "" {
+		pipeline = append(pipeline,
+			bson.M{"$lookup": bson.M{
+				"from": s.runs.Name(), "localField": "metadata.root_execution_id", "foreignField": "workflow_id",
+				"pipeline": bson.A{bson.M{"$match": bson.M{"tags": f.CustomTag}}, bson.M{"$project": bson.M{"_id": 1}}},
+				"as":       "tagged_root",
+			}},
+			bson.M{"$match": bson.M{"$or": bson.A{bson.M{"tags": f.CustomTag}, bson.M{"tagged_root.0": bson.M{"$exists": true}}}}},
+			bson.M{"$unset": "tagged_root"})
+	}
+	return pipeline
+}
+
+func (s *MongoStore) runRows(ctx context.Context, f RunFilter, query runQuery, after *RunCursor, offset, limit int) ([]RunRecord, error) {
+	pipeline := s.runPipeline(f, query, after)
+	if offset > 0 {
+		pipeline = append(pipeline, bson.M{"$skip": offset})
+	}
+	cursor, err := s.runs.Aggregate(ctx, append(pipeline, bson.M{"$limit": limit}))
 	if err != nil {
 		return nil, err
 	}
@@ -630,10 +678,9 @@ func (s *MongoStore) CountRuns(ctx context.Context, f RunFilter) (RunCounts, err
 		is := func(statuses ...string) bson.M {
 			return bson.M{"$sum": bson.M{"$cond": bson.A{bson.M{"$in": bson.A{"$temporal_status", statuses}}, 1, 0}}}
 		}
-		cursor, err := s.runs.Aggregate(ctx, bson.A{
-			bson.M{"$match": f.mongoFilter(runExact, nil)},
+		cursor, err := s.runs.Aggregate(ctx, append(s.runPipeline(f, runExact, nil),
 			bson.M{"$group": bson.M{"_id": nil, "total": bson.M{"$sum": 1}, "completed": is("completed"), "open": is("running"), "failed": is("failed", "timedout", "timed_out")}},
-		})
+		))
 		if err != nil {
 			return RunCounts{}, err
 		}

@@ -36,6 +36,18 @@
   }
 }
 td .run-tag { align-items: center; }
+.custom-tags {
+  margin-bottom: 6px;
+  button {
+    overflow-wrap: anywhere;
+    color: var(--rl-accent);
+    &[aria-pressed='true'] {
+      background: var(--rl-accent);
+      color: var(--rl-on-accent);
+    }
+  }
+}
+.tag-filters label:first-child,
 .tag-filters label:last-child {
   flex: 1;
 }

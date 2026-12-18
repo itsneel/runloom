@@ -1,3 +1,4 @@
+import { readRunFilters, runFilterQuery } from './utils/run-filters';
 import { WebhookHistory } from '../webhooks/history.component';
 import { CommonModule, Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -47,6 +48,10 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   private cursors = [''];
   // The server's cursor for the page after the one shown; empty on the last page.
   private nextCursor = '';
+  customTag = '';
+  linkMessage = '';
+  linkFallback = '';
+  wrongTeam = false;
   tagKey = '';
   tagValue = '';
   readonly tagFields = runTagFields;
@@ -135,18 +140,14 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     return this.sort === sort ? (this.ascending ? 'ascending' : 'descending') : 'none';
   }
   resetFilters(reload = true): void {
-    this.search = '';
-    this.tagKey = '';
-    this.tagValue = '';
-    this.workflow = '';
-    this.status = '';
-    this.classification = '';
-    this.from = '';
-    this.to = '';
+    Object.assign(this, readRunFilters(new URLSearchParams()));
+    this.wrongTeam = false;
+    this.linkMessage = this.linkFallback = '';
     if (reload) this.searchChanged();
   }
   // Every filter is applied by the server, so a change reloads page 1 (typing is debounced).
   searchChanged(): void {
+    this.linkMessage = this.linkFallback = '';
     clearTimeout(this.searchTimer);
     this.requestGeneration++;
     this.resetPages();
@@ -168,13 +169,47 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.tagValue = value;
     this.searchChanged();
   }
+  filterCustomTag(tag: string): void {
+    if (this.selectedId) this.close();
+    this.customTag = tag;
+    this.searchChanged();
+  }
+
+  // Share just the filters and the current team, never a cursor or an unrelated route parameter.
+  private listUrl(filters: URLSearchParams) {
+    return this.router.createUrlTree(['runs'], {
+      relativeTo: this.route,
+      queryParams: { ...Object.fromEntries(filters), history_team: this.teamId },
+    });
+  }
+
+  async copyLink(): Promise<void> {
+    let filters: URLSearchParams;
+    try {
+      filters = runFilterQuery(this);
+    } catch (error) {
+      this.error = errorMessage(error);
+      return;
+    }
+    const url = this.router.serializeUrl(this.listUrl(filters));
+    const link = new URL(this.location.prepareExternalUrl(url), window.location.href).href;
+    const request = this.requestGeneration;
+    try {
+      await navigator.clipboard.writeText(link);
+      if (request === this.requestGeneration) this.linkMessage = 'Link copied';
+    } catch {
+      if (request === this.requestGeneration) this.linkFallback = link;
+    }
+    this.cd.markForCheck();
+  }
+
   constructor() {
     // The dialog is rendered only after the team loads. A linked run need not be on this page.
     effect(() => {
       // The host keeps Management mounted as its child route changes.
       if (!this.router.lastSuccessfulNavigation()) return;
       const id = this.route.snapshot.firstChild?.paramMap.get('runId');
-      if (!this.detailsDialog()) return;
+      if (!this.detailsDialog() || this.wrongTeam) return;
       if (id && id !== this.selectedId) void this.loadDetails(id);
       if (!id && this.selectedId) this.dismiss();
     });
@@ -186,6 +221,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       void this.clearRunUrl();
     }
     this.generation++;
+    this.requestGeneration++;
     this.resetPages();
     this.definitions = [];
     this.busy = false;
@@ -193,7 +229,14 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.refreshed = '';
     clearTimeout(this.searchTimer);
     this.resetFilters(false);
-    void this.load();
+    const params = this.route.snapshot.queryParamMap;
+    const linkedTeam = params.get('history_team');
+    if (linkedTeam === this.teamId || (!linkedTeam && !changes['teamId'].previousValue)) {
+      Object.assign(this, readRunFilters(params));
+    } else if (linkedTeam && !changes['teamId'].previousValue) {
+      this.wrongTeam = true;
+    }
+    if (!this.wrongTeam) void this.load();
     void this.loadDefinitions();
   }
   ngOnDestroy(): void {
@@ -215,22 +258,6 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     }
     this.cd.markForCheck();
   }
-  private filterQuery(): URLSearchParams {
-    if (Boolean(this.tagKey) !== Boolean(this.tagValue.trim())) {
-      throw new Error('Choose a tag and enter its exact value, or clear both fields.');
-    }
-    const query = new URLSearchParams();
-    const set = (key: string, value: string) => value && query.set(key, value);
-    set('search', this.search.trim());
-    set('tag_key', this.tagKey);
-    set('tag_value', this.tagKey ? this.tagValue.trim() : '');
-    set('definition_id', this.workflow);
-    set('status', this.status);
-    set('run_type', this.classification);
-    set('from', this.from);
-    set('to', this.to);
-    return query;
-  }
   // Loads one page from the server. Page 1 (and Refresh) also reloads the totals.
   async load(page = 0, counts = page === 0): Promise<void> {
     if (!this.teamId) return;
@@ -242,7 +269,13 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.error = '';
     this.pageLoad = page === this.page ? '' : 'loading';
     try {
-      const filters = this.filterQuery();
+      const filters = runFilterQuery(this);
+      // Keep a pasted link accurate when it is edited or cleared.
+      if (!this.selectedId && this.route.snapshot.queryParamMap.has('history_team')) {
+        const target = this.listUrl(filters);
+        if (this.router.serializeUrl(target) !== this.router.url)
+          void this.router.navigateByUrl(target, { replaceUrl: true });
+      }
       const query = new URLSearchParams(filters);
       query.set('limit', String(this.pageSize));
       if (this.cursors[page]) query.set('cursor', this.cursors[page]);

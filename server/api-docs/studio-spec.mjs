@@ -1389,7 +1389,8 @@ export function studioSpec(workflow, schedule) {
   });
   const runFilters = [
     query('search', str(), 'Case-insensitive text in run ID, workflow ID or tag values.'),
-    query('tag_key', str(), 'Exact tag to match; send with tag_value.'),
+    query('custom_tag', { type: 'string', minLength: 1, maxLength: 64 }, 'Case-sensitive consumer tag on the run or its recorded root.'),
+    query('tag_key', str(), 'Exact metadata tag to match with tag_value.'),
     query('tag_value', str(), 'Exact value of tag_key.'),
     query('definition_id', str(), 'Runs of this workflow.'),
     query(

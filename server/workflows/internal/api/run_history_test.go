@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -19,7 +21,11 @@ func TestRunHistoryAPI(t *testing.T) {
 	for i := 0; i < 25; i++ {
 		id := fmt.Sprintf("run-%02d", i)
 		status := []string{"completed", "failed", "running"}[i%3]
-		_, err = b.RecordRunStart(store.RunRecord{WorkflowID: id, DefinitionID: "intake", TriggerType: "manual", TemporalStatus: "running", Input: map[string]any{}, CreatedAt: time.Date(2026, 10, 1, 9, i, 0, 0, time.UTC).Format(time.RFC3339Nano)})
+		var tags []string
+		if i%2 == 0 {
+			tags = []string{"a+b / #42&?"}
+		}
+		_, err = b.RecordRunStart(store.RunRecord{Tags: tags, WorkflowID: id, DefinitionID: "intake", TriggerType: "manual", TemporalStatus: "running", Input: map[string]any{}, CreatedAt: time.Date(2026, 10, 1, 9, i, 0, 0, time.UTC).Format(time.RFC3339Nano)})
 		require.NoError(t, err)
 		sub := ""
 		if i%6 == 2 {
@@ -77,6 +83,15 @@ func TestRunHistoryAPI(t *testing.T) {
 	require.NoError(t, json.Unmarshal(get("/api/v1/studio/run-counts?status=paused", 200).Body.Bytes(), &counts))
 	require.Equal(t, store.RunCounts{Total: 4, Open: 4}, counts)
 
+	q := "?custom_tag=" + url.QueryEscape("a+b / #42&?")
+	require.Len(t, ids(get("/api/v1/studio/runs"+q, 200)), 13)
+	require.NoError(t, json.Unmarshal(get("/api/v1/studio/run-counts"+q, 200).Body.Bytes(), &counts))
+	require.Equal(t, 13, counts.Total)
+	for _, bad := range []string{"", "x%00", "%20", "x&custom_tag=y", strings.Repeat("x", 65)} {
+		for _, route := range []string{"runs", "run-counts"} {
+			get("/api/v1/studio/"+route+"?custom_tag="+bad, 400)
+		}
+	}
 	for _, path := range []string{
 		"/api/v1/studio/runs?status=PAUSED", "/api/v1/studio/runs?run_type=all", "/api/v1/studio/runs?from=2026-13-01",
 		"/api/v1/studio/runs?cursor=bad", "/api/v1/studio/runs?status=paused&offset=10", "/api/v1/studio/run-counts?cursor=bad",

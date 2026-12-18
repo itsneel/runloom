@@ -409,8 +409,11 @@ func (s *Server) restoreDefinitionCommit(w http.ResponseWriter, r *http.Request)
 func runFilter(r *http.Request) (store.RunFilter, error) {
 	q := r.URL.Query()
 	filter := store.RunFilter{
-		Search: strings.TrimSpace(q.Get("search")), TagKey: q.Get("tag_key"), TagValue: q.Get("tag_value"),
+		Search: strings.TrimSpace(q.Get("search")), CustomTag: q.Get("custom_tag"), TagKey: q.Get("tag_key"), TagValue: q.Get("tag_value"),
 		DefinitionID: q.Get("definition_id"), Status: q.Get("status"), RunType: q.Get("run_type"), From: q.Get("from"), To: q.Get("to"),
+	}
+	if q.Has("custom_tag") && (len(q["custom_tag"]) != 1 || filter.CustomTag == "") {
+		return filter, errors.New("provide one non-empty custom_tag")
 	}
 	if raw := q.Get("offset"); raw != "" {
 		offset, err := strconv.Atoi(raw)
