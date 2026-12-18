@@ -2,11 +2,13 @@ package activities
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -15,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/outboundhttp"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/temporal"
 )
@@ -615,4 +618,31 @@ func TestDeveloperHTTPActivity(t *testing.T) {
 	input.Request.SecretHeaders = map[string]model.SecretHeader{"X-Key": {Secret: "test-key"}}
 	_, err = a.Call(t.Context(), input)
 	require.ErrorContains(t, err, "require HTTPS")
+}
+
+func TestHTTPTransportErrorsAreSafe(t *testing.T) {
+	for _, tc := range []struct {
+		cause error
+		code  string
+	}{
+		{context.DeadlineExceeded, "HTTP_RESPONSE_TIMEOUT"},
+		{&net.OpError{Op: "dial", Err: context.DeadlineExceeded}, "HTTP_CONNECTION_TIMEOUT"},
+		{outboundhttp.ErrDNSLookup, "HTTP_DNS_FAILED"},
+		{&tls.CertificateVerificationError{Err: errors.New("sensitive")}, "HTTP_TLS_FAILED"},
+		{errors.New("sensitive"), "HTTP_CONNECTION_FAILED"},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			client := &http.Client{Transport: httpTransport(func(*http.Request) (*http.Response, error) { return nil, tc.cause })}
+			_, err := (&HTTP{}).call(t.Context(), model.HTTPActivityInput{Request: model.HTTPRequest{Method: "GET", URL: "https://api.example.com/?sensitive=query"}}, client)
+			var app *temporal.ApplicationError
+			require.ErrorAs(t, err, &app)
+			require.Equal(t, tc.code, app.Type())
+			require.False(t, app.NonRetryable())
+			require.NotContains(t, err.Error(), "sensitive")
+			if tc.code == "HTTP_RESPONSE_TIMEOUT" {
+				require.ErrorContains(t, err, "response timed out")
+			}
+		})
+	}
+	require.ErrorIs(t, requestError(t.Context(), context.Canceled), context.Canceled)
 }

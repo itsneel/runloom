@@ -23,6 +23,9 @@ func TestEveryDiscoveredNodeHasAValidExample(t *testing.T) {
 			value, err := n.Tool("get_node_definition", node.Type)
 			require.NoError(t, err)
 			require.Contains(t, value.(map[string]any)["expression_examples"], "${run.run_id}")
+			if node.Type == "http" {
+				require.Contains(t, value.(map[string]any)["authoring_hints"].([]string)[0], "response headers")
+			}
 			schema := value.(map[string]any)["schema"]
 			var document, example any
 			raw, err := json.Marshal(schema)
@@ -36,6 +39,13 @@ func TestEveryDiscoveredNodeHasAValidExample(t *testing.T) {
 			compiled, err := compiler.Compile("urn:runloom:node")
 			require.NoError(t, err)
 			require.NoError(t, compiled.Validate(example))
+			if node.Type == "http" {
+				step := example.(map[string]any)
+				step["timeout_seconds"] = 900
+				require.NoError(t, compiled.Validate(step))
+				step["timeout_seconds"] = 901
+				require.Error(t, compiled.Validate(step))
+			}
 		})
 	}
 }

@@ -15,6 +15,7 @@ func TestHTTPAndEarlyEnd(t *testing.T) {
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterActivityWithOptions(func(_ context.Context, input model.HTTPActivityInput) (map[string]any, error) {
 		require.Equal(t, "team-a", input.TeamID)
+		require.Equal(t, 900, input.TimeoutSeconds)
 		require.Equal(t, "BASE", input.BaseVariable)
 		require.Equal(t, "https://api.example.com/items/42", input.Request.URL)
 		require.Equal(t, "key-name", input.Request.SecretHeaders["Authorization"].Secret)
@@ -25,6 +26,8 @@ func TestHTTPAndEarlyEnd(t *testing.T) {
 		{ID: "decision", Type: "condition", If: &model.ConditionExpression{Left: true, Operator: "equals", Right: true}, Then: []model.Step{{ID: "end", Type: "end", With: map[string]any{"result": "${steps.call.output.body.ok}"}}}},
 		{ID: "must-not-run", Type: "activity", Activity: "unregistered.must-not-run"},
 	}, Output: "${steps.must-not-run.output}"}
+	timeout := 900
+	d.Steps[0].TimeoutSeconds = &timeout
 	d, err := definition.Normalize(d)
 	require.NoError(t, err)
 	env.ExecuteWorkflow(RunloomWorkflow, model.RunInput{TeamID: "team-a", Definition: d, Env: map[string]any{"BASE": "https://api.example.com"}, Input: map[string]any{"id": "42"}})

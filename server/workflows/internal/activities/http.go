@@ -3,13 +3,13 @@ package activities
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-
 	"net"
 	"net/http"
 	"net/netip"
@@ -23,6 +23,29 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/outboundhttp"
 	"go.temporal.io/sdk/temporal"
 )
+
+// Never wrap the transport error. It can include the entire request URL.
+func requestError(ctx context.Context, err error) error {
+	var certificate *tls.CertificateVerificationError
+	var network net.Error
+	var op *net.OpError
+	switch {
+	case errors.Is(ctx.Err(), context.Canceled), errors.Is(err, context.Canceled):
+		return context.Canceled
+	case errors.As(err, &op) && op.Op == "dial" && op.Timeout():
+		return temporal.NewApplicationError("external API connection timed out", "HTTP_CONNECTION_TIMEOUT")
+	case errors.Is(ctx.Err(), context.DeadlineExceeded), errors.Is(err, context.DeadlineExceeded):
+		return temporal.NewApplicationError("external API response timed out", "HTTP_RESPONSE_TIMEOUT")
+	case errors.Is(err, outboundhttp.ErrDNSLookup):
+		return temporal.NewApplicationError("external API DNS lookup failed", "HTTP_DNS_FAILED")
+	case errors.As(err, &certificate):
+		return temporal.NewApplicationError("external API TLS certificate verification failed", "HTTP_TLS_FAILED")
+	case errors.As(err, &network) && network.Timeout():
+		return temporal.NewApplicationError("external API connection timed out", "HTTP_CONNECTION_TIMEOUT")
+	default:
+		return temporal.NewApplicationError("external API connection failed", "HTTP_CONNECTION_FAILED")
+	}
+}
 
 type SecretResolver interface {
 	Resolve(context.Context, string, string) (string, error)
@@ -94,7 +117,7 @@ func (a *HTTP) call(ctx context.Context, input model.HTTPActivityInput, client *
 		return fail(errPrivateDestination.Error())
 	}
 	if err != nil {
-		return nil, fmt.Errorf("external API connection failed")
+		return nil, requestError(ctx, err)
 	}
 	defer response.Body.Close()
 	if (response.StatusCode < 200 || response.StatusCode >= 300) && !slices.Contains(h.HandledStatuses, response.StatusCode) {
@@ -105,6 +128,9 @@ func (a *HTTP) call(ctx context.Context, input model.HTTPActivityInput, client *
 		return fail(message)
 	}
 	raw, err := io.ReadAll(io.LimitReader(response.Body, 256*1024+1))
+	if err != nil && (ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded)) {
+		return nil, requestError(ctx, err)
+	}
 	if err != nil || len(raw) > 256*1024 {
 		return fail("API response unreadable or exceeds 256 KiB")
 	}

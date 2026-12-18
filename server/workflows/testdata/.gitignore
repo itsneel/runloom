@@ -19,3 +19,4 @@
 /examples/schedules/weekday-greetings.json
 /examples/typed-prompt.json
 /spec/schedule.schema.json
+/spec/workflow.schema.json

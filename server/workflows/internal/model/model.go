@@ -141,10 +141,14 @@ type HTTPRequest struct {
 	UnredactedKeys  []string                `json:"unredacted_keys,omitempty"`
 	Body            any                     `json:"body,omitempty"`
 }
+
+const MaxHTTPTimeoutSeconds = 900
+
 type HTTPActivityInput struct {
-	BaseVariable string      `json:"base_variable,omitempty"`
-	TeamID       string      `json:"team_id"`
-	Request      HTTPRequest `json:"request"`
+	TimeoutSeconds int         `json:"timeout_seconds,omitempty"`
+	BaseVariable   string      `json:"base_variable,omitempty"`
+	TeamID         string      `json:"team_id"`
+	Request        HTTPRequest `json:"request"`
 }
 
 type RetryPolicy struct {

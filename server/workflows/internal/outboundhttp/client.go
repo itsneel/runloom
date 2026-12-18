@@ -37,6 +37,7 @@ func PublicIP(ip netip.Addr) bool {
 	return true
 }
 
+var ErrDNSLookup = errors.New("API DNS lookup failed")
 var ErrPrivateDestination = errors.New("API destination is not a public address")
 
 func (a Policy) Dial(ctx context.Context, input model.HTTPActivityInput, network, address string) (net.Conn, error) {
@@ -53,7 +54,7 @@ func (a Policy) Dial(ctx context.Context, input model.HTTPActivityInput, network
 	}
 	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 	if err != nil || len(ips) == 0 {
-		return nil, fmt.Errorf("API DNS lookup failed")
+		return nil, ErrDNSLookup
 	}
 	if err := a.CheckDestination(ctx, input, host, ips); err != nil {
 		return nil, err
@@ -101,9 +102,16 @@ func (a Policy) CheckDestination(ctx context.Context, input model.HTTPActivityIn
 }
 
 func (a Policy) Client(input model.HTTPActivityInput) *http.Client {
+	// Only External API steps supply a timeout. Keep webhook, integration and
+	// legacy activity defaults independent of the workflow setting.
+	headers, total := 30*time.Second, 300*time.Second
+	if input.TimeoutSeconds >= 1 && input.TimeoutSeconds <= model.MaxHTTPTimeoutSeconds {
+		total = time.Duration(input.TimeoutSeconds) * time.Second
+		headers = total
+	}
 	transport := &http.Transport{DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 		return a.Dial(ctx, input, network, address)
-	}, TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 30 * time.Second, DisableCompression: true}
+	}, TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: headers, DisableCompression: true}
 
-	return &http.Client{Transport: transport, Timeout: 300 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return &http.Client{Transport: transport, Timeout: total, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
