@@ -109,6 +109,7 @@ type DefinitionCommit struct {
 
 // Backend is a composition-root convenience, not an application-service dependency.
 type Backend interface {
+	Operations() recordset.Repository
 	ReviewReports() recordset.Repository
 	HookStorage
 	Prompts

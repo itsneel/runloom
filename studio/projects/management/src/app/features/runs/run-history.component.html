@@ -186,6 +186,11 @@
     <div class="panel-heading">
       <h2 id="run-details-title">Run details</h2>
       <div class="actions">
+        @if (detail && !showWebhooks && (detail.run.trigger_type === 'recovery' ||
+          (detail.run.temporal_status === 'failed' && detail.run.definition_version > 0 && !detail.run.metadata?.is_test &&
+          !detail.run.state?.parent_workflow_id && !['child','child_test','draft_test'].includes(detail.run.trigger_type)))) {
+          <button [disabled]="switchingRun || terminationOpen" (click)="openOperations()">Operations</button>
+        }
         <button *ngIf="detail && !showWebhooks" (click)="downloadFiles()" [disabled]="switchingRun || downloading">{{ downloading ? 'Preparing ZIP…' : 'Download all files' }}</button>
         <button *ngIf="!showWebhooks && canTerminate && detail?.run?.temporal_status === 'running' && !terminationOpen"
           class="terminate-action" [disabled]="switchingRun" (click)="terminationOpen = true; terminationMessage = ''">Terminate run</button>

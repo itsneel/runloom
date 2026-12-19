@@ -7,6 +7,7 @@ import { confirmManagementTabExit, confirmWorkspaceExit } from './workspace-exit
 export const routes: Routes = [
   { path: 'account', data: { application: 'account' }, loadComponent: () => import('../features/account/account.component').then(m => m.AccountComponent),
     canDeactivate: [(component: import('../features/account/account.component').AccountComponent) => component.canLeave()] },
+  { path: 'operations', data: { application: 'operations' }, loadComponent: () => import('../features/operations/operations.component').then(m => m.OperationsComponent) },
   { path: 'mcp', data: { application: 'mcp' }, loadComponent: () => import('../features/mcp/mcp.component').then(m => m.McpComponent) },
   { path: 'platform', pathMatch: 'full', redirectTo: 'platform/health' },
   { path: 'platform/:section', component: WorkspacePage, data: { application: 'platform' }, canDeactivate: [confirmWorkspaceExit] },

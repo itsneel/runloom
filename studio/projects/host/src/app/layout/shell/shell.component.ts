@@ -82,6 +82,7 @@ export class Shell implements OnInit {
   manage = false;
   projectsView = false;
   accountView = false;
+  operationsView = false;
   mcpView = false;
   managementSection: ManagementSection | 'webhooks' = 'teams';
   sidebarCollapsed = false;
@@ -109,6 +110,7 @@ export class Shell implements OnInit {
       let route = this.router.routerState.snapshot.root;
       while (route.firstChild) route = route.firstChild;
       this.accountView = route.data['application'] === 'account';
+      this.operationsView = route.data['application'] === 'operations';
       this.mcpView = route.data['application'] === 'mcp';
       this.manage = route.data['application'] === 'management';
       const wasPlatform = this.platformMode;
@@ -131,6 +133,7 @@ export class Shell implements OnInit {
 
   get pageTitle(): string {
     if (this.accountView) return 'My account';
+    if (this.operationsView) return 'Operations';
     if (this.mcpView) return 'MCP';
     if (!this.manage && this.auth.team()) return this.projectsView ? 'Projects' : 'Workflows';
     return {
@@ -406,6 +409,10 @@ export class Shell implements OnInit {
     if (this.busy) return;
     if (this.accountView || await this.router.navigateByUrl('/account')) this.closeMobile();
   }
+  async openOperations(): Promise<void> {
+    if (this.auth.team() && await this.router.navigateByUrl('/operations')) this.closeMobile();
+  }
+
   async openMcp(): Promise<void> {
     if (this.auth.canEdit() && await this.router.navigateByUrl('/mcp')) this.closeMobile();
   }

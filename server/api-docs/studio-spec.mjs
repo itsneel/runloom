@@ -1379,6 +1379,47 @@ export function studioSpec(workflow, schedule) {
   add('delete', '/schedules/{schedule}', 'deleteSchedule', 'Schedules', 'Delete schedule', {
     result: obj({ schedule_id: str(), action: str() }),
   });
+  const operatorRole = 'Team editor, admin or viewer granted access for the specific published version';
+  const policyFields = {
+    enabled: bool, operators: array(str('Team viewer user ID')), revision: integer(),
+    max_attempts: integer(1, 10), window_days: integer(1, 30),
+  };
+  schemas.RecoveryPolicy = obj(policyFields, Object.keys(policyFields));
+  const method = enumeration(['restart', 'resolve']);
+  schemas.RecoveryAttempt = obj({
+    id: str(), original: str(), original_run_id: str(), workflow_id: str(), run_id: str(),
+    definition_id: str(), version: integer(1), method, actor: str(), reason: str(), evidence: str(),
+    created: date, finished: date, status: str(), failure: str(), policy_revision: integer(),
+  });
+  const failureFields = {
+    workflow_id: str(), run_id: str(), definition_id: str(), name: str(), version: integer(1),
+    step: str(), error: str(), failed_at: date, status: str(), blocked: str(), first: str(),
+    effects: array(str()), attempt_count: integer(),
+  };
+  schemas.WorkflowFailure = obj(failureFields);
+  add('get', '/operations', 'listFailures', 'Runs', 'List published main workflow failures', {
+    role: operatorRole,
+    parameters: [query('cursor', str(), 'Continue with the previous next value, even after an empty page.')],
+    result: obj({items: array(ref('WorkflowFailure')), next: str()}),
+  });
+  add('get', '/operations/{id}', 'inspectFailure', 'Runs', 'Inspect a failure by original or recovery workflow ID', {
+    role: operatorRole,
+    result: obj({...failureFields, policy: ref('RecoveryPolicy'), viewers: array(object),
+      history: array(ref('RecoveryAttempt')), children: object, can_resolve: bool}),
+  });
+  const recoveryReason = {type: 'string', minLength: 1, maxLength: 500};
+  add('post', '/operations/{id}/{action}', 'recoverFailure', 'Runs', 'Set policy, preview or confirm recovery', {
+    role: operatorRole,
+    description: 'Use the original workflow ID. Admins set policy per version. Preview returns a five-minute confirmation ID. Confirm with that ID and a reason. Only editors and admins can resolve, with evidence. Repeat the same confirmation after a lost response. Refresh on conflict.',
+    body: {oneOf: [ref('RecoveryPolicy'), obj({method}, ['method']),
+      obj({method, preview: str(), reason: recoveryReason, evidence: recoveryReason}, ['method','preview','reason'])]},
+    result: {anyOf: [ref('RecoveryPolicy'), ref('RecoveryAttempt'),
+      obj({preview: str(), expires: date, method, plan: ref('WorkflowFailure')})]},
+  });
+  const recover = paths['/operations/{id}/{action}'].post;
+  recover.parameters.find(p => p.name === 'action').schema = enumeration(['policy', 'preview', 'confirm']);
+  recover.responses[202] = {description: 'Recovery accepted', content: json(ref('RecoveryAttempt'))};
+
   add('post', '/runs', 'startRun', 'Runs', 'Start a published main workflow', {
     body: ref('StartRequest'),
     result: ref('StartResponse'),
