@@ -196,6 +196,36 @@ func TestOperationsReconcileDurableReservation(t *testing.T) {
 	}
 }
 
+func TestOperationsBulkPolicyAndOverlap(t *testing.T) {
+	f, c, _ := recoveryFixture(t)
+	const path = "operations/source/"
+	call := func(action string, body any, status int, result any) {
+		t.Helper()
+		transferCall(t, f, "admin", f.team, "POST", path+action, body, status, result)
+	}
+	p := recoveryPolicy{Max: 3, Days: 7, Enabled: true}
+	call("policy", p, 200, &p)
+	request := recoveryRequest{Method: "restart", Batch: uuid.NewString()}
+	call("preview", request, 403, nil)
+	p.Bulk = true
+	call("policy", p, 200, &p)
+	call("preview", request, 200, &request)
+	request.Reason = "Service restored"
+	single := recoveryRequest{Method: "restart"}
+	call("preview", single, 200, &single)
+	single.Reason = request.Reason
+	forged := request
+	forged.Batch = uuid.NewString()
+	call("confirm", forged, 409, nil)
+	var attempt recoveryAttempt
+	call("confirm", request, 202, &attempt)
+	require.Equal(t, request.Batch, attempt.Batch)
+	call("confirm", single, 409, nil)
+	call("confirm", request, 200, nil)
+	call("confirm", forged, 409, nil)
+	require.Equal(t, 1, c.starts)
+}
+
 func TestOperationsUnsafePaths(t *testing.T) {
 	for _, kind := range []string{"http", "approval", "guard", "foreach", "parallel", "repeat", "subworkflow", "callback", "signal", "database", "email", "future"} {
 		require.NotEmpty(t, recoveryEffects(model.Definition{Steps: []model.Step{{ID: "effect", Type: kind}}}), kind)

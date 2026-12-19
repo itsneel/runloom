@@ -20,6 +20,7 @@ import (
 )
 
 type recoveryRequest struct {
+	Batch    string `json:"batch_id,omitempty"`
 	Method   string `json:"method"`
 	Preview  string `json:"preview"`
 	Reason   string `json:"reason"`
@@ -96,6 +97,12 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 422, errors.New("choose restart, failed-node retry or manual resolution"))
 		return
 	}
+	if body.Batch != "" {
+		if uid, e := uuid.Parse(body.Batch); e != nil || uid.String() != body.Batch || uid == uuid.Nil || (body.Method != "retry" && body.Method != "restart") {
+			writeError(w, 422, errors.New("a batch requires a valid ID and a retry or restart method"))
+			return
+		}
+	}
 	if body.Method == "resolve" && !operationsStaff(r) {
 		writeError(w, 403, access.ErrForbidden)
 		return
@@ -137,6 +144,12 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	// Every row is admitted separately under its current policy. Committed
+	// confirmations above remain idempotent even after bulk is disabled.
+	if body.Batch != "" && !j.policy(run).Bulk {
+		writeError(w, 403, errors.New("bulk recovery is disabled for this version"))
+		return
+	}
 	retired, err := s.modules.Catalog.Retirements(r.Context())
 	if err != nil {
 		operationsError(w, err)
@@ -170,7 +183,7 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	fingerprint := recoveryHash([]any{item, item.checkpoint, body.Method, input, j.policy(run), last.ID})
+	fingerprint := recoveryHash([]any{item, item.checkpoint, body.Method, body.Batch, input, j.policy(run), last.ID})
 	if fingerprint == "" {
 		operationsError(w, errChanged)
 		return
@@ -192,7 +205,7 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now().UTC()
-	a := recoveryAttempt{ID: body.Preview, Original: run.WorkflowID, OriginalRun: run.TemporalRunID, Definition: run.DefinitionID, Version: run.DefinitionVersion, Actor: actor, Created: now, Reason: body.Reason, Evidence: body.Evidence, Method: body.Method, PolicyRevision: j.policy(run).Revision}
+	a := recoveryAttempt{Batch: body.Batch, ID: body.Preview, Original: run.WorkflowID, OriginalRun: run.TemporalRunID, Definition: run.DefinitionID, Version: run.DefinitionVersion, Actor: actor, Created: now, Reason: body.Reason, Evidence: body.Evidence, Method: body.Method, PolicyRevision: j.policy(run).Revision}
 	if body.Method == "resolve" {
 		a.Status = "manual"
 		a.Finished = &now
@@ -253,7 +266,7 @@ func replayRecovery(w http.ResponseWriter, j recoveryJournal, r store.RunRecord,
 	if !ok {
 		return false
 	}
-	if a.Original != r.WorkflowID || a.OriginalRun != r.TemporalRunID || a.Actor != actor || a.Method != b.Method || a.Reason != b.Reason || a.Evidence != b.Evidence {
+	if a.Batch != b.Batch || a.Original != r.WorkflowID || a.OriginalRun != r.TemporalRunID || a.Actor != actor || a.Method != b.Method || a.Reason != b.Reason || a.Evidence != b.Evidence {
 		operationsError(w, errChanged)
 	} else {
 		writeJSON(w, 200, a)
@@ -275,7 +288,7 @@ func (s *Server) recoveryConflict(w http.ResponseWriter, r *http.Request, run st
 	}
 }
 func (s *Server) recoveryAudit(a recoveryAttempt) {
-	s.audit(store.AuditEvent{Actor: a.Actor, WorkflowID: a.Original, DefinitionID: a.Definition, EventType: "recovery." + a.Status, Payload: map[string]any{"attempt": a.ID, "original_run_id": a.OriginalRun, "workflow_id": a.Workflow, "run_id": a.Run, "version": a.Version, "method": a.Method, "revision": a.PolicyRevision}})
+	s.audit(store.AuditEvent{Actor: a.Actor, WorkflowID: a.Original, DefinitionID: a.Definition, EventType: "recovery." + a.Status, Payload: map[string]any{"attempt": a.ID, "batch_id": a.Batch, "original_run_id": a.OriginalRun, "workflow_id": a.Workflow, "run_id": a.Run, "version": a.Version, "method": a.Method, "revision": a.PolicyRevision}})
 }
 func (s *Server) reconcileOperations(ctx context.Context) {
 	j, _, err := s.readJournal(ctx)

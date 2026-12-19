@@ -299,3 +299,26 @@ dialog h2 {
     justify-self: start;
   }
 }
+
+.select-row {
+  display: flex;
+  align-items: center;
+}
+.select-row .row {
+  min-width: 0;
+  flex: 1;
+}
+.select-row input {
+  margin-inline: 16px 4px;
+}
+.batch {
+  width: min(640px, 92vw);
+  max-height: 85vh;
+}
+.batch [role='status'] {
+  margin: 5px 0;
+  padding: 4px 8px;
+}
+.bulk {
+  align-items: center;
+}

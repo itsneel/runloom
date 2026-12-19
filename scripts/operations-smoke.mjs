@@ -43,10 +43,14 @@ const payment = {
   status: 'verification',
   step: 'charge',
   error: 'HTTP step failed',
+  retry_blocked: 'Payment outcome unknown',
   blocked: 'Verify the payment outcome before manual resolution.',
   effects: ['charge · http'],
 };
-let submissions = 0;
+let submissions = 0,
+  batchConfirmations = 0,
+  batch;
+
 await page.route('**/api/**', (route) => {
   const req = route.request(),
     { pathname: path } = new URL(req.url());
@@ -68,6 +72,10 @@ await page.route('**/api/**', (route) => {
   if (path.endsWith('/operations')) return reply({ items: [sample, payment], next: '' });
   if (path.endsWith('/run-2200')) return reply(payment);
   if (path.endsWith('/run-2201')) return reply(sample);
+  if (path.endsWith('/preview') && req.postDataJSON().batch_id) {
+    batch = req.postDataJSON().batch_id;
+    if (path.includes('run-2200')) return route.fulfill({ status: 409, json: {} });
+  }
   if (path.endsWith('/preview'))
     return reply({
       plan: sample,
@@ -79,6 +87,13 @@ await page.route('**/api/**', (route) => {
     const body = req.postDataJSON();
     assert.equal(body.preview, 'plan');
     assert.equal(body.reason, 'Dependency restored');
+    if (body.batch_id) {
+      assert.equal(body.batch_id, batch);
+      assert.equal(body.method, 'retry');
+      batchConfirmations++;
+      if (batchConfirmations === 1) return route.abort();
+      return reply({ status: 'running' });
+    }
     submissions++;
     sample.attempt_count = 1;
     sample.status = 'completed';
@@ -123,18 +138,28 @@ try {
     auth.signedIn.set(true);
   });
   const button = (name) => page.getByRole('button', { name });
+  await page.getByLabel('Select run-2201').check();
+  await page.getByLabel('Select run-2200').check();
+  await button('Preview node retries').click();
+  const bulk = page.getByRole('dialog');
+  await bulk.getByLabel('Reason for all ready items').fill('Dependency restored');
+  await button('Confirm recovery (1)').click();
+  await button('Retry unknown confirmations (1)').click();
+  await bulk.getByText('Recorded · Recovering').waitFor();
+  assert.equal(batchConfirmations, 2);
+  await button('Done').click();
   await button(/Payment collection/).click();
   await page.getByText('Verify the payment outcome before manual resolution.').waitFor();
-  assert.equal(await button('Preview restart').count(), 0);
+  assert.equal(await button(/^Preview restart$/).count(), 0);
   await button(/Invoice reconciliation/).click();
-  await button('Preview restart').waitFor();
+  await button(/^Preview restart$/).waitFor();
   if (process.env.RUNLOOM_CAPTURE)
     await page.screenshot({
       path: process.env.RUNLOOM_CAPTURE.replace('.png', '-queue.png'),
     });
   await page.getByText('Original run ↗').click();
   await page.getByRole('dialog').getByText('Operations', { exact: true }).click();
-  await button('Preview restart').click();
+  await button(/^Preview restart$/).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByText(/No outputs are reused/).waitFor();
   assert.ok(await button('Restart workflow').isDisabled());
