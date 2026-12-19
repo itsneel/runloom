@@ -234,11 +234,17 @@ func StepOutputSchema(s model.Step) map[string]any {
 	case "llm":
 		if s.LLMTask != nil {
 			schema := s.LLMTask.Schema()
+			if s.VectorSearch != nil {
+				schema["properties"].(map[string]any)["sources"] = map[string]any{"type": "array"}
+			}
 			properties := schema["properties"].(map[string]any)
 			properties["model"], properties["usage"] = map[string]any{"type": "string"}, map[string]any{"type": "object"}
 			return schema
 		}
 		fields = map[string]string{"content": "string", "hitl_required": "boolean", "hitl_reason": "string", "model": "string", "usage": "object"}
+		if s.VectorSearch != nil {
+			fields["sources"] = "array"
+		}
 	case "decision":
 		fields = map[string]string{"hitl_required": "boolean", "hitl_reason": "string", "outcome": "string", "reason": "string", "rounds": "array", "results": "object", "selected_actions": "array", "actions_executed": "integer"}
 	case "approval":

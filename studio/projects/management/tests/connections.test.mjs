@@ -83,17 +83,17 @@ test('Slack stores only the provider credential and tests the saved connection',
 
 test('databases and connectors stay in separate sections when searching', () => {
   const { c } = fixture();
-  c.items = ['slack', 'postgres', 'mysql', 'mongodb', 'supabase'].map(provider => ({
+  c.items = ['qdrant', 'pgvector', 'pinecone', 'slack', 'postgres', 'mysql', 'mongodb', 'supabase'].map(provider => ({
     provider, name: provider === 'slack' ? 'Alerts' : 'Orders', host: provider === 'slack' ? '' : 'db.example.test',
   }));
   const providers = () => Array.from(c.sections, section => Array.from(section.rows, row => row.provider));
-  assert.deepEqual(providers(), [['postgres', 'mysql', 'mongodb', 'supabase'], ['slack']]);
+  assert.deepEqual(providers(), [['postgres', 'mysql', 'mongodb', 'supabase'], ['qdrant', 'pgvector', 'pinecone'], ['slack']]);
   c.search = ' PostgreSQL ';
-  assert.deepEqual(providers(), [['postgres'], []]);
+  assert.deepEqual(providers(), [['postgres'], [], []]);
   c.search = 'ALERTS';
-  assert.deepEqual(providers(), [[], ['slack']]);
+  assert.deepEqual(providers(), [[], [], ['slack']]);
   c.search = 'missing';
-  assert.deepEqual(providers(), [[], []]);
+  assert.deepEqual(providers(), [[], [], []]);
 });
 
 test('Studio generates stable connection references independently of display names', async () => {

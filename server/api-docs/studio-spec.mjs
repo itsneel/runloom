@@ -2254,7 +2254,7 @@ export function studioSpec(workflow, schedule) {
     put: {
       operationId: 'saveConnection',
       tags: ['Connections'],
-      summary: 'Create or update a database connection',
+      summary: 'Create or update a database, vector or Slack connection',
       description:
         'Required access: team editor or admin to create connections, effective team admin to change saved settings. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.',
       'x-required-role': 'team editor or admin to create, effective team admin to replace',
@@ -2318,7 +2318,7 @@ export function studioSpec(workflow, schedule) {
     post: {
       operationId: 'testConnection',
       tags: ['Connections'],
-      summary: 'Test database access or verify a Slack bot token with auth.test',
+      summary: 'Test database or vector access or verify a Slack bot token with auth.test',
       description:
         'Required access: team editor/admin. Team-scoped. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.',
       'x-required-role': 'team editor/admin',

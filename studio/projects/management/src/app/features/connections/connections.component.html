@@ -35,7 +35,7 @@
   /></label>
   @for (section of sections; track section.title) {
     <section class="connection-group">
-      <h3>{{ section.title }} <runloom-credential-usage [usage]="section.database ? usage?.databases : usage?.slack" [label]="section.database ? '' : 'Slack · '" /></h3>
+      <h3>{{ section.title }} <runloom-credential-usage [usage]="section.database || section.title === 'Vector databases' ? usage?.databases : usage?.slack" [label]="section.title === 'Vector databases' ? 'Shared with databases · ' : section.database ? '' : 'Slack · '" /></h3>
       <div class="table-scroll">
         <table [attr.aria-label]="section.title">
           <thead>
@@ -56,7 +56,7 @@
                 </td>
                 <td>
                   <span>{{ providerName(c.provider) }}</span
-                  ><small *ngIf="section.database">{{ c.host }} · {{ c.database }}</small>
+                  ><small *ngIf="section.database || isVector(c.provider)">{{ c.host }} · {{ c.database }}</small>
                 </td>
                 <td>
                   {{
@@ -103,7 +103,7 @@
           <label>Name<input autofocus name="name" pattern=".*\S.*" [(ngModel)]="draft.name" required maxlength="120" /></label>
           <label
             >Provider<select
-              name="provider" [disabled]="editing && originalProvider === 'slack'"
+              name="provider" [disabled]="editing && (originalProvider === 'slack' || isVector(originalProvider))"
               [(ngModel)]="draft.provider"
               (ngModelChange)="providerChanged()"
             >
@@ -111,12 +111,23 @@
               <option value="mysql">MySQL</option>
               <option value="mongodb">MongoDB</option>
               <option value="supabase">Supabase (PostgreSQL)</option>
+              <option [disabled]="editing" value="qdrant">Qdrant</option>
+              <option [disabled]="editing" value="pgvector">pgvector</option>
+              <option [disabled]="editing" value="pinecone">Pinecone</option>
               <option [disabled]="editing && originalProvider !== 'slack'" value="slack">Slack</option>
             </select></label
           >
           @if (draft.provider === 'slack') {
             <label>Bot token<input name="botToken" type="password" autocomplete="new-password"
               [(ngModel)]="draft.password" [required]="!editing" /><small>{{ editing ? 'Leave blank to keep the saved token.' : 'Use the bot token from your installed Slack app.' }}</small></label>
+          } @else if (isVector(draft.provider)) {
+            <label>Host<input name="vectorHost" required [readOnly]="editing" [(ngModel)]="draft.host" placeholder="Hostname without https://" /></label>
+            <label>Port<input type="number" name="vectorPort" required min="1" max="65535" [readOnly]="editing" [(ngModel)]="draft.port" /></label>
+            <label>{{draft.provider === 'qdrant' ? 'Collection' : draft.provider === 'pinecone' ? 'Index name' : 'Database'}}<input name="vectorIndex" required [readOnly]="editing" [(ngModel)]="draft.database" /></label>
+            @if(draft.provider === 'pgvector'){
+              <label>Username<input name="vectorUser" required [readOnly]="editing" [(ngModel)]="draft.username" /></label>
+            }
+            <label>{{draft.provider === 'pgvector' ? 'Password' : 'API key'}}<input type="password" name="vectorSecret" autocomplete="new-password" [required]="!editing" [(ngModel)]="draft.password" /><small>{{editing ? 'Leave blank to keep the saved credential.' : 'Encrypted on save.'}}</small></label>
           } @else {
           <label
             >Permissions<select name="access" [(ngModel)]="draft.access">
@@ -187,6 +198,8 @@
       </fieldset>
       @if (draft.provider === 'slack') {
         <p>Grant the Slack app <code>chat:write</code> and invite the bot to the destination channel. Testing verifies the token without posting a message.</p>
+      } @else if(isVector(draft.provider)){
+        <p>Use a dedicated index or collection with verified TLS. For Pinecone, enter the index host. For pgvector, prepare public.runloom_vectors first. All team editors can use the connection.</p>
       } @else {
       <p class="warning">
         Use a dedicated, least-privilege database user. All trusted editors in this team can use

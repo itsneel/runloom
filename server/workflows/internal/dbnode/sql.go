@@ -10,6 +10,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"net"
+	"net/http"
 	"net/url"
 	"sort"
 	"strings"
@@ -20,7 +21,10 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 )
 
-type Executor struct{ Network Network }
+type Executor struct {
+	Network         Network
+	vectorTransport http.RoundTripper
+}
 
 // The connection form accepts exactly one public CA certificate. Reject other
 // PEM blocks (especially private keys) before any connection metadata is saved.
@@ -84,7 +88,7 @@ func configurePostgresTrust(c Connection, config *tls.Config) error {
 }
 
 func (e Executor) openSQL(c Connection) (*sql.DB, error) {
-	if c.Provider == "slack" {
+	if c.Provider == "slack" || c.Vector() {
 		return nil, fmt.Errorf("select a database connection")
 	}
 	if err := c.Validate(); err != nil {

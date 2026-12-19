@@ -20014,7 +20014,7 @@
         "tags": [
           "Connections"
         ],
-        "summary": "Create or update a database connection",
+        "summary": "Create or update a database, vector or Slack connection",
         "description": "Required access: team editor or admin to create connections, effective team admin to change saved settings. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
         "x-required-role": "team editor or admin to create, effective team admin to replace",
         "parameters": [
@@ -20160,7 +20160,7 @@
         "tags": [
           "Connections"
         ],
-        "summary": "Test database access or verify a Slack bot token with auth.test",
+        "summary": "Test database or vector access or verify a Slack bot token with auth.test",
         "description": "Required access: team editor/admin. Team-scoped. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
         "x-required-role": "team editor/admin",
         "parameters": [
@@ -22125,6 +22125,47 @@
               "model"
             ],
             "properties": {
+              "vector_search": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "connection_id",
+                  "embedding",
+                  "limit"
+                ],
+                "properties": {
+                  "connection_id": {
+                    "$ref": "#/components/schemas/WorkflowDefinition/$defs/identifier"
+                  },
+                  "embedding": {
+                    "type": "string",
+                    "pattern": "^\\$\\{[^{}]+\\}$"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "filter": {
+                    "type": "object",
+                    "maxProperties": 10,
+                    "propertyNames": {
+                      "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+                      "not": {
+                        "enum": [
+                          "runloom_scope",
+                          "text",
+                          "source"
+                        ]
+                      }
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  }
+                }
+              },
               "llm_task": {
                 "type": "object",
                 "additionalProperties": false,

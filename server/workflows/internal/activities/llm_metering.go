@@ -2,23 +2,27 @@ package activities
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/dbnode"
 	"log"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
 	"github.com/itsneel/runloom/workflows/internal/budget"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/usage"
-	"github.com/google/uuid"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
 )
 
 type MeteredLLM struct {
+	Vault     *access.SecretVault
 	OpenTeam  func(context.Context, string) (MeteringStore, error)
 	Ancestors func(context.Context, string, string) ([]string, error)
 	Prices    usage.Catalogue
@@ -35,6 +39,14 @@ type MeteringStore interface {
 func (a *MeteredLLM) Call(ctx context.Context, payload map[string]any) (map[string]any, error) {
 	delete(payload, "_runloom_budget_pause") // Never trust workflow-supplied result metadata.
 	info := activity.GetInfo(ctx)
+	delete(payload, "_runloom_sources")
+	if raw, ok := payload["_runloom_search"]; ok {
+		sources, err := a.search(ctx, info.WorkflowExecution.ID, raw)
+		if err != nil {
+			return nil, temporal.NewNonRetryableApplicationError("vector retrieval failed, check connection, scope and dimensions", "VectorSearch", nil)
+		}
+		payload["_runloom_sources"] = sources
+	}
 	output, err := callLLM(ctx, payload, func(ctx context.Context, model string) (func(llmObservation) bool, error) {
 		finish, err := a.begin(ctx, payload, model, info)
 		var appErr *temporal.ApplicationError
@@ -44,6 +56,9 @@ func (a *MeteredLLM) Call(ctx context.Context, payload map[string]any) (map[stri
 		}
 		return finish, err
 	})
+	if sources, ok := payload["_runloom_sources"]; ok && output != nil {
+		output["sources"] = sources
+	}
 	if output != nil && payload["_runloom_budget_v1"] == true {
 		if d, ok := payload["_runloom_budget_pause"].(budget.Decision); ok {
 			output["_runloom_budget_pause"] = d
@@ -250,4 +265,26 @@ func LLMAncestors(c client.Client) func(context.Context, string, string) ([]stri
 		}
 		return nil, fmt.Errorf("LLM run ancestry exceeds limit")
 	}
+}
+
+func (a *MeteredLLM) search(ctx context.Context, id string, raw any) ([]dbnode.Passage, error) {
+	var in struct {
+		Query  dbnode.VectorSearch
+		Vector []float64
+	}
+	b, err := json.Marshal(raw)
+	fail := errors.New("invalid vector query")
+	if err != nil || json.Unmarshal(b, &in) != nil || len(id) < 37 || id[36] != '-' || in.Query.Validate() != nil {
+		return nil, fail
+	}
+	team := id[:36]
+	u, err := uuid.Parse(team)
+	if err != nil || u.String() != team {
+		return nil, fail
+	}
+	c, err := a.Vault.ResolveConnection(ctx, team, in.Query.ConnectionID)
+	if err != nil {
+		return nil, fail
+	}
+	return dbnode.Configured().Search(ctx, c, team, in.Vector, in.Query.Filter, in.Query.Limit)
 }

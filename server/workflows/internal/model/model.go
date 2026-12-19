@@ -51,6 +51,7 @@ type Step struct {
 	File            *filenode.Operation  `json:"file,omitempty"`
 	Repeat          *Repeat              `json:"repeat,omitempty"`
 	Integration     *Integration         `json:"integration,omitempty"`
+	VectorSearch    *dbnode.VectorSearch `json:"vector_search,omitempty"`
 	LLMTask         *llmcontract.Task    `json:"llm_task,omitempty"`
 	Data            *DataOperation       `json:"data,omitempty"`
 	ForEach         *ForEach             `json:"foreach,omitempty"`

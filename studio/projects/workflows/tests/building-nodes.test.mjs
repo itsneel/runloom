@@ -49,10 +49,16 @@ test('data editor preserves malformed JSON and resets incompatible settings on o
   assert.equal(editor.step.data.operation, 'limit');
 });
 test('LLM task switching preserves prompt and replaces only task-specific options', () => {
-  const {LLMTaskEditor} = loadTypeScript(new URL('components/llm-task-editor/llm-task-editor.component.ts', base), {modules: {'@angular/core': decorators, '@angular/common': {}, '@angular/forms': {}}});
+  const signal = value => Object.assign(() => value, {set: x => value=x});
+  const inject = () => ({teamId:()=> 'team',organizationId:()=> 'org',onDestroy(){},get:()=>({subscribe:({next})=>next({items:[{id:'db',provider:'postgres',enabled:true},{id:'search',provider:'qdrant',enabled:true}]})})});
+  const {LLMTaskEditor} = loadTypeScript(new URL('components/llm-task-editor/llm-task-editor.component.ts', base), {modules: {'@angular/core': {...decorators,inject,signal}, '@angular/common': {}, '@angular/forms': {},'@angular/common/http':{},'@runloom/studio-platform':{}}});
   const editor = new LLMTaskEditor();
   editor.editable = true; editor.step = makeStep('llm', emptyDefinition(), []);
   const prompt = editor.step.prompt;
+  assert.deepEqual(plain(editor.vectors().map(c=>c.id)), ['search']);
+  editor.setVector('search');
+  editor.filter('category','billing');
+  assert.equal(editor.step.vector_search.filter.category,'billing');
   editor.setKind('classify'); editor.setLabels('routine\nurgent\n');
   assert.deepEqual(plain(editor.step.llm_task.labels), ['routine', 'urgent']);
   editor.setKind('extract');

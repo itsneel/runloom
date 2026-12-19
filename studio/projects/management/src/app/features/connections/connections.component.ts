@@ -98,20 +98,23 @@ export class Connections implements OnChanges, OnDestroy {
     return this.formOpen && (JSON.stringify(this.draft) !== this.baseline || this.busy);
   }
   providerName(provider: string): string {
-    return databaseNames.get(provider) ?? (provider === 'slack' ? 'Slack' : provider);
+    return ({qdrant:'Qdrant',pgvector:'pgvector',pinecone:'Pinecone'} as Record<string,string>)[provider] ?? databaseNames.get(provider) ?? (provider === 'slack' ? 'Slack' : provider);
   }
+  isVector(provider: string) { return ['qdrant','pgvector','pinecone'].includes(provider); }
   get sections() {
     const query = this.search.trim().toLowerCase();
     const databases: Connection[] = [];
     const connectors: Connection[] = [];
+    const vectors: Connection[] = [];
     for (const connection of this.items) {
       const { name, provider, host } = connection;
       if (![name, this.providerName(provider), host].some(value => value?.toLowerCase().includes(query))) continue;
-      const rows = databaseNames.has(provider) ? databases : connectors;
+      const rows = this.isVector(provider) ? vectors : databaseNames.has(provider) ? databases : connectors;
       rows.push(connection);
     }
     return [
       { title: 'Databases', database: true, rows: databases, empty: query ? 'No matching databases.' : 'No database connections yet.' },
+      { title: 'Vector databases', database: false, rows: vectors, empty: query ? 'No matching vector databases.' : 'No vector databases yet.' },
       { title: 'Other connectors', database: false, rows: connectors, empty: query ? 'No matching connectors.' : 'No other connectors yet.' },
     ];
   }
@@ -215,6 +218,11 @@ export class Connections implements OnChanges, OnDestroy {
   }
   providerChanged(): void {
     this.draft.password = '';
+    if(this.isVector(this.draft.provider)){
+      const {name,id,provider,enabled}=this.draft;
+      this.draft={...blank(),name,id,provider,enabled,port:provider==='pgvector'?5432:443};
+      return;
+    }
     this.draft.port =
       this.draft.provider === 'mysql' ? 3306 : this.draft.provider === 'mongodb' ? 27017 : 5432;
     this.draft.srv = false;
@@ -225,7 +233,7 @@ export class Connections implements OnChanges, OnDestroy {
     if (
       !/^[a-z][a-z0-9-]{0,63}$/.test(d.id) ||
       !d.name.trim() ||
-      (d.provider !== 'slack' && (!d.host.trim() || !d.database || !d.username)) ||
+      (d.provider !== 'slack' && (!d.host.trim() || !d.database || (!d.username && !['pinecone','qdrant'].includes(d.provider)))) ||
       (!this.editing && !d.password)
     ) {
       this.message =
@@ -259,7 +267,7 @@ export class Connections implements OnChanges, OnDestroy {
         try {
           await firstValueFrom(this.http.post(`${endpoint}/test`, {}));
           if (g !== this.generation) return;
-          this.message = d.provider === 'slack' ? 'Connection saved and Slack verified the bot token.' : 'Connection saved and connection test passed. Query permissions are checked when you discover schemas or run database nodes.';
+          this.message = this.isVector(d.provider) ? 'Vector connection saved and tested.' : d.provider === 'slack' ? 'Connection saved and Slack verified the bot token.' : 'Connection saved and connection test passed. Query permissions are checked when you discover schemas or run database nodes.';
           dismissOnSave = true;
         } catch (error) {
           if (g !== this.generation) return;

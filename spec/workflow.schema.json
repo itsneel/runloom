@@ -1067,6 +1067,47 @@
         "model"
       ],
       "properties": {
+        "vector_search": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "connection_id",
+            "embedding",
+            "limit"
+          ],
+          "properties": {
+            "connection_id": {
+              "$ref": "#/$defs/identifier"
+            },
+            "embedding": {
+              "type": "string",
+              "pattern": "^\\$\\{[^{}]+\\}$"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "filter": {
+              "type": "object",
+              "maxProperties": 10,
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+                "not": {
+                  "enum": [
+                    "runloom_scope",
+                    "text",
+                    "source"
+                  ]
+                }
+              },
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
+          }
+        },
         "llm_task": {
           "type": "object",
           "additionalProperties": false,

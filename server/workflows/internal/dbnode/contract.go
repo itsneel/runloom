@@ -68,6 +68,18 @@ func (c Connection) Validate() error {
 	if !ID.MatchString(c.ID) || len(strings.TrimSpace(c.Name)) == 0 || len(c.Name) > 120 {
 		return fmt.Errorf("connection ID or name is invalid")
 	}
+	if c.Vector() {
+		if !c.TLS || c.Access != "read" || c.SRV || c.AuthSource != "" || c.RootCAPEM != nil {
+			return fmt.Errorf("vector connections require verified TLS and dedicated vector access")
+		}
+		if c.Provider != "pgvector" {
+			if c.Username != "" || !regexp.MustCompile("^[a-zA-Z0-9_-]{1,128}$").MatchString(c.Database) || strings.ContainsAny(c.Password, " \r\n\t") {
+				return fmt.Errorf("enter a collection or index name and API key")
+			}
+			c.Username = "api"
+		}
+		c.Provider = "postgres"
+	}
 	if c.Provider == "slack" {
 		if c.Host != "" || c.Port != 0 || c.Database != "" || c.Username != "" || c.Access != "" || c.AuthSource != "" || c.SRV || c.RootCAPEM != nil {
 			return fmt.Errorf("Slack connections use a bot token and a fixed Slack endpoint")

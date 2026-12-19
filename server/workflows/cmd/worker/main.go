@@ -173,7 +173,7 @@ func main() {
 			WorkerStopTimeout: 30 * time.Second,
 			SysInfoProvider:   sysinfo.SysInfoProvider(),
 		})
-		meteredLLM := &activities.MeteredLLM{Prices: prices, Provider: provider, Ancestors: activities.LLMAncestors(c), OpenTeam: func(ctx context.Context, team string) (activities.MeteringStore, error) {
+		meteredLLM := &activities.MeteredLLM{Vault: vault, Prices: prices, Provider: provider, Ancestors: activities.LLMAncestors(c), OpenTeam: func(ctx context.Context, team string) (activities.MeteringStore, error) {
 			return teamStores.Acquire(ctx, team)
 		}}
 		w.RegisterActivityWithOptions(meteredLLM.Call, activity.RegisterOptions{Name: "runloom.llm"})

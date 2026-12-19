@@ -64,3 +64,24 @@ The API is documented in the **Connections** operations of the Studio Swagger/Op
 `make test-database-connections` starts isolated, resource-limited PostgreSQL, MongoDB replica-set and MySQL fixtures, runs live CRUD, discovery, permission, parameter-binding and encrypted-persistence checks, then removes those exact containers and their temporary data. It does not start or modify the Runloom application stack. Images must be available or pullable. The Supabase provider path is exercised against PostgreSQL; hosted Supabase TLS/network/pooler behavior requires a real Supabase test project.
 
 See the [JSON contract](json-contract.md), [workflow schema](../spec/workflow.schema.json), [example](../examples/database-query.json), and [external API/secret guide](api-nodes-and-secrets.md).
+
+## Vector databases for AI steps
+
+In Runloom Studio, open **Connections**, add a connection and select Qdrant, Pinecone or pgvector. Use the host without a URL scheme. Enter the collection name for Qdrant, the index host and display name for Pinecone, or a database and username for pgvector. All three require verified TLS. The API and worker use the database destination policy. Vector connections share the team's database quota. Editors can create and test connections. Admins can rotate credentials or disable them. Create a new connection to change the destination.
+
+Use a dedicated collection, index or database role. Test checks the collection, index statistics or table shape. For an existing vector dataset, store a string `text`, a `source` label and `runloom_scope` equal to the Runloom team UUID in each record's metadata. Pinecone also uses that UUID as its namespace. Qdrant uses the point payload. Use one dense embedding model and matching dimensions for indexing and querying. For pgvector, prepare this table with the extension installed and put the UUID in both scope and metadata.
+
+```sql
+CREATE TABLE public.runloom_vectors (
+  scope text NOT NULL, id text NOT NULL, metadata jsonb NOT NULL,
+  embedding vector(1536) NOT NULL, PRIMARY KEY (scope, id)
+);
+```
+
+In an LLM node, choose **Vector search**, supply an expression returning a numeric embedding and select 1–10 passages. An optional exact string filter narrows results. JSON supports up to ten filters combined with AND. The worker adds matching text to the model prompt. The model provider receives those passages and run output includes them under `sources`. Only index content that the whole team and model provider may receive. A provider or dimension error fails the step.
+
+Example LLM step with an input vector of the same dimension as the index.
+
+```json
+{"id":"answer","type":"llm","model":"default","prompt":"Summarize the refund rules","vector_search":{"connection_id":"docs","embedding":"${input.embedding}","limit":3,"filter":{"topic":"refunds"}}}
+```
