@@ -30,7 +30,9 @@ func reviewAuthoringServer(t *testing.T) *httptest.Server {
 	require.NoError(t, f.directory.Update(t.Context(), func(s *access.State) error {
 		org := s.Orgs[f.org]
 		team := org.Teams[f.team]
+		team.ReviewGroups = map[string]access.ReviewGroup{"retired": {ID: "retired", Archived: true}, "unassigned": {ID: "unassigned"}}
 		team.Reviewers = map[string]access.ReviewMember{
+			"stays@example.test":  {Group: "retired", Role: "reviewer"},
 			"one@example.test":    {Group: group, Role: "reviewer"},
 			"two@example.test":    {Group: group, Role: "review_manager"},
 			"former@example.test": {Group: "former-reviewers", Disabled: true},
@@ -113,7 +115,8 @@ func TestMCPBuildsGroupedApprovalFromDiscovery(t *testing.T) {
 	require.Equal(t, "Invoices", projects[0].Name)
 	var groups []string
 	call("list_review_groups", nil, &groups)
-	require.Len(t, groups, 1)
+	require.Len(t, groups, 2)
+	require.Equal(t, "unassigned", groups[1])
 	require.Contains(t, groups[0], "finance-")
 	var storage mcpStorageList
 	raw := call("list_storage_connections", nil, &storage)

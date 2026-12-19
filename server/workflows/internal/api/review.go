@@ -45,7 +45,16 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/review/"), "/")
-	if len(parts) < 3 || parts[0] != "teams" || !(parts[2] == "reports" && len(parts) == 3 && r.Method == "GET" || parts[2] == "files" && len(parts) == 3 && r.Method == "PUT" || parts[2] == "tasks" && len(parts) == 3 && (r.Method == "GET" || r.Method == "POST") || parts[2] == "runs" && len(parts) <= 4 && r.Method == "GET") {
+	if len(parts) < 3 || parts[0] != "teams" {
+		http.NotFound(w, r)
+		return
+	}
+	switch {
+	case len(parts) == 3 && r.Method == "GET" && (parts[2] == "reports" || parts[2] == "review-group-usage"):
+	case len(parts) == 3 && r.Method == "PUT" && parts[2] == "files":
+	case len(parts) == 3 && (r.Method == "GET" || r.Method == "POST") && parts[2] == "tasks":
+	case len(parts) <= 4 && r.Method == "GET" && parts[2] == "runs":
+	default:
 		http.NotFound(w, r)
 		return
 	}
@@ -55,13 +64,24 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		accessError(w, err)
 		return
 	}
-	var member access.ReviewMember
-
-	for _, o := range state.Orgs {
-		if t, ok := o.Teams[team]; ok {
-			member = t.Reviewers[strings.ToLower(u.Email)]
-			break
+	org, role := access.TeamRole(state, team, u.ID)
+	roster, found := state.Orgs[org].Teams[team]
+	member := roster.Reviewers[strings.ToLower(u.Email)]
+	// Roster access is team-wide. An admin without a review assignment
+	// may see group counts, but must not gain access to tasks or runs.
+	if parts[2] == "review-group-usage" {
+		manager := member.Subject == u.ID && !member.Disabled && member.Role == "review_manager" && member.Group != ""
+		if !found || u.ID == "" || (role != "admin" && !manager) {
+			accessError(w, access.ErrForbidden)
+			return
 		}
+		tenant, err := g.tenant(ctx, team)
+		if err != nil {
+			writeError(w, 503, fmt.Errorf("team unavailable"))
+			return
+		}
+		tenant.server.writeReviewGroupUsage(w, r.WithContext(ctx), activeReviewGroupIDs(roster))
+		return
 	}
 	if u.ID == "" || member.Subject != u.ID || member.Disabled || (member.Role != "reviewer" && member.Role != "review_manager") || member.Group == "" {
 		accessError(w, access.ErrForbidden)

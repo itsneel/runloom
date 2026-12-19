@@ -13,6 +13,7 @@ import {
 } from "@runloom/studio-platform";
 import { DatePipe, NgTemplateOutlet } from "@angular/common";
 import { ReviewBoard, type BoardItem } from "./review-board";
+import { ReviewGroupTable } from "./review-group-table";
 import { ReviewReport } from "./review-report";
 import { ReviewHistory } from "./review-history";
 import { ReviewSession } from "./review-session";
@@ -63,6 +64,8 @@ export interface CompletedTask {
   tags?: string[];
   changed_fields?: string[];
 }
+type RosterTab = "members" | "groups" | "assign";
+interface ReviewGroup { id: string; name: string }
 interface Member {
   additional_groups?: string[];
   email: string;
@@ -76,7 +79,7 @@ interface Change {
 
 @Component({
   selector: "rl-review",
-  imports: [ReviewReport, ReviewBoard, NgTemplateOutlet, ReviewFields, ReviewHistory, DatePipe, ThemePicker, UiIcon],
+  imports: [ReviewGroupTable, ReviewReport, ReviewBoard, NgTemplateOutlet, ReviewFields, ReviewHistory, DatePipe, ThemePicker, UiIcon],
   templateUrl: "./review-desk.html",
   styleUrl: "./review-desk.scss",
 })
@@ -227,6 +230,84 @@ export class ReviewDesk implements OnInit {
     this.moreLoaded = offset > 0 || preserve;
     if (!preserve) this.next.set(page.next);
   }
+  readonly groupOptions = signal<ReviewGroup[]>([]);
+  readonly rosterGroup = signal("");
+  readonly rosterTabs: RosterTab[] = ["members", "groups", "assign"];
+  readonly rosterTab = signal<RosterTab>("members");
+  readonly memberSearch = signal("");
+  readonly newEmail = signal("");
+  readonly managerCount = computed(() => this.members().filter(m => m.role === "review_manager").length);
+  readonly editing = signal<Member | undefined>(undefined);
+  readonly picked = signal<string[]>([]);
+  readonly retainedGroups = computed(() => this.picked().filter(id => !this.groupOptions().some(group => group.id === id)));
+  readonly removing = signal<Member | undefined>(undefined);
+  readonly visibleMembers = computed(() => {
+    const term = this.memberSearch().trim().toLowerCase();
+    const group = this.rosterGroup();
+    return this.members().filter(member =>
+      (!group || member.group === group || member.additional_groups?.includes(group)) &&
+      member.email.toLowerCase().includes(term));
+  });
+  readonly groupRows = computed(() => {
+    const rows = this.groupOptions().map(group => ({ ...group, reviewers: 0, managers: 0 }));
+    const byID = new Map(rows.map(row => [row.id, row]));
+    for (const member of this.members()) {
+      for (const id of new Set([member.group, ...(member.additional_groups ?? [])])) {
+        const row = byID.get(id);
+        if (row) row[member.role === "review_manager" ? "managers" : "reviewers"]++;
+      }
+    }
+    return rows;
+  });
+  showGroupMembers(id: string) {
+    this.memberSearch.set("");
+    this.selectRosterGroup(id);
+    this.selectRosterTab("members");
+  }
+  selectRosterTab(tab: RosterTab) {
+    if (this.busy() || tab === this.rosterTab()) return;
+    this.notice.set("");
+    this.error.set("");
+    if (this.editing()) this.beginAssignment();
+    this.rosterTab.set(tab);
+  }
+  rosterTabKey(event: KeyboardEvent) {
+    const buttons = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const index = buttons.indexOf(event.target as HTMLButtonElement);
+    if (index < 0) return;
+    let next: number;
+    switch (event.key) {
+      case "ArrowLeft": next = (index + buttons.length - 1) % buttons.length; break;
+      case "ArrowRight": next = (index + 1) % buttons.length; break;
+      case "Home": next = 0; break;
+      case "End": next = buttons.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    buttons[next].click();
+    buttons[next].focus();
+  }
+  cancelAssignment() {
+    if (!this.editing()) this.newEmail.set("");
+    this.beginAssignment();
+    this.selectRosterTab("members");
+  }
+  editReviewer(member: Member) {
+    this.selectRosterTab("assign");
+    this.beginAssignment(member);
+  }
+  beginAssignment(member?: Member) {
+    this.editing.set(member);
+    this.picked.set(member ? [member.group, ...(member.additional_groups ?? [])]
+      : this.rosterGroup() ? [this.rosterGroup()] : []);
+  }
+  pickGroup(id: string) {
+    this.picked.update(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id]);
+  }
+  selectRosterGroup(id: string) {
+    this.rosterGroup.set(id);
+    this.beginAssignment();
+  }
   readonly members = signal<Member[]>([]);
   readonly preview = signal<Change[]>([]);
   readonly busy = signal(false);
@@ -357,6 +438,11 @@ export class ReviewDesk implements OnInit {
     this.clearUpload();
     this.tasks.set([]);
     this.members.set([]);
+    this.groupOptions.set([]);
+    this.rosterTab.set("members");
+    this.memberSearch.set("");
+    this.newEmail.set("");
+    this.selectRosterGroup("");
     if (!this.report()) await this.load();
   }
   showRoster(value: boolean) {
@@ -372,6 +458,7 @@ export class ReviewDesk implements OnInit {
         await this.reloadInbox();
         return;
       }
+      this.rosterTab.set("members");
       this.roster.set(true);
       await this.load();
     });
@@ -406,10 +493,13 @@ export class ReviewDesk implements OnInit {
   }
   private async load() {
     if (this.roster()) {
-      const data = await this.session.call<{ members: Member[] }>(
+      const data = await this.session.call<{ members: Member[]; groups: ReviewGroup[] }>(
         this.path("members"),
       );
       this.members.set(data.members);
+      this.groupOptions.set(data.groups);
+      if (!data.groups.some(group => group.id === this.rosterGroup())) this.rosterGroup.set("");
+      this.beginAssignment();
       return;
     }
     if (!this.team()?.role) return;
@@ -724,36 +814,42 @@ export class ReviewDesk implements OnInit {
       );
       if (apply) {
         this.clearUpload();
+        this.memberSearch.set("");
+        this.rosterGroup.set("");
+        this.rosterTab.set("members");
         await this.reloadRoster();
         this.notice.set("Review membership updated.");
       } else this.preview.set(data.changes);
     });
   }
-  addMember(form: HTMLFormElement, email: string, role: string, group: string) {
+  saveReviewer(email: string) {
+    const edit = this.editing();
+    const [group, ...additional_groups] = this.picked();
+    if (!group || !email.trim()) return;
     void this.perform(async () => {
       const result = await this.session.call<{ changes: Change[] }>(
-        this.path("members/add"),
+        this.path(edit ? "members/update" : "members/add"),
         "POST",
-        { email: email.trim(), role, group: group.trim() },
+        { email: email.trim(), role: "reviewer", group, additional_groups },
       );
-      // A change to the roster invalidates any earlier bulk preview.
       this.preview.set([]);
-      form.reset();
-      await this.reloadRoster(group.trim());
-      this.notice.set(
-        result.changes[0]?.action === "unchanged"
-          ? "This person is already a review team member."
-          : "Review team member added.",
-      );
+      if (!edit) this.newEmail.set("");
+      this.memberSearch.set("");
+      this.rosterTab.set("members");
+      if (!this.picked().includes(this.rosterGroup())) this.rosterGroup.set("");
+      await this.reloadRoster();
+      this.notice.set(result.changes[0]?.action === "unchanged"
+        ? "This person is already a review team member."
+        : edit ? "Reviewer assignments updated." : "Reviewer added.");
     });
   }
   remove(member: Member) {
-    if (!confirm("Remove " + member.email + " from this review team?")) return;
     void this.perform(async () => {
       await this.session.call(
         this.path("members/" + encodeURIComponent(member.email)),
         "DELETE",
       );
+      this.preview.set([]);
       await this.reloadRoster();
     });
   }

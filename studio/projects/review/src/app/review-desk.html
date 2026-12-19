@@ -196,13 +196,16 @@
       <section class="card block">
         <h1>No review access</h1>
         <p>
-          Ask a team administrator or review manager to add your verified email
+          Ask a Studio editor, team admin or review manager to add your verified email
           to the review team.
         </p>
       </section>
       }
       @if(report();as scope){
-        <rl-review-report [scope]="scope" [team]="team()!.id" [session]="session" [group]="session.reviewGroup" (inspect)="showHistory($event)" />
+        @defer (on immediate) {
+          <rl-review-report [scope]="scope" [team]="team()!.id" [session]="session" [group]="session.reviewGroup" (inspect)="showHistory($event)" />
+        } @loading { <p role="status">Loading report…</p> }
+          @error { <p role="alert">Could not load the report. Refresh the page to try again.</p> }
       }
       @if(!roster() && !report() && team()?.role){
         <nav aria-label="Task views" class="queue-tabs">
@@ -226,18 +229,23 @@
           </nav>
         }
       }
-      @if(history() && team();as current){<rl-review-history
-        [team]="current.id"
-        [session]="session"
-        [initial]="initialRun()"
-        (review)="pick($event)"
-      />} @if(team() && !roster() && (!history() || chosen()) && !report()){ @if (!team()?.role) {
+      @if(history() && team();as current){
+        @defer (on immediate) {
+          <rl-review-history
+            [team]="current.id"
+            [session]="session"
+            [initial]="initialRun()"
+            (review)="pick($event)"
+          />
+        } @loading { <p role="status">Loading run history…</p> }
+        @error { <p role="alert">Could not load run history. Reload the page to try again.</p> }
+      } @if(team() && !roster() && (!history() || chosen()) && !report()){ @if (!team()?.role) {
       <section class="card block">
         <h2>Join a review group to receive tasks</h2>
         <p>
-          In Team members, add your sign-in email as a reviewer or review
-          manager with the group used by your workflow’s Approval node. Then
-          open Tasks to see the group’s review queue.
+          In Team members, add your sign-in email to the group used by the Approval node.
+          Create missing groups in Runloom Studio under Teams &amp; members → Review groups.
+          Open Tasks to see your queue.
         </p>
         <button (click)="showRoster(true)" [disabled]="busy()">
           Manage team members
@@ -325,13 +333,17 @@
             @if(t.has_draft && mine(t)){<small class="draft-chip">Saved draft</small>}
             <details #timeline (toggle)="timelineOpen.set(timeline.open)">
               <summary>View run progress</summary>
-              @if(timelineOpen()){@for(item of [t];track
-              item.workflow+item.run){<rl-review-history
-                [team]="team()!.id"
-                [session]="session"
-                [embedded]="true"
-                [initial]="item"
-              />}}
+              @if(timelineOpen()){@for(item of [t];track item.workflow+item.run){
+                @defer (on immediate) {
+                  <rl-review-history
+                    [team]="team()!.id"
+                    [session]="session"
+                    [embedded]="true"
+                    [initial]="item"
+                  />
+                } @loading { <p role="status">Loading run progress…</p> }
+                @error { <p role="alert">Could not load run progress. Reload the page to try again.</p> }
+              }}
             </details>
             @if(t.due_at){<small>Review due {{t.due_at|date:'medium'}}</small>}
             @if(t.expires_at){<small>Approval expires {{t.expires_at|date:'medium'}}</small>}
@@ -423,10 +435,31 @@
         }
       </div>
       } } @if(team() && roster()){
+      <div role="tablist" aria-label="Review team" class="roster-tabs" (keydown)="rosterTabKey($event)">
+        @for(tab of rosterTabs; track tab){
+          <button type="button" role="tab" [id]="'roster-'+tab" aria-controls="roster-content"
+            [attr.aria-selected]="rosterTab()===tab" [tabIndex]="rosterTab()===tab?0:-1"
+            [disabled]="busy()" (click)="selectRosterTab(tab)">
+            {{tab==='members'?'Members':tab==='groups'?'Groups':editing()?'Edit reviewer':'Add members'}}
+          </button>
+        }
+      </div>
+      <div id="roster-content" role="tabpanel" [attr.aria-labelledby]="'roster-'+rosterTab()">
+      @if(rosterTab()==='members'){
       <section class="card roster">
-        <div class="card-head">
-          <h2>Members</h2>
-          <span class="count">{{members().length}}</span>
+        <div class="card-head roster-filters">
+          <div>
+            <h2>Members <span class="count">{{visibleMembers().length}}</span></h2>
+            @let reviewers = members().length - managerCount();
+            <small>Team totals · {{groupOptions().length}} active group{{groupOptions().length===1?'':'s'}} · {{reviewers}} reviewer{{reviewers===1?'':'s'}} · {{managerCount()}} manager{{managerCount()===1?'':'s'}}</small>
+          </div>
+          <select aria-label="Filter by review group" (change)="selectRosterGroup($any($event.target).value)" [disabled]="busy()">
+            <option value="" [selected]="!rosterGroup()">All groups</option>
+            @for(group of groupRows(); track group.id){
+              <option [value]="group.id" [selected]="rosterGroup()===group.id">{{group.name}} ({{group.reviewers + group.managers}})</option>
+            }
+          </select>
+          <input type="search" placeholder="Search by email" aria-label="Search review members" [value]="memberSearch()" (input)="memberSearch.set($any($event.target).value)" />
         </div>
         <div class="scroll">
           <table>
@@ -434,12 +467,12 @@
               <tr>
                 <th>Email</th>
                 <th>Role</th>
-                <th>Group</th>
+                <th>Group IDs</th>
                 <th><span class="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
-              @for(m of members();track m.email){
+              @for(m of visibleMembers();track m.email){
               <tr>
                 <td>{{m.email}}</td>
                 <td>
@@ -448,12 +481,16 @@
                     manager':'Reviewer'}}</span
                   >
                 </td>
-                <td>{{ [m.group].concat(m.additional_groups ?? []).join(', ') }}</td>
+                <td class="group-ids">{{ [m.group].concat(m.additional_groups ?? []).join(', ') }}</td>
                 <td>
-                  @if(team()?.admin||m.role==='reviewer'){
+                  @if(m.role==='reviewer'){
+                  <button class="icon-button" [disabled]="busy()" [attr.aria-label]="'Edit '+m.email"
+                    [attr.title]="'Edit '+m.email" (click)="editReviewer(m)">
+                    <runloom-icon name="edit" />
+                  </button>
                   <button
                     class="icon-button"
-                    (click)="remove(m)"
+                    (click)="removing.set(m); removal.showModal()"
                     [disabled]="busy()"
                     [attr.title]="'Remove '+m.email"
                     [attr.aria-label]="'Remove '+m.email"
@@ -465,68 +502,75 @@
               </tr>
               }@empty{
               <tr>
-                <td colspan="4">No review members yet.</td>
+                <td colspan="4">{{memberSearch() || rosterGroup() ? 'No members match these filters.' : 'No review members yet.'}}</td>
               </tr>
               }
             </tbody>
           </table>
         </div>
       </section>
-      <div class="member-intake">
+      <dialog #removal class="card" aria-label="Remove reviewer">
+        @if(removing();as person){
+          <p>Remove {{person.email}} from all review groups on this team?</p>
+          <button (click)="removal.close()">Cancel</button>
+          <button class="primary" (click)="removal.close();remove(person)">Remove reviewer</button>
+        }
+      </dialog>
+      } @else if(rosterTab()==='groups'){
         <section class="card">
-          <div class="card-head"><h2>Add a member</h2></div>
-          <form
-            #single
-            class="block single-member"
-            (submit)="$event.preventDefault(); addMember(single, email.value, role.value, group.value)"
-          >
+          <div class="card-head">
+            <div>
+              <h2>Groups <span class="count">{{groupRows().length}}</span></h2>
+              <small>Select a group to see its members. Studio editors and admins manage groups.</small>
+            </div>
+          </div>
+          @defer (on immediate) {
+            <rl-review-group-table [groups]="groupRows()" [team]="team()!.id" [session]="session"
+              [busy]="busy()" (selected)="showGroupMembers($event)" />
+          } @loading { <p class="block" role="status">Loading groups…</p> }
+          @error { <p class="block" role="alert">Could not load groups. Reload the page to try again.</p> }
+        </section>
+      } @else {
+        <div class="member-intake" [class.editing]="!!editing()">
+        <section class="card intake">
+          <div class="card-head"><h2>{{editing()?'Edit reviewer':'Add a reviewer'}}</h2></div>
+          <form class="block single-member" (submit)="$event.preventDefault(); saveReviewer(email.value)">
             <label>
               Verified sign-in email
-              <input
-                #email
-                name="email"
-                type="email"
-                required
-                autocomplete="off"
-              />
+              <input #email name="email" type="email" required autocomplete="off"
+                [readOnly]="!!editing()" [value]="editing()?.email ?? newEmail()" (input)="newEmail.set(email.value)" />
             </label>
-            <label>
-              Review role
-              <select #role name="role">
-                <option value="reviewer">Reviewer</option>
-                @if (team()?.admin) {
-                <option value="review_manager">Review manager</option>
-                }
-              </select>
-            </label>
-            <label>
-              Review group
-              <input
-                #group
-                name="group"
-                required
-                maxlength="64"
-                pattern="[a-z][a-z0-9\-]{0,63}"
-                aria-describedby="review-group-hint"
-              />
-            </label>
-            <small id="review-group-hint"
-              >Use the group from the workflow’s Approval node, such as
-              claims.</small
-            >
-            <button type="submit" class="primary" [disabled]="busy()">
-              Add member
-            </button>
+            <fieldset class="group-checks" [disabled]="busy()">
+              <legend>Review groups</legend>
+              @for(id of retainedGroups();track id){
+                <small>{{id}} is archived. Its existing assignment will be kept.</small>
+              }
+              @for(g of groupOptions();track g.id){
+                <label><input type="checkbox" [checked]="picked().includes(g.id)" (change)="pickGroup(g.id)" />
+                {{g.name}} <small>{{g.id}}</small></label>
+              }@empty{<small>No active groups available.</small>}
+            </fieldset>
+            <small>Only Studio editors and admins can create groups or assign review managers.</small>
+            <div>
+              <button type="submit" class="primary" [disabled]="busy() || !picked().length || !(editing()?.email || newEmail().trim())">{{editing()?'Save assignments':'Add reviewer'}}</button>
+              <button type="button" [disabled]="busy()" (click)="cancelAssignment()">Cancel</button>
+            </div>
           </form>
         </section>
-        <section class="card import">
-          <div class="card-head"><h2>Import members</h2></div>
+        @if(!editing()){
+        <section class="card intake import">
+          <div class="card-head"><h2>Bulk import</h2></div>
           <div class="block">
             <p>
               Use a CSV with the columns <code>email,role,group</code>. Use
-              <code>reviewer</code> for reviewers.@if(team()?.admin){ Use
-              <code>review_manager</code> for managers.}
+              <code>reviewer</code> and an existing group ID. Changing a primary group by CSV replaces previous assignments.
             </p>
+            <details>
+              <summary>Available group IDs ({{groupOptions().length}})</summary>
+              @for(group of groupOptions();track group.id){
+                <p>{{group.name}} · <code>{{group.id}}</code></p>
+              }@empty{<p>Ask a Studio editor or admin to create a group.</p>}
+            </details>
             <input
               #file
               type="file"
@@ -579,6 +623,9 @@
             }
           </div>
         </section>
+        }
+        </div>
+      }
       </div>
       }
     </main>

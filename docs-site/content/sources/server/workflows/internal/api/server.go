@@ -114,6 +114,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/studio/definitions/{id}/project", s.moveDefinitionProject)
 	s.mux.HandleFunc("POST /api/v1/studio/definitions/validate", s.validateDefinition)
 	s.mux.HandleFunc("POST /api/v1/studio/definitions", s.saveDefinition)
+	s.mux.HandleFunc("GET /api/v1/studio/review-group-usage", s.reviewGroupUsage)
 	s.mux.HandleFunc("GET /api/v1/studio/definitions", s.listDefinitions)
 	s.mux.HandleFunc("GET /api/v1/studio/definitions/{id}/release", s.workflowRelease)
 	s.mux.HandleFunc("GET /api/v1/studio/definitions/{id}", s.getDefinition)

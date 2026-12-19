@@ -1,0 +1,334 @@
+@if (stats(); as summary) {
+  <dl class="stats" aria-label="Team review totals">
+    <div>
+      <dt>Review groups</dt>
+      <dd>{{ summary.groups.length }}</dd>
+    </div>
+    <div>
+      <dt>Reviewers</dt>
+      <dd>{{ summary.reviewers }}</dd>
+    </div>
+    <div>
+      <dt>Review managers</dt>
+      <dd>{{ summary.managers }}</dd>
+    </div>
+  </dl>
+}
+@if (error() && !panel) {
+  <p role="alert">{{ error() }}</p>
+  <button (click)="reload()">Retry</button>
+}
+@if (notice()) {
+  <p role="status">{{ notice() }}</p>
+}
+@if (data(); as roster) {
+  @if (groupsView) {
+    <div class="row">
+      <h2>Review groups</h2>
+      <input
+        type="search"
+        aria-label="Search groups"
+        placeholder="Search groups"
+        [ngModel]="groupSearch()"
+        (ngModelChange)="groupSearch.set($event)"
+      />
+      @if (editable) {
+        <button class="primary" [disabled]="busy()" (click)="open('New group')">
+          <runloom-icon name="plus" />New group
+        </button>
+      } @else {
+        <span>View only</span>
+      }
+    </div>
+    <div class="scroll">
+      <table aria-label="Review groups">
+        <thead>
+          <tr>
+            <th>Group</th>
+            <th>Reviewers</th>
+            <th>Managers</th>
+            <th>Workflows</th>
+            <th>Status</th>
+            @if (editable) {
+              <th>Actions</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (group of groups(); track group.id) {
+            <tr>
+              <td>
+                <button
+                  class="group-link"
+                  [attr.aria-label]="'View members of ' + group.name"
+                  (click)="viewGroup(group.id)"
+                >
+                  {{ group.name }}
+                </button>
+                <div>
+                  <runloom-copy-value [value]="group.id" [label]="'Copy ID of ' + group.name" />
+                </div>
+              </td>
+              <td data-label="Reviewers">{{ group.reviewers }}</td>
+              <td data-label="Managers">{{ group.managers }}</td>
+              <td data-label="Workflows">{{ usage() ? (usage()?.[group.id] ?? 0) : '—' }}</td>
+              <td data-label="Status">
+                <span class="status" [class.active]="!group.archived">{{
+                  group.archived ? 'Archived' : 'Active'
+                }}</span>
+              </td>
+              @if (editable) {
+                <td class="actions">
+                  <button
+                    rlTableAction="edit"
+                    [actionLabel]="'Rename ' + group.name"
+                    (click)="openGroup('Rename group', group)"
+                  ></button>
+                  <button
+                    [rlTableAction]="group.archived ? 'check' : 'revoke'"
+                    [attr.rlTableAction]="group.archived ? 'check' : 'revoke'"
+                    [actionLabel]="(group.archived ? 'Restore ' : 'Archive ') + group.name"
+                    (click)="openGroup(group.archived ? 'Restore group' : 'Archive group', group)"
+                  ></button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td [attr.colspan]="editable ? 6 : 5">
+                {{
+                  roster.groups.length
+                    ? 'No matching groups.'
+                    : editable
+                      ? 'Create a group before adding reviewers.'
+                      : 'No review groups yet.'
+                }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">
+      Choose a group to view its members. Team totals count each person once across groups.
+    </p>
+  } @else if (roster.groups.length) {
+    <div class="row">
+      <h2>Review members ({{ filtered.length }})</h2>
+      <select aria-label="Review group" [(ngModel)]="selected" (ngModelChange)="search = ''">
+        <option value="">All groups</option>
+        @for (group of roster.groups; track group.id) {
+          <option [value]="group.id">
+            {{ group.name }}{{ group.archived ? ' · Archived' : '' }}
+          </option>
+        }
+      </select>
+      <input
+        type="search"
+        aria-label="Search review members"
+        placeholder="Search by email"
+        [(ngModel)]="search"
+      />
+      @if (editable && !current?.archived) {
+        <button (click)="open('Import CSV')">Import CSV</button>
+        <button class="primary" (click)="open('Add member')">Add member</button>
+      } @else if (!editable) {
+        <span>View only</span>
+      }
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Email</th>
+            <th>Review role</th>
+            <th>Studio access</th>
+            <th>Group IDs</th>
+            @if (editable) {
+              <th>Actions</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (member of filtered; track member.email) {
+            <tr>
+              <td>{{ member.email }}</td>
+              <td data-label="Review role">
+                {{ member.role === 'review_manager' ? 'Review manager' : 'Reviewer' }}
+              </td>
+              <td class="access" data-label="Studio access">
+                {{ roster.studio_roles[member.email] || 'None' }}
+              </td>
+              <td data-label="Group IDs">{{ assignments(member).join(', ') }}</td>
+              @if (editable) {
+                <td>
+                  <button
+                    rlTableAction="edit"
+                    [actionLabel]="'Edit ' + member.email"
+                    (click)="open('Edit member', member)"
+                  ></button>
+                  <button
+                    rlTableAction="trash"
+                    [actionLabel]="'Remove ' + member.email"
+                    (click)="open('Remove member', member)"
+                  ></button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td [attr.colspan]="editable ? 5 : 4">
+                {{ search ? 'No matching members.' : 'No members in this group yet.' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p>
+      No review groups yet.
+      {{
+        editable
+          ? 'Create a group in Review groups before adding reviewers.'
+          : 'A team editor or admin can create one.'
+      }}
+    </p>
+  }
+} @else if (busy()) {
+  <p role="status">Loading review groups…</p>
+}
+<dialog #dialog aria-labelledby="review-title" (cancel)="$event.preventDefault(); close()">
+  @if (panel && editable) {
+    <form (ngSubmit)="save()">
+      <h2 id="review-title">{{ panel }}</h2>
+      <fieldset [disabled]="busy()">
+        @switch (panel) {
+          @case ('New group') {}
+          @case ('Rename group') {}
+          @case ('Archive group') {
+            <p>
+              Archive {{ groupAction?.name }}? Existing members and workflow references stay active.
+              New assignments will be blocked until you restore this group.
+            </p>
+          }
+          @case ('Restore group') {
+            <p>Allow new assignments to {{ groupAction?.name }} again?</p>
+          }
+          @case ('Remove member') {
+            <p>
+              Remove {{ email }} from every review group on this team? Their Studio access will stay
+              unchanged.
+            </p>
+          }
+          @case ('Import CSV') {
+            <label
+              >CSV file<input
+                type="file"
+                accept=".csv,text/csv"
+                (change)="readFile($any($event.target).files[0])"
+            /></label>
+            <p>
+              Use the header <code>email,role,group</code> with one row per email. Use reviewer or
+              review_manager and an active group ID. Changing the primary group by CSV replaces
+              previous groups.
+            </p>
+            @for (change of preview(); track change.email) {
+              <div>{{ change.email }} · {{ change.action }}</div>
+            }
+          }
+          @default {
+            <label
+              >Sign-in email<input
+                type="email"
+                required
+                name="email"
+                [(ngModel)]="email"
+                [readOnly]="panel === 'Edit member'"
+            /></label>
+            <label
+              >Review role<select name="role" [(ngModel)]="role">
+                <option value="reviewer">Reviewer</option>
+                <option value="review_manager">Review manager</option>
+              </select></label
+            >
+            @if (role === 'review_manager') {
+              <p>
+                Managers can manage reviewers across this team. Only Studio editors and admins can
+                create groups or appoint managers.
+              </p>
+            }
+            <strong>Review groups</strong>
+            @for (group of data()?.groups; track group.id) {
+              @if (!group.archived || chosen.includes(group.id)) {
+                <label class="check"
+                  ><input
+                    type="checkbox"
+                    [checked]="chosen.includes(group.id)"
+                    (change)="toggle(group.id)"
+                  />{{ group.name }}{{ group.archived ? ' · Archived' : '' }}</label
+                >
+              }
+            }
+            <p>
+              Review dashboard only. This grants no Studio access or workflow editing rights.
+              Existing Studio permissions stay unchanged.
+            </p>
+          }
+        }
+        @if (panel === 'New group' || panel === 'Rename group') {
+          <label
+            >Group name<input
+              required
+              name="label"
+              maxlength="16"
+              [(ngModel)]="label"
+              aria-describedby="name-help"
+              [attr.aria-invalid]="!!label && !validName(label)"
+          /></label>
+          <small id="name-help"
+            >Use 1–16 letters, digits, spaces or hyphens. Include at least one letter or
+            digit.</small
+          >
+          @if (panel === 'New group') {
+            <p>You'll join as a reviewer if your organization allows your email domain.</p>
+          }
+          @if (panel === 'Rename group' || validName(label)) {
+            <p>
+              Permanent group ID
+              <code>{{ panel === 'New group' ? groupKey(label) : groupAction?.id }}</code>
+            </p>
+          }
+        }
+      </fieldset>
+      @if (error()) {
+        <p role="alert">{{ error() }}</p>
+      }
+      <div class="row">
+        <button type="button" [disabled]="busy()" (click)="close()">Cancel</button>
+        <button
+          type="submit"
+          class="primary"
+          [disabled]="
+            busy() ||
+            ((panel === 'New group' || panel === 'Rename group') && !validName(label)) ||
+            ((panel === 'Add member' || panel === 'Edit member') && (!chosen.length || !email)) ||
+            (panel === 'Import CSV' && !csv)
+          "
+        >
+          {{
+            panel === 'Import CSV'
+              ? preview().length
+                ? 'Apply import'
+                : 'Preview import'
+              : panel === 'New group'
+                ? 'Create group'
+                : panel === 'Edit member' || panel === 'Rename group'
+                  ? 'Save changes'
+                  : panel
+          }}
+        </button>
+      </div>
+    </form>
+  }
+</dialog>

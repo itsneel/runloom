@@ -30,9 +30,20 @@ func TestReviewEnrollmentKeepsStudioRolesIndependent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err = d.Update(ctx, func(s *State) error { _, err := ChangeReviewGroup(s, owner, org, team, "", "Claims", nil); return err }); err != nil {
+		t.Fatal(err)
+	}
 	run := func(u User, op string, rows []ReviewMember) ([]ReviewChange, error) {
 		var changes []ReviewChange
-		err := d.Update(ctx, func(s *State) error { var err error; _, changes, err = ManageReview(s, u, team, op, rows); return err })
+		scope := ""
+		if u == owner {
+			scope = org
+		}
+		err := d.Update(ctx, func(s *State) error {
+			var err error
+			_, changes, err = ManageReview(s, u, scope, team, op, rows)
+			return err
+		})
 		return changes, err
 	}
 	rows, err := ParseReviewCSV("email,role,group\nreviewer@example.org,reviewer,claims\nmanager@example.org,review_manager,claims\nreviewer@example.org,reviewer,claims\n")
@@ -44,7 +55,7 @@ func TestReviewEnrollmentKeepsStudioRolesIndependent(t *testing.T) {
 		t.Fatal(changes, err)
 	}
 	state, _, _ := repo.Read(ctx)
-	if len(state.Orgs[org].Teams[team].Reviewers) != 0 {
+	if len(state.Orgs[org].Teams[team].Reviewers) != 1 {
 		t.Fatal("preview changed roster")
 	}
 	for _, want := range []string{"added", "unchanged"} {
@@ -123,7 +134,7 @@ func TestGroupCreatorKeepsBothGroupsAndPreviewDoesNotEnroll(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = d.Update(ctx, func(s *State) error { _, _, err := ManageReview(s, u, team, op, []ReviewMember{row}); return err })
+		err = d.Update(ctx, func(s *State) error { _, _, err := ManageReview(s, u, org, team, op, []ReviewMember{row}); return err })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -139,11 +150,54 @@ func TestGroupCreatorKeepsBothGroupsAndPreviewDoesNotEnroll(t *testing.T) {
 			t.Fatalf("unexpected creator membership: %+v", m)
 		}
 	}
-	update("preview", "finance")
+	create := func(name string) {
+		if err := d.Update(ctx, func(s *State) error { _, err := ChangeReviewGroup(s, u, org, team, "", name, nil); return err }); err != nil {
+			t.Fatal(err)
+		}
+	}
 	check()
+	create("Finance")
+	update("preview", "finance")
+	check("finance")
 	update("add", "finance")
 	check("finance")
+	create("Billing")
 	update("import", "billing")
 	update("import", "billing")
 	check("finance", "billing")
+}
+
+func TestLegacyReviewGroupsSurviveLastRemoval(t *testing.T) {
+	u := User{ID: "editor", Email: "editor@example.test"}
+	actor := Member{UserID: u.ID, Role: "editor"}
+	row := ReviewMember{Email: "legacy@example.test", Group: "legacy-long-group-name", Role: "reviewer", AdditionalGroups: []string{"secondary"}}
+	s := NewState()
+	s.Orgs["org"] = Organization{Members: map[string]Member{u.Email: {UserID: u.ID, Role: "member"}}, Teams: map[string]Team{"team": {ID: "team", Members: map[string]Member{u.Email: actor}, Reviewers: map[string]ReviewMember{row.Email: row}}}}
+	get := func() Team { return s.Orgs["org"].Teams["team"] }
+	if len(get().ReviewGroupList(false)) != 2 || get().ReviewGroups != nil {
+		t.Fatal("legacy group discovery must be read-only")
+	}
+	if _, _, err := ManageReview(&s, u, "org", "team", "remove", []ReviewMember{row}); err != nil {
+		t.Fatal(err)
+	}
+	if len(get().ReviewGroupList(false)) != 2 {
+		t.Fatal("last removal deleted groups")
+	}
+	if _, err := ChangeReviewGroup(&s, u, "org", "team", row.Group, "New_Name", nil); err == nil {
+		t.Fatal("invalid rename accepted")
+	}
+	group, err := ChangeReviewGroup(&s, u, "org", "team", row.Group, "Claims 1", nil)
+	if err != nil || group.ID != row.Group {
+		t.Fatal("rename changed the workflow target", group, err)
+	}
+	if _, _, err := ManageReview(&s, u, "org", "team", "add", []ReviewMember{row}); err != nil {
+		t.Fatal(err)
+	}
+	archived := true
+	if _, err := ChangeReviewGroup(&s, u, "org", "team", "secondary", "", &archived); err != nil {
+		t.Fatal(err)
+	}
+	if len(get().ReviewGroupList(false)) != 1 || len(get().Reviewers[row.Email].Groups()) != 2 {
+		t.Fatal("archive must preserve prior assignments and hide the group")
+	}
 }

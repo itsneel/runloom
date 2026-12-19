@@ -153,7 +153,7 @@ func checkReviewDomain(org Organization, email string) error {
 	return invalid("email domain " + domain + " is outside this organization’s allowed domains")
 }
 
-func ManageReview(s *State, u User, team, op string, rows []ReviewMember) ([]ReviewMember, []ReviewChange, error) {
+func ManageReview(s *State, u User, studioOrg, team, op string, rows []ReviewMember) ([]ReviewMember, []ReviewChange, error) {
 	org, studioRole := TeamRole(*s, team, u.ID)
 	o, ok := s.Orgs[org]
 	if !ok {
@@ -161,8 +161,12 @@ func ManageReview(s *State, u User, team, op string, rows []ReviewMember) ([]Rev
 	}
 	t := o.Teams[team]
 	manager := t.Reviewers[strings.ToLower(u.Email)]
-	admin := studioRole == "admin"
-	if !admin && (manager.Subject != u.ID || manager.Disabled || manager.Role != "review_manager") {
+	studio := studioOrg != ""
+	if studio {
+		if org != studioOrg || (studioRole != "admin" && studioRole != "editor" && !(studioRole == "viewer" && op == "list")) {
+			return nil, nil, ErrForbidden
+		}
+	} else if studioRole != "admin" && (manager.Subject != u.ID || manager.Disabled || manager.Role != "review_manager") {
 		return nil, nil, ErrForbidden
 	}
 	members := []ReviewMember{}
@@ -177,47 +181,55 @@ func ManageReview(s *State, u User, team, op string, rows []ReviewMember) ([]Rev
 		sort.Slice(members, func(i, j int) bool { return members[i].Email < members[j].Email })
 		return members, changes, nil
 	}
-	if op == "add" || op == "preview" || op == "import" {
-		for _, member := range rows {
-			if err := checkReviewDomain(o, member.Email); err != nil {
-				return nil, nil, err
+	if op != "add" && op != "update" && op != "import" && op != "preview" && op != "remove" {
+		return nil, nil, ErrForbidden
+	}
+	t.ReviewGroups = t.groupCatalog()
+	// Validate the whole batch before writing any membership or audit event.
+	for _, m := range rows {
+		old, ok := t.Reviewers[m.Email]
+		if !studio && (m.Role == "review_manager" || old.Role == "review_manager") {
+			return nil, nil, ErrForbidden
+		}
+		if (op == "update" || op == "remove") && (!ok || old.Disabled) {
+			return nil, nil, ErrNotFound
+		}
+		if op == "remove" {
+			continue
+		}
+		if err := checkReviewDomain(o, m.Email); err != nil {
+			return nil, nil, err
+		}
+		seen := map[string]bool{}
+		previous := old.Groups()
+		for _, id := range m.Groups() {
+			group, exists := t.ReviewGroups[id]
+			if !exists || group.Archived && !(op == "update" && slices.Contains(previous, id)) {
+				return nil, nil, invalid("select an active review group from this team")
 			}
+			if seen[id] {
+				return nil, nil, invalid("each group can be selected once")
+			}
+			seen[id] = true
+		}
+		if op == "add" && ok && !old.Disabled && (m.Role != old.Role || !slices.Equal(m.Groups(), old.Groups())) {
+			return nil, nil, invalid("this member already belongs to this review team; edit their assignments instead")
 		}
 	}
 	if t.Reviewers == nil {
 		t.Reviewers = map[string]ReviewMember{}
 	}
-	known := map[string]bool{}
-	for _, member := range t.Reviewers {
-		for _, group := range member.Groups() {
-			known[group] = true
-		}
-	}
-	var created []string
 	for _, m := range rows {
-		if op != "remove" && !known[m.Group] {
-			known[m.Group] = true
-			created = append(created, m.Group)
-		}
 		old, ok := t.Reviewers[m.Email]
-		if !admin && (m.Role == "review_manager" || old.Role == "review_manager") {
-			return nil, nil, ErrForbidden
-		}
-		if op == "add" && ok && !old.Disabled && (m.Role != old.Role || m.Group != old.Group) {
-			return nil, nil, invalid("this member already belongs to this review team; use import to change their role or group")
-		}
 		action := "added"
 		if ok {
 			action = "updated"
 			m.Subject = old.Subject
-			if !old.Disabled && m.Group == old.Group {
+			if op != "update" && !old.Disabled && m.Group == old.Group {
 				m.AdditionalGroups = old.AdditionalGroups
 			}
 		}
 		if op == "remove" {
-			if !ok || old.Disabled {
-				return nil, nil, ErrNotFound
-			}
 			m = old
 			m.Disabled = true
 			action = "removed"
@@ -231,28 +243,9 @@ func ManageReview(s *State, u User, team, op string, rows []ReviewMember) ([]Rev
 			audit(s, org, u.ID, "review.member."+action, team+"/"+m.Email)
 		}
 	}
-	// A group first exists when its first roster row is applied.
-	email, err := cleanEmail(u.Email)
-	if len(created) > 0 && op != "preview" && err == nil && checkReviewDomain(o, email) == nil {
-		creator := t.Reviewers[email]
-		if creator.Subject != "" && creator.Subject != u.ID {
-			return nil, nil, ErrForbidden
-		}
-		for _, group := range created {
-			if slices.Contains(creator.Groups(), group) {
-				continue
-			}
-			if creator.Disabled || creator.Group == "" {
-				creator = ReviewMember{Email: email, Subject: u.ID, Role: "reviewer", Group: group}
-			} else {
-				creator.AdditionalGroups = append(creator.AdditionalGroups, group)
-			}
-			creator.Subject = u.ID
-			t.Reviewers[email] = creator
-			audit(s, org, u.ID, "review.group.creator_enrolled", team+"/"+group)
-		}
+	if op != "preview" {
+		o.Teams[team] = t
+		s.Orgs[org] = o
 	}
-	o.Teams[team] = t
-	s.Orgs[org] = o
 	return members, changes, nil
 }

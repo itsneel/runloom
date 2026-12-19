@@ -2,7 +2,6 @@ package api
 
 import (
 	"errors"
-	"sort"
 
 	"github.com/itsneel/runloom/workflows/internal/access"
 )
@@ -16,18 +15,7 @@ func (c mcpCall) reviewGroups() ([]string, error) {
 	if !ok {
 		return nil, access.ErrForbidden
 	}
-	groups := []string{}
-	seen := map[string]bool{}
-	for _, member := range team.Reviewers {
-		for _, group := range member.Groups() {
-			if !seen[group] {
-				seen[group] = true
-				groups = append(groups, group)
-			}
-		}
-	}
-	sort.Strings(groups)
-	return groups, nil
+	return activeReviewGroupIDs(team), nil
 }
 
 type mcpStorageItem struct {

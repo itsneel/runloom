@@ -41,7 +41,7 @@ type ReviewMember struct {
 	Disabled         bool     `json:"disabled,omitempty"`
 }
 
-// Groups includes the primary roster assignment and groups this member also created.
+// Groups includes all review assignments, with the primary group first.
 func (m ReviewMember) Groups() []string {
 	if m.Disabled || m.Group == "" {
 		return nil
@@ -49,11 +49,18 @@ func (m ReviewMember) Groups() []string {
 	return append([]string{m.Group}, m.AdditionalGroups...)
 }
 
+type ReviewGroup struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Archived bool   `json:"archived"`
+}
+
 type Team struct {
-	Reviewers map[string]ReviewMember `json:"reviewers,omitempty"`
-	ID        string                  `json:"id"`
-	Name      string                  `json:"name"`
-	Members   map[string]Member       `json:"members"`
+	ReviewGroups map[string]ReviewGroup  `json:"review_groups,omitempty"`
+	Reviewers    map[string]ReviewMember `json:"reviewers,omitempty"`
+	ID           string                  `json:"id"`
+	Name         string                  `json:"name"`
+	Members      map[string]Member       `json:"members"`
 }
 type Organization struct {
 	ID      string            `json:"id"`
