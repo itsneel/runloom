@@ -39,7 +39,7 @@ After an interruption, the next setup retries outstanding work. Use `make e2e-cl
 
 ## API tests
 
-Run `make e2e-api` to exercise the deployed APIs without launching a browser. For example, `make e2e-api MODULE=consumer` runs only consumer cases. Other groups are `health`, `auth`, `workflows`, `workflow-builder`, `management`, `connections`, `webhooks`, `mcp`, `schedules` and `reviews`. The [case list](api/suite.mjs) marks the smoke subset.
+Run `make e2e-api` to exercise the deployed APIs without launching a browser. For example, `make e2e-api MODULE=consumer` runs only consumer cases. Other groups are `health`, `auth`, `workflows`, `workflow-builder`, `management`, `connections`, `webhooks`, `mcp`, `schedules` and `reviews`. The [API case registry](api/case-ids.txt) maps each ID to its scenario. The [case list](api/suite.mjs) marks the smoke subset.
 
 The API suite tracks runs, schedules, projects, secrets, variables, webhook destinations, service accounts and personal MCP access. Test cleanup runs first. The suite retries pending removals and revocations, cancels unfinished test runs and restores personal access if the test enabled it. The journal contains identifiers, never credentials.
 
