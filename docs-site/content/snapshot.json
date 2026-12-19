@@ -125,7 +125,7 @@
   },
   "docs/review-dashboard.md": {
     "destination": "content/sources/docs/review-dashboard.md",
-    "sha256": "a1ee751460d3e8488a891e48d231ca37e5733dec5613bda57040e3ca102ace1b"
+    "sha256": "c83998d448cd9832719b9f46281cfefdbb76cdddb414d9a5f523c71ef15b84c6"
   },
   "examples/typed-prompt.json": {
     "destination": "content/sources/examples/typed-prompt.json",
@@ -249,7 +249,7 @@
   },
   "server/workflows/internal/api/gateway.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway.go",
-    "sha256": "a1c9362910042cc6309b0d2bd0b66bca035f6fee6e185d6d5242c2c23cb37781"
+    "sha256": "3fdb5731bd531aee8bb1494b0faf7871d26eebc0786d0464611732fffae7f787"
   },
   "server/auth/internal/api/service_accounts.go": {
     "destination": "content/sources/server/auth/internal/api/service_accounts.go",

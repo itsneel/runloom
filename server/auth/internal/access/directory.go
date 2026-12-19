@@ -34,13 +34,20 @@ type Member struct {
 	UserID string `json:"user_id"`
 	Role   string `json:"role"`
 }
+type ReviewRouting struct {
+	Available bool     `json:"available"`
+	Capacity  int      `json:"capacity"`
+	Skills    []string `json:"skills,omitempty"`
+}
+
 type ReviewMember struct {
-	AdditionalGroups []string `json:"additional_groups,omitempty"`
-	Email            string   `json:"email"`
-	Subject          string   `json:"subject,omitempty"`
-	Role             string   `json:"role"`
-	Group            string   `json:"group"`
-	Disabled         bool     `json:"disabled,omitempty"`
+	Routing          *ReviewRouting `json:"routing,omitempty"`
+	AdditionalGroups []string       `json:"additional_groups,omitempty"`
+	Email            string         `json:"email"`
+	Subject          string         `json:"subject,omitempty"`
+	Role             string         `json:"role"`
+	Group            string         `json:"group"`
+	Disabled         bool           `json:"disabled,omitempty"`
 }
 
 // Groups includes all review assignments, with the primary group first.

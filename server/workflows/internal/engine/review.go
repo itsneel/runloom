@@ -52,7 +52,11 @@ func (r *interpreter) review(ctx workflow.Context, cmd model.ReviewCommand) (mod
 	until, _ := time.Parse(time.RFC3339Nano, g.ClaimUntil)
 	active := now.Before(until)
 	switch cmd.Operation {
-	case "claim":
+	case "claim", "route":
+		// A sweep may have observed a previous lease or raced a manual claim.
+		if cmd.Operation == "route" && (active || cmd.Lease != g.ClaimUntil) {
+			return model.ReviewResult{}, nil
+		}
 		if active && g.ClaimedBy != cmd.Actor {
 			return model.ReviewResult{}, nil
 		}
@@ -63,7 +67,7 @@ func (r *interpreter) review(ctx workflow.Context, cmd model.ReviewCommand) (mod
 		delete(r.reviewFiles, g.TaskID)
 		g.ClaimedBy = cmd.Actor
 		g.ClaimUntil = now.Add(15 * time.Minute).Format(time.RFC3339Nano)
-		r.recordReview(g, cmd.Operation, cmd.Actor, now)
+		r.recordReview(g, "claim", cmd.Actor, now)
 		r.state.WaitingApprovals[g.TaskID] = g
 		if r.state.WaitingApproval != nil && r.state.WaitingApproval.TaskID == g.TaskID {
 			r.state.WaitingApproval = &g

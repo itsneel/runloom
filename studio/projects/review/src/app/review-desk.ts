@@ -67,6 +67,7 @@ export interface CompletedTask {
 type RosterTab = "members" | "groups" | "assign";
 interface ReviewGroup { id: string; name: string }
 interface Member {
+  routing?: {available:boolean; capacity:number; skills?:string[]};
   additional_groups?: string[];
   email: string;
   role: string;
@@ -237,6 +238,9 @@ export class ReviewDesk implements OnInit {
   readonly memberSearch = signal("");
   readonly newEmail = signal("");
   readonly managerCount = computed(() => this.members().filter(m => m.role === "review_manager").length);
+  readonly available = signal(false);
+  readonly capacity = signal(5);
+  readonly skills = signal("");
   readonly editing = signal<Member | undefined>(undefined);
   readonly picked = signal<string[]>([]);
   readonly retainedGroups = computed(() => this.picked().filter(id => !this.groupOptions().some(group => group.id === id)));
@@ -298,6 +302,9 @@ export class ReviewDesk implements OnInit {
   }
   beginAssignment(member?: Member) {
     this.editing.set(member);
+    this.available.set(member?.routing?.available ?? false);
+    this.capacity.set(member?.routing?.capacity ?? 5);
+    this.skills.set(member?.routing?.skills?.join(", ") ?? "");
     this.picked.set(member ? [member.group, ...(member.additional_groups ?? [])]
       : this.rosterGroup() ? [this.rosterGroup()] : []);
   }
@@ -830,7 +837,7 @@ export class ReviewDesk implements OnInit {
       const result = await this.session.call<{ changes: Change[] }>(
         this.path(edit ? "members/update" : "members/add"),
         "POST",
-        { email: email.trim(), role: "reviewer", group, additional_groups },
+        { email: email.trim(), role: "reviewer", group, additional_groups, routing: {available:this.available(), capacity:this.capacity(), skills:this.skills().split(",").map(s=>s.trim()).filter(Boolean)} },
       );
       this.preview.set([]);
       if (!edit) this.newEmail.set("");

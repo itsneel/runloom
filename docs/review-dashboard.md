@@ -118,3 +118,11 @@ If the sample is running at **Review invoice discrepancy** and **Available** is 
 2. Optionally set **Remind before due** and choose the recipient. A reminder appears under **Tasks** in **Reminders** until the task is due or completed. The claimant option falls back to the group when the claim expires. Delivery is in-app.
 3. Set **Hand off at deadline to review group** to a different group within the team. Ensure someone belongs to that group. An open task moves once, including when it has an active claim. The new group claims it and supplies its own answers and attachment. The previous claimant’s draft and file receipt cannot be submitted after handoff.
 4. A review manager can open **Unassigned**, **Due soon** (the next 24 hours) or **Overdue** on **Tasks** to see task IDs, responsible groups, claim status and due times across the team. These queues expose operational metadata. Evidence and decisions still require membership in the responsible group. Approval timeout and cancellation follow the node’s existing rules.
+
+## Automatic assignment
+
+A review manager can select **Available for automatic assignment** when adding or editing a reviewer. Set a preferred number of concurrent tasks (1–100, initially 5) and optionally enter up to 20 comma-separated skills. Use lowercase letters, digits and hyphens, starting with a letter. A skill matches an exact run tag. The reviewer needs to have signed in so the assignment can identify their account.
+
+The workflow service checks waiting tasks every 30 seconds. It considers available reviewers in the task group, preferring a matching skill, then generalists, then other available members. Within a tier it favors fewer active tasks across groups. If everyone is at capacity, it assigns the least loaded available reviewer anyway. With nobody available in that group, the task remains open for manual claiming.
+
+Availability is set by the manager, independent of browser activity. Turning it off stops new assignments. Existing claims last until the reviewer finishes or the 15-minute lease expires. A new owner cannot access the previous owner's draft.
