@@ -63,7 +63,7 @@ export interface CompletedTask {
   tags?: string[];
   changed_fields?: string[];
 }
-type RosterTab = "members" | "assign" | "import";
+type RosterTab = "members" | "groups" | "assign";
 interface ReviewGroup { id: string; name: string }
 interface Member {
   additional_groups?: string[];
@@ -231,7 +231,7 @@ export class ReviewDesk implements OnInit {
   }
   readonly groupOptions = signal<ReviewGroup[]>([]);
   readonly rosterGroup = signal("");
-  readonly rosterTabs: RosterTab[] = ["members", "assign", "import"];
+  readonly rosterTabs: RosterTab[] = ["members", "groups", "assign"];
   readonly rosterTab = signal<RosterTab>("members");
   readonly memberSearch = signal("");
   readonly newEmail = signal("");
@@ -247,21 +247,42 @@ export class ReviewDesk implements OnInit {
       (!group || member.group === group || member.additional_groups?.includes(group)) &&
       member.email.toLowerCase().includes(term));
   });
-  readonly groupCounts = computed(() => {
-    const counts = new Map<string, number>();
+  readonly groupRows = computed(() => {
+    const rows = this.groupOptions().map(group => ({ ...group, reviewers: 0, managers: 0 }));
+    const byID = new Map(rows.map(row => [row.id, row]));
     for (const member of this.members()) {
       for (const id of new Set([member.group, ...(member.additional_groups ?? [])])) {
-        counts.set(id, (counts.get(id) ?? 0) + 1);
+        const row = byID.get(id);
+        if (row) row[member.role === "review_manager" ? "managers" : "reviewers"]++;
       }
     }
-    return counts;
+    return rows;
   });
+  readonly workflowCounts = signal<Record<string, number> | null | undefined>(undefined);
+  private usageRequest = 0;
+  private async loadGroupUsage() {
+    const request = ++this.usageRequest;
+    this.workflowCounts.set(undefined);
+    if (!this.groupOptions().length) return;
+    try {
+      const counts = await this.session.call<Record<string, number>>(this.path("review-group-usage"));
+      if (request === this.usageRequest) this.workflowCounts.set(counts);
+    } catch {
+      if (request === this.usageRequest) this.workflowCounts.set(null);
+    }
+  }
+  showGroupMembers(id: string) {
+    this.memberSearch.set("");
+    this.selectRosterGroup(id);
+    this.selectRosterTab("members");
+  }
   selectRosterTab(tab: RosterTab) {
     if (this.busy() || tab === this.rosterTab()) return;
     this.notice.set("");
     this.error.set("");
     if (this.editing()) this.beginAssignment();
     this.rosterTab.set(tab);
+    if (tab === "groups") void this.loadGroupUsage();
   }
   rosterTabKey(event: KeyboardEvent) {
     const buttons = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]'));
@@ -431,6 +452,8 @@ export class ReviewDesk implements OnInit {
     this.tasks.set([]);
     this.members.set([]);
     this.groupOptions.set([]);
+    this.usageRequest++;
+    this.workflowCounts.set(undefined);
     this.rosterTab.set("members");
     this.memberSearch.set("");
     this.newEmail.set("");
@@ -490,6 +513,7 @@ export class ReviewDesk implements OnInit {
       );
       this.members.set(data.members);
       this.groupOptions.set(data.groups);
+      if (this.rosterTab() === "groups") void this.loadGroupUsage();
       if (!data.groups.some(group => group.id === this.rosterGroup())) this.rosterGroup.set("");
       this.beginAssignment();
       return;

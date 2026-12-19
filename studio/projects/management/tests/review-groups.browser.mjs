@@ -10,6 +10,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
 page.setDefaultTimeout(10000);
 const errors = [];
+let failReviewUsage = false;
 page.on('pageerror', (e) => errors.push(e.message));
 const button = (name, root = page) => root.getByRole('button', { name, exact: true });
 const tab = (name) => page.getByRole('tab', { name, exact: true });
@@ -34,7 +35,11 @@ await page.route('**/api/**', async (route) => {
   const path = new URL(route.request().url()).pathname;
   if (path === '/api/v1/auth/config') return route.fulfill({ status: 503, json: {} });
   if (path.endsWith('/tasks')) return route.fulfill({ json: { tasks: [] } });
-  if (path.endsWith('/review-group-usage')) return route.fulfill({ json: { claims: 2 } });
+  if (path === '/api/v1/review/teams/team/review-group-usage') {
+    if (failReviewUsage) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ json: { claims: 2, finance: 0 } });
+  }
+  if (path === '/api/v1/studio/review-group-usage') return route.fulfill({ json: { claims: 2 } });
   if (
     path.startsWith('/api/v1/studio/orgs/org/teams/team/') ||
     path.startsWith('/api/v1/review/')
@@ -150,8 +155,40 @@ try {
   assert.equal(await button('New group').count(), 0);
   assert.equal(await page.getByLabel('Review role').count(), 0);
   assert.equal(await page.getByLabel('Verified sign-in email').count(), 0);
+  await page.getByLabel('Search review members').fill('viewer');
+  failReviewUsage = true;
+  await tab('Members').press('ArrowRight');
+  await page.getByText(/Workflow counts are unavailable/).waitFor();
+  assert.equal(await tab('Groups').getAttribute('aria-selected'), 'true');
+  await claims.getByText('—').waitFor();
+  failReviewUsage = false;
+  await button('Refresh').click();
+  await claims.getByRole('cell').last().getByText('2', { exact: true }).waitFor();
+  const counts = async (row) =>
+    (await row.getByRole('cell').allTextContents()).slice(1).map((text) => text.trim());
+  assert.deepEqual(await counts(claims), ['1', '1', '2']);
+  assert.deepEqual(await counts(groupRow('Finance')), ['2', '0', '0']);
+  assert.equal(await claims.getByRole('button').count(), 1);
+  assert.equal(await button('New group').count(), 0);
+  await checkNarrowLayout('#roster-content');
+  await button('View members of Claims Team-2').click();
+  await lead.waitFor();
+  assert.equal(await page.getByLabel('Search review members').inputValue(), '');
+  assert.equal(await page.getByLabel('Filter by review group').inputValue(), 'claims');
+  await dual.waitFor({ state: 'hidden' });
   await tab('Members').press('End');
   await button('Choose a CSV file').waitFor();
+  await button('Add reviewer').waitFor();
+  assert.equal(await tab('Add members').getAttribute('aria-selected'), 'true');
+  const cards = page.locator('#roster-content .intake');
+  const positions = () => cards.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
+  const [left, right] = await positions();
+  assert(left.right <= right.left && left.top === right.top);
+  await checkNarrowLayout('#roster-content');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const [top, bottom] = await positions();
+  assert(top.bottom <= bottom.top);
+  await page.setViewportSize({ width: 1440, height: 960 });
   await page.locator('#roster-content input[type=file]').setInputFiles({
     name: 'members.csv',
     mimeType: 'text/csv',
@@ -164,7 +201,7 @@ try {
   await checkNarrowLayout('#roster-content');
   await page.getByLabel('Filter by review group').selectOption('claims');
   await dual.waitFor({ state: 'hidden' });
-  await tab('Add reviewer').click();
+  await tab('Add members').click();
   await lead.waitFor({ state: 'hidden' });
   assert.equal(await page.getByLabel('Review role').count(), 0);
   assert(await page.getByRole('checkbox', { name: /Claims Team-2/ }).isChecked());
@@ -173,6 +210,7 @@ try {
   await button('Add reviewer').click();
   await page.getByRole('row').filter({ hasText: 'outsider@example.test' }).waitFor();
   await button('Edit outsider@example.test').click();
+  assert.equal(await button('Choose a CSV file').count(), 0);
   await page.getByRole('checkbox', { name: /Finance/ }).check();
   await button('Save assignments').click();
   await page
@@ -180,6 +218,10 @@ try {
     .filter({ hasText: 'outsider@example.test' })
     .getByText('claims, finance')
     .waitFor();
+  await tab('Groups').click();
+  await claims.getByRole('cell').last().getByText('2', { exact: true }).waitFor();
+  assert.deepEqual(await counts(claims), ['2', '1', '2']);
+  assert.deepEqual(await counts(groupRow('Finance')), ['4', '0', '0']);
   await studio('editor');
   await button('View members of Claims Team-2').waitFor();
   assert.deepEqual(await totals(), ['2', '4', '1']);

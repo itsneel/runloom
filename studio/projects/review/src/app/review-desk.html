@@ -431,7 +431,7 @@
           <button type="button" role="tab" [id]="'roster-'+tab" aria-controls="roster-content"
             [attr.aria-selected]="rosterTab()===tab" [tabIndex]="rosterTab()===tab?0:-1"
             [disabled]="busy()" (click)="selectRosterTab(tab)">
-            {{tab==='members'?'Members':tab==='import'?'Bulk import':editing()?'Edit reviewer':'Add reviewer'}}
+            {{tab==='members'?'Members':tab==='groups'?'Groups':editing()?'Edit reviewer':'Add members'}}
           </button>
         }
       </div>
@@ -444,10 +444,10 @@
             @let reviewers = members().length - managerCount();
             <small>Team totals · {{groupOptions().length}} active group{{groupOptions().length===1?'':'s'}} · {{reviewers}} reviewer{{reviewers===1?'':'s'}} · {{managerCount()}} manager{{managerCount()===1?'':'s'}}</small>
           </div>
-          <select aria-label="Filter by review group" [value]="rosterGroup()" (change)="selectRosterGroup($any($event.target).value)" [disabled]="busy()">
-            <option value="">All groups</option>
-            @for(group of groupOptions(); track group.id){
-              <option [value]="group.id">{{group.name}} ({{groupCounts().get(group.id) ?? 0}})</option>
+          <select aria-label="Filter by review group" (change)="selectRosterGroup($any($event.target).value)" [disabled]="busy()">
+            <option value="" [selected]="!rosterGroup()">All groups</option>
+            @for(group of groupRows(); track group.id){
+              <option [value]="group.id" [selected]="rosterGroup()===group.id">{{group.name}} ({{group.reviewers + group.managers}})</option>
             }
           </select>
           <input type="search" placeholder="Search by email" aria-label="Search review members" [value]="memberSearch()" (input)="memberSearch.set($any($event.target).value)" />
@@ -507,7 +507,42 @@
           <button class="primary" (click)="removal.close();remove(person)">Remove reviewer</button>
         }
       </dialog>
-      } @else if(rosterTab()==='assign'){
+      } @else if(rosterTab()==='groups'){
+        <section class="card roster group-list">
+          <div class="card-head">
+            <div>
+              <h2>Groups <span class="count">{{groupRows().length}}</span></h2>
+              <small>Select a group to see its members. Studio editors and admins manage groups.</small>
+            </div>
+          </div>
+          @let counts = workflowCounts();
+          @if(counts === null){
+            <p class="block" role="status">Workflow counts are unavailable. Select Refresh to try again.</p>
+          }
+          <table aria-label="Active review groups">
+            <thead>
+              <tr><th>Group</th><th>Reviewers</th><th>Managers</th><th>Workflows</th></tr>
+            </thead>
+            <tbody>
+              @for(group of groupRows(); track group.id){
+                <tr>
+                  <td>
+                    <button type="button" [attr.aria-label]="'View members of '+group.name"
+                      [disabled]="busy()" (click)="showGroupMembers(group.id)">{{group.name}}</button>
+                    <small>{{group.id}}</small>
+                  </td>
+                  <td data-label="Reviewers">{{group.reviewers}}</td>
+                  <td data-label="Managers">{{group.managers}}</td>
+                  <td data-label="Workflows">{{counts === undefined ? '…' : counts?.[group.id] ?? '—'}}</td>
+                </tr>
+              }@empty{
+                <tr><td colspan="4">No active groups. Ask a Studio editor or admin to create one.</td></tr>
+              }
+            </tbody>
+          </table>
+        </section>
+      } @else {
+        <div class="member-intake" [class.editing]="!!editing()">
         <section class="card intake">
           <div class="card-head"><h2>{{editing()?'Edit reviewer':'Add a reviewer'}}</h2></div>
           <form class="block single-member" (submit)="$event.preventDefault(); saveReviewer(email.value)">
@@ -533,9 +568,9 @@
             </div>
           </form>
         </section>
-      } @else {
+        @if(!editing()){
         <section class="card intake import">
-          <div class="card-head"><h2>Import members</h2></div>
+          <div class="card-head"><h2>Bulk import</h2></div>
           <div class="block">
             <p>
               Use a CSV with the columns <code>email,role,group</code>. Use
@@ -599,6 +634,8 @@
             }
           </div>
         </section>
+        }
+        </div>
       }
       </div>
       }
