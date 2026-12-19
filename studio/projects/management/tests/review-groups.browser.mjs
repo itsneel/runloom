@@ -34,6 +34,7 @@ const dialog = page.getByRole('dialog');
 await page.route('**/api/**', async (route) => {
   const path = new URL(route.request().url()).pathname;
   if (path === '/api/v1/auth/config') return route.fulfill({ status: 503, json: {} });
+  if (path.endsWith('/runs')) return route.fulfill({ json: { runs: [], next: 0 } });
   if (path.endsWith('/tasks')) return route.fulfill({ json: { tasks: [] } });
   if (path === '/api/v1/review/teams/team/review-group-usage') {
     if (failReviewUsage) return route.fulfill({ status: 503, json: {} });
@@ -149,6 +150,8 @@ try {
     };
     await desk.ngOnInit();
   });
+  await button('Workflow runs').click();
+  await page.getByText('No matching runs on this page.').waitFor();
   await button('Team members').click();
   await lead.waitFor();
   assert.equal(await lead.getByRole('button').count(), 0);

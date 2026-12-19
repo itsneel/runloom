@@ -13,6 +13,7 @@ import {
 } from "@runloom/studio-platform";
 import { DatePipe, NgTemplateOutlet } from "@angular/common";
 import { ReviewBoard, type BoardItem } from "./review-board";
+import { ReviewGroupTable } from "./review-group-table";
 import { ReviewReport } from "./review-report";
 import { ReviewHistory } from "./review-history";
 import { ReviewSession } from "./review-session";
@@ -78,7 +79,7 @@ interface Change {
 
 @Component({
   selector: "rl-review",
-  imports: [ReviewReport, ReviewBoard, NgTemplateOutlet, ReviewFields, ReviewHistory, DatePipe, ThemePicker, UiIcon],
+  imports: [ReviewGroupTable, ReviewReport, ReviewBoard, NgTemplateOutlet, ReviewFields, ReviewHistory, DatePipe, ThemePicker, UiIcon],
   templateUrl: "./review-desk.html",
   styleUrl: "./review-desk.scss",
 })
@@ -258,19 +259,6 @@ export class ReviewDesk implements OnInit {
     }
     return rows;
   });
-  readonly workflowCounts = signal<Record<string, number> | null | undefined>(undefined);
-  private usageRequest = 0;
-  private async loadGroupUsage() {
-    const request = ++this.usageRequest;
-    this.workflowCounts.set(undefined);
-    if (!this.groupOptions().length) return;
-    try {
-      const counts = await this.session.call<Record<string, number>>(this.path("review-group-usage"));
-      if (request === this.usageRequest) this.workflowCounts.set(counts);
-    } catch {
-      if (request === this.usageRequest) this.workflowCounts.set(null);
-    }
-  }
   showGroupMembers(id: string) {
     this.memberSearch.set("");
     this.selectRosterGroup(id);
@@ -282,7 +270,6 @@ export class ReviewDesk implements OnInit {
     this.error.set("");
     if (this.editing()) this.beginAssignment();
     this.rosterTab.set(tab);
-    if (tab === "groups") void this.loadGroupUsage();
   }
   rosterTabKey(event: KeyboardEvent) {
     const buttons = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]'));
@@ -452,8 +439,6 @@ export class ReviewDesk implements OnInit {
     this.tasks.set([]);
     this.members.set([]);
     this.groupOptions.set([]);
-    this.usageRequest++;
-    this.workflowCounts.set(undefined);
     this.rosterTab.set("members");
     this.memberSearch.set("");
     this.newEmail.set("");
@@ -513,7 +498,6 @@ export class ReviewDesk implements OnInit {
       );
       this.members.set(data.members);
       this.groupOptions.set(data.groups);
-      if (this.rosterTab() === "groups") void this.loadGroupUsage();
       if (!data.groups.some(group => group.id === this.rosterGroup())) this.rosterGroup.set("");
       this.beginAssignment();
       return;

@@ -732,12 +732,6 @@ td:last-child {
 }
 .roster td:last-child:not([colspan]) { white-space: nowrap; }
 .roster td[colspan] { text-align: center; }
-.group-list {
-  th:last-child { text-align: right; }
-  td:first-child small { display: block; }
-  button { color: var(--rl-accent); padding: 0; min-height: 28px; border: 0; }
-  button:hover:enabled { text-decoration: underline; background: transparent; }
-}
 .member-intake {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
@@ -771,12 +765,7 @@ td:last-child {
     tr + tr { border-top:1px solid var(--rl-divider); }
     td { border:0; padding:0; }
     td:first-child { grid-column:1/-1; font-weight:600; }
-    &:not(.group-list) td:last-child:not([colspan]) { grid-column:2; grid-row:2/4; }
-    &.group-list {
-      tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      td[data-label] { text-align: left; }
-      td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--rl-secondary); }
-    }
+    td:last-child:not([colspan]) { grid-column:2; grid-row:2/4; }
     .group-ids { color:var(--rl-secondary); }
     .group-ids::before { content:"Groups · "; }
   }

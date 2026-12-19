@@ -229,12 +229,17 @@
           </nav>
         }
       }
-      @if(history() && team();as current){<rl-review-history
-        [team]="current.id"
-        [session]="session"
-        [initial]="initialRun()"
-        (review)="pick($event)"
-      />} @if(team() && !roster() && (!history() || chosen()) && !report()){ @if (!team()?.role) {
+      @if(history() && team();as current){
+        @defer (on immediate) {
+          <rl-review-history
+            [team]="current.id"
+            [session]="session"
+            [initial]="initialRun()"
+            (review)="pick($event)"
+          />
+        } @loading { <p role="status">Loading run history…</p> }
+        @error { <p role="alert">Could not load run history. Reload the page to try again.</p> }
+      } @if(team() && !roster() && (!history() || chosen()) && !report()){ @if (!team()?.role) {
       <section class="card block">
         <h2>Join a review group to receive tasks</h2>
         <p>
@@ -328,13 +333,17 @@
             @if(t.has_draft && mine(t)){<small class="draft-chip">Saved draft</small>}
             <details #timeline (toggle)="timelineOpen.set(timeline.open)">
               <summary>View run progress</summary>
-              @if(timelineOpen()){@for(item of [t];track
-              item.workflow+item.run){<rl-review-history
-                [team]="team()!.id"
-                [session]="session"
-                [embedded]="true"
-                [initial]="item"
-              />}}
+              @if(timelineOpen()){@for(item of [t];track item.workflow+item.run){
+                @defer (on immediate) {
+                  <rl-review-history
+                    [team]="team()!.id"
+                    [session]="session"
+                    [embedded]="true"
+                    [initial]="item"
+                  />
+                } @loading { <p role="status">Loading run progress…</p> }
+                @error { <p role="alert">Could not load run progress. Reload the page to try again.</p> }
+              }}
             </details>
             @if(t.due_at){<small>Review due {{t.due_at|date:'medium'}}</small>}
             @if(t.expires_at){<small>Approval expires {{t.expires_at|date:'medium'}}</small>}
@@ -508,38 +517,18 @@
         }
       </dialog>
       } @else if(rosterTab()==='groups'){
-        <section class="card roster group-list">
+        <section class="card">
           <div class="card-head">
             <div>
               <h2>Groups <span class="count">{{groupRows().length}}</span></h2>
               <small>Select a group to see its members. Studio editors and admins manage groups.</small>
             </div>
           </div>
-          @let counts = workflowCounts();
-          @if(counts === null){
-            <p class="block" role="status">Workflow counts are unavailable. Select Refresh to try again.</p>
-          }
-          <table aria-label="Active review groups">
-            <thead>
-              <tr><th>Group</th><th>Reviewers</th><th>Managers</th><th>Workflows</th></tr>
-            </thead>
-            <tbody>
-              @for(group of groupRows(); track group.id){
-                <tr>
-                  <td>
-                    <button type="button" [attr.aria-label]="'View members of '+group.name"
-                      [disabled]="busy()" (click)="showGroupMembers(group.id)">{{group.name}}</button>
-                    <small>{{group.id}}</small>
-                  </td>
-                  <td data-label="Reviewers">{{group.reviewers}}</td>
-                  <td data-label="Managers">{{group.managers}}</td>
-                  <td data-label="Workflows">{{counts === undefined ? '…' : counts?.[group.id] ?? '—'}}</td>
-                </tr>
-              }@empty{
-                <tr><td colspan="4">No active groups. Ask a Studio editor or admin to create one.</td></tr>
-              }
-            </tbody>
-          </table>
+          @defer (on immediate) {
+            <rl-review-group-table [groups]="groupRows()" [team]="team()!.id" [session]="session"
+              [busy]="busy()" (selected)="showGroupMembers($event)" />
+          } @loading { <p class="block" role="status">Loading groups…</p> }
+          @error { <p class="block" role="alert">Could not load groups. Reload the page to try again.</p> }
         </section>
       } @else {
         <div class="member-intake" [class.editing]="!!editing()">

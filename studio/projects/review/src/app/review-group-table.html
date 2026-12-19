@@ -1,0 +1,43 @@
+@let values = counts(); @if(values === null){
+<p role="status">
+  Workflow counts are unavailable. Select Refresh to try again.
+</p>
+}
+<table aria-label="Active review groups">
+  <thead>
+    <tr>
+      <th>Group</th>
+      <th>Reviewers</th>
+      <th>Managers</th>
+      <th>Workflows</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for(group of groups(); track group.id){
+    <tr>
+      <td>
+        <button
+          type="button"
+          [attr.aria-label]="'View members of '+group.name"
+          [disabled]="busy()"
+          (click)="selected.emit(group.id)"
+        >
+          {{group.name}}
+        </button>
+        <small>{{group.id}}</small>
+      </td>
+      <td data-label="Reviewers">{{group.reviewers}}</td>
+      <td data-label="Managers">{{group.managers}}</td>
+      <td data-label="Workflows">
+        {{values === undefined ? '…' : values?.[group.id] ?? '—'}}
+      </td>
+    </tr>
+    }@empty{
+    <tr>
+      <td colspan="4">
+        No active groups. Ask a Studio editor or admin to create one.
+      </td>
+    </tr>
+    }
+  </tbody>
+</table>
