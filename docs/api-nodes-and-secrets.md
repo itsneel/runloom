@@ -112,3 +112,22 @@ Once it reports ready on `127.0.0.1:17290`, run `make test-ui-secrets` at the re
 3. To revoke access, uncheck the box. Changing the hostname or deleting the variable also clears its approval. Values are snapshotted for each run. The worker checks authorization at connection time, including for waiting runs and retries. An established request can finish.
 
 The checkbox takes effect on the next connection, without a Helm change or worker restart. It permits private IPv4 and unique-local IPv6 addresses for the approved hostname. Loopback, link-local addresses, the AWS infrastructure IPv6 range and other special-use destinations stay blocked. Network routing, security groups, TLS trust and service authentication must also permit the request.
+
+## OAuth 2.0 connections
+
+A team admin can authorize a confidential OAuth client for External API nodes. Editors can use the connection for any path on its approved API origin, including during draft tests. Choose the minimum scopes needed. Use a dedicated client per team. A real test can issue a token, change external data or incur charges.
+
+1. Register a client at the provider. Choose **Authorization code + PKCE** for delegated user access, or **Client credentials** for a machine account. Authorization code requires Proof Key for Code Exchange (PKCE) with S256. Both grants require HTTP Basic client authentication at the token endpoint. The provider must return a Bearer access token and a numeric `expires_in` in seconds.
+2. In Runloom Studio open **Connections → Add connection → OAuth 2.0**. Enter the client ID, secret, token endpoint, scopes and allowed API origin such as `https://api.example.com`. Use a lowercase HTTPS origin without a path, port or trailing slash. Endpoint URLs must use HTTPS without a query or fragment. Token calls use public destinations and do not follow redirects.
+3. For authorization code, enter the authorization URL and register the exact redirect URL shown in Studio, for example `https://studio.example.com/oauth-callback.html`. Save, select the key action on the row and click **Continue to provider**. Keep the original tab open and finish within ten minutes. Request the provider's offline access scope if needed for a refresh token. For client credentials, saving requests a token directly.
+4. Select the **OAuth connection** on an External API node and enter a destination on the approved origin. Clear any Authorization secret first. The worker supplies the Bearer header. Never put an access token in the definition. Testing the connection checks token availability. Testing the node calls the real API.
+
+The vault encrypts client secrets, pending authorization state and provider tokens. Worker requests reuse an unexpired token and renew it on demand shortly before expiry. A shared lease serializes renewal across workers. After HTTP 401 the worker invalidates that token without immediately resending the request. Separate node retry settings still apply. When refresh fails with an invalid grant or no refresh token is available after expiry, use the key action to reconnect. For a rejected client secret, edit and save the credential.
+
+Saving an OAuth connection clears its token session. Create a new connection to change endpoints, client ID or scopes. Disabling or deleting prevents new uses. To revoke permissions at the provider, revoke the grant there as well.
+
+Example request configuration for an External API node.
+
+```json
+{"method":"GET","url":"https://api.example.com/orders","oauth_connection":"orders"}
+```

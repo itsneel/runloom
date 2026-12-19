@@ -76,6 +76,7 @@ export interface WorkflowStep {
   };
   code?: { runtime: 'quickjs-ng-0.11.0-v1'; source: string };
   http?: {
+    oauth_connection?:string;
     url: string;
     method: string;
     handled_statuses?: number[];

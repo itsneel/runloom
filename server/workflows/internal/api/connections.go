@@ -9,6 +9,7 @@ import (
 
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/activities"
+	"github.com/itsneel/runloom/workflows/internal/configaccess"
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
 )
 
@@ -67,7 +68,7 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		c.ID = id
-		if c.Provider != "slack" {
+		if c.Provider != "slack" && c.Provider != "oauth2" {
 			if err := dbnode.Configured().Network.Check(c.Host, c.Port, c.TLS); err != nil {
 				writeError(w, 400, err)
 				return
@@ -84,6 +85,9 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 			if _, ok := s.Connections[key]; !ok {
 				return access.ErrNotFound
 			}
+			if grant, ok := configaccess.Current(r.Context()); ok && grant.Machine && s.Connections[key].Connection.OAuth != nil {
+				return access.ErrForbidden
+			}
 			if len(s.Connections[key].Documents) > 0 {
 				return &access.ValidationError{Message: "remove knowledge documents before deleting this connection"}
 			}
@@ -99,6 +103,10 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 		stored, ok := s.Connections[team+"/"+id]
 		if !ok || stored.TeamID != team {
 			writeError(w, 404, fmt.Errorf("connection is unavailable"))
+			return
+		}
+		if stored.Connection.OAuth != nil {
+			g.oauthAction(w, r, stored.Connection, role)
 			return
 		}
 		if r.Method == "POST" && stored.Connection.Vector() && r.PathValue("action") != "test" {

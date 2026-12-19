@@ -84,7 +84,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	httpActivity := &activities.HTTP{Secrets: vault, SlackConnections: activities.SlackCredentials{Vault: vault}}
+	httpActivity := &activities.HTTP{OAuth: access.OAuthManager{Vault: vault}, Secrets: vault, SlackConnections: activities.SlackCredentials{Vault: vault}}
 	databaseActivity := &activities.Database{Vault: vault, Executor: dbnode.Configured()}
 	emailConfig, err := mailnode.FromEnv()
 	if err != nil {

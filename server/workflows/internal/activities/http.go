@@ -51,6 +51,10 @@ type SecretResolver interface {
 	Resolve(context.Context, string, string) (string, error)
 }
 type HTTP struct {
+	OAuth interface {
+		Token(context.Context, string, string, string) (string, error)
+		Rejected(context.Context, string, string, string)
+	}
 	PrivateVariableHost func(context.Context, string, string) (string, error)
 
 	Secrets          SecretResolver
@@ -111,6 +115,19 @@ func (a *HTTP) call(ctx context.Context, input model.HTTPActivityInput, client *
 		request.Header.Set(name, reference.Prefix+value)
 		redactions = append(redactions, secretRedactionVariants(value)...)
 	}
+	var token string
+	if h.OAuthConnection != "" {
+		origin, err := definition.HTTPOrigin(h.URL)
+		if err != nil || a.OAuth == nil {
+			return fail("OAuth unavailable")
+		}
+		token, err = a.OAuth.Token(ctx, input.TeamID, h.OAuthConnection, origin)
+		if err != nil || token == "" {
+			return fail("OAuth token unavailable for this destination. Check the connection in Studio")
+		}
+		request.Header.Set("Authorization", "Bearer "+token)
+		redactions = append(redactions, secretRedactionVariants(token)...)
+	}
 	replacer := newSecretReplacer(redactions)
 	response, err := client.Do(request)
 	if errors.Is(err, errPrivateDestination) {
@@ -120,6 +137,9 @@ func (a *HTTP) call(ctx context.Context, input model.HTTPActivityInput, client *
 		return nil, requestError(ctx, err)
 	}
 	defer response.Body.Close()
+	if response.StatusCode == 401 && token != "" {
+		a.OAuth.Rejected(ctx, input.TeamID, h.OAuthConnection, token)
+	}
 	if (response.StatusCode < 200 || response.StatusCode >= 300) && !slices.Contains(h.HandledStatuses, response.StatusCode) {
 		message := fmt.Sprintf("external API returned HTTP %d", response.StatusCode)
 		if response.StatusCode == 429 || response.StatusCode >= 500 {

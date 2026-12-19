@@ -646,3 +646,43 @@ func TestHTTPTransportErrorsAreSafe(t *testing.T) {
 	}
 	require.ErrorIs(t, requestError(t.Context(), context.Canceled), context.Canceled)
 }
+
+type fakeOAuth struct{ rejected bool }
+
+func (a *fakeOAuth) Token(_ context.Context, team, id, origin string) (string, error) {
+	if team != "team" || id != "crm" || origin != "https://crm.example" {
+		return "", errors.New("denied")
+	}
+	return "synthetic-bearer", nil
+}
+func (a *fakeOAuth) Rejected(_ context.Context, team, id, token string) {
+	a.rejected = token == "synthetic-bearer"
+}
+func TestHTTPBoundOAuth(t *testing.T) {
+	auth := &fakeOAuth{}
+	a := HTTP{OAuth: auth}
+	in := model.HTTPActivityInput{TeamID: "team", Request: model.HTTPRequest{URL: "https://crm.example/path", Method: "POST", OAuthConnection: "crm"}}
+	calls := 0
+	status := 200
+	client := &http.Client{Transport: httpTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		require.Equal(t, "Bearer synthetic-bearer", r.Header.Get("Authorization"))
+		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(`{"echo":"synthetic-bearer"}`)), Header: make(http.Header)}, nil
+	})}
+	out, err := a.call(context.Background(), in, client)
+	require.NoError(t, err)
+	raw, _ := json.Marshal(out)
+	require.NotContains(t, string(raw), "synthetic-bearer")
+	status = 401
+	_, err = a.call(context.Background(), in, client)
+	require.Error(t, err)
+	require.True(t, auth.rejected)
+	in.Request.SecretHeaders = map[string]model.SecretHeader{"aUtHoRization": {Secret: "api-key"}}
+	_, err = a.call(context.Background(), in, client)
+	require.Error(t, err)
+	in.Request.SecretHeaders = nil
+	in.Request.URL = "https://another.example/path"
+	_, err = a.call(context.Background(), in, client)
+	require.Error(t, err)
+	require.Equal(t, 2, calls)
+}

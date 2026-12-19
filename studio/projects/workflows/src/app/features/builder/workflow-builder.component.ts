@@ -1,6 +1,6 @@
 import { WorkflowSwitcher } from './components/workflow-switcher/workflow-switcher.component';
 import {ReviewFormEditor} from './review-form-editor.component';
-import { injectTeamStorage } from './state/team-storage';
+import { injectOAuthChoices, injectTeamStorage } from './state/team-storage';
 import { PublishDialog } from './components/publish-dialog/publish-dialog.component';
 import { PublishHistoryComponent } from '../../shared/components/publish-history/publish-history.component';
 import type { WorkflowStep } from '../../core/models/workflow.types';
@@ -236,6 +236,7 @@ export class App implements OnInit, OnDestroy {
   projectsError = '';
   private readonly dialogs = injectDialogs();
   readonly auth = inject(AuthService);
+  readonly oauthChoices = injectOAuthChoices();
   readonly storageCatalog = injectTeamStorage();
   hasWritableUploadDestination(id: string) {
     return this.storageCatalog()?.items.some(connection => connection.id === id && connection.writable);

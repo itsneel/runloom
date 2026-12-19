@@ -34,3 +34,20 @@ export function injectTeamStorage() {
   });
   return catalog.asReadonly();
 }
+
+interface OAuthChoice {id:string; name:string; enabled:boolean; oauth?:{origin:string;reconnect?:boolean}}
+export function injectOAuthChoices(){
+  const auth=inject(AuthService);
+  const http=inject(HttpClient);
+  const choices=signal<OAuthChoice[]>([]);
+  effect(cleanup=>{
+    const org=auth.organizationId(),team=auth.teamId();
+    choices.set([]);
+    if(!org||!team)return;
+    const request=http.get<{items:OAuthChoice[]}>('/api/v1/studio/orgs/'+encodeURIComponent(org)+'/teams/'+encodeURIComponent(team)+'/connections').subscribe({
+      next:r=>choices.set(r.items.filter(c=>c.oauth&&c.enabled)),error:()=>choices.set([])
+    });
+    cleanup(()=>request.unsubscribe());
+  });
+  return choices.asReadonly();
+}
