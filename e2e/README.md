@@ -51,7 +51,7 @@ Use `MODULE=execution`, `MODULE=signals`, `MODULE=http`, `MODULE=files` or `MODU
 
 ## Browser tests
 
-Run `make e2e-ui` on the desktop to start Playwright on the build Mac. Run `make e2e-ui MODULE=workflow-builder` for just the editor or `make e2e-smoke MODULE=workflows` to exercise both API and browser smoke cases for workflows. See the [browser cases](ui/suite.mjs) for other filters.
+Run `make e2e-ui` on the desktop to start Playwright on the build Mac. Run `make e2e-ui MODULE=workflow-builder` for just the editor or `make e2e-smoke MODULE=workflows` to exercise both API and browser smoke cases for workflows. See the [browser registry](ui/case-ids.txt) for IDs and [browser cases](ui/suite.mjs) for filters.
 
 The default Chromium project uses Google Chrome at `/usr/bin/google-chrome-stable` when present. Otherwise install the matching Playwright Chromium browser. For optional `BROWSER=firefox` or `BROWSER=webkit`, install the corresponding Playwright browser and its operating system dependencies on the build Mac first. The suite does not install browsers or change the system.
 
