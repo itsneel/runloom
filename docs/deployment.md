@@ -98,7 +98,7 @@ In mounted mode, ambient environment settings are ignored. Missing files, invali
 
 Settings are read once at startup, not hot-reloaded. Restart/recreate the application after changing mounted config or the database credential file. Deploy the matching backend image and chart together: an old image that does not understand mounted YAML cannot use the new chart. No live cluster is upgraded just by editing configuration in this repository.
 
-For native development, copy [config.example.yaml](../config.example.yaml), configure private credential file paths, and export `RUNLOOM_CONFIG_FILE=/absolute/path/to/config.yaml` before running the API/worker. Without that selector, native environment-based configuration remains supported. The former `.env.example` template has been replaced, not loaded automatically.
+For native development, leave `RUNLOOM_CONFIG_FILE` unset to use environment variables. To use YAML instead, create a private configuration file with the settings for your service and absolute paths to credential files. Run `export RUNLOOM_CONFIG_FILE=/absolute/path/to/config.yaml` before starting the API or worker.
 
 The Compose database files in `deploy/local-postgres-url` and `deploy/local-mongodb-url` contain only public, local development defaults. Never replace their contents with real credentials. Supply external files using `RUNLOOM_DATABASE_SECRET_PATH` and `RUNLOOM_LLM_API_KEY_PATH`; ensure container UID 65532 can read them without exposing secrets publicly. The default empty LLM file intentionally supplies no provider credential.
 

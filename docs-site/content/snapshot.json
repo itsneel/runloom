@@ -81,7 +81,7 @@
   },
   "docs/deployment.md": {
     "destination": "content/imported/deployment.md",
-    "sha256": "8491ce53e54a525fddfc082f3e9a152754a246387aab68cffe49c48ee8b3b61a"
+    "sha256": "e4672a2d64ee0713f0cfdb0439877280f45a4893ebe8b0d58022c1281340e9d8"
   },
   "docs/local-development.md": {
     "destination": "content/imported/local-development.md",
@@ -237,7 +237,7 @@
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
-    "sha256": "27ab610f5fb7a14b2c90899b72b2da56c549894107eb6409c81a1ddf59d70d0b"
+    "sha256": "a9a9d4c17ab153141a33f31d0e5c3cd200f713a3d4584a1f759a02fba680c2d2"
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
@@ -273,7 +273,7 @@
   },
   "studio/libraries/platform/README.md": {
     "destination": "content/sources/studio/libraries/platform/README.md",
-    "sha256": "7f26c0bb7d34fe3782af16eb00fc7b623c437e0cffbcb16ee60a24b8972b7ec0"
+    "sha256": "7b00979dd97596e6dc180b03084e2809c650d0daa57c479f863e0351f7379b44"
   },
   "docs/upgrading.md": {
     "destination": "content/sources/docs/upgrading.md",
@@ -282,10 +282,6 @@
   "compose/config/README.md": {
     "destination": "content/sources/compose/config/README.md",
     "sha256": "2e059007f059cbbb0d90ddec97a453904f45ac31a4faf6b6a81dc72579b4c469"
-  },
-  "config.example.yaml": {
-    "destination": "content/sources/config.example.yaml",
-    "sha256": "4ac4545e6222db9ea9029421cb23221f99429dd13ee58e836e7a2adfc767d792"
   },
   "docs/helm-values.md": {
     "destination": "content/sources/docs/helm-values.md",
