@@ -132,7 +132,7 @@ func (n *Nodes) Tool(name, kind string) (any, error) {
 		result["authoring_hints"] = []string{"To receive documents from a service account, set callback_upload.connection_id to a writable ID from list_storage_connections and set extensions, for example [.pdf]. Use a main workflow started by that account.", "Request one upload per file and then submit the file IDs with the callback payload. Read output.file.path for the first attachment and output.files for all attachments."}
 	}
 	if kind == "approval" {
-		result["authoring_hints"] = []string{"Replace the example review_group with a name returned by list_review_groups.", "For an optional deadline handoff, use a different active team group from list_review_groups in review_deadline.escalate_to.", "For a connection-backed upload, replace the example review_upload.connection_id with a writable ID returned by list_storage_connections. Omit review_upload for a review without files."}
+		result["authoring_hints"] = []string{"Replace the example review_group with an ID returned by list_review_groups.", "For an optional deadline handoff, use a different active team group from list_review_groups in review_deadline.escalate_to.", "For a connection-backed upload, replace the example review_upload.connection_id with a writable ID returned by list_storage_connections. Omit review_upload for a review without files."}
 	}
 	return result, nil
 }

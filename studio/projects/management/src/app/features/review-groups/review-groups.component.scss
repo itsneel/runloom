@@ -1,0 +1,257 @@
+:host {
+  display: block;
+  min-width: 0;
+  color: var(--rl-ink);
+}
+* {
+  box-sizing: border-box;
+}
+h2,
+h3,
+p {
+  margin: 0;
+}
+h2 {
+  font-size: 18px;
+}
+h3 {
+  font-size: 15px;
+}
+p,
+small {
+  color: var(--rl-secondary);
+  line-height: 1.55;
+  margin-top: 4px;
+}
+[role='alert'] {
+  color: var(--rl-danger, #cb4242);
+}
+.row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 16px 0;
+}
+h2,
+h3 {
+  margin-right: auto;
+}
+button,
+input,
+select {
+  font: inherit;
+  background: var(--rl-surface);
+  color: inherit;
+  border: 1px solid var(--rl-border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  max-width: 100%;
+}
+button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+button.primary {
+  background: var(--rl-accent);
+  color: var(--rl-on-accent);
+  border-color: transparent;
+}
+:focus-visible {
+  outline: 2px solid var(--rl-accent);
+  outline-offset: 2px;
+}
+.scroll {
+  overflow: auto;
+  border: 1px solid var(--rl-border);
+  border-radius: 10px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+th,
+td {
+  padding: 12px;
+}
+th {
+  white-space: nowrap;
+  color: var(--rl-secondary);
+  background: var(--rl-soft);
+}
+td {
+  border-top: 1px solid var(--rl-divider);
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+.access {
+  text-transform: capitalize;
+}
+dialog {
+  width: min(490px, 94vw);
+  max-height: 90dvh;
+  border: 1px solid var(--rl-border);
+  background: var(--rl-surface);
+  color: inherit;
+  border-radius: 16px;
+  padding: 24px;
+}
+dialog::backdrop {
+  background: #080c1866;
+  backdrop-filter: blur(5px);
+}
+dialog .row {
+  justify-content: flex-end;
+  margin-bottom: 0;
+}
+fieldset,
+label {
+  display: grid;
+  gap: 10px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+fieldset {
+  gap: 16px;
+  margin-block: 20px;
+  overflow-wrap: anywhere;
+}
+.check {
+  display: flex;
+  align-items: center;
+}
+input[type='checkbox'] {
+  accent-color: var(--rl-accent);
+}
+input[aria-invalid='true'] {
+  border-color: var(--rl-danger, #cb4242);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 20px;
+  border: 1px solid var(--rl-divider);
+  background: var(--rl-soft);
+  border-radius: 12px;
+  padding: 16px 0;
+  div {
+    padding-inline: clamp(10px, 2vw, 22px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  div + div {
+    border-left: 1px solid var(--rl-divider);
+  }
+  dt {
+    color: var(--rl-secondary);
+    font-size: 13px;
+  }
+  dd {
+    margin: 5px 0 0;
+    font-size: 23px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.group-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--rl-accent);
+  text-align: left;
+}
+.group-link:hover {
+  text-decoration: underline;
+}
+.status {
+  border-radius: 20px;
+  background: var(--rl-soft);
+  color: var(--rl-secondary);
+  font-weight: 600;
+  font-size: 12px;
+  padding: 4px 9px;
+}
+.status.active {
+  background: var(--rl-success-soft);
+  color: var(--rl-success);
+}
+.actions {
+  white-space: nowrap;
+}
+th:first-child {
+  min-width: 160px;
+}
+td:first-child {
+  min-width: 160px;
+}
+@media (max-width: 600px) {
+  .stats dt {
+    font-size: 12px;
+  }
+  .row h2 {
+    flex-basis: 100%;
+  }
+  input[type='search'],
+  select {
+    width: 100%;
+  }
+}
+
+.hint {
+  font-size: 13px;
+  margin-top: 12px;
+}
+@media (max-width: 700px) {
+  thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  table,
+  tbody,
+  tr,
+  td {
+    display: block;
+  }
+  tr {
+    padding: 10px 14px;
+  }
+  tr + tr {
+    border-top: 1px solid var(--rl-divider);
+  }
+  td {
+    padding: 5px 0;
+    border: 0;
+  }
+  td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    text-align: right;
+  }
+  td[data-label]::before {
+    content: attr(data-label);
+    color: var(--rl-secondary);
+    white-space: nowrap;
+    text-transform: none;
+  }
+  td:first-child {
+    font-weight: 600;
+  }
+}

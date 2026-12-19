@@ -1,8 +1,8 @@
 package api
 
 import (
+	"errors"
 	"net/http"
-	"sort"
 	"strings"
 
 	"github.com/itsneel/runloom/auth/internal/access"
@@ -30,11 +30,12 @@ func (g *Gateway) reviewMembers(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodDelete:
 		op = "remove"
 		rows = []access.ReviewMember{{Email: strings.ToLower(r.PathValue("email"))}}
-	case r.Method == http.MethodPost && op == "add":
+	case r.Method == http.MethodPost && (op == "add" || op == "update"):
 		var body struct {
-			Email string `json:"email"`
-			Role  string `json:"role"`
-			Group string `json:"group"`
+			Email      string   `json:"email"`
+			Role       string   `json:"role"`
+			Group      string   `json:"group"`
+			Additional []string `json:"additional_groups"`
 		}
 		if err := decodeJSON(w, r, &body); err != nil {
 			writeError(w, 400, err)
@@ -45,6 +46,7 @@ func (g *Gateway) reviewMembers(w http.ResponseWriter, r *http.Request) {
 			accessError(w, err)
 			return
 		}
+		member.AdditionalGroups = body.Additional
 		rows = []access.ReviewMember{member}
 	default:
 		if op != "preview" && op != "import" {
@@ -67,16 +69,79 @@ func (g *Gateway) reviewMembers(w http.ResponseWriter, r *http.Request) {
 	}
 	var members []access.ReviewMember
 	var changes []access.ReviewChange
+	var groups []access.ReviewGroup
+	studioOrg, team := r.PathValue("org"), r.PathValue("team")
+	studioRoles := map[string]string{}
+	apply := func(s *access.State) error {
+		var err error
+		members, changes, err = access.ManageReview(s, principal(r), studioOrg, team, op, rows)
+		if err != nil || op != "list" {
+			return err
+		}
+		org, _ := access.TeamRole(*s, team, principal(r).ID)
+		o := s.Orgs[org]
+		t := o.Teams[team]
+		groups = t.ReviewGroupList(studioOrg != "")
+		if studioOrg != "" {
+			for _, member := range members {
+				if access.IsOrgAdmin(o.Members[member.Email].Role) {
+					studioRoles[member.Email] = "admin"
+				} else if role := t.Members[member.Email].Role; role != "" {
+					studioRoles[member.Email] = role
+				}
+			}
+		}
+		return nil
+	}
+	var err error
+	if op == "list" || op == "preview" {
+		var s access.State
+		s, _, err = g.Directory.Repo.Module("identity").ReadOwned(r.Context())
+		if err == nil {
+			err = apply(&s)
+		}
+	} else {
+		err = g.Directory.Update(r.Context(), apply)
+	}
+	if err != nil {
+		accessError(w, err)
+		return
+	}
+	result := map[string]any{"members": members, "changes": changes}
+	if op == "list" {
+		result["groups"] = groups
+		if studioOrg != "" {
+			result["studio_roles"] = studioRoles
+		}
+	}
+	writeJSON(w, 200, result)
+}
+
+func (g *Gateway) changeReviewGroup(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID       string `json:"id"`
+		Name     string `json:"name"`
+		Archived *bool  `json:"archived"`
+	}
+	if err := decodeJSON(w, r, &body); err != nil {
+		writeError(w, 400, err)
+		return
+	}
+	if (r.Method == http.MethodPatch) != (body.ID != "") {
+		writeError(w, 400, errors.New("only updates require a group ID"))
+		return
+	}
+	var group access.ReviewGroup
 	err := g.Directory.Update(r.Context(), func(s *access.State) error {
 		var err error
-		members, changes, err = access.ManageReview(s, principal(r), r.PathValue("team"), op, rows)
+		group, err = access.ChangeReviewGroup(s, principal(r), r.PathValue("org"), r.PathValue("team"), body.ID, body.Name, body.Archived)
 		return err
 	})
 	if err != nil {
 		accessError(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"members": members, "changes": changes})
+	writeJSON(w, 200, group)
 }
 
 // Only group names are needed for authoring. Roster emails stay on the management route.
@@ -93,15 +158,8 @@ func (g *Gateway) authoringReviewGroups(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	groups := []string{}
-	seen := map[string]bool{}
-	for _, member := range s.Orgs[org].Teams[team].Reviewers {
-		for _, group := range member.Groups() {
-			if !seen[group] {
-				seen[group] = true
-				groups = append(groups, group)
-			}
-		}
+	for _, group := range s.Orgs[org].Teams[team].ReviewGroupList(false) {
+		groups = append(groups, group.ID)
 	}
-	sort.Strings(groups)
 	writeJSON(w, 200, groups)
 }

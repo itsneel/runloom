@@ -422,13 +422,6 @@ td:last-child {
   min-width: 36px;
   padding: 7px;
 }
-.member-intake {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 18px;
-  align-items: stretch;
-}
 .single-member,
 .single-member label {
   display: grid;
@@ -530,11 +523,6 @@ td:last-child {
 }
 .profile-dialog a {
   color: var(--rl-accent);
-}
-@media (max-width: 760px) {
-  .member-intake {
-    grid-template-columns: 1fr;
-  }
 }
 .import .block > p {
   color: var(--rl-secondary);
@@ -714,4 +702,64 @@ td:last-child {
   }
   .notice { margin: 12px 20px 0; }
   .detail { border: 0; box-shadow: none; }
+}
+
+
+.roster-tabs {
+  display: flex;
+  gap: clamp(12px, 2vw, 24px);
+  margin-bottom: 18px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--rl-divider);
+  button {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--rl-secondary);
+    padding: 12px 2px;
+    border-bottom: 3px solid transparent;
+    white-space: nowrap;
+    outline-offset: -3px;
+  }
+  [aria-selected=true] { color: var(--rl-accent); border-color: currentColor; }
+}
+.roster-filters {
+  flex-wrap: wrap;
+  gap: 10px;
+  > div { margin-right:auto; }
+  small { color: var(--rl-secondary); }
+  select { max-width:100%; }
+}
+.roster td:last-child:not([colspan]) { white-space: nowrap; }
+.roster td[colspan] { text-align: center; }
+.intake { max-width: 720px; }
+.import details { margin-bottom: 16px; }
+.import summary { cursor: pointer; color: var(--rl-accent); }
+.single-member .group-checks {
+  display: grid;
+  gap: 10px;
+  max-height: 200px;
+  overflow: auto;
+  border: 1px solid var(--rl-border);
+  border-radius: 8px;
+  label { display: flex; align-items: center; flex-wrap: wrap; }
+  input { width: auto; accent-color: var(--rl-accent); }
+}
+@media (max-width: 760px) {
+  .roster-filters select, .roster-filters input { width: 100%; }
+}
+
+.roster .icon-button + .icon-button, .single-member button + button { margin-left: 6px; }
+@media(max-width:680px) {
+  .roster {
+    thead { position:absolute; clip-path:inset(50%); height:1px; width:1px; overflow:hidden; }
+    table, tbody { display:block; }
+    tr { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; padding:12px; gap:6px; }
+    tr + tr { border-top:1px solid var(--rl-divider); }
+    td { border:0; padding:0; }
+    td:first-child { grid-column:1/-1; font-weight:600; }
+    td:last-child:not([colspan]) { grid-column:2; grid-row:2/4; }
+    .group-ids { color:var(--rl-secondary); }
+    .group-ids::before { content:"Groups · "; }
+  }
 }

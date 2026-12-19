@@ -493,3 +493,10 @@ form button runloom-icon {
 .candidate-list { max-height: 12rem; overflow-y: auto; }
 .candidate-list label { display: flex; align-items: center; gap: .5rem; padding-block: .25rem; }
 .candidate-list input[type='checkbox'] { flex: none; width: 1rem; height: 1rem; }
+
+.team-tabs {
+  overflow-x: auto;
+  white-space: nowrap;
+  padding-inline: 0;
+  gap: clamp(12px, 2vw, 24px);
+}

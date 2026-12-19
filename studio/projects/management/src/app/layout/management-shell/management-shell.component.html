@@ -97,8 +97,22 @@
           </form>
         </section>
       }
-      @if (auth.team()) {
-        <section class="management-card">
+      @if (auth.team(); as selectedTeam) {
+        <div class="configuration-views team-tabs" role="tablist" aria-label="Team access"
+             (keydown)="switchConfigurationTab($event)">
+          @for (tab of teamTabs; track tab.id) {
+            <button type="button" role="tab" [id]="tab.id + '-tab'" aria-controls="team-access"
+                    [attr.aria-selected]="teamTab === tab.id" [tabIndex]="teamTab === tab.id ? 0 : -1"
+                    (click)="teamTab = tab.id">{{ tab.label }}</button>
+          }
+        </div>
+        <section class="management-card" role="tabpanel" id="team-access"
+                 [attr.aria-labelledby]="teamTab + '-tab'">
+          @if (teamTab !== 'studio-members') {
+            <runloom-review-groups [teamId]="selectedTeam.id" [orgId]="auth.organizationId()"
+              [groupsView]="teamTab === 'review-groups'" (showMembers)="teamTab = 'review-members'"
+              [editable]="selectedTeam.role === 'editor' || selectedTeam.role === 'admin'" />
+          } @else {
           <div class="section-heading">
             <div>
               <h2>{{ auth.team()?.name }} members</h2>
@@ -231,6 +245,7 @@
               members.
             </p>
           }
+          }
         </section>
       }
     } @else {
@@ -349,11 +364,11 @@
       } @else {
         <section class="management-card configuration-card">
           <div class="configuration-views" role="tablist" aria-label="Workflow configuration"
-               (keydown)="switchConfigurationTab($event, secretsTab, variablesTab)">
-            <button #secretsTab type="button" role="tab" id="secrets-tab" aria-controls="secrets-panel"
+               (keydown)="switchConfigurationTab($event)">
+            <button type="button" role="tab" id="secrets-tab" aria-controls="secrets-panel"
                     [attr.aria-selected]="configurationView === 'secrets'" [tabIndex]="configurationView === 'secrets' ? 0 : -1"
                     (click)="configurationView = 'secrets'">Secrets</button>
-            <button #variablesTab type="button" role="tab" id="variables-tab" aria-controls="variables-panel"
+            <button type="button" role="tab" id="variables-tab" aria-controls="variables-panel"
                     [attr.aria-selected]="configurationView === 'variables'" [tabIndex]="configurationView === 'variables' ? 0 : -1"
                     (click)="configurationView = 'variables'">Variables</button>
           </div>

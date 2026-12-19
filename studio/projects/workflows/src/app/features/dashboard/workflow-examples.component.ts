@@ -124,7 +124,7 @@ export class WorkflowExamplePicker {
       this.groupStatus.set(
         groups.length
           ? ''
-          : 'Add a reviewer to a group in Review → Team members, then refresh groups.',
+          : 'Create a group in Teams & members → Review groups, then refresh groups.',
       );
     } catch {
       if (this.request === request) this.groupStatus.set('Review groups could not be loaded.');

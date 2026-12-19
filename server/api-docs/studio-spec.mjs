@@ -1389,7 +1389,11 @@ export function studioSpec(workflow, schedule) {
   });
   const runFilters = [
     query('search', str(), 'Case-insensitive text in run ID, workflow ID or tag values.'),
-    query('custom_tag', { type: 'string', minLength: 1, maxLength: 64 }, 'Case-sensitive consumer tag on the run or its recorded root.'),
+    query(
+      'custom_tag',
+      { type: 'string', minLength: 1, maxLength: 64 },
+      'Case-sensitive consumer tag on the run or its recorded root.',
+    ),
     query('tag_key', str(), 'Exact metadata tag to match with tag_value.'),
     query('tag_value', str(), 'Exact value of tag_key.'),
     query('definition_id', str(), 'Runs of this workflow.'),
@@ -1767,8 +1771,89 @@ export function studioSpec(workflow, schedule) {
       role: 'team editor or admin',
       result: array(str()),
       description:
-        'Returns distinct group names in this team. Use them to assign reviewers or configure a deadline handoff.',
+        'Returns active stable group IDs in this team, including groups with no members. Use them to assign reviewers or configure a deadline handoff.',
     },
+  );
+  add(
+    'get',
+    '/review-group-usage',
+    'getReviewGroupUsage',
+    'Teams',
+    'Count distinct workflows per review group',
+    {
+      result: { type: 'object', additionalProperties: { type: 'integer' } },
+      description:
+        'Counts each definition once across all drafts and published versions, including deadline handoffs.',
+    },
+  );
+  const groupPath = '/orgs/{org}/teams/{team}/review-groups';
+  const rosterPath = '/orgs/{org}/teams/{team}/review-members';
+  const groupLabel = {
+    type: 'string',
+    minLength: 1,
+    maxLength: 16,
+    pattern: '^[A-Za-z0-9 -]*[A-Za-z0-9][A-Za-z0-9 -]*$',
+  };
+  const reviewGroup = obj({ id: str(), name: str(), archived: bool });
+  const reviewMember = obj(
+    {
+      email: str(),
+      role: { type: 'string', enum: ['reviewer', 'review_manager'] },
+      group: str(),
+      additional_groups: array(str()),
+    },
+    ['email', 'role', 'group'],
+  );
+  const reviewChange = obj({ changes: array(obj({ email: str(), action: str() })) });
+  add('post', groupPath, 'createTeamReviewGroup', 'Teams', 'Create a team review group', {
+    body: obj({ name: groupLabel }, ['name']),
+    result: reviewGroup,
+    description: 'Generates a stable ID and enrolls the creator if their email is eligible.',
+  });
+  add(
+    'patch',
+    groupPath,
+    'updateTeamReviewGroup',
+    'Teams',
+    'Rename, archive or restore a review group',
+    {
+      body: {
+        oneOf: [
+          obj({ id: str(), name: groupLabel }, ['id', 'name']),
+          obj({ id: str(), archived: bool }, ['id', 'archived']),
+        ],
+      },
+      result: reviewGroup,
+      description: 'The ID and existing assignments remain unchanged.',
+    },
+  );
+  add('get', rosterPath, 'getTeamReviewRoster', 'Teams', 'List review groups and members', {
+    result: obj({
+      groups: array(reviewGroup),
+      members: array(reviewMember),
+      studio_roles: { type: 'object', additionalProperties: str() },
+    }),
+  });
+  add(
+    'post',
+    rosterPath + '/{operation}',
+    'manageTeamReviewRoster',
+    'Teams',
+    'Assign review roles or preview and apply a CSV',
+    {
+      body: { oneOf: [reviewMember, obj({ csv: str() }, ['csv'])] },
+      result: reviewChange,
+      description:
+        'Use add or update with a member and existing group IDs, or preview or import with CSV content (email,role,group). Studio access stays unchanged.',
+    },
+  );
+  add(
+    'delete',
+    rosterPath + '/{email}',
+    'removeTeamReviewMember',
+    'Teams',
+    'Revoke team review membership',
+    { result: reviewChange },
   );
   add(
     'get',
