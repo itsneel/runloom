@@ -65,7 +65,7 @@
   },
   "docs/mcp.md": {
     "destination": "content/imported/mcp.md",
-    "sha256": "9eb3f4b7db4a0789101ecd4a687040d377e7a7b5f047c9cdbc69720f3854f919"
+    "sha256": "5278b4f8237b46d25a41af2c4968adeb23b5216ed3642f4ffd7739f37e2b2ddf"
   },
   "docs/consumer-api.md": {
     "destination": "content/imported/consumer-api.md",
@@ -105,7 +105,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "348b113386b5022c2d8c1aa1d8e6dc473eb181ae2221023bdf94a81941c1e002"
+    "sha256": "d0f86ea8ff3848f9beb65e6c70e0ce129f97075a1e84e34f93c98b50d58899d2"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
@@ -125,7 +125,7 @@
   },
   "docs/review-dashboard.md": {
     "destination": "content/sources/docs/review-dashboard.md",
-    "sha256": "35d2fa2feb49c9060e524d93a6fa4038d539fe4ce50ce21a916115467d2762fa"
+    "sha256": "8dd67dcfd94ff284e6490446fca61a50cdaabf2268f3a312a39b9e3f15df9a4a"
   },
   "examples/typed-prompt.json": {
     "destination": "content/sources/examples/typed-prompt.json",
@@ -261,7 +261,7 @@
   },
   "server/workflows/internal/api/server.go": {
     "destination": "content/sources/server/workflows/internal/api/server.go",
-    "sha256": "b88907e632ead7b457306ec2d2dfbe842e8c21273cb60f6b27faaf5dec13c2c2"
+    "sha256": "84954ef30852445fe40a51bd1c0398c39cc3b2269117a87cb473b48199558251"
   },
   "server/workflows/internal/api/gateway_test.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway_test.go",
