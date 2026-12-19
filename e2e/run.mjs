@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { session } from "./session.mjs";
 import { withSuite, cleanup } from "./lifecycle.mjs";
+import { identify } from "./case-ids.mjs";
 import { filter, report } from "./results.mjs";
 
 const [target = "e2e", module = "all", browser = "chromium"] =
@@ -11,7 +12,7 @@ const id = "e2e-" + randomUUID().slice(0, 13);
 const dir = state + "/" + id;
 const results = [];
 async function main() {
-  const select = filter(target, module, state);
+  const select = filter(target, module, state, process.env.TEST_ID);
   const suites = [];
   for (const suite of ["api", "ui"]) {
     if (
@@ -22,14 +23,9 @@ async function main() {
       continue;
     if (!existsSync(suite + "/suite.mjs")) continue;
     const adapter = await import("./" + suite + "/suite.mjs");
-    const names = new Set();
-    for (const t of adapter.tests) {
-      if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(t.name) || names.has(t.name))
-        throw Error("Invalid or repeated test ID in " + suite + ": " + t.name);
-      names.add(t.name);
-    }
-    const cases = adapter.tests.filter((t) =>
-      select(suite, t.name, t.group, t.smoke, t.quick),
+    const registry = readFileSync(suite + "/case-ids.txt", "utf8");
+    const cases = identify(suite, adapter.tests, registry).filter((t) =>
+      select(suite, t.name, t.group, t.smoke, t.quick, t.caseId, t.suiteId),
     );
     if (cases.length) suites.push({ suite, adapter, cases });
   }
@@ -39,6 +35,7 @@ async function main() {
     for (const { suite, cases } of suites) {
       for (const t of cases)
         console.log(
+          t.caseId,
           suite + "/" + t.name,
           t.group,
           t.smoke ? "smoke" : t.quick ? "quick" : "regression",
@@ -113,11 +110,13 @@ async function main() {
             const r = {
               ...actual,
               id: suite + "/" + t.name,
+              suiteId: t.suiteId,
+              caseId: t.caseId,
               group: t.group,
               start: actual.start ?? started,
               stop: actual.stop ?? Date.now(),
             };
-            console.log(r.ok ? "PASS" : "FAIL", r.id, r.issue || "");
+            console.log(r.ok ? "PASS" : "FAIL", r.caseId, r.id, r.issue || "");
             results.push(r);
           }
         },

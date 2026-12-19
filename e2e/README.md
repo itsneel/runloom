@@ -14,6 +14,21 @@ Use `make e2e-list` to see unique case IDs, modules and the smallest profile tha
 
 `make e2e-report` copies the latest single-file Allure report to the desktop checkout at `e2e/.results/index.html`. On the build host it prints the report path. Reports include a deployed image inventory. The private state directory contains prior results and history. Keep it local and remove old report directories when no longer needed.
 
+## Suite and case IDs
+
+Each case has a permanent ID. For example, `API-LGN` is the API authentication suite and `API-LGN-01` is its first case. The browser equivalent uses `UI-LGN`. The separate runner checks have `RUN-` IDs.
+
+| Command | Selection |
+| --- | --- |
+| `make e2e-list` | All IDs, names, modules and profiles |
+| `make e2e-list TEST_ID=API-LGN` | List the API authentication suite offline |
+| `make e2e TEST_ID=API-LGN-01` | Run one API case |
+| `make e2e TEST_ID=UI-LGN` | Run the browser authentication suite |
+
+`TEST_ID` narrows the selected profile and module. IDs are uppercase. An empty match fails. Console results, failed-only reruns and Allure reports use the same case IDs. Existing reports retain their history keys.
+
+When adding a case, assign the next unused number in the suite's `case-ids.txt` file. Leave the ID attached to its test when renaming or reordering it. Never recycle old numbers. The runner checks the registry before filtering cases.
+
 ## Cleanup and recovery
 
 Each selected suite signs in, checks deployment health and verifies the reserved team. Setup retries outstanding cleanup before any tests start. Teardown runs after each suite, including on test failure. It signs in again, cleans up recorded fixtures and stops the command if any remain. The next suite waits for teardown to succeed.

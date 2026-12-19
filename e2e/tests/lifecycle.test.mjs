@@ -15,7 +15,7 @@ function ledger(t, rows) {
 }
 const auth = { E2E_ORG: "org", E2E_TEAM: "team", E2E_AUTH: "Bearer fixture" };
 
-test("teardown runs on test failure and cleanup failures block progress", async () => {
+test("RUN-LIF-01 teardown runs on test failure and cleanup failures block progress", async () => {
   const actions = [];
   const attempt = (fail, dirty) =>
     withSuite(
@@ -48,7 +48,7 @@ test("teardown runs on test failure and cleanup failures block progress", async 
   ]);
 });
 
-test("failed setup never starts tests", async () => {
+test("RUN-LIF-02 failed setup never starts tests", async () => {
   await assert.rejects(
     withSuite(
       "fixture",
@@ -62,7 +62,7 @@ test("failed setup never starts tests", async () => {
   );
 });
 
-test("journal skips finished resources and cleans dependencies before their owners", async (t) => {
+test("RUN-LIF-03 journal skips finished resources and cleans dependencies before their owners", async (t) => {
   const file = ledger(t, [
     owner,
     "connection " + owner + " abc",
@@ -88,7 +88,7 @@ test("journal skips finished resources and cleans dependencies before their owne
   assert.equal(await cleanup(file, auth, assert.fail), 0);
 });
 
-test("failed removals survive for next setup without repeating successful removals", async (t) => {
+test("RUN-LIF-04 failed removals survive for next setup without repeating successful removals", async (t) => {
   const file = ledger(t, [owner, owner + "-child"]);
   await assert.rejects(
     cleanup(file, auth, async (url) => {
@@ -105,7 +105,7 @@ test("failed removals survive for next setup without repeating successful remova
   assert.equal(readFileSync(file, "utf8"), "");
 });
 
-test("invalid resource paths and keys fail closed before any requests", async (t) => {
+test("RUN-LIF-05 invalid resource paths and keys fail closed before any requests", async (t) => {
   for (const entry of [
     "../outside",
     "variable " + owner + " OTHER",
@@ -120,7 +120,7 @@ test("invalid resource paths and keys fail closed before any requests", async (t
   }
 });
 
-test("cancel only a matching run, then wait for termination before removing its draft", async (t) => {
+test("RUN-LIF-06 cancel only a matching run, then wait for termination before removing its draft", async (t) => {
   const file = ledger(t, [owner, "run " + owner + " execution"]);
   let canceled = false,
     terminal = false;
@@ -145,7 +145,7 @@ test("cancel only a matching run, then wait for termination before removing its 
   assert.deepEqual(calls, ["GET", "GET", "POST", "GET", "DELETE"]);
 });
 
-test("refuse cancellation on a team mismatch and retain the dependent draft", async (t) => {
+test("RUN-LIF-07 refuse cancellation on a team mismatch and retain the dependent draft", async (t) => {
   const file = ledger(t, [owner, "run " + owner + " execution"]);
   const writes = [];
   await assert.rejects(
