@@ -1,4 +1,3 @@
-import { request } from "@playwright/test";
 import { randomBytes, createHash } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -65,6 +64,8 @@ async function login(client) {
 }
 
 export async function session(directory) {
+  // Offline catalog generation and discovery need only Node.
+  const { request } = await import("@playwright/test");
   const client = await request.newContext({
     baseURL: base,
     maxRedirects: 0,

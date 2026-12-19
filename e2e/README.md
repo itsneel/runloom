@@ -1,5 +1,7 @@
 # Live end-to-end verification
 
+[Browse the test tree and all case IDs](catalog/README.md#test-tree) · [Runner checks](catalog/README.md#runner-checks) · [Maintain the catalog](#maintain-the-catalog)
+
 Run the Make targets at the repository root. The launcher sends tracked files under `e2e/` over SSH to the Omarchy build Mac. It verifies the host, the Kind API endpoint, the local Helm development setting and a private port forward to Studio. It never builds or deploys application images. Keep the checkout trusted. Tests run with real local administrator privileges.
 
 ## Setup
@@ -28,6 +30,14 @@ Each case has a permanent ID. For example, `API-LGN` is the API authentication s
 `TEST_ID` narrows the selected profile and module. IDs are uppercase. An empty match fails. Console results, failed-only reruns and Allure reports use the same case IDs. Existing reports retain their history keys.
 
 When adding a case, assign the next unused number in the suite's `case-ids.txt` file. Leave the ID attached to its test when renaming or reordering it. Never recycle old numbers. The runner checks the registry before filtering cases.
+
+## Maintain the catalog
+
+Run `make e2e-install-hook` once in a trusted clone. Git shares the hook with linked worktrees. The installer leaves an existing hook or custom hooks directory in place. In that case, call `sh e2e/catalog/pre-commit` from your existing pre-commit hook on branches that contain it.
+
+Stage your E2E changes and their ID mappings together. On commit the hook reads the staged files, generates the [catalog](catalog/README.md) with Node and stages the updated catalog. It leaves unrelated edits alone. If you have unstaged edits to the generated README, save them elsewhere before retrying. Edit the test sources, registries and [generator](catalog/generate.mjs) directly.
+
+Run `make e2e-catalog` to regenerate from the working tree or `make e2e-catalog-check` to check for drift without writing. Both work offline without npm dependencies, a cluster or GitHub Actions.
 
 ## Cleanup and recovery
 
@@ -63,12 +73,12 @@ On a failure after team selection, the runner attempts to capture a screenshot o
 
 ## Choosing a profile
 
-| Command | API | Browser | Total |
-| --- | ---: | ---: | ---: |
-| `make e2e-smoke` | 20 | 15 | 35 |
-| `make e2e-quick` | 108 | 99 | 207 |
-| `make e2e` | 612 | 430 | 1,042 |
+| Command | Selection |
+| --- | --- |
+| `make e2e-smoke` | Critical paths |
+| `make e2e-quick` | Smoke and selected regression cases |
+| `make e2e` | All API and browser cases |
 
-Counts describe the initial expanded catalog. Use `make e2e-list` for the checked-out revision. Profiles overlap. A case represents one independently reported scenario, including individual positive or negative parameter combinations. Replaying a case does not increase the catalog size. A validation case, a UI control interaction and a workflow execution exercise different parts of the system. For example, the HTTP timeout boundary cases submit real definitions to the validator without waiting 900 seconds or contacting another service.
+The [test tree](catalog/README.md#test-tree) shows counts by suite and profile. A case represents one independently reported scenario, including individual positive or negative parameter combinations. Replaying a case does not increase the catalog size. A validation case, a UI control interaction and a workflow execution exercise different parts of the system. For example, the HTTP timeout boundary cases submit real definitions to the validator without waiting 900 seconds or contacting another service.
 
 The default development administrator and a temporary service account provide the identities for these checks. The suite does not provision a full set of real user roles, restart cluster services, inject network outages or benchmark concurrent load. The storage and external provider checks validate configuration without requiring live cloud credentials.
