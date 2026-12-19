@@ -36,3 +36,15 @@ Each selected suite signs in, checks deployment health and verifies the reserved
 The test workers record resource IDs in a private team-specific cleanup journal. A completed per-test cleanup removes the corresponding obligation. The runner deletes test drafts and retires published fixtures through Studio. The team, immutable releases, execution records, revoked credentials, audit history and local reports remain under normal retention rules.
 
 After an interruption, the next setup retries outstanding work. Use `make e2e-cleanup` for immediate recovery without running tests. Wait for any outstanding edit leases to expire before retrying. A hard stop between server creation and recording a generated ID can require manual inspection of the reserved team. The runner never resets a database or purges an entire team.
+
+## API tests
+
+Run `make e2e-api` to exercise the deployed APIs without launching a browser. For example, `make e2e-api MODULE=consumer` runs only consumer cases. Other groups are `health`, `auth`, `workflows`, `workflow-builder`, `management`, `connections`, `webhooks`, `mcp`, `schedules` and `reviews`. The [API case registry](api/case-ids.txt) maps each ID to its scenario. The [case list](api/suite.mjs) marks the smoke subset.
+
+The API suite tracks runs, schedules, projects, secrets, variables, webhook destinations, service accounts and personal MCP access. Test cleanup runs first. The suite retries pending removals and revocations, cancels unfinished test runs and restores personal access if the test enabled it. The journal contains identifiers, never credentials.
+
+Tests use Go, Resty and Testify. They start real runs, publish versions, create temporary service accounts and personal MCP credentials, and exercise authorization boundaries. Revoked credentials and retired versions may remain visible. The webhook checks exercise configuration without sending to a remote destination. Connection listing does not probe cloud providers.
+
+The extended suite uses [workflow authoring scenarios](api/authoring.mjs), [HTTP and MCP cases](api/interfaces.mjs) and [executed draft snapshots](api/execution.mjs). The authoring tests submit one definition per case to the deployed validator and check its response. They cover node fields, boundaries, references and branching. They do not establish delivery to a live provider. The execution cases start distinct Temporal runs, verify the terminal status and compare persisted outputs and execution IDs. The API runner limits parallel checks to four. Variable and MCP mutations use isolated names and restore test-team access on completion.
+
+Use `MODULE=execution`, `MODULE=signals`, `MODULE=http`, `MODULE=files` or `MODULE=ai` to focus on these additional areas. A GitHub Actions run is unnecessary.
