@@ -759,3 +759,20 @@ e2e e2e-api e2e-ui e2e-smoke e2e-quick e2e-regression e2e-failed e2e-report e2e-
 e2e-list: export E2E_MODULE := $(MODULE)
 e2e-list:
 	@cd e2e && node run.mjs e2e-list "$${E2E_MODULE:-all}"
+
+.PHONY: e2e-catalog e2e-catalog-check e2e-install-hook
+e2e-catalog:
+	@node e2e/catalog/generate.mjs
+
+e2e-catalog-check:
+	@node e2e/catalog/generate.mjs --check
+
+e2e-install-hook:
+	@set -eu; \
+	if git config --get core.hooksPath >/dev/null; then echo "Custom hook path detected. See e2e/README.md."; exit 1; fi; \
+	hook=$$(git rev-parse --git-path hooks/pre-commit); \
+	mkdir -p "$$(dirname "$$hook")"; \
+	if cmp -s e2e/catalog/pre-commit "$$hook" && test -x "$$hook"; then exit 0; fi; \
+	if test -e "$$hook" || test -L "$$hook"; then echo "Keeping existing pre-commit hook. See e2e/README.md."; exit 1; fi; \
+	install -m 755 e2e/catalog/pre-commit "$$hook"; \
+	echo "Installed the E2E catalog hook in this clone."

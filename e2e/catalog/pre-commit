@@ -1,0 +1,29 @@
+#!/bin/sh
+set -eu
+
+# Other branches and unrelated commits have no catalog work.
+git diff --cached --quiet -- e2e/ && exit 0
+git ls-files --error-unmatch -- e2e/catalog/generate.mjs >/dev/null 2>&1 || exit 0
+catalog=e2e/catalog/README.md
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/runloom-catalog.XXXXXXXX")
+trap 'rm -r -- "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+
+# Generate strictly from the index, even when the working tree has partial edits.
+git ls-files -z -- e2e/ >"$tmp/files"
+git checkout-index --prefix="$tmp/" -z --stdin <"$tmp/files"
+node "$tmp/e2e/catalog/generate.mjs"
+if git show ":$catalog" >"$tmp/previous" 2>/dev/null; then
+  cmp -s "$tmp/previous" "$tmp/$catalog" && exit 0
+  if ! git diff --quiet -- "$catalog"; then
+    echo "Catalog has unstaged changes. Save them before committing." >&2
+    exit 1
+  fi
+elif [ -e "$catalog" ]; then
+  echo "Catalog is untracked. Review and stage it before committing." >&2
+  exit 1
+fi
+mkdir -p e2e/catalog
+cp "$tmp/$catalog" "$catalog"
+git add -- "$catalog"
+echo "Updated $catalog from staged E2E files."

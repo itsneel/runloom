@@ -1,5 +1,7 @@
 # Live end-to-end verification
 
+[Browse the test tree and all case IDs](catalog/README.md#test-tree) · [Runner checks](catalog/README.md#runner-checks) · [Maintain the catalog](#maintain-the-catalog)
+
 Run the Make targets at the repository root. The launcher sends tracked files under `e2e/` over SSH to the Omarchy build Mac. It verifies the host, the Kind API endpoint, the local Helm development setting and a private port forward to Studio. It never builds or deploys application images. Keep the checkout trusted. Tests run with real local administrator privileges.
 
 ## Setup
@@ -29,6 +31,14 @@ Each case has a permanent ID. For example, `API-LGN` is the API authentication s
 
 When adding a case, assign the next unused number in the suite's `case-ids.txt` file. Leave the ID attached to its test when renaming or reordering it. Never recycle old numbers. The runner checks the registry before filtering cases.
 
+## Maintain the catalog
+
+Run `make e2e-install-hook` once in a trusted clone. Git shares the hook with linked worktrees. The installer leaves an existing hook or custom hooks directory in place. In that case, call `sh e2e/catalog/pre-commit` from your existing pre-commit hook on branches that contain it.
+
+Stage your E2E changes and their ID mappings together. On commit the hook reads the staged files, generates the [catalog](catalog/README.md) with Node and stages the updated catalog. It leaves unrelated edits alone. If you have unstaged edits to the generated README, save them elsewhere before retrying. Edit the test sources, registries and [generator](catalog/generate.mjs) directly.
+
+Run `make e2e-catalog` to regenerate from the working tree or `make e2e-catalog-check` to check for drift without writing. Both work offline without npm dependencies, a cluster or GitHub Actions.
+
 ## Cleanup and recovery
 
 Each selected suite signs in, checks deployment health and verifies the reserved team. Setup retries outstanding cleanup before any tests start. Teardown runs after each suite, including on test failure. It signs in again, cleans up recorded fixtures and stops the command if any remain. The next suite waits for teardown to succeed.
@@ -48,3 +58,27 @@ Tests use Go, Resty and Testify. They start real runs, publish versions, create 
 The extended suite uses [workflow authoring scenarios](api/authoring.mjs), [HTTP and MCP cases](api/interfaces.mjs) and [executed draft snapshots](api/execution.mjs). The authoring tests submit one definition per case to the deployed validator and check its response. They cover node fields, boundaries, references and branching. They do not establish delivery to a live provider. The execution cases start distinct Temporal runs, verify the terminal status and compare persisted outputs and execution IDs. The API runner limits parallel checks to four. Variable and MCP mutations use isolated names and restore test-team access on completion.
 
 Use `MODULE=execution`, `MODULE=signals`, `MODULE=http`, `MODULE=files` or `MODULE=ai` to focus on these additional areas. A GitHub Actions run is unnecessary.
+
+## Browser tests
+
+Run `make e2e-ui` on the desktop to start Playwright on the build Mac. Run `make e2e-ui MODULE=workflow-builder` for just the editor or `make e2e-smoke MODULE=workflows` to exercise both API and browser smoke cases for workflows. See the [browser registry](ui/case-ids.txt) for IDs and [browser cases](ui/suite.mjs) for filters.
+
+The default Chromium project uses Google Chrome at `/usr/bin/google-chrome-stable` when present. Otherwise install the matching Playwright Chromium browser. For optional `BROWSER=firefox` or `BROWSER=webkit`, install the corresponding Playwright browser and its operating system dependencies on the build Mac first. The suite does not install browsers or change the system.
+
+The main journeys sign in through Keycloak in isolated browser contexts. The [browser catalog](ui/catalog.mjs) groups related cases by editor or management screen and signs in once per group. Each group restores the controls it changes or discards its test page. Two workers run concurrently. The [editor tests](ui/catalog.spec.ts) seed synthetic drafts through Studio APIs and use real browser controls to edit and publish. Tests also exercise run detail links, the review team screen and [management forms](ui/management.ts). The MCP group temporarily enables personal access for the synthetic team if necessary. The variable tests write synthetic values and remove them through the API. They leave external webhook delivery, real invitations, provider credentials and CSV imports untouched.
+
+Browser teardown releases edit leases and closes pages, even if restoring a form fails. The suite tracks synthetic variables, the run started from Run history tests and changes to personal MCP access for recovery.
+
+On a failure after team selection, the runner attempts to capture a screenshot of Studio with input fields masked. Reports can still contain account details and test data. Keep them private. API credentials and browser login state are held in memory. Traces and video are off.
+
+## Choosing a profile
+
+| Command | Selection |
+| --- | --- |
+| `make e2e-smoke` | Critical paths |
+| `make e2e-quick` | Smoke and selected regression cases |
+| `make e2e` | All API and browser cases |
+
+The [test tree](catalog/README.md#test-tree) shows counts by suite and profile. A case represents one independently reported scenario, including individual positive or negative parameter combinations. Replaying a case does not increase the catalog size. A validation case, a UI control interaction and a workflow execution exercise different parts of the system. For example, the HTTP timeout boundary cases submit real definitions to the validator without waiting 900 seconds or contacting another service.
+
+The default development administrator and a temporary service account provide the identities for these checks. The suite does not provision a full set of real user roles, restart cluster services, inject network outages or benchmark concurrent load. The storage and external provider checks validate configuration without requiring live cloud credentials.
