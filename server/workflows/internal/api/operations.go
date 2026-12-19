@@ -31,7 +31,11 @@ type failureItem struct {
 	Block      string   `json:"blocked,omitempty"`
 	First      string   `json:"first,omitempty"`
 	Effects    []string `json:"effects"`
-	Count      int      `json:"attempt_count"`
+	RetryBlock string   `json:"retry_blocked,omitempty"`
+	Reused     []string `json:"reused,omitempty"`
+	EmailRetry bool     `json:"email_retry,omitempty"`
+	checkpoint *model.RetryCheckpoint
+	Count      int `json:"attempt_count"`
 }
 type failureDetail struct {
 	failureItem
@@ -96,9 +100,11 @@ func (s *Server) failure(r *http.Request, j recoveryJournal, run store.RunRecord
 		item.Step = run.State.CurrentStep.ID
 		item.Error = "The workflow step failed."
 	}
+	code := ""
 	if inspect && run.TemporalRunID != "" && s.temporal != nil {
 		f := s.failedRun(r.Context(), run.WorkflowID, run.TemporalRunID)
 		if f.StepID != "" {
+			code = f.ErrorCode
 			item.Step = f.StepID
 			item.Error = f.Message
 		}
@@ -131,15 +137,10 @@ func (s *Server) failure(r *http.Request, j recoveryJournal, run store.RunRecord
 		item.Block = "This workflow is retired."
 	case err != nil || d.Version != run.DefinitionVersion || d.Kind == "child" || item.First == "":
 		item.Block = "The published main workflow is unavailable."
-	case len(item.Effects) > 0:
-		item.Status = "verification"
-		item.Block = "External effects or control paths cannot safely be replayed. Verify the outcome before manual resolution."
 	case run.TriggerType != "manual":
 		item.Block = "Only Studio manual runs can be restarted. The original trigger or service grant cannot be reproduced."
 	case run.TemporalRunID == "":
 		item.Block = "The original execution ID is missing."
-	case !p.Enabled:
-		item.Block = "An admin must enable restart for this published version."
 	case item.Count >= p.Max:
 		item.Block = "The recovery attempt limit was reached."
 	case e != nil || end.After(time.Now()) || time.Since(end) > time.Duration(p.Days)*24*time.Hour:
@@ -148,8 +149,22 @@ func (s *Server) failure(r *http.Request, j recoveryJournal, run store.RunRecord
 		item.Block = "The original variable snapshot cannot be guaranteed."
 	case definition.ValidateInput(d.InputSchema, run.Input) != nil:
 		item.Block = "The original input no longer validates."
-	case inspect && !s.verifiedHistory(r, run, d):
+	case inspect && (p.Enabled || p.Retry) && !s.verifiedHistory(r, run, d):
 		item.Block = "Original Temporal history is unavailable, changed or incompatible."
+	}
+	item.RetryBlock = item.Block
+	if item.Block == "" {
+		if len(item.Effects) > 0 {
+			item.Status = "verification"
+			item.Block = "Full restart could repeat external actions or control paths."
+		} else if !p.Enabled {
+			item.Block = "An admin must enable restart for this published version."
+		}
+		if !p.Retry {
+			item.RetryBlock = "Failed-node retry is disabled for this version."
+		} else if inspect {
+			s.loadCheckpoint(r, &item, d, code)
+		}
 	}
 	return item, d
 }

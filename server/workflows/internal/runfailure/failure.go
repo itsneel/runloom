@@ -41,6 +41,7 @@ var messages = map[string]string{
 	"PAUSE_TIMEOUT":           "The pause deadline expired.",
 	"STEP_TIMEOUT":            "The step deadline expired.",
 	"STEP_FAILED":             "The workflow step failed.",
+	"EMAIL_BEFORE_DATA":       "The mail server refused the message before transmission.",
 }
 
 func Unknown() Summary { return Summary{ErrorCode: "RUN_FAILED", Message: "The workflow run failed."} }
@@ -61,6 +62,11 @@ func classify(kind string, err error) string {
 			case "HTTP_RESPONSE_TIMEOUT", "HTTP_CONNECTION_TIMEOUT", "HTTP_CONNECTION_FAILED", "HTTP_DNS_FAILED", "HTTP_TLS_FAILED", "HTTP_STATUS_ERROR":
 				if kind == "http" {
 					return v.Type()
+				}
+			case "EmailError":
+				var marker string
+				if kind == "email" && v.HasDetails() && v.Details(&marker) == nil && marker == "rejected-before-data" {
+					return "EMAIL_BEFORE_DATA"
 				}
 			case "HTTPRequestError":
 				if kind == "http" {

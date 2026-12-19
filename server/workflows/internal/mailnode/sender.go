@@ -17,9 +17,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/google/uuid"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
+
+// RejectedBeforeData is returned only before any message data could be transmitted.
+type RejectedBeforeData struct{ Message string }
+
+func (e RejectedBeforeData) Error() string { return e.Message }
 
 type Sender struct{ Config Config }
 type Result struct {
@@ -121,11 +126,11 @@ func (s *Sender) Send(ctx context.Context, message model.EmailMessage) (Result, 
 	}
 	// Do not reveal server replies: they can echo recipients or credentials.
 	if err := client.Mail(c.From); err != nil {
-		return result, fmt.Errorf("SMTP sender was rejected")
+		return result, RejectedBeforeData{"SMTP sender was rejected"}
 	}
 	for _, address := range recipients {
 		if err := client.Rcpt(address); err != nil {
-			return result, fmt.Errorf("SMTP recipient was rejected; no message body sent")
+			return result, RejectedBeforeData{"SMTP recipient was rejected; no message body sent"}
 		}
 	}
 	id := "<" + uuid.NewString() + "@" + strings.SplitN(c.From, "@", 2)[1] + ">"
@@ -135,7 +140,7 @@ func (s *Sender) Send(ctx context.Context, message model.EmailMessage) (Result, 
 	}
 	writer, err := client.Data()
 	if err != nil {
-		return result, fmt.Errorf("SMTP message was rejected before sending")
+		return result, RejectedBeforeData{"SMTP message was rejected before sending"}
 	}
 	if _, err = writer.Write(body); err != nil {
 		return result, fmt.Errorf("SMTP send interrupted; delivery may have occurred, check the provider before retrying")

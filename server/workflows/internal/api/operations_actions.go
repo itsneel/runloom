@@ -2,7 +2,10 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+
+	"github.com/itsneel/runloom/workflows/internal/definition"
 	"net/http"
 	"strings"
 	"time"
@@ -89,8 +92,8 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body recoveryRequest
-	if decodeStrictJSON(w, r, &body) != nil || body.Method != "restart" && body.Method != "resolve" {
-		writeError(w, 422, errors.New("choose restart or manual resolution"))
+	if decodeStrictJSON(w, r, &body) != nil || body.Method != "restart" && body.Method != "retry" && body.Method != "resolve" {
+		writeError(w, 422, errors.New("choose restart, failed-node retry or manual resolution"))
 		return
 	}
 	if body.Method == "resolve" && !operationsStaff(r) {
@@ -104,14 +107,14 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if action == "confirm" {
-		if body.Preview == "" || !cleanReason(body.Reason) || body.Method == "resolve" && !cleanReason(body.Evidence) || body.Method == "restart" && body.Evidence != "" {
+		if body.Preview == "" || !cleanReason(body.Reason) || body.Method == "resolve" && !cleanReason(body.Evidence) || body.Method != "resolve" && body.Evidence != "" {
 			writeError(w, 422, errors.New("a reason and, for manual resolution, an evidence reference are required"))
 			return
 		}
 		if replayRecovery(w, j, run, actor, body) {
 			return
 		}
-		if body.Method == "restart" {
+		if body.Method != "resolve" {
 			// Serialize admission against publication and retirement without granting
 			// the operator access to a draft or an edit-lock token.
 			release, e := s.modules.Projects.BeginDefinitionWrite(r.Context(), run.DefinitionID, actor, "")
@@ -140,20 +143,34 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item, d := s.failure(r, j, run, retired, true)
+	if body.Method == "retry" {
+		if item.RetryBlock != "" || item.checkpoint == nil {
+			writeError(w, 409, errChanged)
+			return
+		}
+		item.First = item.Step
+	}
 	last := j.latest(run)
 	if last.active() || last.closed() || body.Method == "restart" && item.Block != "" {
 		writeError(w, 409, errors.New(item.Block))
 		return
 	}
 	var input model.RunInput
-	if body.Method == "restart" {
+	if body.Method != "resolve" {
 		input, err = s.prepareRun(r, d, run.Input)
 		if err != nil {
 			writeError(w, 409, errors.New("original version is no longer executable"))
 			return
 		}
 	}
-	fingerprint := recoveryHash([]any{item, body.Method, input, j.policy(run), last.ID})
+	if body.Method == "retry" {
+		raw, e := json.Marshal([]any{input, item.checkpoint})
+		if e != nil || len(raw) > definition.MaxDefinitionBytes {
+			writeError(w, 409, errors.New("combined input and checkpoint exceed the payload limit"))
+			return
+		}
+	}
+	fingerprint := recoveryHash([]any{item, item.checkpoint, body.Method, input, j.policy(run), last.ID})
 	if fingerprint == "" {
 		operationsError(w, errChanged)
 		return
@@ -181,6 +198,10 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 		a.Finished = &now
 	} else {
 		a.Status = "dispatching"
+		a.Step = item.First
+		if body.Method == "retry" {
+			a.Reused = item.Reused
+		}
 		a.Workflow = "recovery-" + uuid.NewString()
 		j.Links[a.Workflow] = a.ID
 		tagRun(&input, a.Workflow, "recovery", false)
@@ -211,7 +232,12 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 	if input.Metadata != nil {
 		opts.TypedSearchAttributes = input.Metadata.SearchAttributes()
 	}
-	started, startErr := s.temporal.ExecuteWorkflow(ctx, opts, "RunloomWorkflow", input)
+	workflowType, args := "RunloomWorkflow", []any{input}
+	if body.Method == "retry" {
+		workflowType = "RunloomRetryWorkflow"
+		args = append(args, *item.checkpoint)
+	}
+	started, startErr := s.temporal.ExecuteWorkflow(ctx, opts, workflowType, args...)
 	if startErr == nil {
 		a.Run = started.GetRunID()
 	}

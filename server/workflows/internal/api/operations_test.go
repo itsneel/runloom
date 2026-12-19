@@ -221,6 +221,7 @@ func TestOperationsLive(t *testing.T) {
 	require.NoError(t, e)
 	w := worker.New(c, queue, worker.Options{})
 	w.RegisterWorkflow(engine.RunloomWorkflow)
+	w.RegisterWorkflow(engine.RunloomRetryWorkflow)
 	var echoes, payments atomic.Int32
 	w.RegisterActivityWithOptions(func(context.Context, map[string]any) (map[string]any, error) {
 		if echoes.Add(1) == 1 {
@@ -228,9 +229,23 @@ func TestOperationsLive(t *testing.T) {
 		}
 		return map[string]any{"ok": true}, nil
 	}, activity.RegisterOptions{Name: "runloom.echo"})
-	w.RegisterActivityWithOptions(func(context.Context, model.HTTPActivityInput) error {
+	var charges, mails atomic.Int32
+	w.RegisterActivityWithOptions(func(_ context.Context, req model.EmailActivityInput) (map[string]any, error) {
+		if req.Message.Text != "receipt-42" {
+			return nil, temporal.NewNonRetryableApplicationError("lost output", "Invalid", nil)
+		}
+		if mails.Add(1) == 1 {
+			return nil, temporal.NewNonRetryableApplicationError("no data", "EmailError", nil, "rejected-before-data")
+		}
+		return map[string]any{"accepted": true}, nil
+	}, activity.RegisterOptions{Name: "runloom.internal.email"})
+	w.RegisterActivityWithOptions(func(ctx context.Context, in model.HTTPActivityInput) (map[string]any, error) {
+		if in.Request.URL == "https://payments.example.org/invoice" {
+			charges.Add(1)
+			return map[string]any{"status_code": 200, "body": "receipt-42"}, nil
+		}
 		payments.Add(1)
-		return temporal.NewNonRetryableApplicationError("accepted before timeout", "HTTP_RESPONSE_TIMEOUT", nil)
+		return nil, temporal.NewNonRetryableApplicationError("accepted before timeout", "HTTP_RESPONSE_TIMEOUT", nil)
 	}, activity.RegisterOptions{Name: "runloom.internal.http"})
 	require.NoError(t, w.Start())
 	defer w.Stop()
@@ -241,16 +256,27 @@ func TestOperationsLive(t *testing.T) {
 	wait := func(id, status string) {
 		require.Eventually(t, func() bool { run, e := tenant.backend.GetRun(id); return e == nil && run.TemporalStatus == status }, 22*time.Second, 200*time.Millisecond)
 	}
-	for _, def := range []string{"main", "payment"} {
+	_, e = tenant.backend.SaveDraft(model.Definition{SchemaVersion: "1.0", ID: "invoice", Name: "Invoice", Kind: "main", Steps: []model.Step{
+		{ID: "charge", Type: "http", HTTP: &model.HTTPRequest{URL: "https://payments.example.org/invoice", Method: "POST"}},
+		{ID: "receipt", Type: "email", Email: &model.EmailMessage{To: []string{"billing@example.org"}, Subject: "Invoice", Text: "${steps.charge.output.body}"}},
+	}})
+	require.NoError(t, e)
+	_, e = tenant.backend.Publish("invoice")
+	require.NoError(t, e)
+	for _, def := range []string{"main", "payment", "invoice"} {
 		var start struct {
 			ID string `json:"workflow_id"`
 		}
 		transferCall(t, f, "admin", f.team, "POST", "runs", map[string]any{"definition_id": def, "input": map[string]any{"name": "Synthetic"}}, 201, &start)
 		wait(start.ID, "failed")
 		path := "operations/" + start.ID
-		transferCall(t, f, "admin", f.team, "POST", path+"/policy", recoveryPolicy{Enabled: true, Max: 3, Days: 7}, 200, nil)
+		transferCall(t, f, "admin", f.team, "POST", path+"/policy", recoveryPolicy{Retry: true, Enabled: true, Max: 3, Days: 7}, 200, nil)
 		b := recoveryRequest{Method: "restart"}
+		if def == "invoice" {
+			b.Method = "retry"
+		}
 		if def == "payment" {
+			transferCall(t, f, "admin", f.team, "POST", path+"/preview", recoveryRequest{Method: "retry"}, 409, nil)
 			transferCall(t, f, "admin", f.team, "POST", path+"/preview", b, 409, nil)
 			require.EqualValues(t, 1, payments.Load())
 			continue
@@ -266,5 +292,10 @@ func TestOperationsLive(t *testing.T) {
 		original, _ := tenant.backend.GetRun(start.ID)
 		require.Equal(t, "failed", original.TemporalStatus)
 		require.NotEqual(t, original.TemporalRunID, a.Run)
+		if def == "invoice" {
+			require.Equal(t, []string{"charge"}, a.Reused)
+			require.EqualValues(t, 1, charges.Load())
+			require.EqualValues(t, 2, mails.Load())
+		}
 	}
 }

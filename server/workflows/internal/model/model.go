@@ -181,6 +181,13 @@ type DecisionConfig struct {
 	MaxActions int    `json:"max_actions"`
 }
 
+// RetryCheckpoint is internal Temporal input, never part of a draft or public recovery request.
+type RetryCheckpoint struct {
+	RunID     string                `json:"run_id"`
+	Step      string                `json:"step"`
+	Completed map[string]StepOutput `json:"completed"`
+}
+
 type RunInput struct {
 	SignalOwner           string                       `json:"signal_owner,omitempty"`
 	Tags                  []string                     `json:"tags,omitempty"`

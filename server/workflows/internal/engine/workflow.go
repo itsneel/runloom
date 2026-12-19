@@ -122,6 +122,19 @@ func runReference(ctx workflow.Context, input model.RunInput) map[string]any {
 }
 
 func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunResult, runErr error) {
+	return runFromCheckpoint(ctx, input, nil)
+}
+
+// A separate workflow type ensures an older worker can never silently ignore
+// a checkpoint and execute the original workflow from step zero.
+func RunloomRetryWorkflow(ctx workflow.Context, input model.RunInput, cp model.RetryCheckpoint) (model.RunResult, error) {
+	if input.Source != "recovery" || input.Definition.Kind == "child" || cp.RunID == "" || cp.Step == "" {
+		return model.RunResult{}, temporal.NewNonRetryableApplicationError("Invalid retry checkpoint", "InvalidCheckpoint", nil)
+	}
+	return runFromCheckpoint(ctx, input, &cp)
+}
+
+func runFromCheckpoint(ctx workflow.Context, input model.RunInput, cp *model.RetryCheckpoint) (result model.RunResult, runErr error) {
 	if input.Metadata != nil {
 		m := *input.Metadata
 		info := workflow.GetInfo(ctx)
@@ -194,6 +207,11 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 		return result, err
 	}
 
+	if err := workflow.SetQueryHandler(ctx, "retry_checkpoint_v1", func() (model.RunState, error) {
+		return *state, nil
+	}); err != nil {
+		return result, err
+	}
 	if err := workflow.SetQueryHandler(ctx, "execution_trace", func() (model.ExecutionTrace, error) { return trace.ExecutionTrace, nil }); err != nil {
 		return result, err
 	}
@@ -364,7 +382,24 @@ func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunRe
 			return result, err
 		}
 	}
-	if err := runner.executeSteps(mainCtx, input.Definition.Steps, &context, true); err != nil {
+	steps := input.Definition.Steps
+	if cp != nil {
+		n := len(cp.Completed)
+		if n >= len(steps) || steps[n].ID != cp.Step {
+			return result, temporal.NewNonRetryableApplicationError("Retry target changed", "InvalidCheckpoint", nil)
+		}
+		for _, step := range steps[:n] {
+			out, ok := cp.Completed[step.ID]
+			if !ok {
+				return result, temporal.NewNonRetryableApplicationError("Missing checkpoint output", "InvalidCheckpoint", nil)
+			}
+			context.Steps[step.ID] = map[string]any{"output": out.Output}
+			state.Steps[step.ID] = model.StepState{Status: "completed", Output: out.Output}
+			state.CompletedSteps = append(state.CompletedSteps, step.ID)
+		}
+		steps = steps[n:]
+	}
+	if err := runner.executeSteps(mainCtx, steps, &context, true); err != nil {
 		if runner.handlerProc != nil && runner.handlerProc.failure != nil {
 			return result, runner.handlerProc.failure
 		}

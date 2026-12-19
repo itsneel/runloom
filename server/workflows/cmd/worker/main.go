@@ -193,6 +193,7 @@ func main() {
 		w.RegisterWorkflowWithOptions(engine.RunloomWorkflowWithSignalHandlers, workflow.RegisterOptions{Name: "RunloomWorkflowWithSignalHandlers"})
 		w.RegisterWorkflowWithOptions(engine.RunloomChildTestWorkflowWithSignalHandlers, workflow.RegisterOptions{Name: "RunloomChildTestWorkflowWithSignalHandlers"})
 		w.RegisterWorkflowWithOptions(engine.RunloomDraftTestWorkflowWithSignalHandlers, workflow.RegisterOptions{Name: "RunloomDraftTestWorkflowWithSignalHandlers"})
+		w.RegisterWorkflowWithOptions(engine.RunloomRetryWorkflow, workflow.RegisterOptions{Name: "RunloomRetryWorkflow"})
 		w.RegisterWorkflowWithOptions(engine.RunloomWorkflow, workflow.RegisterOptions{Name: "RunloomWorkflow"})
 		w.RegisterWorkflowWithOptions(engine.RunloomChildTestWorkflow, workflow.RegisterOptions{Name: "RunloomChildTestWorkflow"})
 		w.RegisterWorkflowWithOptions(engine.RunloomDraftTestWorkflow, workflow.RegisterOptions{Name: "RunloomDraftTestWorkflow"})

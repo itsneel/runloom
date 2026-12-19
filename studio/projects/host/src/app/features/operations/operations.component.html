@@ -124,11 +124,19 @@
           @if (d.blocked) {
             <p class="warning">{{ d.blocked }}</p>
           }
-          @if (d.effects.length) {
+          @if (d.retry_blocked) {
+            <p>Node retry · {{ d.retry_blocked }}</p>
+          }
+          @if (d.effects.length && d.retry_blocked) {
             <h3>Requires verification</h3>
             <p>{{ d.effects.join(', ') }}</p>
           }
           <div class="actions">
+            @if (!d.retry_blocked) {
+              <button class="primary" [disabled]="submitting" (click)="review('retry')">
+                Retry failed node
+              </button>
+            }
             @if (!d.blocked) {
               <button class="primary" [disabled]="submitting" (click)="review('restart')">
                 Preview restart
@@ -144,6 +152,10 @@
               <p>
                 Applies to every failed run of this published version. Safety checks always apply.
               </p>
+              <label class="choice"
+                ><input type="checkbox" [(ngModel)]="policy.retry_enabled" />Allow retry from a
+                verified failed node</label
+              >
               <label class="choice"
                 ><input type="checkbox" [(ngModel)]="policy.enabled" />Allow full restart with
                 original input</label
@@ -166,7 +178,8 @@
               </div>
               <h3>Viewer access</h3>
               <p>
-                Selected viewers can inspect these failures and restart eligible runs when enabled.
+                Selected viewers can inspect these failures and use enabled recovery methods on
+                eligible runs.
               </p>
               @for (member of d.viewers; track member.user_id) {
                 <label class="choice"
@@ -200,6 +213,12 @@
             <article>
               <strong>{{ labels[a.status] || a.status }}</strong>
               <p>{{ a.created | date: 'medium' }} · {{ a.actor }}</p>
+              @if (a.method === 'retry') {
+                <p>
+                  Node retry · {{ a.step }} · Reused
+                  {{ a.reused?.join(', ') || 'no earlier outputs' }}
+                </p>
+              }
               <div>{{ a.reason }}</div>
               @if (a.evidence) {
                 <div>Evidence · {{ a.evidence }}</div>
@@ -236,11 +255,26 @@
       </div>
     } @else {
       <h2 id="plan-title">
-        {{ p.method === 'restart' ? 'Restart entire workflow?' : 'Resolve outside Runloom?' }}
+        {{
+          p.method === 'retry'
+            ? 'Retry failed node?'
+            : p.method === 'restart'
+              ? 'Restart entire workflow?'
+              : 'Resolve outside Runloom?'
+        }}
       </h2>
       <strong>{{ p.plan.name }} · v{{ p.plan.version }}</strong>
       <p>{{ p.plan.workflow_id }} · {{ p.plan.run_id }}</p>
-      @if (p.method === 'restart') {
+      @if (p.method === 'retry') {
+        <div class="warning">
+          Start at <strong>{{ p.plan.first }}</strong> and continue to the end. Reused outputs ·
+          {{ p.plan.reused?.join(', ') || 'None' }}.
+          @if (p.plan.email_retry) {
+            The mail server rejected the original message before transmission. This retry sends a
+            real email.
+          }
+        </div>
+      } @else if (p.method === 'restart') {
         <div class="warning">
           Starts a new run at <strong>{{ p.plan.first }}</strong> with the original input. No
           outputs are reused. All steps run again. No external calls were detected.
@@ -283,9 +317,11 @@
           {{
             submitting
               ? 'Submitting…'
-              : p.method === 'restart'
-                ? 'Restart workflow'
-                : 'Confirm resolution'
+              : p.method === 'retry'
+                ? 'Retry node'
+                : p.method === 'restart'
+                  ? 'Restart workflow'
+                  : 'Confirm resolution'
           }}
         </button>
       </div>

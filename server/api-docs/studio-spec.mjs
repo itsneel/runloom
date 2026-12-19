@@ -1381,20 +1381,20 @@ export function studioSpec(workflow, schedule) {
   });
   const operatorRole = 'Team editor, admin or viewer granted access for the specific published version';
   const policyFields = {
-    enabled: bool, operators: array(str('Team viewer user ID')), revision: integer(),
+    enabled: bool, retry_enabled: bool, operators: array(str('Team viewer user ID')), revision: integer(),
     max_attempts: integer(1, 10), window_days: integer(1, 30),
   };
-  schemas.RecoveryPolicy = obj(policyFields, Object.keys(policyFields));
-  const method = enumeration(['restart', 'resolve']);
+  schemas.RecoveryPolicy = obj(policyFields, ['enabled','operators','revision','max_attempts','window_days']);
+  const method = enumeration(['restart', 'retry', 'resolve']);
   schemas.RecoveryAttempt = obj({
     id: str(), original: str(), original_run_id: str(), workflow_id: str(), run_id: str(),
     definition_id: str(), version: integer(1), method, actor: str(), reason: str(), evidence: str(),
-    created: date, finished: date, status: str(), failure: str(), policy_revision: integer(),
+    created: date, finished: date, status: str(), failure: str(), policy_revision: integer(), step: str(), reused: array(str()),
   });
   const failureFields = {
     workflow_id: str(), run_id: str(), definition_id: str(), name: str(), version: integer(1),
     step: str(), error: str(), failed_at: date, status: str(), blocked: str(), first: str(),
-    effects: array(str()), attempt_count: integer(),
+    effects: array(str()), attempt_count: integer(), retry_blocked: str(), reused: array(str()), email_retry: bool,
   };
   schemas.WorkflowFailure = obj(failureFields);
   add('get', '/operations', 'listFailures', 'Runs', 'List published main workflow failures', {
