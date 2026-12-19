@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
+	"github.com/itsneel/runloom/workflows/internal/knowledge"
 	"log"
 	"strings"
 	"time"
@@ -269,8 +270,9 @@ func LLMAncestors(c client.Client) func(context.Context, string, string) ([]stri
 
 func (a *MeteredLLM) search(ctx context.Context, id string, raw any) ([]dbnode.Passage, error) {
 	var in struct {
-		Query  dbnode.VectorSearch
-		Vector []float64
+		Query    dbnode.VectorSearch
+		Vector   []float64
+		Question string
 	}
 	b, err := json.Marshal(raw)
 	fail := errors.New("invalid vector query")
@@ -281,6 +283,9 @@ func (a *MeteredLLM) search(ctx context.Context, id string, raw any) ([]dbnode.P
 	u, err := uuid.Parse(team)
 	if err != nil || u.String() != team {
 		return nil, fail
+	}
+	if in.Query.Question != "" {
+		return knowledge.Retrieve(ctx, a.Vault, team, in.Query.ConnectionID, in.Question, in.Query.Limit)
 	}
 	c, err := a.Vault.ResolveConnection(ctx, team, in.Query.ConnectionID)
 	if err != nil {

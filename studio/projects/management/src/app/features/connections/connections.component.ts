@@ -79,6 +79,49 @@ export class Connections implements OnChanges, OnDestroy {
   private generation = 0;
   private leaving = false;
   private opener?: HTMLElement;
+  @ViewChild('library') private library?:ElementRef<HTMLDialogElement>;
+  knowledge?: Connection;
+  documents: Array<{id:string;name:string;chunks:number;state:string}> = [];
+  documentMessage = '';
+  async manageKnowledge(c:Connection, dialog:HTMLDialogElement){
+    this.knowledge=c;
+    this.documents=[];
+    this.documentMessage='';
+    dialog.showModal();
+    await this.documentRequest('documents',{});
+  }
+  async upload(file: File|undefined){
+    const c=this.knowledge;
+    if(!c || !file || !this.auth.teamAdmin())return;
+    if(!/\.(md|txt)$/i.test(file.name)||file.size>64000||!file.size){
+      this.documentMessage='Choose a nonempty .txt or .md file up to 64,000 bytes.';return;
+    }
+    let text:string;
+    try{text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())}
+    catch{this.documentMessage='Choose a UTF-8 text file.';return}
+    if(c===this.knowledge)await this.documentRequest('index',{name:file.name,text});
+  }
+  async purge(id:string){
+    const c=this.knowledge;
+    if(await this.dialogs.confirm('Block future retrieval and permanently delete indexed passages?',{title:'Remove document?',confirmText:'Remove',danger:true}) && c===this.knowledge)await this.documentRequest('remove-document',{id});
+  }
+  async documentRequest(action:string,body:object){
+    const c=this.knowledge;
+    if(!c||this.busy)return;
+    const url=this.endpoint+'/'+encodeURIComponent(c.id)+'/';
+    const gen=this.generation;
+    this.busy=true;this.documentMessage='';
+    try{
+      if(action!=='documents'){
+        try{await firstValueFrom(this.http.post(url+action,body));}
+        catch{if(gen===this.generation)this.documentMessage='Document operation failed. Check credentials and access. Remove incomplete entries before retrying.'}
+      }
+      if(gen!==this.generation)return;
+      const result=await firstValueFrom(this.http.post<{items:Connections["documents"]}>(url+'documents',{}));
+      if(gen===this.generation)this.documents=result.items;
+    }catch{if(gen===this.generation)this.documentMessage='Could not refresh documents. Reopen the knowledge base to retry.'}
+    finally{if(gen===this.generation){this.busy=false;this.cd.markForCheck()}}
+  }
   items: Connection[] = [];
   usage?: { databases: CredentialUsage; slack: CredentialUsage };
   tables: Table[] = [];
@@ -123,6 +166,7 @@ export class Connections implements OnChanges, OnDestroy {
   }
   ngOnChanges(): void {
     this.generation++;
+    this.library?.nativeElement.close();this.knowledge=undefined;this.documents=[];this.documentMessage="";
     this.editor?.nativeElement.close();
     this.draft = blank();
     this.baseline = JSON.stringify(this.draft);

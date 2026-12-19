@@ -302,7 +302,7 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 	}
 	if q := step.VectorSearch; q != nil {
 		if step.Type != "llm" || q.Validate() != nil {
-			return step, fmt.Errorf("%s: vector_search requires an LLM step, a connection, an embedding reference and limit 1–10", stepPath)
+			return step, fmt.Errorf("%s: vector_search requires an LLM step, a connection, an embedding reference or knowledge question and limit 1–10", stepPath)
 		}
 	}
 	if step.LLMTask != nil {

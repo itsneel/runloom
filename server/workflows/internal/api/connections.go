@@ -84,6 +84,9 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 			if _, ok := s.Connections[key]; !ok {
 				return access.ErrNotFound
 			}
+			if len(s.Connections[key].Documents) > 0 {
+				return &access.ValidationError{Message: "remove knowledge documents before deleting this connection"}
+			}
 			delete(s.Connections, key)
 			s.Events = append(s.Events, access.Event{OrgID: org, Actor: u.ID, Action: "connection.deleted", Target: key, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
 			return nil
@@ -96,6 +99,10 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 		stored, ok := s.Connections[team+"/"+id]
 		if !ok || stored.TeamID != team {
 			writeError(w, 404, fmt.Errorf("connection is unavailable"))
+			return
+		}
+		if r.Method == "POST" && stored.Connection.Vector() && r.PathValue("action") != "test" {
+			g.knowledge(w, r, stored, role)
 			return
 		}
 		if stored.Connection.Provider == "slack" {

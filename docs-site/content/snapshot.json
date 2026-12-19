@@ -25,7 +25,7 @@
   },
   "docs/database-connections.md": {
     "destination": "content/imported/database-connections.md",
-    "sha256": "ea5e315a0052213fc37bef370b08a0692e791ba120dcca327aa9c73150f21c8c"
+    "sha256": "486d28077bcc93b2a4605223756e4aab621c3311c75026d9cee8f89ab59d2e3d"
   },
   "docs/storage-credentials.md": {
     "destination": "content/imported/storage-credentials.md",
@@ -105,7 +105,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "d90d24ce97133a79b7597ceac8ad233879d91969426bf4b10bd660a4e9628e52"
+    "sha256": "1adddc48385b50d85370086b747d7672f415ec89b55963fcd98e8e0f011a6d16"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
@@ -117,7 +117,7 @@
   },
   "spec/workflow.schema.json": {
     "destination": "content/contracts/workflow.schema.json",
-    "sha256": "aff18e5e145ee4034f527293e1e76ad06b7627894f23dd360c9ac63cb975c32c"
+    "sha256": "30419fa7645fc2b0ac8fc96317f7adbe022c6ed806a07eda585cfaa76b4f7a86"
   },
   "docs/signal-handlers.md": {
     "destination": "content/sources/docs/signal-handlers.md",

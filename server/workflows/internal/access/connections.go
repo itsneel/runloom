@@ -11,10 +11,18 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
 )
 
+type KnowledgeDocument struct {
+	ID      string    `json:"id"`
+	Name    string    `json:"name"`
+	State   string    `json:"state"`
+	Count   int       `json:"chunks"`
+	Updated time.Time `json:"updated"`
+}
 type StoredConnection struct {
-	TeamID     string            `json:"team_id"`
-	Connection dbnode.Connection `json:"connection"`
-	Ciphertext string            `json:"ciphertext"`
+	Documents  map[string]KnowledgeDocument `json:"documents,omitempty"`
+	TeamID     string                       `json:"team_id"`
+	Connection dbnode.Connection            `json:"connection"`
+	Ciphertext string                       `json:"ciphertext"`
 }
 
 func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team string, c dbnode.Connection) error {
@@ -79,7 +87,7 @@ func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team strin
 			public.RootCAPEM = nil
 		}
 		public.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
-		s.Connections[key] = StoredConnection{TeamID: team, Connection: public, Ciphertext: ciphertext}
+		s.Connections[key] = StoredConnection{Documents: previous.Documents, TeamID: team, Connection: public, Ciphertext: ciphertext}
 		s.Events = append(s.Events, Event{OrgID: org, Actor: u.ID, Action: "connection.saved", Target: key, CreatedAt: public.UpdatedAt})
 		return nil
 	})

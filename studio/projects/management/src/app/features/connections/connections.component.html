@@ -72,6 +72,9 @@
                 </td>
                 <td>
                   <div class="row-actions">
+                    @if(isVector(c.provider) && auth.canEdit()){
+                      <button type="button" [disabled]="busy" (click)="manageKnowledge(c, library)" rlTableAction="schema" [actionLabel]="'Knowledge base for '+c.name"></button>
+                    }
                     <button type="button" [disabled]="busy || !c.enabled || !auth.canEdit()" (click)="test(c)" rlTableAction="plug" [actionLabel]="'Test connection ' + c.name"></button><button *ngIf="section.database" type="button" [disabled]="busy || !c.enabled || !auth.canEdit()" (click)="test(c, true)" rlTableAction="schema" [actionLabel]="'View schema for ' + c.name"></button>
                     @if (auth.teamAdmin()) {
                       <button type="button" [disabled]="busy" (click)="edit(c)" rlTableAction="edit" [actionLabel]="'Edit connection ' + c.name"></button><button type="button" class="danger" [disabled]="busy" (click)="remove(c)" rlTableAction="trash" [actionLabel]="'Delete connection ' + c.name"></button>
@@ -92,6 +95,28 @@
     </section>
   }
   <runloom-storage-connections #storage [orgId]="orgId" [teamId]="teamId" />
+  <dialog #library class="credential-dialog" aria-labelledby="library-title" (cancel)="busy && $event.preventDefault()" (close)="knowledge=undefined">
+    <div class="connection-form">
+      <header><h2 id="library-title">Knowledge base · {{knowledge?.name}}</h2></header>
+      <p>All team workflows can search these documents. Indexing sends text to OpenAI and stores passages in the vector database. Charges may apply. Configure the <code>knowledge-openai</code> team secret first.</p>
+      @if(auth.teamAdmin()){
+        <label>Text or Markdown (64,000 bytes maximum)
+          <input #document type="file" accept=".txt,.md" [disabled]="busy || !knowledge?.enabled" />
+        </label>
+        <button type="button" [disabled]="busy || !knowledge?.enabled" (click)="upload(document.files?.[0]);document.value=''">Index document</button>
+      }
+      @if(documentMessage){<p role="alert">{{documentMessage}}</p>}
+      @if(busy){<p role="status">Updating knowledge base…</p>}
+      <div class="table-scroll"><table aria-label="Knowledge documents">
+        <thead><tr><th>Document</th><th>Passages</th><th>State</th><th>Actions</th></tr></thead>
+        <tbody>@for(doc of documents; track doc.id){
+          <tr><td>{{doc.name}}</td><td>{{doc.chunks}}</td><td>{{doc.state}}</td>
+            <td>@if(auth.teamAdmin()){<button type="button" rlTableAction="delete" [actionLabel]="'Remove '+doc.name" [disabled]="busy" (click)="purge(doc.id)"></button>}</td></tr>
+        } @empty {<tr><td colspan="4">No documents indexed.</td></tr>}</tbody>
+      </table></div>
+      <footer><button type="button" [disabled]="busy" (click)="library.close()">Close</button></footer>
+    </div>
+  </dialog>
   <dialog #editor class="credential-dialog" aria-labelledby="connection-heading" (cancel)="$event.preventDefault(); close()">
     @if (formOpen) {
     <form class="connection-form" rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && save()">

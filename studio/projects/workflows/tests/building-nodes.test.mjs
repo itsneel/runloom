@@ -59,6 +59,9 @@ test('LLM task switching preserves prompt and replaces only task-specific option
   editor.setVector('search');
   editor.filter('category','billing');
   assert.equal(editor.step.vector_search.filter.category,'billing');
+  editor.setMode(true);
+  assert.equal(editor.step.vector_search.question, '$'+'{input.question}');
+  assert.equal(editor.step.vector_search.filter, undefined);
   editor.setKind('classify'); editor.setLabels('routine\nurgent\n');
   assert.deepEqual(plain(editor.step.llm_task.labels), ['routine', 'urgent']);
   editor.setKind('extract');

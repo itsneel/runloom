@@ -2,6 +2,7 @@ package dbnode
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -73,5 +74,45 @@ func TestVectorBounds(t *testing.T) {
 	q.Limit = 11
 	if q.Validate() == nil {
 		t.Fatal("unbounded retrieval")
+	}
+}
+
+func TestManagedDocumentRemovalTargetsExactPoints(t *testing.T) {
+	for _, provider := range []string{"pinecone", "qdrant"} {
+		c := Connection{ID: "docs", Name: "Docs", Provider: provider, Database: "docs", Host: "vectors.example.org", Port: 443, TLS: true, Enabled: true, Password: "key", Access: "read"}
+		id := "54064538-8b27-4f18-9739-31221f8704be"
+		var key string
+		e := Executor{vectorTransport: vectorRoundTrip(func(r *http.Request) (*http.Response, error) {
+			b, _ := io.ReadAll(r.Body)
+			if strings.Contains(r.URL.Path, "delete") {
+				if key == "" || !strings.Contains(string(b), key) {
+					t.Fatal("point identity changed")
+				}
+			} else {
+				var body map[string][]struct{ ID string }
+				var raw map[string]json.RawMessage
+				if err := json.Unmarshal(b, &raw); err != nil {
+					t.Fatal(err)
+				}
+				delete(raw, "namespace")
+				points, _ := json.Marshal(raw)
+				if err := json.Unmarshal(points, &body); err != nil {
+					t.Fatal(err)
+				}
+				for _, rows := range body {
+					key = rows[0].ID
+				}
+				if !strings.Contains(string(b), "runloom_scope") || !strings.Contains(string(b), id) {
+					t.Fatal("missing access metadata")
+				}
+			}
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"upsertedCount":1,"status":"ok"}`))}, nil
+		})}
+		if err := e.ChangeDocument(context.Background(), c, "a", id, 1, []string{"doc"}, [][]float64{{1}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.ChangeDocument(context.Background(), c, "a", id, 1, nil, nil); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

@@ -85,3 +85,16 @@ Example LLM step with an input vector of the same dimension as the index.
 ```json
 {"id":"answer","type":"llm","model":"default","prompt":"Summarize the refund rules","vector_search":{"connection_id":"docs","embedding":"${input.embedding}","limit":3,"filter":{"topic":"refunds"}}}
 ```
+
+## Knowledge bases
+
+Each vector connection can also hold a separate team knowledge base. This mode creates embeddings for plain text and Markdown. It uses OpenAI text-embedding-3-small with 1,536 dimensions. Use a dense index with that dimension. For Qdrant use an unnamed vector with cosine distance. Give the connection permission to add, query and delete points. For pgvector, use the table above with SELECT, INSERT and DELETE permissions.
+
+1. Save an OpenAI API key as the team secret `knowledge-openai`. Both the API and worker need outbound access to the OpenAI embeddings endpoint and the vector store.
+2. As a team admin, open **Connections → Vector databases** and choose the knowledge base action on the row. Choose a UTF-8 .txt or .md file and click **Index document**. Use a unique name, up to 120 bytes. Each base supports 100 documents up to 64,000 bytes each. Runloom splits text into passages of up to 1,500 characters, embeds them, and stores the text and vectors at the selected destination.
+3. In an LLM node choose the vector connection, set **Retrieval mode** to **Knowledge base**, enter the search question or an input expression, and select the number of passages. Configure the prompt separately. For example, set the prompt to `Answer ${input.question} using only the supplied passages`. The question, unlike an existing vector search, does not require an embedding input.
+4. Test the workflow. Look for `sources` in the node output. Each entry contains the document name, matching text and score. A failed search or no authorized passages stops the step. An index may take time to reflect new data.
+
+Indexing sends document text to OpenAI. Searching sends the question to OpenAI and matching passages to the configured language model. These calls can incur charges, including during tests. Embedding charges are outside Runloom's language model usage totals. Use documents approved for the entire team. Editors can list documents and use them in workflows. Keep credentials and sensitive personal data out of these files.
+
+To revoke access, a team admin removes the document. Only ready records are eligible for retrieval. Removal excludes the document before deleting its points. If cleanup fails, retry removal from the same row. An interrupted indexing operation can be removed after two minutes. Disabling the connection suspends all retrieval but retains data. Remove all documents before deleting the connection. Removal does not erase past run outputs or recall requests already sent to a provider.

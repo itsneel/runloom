@@ -30,6 +30,12 @@ export class LLMTaskEditor {
     else delete this.step.vector_search;
     this.changed.emit();
   }
+  setMode(managed:boolean){
+    const q=this.step.vector_search;
+    if(!this.editable||!q)return;
+    this.step.vector_search={connection_id:q.connection_id, limit:q.limit,...(managed?{question:'$'+'{input.question}'}:{embedding:'$'+'{input.embedding}'})};
+    this.changed.emit();
+  }
   filterCount(){return Object.keys(this.step.vector_search?.filter??{}).length}
   filterRow():[string,string]|undefined{return Object.entries(this.step.vector_search?.filter??{})[0]}
   filter(key:string,value:string){
