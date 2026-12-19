@@ -10,7 +10,7 @@ Contributions to the Go runtime, Angular studio, JSON contract, examples, and do
 4. Run `make run-temporal`, `make run-go-worker`, `make run-go-api`, and `make run-ui` in separate terminals from the repository root. Open [the studio](http://localhost:4200). Native development defaults to filesystem storage.
 5. Alternatively, run `make docker-up-go` for the Compose stack using PostgreSQL, or `make docker-up-go-mongo` for application storage in MongoDB. Stop it with `make docker-down-go`.
 
-Use synthetic inputs and local credentials. Never include secrets, real customer data, Temporal histories containing private data, or runtime database files in an issue or pull request. See [mounted configuration](docs/deployment.md#mounted-application-configuration) and [the database guide](docs/database.md).
+Use synthetic inputs and local credentials. Never include secrets, real customer data, Temporal histories containing private data, or runtime database files in an issue or pull request. See the [native configuration example](deploy/config.example.yaml), [mounted configuration](docs/deployment.md#mounted-application-configuration), and [database guide](docs/database.md).
 
 ## Commit messages
 

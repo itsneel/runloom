@@ -81,7 +81,7 @@
   },
   "docs/deployment.md": {
     "destination": "content/imported/deployment.md",
-    "sha256": "e4672a2d64ee0713f0cfdb0439877280f45a4893ebe8b0d58022c1281340e9d8"
+    "sha256": "997635f2374a92f28f1dba5c384106c1ce2e45e2a2ac086814df38066591847b"
   },
   "docs/local-development.md": {
     "destination": "content/imported/local-development.md",
@@ -237,7 +237,7 @@
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
-    "sha256": "a9a9d4c17ab153141a33f31d0e5c3cd200f713a3d4584a1f759a02fba680c2d2"
+    "sha256": "bed8e55edd53bf4567d402fd535534007dc82f7bef878884d9c7e40913223dbe"
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
@@ -282,6 +282,10 @@
   "compose/config/README.md": {
     "destination": "content/sources/compose/config/README.md",
     "sha256": "2e059007f059cbbb0d90ddec97a453904f45ac31a4faf6b6a81dc72579b4c469"
+  },
+  "deploy/config.example.yaml": {
+    "destination": "content/sources/deploy/config.example.yaml",
+    "sha256": "4ac4545e6222db9ea9029421cb23221f99429dd13ee58e836e7a2adfc767d792"
   },
   "docs/helm-values.md": {
     "destination": "content/sources/docs/helm-values.md",
