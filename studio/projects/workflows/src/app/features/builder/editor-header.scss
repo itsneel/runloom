@@ -184,7 +184,9 @@
 .graph-toolbar {
   min-height: 44px;
   padding: 5px 16px 5px 22px;
-  flex-wrap: wrap;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: thin;
   justify-content: space-between;
   border-bottom: 1px solid var(--rl-divider);
   font-size: 12px;
@@ -213,9 +215,11 @@
     line-height: 19px;
   }
 }
-.canvas-context, .canvas-actions {
-  flex-wrap: wrap;
-  min-width: 0;
+.canvas-context, .canvas-actions { flex-shrink: 0; }
+@container (max-width: 1160px) {
+  .annotation-label, .node-count { display: none; }
+  .workflow-project-label select { max-width: 115px; }
+  .graph-toolbar button { padding-inline: 5px; }
 }
 .canvas-actions { margin-left: auto; }
 .node-count { color: var(--rl-muted); }
@@ -269,8 +273,6 @@
   .workflow-project-label select { max-width: 84px; padding-right: 18px; }
   .workflow-project-label runloom-icon { display: none; }
   .canvas-panels button { padding-inline: 3px; gap: 4px; }
-  .canvas-context { flex: 1; justify-content: space-between; }
-  .canvas-actions { flex: 1 1 100%; justify-content: flex-end; }
   .view-only { margin-right: auto; }
   .view-only span { max-width: 100px; }
   .unsaved-indicator { max-width: none; margin-left: auto; }

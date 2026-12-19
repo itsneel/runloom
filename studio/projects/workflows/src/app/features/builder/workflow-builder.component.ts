@@ -127,6 +127,15 @@ export class App implements OnInit, OnDestroy {
     return !!this.edit.editLock?.locked && !this.edit.ownsEdit && !this.edit.editingInterrupted && !this.edit.acquiringEdit;
   }
 
+  @ViewChild(WorkflowGraph) private graph?: WorkflowGraph;
+  annotationsHidden = false;
+  async addAnnotation(kind: 'note' | 'section'): Promise<void> {
+    if (!this.edit.canEditWorkflow && !(await this.beginPanelEdit())) return;
+    this.annotationsHidden = false;
+    this.changeDetector.detectChanges();
+    this.graph?.openAnnotation(kind);
+  }
+
   get canBeginPanelEdit(): boolean {
     return this.auth.canEdit() && !this.edit.editingInterrupted && !this.lockedByAnother;
   }
@@ -1094,6 +1103,18 @@ export class App implements OnInit, OnDestroy {
           'signal_handlers must be an array of at most 20 handlers with id, signal_name and steps.',
         );
       }
+      const layout = definition.layout;
+      if (layout !== undefined && (
+        !layout?.positions || typeof layout.positions !== 'object' || Array.isArray(layout.positions) ||
+        (layout.notes !== undefined && (!Array.isArray(layout.notes) || layout.notes.some(note =>
+          !note?.id || typeof note.title !== 'string' || (note.body !== undefined && typeof note.body !== 'string') ||
+          !Number.isFinite(note.position?.x) || !Number.isFinite(note.position?.y) ||
+          !Number.isInteger(note.width) || !Number.isInteger(note.height)))) ||
+        (layout.sections !== undefined && (!Array.isArray(layout.sections) || layout.sections.some(section =>
+          !section?.id || typeof section.title !== 'string' || !Array.isArray(section.members))))
+      )) {
+        throw new Error('Check layout.positions, notes and section members before applying the layout.');
+      }
       if ((!this.isNewWorkflow || this.edit.editingToken) && definition.id !== this.definition.id) {
         throw new Error(
           'The ID of an existing workflow cannot be changed. Create a new workflow to import a copy.',
@@ -1339,6 +1360,20 @@ export class App implements OnInit, OnDestroy {
         ]),
         ...allDefinitionSteps(this.definition).flatMap((step) => [step.id, `@join:${step.id}`]),
       ]);
+      const layout = this.definition.layout;
+      for (const note of layout.notes ?? []) {
+        if (!note.pin || keys.has(note.pin)) continue;
+        const origin = layout.positions[note.pin] ?? this.graph?.scene.nodes.find(node => node.key === note.pin);
+        if (origin) {
+          note.position.x = Math.max(-100000, Math.min(100000, note.position.x + origin.x));
+          note.position.y = Math.max(-100000, Math.min(100000, note.position.y + origin.y));
+        }
+        delete note.pin;
+      }
+      if (layout.sections) layout.sections = layout.sections.filter(section => {
+        section.members = section.members.filter(id => keys.has(id));
+        return section.members.length > 0;
+      });
       for (const key of Object.keys(this.definition.layout.positions))
         if (!keys.has(key)) delete this.definition.layout.positions[key];
     }

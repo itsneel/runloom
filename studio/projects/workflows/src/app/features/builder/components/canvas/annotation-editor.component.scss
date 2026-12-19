@@ -1,0 +1,145 @@
+dialog {
+  box-sizing: border-box;
+  width: min(500px, 94vw);
+  max-height: 90dvh;
+  border: 1px solid var(--rl-border);
+  background: var(--rl-surface);
+  color: var(--rl-ink);
+  box-shadow: var(--rl-shadow-panel);
+  padding: 0;
+  border-radius: 16px;
+  font-size: 14px;
+  &::backdrop {
+    background: #0f172a55;
+    backdrop-filter: blur(5px);
+  }
+}
+header,
+footer,
+.colors {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+header,
+footer {
+  padding: 14px 20px;
+}
+header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--rl-border);
+}
+h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.fields {
+  padding: 20px;
+  display: grid;
+  gap: 18px;
+}
+label,
+fieldset {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-weight: 550;
+}
+fieldset {
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+legend {
+  padding: 0 0 8px;
+}
+small {
+  color: var(--rl-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+button,
+input,
+textarea,
+select {
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--rl-border);
+  font: inherit;
+  border-radius: 8px;
+}
+input:not([type='checkbox']),
+textarea,
+select {
+  padding: 10px;
+  min-width: 0;
+  background: var(--rl-soft);
+  font-weight: 400;
+}
+textarea {
+  line-height: 1.5;
+  resize: vertical;
+}
+.nodes {
+  max-height: 32dvh;
+  overflow: auto;
+}
+.nodes label {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+.nodes label:hover,
+button:enabled:hover {
+  background: var(--rl-soft);
+}
+.nodes label:has(:disabled) {
+  opacity: 0.65;
+}
+input {
+  accent-color: var(--rl-accent);
+}
+button {
+  cursor: pointer;
+  padding: 8px 11px;
+  font-size: 13px;
+  font-weight: 550;
+}
+header button {
+  font-size: 22px;
+  padding: 0 7px;
+  border: none;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.colors button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 28%, var(--rl-surface));
+  border-color: var(--tone);
+}
+.colors button[aria-pressed='true'] {
+  outline: 2px solid var(--tone);
+  outline-offset: 2px;
+}
+footer {
+  border-top: 1px solid var(--rl-border);
+  flex-wrap: wrap;
+}
+footer span {
+  flex: 1;
+}
+.remove {
+  color: var(--rl-danger);
+  border: none;
+}
+.primary,
+.primary:enabled:hover {
+  color: var(--rl-on-accent, white);
+  background: var(--rl-accent);
+}

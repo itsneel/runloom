@@ -90,6 +90,7 @@ func Draft(value model.Definition) (model.Definition, error) {
 			return value, err
 		}
 	}
+	reconcileAnnotations(&value)
 	// Preserve existing defaults for complete drafts, without discarding invalid content.
 	raw, _ = json.Marshal(value)
 	var candidate model.Definition

@@ -300,6 +300,29 @@
             <i></i>{{ connected ? 'Engine ready' : 'Engine offline' }}
           </span>
         }
+        @if (edit.canEditWorkflow || canBeginPanelEdit) {
+          <button type="button" aria-haspopup="dialog" aria-label="Note" title="Add note"
+            [disabled]="versions.saving || projectBusy || edit.acquiringEdit || (definition.layout?.notes?.length || 0) >= 100"
+            (click)="addAnnotation('note')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9l-7 7Zm0 0v-5a2 2 0 0 1 2-2h5"/></svg>
+            <span class="annotation-label">Note</span>
+          </button>
+          <button type="button" aria-haspopup="dialog" aria-label="Section" title="Add section"
+            [disabled]="versions.saving || projectBusy || edit.acquiringEdit || (definition.layout?.sections?.length || 0) >= 50"
+            (click)="addAnnotation('section')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="4 3"/></svg>
+            <span class="annotation-label">Section</span>
+          </button>
+        }
+        @if (definition.layout?.notes?.length || definition.layout?.sections?.length) {
+          <button type="button" [title]="annotationsHidden ? 'Show annotations' : 'Hide annotations'"
+            [attr.aria-label]="annotationsHidden ? 'Show annotations' : 'Hide annotations'"
+            (click)="annotationsHidden = !annotationsHidden">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+              @if (annotationsHidden) { <path d="m3 3 18 18"/> }
+            </svg>
+          </button>
+        }
         @if (edit.canEditWorkflow) {
           @if (edit.ownsEdit) {
             <button type="button" [disabled]="versions.saving || projectBusy" (click)="edit.finishEditing()">
@@ -330,6 +353,9 @@
           [steps]="definition.steps"
           [nodeErrors]="nodeErrors"
           [positions]="definition.layout?.positions || editor.emptyPositions"
+          [layout]="definition.layout"
+          [annotationsHidden]="annotationsHidden"
+          (annotationsChanged)="editor.updateAnnotations($event)"
           [workflowKey]="definition.id"
           [persisted]="!isNewWorkflow"
           [attributionVersion]="attributionVersion"
@@ -552,9 +578,9 @@
               <label class="field"
                 ><span>Node ID <i>used by callbacks</i></span
                 ><input
-                  [(ngModel)]="step.id"
-                  (ngModelChange)="markChanged()"
-                  (change)="editor.updateStep()"
+                  [ngModel]="step.id"
+                  [ngModelOptions]="{ updateOn: 'blur' }"
+                  (ngModelChange)="editor.updateStep($event)"
               /></label>
 
               <p class="rule-note" *ngIf="!editor.nodeConfigurationReady(step)">

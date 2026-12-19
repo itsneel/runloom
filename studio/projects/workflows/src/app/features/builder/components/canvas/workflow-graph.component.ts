@@ -16,20 +16,34 @@ import {
 } from '@angular/core';
 import { UiIcon, WorkflowNodeIcon, workflowNodeAccent } from '@runloom/studio-platform';
 import { WorkflowApiService } from '../../../../core/api/workflow-api.service';
+import { AnnotationEditor, annotationColors } from './annotation-editor.component';
+import { NoteMarkdown } from './note-markdown';
 import { attributionLines } from './node-attribution';
 import type {
+  CanvasLayout,
+  CanvasNote,
+  CanvasSection,
   NodeAttribution,
   WorkflowStep,
   WorkflowSignalHandler,
 } from '../../../../core/models/workflow.types';
 import type { StepLocation } from '../../model/workflow-tree';
-import { buildCanvas, edgeGeometry, NODE_HEIGHT, NODE_WIDTH, zoomAt } from './canvas-layout';
-import type { CanvasEdge, CanvasNode, CanvasScene, Point } from './canvas-layout';
+import {
+  buildCanvas,
+  projectCanvas,
+  layoutPositions,
+  droppedInSection,
+  edgeGeometry,
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  zoomAt,
+} from './canvas-layout';
+import type { CanvasEdge, CanvasNode, CanvasScene, Point, SectionBox } from './canvas-layout';
 
 @Component({
   selector: 'runloom-workflow-graph',
   changeDetection: ChangeDetectionStrategy.Default,
-  imports: [CommonModule, UiIcon, WorkflowNodeIcon],
+  imports: [CommonModule, UiIcon, WorkflowNodeIcon, AnnotationEditor, NoteMarkdown],
   templateUrl: './workflow-graph.component.html',
   styleUrl: './workflow-graph.component.scss',
 })
@@ -145,6 +159,72 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
   @ViewChild('viewport') viewport?: ElementRef<HTMLElement>;
   private readonly cdr = inject(ChangeDetectorRef);
   scene: CanvasScene = { nodes: [], edges: [] };
+  @Input() layout?: CanvasLayout;
+  @Input() annotationsHidden = false;
+  @Output() annotationsChanged = new EventEmitter<CanvasLayout>();
+  @ViewChild(AnnotationEditor) private annotationEditor!: AnnotationEditor;
+  readonly tones = annotationColors;
+  private overrides = new Map<string, boolean>();
+  view = projectCanvas(this.scene);
+  private previousLayout?: CanvasLayout;
+  private hidden = false;
+  private refresh(layout = this.layout): void {
+    this.view = projectCanvas(
+      this.scene,
+      this.annotationsHidden ? undefined : layout,
+      this.overrides,
+    );
+  }
+  openAnnotation(kind: 'note' | 'section', original?: CanvasNote | CanvasSection): void {
+    const el = this.viewport?.nativeElement;
+    if (!el || !this.editable) return;
+    this.dismissTooltip();
+    this.annotationEditor.open(
+      kind,
+      this.scene.nodes,
+      {
+        x: (el.clientWidth / 2 - this.pan.x) / this.zoom,
+        y: (el.clientHeight / 2 - this.pan.y) / this.zoom,
+      },
+      original,
+    );
+  }
+  saveAnnotations(layout: CanvasLayout): void {
+    if (!this.editable) return;
+    this.dismissTooltip();
+    const added = layout.notes?.find(
+      (n) => !this.layout?.notes?.some((previous) => previous.id === n.id && previous.pin === n.pin),
+    );
+    if (added?.pin) {
+      const section = layout.sections?.find((s) => s.members.includes(added.pin!));
+      if (section) {
+        this.overrides.delete(section.id);
+        layout.sections = layout.sections?.map((s) =>
+          s === section ? { ...s, collapsed: false } : s,
+        );
+      }
+    }
+    for (const id of this.overrides.keys()) {
+      if (!layout.sections?.some(section => section.id === id)) this.overrides.delete(id);
+    }
+    this.annotationsChanged.emit(layout);
+    if (added) this.scheduleFit();
+  }
+  toggleSection(section: CanvasSection): void {
+    if (!this.editable) {
+      this.overrides.set(section.id, !section.collapsed);
+      this.refresh();
+      return;
+    }
+    this.overrides.delete(section.id);
+    this.saveAnnotations({
+      positions: {},
+      ...this.layout,
+      sections: this.layout?.sections?.map((s) =>
+        s.id === section.id ? { ...s, collapsed: !section.collapsed } : s,
+      ),
+    });
+  }
   private signature = '';
   private sourceSteps?: WorkflowStep[];
   private documentKey = '';
@@ -154,7 +234,16 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
   pan: Point = { x: 60, y: 180 };
   space = false;
   moving?: StepLocation;
-  gesture?: { pointer: number; start: Point; origin: Point; node?: CanvasNode; moved: boolean };
+  gesture?: {
+    pointer: number;
+    start: Point;
+    origin: Point;
+    node?: CanvasNode;
+    moved: boolean;
+    annotation?:
+      | { note: CanvasNote; resize: boolean; preview?: CanvasLayout }
+      | { nodes: { node: CanvasNode; origin: Point }[] };
+  };
   private suppressClick = false;
 
   ngDoCheck(): void {
@@ -183,7 +272,13 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
       const count = this.scene.nodes.length;
       this.sourceSteps = this.steps;
       this.signature = signature;
+      if (this.gesture?.annotation || this.gesture?.node) this.cancelGesture();
       this.scene = buildCanvas(this.steps, this.positions, this.handlers);
+      if (this.documentKey !== this.workflowKey) {
+        this.overrides.clear();
+        this.annotationEditor?.dialog?.nativeElement.close();
+      }
+      this.refresh();
       const topology = JSON.stringify([
         this.scene.nodes.map((node) => node.key),
         this.scene.edges.map((edge) => [edge.from, edge.to]),
@@ -197,9 +292,15 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
         this.scheduleFit();
       }
     }
+    if (this.previousLayout !== this.layout || this.annotationsHidden !== this.hidden) {
+      if (this.gesture?.annotation) this.cancelGesture();
+      this.previousLayout = this.layout;
+      this.hidden = this.annotationsHidden;
+      this.refresh();
+    }
     if (!this.editable) {
       this.moving = undefined;
-      if (this.gesture?.node) this.cancelGesture();
+      if (this.gesture?.node || this.gesture?.annotation) this.cancelGesture();
     }
   }
   ngAfterViewInit(): void {
@@ -228,15 +329,14 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
     return edge.key;
   }
   geometry(edge: CanvasEdge): ReturnType<typeof edgeGeometry> {
-    return edgeGeometry(
-      this.scene.nodes.find((node) => node.key === edge.from)!,
-      this.scene.nodes.find((node) => node.key === edge.to)!,
-    );
+    return edgeGeometry(this.view.anchors.get(edge.from)!, this.view.anchors.get(edge.to)!);
   }
   get transform(): string {
     return `translate(${this.pan.x}px, ${this.pan.y}px) scale(${this.zoom})`;
   }
   onWheel(event: WheelEvent): void {
+    const body = (event.target as HTMLElement).closest('.note-body');
+    if (body && !event.ctrlKey && !event.metaKey && body.scrollHeight > body.clientHeight) return;
     event.preventDefault();
     this.dismissTooltip();
     if (this.gesture) return;
@@ -276,10 +376,15 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
   center(): void {
     const viewport = this.viewport?.nativeElement;
     if (!viewport || !this.scene.nodes.length || this.gesture) return;
-    const minX = Math.min(...this.scene.nodes.map((n) => n.x)),
-      minY = Math.min(...this.scene.nodes.map((n) => n.y));
-    const maxX = Math.max(...this.scene.nodes.map((n) => n.x + NODE_WIDTH)),
-      maxY = Math.max(...this.scene.nodes.map((n) => n.y + NODE_HEIGHT));
+    const boxes = [
+      ...this.view.nodes.map((n) => ({ x: n.x, y: n.y, width: NODE_WIDTH, height: NODE_HEIGHT })),
+      ...this.view.notes,
+      ...this.view.sections,
+    ];
+    const minX = Math.min(...boxes.map((n) => n.x)),
+      minY = Math.min(...boxes.map((n) => n.y));
+    const maxX = Math.max(...boxes.map((n) => n.x + n.width)),
+      maxY = Math.max(...boxes.map((n) => n.y + n.height));
     this.zoom = Math.max(
       0.15,
       Math.min(
@@ -298,9 +403,8 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
     this.cancelGesture();
     this.positions = {};
     this.scene = buildCanvas(this.steps, {}, this.handlers);
-    this.positions = Object.fromEntries(
-      this.scene.nodes.map((node) => [node.key, { x: node.x, y: node.y }]),
-    );
+    this.positions = layoutPositions(this.scene);
+    this.refresh();
     this.layoutChanged.emit(this.positions);
     this.scheduleFit();
   }
@@ -336,6 +440,22 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
     };
     this.suppressClick = false;
   }
+  startAnnotation(event: PointerEvent, item: CanvasNote | SectionBox, resize = false): void {
+    if (this.space || event.button !== 0) return;
+    event.stopPropagation();
+    if (!this.editable || this.gesture || (event.target as HTMLElement).closest('button')) return;
+    this.dismissTooltip();
+    this.gesture = {
+      pointer: event.pointerId,
+      start: { x: event.clientX, y: event.clientY },
+      origin: { x: 0, y: 0 },
+      moved: false,
+      annotation:
+        'nodes' in item
+          ? { nodes: item.nodes.map((node) => ({ node, origin: { x: node.x, y: node.y } })) }
+          : { note: item, resize },
+    };
+  }
   movePointer(event: PointerEvent): void {
     if (this.gesture && this.tooltip) this.dismissTooltip();
     const gesture = this.gesture;
@@ -347,9 +467,36 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
     this.suppressClick = true;
     this.viewport?.nativeElement.setPointerCapture(event.pointerId);
     event.preventDefault();
-    if (gesture.node) {
+    const action = gesture.annotation;
+    if (action) {
+      const x = Math.round(dx / this.zoom),
+        y = Math.round(dy / this.zoom);
+      const limit = (v: number) => Math.max(-100000, Math.min(100000, v));
+      if ('nodes' in action) {
+        for (const { node, origin } of action.nodes) {
+          node.x = limit(origin.x + x);
+          node.y = limit(origin.y + y);
+        }
+        this.refresh();
+      } else {
+        const note = action.note;
+        const change = action.resize
+          ? {
+              width: Math.min(720, Math.max(180, note.width + x)),
+              height: Math.min(640, Math.max(96, note.height + y)),
+            }
+          : { position: { x: limit(note.position.x + x), y: limit(note.position.y + y) } };
+        action.preview = {
+          positions: {},
+          ...this.layout,
+          notes: this.layout?.notes?.map((n) => (n.id === note.id ? { ...note, ...change } : n)),
+        };
+        this.refresh(action.preview);
+      }
+    } else if (gesture.node) {
       gesture.node.x = Math.max(-100000, Math.min(100000, gesture.origin.x + dx / this.zoom));
       gesture.node.y = Math.max(-100000, Math.min(100000, gesture.origin.y + dy / this.zoom));
+      this.refresh();
     } else this.pan = { x: gesture.origin.x + dx, y: gesture.origin.y + dy };
     this.cdr.markForCheck();
   }
@@ -360,14 +507,31 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
     this.gesture = undefined;
     if (this.viewport?.nativeElement.hasPointerCapture(event.pointerId))
       this.viewport.nativeElement.releasePointerCapture(event.pointerId);
-    if (gesture.moved && gesture.node && this.editable)
-      this.layoutChanged.emit(
-        Object.fromEntries(this.scene.nodes.map((node) => [node.key, { x: node.x, y: node.y }])),
-      );
+    if (!gesture.moved || !this.editable) return;
+    if (gesture.annotation) {
+      this.suppressClick = false;
+      if ('nodes' in gesture.annotation) this.layoutChanged.emit(layoutPositions(this.scene));
+      else if (gesture.annotation.preview) this.saveAnnotations(gesture.annotation.preview);
+    } else if (gesture.node) {
+      const section = droppedInSection(gesture.node, this.view.sections);
+      const positions = layoutPositions(this.scene);
+      if (!section) this.layoutChanged.emit(positions);
+      else
+        this.saveAnnotations({
+          ...this.layout,
+          positions,
+          sections: this.layout?.sections?.map((s) =>
+            s.id === section.id ? { ...s, members: [...s.members, gesture.node!.key] } : s,
+          ),
+        });
+    }
   }
   cancelGesture(): void {
     const gesture = this.gesture;
     if (gesture?.node) Object.assign(gesture.node, gesture.origin);
+    if (gesture?.annotation && 'nodes' in gesture.annotation)
+      for (const { node, origin } of gesture.annotation.nodes) Object.assign(node, origin);
+    if (gesture?.annotation || gesture?.node) this.refresh();
     this.gesture = undefined;
     if (gesture && this.viewport?.nativeElement.hasPointerCapture(gesture.pointer))
       this.viewport.nativeElement.releasePointerCapture(gesture.pointer);
@@ -414,14 +578,13 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
         node.y + (event.key === 'ArrowDown' ? delta : event.key === 'ArrowUp' ? -delta : 0),
       ),
     );
-    this.layoutChanged.emit(
-      Object.fromEntries(this.scene.nodes.map((n) => [n.key, { x: n.x, y: n.y }])),
-    );
+    this.layoutChanged.emit(layoutPositions(this.scene));
   }
   @HostListener('document:keydown', ['$event']) keyDown(event: KeyboardEvent): void {
     if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]'))
       return;
-    if (event.code === 'Space' && this.viewport?.nativeElement.contains(document.activeElement)) {
+    if (event.code === 'Space' && this.viewport?.nativeElement.contains(document.activeElement) &&
+      !(event.target as HTMLElement).closest('button, a')) {
       event.preventDefault();
       this.space = true;
     }

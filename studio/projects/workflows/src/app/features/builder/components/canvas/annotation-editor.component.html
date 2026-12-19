@@ -1,0 +1,106 @@
+<dialog #dialog aria-labelledby="annotation-heading">
+  <form (ngSubmit)="submit('save')">
+    <header>
+      <h2 id="annotation-heading">{{ original ? 'Edit' : 'Add' }} {{ kind }}</h2>
+      <button type="button" aria-label="Close" (click)="dialog.close()">×</button>
+    </header>
+    <div class="fields">
+      <label
+        >{{ kind === 'note' ? 'Title' : 'Section name' }}
+        <input
+          name="title"
+          autofocus
+          required
+          maxlength="100"
+          [(ngModel)]="title"
+          [placeholder]="kind === 'note' ? 'Test data' : 'Customer data'"
+        />
+      </label>
+      @if (kind === 'note') {
+        <label
+          >Note
+          <textarea
+            name="body"
+            rows="5"
+            maxlength="4000"
+            [(ngModel)]="body"
+            placeholder="Add details with **bold text** or a [link](https://example.com)"
+          ></textarea>
+          <small>Markdown and HTTP or HTTPS links supported. {{ body.length }} / 4000</small>
+        </label>
+        <label
+          >Pin to
+          <select name="pin" [(ngModel)]="pin">
+            <option value="">Free on canvas</option>
+            @for (node of choices; track node.key) {
+              <option [value]="node.key">{{ node.label }} · {{ node.key }}</option>
+            }
+          </select>
+        </label>
+      } @else {
+        <fieldset>
+          <legend>Nodes · {{ members.size }} selected</legend>
+          <div class="nodes">
+            @for (node of choices; track node.key) {
+              <label>
+                <input
+                  type="checkbox"
+                  [checked]="members.has(node.key)"
+                  [disabled]="node.disabled"
+                  (change)="
+                    $any($event.target).checked ? members.add(node.key) : members.delete(node.key)
+                  "
+                />
+                {{ node.label }}
+                <small>{{ node.key }} {{ node.disabled ? '· In another section' : '' }}</small>
+              </label>
+            }
+          </div>
+          <small>Each node can belong to one section. Removing a section keeps its nodes.</small>
+        </fieldset>
+      }
+      <fieldset>
+        <legend>Color</legend>
+        <div class="colors">
+          @for (option of colors; track option) {
+            <button
+              type="button"
+              [title]="option"
+              [attr.aria-label]="option"
+              [attr.aria-pressed]="option === color"
+              [style.--tone]="tones[option]"
+              (click)="color = option"
+            >
+              {{ option === color ? '✓' : '' }}
+            </button>
+          }
+        </div>
+      </fieldset>
+    </div>
+    <footer>
+      @if (original) {
+        <button type="button" class="remove" [disabled]="!editable" (click)="submit('remove')">
+          {{ kind === 'note' ? 'Delete' : 'Ungroup' }}
+        </button>
+        @if (kind === 'note') {
+          <button
+            type="button"
+            (click)="submit('duplicate')"
+            [disabled]="!editable || !title.trim() || (layout?.notes?.length || 0) >= 100"
+          >
+            Duplicate
+          </button>
+        }
+      }
+      <span></span>
+      <button type="button" (click)="dialog.close()">Cancel</button>
+      <button
+        class="primary"
+        type="submit"
+        [disabled]="!editable || !title.trim() || (kind === 'section' && !members.size)"
+      >
+        {{ original ? 'Save changes' : 'Add ' + kind }}
+      </button>
+    </footer>
+  </form>
+</dialog>

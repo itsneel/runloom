@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildCanvas,
+  projectCanvas,
+  droppedInSection,
   edgeGeometry,
   zoomAt,
 } from '../src/app/features/builder/components/canvas/canvas-layout.ts';
@@ -168,4 +170,44 @@ test('signal handler entry points are disconnected from main flow and have indep
     scene.nodes.find((n) => n.key === '@handler:on-update').y >
       scene.nodes.find((n) => n.key === 'main-wait').y + 136,
   );
+});
+
+test('collapsed sections redirect boundary edges, keep branches intact and hide only their pins', () => {
+  const scene = buildCanvas(structuredClone(steps));
+  const original = structuredClone(scene);
+  const note = {id: 'info', pin: 'one', width: 200, height: 140, position: {x: 10, y: -200}};
+  const layout = {positions: {}, notes: [note, {...note, id:'free', pin:undefined}],
+    sections: [{id:'processing', members:['fork','one','two','yes'], collapsed:true}]};
+  const view = projectCanvas(scene, layout);
+  assert.equal(view.sections.length, 1);
+  assert.deepEqual(view.nodes.map(n => n.key), ['@trigger','after','@finish']);
+  assert.deepEqual(view.notes.map(n => n.note.id), ['free']);
+  assert.deepEqual(view.edges.map(e => [e.from,e.to]), [
+    ['@trigger','@section:processing'], ['@section:processing','after'], ['after','@finish'],
+  ]);
+  for (const e of view.edges) assert(view.anchors.has(e.from) && view.anchors.has(e.to));
+  const open = projectCanvas(scene, layout, new Map([['processing', false]]));
+  assert.deepEqual(open.edges, scene.edges);
+  assert.equal(layout.sections[0].collapsed, true);
+  assert.deepEqual(scene, original);
+  assert.deepEqual(projectCanvas(scene).nodes, scene.nodes);
+});
+
+test('note offsets follow a dragged member and bounds grow on a new member', () => {
+  const scene = buildCanvas([{id:'first',type:'wait'},{id:'last',type:'wait'}]);
+  const layout = {positions:{},sections:[{id:'group',members:['first']}],
+    notes:[{id:'info',pin:'first',position:{x:0,y:-140}}]};
+  const first = scene.nodes[1], last = scene.nodes[2];
+  const before = projectCanvas(scene,layout);
+  first.x += 40;
+  first.y -= 30;
+  const moved = projectCanvas(scene,layout);
+  assert.equal(moved.notes[0].x,before.notes[0].x+40);
+  assert.equal(moved.notes[0].y,before.notes[0].y-30);
+  assert.equal(droppedInSection(first, moved.sections), undefined);
+  assert.equal(droppedInSection(last, moved.sections), undefined);
+  last.x = first.x + 95;
+  assert.equal(droppedInSection(last, moved.sections).id,'group');
+  layout.sections[0].members.push('last');
+  assert.equal(projectCanvas(scene,layout).sections[0].width, before.sections[0].width + 95);
 });

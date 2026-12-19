@@ -5,11 +5,11 @@
   },
   "docs/workflow-editing.md": {
     "destination": "content/imported/workflow-editing.md",
-    "sha256": "f62ab73834fc3e4f20fac0038cb6852e757c4fb5aa26ccb808f4ac60ac04807a"
+    "sha256": "f0e5ecc4753c23bb0ad825886d9a6e6a3c8c07caf76b6b39857eea89e50fa1a2"
   },
   "docs/json-contract.md": {
     "destination": "content/imported/json-contract.md",
-    "sha256": "8565528a0794d31b4f2d8d19750af137765811abb2a1e1f9fb959ef98891d168"
+    "sha256": "85503a2e246493dfe0a510251210f19ff934c62718db70b489e5c1575d2b22f1"
   },
   "docs/versioning.md": {
     "destination": "content/imported/versioning.md",
@@ -65,7 +65,7 @@
   },
   "docs/mcp.md": {
     "destination": "content/imported/mcp.md",
-    "sha256": "5278b4f8237b46d25a41af2c4968adeb23b5216ed3642f4ffd7739f37e2b2ddf"
+    "sha256": "d9bc47ebef6a87e5aa94332f5081ef726f95ed35a80bf7d2844f43b45ab87ac2"
   },
   "docs/consumer-api.md": {
     "destination": "content/imported/consumer-api.md",
@@ -105,7 +105,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "f5bf9ea04fdbb6f3d690959205580d803b3c2d04182a084ae73bd27aeefdf532"
+    "sha256": "cbe52f516f408ae82a429f827075696f8971785b685c21b568ad4c444c9f2563"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
@@ -117,7 +117,7 @@
   },
   "spec/workflow.schema.json": {
     "destination": "content/contracts/workflow.schema.json",
-    "sha256": "5782c93d535c0822b52e0266aca6a4c82e46d4bd82fd95499bc60578fe292864"
+    "sha256": "b07ce04f68e58b1ae610caddfc757d6ec20dbfb465b0d57979a1c6758e118d11"
   },
   "docs/signal-handlers.md": {
     "destination": "content/sources/docs/signal-handlers.md",
@@ -173,7 +173,7 @@
   },
   "server/assistant/internal/chat/guardrails.txt": {
     "destination": "content/sources/server/assistant/internal/chat/guardrails.txt",
-    "sha256": "ddd7f08e15d1515af9af70d0f5283b6cc96dbb6feb986a8a079cd3f2b6058b9c"
+    "sha256": "82caf454c3ab6b54c47b6c4e1ae9e6c440e6c277ee6afdd738f96899d15cfac9"
   },
   "server/assistant/api/openapi.yaml": {
     "destination": "content/sources/server/assistant/api/openapi.yaml",

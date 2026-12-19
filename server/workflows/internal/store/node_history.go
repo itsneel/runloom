@@ -78,6 +78,14 @@ func nextNodeHistory(previous NodeHistory, d model.Definition, stamp NodeStamp, 
 			}
 		}
 	}
+	if d.Layout != nil {
+		for _, note := range d.Layout.Notes {
+			add("@note:"+note.ID, note)
+		}
+		for _, section := range d.Layout.Sections {
+			add("@section:"+section.ID, section)
+		}
+	}
 	add("@trigger", struct {
 		Trigger model.Trigger
 		Kind    string

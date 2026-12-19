@@ -35,6 +35,9 @@ func TestPromoteBetweenIndependentInstances(t *testing.T) {
 	to, err := prod.g.tenant(ctx, prod.team)
 	require.NoError(t, err)
 	parent := model.Definition{SchemaVersion: "1.0", ID: "intake", Name: "Intake", Steps: []model.Step{{ID: "invoke", Type: "subworkflow", DefinitionID: "child", Version: 1, With: map[string]any{"name": "Example"}}}, Output: "${env.REGION}"}
+	parent.Layout = &model.CanvasLayout{Positions: map[string]model.CanvasPoint{},
+		Notes:    []model.CanvasNote{{ID: "help", Title: "Info", Color: "amber", Pin: "invoke", Position: &model.CanvasPoint{Y: -180}, Width: 230, Height: 130}},
+		Sections: []model.CanvasSection{{ID: "part", Title: "Delegate", Color: "blue", Members: []string{"invoke"}, Collapsed: true}}}
 	_, err = from.backend.SaveDraft(parent)
 	require.NoError(t, err)
 	_, err = from.backend.Publish(parent.ID)
@@ -73,6 +76,10 @@ func TestPromoteBetweenIndependentInstances(t *testing.T) {
 	transferCall(t, prod, "admin", prod.team, "POST", "transfers/apply", b, 200, nil)
 	review()
 	require.True(t, preview.Unchanged)
+	draftVersion := 0
+	imported, err := to.backend.Get(b.ID, &draftVersion)
+	require.NoError(t, err)
+	require.Equal(t, parent.Layout, imported.Layout)
 	commits, err := to.backend.ListCommits("intake", 5)
 	require.NoError(t, err)
 	require.Len(t, commits, 1)
@@ -195,6 +202,16 @@ func TestDuplicateWorkflowTeamAndProjectPermissions(t *testing.T) {
 		require.NoError(t, f.directory.SetMember(ctx, admin, f.org, "", u.Email, "member", false))
 		require.NoError(t, f.directory.SetMember(ctx, admin, f.org, f.team, u.Email, role, false))
 	}
+	source, err := f.g.tenant(ctx, f.team)
+	require.NoError(t, err)
+	version := 0
+	main, err := source.backend.Get("main", &version)
+	require.NoError(t, err)
+	main.Layout = &model.CanvasLayout{Positions: map[string]model.CanvasPoint{},
+		Notes:    []model.CanvasNote{{ID: "help", Title: "Info", Color: "amber", Pin: "@trigger", Position: &model.CanvasPoint{Y: -180}, Width: 230, Height: 130}},
+		Sections: []model.CanvasSection{{ID: "part", Title: "Start", Color: "blue", Members: []string{"@trigger"}, Collapsed: true}}}
+	_, err = source.backend.SaveDraft(main)
+	require.NoError(t, err)
 	b := transferRequest{Mode: "duplicate", SourceID: "main", Version: 0, ID: "copy", Name: "Copy", Team: f.team, Project: "default"}
 	var p struct {
 		Expected string
@@ -221,6 +238,7 @@ func TestDuplicateWorkflowTeamAndProjectPermissions(t *testing.T) {
 	d, err := dest.backend.Get("copy", &zero)
 	require.NoError(t, err)
 	require.Equal(t, "Copy", d.Name)
+	require.Equal(t, main.Layout, d.Layout)
 	b.Name = "Overwrite"
 	transferCall(t, f, "admin", f.team, "POST", "transfers/preview", b, 200, &p)
 	require.NotEmpty(t, p.Problems)

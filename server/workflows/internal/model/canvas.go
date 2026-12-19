@@ -23,3 +23,21 @@ func (p *CanvasPoint) UnmarshalJSON(data []byte) error {
 	p.X, p.Y = *point.X, *point.Y
 	return nil
 }
+
+type CanvasNote struct {
+	ID       string       `json:"id"`
+	Title    string       `json:"title"`
+	Body     string       `json:"body,omitempty"`
+	Color    string       `json:"color"`
+	Position *CanvasPoint `json:"position"`
+	Width    int          `json:"width"`
+	Height   int          `json:"height"`
+	Pin      string       `json:"pin,omitempty"`
+}
+type CanvasSection struct {
+	ID        string   `json:"id"`
+	Title     string   `json:"title"`
+	Color     string   `json:"color"`
+	Members   []string `json:"members"`
+	Collapsed bool     `json:"collapsed,omitempty"`
+}

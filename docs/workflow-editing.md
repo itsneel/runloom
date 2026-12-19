@@ -52,6 +52,17 @@ Positions are saved with the draft and included in commits and published snapsho
 
 The graph component keeps its Angular logic, HTML and SCSS in separate files inside the independent workflows application. Run `npm test` and `npm run build` there. `scripts/graph-builder-smoke.mjs` uses a development Studio, a synthetic session and mocked APIs to verify zoom, panning, free positioning, connectors, unchanged execution order, branch editing, duplication, save/reload and read-only controls. It does not prove a deployed runtime is updated.
 
+## Notes and sections
+
+Use **Note** or **Section** in the canvas toolbar. Editors can start editing from either control when the draft is available. Each completed edit participates in undo, redo and draft autosave. Notes and sections travel with the definition through publishing, duplication, export and import. They have no effect on execution. Anyone who can read the definition can read the notes. Keep credentials and private data out of them.
+
+1. Choose **Note**, enter a title and optional Markdown, pick a color and choose **Free on canvas** or a node under **Pin to**. HTTP and HTTPS links open in another tab. Drag the title to move the note or its lower corner to resize it. A pinned note follows its node. Hover or focus a saved note to see who created or last changed it. Use **•••** to edit, duplicate or delete it.
+2. Choose **Section**, enter a name and select one or more nodes. A node belongs to at most one section. Drag the header to move the group. Drop an ungrouped node inside an expanded section or edit the membership using **•••**. The boundary adjusts automatically. **Ungroup** keeps the nodes.
+3. Use the chevron to collapse a section. Incoming and outgoing lines connect to its compact card. Expand it to see internal steps and pinned notes. A viewer can expand it temporarily. **Hide annotations** shows the complete workflow without notes or boundaries. **Show annotations** restores the annotated view.
+4. Ask Lumi to “Group the lookup and transform nodes under Customer data and pin a yellow note to the lookup reminding us to use a sandbox ID.” Clients using the [Model Context Protocol](mcp.md) can edit the same [layout fields](json-contract.md#canvas-layout).
+
+Deploy the updated workflow API before Studio or Lumi writes annotations. Older servers can reject these optional fields. Existing workflows need no migration.
+
 ## Studio confirmation dialogs
 
 Studio uses a shared Angular modal for unsaved changes, project creation/rename, draft restoration, schedule deletion, member removal, and secret replacement, deletion, rotation or revocation. Destructive actions initially focus Cancel; Escape cancels, Tab stays inside the modal, and closing returns focus to the triggering control. Project names are validated inline. A pending decision is canceled when its owning screen is destroyed or its management team changes, and additional confirmations are not queued.

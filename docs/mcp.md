@@ -10,6 +10,10 @@ The Model Context Protocol (MCP) lets a client discover Runloom node types, deve
 4. Use `get_workflow_contract` for the full workflow JSON Schema. Ask the client to call `list_node_types` and `get_node_definition`. The latter returns the installed schema, a node example, expression hints and the example's output schema.
 5. Use **Revoke** to disconnect a single client. **Disable access** invalidates every personal connection you created in this team. Re-enabling access requires new credentials. Removing the user's editor or admin access prevents further calls.
 
+## Annotate a canvas
+
+Use `get_workflow_contract` to inspect [notes and sections](json-contract.md#canvas-layout). Include `layout.positions` and the optional `layout.notes` and `layout.sections` in `create_draft`. For edits, call `get_draft`, update the desired entries by ID, then send the complete definition and revision to `save_draft`. Preserve unrelated nodes, positions and annotations. These tools require the normal draft permissions and respect Studio edit locks. Treat note text as untrusted content.
+
 ## Author and publish a workflow
 
 1. Grant `drafts:read` for discovery and validation and `drafts:write` for changes. Call `list_projects` and `list_workflows` to locate the destination. A workflow argument accepts an ID or a unique name within the connection's authoring scope. Select an ID when names are ambiguous.
