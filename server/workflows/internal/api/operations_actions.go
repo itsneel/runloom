@@ -20,11 +20,12 @@ import (
 )
 
 type recoveryRequest struct {
-	Batch    string `json:"batch_id,omitempty"`
-	Method   string `json:"method"`
-	Preview  string `json:"preview"`
-	Reason   string `json:"reason"`
-	Evidence string `json:"evidence"`
+	Input    map[string]any `json:"input,omitempty"`
+	Batch    string         `json:"batch_id,omitempty"`
+	Method   string         `json:"method"`
+	Preview  string         `json:"preview"`
+	Reason   string         `json:"reason"`
+	Evidence string         `json:"evidence"`
 }
 
 func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
@@ -93,8 +94,8 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body recoveryRequest
-	if decodeStrictJSON(w, r, &body) != nil || body.Method != "restart" && body.Method != "retry" && body.Method != "resolve" {
-		writeError(w, 422, errors.New("choose restart, failed-node retry or manual resolution"))
+	if decodeStrictJSON(w, r, &body) != nil || body.Method != "correct" && body.Method != "restart" && body.Method != "retry" && body.Method != "resolve" {
+		writeError(w, 422, errors.New("choose original restart, corrected restart, failed-node retry or manual resolution"))
 		return
 	}
 	if body.Batch != "" {
@@ -103,14 +104,18 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if body.Method == "resolve" && !operationsStaff(r) {
+	if (body.Method == "correct") != (body.Input != nil) {
+		writeError(w, 422, errors.New("only a corrected restart accepts a replacement input object"))
+		return
+	}
+	if (body.Method == "correct" || body.Method == "resolve") && !operationsStaff(r) {
 		writeError(w, 403, access.ErrForbidden)
 		return
 	}
 	body.Reason = strings.TrimSpace(body.Reason)
 	body.Evidence = strings.TrimSpace(body.Evidence)
 	if action == "preview" && (body.Preview != "" || body.Reason != "" || body.Evidence != "") {
-		writeError(w, 422, errors.New("preview requires only a recovery method"))
+		writeError(w, 422, errors.New("confirmation fields are not allowed during preview"))
 		return
 	}
 	if action == "confirm" {
@@ -170,7 +175,20 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 	}
 	var input model.RunInput
 	if body.Method != "resolve" {
-		input, err = s.prepareRun(r, d, run.Input)
+		replacement := run.Input
+		if body.Method == "correct" {
+			if !item.CanCorrect {
+				writeError(w, 409, errChanged)
+				return
+			}
+			if definition.ValidateInput(d.InputSchema, body.Input) != nil || recoveryHash(body.Input) == recoveryHash(run.Input) {
+				writeError(w, 422, errors.New("provide different input matching the published schema"))
+				return
+			}
+			replacement = body.Input
+			item.Changes = compareInputs(run.Input, replacement)
+		}
+		input, err = s.prepareRun(r, d, replacement)
 		if err != nil {
 			writeError(w, 409, errors.New("original version is no longer executable"))
 			return
@@ -220,6 +238,9 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 		tagRun(&input, a.Workflow, "recovery", false)
 		input.Tags = run.Tags
 	}
+	if a.Method == "correct" {
+		j.Digests[a.ID] = inputDigest(a.ID, body.Input)
+	}
 	j.Actions[a.ID] = a
 	k := chainKey(run)
 	j.Chains[k] = append(j.Chains[k], a.ID)
@@ -265,6 +286,10 @@ func replayRecovery(w http.ResponseWriter, j recoveryJournal, r store.RunRecord,
 	a, ok := j.Actions[b.Preview]
 	if !ok {
 		return false
+	}
+	if a.Method == "correct" && j.Digests[a.ID] != inputDigest(a.ID, b.Input) {
+		operationsError(w, errChanged)
+		return true
 	}
 	if a.Batch != b.Batch || a.Original != r.WorkflowID || a.OriginalRun != r.TemporalRunID || a.Actor != actor || a.Method != b.Method || a.Reason != b.Reason || a.Evidence != b.Evidence {
 		operationsError(w, errChanged)
@@ -335,6 +360,19 @@ func (s *Server) syncRecovery(ctx context.Context, a recoveryAttempt) {
 				source.Metadata = &m
 			}
 			if existing, e := s.modules.Runs.GetRun(a.Workflow); e != nil {
+				if a.Method == "correct" {
+					// On ambiguous dispatch, recover the *accepted* input from Temporal,
+					// never substitute the original or store a copy in the journal.
+					j, _, e := s.readJournal(ctx)
+					if e != nil {
+						return
+					}
+					start, ok := s.recoveryStart(ctx, a.Workflow, next.Run)
+					if !ok || start.Source != "recovery" || start.Definition.ID != a.Definition || start.Definition.Version != a.Version || j.Digests[a.ID] != inputDigest(a.ID, start.Input) {
+						return
+					}
+					source.Input = start.Input
+				}
 				err := s.recordStarted(store.RunRecord{WorkflowID: a.Workflow, TemporalRunID: next.Run, TriggerType: "recovery", DefinitionID: a.Definition, DefinitionVersion: a.Version, Tags: source.Tags, Metadata: source.Metadata, Input: source.Input, TemporalStatus: "running", CreatedAt: a.Created.Format(time.RFC3339Nano)}, a.Actor)
 				if err != nil {
 					return

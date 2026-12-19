@@ -167,6 +167,11 @@
                 Preview restart
               </button>
             }
+            @if (d.can_correct) {
+              <button [disabled]="submitting" (click)="openCorrection()">
+                Restart with corrected input
+              </button>
+            }
             @if (d.can_resolve) {
               <button [disabled]="submitting" (click)="review('resolve')">Resolve manually</button>
             }
@@ -177,6 +182,10 @@
               <p>
                 Applies to every failed run of this published version. Safety checks always apply.
               </p>
+              <label class="choice"
+                ><input type="checkbox" [(ngModel)]="policy.corrected_enabled" />Allow editors and
+                admins to restart with corrected input</label
+              >
               <label class="choice"
                 ><input type="checkbox" [(ngModel)]="policy.bulk_enabled" />Allow enabled retries
                 and restarts in bulk</label
@@ -206,10 +215,7 @@
                 /></label>
               </div>
               <h3>Viewer access</h3>
-              <p>
-                Selected viewers can inspect these failures and use enabled recovery methods on
-                eligible runs.
-              </p>
+              <p>Selected viewers may use enabled retries and original-input restarts only.</p>
               @for (member of d.viewers; track member.user_id) {
                 <label class="choice"
                   ><input
@@ -248,6 +254,9 @@
                   {{ a.reused?.join(', ') || 'no earlier outputs' }}
                 </p>
               }
+              @if (a.method === 'correct') {
+                <p>Full restart · Corrected input</p>
+              }
               @if (a.batch_id) {
                 <small>Batch · {{ a.batch_id }}</small>
               }
@@ -278,86 +287,130 @@
   </div>
 </main>
 <dialog #dialog aria-labelledby="plan-title" (cancel)="$event.preventDefault(); dismiss()">
-  @if (preview; as p) {
-    @if (discard) {
-      <h2 id="plan-title">Discard your recovery notes?</h2>
-      <div class="actions">
-        <button (click)="discard = false">Keep editing</button
-        ><button (click)="dismiss(true)">Discard</button>
-      </div>
-    } @else {
-      <h2 id="plan-title">
-        {{
-          p.method === 'retry'
+  @if (discard) {
+    <h2 id="plan-title">Discard your recovery notes?</h2>
+    <div class="actions">
+      <button (click)="discard = false">Keep editing</button
+      ><button (click)="dismiss(true)">Discard</button>
+    </div>
+  } @else if (correcting) {
+    <h2 id="plan-title">Replace run input</h2>
+    <strong>{{ detail?.name }} · v{{ detail?.version }}</strong>
+    <p>
+      Enter the complete JSON object. Omitted fields will be removed. Keep secrets out of run input.
+      The new input will be visible in Run history.
+    </p>
+    <label
+      >Replacement input<textarea
+        spellcheck="false"
+        autofocus
+        [disabled]="submitting"
+        [(ngModel)]="replacement"
+        rows="9"
+      ></textarea>
+    </label>
+    @if (correctionError) {
+      <p role="alert">{{ correctionError }}</p>
+    }
+    <div class="actions">
+      <button [disabled]="submitting" (click)="dismiss()">Cancel</button>
+      <button
+        class="primary"
+        [disabled]="submitting || !replacement.trim()"
+        (click)="previewCorrection()"
+      >
+        Preview changes
+      </button>
+    </div>
+  } @else if (preview; as p) {
+    <h2 id="plan-title">
+      {{
+        p.method === 'correct'
+          ? 'Restart with corrected input?'
+          : p.method === 'retry'
             ? 'Retry failed node?'
             : p.method === 'restart'
               ? 'Restart entire workflow?'
               : 'Resolve outside Runloom?'
-        }}
-      </h2>
-      <strong>{{ p.plan.name }} · v{{ p.plan.version }}</strong>
-      <p>{{ p.plan.workflow_id }} · {{ p.plan.run_id }}</p>
-      @if (p.method === 'retry') {
-        <div class="warning">
-          Start at <strong>{{ p.plan.first }}</strong> and continue to the end. Reused outputs ·
-          {{ p.plan.reused?.join(', ') || 'None' }}.
-          @if (p.plan.email_retry) {
-            The mail server rejected the original message before transmission. This retry sends a
-            real email.
-          }
-        </div>
-      } @else if (p.method === 'restart') {
-        <div class="warning">
-          Starts a new run at <strong>{{ p.plan.first }}</strong> with the original input. No
-          outputs are reused. All steps run again. No external calls were detected.
-        </div>
-      } @else {
-        <div class="warning">
-          Confirm you verified the outcome. This closes the failure without executing any steps. The
-          original run stays failed.
-        </div>
-        @if (p.plan.effects.length) {
-          <p>Verify · {{ p.plan.effects.join(', ') }}</p>
-        }
-        <label
-          >Evidence reference<input
-            [(ngModel)]="evidence"
-            maxlength="500"
-            placeholder="Incident or reconciliation reference"
-            required
-        /></label>
-      }
-      <label>Reason<input autofocus [(ngModel)]="reason" maxlength="500" required /></label>
-      <p>
-        Visible to authorized operators. Omit sensitive data. Confirm by
-        {{ p.expires | date: 'mediumTime' }}.
-      </p>
-      @if (confirmationError) {
-        <p role="alert">{{ confirmationError }}</p>
-      }
-      <div class="actions">
-        <button [disabled]="submitting" (click)="dismiss()">
-          {{ stale ? 'Close and refresh' : 'Cancel' }}
-        </button>
-        <button
-          class="primary"
-          [disabled]="
-            submitting || stale || !reason.trim() || (p.method === 'resolve' && !evidence.trim())
-          "
-          (click)="confirm(p)"
-        >
-          {{
-            submitting
-              ? 'Submitting…'
-              : p.method === 'retry'
-                ? 'Retry node'
-                : p.method === 'restart'
-                  ? 'Restart workflow'
-                  : 'Confirm resolution'
-          }}
-        </button>
+      }}
+    </h2>
+    <strong>{{ p.plan.name }} · v{{ p.plan.version }}</strong>
+    <p>{{ p.plan.workflow_id }} · {{ p.plan.run_id }}</p>
+    @if (p.method === 'correct') {
+      <div class="warning">
+        A new execution starts at {{ p.plan.first }}. No outputs are reused. The original run and
+        input stay unchanged.
       </div>
+      @if (p.plan.input_changes; as diff) {
+        <h3>Top-level input changes</h3>
+        <p>
+          {{ diff.changed }} changed · {{ diff.added }} added · {{ diff.removed }} removed. Values
+          are hidden.
+        </p>
+      }
+      <button [disabled]="submitting || stale" (click)="preview = undefined; correcting = true">
+        Edit replacement
+      </button>
+    } @else if (p.method === 'retry') {
+      <div class="warning">
+        Start at <strong>{{ p.plan.first }}</strong> and continue to the end. Reused outputs ·
+        {{ p.plan.reused?.join(', ') || 'None' }}.
+        @if (p.plan.email_retry) {
+          The mail server rejected the original message before transmission. This retry sends a real
+          email.
+        }
+      </div>
+    } @else if (p.method === 'restart') {
+      <div class="warning">
+        Starts a new run at <strong>{{ p.plan.first }}</strong> with the original input. No outputs
+        are reused. All steps run again. No external calls were detected.
+      </div>
+    } @else {
+      <div class="warning">
+        Confirm you verified the outcome. This closes the failure without executing any steps. The
+        original run stays failed.
+      </div>
+      @if (p.plan.effects.length) {
+        <p>Verify · {{ p.plan.effects.join(', ') }}</p>
+      }
+      <label
+        >Evidence reference<input
+          [(ngModel)]="evidence"
+          maxlength="500"
+          placeholder="Incident or reconciliation reference"
+          required
+      /></label>
     }
+    <label>Reason<input autofocus [(ngModel)]="reason" maxlength="500" required /></label>
+    <p>
+      Visible to authorized operators. Omit sensitive data. Confirm by
+      {{ p.expires | date: 'mediumTime' }}.
+    </p>
+    @if (confirmationError) {
+      <p role="alert">{{ confirmationError }}</p>
+    }
+    <div class="actions">
+      <button [disabled]="submitting" (click)="dismiss()">
+        {{ stale ? 'Close and refresh' : 'Cancel' }}
+      </button>
+      <button
+        class="primary"
+        [disabled]="
+          submitting || stale || !reason.trim() || (p.method === 'resolve' && !evidence.trim())
+        "
+        (click)="confirm(p)"
+      >
+        {{
+          submitting
+            ? 'Submitting…'
+            : p.method === 'retry'
+              ? 'Retry node'
+              : p.method === 'restart' || p.method === 'correct'
+                ? 'Restart workflow'
+                : 'Confirm resolution'
+        }}
+      </button>
+    </div>
   }
 </dialog>
 

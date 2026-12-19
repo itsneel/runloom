@@ -8806,6 +8806,27 @@
                     "email_retry": {
                       "type": "boolean"
                     },
+                    "can_correct": {
+                      "type": "boolean"
+                    },
+                    "input_changes": {
+                      "type": "object",
+                      "properties": {
+                        "added": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "removed": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "changed": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "additionalProperties": false
+                    },
                     "policy": {
                       "$ref": "#/components/schemas/RecoveryPolicy"
                     },
@@ -8955,7 +8976,7 @@
           "Runs"
         ],
         "summary": "Set policy, preview or confirm recovery",
-        "description": "Required access: Team editor, admin or viewer granted access for the specific published version. Use the original workflow ID. For bulk retry or restart, send the same batch_id UUID for each independent preview and confirmation. Admins set policy per version. Preview returns a five-minute confirmation ID. Confirm with that ID and a reason. Only editors and admins can resolve, with evidence. Repeat the same confirmation after a lost response. Refresh on conflict.",
+        "description": "Required access: Team editor, admin or viewer granted access for the specific published version. Use the original workflow ID. For bulk retry or restart, send the same batch_id UUID for each independent preview and confirmation. Admins set policy per version. Only editors and admins may use correct with a complete replacement input object on preview and confirm. Preview returns a five-minute confirmation ID. Confirm with that ID and a reason. Only editors and admins can resolve, with evidence. Repeat the same confirmation after a lost response. Refresh on conflict.",
         "x-required-role": "Team editor, admin or viewer granted access for the specific published version",
         "parameters": [
           {
@@ -9019,7 +9040,8 @@
                           "enum": [
                             "restart",
                             "retry",
-                            "resolve"
+                            "resolve",
+                            "correct"
                           ]
                         },
                         "plan": {
@@ -9171,8 +9193,13 @@
                         "enum": [
                           "restart",
                           "retry",
-                          "resolve"
+                          "resolve",
+                          "correct"
                         ]
+                      },
+                      "input": {
+                        "type": "object",
+                        "additionalProperties": true
                       },
                       "batch_id": {
                         "type": "string"
@@ -9191,8 +9218,13 @@
                         "enum": [
                           "restart",
                           "retry",
-                          "resolve"
+                          "resolve",
+                          "correct"
                         ]
+                      },
+                      "input": {
+                        "type": "object",
+                        "additionalProperties": true
                       },
                       "batch_id": {
                         "type": "string"
@@ -26305,6 +26337,9 @@
           "bulk_enabled": {
             "type": "boolean"
           },
+          "corrected_enabled": {
+            "type": "boolean"
+          },
           "operators": {
             "type": "array",
             "items": {
@@ -26366,7 +26401,8 @@
             "enum": [
               "restart",
               "retry",
-              "resolve"
+              "resolve",
+              "correct"
             ]
           },
           "actor": {
@@ -26470,6 +26506,27 @@
           },
           "email_retry": {
             "type": "boolean"
+          },
+          "can_correct": {
+            "type": "boolean"
+          },
+          "input_changes": {
+            "type": "object",
+            "properties": {
+              "added": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "removed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "changed": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
           }
         },
         "additionalProperties": false
