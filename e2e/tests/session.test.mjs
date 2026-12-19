@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loginAction } from "../session.mjs";
 
-test("only submit the local Keycloak login form", () => {
+test("RUN-SES-01 only submit the local Keycloak login form", () => {
   const form = (url) => '<form id="kc-form-login" action="' + url + '">';
   assert.equal(
     loginAction(
@@ -19,14 +19,14 @@ test("only submit the local Keycloak login form", () => {
   }
 });
 import { filter } from "../results.mjs";
-test("smoke and module filters intersect", () => {
+test("RUN-SES-02 smoke and module filters intersect", () => {
   const use = filter("e2e-smoke", "workflows", "");
   assert(use("api", "publish", "workflows", true));
   assert(!use("api", "publish", "workflows", false));
   assert(!use("api", "secret", "management", true));
 });
 
-test("quick includes the smoke subset and excludes regression-only scenarios", () => {
+test("RUN-SES-03 quick includes the smoke subset and excludes regression-only scenarios", () => {
   const use = filter("e2e-quick", "all", "");
   assert(use("ui", "Open", "auth", true));
   assert(use("api", "Create", "auth", false, true));

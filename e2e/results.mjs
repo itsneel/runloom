@@ -10,18 +10,21 @@ import {
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
-export function filter(target, module, state) {
+export function filter(target, module, state, selector = "") {
   const retry = target === "e2e-failed";
   const last = state + "/last.json";
   if (retry && !existsSync(last)) throw Error("No previous run");
   const failed = retry
     ? JSON.parse(readFileSync(last))
         .filter((t) => !t.ok)
-        .map((t) => t.id)
+        .map((t) => t.caseId ?? t.id)
     : [];
   if (retry && !failed.length) throw Error("No failed tests to rerun");
-  return (suite, name, group, smoke, quick) =>
-    (!retry || failed.includes(suite + "/" + name)) &&
+  return (suite, name, group, smoke, quick, caseId, suiteId) =>
+    (!selector || selector === caseId || selector === suiteId) &&
+    (!retry ||
+      failed.includes(caseId) ||
+      failed.includes(suite + "/" + name)) &&
     (module === "all" || group === module) &&
     (target !== "e2e-smoke" || smoke) &&
     (target !== "e2e-quick" || smoke || quick);
@@ -47,17 +50,19 @@ export function report(state, id, results) {
     const [suite, name] = r.id.split("/");
     const entry = {
       uuid,
-      name,
+      name: r.caseId + " " + name,
       historyId,
       fullName: r.id,
-      testCaseId: historyId,
+      testCaseId: r.caseId,
       status: r.ok ? "passed" : "failed",
       stage: "finished",
       start: r.start,
       stop: r.stop,
       labels: [
         { name: "suite", value: suite },
-        { name: "subSuite", value: r.group },
+        { name: "subSuite", value: r.suiteId + " " + r.group },
+        { name: "suiteId", value: r.suiteId },
+        { name: "caseId", value: r.caseId },
       ],
       attachments,
       statusDetails: { message: r.issue || "" },
@@ -75,7 +80,14 @@ export function report(state, id, results) {
   writeFileSync(join(dir, "images.json"), process.env.E2E_IMAGES);
   writeFileSync(
     join(state, "last.json"),
-    JSON.stringify(results.map(({ id, ok }) => ({ id, ok }))),
+    JSON.stringify(
+      results.map(({ id, suiteId, caseId, ok }) => ({
+        id,
+        suiteId,
+        caseId,
+        ok,
+      })),
+    ),
   );
   execFileSync(
     "node_modules/.bin/allure",
