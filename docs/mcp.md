@@ -21,10 +21,10 @@ The Model Context Protocol (MCP) lets a client discover Runloom node types, deve
 
 ## Build a grouped approval without supplying IDs
 
-1. Call `list_projects` to find the destination project. Call `list_review_groups` with `drafts:read` to discover active group names in the connection's team. The result is an array of distinct names.
-2. Call `get_node_definition` with `{"type":"approval"}`. Its example groups invoice and evidence fields. Replace the example's `review_group` with the chosen group name. The example prefills the amount from the numeric workflow input `amount`.
+1. Call `list_projects` to find the destination project. Call `list_review_groups` with `drafts:read` to discover the team's active [review group IDs](review-dashboard.md#set-up-a-review-team). Each ID stays the same when the group is renamed. The list can include groups without reviewers.
+2. Call `get_node_definition` with `{"type":"approval"}`. Its example groups invoice and evidence fields. Replace the example's `review_group` with the chosen group ID. The example prefills the amount from the numeric workflow input `amount`.
 3. For connection-backed evidence uploads, call `list_storage_connections` with `connections:read`. Match the desired name in `items`, check `writable`, and copy its returned `id` to `review_upload.connection_id`. The optional `default_id` follows the team's storage settings. An empty result means there is no configured destination visible to this team. If several destinations fit, ask the author to choose by name.
-4. Call `create_draft` with the discovered project and workflow definition. Use the returned workflow ID in `get_draft`, then pass the saved definition to `validate_draft`. If there are no active groups, add a reviewer to a group before creating a group-routed draft.
+4. Call `create_draft` with the discovered project and workflow definition. Use the returned workflow ID in `get_draft`, then pass the saved definition to `validate_draft`. If there are no active groups, ask a Studio team editor or admin to create one and assign a reviewer before routing approvals.
 
 ## Connect a service account
 

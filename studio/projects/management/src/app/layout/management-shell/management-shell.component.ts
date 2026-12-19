@@ -1,3 +1,4 @@
+import { ReviewGroups } from '../../features/review-groups/review-groups.component';
 import { Webhooks } from '../../features/webhooks/webhooks.component';
 import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import { CommonModule } from '@angular/common';
@@ -38,7 +39,7 @@ type TeamMember = Member & { inherited?: boolean };
 
 @Component({
   selector: 'runloom-management',
-  imports: [FieldValidation,
+  imports: [FieldValidation, ReviewGroups,
     TableAction,
     CommonModule,
     FormsModule,
@@ -62,6 +63,12 @@ export class Management implements OnChanges, OnDestroy {
   @Input() managementSection: ManagementSection | 'webhooks' = 'teams';
   @Input() orgId = '';
   @Input() teamId = '';
+  readonly teamTabs = [
+    { id: 'studio-members', label: 'Studio members' },
+    { id: 'review-groups', label: 'Review groups' },
+    { id: 'review-members', label: 'Review members' },
+  ] as const;
+  teamTab: 'studio-members' | 'review-groups' | 'review-members' = 'studio-members';
   configurationView: 'secrets' | 'variables' = 'secrets';
   @ViewChild(WorkflowSecrets) private secrets?: WorkflowSecrets;
   @ViewChild(Connections) private connections?: Connections;
@@ -126,13 +133,16 @@ export class Management implements OnChanges, OnDestroy {
   async selectTeam(id: string): Promise<void> {
     await this.bridge.host?.selectTeam(id);
   }
-  switchConfigurationTab(event: KeyboardEvent, secrets: HTMLButtonElement, variables: HTMLButtonElement): void {
+  switchConfigurationTab(event: KeyboardEvent): void {
+    const tabs = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const at = tabs.indexOf(event.target as HTMLButtonElement);
+    if (at < 0) return;
     let next: HTMLButtonElement;
     switch (event.key) {
-      case 'ArrowLeft':
-      case 'ArrowRight': next = event.target === secrets ? variables : secrets; break;
-      case 'Home': next = secrets; break;
-      case 'End': next = variables; break;
+      case 'ArrowLeft': next = tabs[(at + tabs.length - 1) % tabs.length]; break;
+      case 'ArrowRight': next = tabs[(at + 1) % tabs.length]; break;
+      case 'Home': next = tabs[0]; break;
+      case 'End': next = tabs[tabs.length - 1]; break;
       default: return;
     }
     event.preventDefault();
