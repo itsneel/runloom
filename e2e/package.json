@@ -1,0 +1,17 @@
+{
+  "name": "@runloom/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --test tests/*.test.mjs",
+    "format": "prettier --no-error-on-unmatched-pattern --write '*.mjs' tests ui",
+    "format:check": "prettier --no-error-on-unmatched-pattern --check '*.mjs' tests ui"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.0.0",
+    "allure": "3.34.1",
+    "prettier": "3.9.9",
+    "typescript": "6.0.2"
+  }
+}

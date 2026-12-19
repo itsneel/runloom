@@ -23,3 +23,6 @@ var/
 
 # Generated Graphify output
 /graphify-out/
+
+/e2e/.results/
+/e2e/test-results/
