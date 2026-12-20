@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"time"
 
@@ -26,7 +25,7 @@ func Serve(ctx context.Context, handler http.Handler) error {
 	if err != nil {
 		return err
 	}
-	defer telemetry.Close() //nolint:contextcheck // SDK shutdown owns its own flush context.
+	defer telemetry.Close()
 	handler = telemetry.Wrap(handler)
 	s := &http.Server{
 		Addr:              config.FromEnv().APIAddress,
@@ -49,11 +48,11 @@ func Serve(ctx context.Context, handler http.Handler) error {
 			ReadHeaderTimeout: 5 * time.Second,
 			IdleTimeout:       60 * time.Second,
 		}
-		defer closeServer(private)
+		defer private.Close()
 		go func() {
 			if err := identity.Serve(private); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				privateErr <- err
-				closeServer(s)
+				_ = s.Close()
 			}
 		}()
 	}
@@ -61,11 +60,9 @@ func Serve(ctx context.Context, handler http.Handler) error {
 	go func() {
 		select {
 		case <-ctx.Done():
-			c, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+			c, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
-			if err := s.Shutdown(c); err != nil {
-				log.Print("gateway shutdown failed")
-			}
+			_ = s.Shutdown(c)
 		case <-done:
 		}
 	}()
@@ -88,13 +85,5 @@ func reply(w http.ResponseWriter, v any, e error) {
 		w.WriteHeader(503)
 		v = map[string]string{"error": "dependent service unavailable"}
 	}
-	if err := json.NewEncoder(w).Encode(v); err != nil {
-		log.Print("gateway response write failed")
-	}
-}
-
-func closeServer(server *http.Server) {
-	if err := server.Close(); err != nil {
-		log.Print("gateway listener close failed")
-	}
+	_ = json.NewEncoder(w).Encode(v) //nolint:errcheck // A failed response write cannot be retried.
 }

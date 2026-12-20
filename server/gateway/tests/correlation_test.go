@@ -21,9 +21,7 @@ func TestGatewayReplacesPublicIDAndPreservesDownstreamCorrelation(t *testing.T) 
 		}
 		// A response cannot override the edge's canonical request ID.
 		w.Header().Set(obs.RequestIDHeader, "spoofed-response")
-		if _, err := io.WriteString(w, downstreamID); err != nil {
-			t.Error(err)
-		}
+		_, _ = io.WriteString(w, downstreamID)
 	}))
 	defer downstream.Close()
 	for _, key := range []string{
@@ -49,7 +47,7 @@ func TestGatewayReplacesPublicIDAndPreservesDownstreamCorrelation(t *testing.T) 
 		"/api/v1/runs",
 		"/api/v1/studio/assistant/conversations",
 	} {
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+		r := httptest.NewRequest("GET", path, nil)
 		r.Header.Set(obs.RequestIDHeader, strings.Repeat("a", 32))
 		r.Header.Set("X-Runloom-Service", "auth")
 		r.Header.Set("X-Runloom-Actor", "admin")

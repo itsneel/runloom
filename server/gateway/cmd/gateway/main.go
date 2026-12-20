@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"log"
 	"os"
 	"os/signal"
@@ -20,21 +19,14 @@ func main() {
 	if err := config.Initialize(); err != nil {
 		log.Fatal(err)
 	}
-	if err := run(); err != nil {
-		log.Fatal(err)
-	}
-}
-
-func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	handler, err := services.NewGateway()
 	if err != nil {
-		return err
+		log.Fatal(err)
 	}
 	log.Print("Runloom gateway listening")
 	if err := services.Serve(ctx, handler); err != nil {
-		return errors.New("gateway stopped")
+		log.Fatal("gateway stopped")
 	}
-	return nil
 }

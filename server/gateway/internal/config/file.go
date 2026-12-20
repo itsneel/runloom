@@ -53,7 +53,7 @@ func Initialize() error {
 		}
 	}
 	if file := values["RUNLOOM_DATABASE_URL_FILE"]; file != "" {
-		secret, err := os.ReadFile(file) //nolint:gosec // G304: operator-mounted credential path.
+		secret, err := os.ReadFile(file)
 		if err != nil || len(secret) > 65536 || len(bytes.TrimSpace(secret)) == 0 {
 			return errors.New("cannot read database credential file; content omitted")
 		}
@@ -76,12 +76,13 @@ func Value(name string) string {
 }
 
 func readConfig(path string, values map[string]string) error {
-	file, err := os.Open(path) //nolint:gosec // G304: startup paths come from the operator.
+	file, err := os.Open(path)
 	if err != nil {
 		return errors.New("cannot open mounted application configuration")
 	}
+	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, 1048577))
-	if closeErr := file.Close(); err != nil || closeErr != nil || len(data) > 1048576 {
+	if err != nil || len(data) > 1048576 {
 		return errors.New("cannot read application configuration or file exceeds 1 MiB")
 	}
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
@@ -90,7 +91,7 @@ func readConfig(path string, values map[string]string) error {
 		return errors.New("invalid application YAML configuration; content omitted")
 	}
 	var extra any
-	if !errors.Is(decoder.Decode(&extra), io.EOF) {
+	if decoder.Decode(&extra) != io.EOF {
 		return errors.New("application configuration must contain one YAML document")
 	}
 	for key, value := range entries {

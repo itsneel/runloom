@@ -6,9 +6,9 @@ Dependencies are pinned in go.mod and committed in vendor. The authentication SD
 
 ## Go formatting and linting
 
-Run these commands inside `server/gateway`. The [module policy](.golangci.yml) uses golangci-lint 2.16.0. On Linux and macOS with AMD64 or ARM64, the first invocation downloads the pinned release from GitHub and verifies its SHA-256 checksum before caching it. For offline builds, place that version on `PATH` or run `make setup-quality` while connected.
+Run these commands in `server/gateway`. The first run installs golangci-lint 2.16.0 with `go install` under the ignored `bin/` directory. Run `make setup-quality` while connected to prepare the tool and verify the [module configuration](.golangci.yml).
 
-1. `make format` groups imports, wraps long expressions toward 100 columns and separates functions and methods by a blank line. Keep related struct fields together and preserve the order of existing fields.
-2. `make quality` checks formatting and lint rules without rewriting files. It enforces a 120-column limit, declaration and function order, error handling and resource cleanup. `make build` and pull request CI run these checks. Tests and handwritten mocks are included. Generated code and vendored dependencies are excluded from style checks.
-3. `make lint-report` reports function length, nesting and complexity for review. These findings are advisory.
-4. In a full repository clone, run `make install-hooks` at the repository root. The commit hook formats staged Gateway Go files and stops if formatting would overwrite unstaged edits. The push hook checks the Gateway snapshot being pushed. A standalone service checkout can run the Make targets directly.
+1. `make format` runs gofumpt, goimports and golines. The formatter targets 100 columns and allows adjacent one-line functions. Keep related struct fields together and preserve the order of existing fields.
+2. `make quality` checks formatting and the module-wide lint rules, including a 120-column limit and declaration order. Native builds and pull requests require these checks. Tests and handwritten mocks are included. Generated code and vendored dependencies are excluded from style checks.
+3. `make lint-changes BASE_SHA=origin/master` checks changed lines for unchecked errors, context propagation, error wrapping, code quality and security findings. Pull requests use the base commit. `make lint-report` lists existing findings and complexity warnings for review.
+4. Run `make install-hooks` at the repository root once per trusted clone. The commit hook formats staged Gateway Go files and protects partial edits. The push hook checks the Gateway snapshot being pushed.

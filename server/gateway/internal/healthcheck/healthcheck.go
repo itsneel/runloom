@@ -2,7 +2,6 @@
 package healthcheck
 
 import (
-	"context"
 	"net/http"
 	"time"
 )
@@ -18,15 +17,12 @@ func Handle(args []string) (handled bool, code int) {
 		return true, 2
 	}
 	client := &http.Client{Timeout: 4 * time.Second}
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, args[1], nil)
+	response, err := client.Get(args[1])
 	if err != nil {
 		return true, 1
 	}
-	response, err := client.Do(req)
-	if err != nil {
-		return true, 1
-	}
-	if err := response.Body.Close(); err != nil || response.StatusCode != http.StatusOK {
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
 		return true, 1
 	}
 	return true, 0

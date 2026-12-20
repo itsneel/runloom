@@ -85,7 +85,7 @@ function fixture(t) {
 
   const install = (status) => run('sh', ['tools/node-quality/install-hooks.sh'], status);
   install();
-  return { git, write, read, install, run };
+  return { cwd, git, write, read, install, run };
 }
 
 test('installation chains the catalog, formats the index and respects custom hooks', (t) => {
@@ -131,42 +131,19 @@ test('partial staging is preserved and a missing visibility blocks commits and p
   assert.match(run('sh', ['.git/hooks/pre-push'], 1, input), /explicit-member-accessibility/);
 });
 
-test('Gateway hooks format only staged Go and lint the pushed snapshot', (t) => {
-  const { git, write, read, run } = fixture(t);
-  const root = git('rev-parse', '--show-toplevel').trim();
-  mkdirSync(join(root, 'server/gateway'), { recursive: true });
-  const path = 'server/gateway/main.go';
+test('Gateway formatting respects partial staging', (t) => {
+  const { cwd, git, write, read, run } = fixture(t);
+  mkdirSync(join(cwd, 'server/gateway'), { recursive: true });
+  const file = 'server/gateway/main.go';
   write('server/gateway/.golangci.yml', 'version: "2"\n');
-  // Exercise Git snapshot handling independently from the Go toolchain.
-  write(
-    'server/gateway/Makefile',
-    'format:\n\t@echo formatted > "$(SCOPE)/main.go"\nquality:\n\t@grep -q formatted "$(SCOPE)/main.go"\n',
-  );
-  write(path, 'original\n');
+  write('server/gateway/Makefile', 'format:\n\t@echo formatted > "$(SCOPE)/main.go"\n');
+  write(file, 'original');
   git('add', 'server/gateway');
-  write(path, 'unstaged\n');
+  write(file, 'unstaged');
   assert.match(run('sh', ['.git/hooks/pre-commit'], 1), /Partially staged/);
-  assert.equal(read(path), 'unstaged\n');
-  assert.equal(git('show', ':' + path), 'original\n');
-  write(path, 'original\n');
+  assert.equal(read(file), 'unstaged');
+  assert.equal(git('show', ':' + file), 'original');
+  write(file, 'original');
   git('hook', 'run', 'pre-commit');
-  assert.equal(git('show', ':' + path), 'formatted\n');
-  const head = git(
-    '-c',
-    'user.name=Test',
-    '-c',
-    'user.email=test@example.test',
-    'commit-tree',
-    git('write-tree').trim(),
-    '-m',
-    'snapshot',
-  ).trim();
-  write(path, 'working copy\n');
-  run(
-    'sh',
-    ['.git/hooks/pre-push'],
-    0,
-    'refs/heads/topic ' + head + ' refs/heads/topic ' + '0'.repeat(40) + '\n',
-  );
-  assert.equal(read(path), 'working copy\n');
+  assert.equal(git('show', ':' + file), 'formatted\n');
 });

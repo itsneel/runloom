@@ -2,9 +2,7 @@ package services
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -94,17 +92,14 @@ func NewGateway() (http.Handler, error) {
 					Transport:     probes[endpoint],
 					CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 				}
-				req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"/readyz", nil)
-				if err != nil {
-					reply(w, nil, ErrUnavailable)
-					return
-				}
+				req, _ := http.NewRequestWithContext(ctx, "GET", endpoint+"/readyz", nil)
 				resp, err := client.Do(req)
 				if err != nil {
 					reply(w, nil, ErrUnavailable)
 					return
 				}
-				if err := resp.Body.Close(); err != nil || resp.StatusCode != http.StatusOK {
+				resp.Body.Close()
+				if resp.StatusCode != 200 {
 					reply(w, nil, ErrUnavailable)
 					return
 				}
@@ -137,27 +132,17 @@ func NewGateway() (http.Handler, error) {
 			strings.HasPrefix(r.URL.Path, "/api/v1/runs/") &&
 			strings.Contains(r.URL.Path, "/callbacks/") {
 			controller := http.NewResponseController(w)
-			deadline := time.Now().Add(6 * time.Minute)
-			checkDeadline(controller.SetReadDeadline(deadline))
-			checkDeadline(controller.SetWriteDeadline(deadline))
+			_ = controller.SetReadDeadline(time.Now().Add(6 * time.Minute))
+			_ = controller.SetWriteDeadline(time.Now().Add(6 * time.Minute))
 			filesProxy.ServeHTTP(w, r)
 			return
 		}
 		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/studio/runs/") &&
 			strings.HasSuffix(r.URL.Path, "/files.zip") {
-			checkDeadline(
-				http.NewResponseController(w).SetWriteDeadline(time.Now().Add(10 * time.Minute)),
-			)
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(10 * time.Minute))
 			filesProxy.ServeHTTP(w, r)
 			return
 		}
 		proxy.ServeHTTP(w, r)
 	}), nil
-}
-
-// Preserve streaming through wrappers that do not expose deadline controls.
-func checkDeadline(err error) {
-	if err != nil && !errors.Is(err, http.ErrNotSupported) {
-		log.Print("gateway could not extend transfer deadline")
-	}
 }

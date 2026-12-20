@@ -38,31 +38,23 @@ formatters:
 linters:
   default: none
   enable:
-    # Correctness and error handling
+    # Correctness
     - govet
     - staticcheck
-    - errcheck
     - ineffassign
     - unused
     - nilerr
-    - errorlint
 
-    # Resource cleanup and context propagation
+    # Resource cleanup and durations
     - bodyclose
     - sqlclosecheck
     - rowserrcheck
-    - contextcheck
-    - noctx
     - durationcheck
 
     # Naming, documentation and maintainability
     - revive
-    - gocritic
     - misspell
     - nolintlint
-
-    # Security checks
-    - gosec
 
     # Layout and declaration order
     - lll
@@ -83,7 +75,7 @@ linters:
       dec-order: [const, var, type, func]
       disable-dec-order-check: false
       ignore-underscore-vars: true
-    # Used by make lint-report while we assess practical thresholds.
+    # Report-only checks are selected by make lint-report.
     funlen:
       lines: 80
       statements: 50

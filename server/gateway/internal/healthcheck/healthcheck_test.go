@@ -57,15 +57,12 @@ func TestHTTPResponses(t *testing.T) {
 }
 
 func TestConnectionFailure(t *testing.T) {
-	var lc net.ListenConfig
-	listener, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	address := listener.Addr().String()
-	if err := listener.Close(); err != nil {
-		t.Fatal(err)
-	}
+	listener.Close()
 	if handled, code := healthcheck.Handle(
 		[]string{"healthcheck", "http://" + address},
 	); !handled ||
