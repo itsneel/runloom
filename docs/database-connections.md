@@ -88,6 +88,10 @@ Example LLM step with an input vector of the same dimension as the index.
 
 ## Knowledge bases
 
+Runloom indexes a document when a team admin uploads it. When a workflow asks a question, the LLM node searches the same vector database and checks which passages the team can still access before sending them to the language model.
+
+![Document indexing and question retrieval converge at vector search. The model receives authorized passages and the prompt, and the node returns an answer with sources.](diagrams/knowledge-base.svg)
+
 Each vector connection can also hold a separate team knowledge base. This mode creates embeddings for plain text and Markdown. It uses OpenAI text-embedding-3-small with 1,536 dimensions. Use a dense index with that dimension. For Qdrant use an unnamed vector with cosine distance. Give the connection permission to add, query and delete points. For pgvector, use the table above with SELECT, INSERT and DELETE permissions.
 
 1. Save an OpenAI API key as the team secret `knowledge-openai`. Both the API and worker need outbound access to the OpenAI embeddings endpoint and the vector store.

@@ -73,7 +73,7 @@ test('only packaged local diagrams render as linked images', async () => {
     assert.match(blocked.html, /Fallback/);
     assert.doesNotMatch(blocked.html, /<img/);
   }
-  for (const name of ['callback-requests', 'callback-upload-modes']) {
+  for (const name of ['callback-requests', 'callback-upload-modes', 'knowledge-base']) {
     const file = `sources/docs/diagrams/${name}.svg`;
     assert.equal(await read('public/generated/' + file), await read('content/' + file));
   }

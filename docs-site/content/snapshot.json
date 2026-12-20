@@ -25,7 +25,7 @@
   },
   "docs/database-connections.md": {
     "destination": "content/imported/database-connections.md",
-    "sha256": "486d28077bcc93b2a4605223756e4aab621c3311c75026d9cee8f89ab59d2e3d"
+    "sha256": "0e0f88f75d45d038955a6676c4314b8c1be9f6871b756d4748c05ac9f9d86c6d"
   },
   "docs/storage-credentials.md": {
     "destination": "content/imported/storage-credentials.md",
@@ -326,6 +326,10 @@
   "docs/diagrams/callback-upload-modes.svg": {
     "destination": "content/sources/docs/diagrams/callback-upload-modes.svg",
     "sha256": "878c79dfa3433bbb4d3f897afce5ae6cb16c80b9cc4aba835d9c7e83034c3407"
+  },
+  "docs/diagrams/knowledge-base.svg": {
+    "destination": "content/sources/docs/diagrams/knowledge-base.svg",
+    "sha256": "8a57d3cdca7af8a7dd8797dea07f383432081647207358a11060fea87143412e"
   },
   "LICENSE": {
     "destination": "LICENSE",
