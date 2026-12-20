@@ -12,6 +12,6 @@ import { workflowNodeAccent } from './workflow-node-colors';
   },
 })
 export class WorkflowNodeIcon {
-  @Input({ required: true }) type?: string;
+  @Input({ required: true }) public type?: string;
   protected readonly accent = workflowNodeAccent;
 }

@@ -10,16 +10,9 @@
       (input)="query.set(search.value)"
     />
   </label>
-  <span
-    >Open a card to review it, or drag an available card to Mine to claim
-    it.</span
-  >
+  <span>Open a card to review it, or drag an available card to Mine to claim it.</span>
 </div>
-<div
-  class="board"
-  role="region"
-  [attr.aria-label]="'Review board for ' + group()"
->
+<div class="board" role="region" [attr.aria-label]="'Review board for ' + group()">
   @for (lane of lanes(); track lane.name) {
     <section
       [attr.aria-label]="lane.name"
@@ -31,10 +24,10 @@
       <h2>
         {{ lane.name }} <span>{{ lane.cards.length }}</span>
       </h2>
-      @if (dragged() && lane.name === "Mine") {
+      @if (dragged() && lane.name === 'Mine') {
         <div class="drop">Drop to claim</div>
       }
-      @for (item of lane.cards; track item.task.run + ":" + item.task.task_id) {
+      @for (item of lane.cards; track item.task.run + ':' + item.task.task_id) {
         @let t = item.task;
         <button
           class="ticket"
@@ -45,15 +38,13 @@
           (dragend)="endDrag()"
           (click)="openTask.emit(t)"
         >
-          <span class="definition"
-            ><runloom-icon name="workflow" />{{ t.definition }}</span
-          >
+          <span class="definition"><runloom-icon name="workflow" />{{ t.definition }}</span>
           <strong>{{ t.prompt }}</strong>
           <span class="chips">
             @if (t.draft_run) {
               <span class="draft-chip">Draft workflow</span>
             }
-            @if (t.has_draft && lane.name === "Mine") {
+            @if (t.has_draft && lane.name === 'Mine') {
               <span class="draft-chip">Saved draft</span>
             }
             @if (item.overdue) {
@@ -72,27 +63,26 @@
           @if (t.due_at || t.expires_at) {
             <span class="meta" [class.overdue]="item.overdue">
               <runloom-icon name="calendar" />
-              {{ t.due_at ? "Due" : "Expires" }}
-              {{ t.due_at || t.expires_at | date: "MMM d, HH:mm" }}
+              {{ t.due_at ? 'Due' : 'Expires' }}
+              {{ t.due_at || t.expires_at | date: 'MMM d, HH:mm' }}
             </span>
           }
-          @if (lane.name !== "Available") {
+          @if (lane.name !== 'Available') {
             <span class="meta"
-              ><runloom-icon name="team" />Claimed until
-              {{ t.claim_until | date: "HH:mm" }}</span
+              ><runloom-icon name="team" />Claimed until {{ t.claim_until | date: 'HH:mm' }}</span
             >
           }
         </button>
       } @empty {
-        <p>{{ query().trim() ? "No matching cards" : "No reviews here" }}</p>
+        <p>{{ query().trim() ? 'No matching cards' : 'No reviews here' }}</p>
       }
     </section>
   }
   <section data-lane="Completed" aria-label="Completed">
     <h2>
-      Completed <span>{{ completed().length }}{{ next() ? "+" : "" }}</span>
+      Completed <span>{{ completed().length }}{{ next() ? '+' : '' }}</span>
     </h2>
-    @for (t of completed(); track t.run + ":" + t.task) {
+    @for (t of completed(); track t.run + ':' + t.task) {
       <button
         class="ticket"
         [disabled]="busy()"
@@ -100,9 +90,7 @@
         (click)="openHistory.emit(t)"
         title="Open run timeline"
       >
-        <span class="definition"
-          ><runloom-icon name="workflow" />{{ t.definition }}</span
-        >
+        <span class="definition"><runloom-icon name="workflow" />{{ t.definition }}</span>
         <strong>{{ outcome()[t.operation] || t.operation }}</strong>
         <span class="chips">
           @if (t.draft_run) {
@@ -113,29 +101,20 @@
           }
         </span>
         <span class="meta"><runloom-icon name="team" />{{ t.actor }}</span>
-        <span class="meta"
-          ><runloom-icon name="calendar" />{{
-            t.at | date: "MMM d, HH:mm"
-          }}</span
-        >
+        <span class="meta"><runloom-icon name="calendar" />{{ t.at | date: 'MMM d, HH:mm' }}</span>
       </button>
     } @empty {
       <p>
         {{
           query().trim()
-            ? "No matching cards"
-            : "No completed reviews on this
-      page"
+            ? 'No matching cards'
+            : 'No completed reviews on this
+      page'
         }}
       </p>
     }
     @if (next()) {
-      <button
-        class="more"
-        type="button"
-        [disabled]="busy()"
-        (click)="more.emit()"
-      >
+      <button class="more" type="button" [disabled]="busy()" (click)="more.emit()">
         Load more
       </button>
     }

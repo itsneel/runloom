@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-test('Assistant prepares the current schema before each tool and supports a prepared offline copy', t => {
+test('Assistant prepares the current schema before each tool and supports a prepared offline copy', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'runloom-schema-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const repo = join(dir, 'repo');
@@ -17,8 +25,14 @@ test('Assistant prepares the current schema before each tool and supports a prep
     copyFileSync(new URL('../../' + file, import.meta.url), join(repo, file));
   }
   // Stand in for both tools and record the bytes available at invocation.
-  writeFileSync(join(service, 'probe'), '#!/bin/sh\ncat internal/chat/workflow.schema.json > observed\n', { mode: 0o755 });
-  const make = (cwd, target) => spawnSync('make', [target, 'GO=./probe', 'DOCKER=./probe'], { cwd, encoding: 'utf8' });
+  writeFileSync(
+    join(service, 'probe'),
+    '#!/bin/sh\ncat internal/chat/workflow.schema.json > observed\n',
+    { mode: 0o755 },
+  );
+
+  const make = (cwd, target) =>
+    spawnSync('make', [target, 'GO=./probe', 'DOCKER=./probe'], { cwd, encoding: 'utf8' });
   for (const target of ['build', 'test', 'run', 'vet', 'race', 'docker-build']) {
     const data = JSON.stringify({ title: target });
     writeFileSync(source, data);

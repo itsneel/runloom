@@ -10,6 +10,7 @@ const browser = await chromium.launch({
 let phase = 'desktop navigation';
 try {
   const errors = [];
+
   async function login(email, password) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 720 } }),
       page = await context.newPage();

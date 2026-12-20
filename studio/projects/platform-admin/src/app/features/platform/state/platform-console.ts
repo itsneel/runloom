@@ -8,21 +8,23 @@ import {
 } from '../services/platform-api';
 
 export class PlatformConsoleState {
-  readonly busy = signal(false);
-  readonly error = signal('');
-  readonly notice = signal('');
-  readonly organizations = signal<OrganizationMetadata[]>([]);
-  readonly staff = signal<StaffMember[]>([]);
-  readonly events = signal<PlatformEvent[]>([]);
-  readonly health = signal<Health | undefined>(undefined);
-  readonly total = signal(0);
-  readonly offset = signal(0);
-  readonly organizationSettings = signal<{ max_children: number; maximum: number } | undefined>(
-    undefined,
-  );
+  public readonly busy = signal(false);
+  public readonly error = signal('');
+  public readonly notice = signal('');
+  public readonly organizations = signal<OrganizationMetadata[]>([]);
+  public readonly staff = signal<StaffMember[]>([]);
+  public readonly events = signal<PlatformEvent[]>([]);
+  public readonly health = signal<Health | undefined>(undefined);
+  public readonly total = signal(0);
+  public readonly offset = signal(0);
+  public readonly organizationSettings = signal<
+    { max_children: number; maximum: number } | undefined
+  >(undefined);
   private generation = 0;
-  constructor(private readonly api: PlatformApi) {}
-  clear(): void {
+
+  public constructor(private readonly api: PlatformApi) {}
+
+  public clear(): void {
     this.generation++;
     this.error.set('');
     this.notice.set('');
@@ -34,7 +36,8 @@ export class PlatformConsoleState {
     this.busy.set(false);
     this.organizationSettings.set(undefined);
   }
-  async load(section: string, offset = 0, configureOrganizations = false): Promise<void> {
+
+  public async load(section: string, offset = 0, configureOrganizations = false): Promise<void> {
     const generation = ++this.generation;
     this.busy.set(true);
     this.error.set('');

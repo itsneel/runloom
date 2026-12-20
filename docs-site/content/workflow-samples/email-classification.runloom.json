@@ -19,9 +19,7 @@
           "minLength": 1
         }
       },
-      "required": [
-        "text"
-      ]
+      "required": ["text"]
     },
     "steps": [
       {
@@ -38,12 +36,7 @@
         },
         "llm_task": {
           "kind": "classify",
-          "labels": [
-            "billing",
-            "support",
-            "sales",
-            "other"
-          ]
+          "labels": ["billing", "support", "sales", "other"]
         }
       }
     ],

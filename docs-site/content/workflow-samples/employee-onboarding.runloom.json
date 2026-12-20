@@ -19,9 +19,7 @@
           "minLength": 1
         }
       },
-      "required": [
-        "employee"
-      ]
+      "required": ["employee"]
     },
     "steps": [
       {

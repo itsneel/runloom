@@ -26,11 +26,17 @@ try {
   const layout = page.getByRole('group', { name: 'Run layout' });
   await layout.waitFor();
   assert.deepEqual(await layout.getByRole('button').allTextContents(), ['Tree', 'List']);
-  assert.equal(await layout.getByRole('button', { name: 'Tree' }).getAttribute('aria-pressed'), 'true');
+  assert.equal(
+    await layout.getByRole('button', { name: 'Tree' }).getAttribute('aria-pressed'),
+    'true',
+  );
   await layout.getByRole('button', { name: 'List' }).click();
   await page.waitForURL((url) => url.searchParams.get('view') === 'list');
   await page.reload();
-  const button = page.locator('runloom-run-history table').getByRole('button', {name: /^Open run /}).first();
+  const button = page
+    .locator('runloom-run-history table')
+    .getByRole('button', { name: /^Open run / })
+    .first();
   const dialog = page.getByRole('dialog', { name: 'Run details' });
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 800 });
@@ -76,7 +82,10 @@ try {
     temporal_status: 'completed',
     created_at: '2026-12-18T00:00:00Z',
     metadata: { root_execution_id: ids[0] },
-    state: { parent_workflow_id: ids[i - 1], child_workflows: ids[i + 1] ? { next: ids[i + 1] } : {} },
+    state: {
+      parent_workflow_id: ids[i - 1],
+      child_workflows: ids[i + 1] ? { next: ids[i + 1] } : {},
+    },
   }));
   let familyRequests = 0;
   await page.route('**/runs?*', (route) => {
@@ -93,6 +102,7 @@ try {
   await layout.getByRole('button', { name: 'Tree' }).click();
   await page.getByRole('button', { name: 'Open run parent' }).click();
   const related = dialog.getByRole('region', { name: 'Related runs' });
+
   const open = (id) => related.getByRole('button', { name: 'Open run ' + id, exact: true });
   await open('grandchild').waitFor();
   await related.getByRole('button', { name: 'Collapse child' }).click();

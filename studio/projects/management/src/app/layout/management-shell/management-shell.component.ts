@@ -40,14 +40,17 @@ type TeamMember = Member & { inherited?: boolean };
 
 @Component({
   selector: 'runloom-management',
-  imports: [FieldValidation, ReviewGroups,
+  imports: [
+    FieldValidation,
+    ReviewGroups,
     TableAction,
     CommonModule,
     FormsModule,
     ServiceAccounts,
     WorkflowSecrets,
     WorkflowVariables,
-    Connections, Webhooks,
+    Connections,
+    Webhooks,
     CostAnalytics,
     BudgetPolicies,
     Notice,
@@ -62,16 +65,16 @@ type TeamMember = Member & { inherited?: boolean };
   styleUrl: './management-shell.component.scss',
 })
 export class Management implements OnChanges, OnDestroy {
-  @Input() managementSection: ManagementSection | 'webhooks' | 'operations' = 'teams';
-  @Input() orgId = '';
-  @Input() teamId = '';
-  readonly teamTabs = [
+  @Input() public managementSection: ManagementSection | 'webhooks' | 'operations' = 'teams';
+  @Input() public orgId = '';
+  @Input() public teamId = '';
+  public readonly teamTabs = [
     { id: 'studio-members', label: 'Studio members' },
     { id: 'review-groups', label: 'Review groups' },
     { id: 'review-members', label: 'Review members' },
   ] as const;
-  teamTab: 'studio-members' | 'review-groups' | 'review-members' = 'studio-members';
-  configurationView: 'secrets' | 'variables' = 'secrets';
+  public teamTab: 'studio-members' | 'review-groups' | 'review-members' = 'studio-members';
+  public configurationView: 'secrets' | 'variables' = 'secrets';
   @ViewChild(WorkflowSecrets) private secrets?: WorkflowSecrets;
   @ViewChild(Connections) private connections?: Connections;
   @ViewChild(BudgetPolicies) private budgets?: BudgetPolicies;
@@ -81,30 +84,31 @@ export class Management implements OnChanges, OnDestroy {
   @ViewChild(Organizations) private organizations?: Organizations;
   @ViewChild(RunHistoryDashboard) private runs?: RunHistoryDashboard;
   private readonly injector = inject(Injector);
-  readonly auth = inject(AuthService);
+  public readonly auth = inject(AuthService);
   private readonly bridge = inject(WorkspaceBridge);
   private readonly cd = inject(ChangeDetectorRef);
   private readonly dialogs = injectDialogs();
-  readonly manage = true;
-  busy = false;
-  memberSearch = '';
+  public readonly manage = true;
+  public busy = false;
+  public memberSearch = '';
   private membersGeneration = 0;
-  error = '';
-  notice = '';
-  teamName = '';
-  teamRename?: { org: string; team: string; original: string; name: string };
-  orgEmail = '';
-  teamEmail = '';
-  candidateSearch = '';
-  candidateError = '';
-  bulkRole = 'viewer';
-  candidates: string[] = [];
-  selectedEmails = new Set<string>();
-  orgRole = 'member';
-  teamRole = 'viewer';
-  orgMembers: Member[] = [];
-  teamMembers: TeamMember[] = [];
-  get pageTitle(): string {
+  public error = '';
+  public notice = '';
+  public teamName = '';
+  public teamRename?: { org: string; team: string; original: string; name: string };
+  public orgEmail = '';
+  public teamEmail = '';
+  public candidateSearch = '';
+  public candidateError = '';
+  public bulkRole = 'viewer';
+  public candidates: string[] = [];
+  public selectedEmails = new Set<string>();
+  public orgRole = 'member';
+  public teamRole = 'viewer';
+  public orgMembers: Member[] = [];
+  public teamMembers: TeamMember[] = [];
+
+  public get pageTitle(): string {
     return {
       teams: 'Teams & access',
       organization: 'Organization',
@@ -120,7 +124,8 @@ export class Management implements OnChanges, OnDestroy {
       schedules: 'Workflow schedules',
     }[this.managementSection];
   }
-  ngOnChanges(): void {
+
+  public ngOnChanges(): void {
     this.teamRename = undefined;
     this.selectedEmails.clear();
     this.candidateSearch = '';
@@ -130,33 +135,48 @@ export class Management implements OnChanges, OnDestroy {
     this.notice = '';
     void this.loadMembers();
   }
-  ngOnDestroy(): void {
+
+  public ngOnDestroy(): void {
     this.membersGeneration++;
   }
-  async selectTeam(id: string): Promise<void> {
+
+  public async selectTeam(id: string): Promise<void> {
     await this.bridge.host?.selectTeam(id);
   }
-  switchConfigurationTab(event: KeyboardEvent): void {
-    const tabs = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+
+  public switchConfigurationTab(event: KeyboardEvent): void {
+    const tabs = Array.from(
+      (event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    );
     const at = tabs.indexOf(event.target as HTMLButtonElement);
     if (at < 0) return;
     let next: HTMLButtonElement;
     switch (event.key) {
-      case 'ArrowLeft': next = tabs[(at + tabs.length - 1) % tabs.length]; break;
-      case 'ArrowRight': next = tabs[(at + 1) % tabs.length]; break;
-      case 'Home': next = tabs[0]; break;
-      case 'End': next = tabs[tabs.length - 1]; break;
-      default: return;
+      case 'ArrowLeft':
+        next = tabs[(at + tabs.length - 1) % tabs.length];
+        break;
+      case 'ArrowRight':
+        next = tabs[(at + 1) % tabs.length];
+        break;
+      case 'Home':
+        next = tabs[0];
+        break;
+      case 'End':
+        next = tabs[tabs.length - 1];
+        break;
+      default:
+        return;
     }
     event.preventDefault();
     next.click();
     next.focus();
   }
 
-  async openManagement(section: ManagementSection): Promise<void> {
+  public async openManagement(section: ManagementSection): Promise<void> {
     await this.bridge.host?.openManagement(section);
   }
-  async openScheduledRun(id: string): Promise<void> {
+
+  public async openScheduledRun(id: string): Promise<void> {
     const team = this.teamId;
     await this.bridge.host?.openManagement('runs');
     afterNextRender(
@@ -166,12 +186,19 @@ export class Management implements OnChanges, OnDestroy {
       { injector: this.injector },
     );
   }
-  async confirmDiscard(): Promise<boolean> {
+
+  public async confirmDiscard(): Promise<boolean> {
     const draft = this.teamRename;
-    if (draft && draft.name.trim() !== draft.original &&
-        !(await this.dialogs.confirm('Leave without saving the team name?', {
-          title: 'Discard team name change?', confirmText: 'Discard changes', cancelText: 'Keep editing',
-        }))) return false;
+    if (
+      draft &&
+      draft.name.trim() !== draft.original &&
+      !(await this.dialogs.confirm('Leave without saving the team name?', {
+        title: 'Discard team name change?',
+        confirmText: 'Discard changes',
+        cancelText: 'Keep editing',
+      }))
+    )
+      return false;
     if (this.organizations && !(await this.organizations.confirmDiscard())) return false;
     if (this.connections && !(await this.connections.confirmDiscard())) return false;
     if (this.schedules && !(await this.schedules.confirmDiscard())) return false;
@@ -180,38 +207,49 @@ export class Management implements OnChanges, OnDestroy {
     if (this.secrets && !(await this.secrets.confirmDiscard())) return false;
     return !this.accounts || (await this.accounts.confirmDiscard());
   }
+
   private confirmManagementDiscard(): Promise<boolean> {
     return this.confirmDiscard();
   }
-  async withConfirmedExit(action: () => Promise<void>): Promise<void> {
+
+  public async withConfirmedExit(action: () => Promise<void>): Promise<void> {
     const organizationExit = () =>
       this.organizations ? this.organizations.withConfirmedExit(action) : action();
+
     const connectionExit = () =>
       this.connections ? this.connections.withConfirmedExit(organizationExit) : organizationExit();
+
     const scheduleExit = () =>
       this.schedules ? this.schedules.withConfirmedExit(connectionExit) : connectionExit();
+
     const promptExit = () =>
       this.prompts ? this.prompts.withConfirmedExit(scheduleExit) : scheduleExit();
+
     const accountExit = () =>
       this.accounts ? this.accounts.withConfirmedExit(promptExit) : promptExit();
+
     const budgetExit = () =>
       this.budgets ? this.budgets.withConfirmedExit(accountExit) : accountExit();
     await (this.secrets ? this.secrets.withConfirmedExit(budgetExit) : budgetExit());
   }
-  get shownOrgMembers(): Member[] {
+
+  public get shownOrgMembers(): Member[] {
     return this.orgMembers.filter((m) =>
       m.email.toLowerCase().includes(this.memberSearch.toLowerCase()),
     );
   }
-  get shownTeamMembers(): TeamMember[] {
+
+  public get shownTeamMembers(): TeamMember[] {
     return this.teamMembers.filter((m) =>
       m.email.toLowerCase().includes(this.memberSearch.toLowerCase()),
     );
   }
-  initials(value: string): string {
+
+  public initials(value: string): string {
     return value.trim().slice(0, 2).toUpperCase();
   }
-  async action(work: () => Promise<unknown>): Promise<void> {
+
+  public async action(work: () => Promise<unknown>): Promise<void> {
     this.busy = true;
     this.error = '';
     this.notice = '';
@@ -224,7 +262,8 @@ export class Management implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
-  async loadMembers(): Promise<void> {
+
+  public async loadMembers(): Promise<void> {
     const generation = ++this.membersGeneration;
     this.orgMembers = [];
     this.teamMembers = [];
@@ -232,9 +271,16 @@ export class Management implements OnChanges, OnDestroy {
     this.candidateError = '';
     if (
       this.manage &&
-      ['analytics', 'budgets', 'prompts', 'operations', 'runs', 'schedules', 'connections', 'webhooks'].includes(
-        this.managementSection,
-      )
+      [
+        'analytics',
+        'budgets',
+        'prompts',
+        'operations',
+        'runs',
+        'schedules',
+        'connections',
+        'webhooks',
+      ].includes(this.managementSection)
     ) {
       this.busy = false;
       return;
@@ -253,7 +299,8 @@ export class Management implements OnChanges, OnDestroy {
           : Promise.resolve([]),
         this.managementSection === 'teams' && this.auth.teamAdmin()
           ? this.auth.request<{ emails: string[] }>(teamPath + '/member-candidates').catch(() => {
-              if (generation === this.membersGeneration) this.candidateError = 'Could not load eligible members.';
+              if (generation === this.membersGeneration)
+                this.candidateError = 'Could not load eligible members.';
               return { emails: [] };
             })
           : Promise.resolve({ emails: [] }),
@@ -262,7 +309,9 @@ export class Management implements OnChanges, OnDestroy {
         this.orgMembers = orgMembers;
         this.teamMembers = teamMembers;
         this.candidates = candidates.emails ?? [];
-        this.selectedEmails = new Set(this.candidates.filter(email => this.selectedEmails.has(email)));
+        this.selectedEmails = new Set(
+          this.candidates.filter((email) => this.selectedEmails.has(email)),
+        );
       }
     } catch (error) {
       if (generation === this.membersGeneration)
@@ -272,24 +321,39 @@ export class Management implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
+
   private orgPath(): string {
     return '/api/v1/studio/orgs/' + this.auth.organizationId();
   }
+
   private teamPath(): string {
     return this.orgPath() + '/teams/' + this.auth.teamId();
   }
 
-  beginRename(): void {
+  public beginRename(): void {
     const team = this.auth.team();
     if (!team || !this.auth.teamAdmin()) return;
-    this.teamRename = { org: this.auth.organizationId(), team: team.id, original: team.name, name: team.name };
+    this.teamRename = {
+      org: this.auth.organizationId(),
+      team: team.id,
+      original: team.name,
+      name: team.name,
+    };
   }
 
-  async renameTeam(): Promise<void> {
+  public async renameTeam(): Promise<void> {
     const draft = this.teamRename;
     const name = draft?.name.trim();
-    if (!draft || !name || name === draft.original || this.busy || !this.auth.teamAdmin() ||
-        draft.org !== this.auth.organizationId() || draft.team !== this.auth.teamId()) return;
+    if (
+      !draft ||
+      !name ||
+      name === draft.original ||
+      this.busy ||
+      !this.auth.teamAdmin() ||
+      draft.org !== this.auth.organizationId() ||
+      draft.team !== this.auth.teamId()
+    )
+      return;
     const path = this.teamPath();
     await this.action(async () => {
       await this.auth.request(path, { name }, 'PATCH');
@@ -301,7 +365,7 @@ export class Management implements OnChanges, OnDestroy {
     });
   }
 
-  async createTeam(): Promise<void> {
+  public async createTeam(): Promise<void> {
     if (!(await this.confirmManagementDiscard())) return;
     await this.action(async () => {
       const team = await this.auth.request<{ id: string }>(this.orgPath() + '/teams', {
@@ -314,27 +378,36 @@ export class Management implements OnChanges, OnDestroy {
     });
     if (!this.error) await this.loadMembers();
   }
-  get shownCandidates(): string[] {
+
+  public get shownCandidates(): string[] {
     const search = this.candidateSearch.trim().toLowerCase();
-    return this.candidates.filter(email => email.includes(search));
+    return this.candidates.filter((email) => email.includes(search));
   }
-  toggleCandidate(email: string): void {
+
+  public toggleCandidate(email: string): void {
     if (this.selectedEmails.has(email)) this.selectedEmails.delete(email);
     else if (this.selectedEmails.size < 100) this.selectedEmails.add(email);
   }
-  async addSelectedMembers(): Promise<void> {
+
+  public async addSelectedMembers(): Promise<void> {
     if (this.busy || !this.auth.teamAdmin() || !this.selectedEmails.size) return;
     const path = this.teamPath();
     const emails = [...this.selectedEmails];
     await this.action(async () => {
-      const result = await this.auth.request<{ added: number }>(path + '/members/bulk', { emails, role: this.bulkRole });
+      const result = await this.auth.request<{ added: number }>(path + '/members/bulk', {
+        emails,
+        role: this.bulkRole,
+      });
       if (path !== this.teamPath()) return;
       this.selectedEmails.clear();
-      this.notice = result.added ? `Added ${result.added} to the team. Invitation emails queued.` : 'The selected people already have access.';
+      this.notice = result.added
+        ? `Added ${result.added} to the team. Invitation emails queued.`
+        : 'The selected people already have access.';
       await this.loadMembers();
     });
   }
-  async saveMember(team: boolean, email: string, role: string): Promise<void> {
+
+  public async saveMember(team: boolean, email: string, role: string): Promise<void> {
     await this.action(async () => {
       await this.auth.request((team ? this.teamPath() : this.orgPath()) + '/members', {
         email,
@@ -347,7 +420,8 @@ export class Management implements OnChanges, OnDestroy {
     });
     if (!this.error) await this.loadMembers();
   }
-  async removeMember(team: boolean, email: string): Promise<void> {
+
+  public async removeMember(team: boolean, email: string): Promise<void> {
     const path =
       (team ? this.teamPath() : this.orgPath()) + '/members/' + encodeURIComponent(email);
     if (

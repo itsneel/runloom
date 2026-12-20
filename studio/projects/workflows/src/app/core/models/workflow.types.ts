@@ -1,4 +1,4 @@
-import type {ReviewForm, ReviewField} from '@runloom/studio-platform';
+import type { ReviewForm, ReviewField } from '@runloom/studio-platform';
 import type { PromptTemplate } from './prompt.types';
 export type StepType =
   | 'transform'
@@ -35,15 +35,31 @@ export interface RetryPolicy {
 }
 
 export interface WorkflowStep {
-  integration?: { operation: string; secret?: string; connection_id?: string; parameters: Record<string, unknown> };
-  vector_search?: {connection_id:string; embedding?:string; question?:string; limit:number; filter?:Record<string,string>};
+  integration?: {
+    operation: string;
+    secret?: string;
+    connection_id?: string;
+    parameters: Record<string, unknown>;
+  };
+  vector_search?: {
+    connection_id: string;
+    embedding?: string;
+    question?: string;
+    limit: number;
+    filter?: Record<string, string>;
+  };
   llm_task?: {
     kind: 'extract' | 'classify' | 'summarize' | 'sentiment';
     labels?: string[];
     fields?: Array<{ name: string; type: string; description?: string }>;
   };
   data?: DataOperation;
-  repeat?: { until: NonNullable<WorkflowStep['if']>; max_iterations: number | string; wait_seconds?: number | string; output?: unknown };
+  repeat?: {
+    until: NonNullable<WorkflowStep['if']>;
+    max_iterations: number | string;
+    wait_seconds?: number | string;
+    output?: unknown;
+  };
   foreach?: { items: unknown; output: unknown; concurrency: number };
   file?: {
     connection_id: string;
@@ -76,12 +92,15 @@ export interface WorkflowStep {
   };
   code?: { runtime: 'quickjs-ng-0.11.0-v1'; source: string };
   http?: {
-    oauth_connection?:string;
+    oauth_connection?: string;
     url: string;
     method: string;
     handled_statuses?: number[];
     headers?: Record<string, string>;
-    secret_headers?: Record<string, { secret: string; prefix?: string; allowed_secrets?: string[] }>;
+    secret_headers?: Record<
+      string,
+      { secret: string; prefix?: string; allowed_secrets?: string[] }
+    >;
     response_headers?: string[];
     unredacted_keys?: string[];
     body?: unknown;
@@ -112,11 +131,21 @@ export interface WorkflowStep {
     expires_seconds?: number;
   };
   prompt?: string;
-  review_upload?: {extensions:string[];max_size_bytes?:number;connection_id?:string;folder?:string};
+  review_upload?: {
+    extensions: string[];
+    max_size_bytes?: number;
+    connection_id?: string;
+    folder?: string;
+  };
   review_fields?: ReviewField[];
   review_form?: ReviewForm;
   review_group?: string;
-  review_deadline?: { due_seconds: number; remind_before_seconds?: number; remind_who?: 'claimant' | 'group'; escalate_to?: string };
+  review_deadline?: {
+    due_seconds: number;
+    remind_before_seconds?: number;
+    remind_who?: 'claimant' | 'group';
+    escalate_to?: string;
+  };
   review_evidence?: string;
   message?: string;
   signal_name?: string;
@@ -279,8 +308,21 @@ export interface RunState {
   completed_steps?: string[];
   waiting_approval?: { step_id: string; prompt: string; group?: string } | null;
   waiting_approvals?: Record<string, { step_id: string; prompt: string; group?: string }>;
-  waiting_callback?: { upload?: WorkflowStep['callback_upload']; step_id: string; callback_key: string; prompt: string } | null;
-  waiting_callbacks?: Record<string, { upload?: WorkflowStep['callback_upload']; step_id: string; callback_key: string; prompt: string }>;
+  waiting_callback?: {
+    upload?: WorkflowStep['callback_upload'];
+    step_id: string;
+    callback_key: string;
+    prompt: string;
+  } | null;
+  waiting_callbacks?: Record<
+    string,
+    {
+      upload?: WorkflowStep['callback_upload'];
+      step_id: string;
+      callback_key: string;
+      prompt: string;
+    }
+  >;
   paused_step?: PauseGate | null;
   paused_steps?: Record<string, PauseGate>;
   signal_handlers?: Record<
@@ -299,8 +341,16 @@ export interface RunState {
       output?: unknown;
     }
   >;
-  waiting_signal?: { step_id: string; signal_name: string; prompt: string; external_only?: boolean } | null;
-  waiting_signals?: Record<string, { step_id: string; signal_name: string; prompt: string; external_only?: boolean }>;
+  waiting_signal?: {
+    step_id: string;
+    signal_name: string;
+    prompt: string;
+    external_only?: boolean;
+  } | null;
+  waiting_signals?: Record<
+    string,
+    { step_id: string; signal_name: string; prompt: string; external_only?: boolean }
+  >;
   output?: unknown;
   error?: string | null;
 }
@@ -440,7 +490,13 @@ export interface WebhookSubscription {
   include_draft_runs?: boolean;
   events: string[];
   scope?: 'self' | 'children' | 'tree';
-  filters?: Record<string,string[]>;
-  payload?: { mode?: 'standard'|'custom'; include?: string[]; body?: Record<string,unknown> };
-  delivery?: { inherit_defaults?: boolean; maximum_attempts?: number; timeout_seconds?:number; max_age_hours?:number; retry_conflict?:boolean };
+  filters?: Record<string, string[]>;
+  payload?: { mode?: 'standard' | 'custom'; include?: string[]; body?: Record<string, unknown> };
+  delivery?: {
+    inherit_defaults?: boolean;
+    maximum_attempts?: number;
+    timeout_seconds?: number;
+    max_age_hours?: number;
+    retry_conflict?: boolean;
+  };
 }

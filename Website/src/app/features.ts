@@ -141,7 +141,7 @@ const groups = [
   styleUrl: './features.scss',
 })
 export class Features {
-  readonly groups = groups;
-  readonly filters = ['All features', ...groups.map((group) => group.name)];
-  readonly selected = signal('All features');
+  public readonly groups = groups;
+  public readonly filters = ['All features', ...groups.map((group) => group.name)];
+  public readonly selected = signal('All features');
 }

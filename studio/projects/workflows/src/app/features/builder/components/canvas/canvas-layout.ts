@@ -42,6 +42,7 @@ export function buildCanvas(
 ): CanvasScene {
   const nodes: CanvasNode[] = [{ key: '@trigger', kind: 'trigger', x: 0, y: 0 }],
     edges: CanvasEdge[] = [];
+
   const branches = (step: WorkflowStep) =>
     step.type === 'parallel' ||
     step.type === 'decision' ||
@@ -67,13 +68,16 @@ export function buildCanvas(
             { label: 'No', steps: step.else ?? [] },
           ]
         : [];
+
   const height = (path: WorkflowStep[]): number =>
     Math.max(
       DY,
       ...path.map((step) => branches(step).reduce((sum, b) => sum + height(b.steps), 0)),
     );
+
   const edge = (from: string, to: string, label = '', insert?: StepLocation) =>
     edges.push({ key: `edge-${edges.length}`, from, to, label, insert });
+
   const path = (
     list: WorkflowStep[],
     start: string,
@@ -210,6 +214,7 @@ export function buildCanvas(
   }
   return { nodes, edges };
 }
+
 export function edgeGeometry(from: Point, to: Point): { path: string; middle: Point } {
   const x1 = from.x + NODE_WIDTH,
     y1 = from.y + NODE_HEIGHT / 2,
@@ -221,6 +226,7 @@ export function edgeGeometry(from: Point, to: Point): { path: string; middle: Po
     middle: { x: (x1 + x2) / 2, y: (y1 + y2) / 2 },
   };
 }
+
 export function zoomAt(pan: Point, current: number, next: number, anchor: Point): Point {
   return {
     x: anchor.x - ((anchor.x - pan.x) * next) / current,

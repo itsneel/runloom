@@ -26,14 +26,13 @@ Run `git commit` to open the template in your editor. Supplying a message with `
 
 ## Formatting
 
-Each Node/Angular project owns its Prettier dependency, lockfile, configuration and ignore rules. Install dependencies with `npm ci` inside that project, then run `npm run format` or `npm run format:check`. Go uses the standard `gofmt` tool. There is no root npm package, automatic commit-formatting hook or GitHub Actions formatting workflow.
+Run `make install-hooks` once per trusted clone. `make setup-ui` also installs the hooks. Each Node project keeps its own pinned tools and configuration so that it can build independently. The repository check compares each configuration with [the shared rules](tools/node-quality/eslint.config.mjs).
 
-1. `make format-node` runs each independent Node project's `npm run format` over its full source tree. `make format-node-check` runs each project's read-only `npm run format:check`. Existing formatting differences may cause a full-project check to fail.
-2. `make format-go` formats changed tracked/staged Go files relative to `HEAD`, excluding vendor dependencies and generated filename patterns. Newly created files become eligible once added to Git. `make format-go-check` checks the same files without writing.
-3. `FORMAT_BASE=<revision>` changes the Go comparison base only. For a full Go project, run `gofmt -w` on its first-party source directories, excluding its vendor tree.
-4. `make format` runs both Node and Go formatting; `make format-check` runs both read-only checks. These commands use each project's native tooling, without a shared npm installation.
-
-Manual formatting changes working-tree files; it does not stage or commit anything. When files are partially staged, review and stage the intended hunks afterward. Per-project Prettier ignore rules exclude dependencies, build outputs, packaged releases, npm lockfiles and generated filename patterns.
+1. The pre-commit hook formats fully staged files with Prettier and fixes spacing with ESLint. It checks partially staged files without overwriting unstaged edits. Choose explicit `public`, `protected` or `private` access for TypeScript class members, including constructors and parameter properties. Plain JavaScript uses its native syntax. Leave a blank line before a function or method following another statement or member. End each file with one newline.
+2. The hook continues to update the E2E catalog. The pre-push hook checks the committed files being pushed. If you maintain custom hooks, call `sh tools/node-quality/hooks/pre-commit` and `sh tools/node-quality/hooks/pre-push` from the corresponding hooks, forwarding the original pre-push input.
+3. Run `make format-node` to apply formatting locally or `make format-node-check` for a read-only check. The checks cover first-party scripts as well as app sources. They exclude dependencies, generated files, releases and lockfiles. Project builds and pull request checks fail on formatting or lint errors.
+4. Run `make format-go` to format changed Go files or `make format-go-check` to inspect differences. Both compare tracked and staged files against `HEAD` by default. Set `FORMAT_BASE` to change the comparison revision.
+5. Use `make format` or `make format-check` to run both language checks. Manual formatting leaves changes unstaged.
 
 ## Design and code conventions
 

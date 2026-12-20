@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const studio = 'server/workflows/internal/api/studio.openapi.json';
+
 async function setupStudio(root) {
   const dir = path.join(root, 'server/api-docs');
   await fs.mkdir(dir, { recursive: true });
@@ -30,6 +31,7 @@ test('contract preparation refreshes repository inputs and checks standalone cop
   const script = path.join(project, 'scripts/sync-content.mjs');
   await fs.mkdir(path.dirname(script), { recursive: true });
   await fs.copyFile(new URL('../scripts/sync-content.mjs', import.meta.url), script);
+
   const prepare = (success = true) => {
     const result = spawnSync(process.execPath, [script, '--contracts-only'], { encoding: 'utf8' });
     assert.equal(result.status === 0, success, result.stderr);
@@ -84,6 +86,7 @@ test('docs preparation restores generated inputs without npm and validates an is
   const manifest = JSON.parse(
     await fs.readFile(new URL('../content/snapshot.json', import.meta.url)),
   );
+
   const write = async (file, data) => {
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, data);
@@ -105,6 +108,7 @@ test('docs preparation restores generated inputs without npm and validates an is
   await write(path.join(project, tracked), 'tracked');
   const snapshot = JSON.stringify(manifest);
   await write(path.join(project, 'content/snapshot.json'), snapshot);
+
   function prepare(cwd, success = true) {
     const result = spawnSync(process.execPath, ['scripts/sync-content.mjs', '--prepare'], {
       cwd,
@@ -178,6 +182,7 @@ test('checking a clean checkout follows links without writing generated files', 
   await fs.writeFile(path.join(root, 'docs/guide.md'), '[Example](example.json)');
   const example = path.join(root, 'docs/example.json');
   await fs.writeFile(example, '{}');
+
   const sync = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
   const initial = sync();
   assert.equal(initial.status, 0, initial.stderr);

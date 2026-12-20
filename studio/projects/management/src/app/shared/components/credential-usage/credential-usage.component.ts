@@ -11,6 +11,6 @@ export interface CredentialUsage {
   styleUrl: './credential-usage.component.scss',
 })
 export class CredentialUsageComponent {
-  @Input() usage?: CredentialUsage;
-  @Input() label = '';
+  @Input() public usage?: CredentialUsage;
+  @Input() public label = '';
 }

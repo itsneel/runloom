@@ -14,7 +14,12 @@ test('shared history restores tag filters alongside other filters, but never a c
     to: '2026-10-02',
     run_type: 'other',
   };
-  const params = new URLSearchParams({ ...fields, cursor: 'old', history_team: 'other', token: 'x' });
+  const params = new URLSearchParams({
+    ...fields,
+    cursor: 'old',
+    history_team: 'other',
+    token: 'x',
+  });
   const restored = readRunFilters(new URLSearchParams(params.toString()));
   assert.deepEqual(Object.fromEntries(runFilterQuery(restored)), fields);
 });

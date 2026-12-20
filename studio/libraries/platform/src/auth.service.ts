@@ -4,10 +4,17 @@ import { authReturnUrl } from './auth-navigation';
 
 // Workspace preferences are optional; unavailable storage must not block rendering.
 function readPreference(key: string): string {
-  try { return localStorage.getItem(key) || ''; } catch { return ''; }
+  try {
+    return localStorage.getItem(key) || '';
+  } catch {
+    return '';
+  }
 }
+
 function storePreference(key: string, value: string): void {
-  try { localStorage.setItem(key, value); } catch {}
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
 }
 
 export interface Team {
@@ -40,22 +47,26 @@ interface Profile {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private keycloak?: Keycloak;
-  config?: AuthConfig;
-  readonly ready = signal(false);
-  readonly signedIn = signal(false);
-  readonly profile = signal<Profile | undefined>(undefined);
-  readonly organizationId = signal(readPreference('runloom-org'));
-  readonly teamId = signal(readPreference('runloom-team'));
-  readonly organizations = computed(() => this.profile()?.organizations || []);
-  readonly organization = computed(() =>
+  public config?: AuthConfig;
+  public readonly ready = signal(false);
+  public readonly signedIn = signal(false);
+  public readonly profile = signal<Profile | undefined>(undefined);
+  public readonly organizationId = signal(readPreference('runloom-org'));
+  public readonly teamId = signal(readPreference('runloom-team'));
+  public readonly organizations = computed(() => this.profile()?.organizations || []);
+  public readonly organization = computed(() =>
     this.organizations().find((o) => o.id === this.organizationId()),
   );
-  readonly team = computed(() => this.organization()?.teams.find((t) => t.id === this.teamId()));
-  readonly canEdit = computed(() => !!this.team() && this.team()?.role !== 'viewer');
-  readonly orgAdmin = computed(() => ['owner', 'admin'].includes(this.organization()?.role || ''));
-  readonly teamAdmin = computed(() => this.team()?.role === 'admin');
+  public readonly team = computed(() =>
+    this.organization()?.teams.find((t) => t.id === this.teamId()),
+  );
+  public readonly canEdit = computed(() => !!this.team() && this.team()?.role !== 'viewer');
+  public readonly orgAdmin = computed(() =>
+    ['owner', 'admin'].includes(this.organization()?.role || ''),
+  );
+  public readonly teamAdmin = computed(() => this.team()?.role === 'admin');
 
-  async initialize(): Promise<void> {
+  public async initialize(): Promise<void> {
     const response = await fetch('/api/v1/auth/config');
     if (!response.ok) throw new Error('Sign-in service is unavailable.');
     this.config = (await response.json()) as AuthConfig;
@@ -72,7 +83,7 @@ export class AuthService {
     this.ready.set(true);
   }
 
-  async bearer(): Promise<string> {
+  public async bearer(): Promise<string> {
     if (!this.keycloak?.authenticated) throw new Error('Please sign in.');
     try {
       await this.keycloak.updateToken(30);
@@ -84,7 +95,7 @@ export class AuthService {
     }
   }
 
-  async request<T>(path: string, body?: unknown, method?: string): Promise<T> {
+  public async request<T>(path: string, body?: unknown, method?: string): Promise<T> {
     const response = await fetch(path, {
       method: method || (body === undefined ? 'GET' : 'POST'),
       headers: {
@@ -102,34 +113,39 @@ export class AuthService {
     return response.json() as Promise<T>;
   }
 
-  async refresh(): Promise<void> {
+  public async refresh(): Promise<void> {
     this.profile.set(await this.request<Profile>('/api/v1/studio/me'));
     if (!this.organization()) this.selectOrganization(this.organizations()[0]?.id || '');
     else if (!this.team()) this.selectTeam(this.organization()?.teams[0]?.id || '');
   }
 
-  selectOrganization(id: string): void {
+  public selectOrganization(id: string): void {
     this.organizationId.set(id);
     storePreference('runloom-org', id);
     this.selectTeam(this.organization()?.teams[0]?.id || '');
   }
-  selectTeam(id: string): void {
+
+  public selectTeam(id: string): void {
     this.teamId.set(id);
     storePreference('runloom-team', id);
   }
-  login(google = false): Promise<void> {
+
+  public login(google = false): Promise<void> {
     return this.keycloak!.login({
       redirectUri: authReturnUrl(window.location.href),
       ...(google ? { idpHint: 'google' } : {}),
     });
   }
-  register(): Promise<void> {
+
+  public register(): Promise<void> {
     return this.keycloak!.register({ redirectUri: authReturnUrl(window.location.href) });
   }
-  logout(): Promise<void> {
+
+  public logout(): Promise<void> {
     return this.keycloak!.logout({ redirectUri: window.location.origin + '/' });
   }
-  forgotPassword(): void {
+
+  public forgotPassword(): void {
     const c = this.config!;
     const url = new URL(
       c.url.replace(/\/$/, '') +

@@ -9,7 +9,9 @@
       ><button
         class="primary"
         [disabled]="
-          (!editable && !beginEdit) || saving || acquiring() ||
+          (!editable && !beginEdit) ||
+          saving ||
+          acquiring() ||
           loading() ||
           !catalog().items.length ||
           (definition.webhooks?.length || 0) >= (catalog().subscription_limit ?? 20)
@@ -44,7 +46,10 @@
           <input type="checkbox" [(ngModel)]="d.include_draft_runs" [disabled]="!d.enabled" />
           Send events during draft runs
         </label>
-        <small>Draft tests will send real requests to this destination, including any selected workflow data. Published runs use their saved subscriptions.</small>
+        <small
+          >Draft tests will send real requests to this destination, including any selected workflow
+          data. Published runs use their saved subscriptions.</small
+        >
       </div>
       <label
         >Execution scope<select [(ngModel)]="d.scope">
@@ -139,16 +144,27 @@
           <div aria-live="polite">
             @if (catalog().effective_delivery?.[d.destination_id]; as policy) {
               <dl class="inherited-delivery" aria-label="Inherited delivery settings">
-                <div><dt>Total attempts</dt><dd>{{ policy.maximum_attempts }}</dd></div>
+                <div>
+                  <dt>Total attempts</dt>
+                  <dd>{{ policy.maximum_attempts }}</dd>
+                </div>
                 <div>
                   <dt>Request timeout</dt>
-                  <dd>{{ policy.timeout_seconds }} {{ policy.timeout_seconds === 1 ? 'second' : 'seconds' }}</dd>
+                  <dd>
+                    {{ policy.timeout_seconds }}
+                    {{ policy.timeout_seconds === 1 ? 'second' : 'seconds' }}
+                  </dd>
                 </div>
                 <div>
                   <dt>Delivery window</dt>
-                  <dd>{{ policy.max_age_hours }} {{ policy.max_age_hours === 1 ? 'hour' : 'hours' }}</dd>
+                  <dd>
+                    {{ policy.max_age_hours }} {{ policy.max_age_hours === 1 ? 'hour' : 'hours' }}
+                  </dd>
                 </div>
-                <div><dt>Retry HTTP 409</dt><dd>{{ policy.retry_conflict ? 'Enabled' : 'Disabled' }}</dd></div>
+                <div>
+                  <dt>Retry HTTP 409</dt>
+                  <dd>{{ policy.retry_conflict ? 'Enabled' : 'Disabled' }}</dd>
+                </div>
               </dl>
             } @else {
               <small>Delivery settings are unavailable for this destination.</small>
@@ -181,7 +197,12 @@
       </details>
       <div class="bar">
         <button (click)="render(d)">Preview payload</button
-        ><button [disabled]="testing() || !target(d.destination_id)" (click)="test(d.destination_id)">Send test event</button>
+        ><button
+          [disabled]="testing() || !target(d.destination_id)"
+          (click)="test(d.destination_id)"
+        >
+          Send test event
+        </button>
       </div>
       @if (preview) {
         <small>Example structure with synthetic values or mapping expressions</small>
@@ -194,13 +215,27 @@
       <a href="/management/webhooks" target="_blank" rel="noopener">Manage destinations ↗</a>
     </p>
     @if (!editable) {
-      <p>{{ beginEdit ? 'Adding or editing a subscription opens the latest draft in edit mode.' : 'Read-only. Editing access is required to change subscriptions.' }}</p>
+      <p>
+        {{
+          beginEdit
+            ? 'Adding or editing a subscription opens the latest draft in edit mode.'
+            : 'Read-only. Editing access is required to change subscriptions.'
+        }}
+      </p>
     }
     @for (h of definition.webhooks; track h.id; let i = $index) {
       <section class="bar">
-        <strong>{{ target(h.destination_id)?.name || 'Select a destination' }}</strong
-        ><span>{{ h.events.length }} events · {{ !h.enabled ? 'Disabled' : h.include_draft_runs ? 'Published + draft' : 'Published only' }}</span
-        ><button rlTableAction="edit" actionLabel="Open subscription" [disabled]="acquiring() || saving" (click)="openEditor(h)"></button>
+        <strong>{{ target(h.destination_id)?.name || 'Select a destination' }}</strong><span
+          >{{ h.events.length }} events ·
+          {{
+            !h.enabled ? 'Disabled' : h.include_draft_runs ? 'Published + draft' : 'Published only'
+          }}</span
+        ><button
+          rlTableAction="edit"
+          actionLabel="Open subscription"
+          [disabled]="acquiring() || saving"
+          (click)="openEditor(h)"
+        ></button>
         <button
           rlTableAction="trash"
           actionLabel="Remove subscription"

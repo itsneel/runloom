@@ -26,6 +26,7 @@ export function bundleStudio() {
   const documents = new Map();
   const visiting = new Set();
   const internal = new Set();
+
   function load(file) {
     if (!documents.has(file)) {
       if ((!file.startsWith(studio + sep) || !file.endsWith('.json')) && !schemas.has(file))

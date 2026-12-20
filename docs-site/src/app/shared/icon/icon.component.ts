@@ -6,8 +6,8 @@ import { Component, input } from '@angular/core';
   styleUrl: './icon.component.scss',
 })
 export class IconComponent {
-  readonly name = input('arrow');
-  readonly paths: Record<string, string> = {
+  public readonly name = input('arrow');
+  public readonly paths: Record<string, string> = {
     arrow: 'M5 12h14m-6-6 6 6-6 6',
     search: 'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
     book: 'M4 3h12a3 3 0 0 1 3 3v15H7a3 3 0 0 1-3-3V3Zm0 15a3 3 0 0 1 3-3h12M8 7h7M8 10h5',

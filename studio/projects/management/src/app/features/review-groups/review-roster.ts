@@ -14,12 +14,15 @@ export interface Roster {
   members: Assignment[];
   studio_roles: Record<string, string>;
 }
+
 export function assignments(member: Assignment) {
   return [member.group, ...(member.additional_groups ?? [])];
 }
+
 export function validName(value: string) {
   return /^[a-zA-Z0-9 -]{1,16}$/.test(value) && /[a-zA-Z0-9]/.test(value);
 }
+
 export function groupKey(value: string) {
   return value
     .toLowerCase()

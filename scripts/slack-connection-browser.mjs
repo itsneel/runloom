@@ -79,6 +79,7 @@ await page.route('**/api/**', (r) => {
   if (p.endsWith('/health')) return reply({ temporal: true, database: true });
   return reply([]);
 });
+
 async function open(path) {
   await page.goto(base + path);
   await page.waitForFunction(() =>
@@ -107,13 +108,15 @@ try {
   await open('/management/connections');
   await page.getByRole('button', { name: 'Add connection' }).click();
   const form = page.getByRole('dialog', { name: 'New connection' });
-  assert(await form.evaluate(el => el.matches(':modal')));
+  assert(await form.evaluate((el) => el.matches(':modal')));
   await form.getByLabel('Provider').selectOption('slack');
   await form.locator('[name=name]').fill('Team Slack');
   assert.equal(await form.locator('[name=id]').count(), 0);
   await form.locator('[name=botToken]').fill('xoxb-synthetic');
   await form.getByRole('button', { name: 'Save connection' }).click();
-  const savedRow = page.getByRole('row').filter({ has: page.getByText('Team Slack', { exact: true }) });
+  const savedRow = page
+    .getByRole('row')
+    .filter({ has: page.getByText('Team Slack', { exact: true }) });
   await savedRow.waitFor();
   await savedRow.getByText(connection.id, { exact: true }).waitFor();
   await form.waitFor({ state: 'hidden' });
@@ -121,7 +124,7 @@ try {
   const editButton = savedRow.getByRole('button', { name: 'Edit connection Team Slack' });
   await editButton.click();
   const editDialog = page.getByRole('dialog', { name: 'Edit connection', exact: true });
-  assert(await editDialog.evaluate(el => el.matches(':modal')));
+  assert(await editDialog.evaluate((el) => el.matches(':modal')));
   await editDialog.getByLabel('Name', { exact: true }).fill('Unsaved rename');
   await page.keyboard.press('Escape');
   const discard = page.getByRole('dialog', { name: 'Discard connection changes?' });
@@ -130,7 +133,9 @@ try {
   await page.keyboard.press('Escape');
   await discard.getByRole('button', { name: 'Discard', exact: true }).click();
   await editDialog.waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Edit connection Team Slack');
+  await page.waitForFunction(
+    () => document.activeElement?.getAttribute('aria-label') === 'Edit connection Team Slack',
+  );
   await open('/workflows');
   await page.getByRole('button', { name: 'Details for Slack demo' }).click();
   await page.getByRole('button', { name: 'Edit workflow', exact: true }).click();

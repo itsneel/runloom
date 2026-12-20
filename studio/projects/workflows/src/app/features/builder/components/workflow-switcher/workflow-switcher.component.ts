@@ -9,20 +9,25 @@ import type { DefinitionSummary, WorkflowProject } from '../../../../core/models
   styleUrl: './workflow-switcher.component.scss',
 })
 export class WorkflowSwitcher {
-  @Input({ required: true }) definitions: DefinitionSummary[] = [];
-  @Input({ required: true }) projects: WorkflowProject[] = [];
-  @Input({ required: true }) currentId = '';
-  @Input() disabled = false;
-  @Output() selected = new EventEmitter<string>();
-  @ViewChild('panel') panel!: ElementRef<HTMLElement>;
-  @ViewChild('search') search!: ElementRef<HTMLInputElement>;
+  @Input({ required: true }) public definitions: DefinitionSummary[] = [];
+  @Input({ required: true }) public projects: WorkflowProject[] = [];
+  @Input({ required: true }) public currentId = '';
+  @Input() public disabled = false;
+  @Output() public selected = new EventEmitter<string>();
+  @ViewChild('panel') public panel!: ElementRef<HTMLElement>;
+  @ViewChild('search') public search!: ElementRef<HTMLInputElement>;
 
-  options: { id: string; name: string; project: string; retired?: boolean; duplicate: boolean }[] =
-    [];
-  active = 0;
-  expanded = false;
+  public options: {
+    id: string;
+    name: string;
+    project: string;
+    retired?: boolean;
+    duplicate: boolean;
+  }[] = [];
+  public active = 0;
+  public expanded = false;
 
-  prepare(trigger: HTMLButtonElement) {
+  public prepare(trigger: HTMLButtonElement) {
     const panel = this.panel.nativeElement;
     if (panel.matches(':popover-open')) return;
     const rect = trigger.getBoundingClientRect();
@@ -35,7 +40,7 @@ export class WorkflowSwitcher {
     this.filter('');
   }
 
-  filter(value: string) {
+  public filter(value: string) {
     const query = value.trim().toLowerCase();
     const projects = new Map(this.projects.map((p) => [p.id, p.name]));
     const counts = new Map<string, number>();
@@ -59,7 +64,7 @@ export class WorkflowSwitcher {
     this.panel.nativeElement.querySelector('[role=listbox]')!.scrollTop = 0;
   }
 
-  navigate(event: KeyboardEvent, trigger: HTMLButtonElement) {
+  public navigate(event: KeyboardEvent, trigger: HTMLButtonElement) {
     if (event.isComposing) return;
     if (event.key === 'Escape' || event.key === 'Tab') {
       if (event.key === 'Escape') {
@@ -84,7 +89,7 @@ export class WorkflowSwitcher {
     }
   }
 
-  choose(id: string) {
+  public choose(id: string) {
     if (this.disabled) return;
     this.panel.nativeElement.hidePopover();
     if (id !== this.currentId) this.selected.emit(id);

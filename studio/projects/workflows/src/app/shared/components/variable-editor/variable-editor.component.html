@@ -26,8 +26,9 @@
     (click)="choose(hint, area)"
     [title]="hint.description"
   >
-    <code>{{ hint.path }}</code
-    ><small>{{ hint.type }}{{ hint.optional ? ' · optional' : '' }}</small>
+    <code>{{ hint.path }}</code><small
+      >{{ hint.type }}{{ hint.optional ? ' · optional' : '' }}</small
+    >
   </button>
   <p *ngIf="!matches.length">
     No available variables match. Declare input/output schemas for typed suggestions.

@@ -22,52 +22,57 @@ let cached: LibraryItem[] = guided.publicItems;
   styleUrl: './workflow-examples.component.scss',
 })
 export class WorkflowExamplePicker {
-  @Input() projectId = '';
-  @Input() shared = false;
-  @Input() disabled = false;
-  @Output() example = new EventEmitter<WorkflowExample>();
-  @Output() invoice = new EventEmitter<{ group: string; matched: boolean }>();
+  @Input() public projectId = '';
+  @Input() public shared = false;
+  @Input() public disabled = false;
+  @Output() public example = new EventEmitter<WorkflowExample>();
+  @Output() public invoice = new EventEmitter<{ group: string; matched: boolean }>();
 
   private readonly api = inject(WorkflowApiService);
   private request = 0;
   private destroyed = false;
-  readonly items = signal(cached);
-  readonly refreshing = signal(false);
-  readonly downloading = signal(false);
-  readonly status = signal('');
-  readonly issue = signal('');
-  readonly groups = signal<string[]>([]);
-  readonly groupStatus = signal('');
-  group = '';
-  matched = false;
-  selection = this.defaultSelection();
-  readonly guided = guided;
+  public readonly items = signal(cached);
+  public readonly refreshing = signal(false);
+  public readonly downloading = signal(false);
+  public readonly status = signal('');
+  public readonly issue = signal('');
+  public readonly groups = signal<string[]>([]);
+  public readonly groupStatus = signal('');
+  public group = '';
+  public matched = false;
+  public selection = this.defaultSelection();
+  public readonly guided = guided;
 
-  ngOnChanges() {
+  public ngOnChanges() {
     if (this.downloading()) {
       this.request++;
       this.downloading.set(false);
     }
     if (this.shared && this.selection === 'invoice') void this.select(this.defaultSelection());
   }
-  ngOnDestroy() {
+
+  public ngOnDestroy() {
     this.destroyed = true;
     this.request++;
   }
+
   private defaultSelection() {
     return this.items().some((item) => item.path === reviewPath)
       ? reviewPath
       : 'parallel-subworkflows';
   }
-  get hasGreeting() {
+
+  public get hasGreeting() {
     return this.items().some((item) => item.path === greetingPath);
   }
-  async tryGreeting() {
+
+  public async tryGreeting() {
     if (!this.hasGreeting || this.disabled || this.downloading()) return;
     await this.select(greetingPath);
     await this.tryExample();
   }
-  get selected(): LibraryItem | undefined {
+
+  public get selected(): LibraryItem | undefined {
     switch (this.selection) {
       case 'invoice':
         return guided.invoice.item;
@@ -77,7 +82,8 @@ export class WorkflowExamplePicker {
         return this.items().find((item) => item.path === this.selection);
     }
   }
-  async refresh() {
+
+  public async refresh() {
     if (this.refreshing() || this.downloading()) return;
     this.refreshing.set(true);
     try {
@@ -107,7 +113,8 @@ export class WorkflowExamplePicker {
       this.refreshing.set(false);
     }
   }
-  async select(value: string) {
+
+  public async select(value: string) {
     this.selection = value;
     const request = ++this.request;
     this.downloading.set(false);
@@ -130,7 +137,8 @@ export class WorkflowExamplePicker {
       if (this.request === request) this.groupStatus.set('Review groups could not be loaded.');
     }
   }
-  async tryExample() {
+
+  public async tryExample() {
     if (this.destroyed || this.disabled || this.downloading()) return;
     if (this.selection === 'invoice') {
       if (!this.shared && this.group)

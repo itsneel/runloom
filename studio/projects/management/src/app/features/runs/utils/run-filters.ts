@@ -19,6 +19,7 @@ export function runFilterQuery(filters: ReturnType<typeof readRunFilters>) {
     throw new Error('Choose a tag and enter its exact value, or clear both fields.');
   }
   const query = new URLSearchParams();
+
   const set = (key: string, value: string) => value && query.set(key, value);
   set('search', filters.search.trim());
   set('custom_tag', filters.customTag.trim());

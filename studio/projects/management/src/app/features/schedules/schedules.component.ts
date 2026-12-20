@@ -20,7 +20,11 @@ import { AuthService, Notice, injectDialogs } from '@runloom/studio-platform';
 import { DashboardApi } from '../../core/api/dashboard-api.service';
 import { errorMessage, sorted } from '../../shared/utils/dashboard-data';
 import { ScheduleFieldError, scheduleConfig } from './utils/schedule-config';
-import type { ScheduledDefinition, ScheduleDraft, WorkflowSchedule } from './models/schedule.models';
+import type {
+  ScheduledDefinition,
+  ScheduleDraft,
+  WorkflowSchedule,
+} from './models/schedule.models';
 
 @Component({
   selector: 'runloom-schedules',
@@ -29,10 +33,10 @@ import type { ScheduledDefinition, ScheduleDraft, WorkflowSchedule } from './mod
   styleUrls: ['../../shared/styles/dashboard.scss', './schedules.component.scss'],
 })
 export class Schedules implements OnChanges, OnDestroy {
-  @Input() teamId = '';
-  @Output() viewRun = new EventEmitter<string>();
+  @Input() public teamId = '';
+  @Output() public viewRun = new EventEmitter<string>();
   @ViewChild('editorPanel') private editorPanel?: ElementRef<HTMLElement>;
-  readonly auth = inject(AuthService);
+  public readonly auth = inject(AuthService);
   private readonly api = inject(DashboardApi);
   private readonly dialogs = injectDialogs();
   private readonly cd = inject(ChangeDetectorRef);
@@ -40,27 +44,31 @@ export class Schedules implements OnChanges, OnDestroy {
   private generation = 0;
   private baseline = '';
   private confirmedExit = '';
-  entries: WorkflowSchedule[] = [];
-  definitions: ScheduledDefinition[] = [];
-  draft?: ScheduleDraft;
-  busy = false;
-  loading = false;
-  error = '';
-  notice = '';
-  search = '';
-  status = '';
-  page = 0;
-  ascending = true;
-  get snapshot(): string {
+  public entries: WorkflowSchedule[] = [];
+  public definitions: ScheduledDefinition[] = [];
+  public draft?: ScheduleDraft;
+  public busy = false;
+  public loading = false;
+  public error = '';
+  public notice = '';
+  public search = '';
+  public status = '';
+  public page = 0;
+  public ascending = true;
+
+  public get snapshot(): string {
     return JSON.stringify(this.draft) || '';
   }
-  get dirty(): boolean {
+
+  public get dirty(): boolean {
     return this.busy || (!!this.draft && this.snapshot !== this.baseline);
   }
-  get activeCount(): number {
+
+  public get activeCount(): number {
     return this.entries.filter((s) => !s.paused).length;
   }
-  get filtered(): WorkflowSchedule[] {
+
+  public get filtered(): WorkflowSchedule[] {
     const q = this.search.trim().toLowerCase();
     return sorted(
       this.entries.filter(
@@ -72,13 +80,16 @@ export class Schedules implements OnChanges, OnDestroy {
       this.ascending,
     );
   }
-  get pages(): number {
+
+  public get pages(): number {
     return Math.max(1, Math.ceil(this.filtered.length / 15));
   }
-  get rows(): WorkflowSchedule[] {
+
+  public get rows(): WorkflowSchedule[] {
     return this.filtered.slice(this.page * 15, this.page * 15 + 15);
   }
-  ngOnChanges(): void {
+
+  public ngOnChanges(): void {
     this.generation++;
     this.entries = [];
     this.definitions = [];
@@ -92,10 +103,12 @@ export class Schedules implements OnChanges, OnDestroy {
     this.page = 0;
     void this.load();
   }
-  ngOnDestroy(): void {
+
+  public ngOnDestroy(): void {
     this.generation++;
   }
-  async load(): Promise<void> {
+
+  public async load(): Promise<void> {
     if (!this.teamId || this.loading || this.busy) return;
     const generation = this.generation,
       team = this.teamId;
@@ -119,7 +132,8 @@ export class Schedules implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
-  async confirmDiscard(): Promise<boolean> {
+
+  public async confirmDiscard(): Promise<boolean> {
     if (this.busy) return false;
     if (!this.dirty) return true;
     const snapshot = this.snapshot,
@@ -136,7 +150,8 @@ export class Schedules implements OnChanges, OnDestroy {
       generation === this.generation
     );
   }
-  async withConfirmedExit(action: () => Promise<void>): Promise<void> {
+
+  public async withConfirmedExit(action: () => Promise<void>): Promise<void> {
     this.confirmedExit = this.snapshot;
     try {
       await action();
@@ -144,13 +159,17 @@ export class Schedules implements OnChanges, OnDestroy {
       this.confirmedExit = '';
     }
   }
-  @HostListener('window:beforeunload', ['$event']) beforeUnload(event: BeforeUnloadEvent): void {
+
+  @HostListener('window:beforeunload', ['$event']) public beforeUnload(
+    event: BeforeUnloadEvent,
+  ): void {
     if (this.dirty && (this.busy || this.confirmedExit !== this.snapshot)) {
       event.preventDefault();
       event.returnValue = '';
     }
   }
-  async create(): Promise<void> {
+
+  public async create(): Promise<void> {
     if (!this.auth.canEdit() || !(await this.confirmDiscard())) return;
     const target = this.definitions[0];
     this.draft = {
@@ -179,17 +198,20 @@ export class Schedules implements OnChanges, OnDestroy {
     );
     this.cd.markForCheck();
   }
-  async close(): Promise<void> {
+
+  public async close(): Promise<void> {
     if (!(await this.confirmDiscard())) return;
     this.draft = undefined;
     this.cd.markForCheck();
   }
-  selectDefinition(id: string): void {
+
+  public selectDefinition(id: string): void {
     if (!this.draft) return;
     this.draft.definitionId = id;
     this.draft.version = this.definitions.find((d) => d.id === id)?.latest_version || 1;
   }
-  async save(fields: FieldValidation): Promise<void> {
+
+  public async save(fields: FieldValidation): Promise<void> {
     if (!this.draft || this.busy || this.loading || !this.auth.canEdit()) return;
     const generation = this.generation,
       team = this.teamId;
@@ -218,7 +240,8 @@ export class Schedules implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
-  async change(
+
+  public async change(
     item: WorkflowSchedule,
     action: 'pause' | 'resume' | 'trigger' | 'delete',
   ): Promise<void> {

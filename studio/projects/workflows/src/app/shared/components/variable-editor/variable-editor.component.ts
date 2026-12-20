@@ -9,18 +9,19 @@ import type { VariableHint } from '../../../core/models/prompt.types';
   styleUrl: './variable-editor.component.scss',
 })
 export class VariableEditor {
-  @Input() value = '';
-  @Input() label = 'Expression';
-  @Input() hints: VariableHint[] = [];
-  @Input() readonly = false;
-  @Input() rows = 3;
-  @Output() valueChange = new EventEmitter<string>();
-  open = false;
-  selected = 0;
-  start = 0;
-  end = 0;
-  matches: VariableHint[] = [];
-  update(area: HTMLTextAreaElement, force = false): void {
+  @Input() public value = '';
+  @Input() public label = 'Expression';
+  @Input() public hints: VariableHint[] = [];
+  @Input() public readonly = false;
+  @Input() public rows = 3;
+  @Output() public valueChange = new EventEmitter<string>();
+  public open = false;
+  public selected = 0;
+  public start = 0;
+  public end = 0;
+  public matches: VariableHint[] = [];
+
+  public update(area: HTMLTextAreaElement, force = false): void {
     const prefix = area.value.slice(0, area.selectionStart),
       match = /\$\{([^}]*)$/.exec(prefix);
     this.open = !this.readonly && (!!match || force);
@@ -30,12 +31,14 @@ export class VariableEditor {
     this.matches = this.hints.filter((h) => h.path.toLowerCase().includes(query)).slice(0, 40);
     this.selected = 0;
   }
-  input(area: HTMLTextAreaElement): void {
+
+  public input(area: HTMLTextAreaElement): void {
     this.value = area.value;
     this.valueChange.emit(area.value);
     this.update(area);
   }
-  key(event: KeyboardEvent, area: HTMLTextAreaElement): void {
+
+  public key(event: KeyboardEvent, area: HTMLTextAreaElement): void {
     if ((event.ctrlKey || event.metaKey) && event.code === 'Space') {
       event.preventDefault();
       this.update(area, true);
@@ -55,7 +58,8 @@ export class VariableEditor {
       this.choose(this.matches[this.selected], area);
     }
   }
-  choose(hint: VariableHint, area: HTMLTextAreaElement): void {
+
+  public choose(hint: VariableHint, area: HTMLTextAreaElement): void {
     const token = '${' + hint.path + '}',
       end = this.value[this.end] === '}' ? this.end + 1 : this.end;
     this.value = this.value.slice(0, this.start) + token + this.value.slice(end);

@@ -10,7 +10,7 @@ import { IconComponent } from '../../shared/icon/icon.component';
   styleUrl: './home.component.scss',
 })
 export class HomeComponent {
-  readonly cards = [
+  public readonly cards = [
     {
       icon: 'book',
       title: 'Build your first workflow',
@@ -36,7 +36,8 @@ export class HomeComponent {
       route: '/deployment/helm',
     },
   ];
-  constructor() {
+
+  public constructor() {
     inject(Meta).updateTag({
       name: 'description',
       content: 'Learn to build, run and manage reliable workflows with Runloom.',

@@ -25,12 +25,16 @@ try {
     if (path.endsWith('/secrets')) return route.fulfill({ json: { configured: true, items: [] } });
     if (path.includes('/studio/environment')) {
       assert.equal(request.headers()['x-runloom-team'], 'team');
-      if (request.method() === 'GET') return route.fulfill({ json: { $version: 1, values: variables, private_http_hosts: privateHosts } });
+      if (request.method() === 'GET')
+        return route.fulfill({
+          json: { $version: 1, values: variables, private_http_hosts: privateHosts },
+        });
       if (path.endsWith('/private-access')) {
-        const {host, enabled} = request.postDataJSON();
+        const { host, enabled } = request.postDataJSON();
         assert.equal(host, 'sandbox.example.com');
-        if (enabled) privateHosts.ORDERS_API_URL = host; else delete privateHosts.ORDERS_API_URL;
-        return route.fulfill({json:{enabled}});
+        if (enabled) privateHosts.ORDERS_API_URL = host;
+        else delete privateHosts.ORDERS_API_URL;
+        return route.fulfill({ json: { enabled } });
       }
       const name = decodeURIComponent(path.split('/').at(-1));
       if (request.method() === 'PUT') variables[name] = request.postDataJSON().value;
@@ -70,6 +74,7 @@ try {
   await tabs.getByRole('tab', { name: 'Variables', selected: true }).waitFor();
   const panel = page.getByRole('tabpanel', { name: 'Variables' });
   const table = panel.getByRole('table');
+
   const row = (name) =>
     table.getByRole('row').filter({ has: page.getByRole('rowheader').filter({ hasText: name }) });
   for (const [key, display] of Object.entries({
@@ -81,7 +86,9 @@ try {
   })) {
     assert.equal(await row(key).locator('pre').textContent(), display);
   }
-  const toggle = row('ORDERS_API_URL').getByRole('checkbox', {name: 'Private access for ORDERS_API_URL'});
+  const toggle = row('ORDERS_API_URL').getByRole('checkbox', {
+    name: 'Private access for ORDERS_API_URL',
+  });
   assert.equal(await toggle.isChecked(), false);
   assert.equal(await row('SETTINGS').getByRole('checkbox').count(), 0);
   await toggle.click();

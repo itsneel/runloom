@@ -56,6 +56,7 @@ let submissions = 0,
 await page.route('**/api/**', (route) => {
   const req = route.request(),
     { pathname: path } = new URL(req.url());
+
   const reply = (json) => route.fulfill({ json });
   if (path.endsWith('/auth/config')) return route.fulfill({ status: 503, json: {} });
   const run = {
@@ -67,7 +68,8 @@ await page.route('**/api/**', (route) => {
     created_at: sample.failed_at,
     updated_at: sample.failed_at,
   };
-  if (path.endsWith('/runs/run-2201/history')) return reply({ run, events: [], trace: { nodes: [] } });
+  if (path.endsWith('/runs/run-2201/history'))
+    return reply({ run, events: [], trace: { nodes: [] } });
   if (path.endsWith('/runs')) return reply([run]);
   if (path.endsWith('/run-counts')) return reply({ total: 1, failed: 1 });
   if (path.includes('/operations')) assert.equal(req.headers()['x-runloom-team'], 'team');
@@ -123,9 +125,12 @@ await page.route('**/api/**', (route) => {
   return reply([]);
 });
 const origin = new URL(process.env.RUNLOOM_UI_URL || 'http://localhost:4200').origin;
+
 async function openStudio(path) {
   await page.goto(origin + path);
-  await page.waitForFunction(() => window.ng?.getComponent(document.querySelector('app-root'))?.auth.ready());
+  await page.waitForFunction(() =>
+    window.ng?.getComponent(document.querySelector('app-root'))?.auth.ready(),
+  );
   await page.evaluate(() => {
     const auth = window.ng.getComponent(document.querySelector('app-root')).auth;
     auth.bearer = async () => 'synthetic-token';
@@ -212,11 +217,18 @@ try {
   await button('Recovery history').click();
   await page.getByText(/1 recovered/).waitFor();
   assert.equal(submissions, 1);
-  assert.match(await page.getByText('Recovery run ↗').getAttribute('href'), /management\/runs\/recovery-22/);
+  assert.match(
+    await page.getByText('Recovery run ↗').getAttribute('href'),
+    /management\/runs\/recovery-22/,
+  );
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.ok(await page.locator('runloom-operations').evaluate((el) => el.scrollWidth <= el.clientWidth));
+  assert.ok(
+    await page.locator('runloom-operations').evaluate((el) => el.scrollWidth <= el.clientWidth),
+  );
   assert.deepEqual(errors, []);
-  console.log('PASS Operations preview, blocked actions, reason, recovery tracking and mobile layout');
+  console.log(
+    'PASS Operations preview, blocked actions, reason, recovery tracking and mobile layout',
+  );
 } catch (e) {
   console.error(errors.slice(0, 3), (await page.locator('body').innerText()).slice(-550));
   throw e;

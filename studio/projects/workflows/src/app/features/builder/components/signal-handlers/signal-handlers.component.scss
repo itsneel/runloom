@@ -1,10 +1,12 @@
 @use '../../workflow-drawer';
 
-p, small {
+p,
+small {
   color: var(--rl-secondary);
   line-height: 1.6;
 }
-.handler, .add-handler {
+.handler,
+.add-handler {
   display: flex;
   gap: 12px;
   align-items: end;
@@ -27,7 +29,10 @@ input {
   font: inherit;
   color: var(--rl-ink);
 }
-.error, .remove { color: var(--rl-danger); }
+.error,
+.remove {
+  color: var(--rl-danger);
+}
 
 label.signal-mode {
   display: flex;
@@ -36,5 +41,9 @@ label.signal-mode {
   gap: 8px;
   min-height: 38px;
   cursor: pointer;
-  input { width: 16px; height: 16px; margin: 0; }
+  input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+  }
 }

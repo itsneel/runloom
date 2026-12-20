@@ -19,9 +19,7 @@
           "minLength": 1
         }
       },
-      "required": [
-        "text"
-      ]
+      "required": ["text"]
     },
     "steps": [
       {
@@ -51,10 +49,7 @@
         },
         "llm_task": {
           "kind": "classify",
-          "labels": [
-            "supported",
-            "revise"
-          ]
+          "labels": ["supported", "revise"]
         }
       }
     ],

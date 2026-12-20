@@ -9,23 +9,28 @@ import { UiIcon } from './ui-icon';
   styleUrl: './theme-picker.scss',
 })
 export class ThemePicker {
-  @Input() compact = false;
-  @ViewChild('panel') panel?: ElementRef<HTMLElement>;
-  @ViewChild('trigger') trigger?: ElementRef<HTMLButtonElement>;
-  readonly theme = inject(ThemeService);
-  readonly options = [
+  @Input() public compact = false;
+  @ViewChild('panel') public panel?: ElementRef<HTMLElement>;
+  @ViewChild('trigger') public trigger?: ElementRef<HTMLButtonElement>;
+  public readonly theme = inject(ThemeService);
+  public readonly options = [
     { value: 'light' as const, label: 'Light', icon: 'sun' },
     { value: 'dark' as const, label: 'Dark', icon: 'moon' },
     { value: 'system' as const, label: 'System', icon: 'monitor' },
   ];
-  left = 12;
-  bottom = 80;
-  position(button: HTMLElement): void {
+  public left = 12;
+  public bottom = 80;
+
+  public position(button: HTMLElement): void {
     const rect = button.getBoundingClientRect();
     this.left = Math.max(8, Math.min(rect.left, window.innerWidth - 220));
-    this.bottom = Math.max(8, Math.min(window.innerHeight - rect.top + 8, window.innerHeight - 250));
+    this.bottom = Math.max(
+      8,
+      Math.min(window.innerHeight - rect.top + 8, window.innerHeight - 250),
+    );
   }
-  choose(value: ThemePreference): void {
+
+  public choose(value: ThemePreference): void {
     this.theme.setPreference(value);
     this.panel?.nativeElement.hidePopover();
     this.trigger?.nativeElement.focus();

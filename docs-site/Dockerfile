@@ -5,6 +5,7 @@ RUN chown node:node /app
 USER node
 COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY --chown=node:node .prettierrc .prettierignore eslint.config.mjs ./
 COPY --chown=node:node angular.json tsconfig.json tsconfig.app.json site.config.json LICENSE ./
 COPY --chown=node:node src ./src
 COPY --chown=node:node public ./public

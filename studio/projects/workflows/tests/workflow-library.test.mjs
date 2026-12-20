@@ -10,6 +10,7 @@ test('template downloads omit credentials and reject changed releases', async ()
     name: 'Sample',
     sha256: createHash('sha256').update(body).digest('hex'),
   };
+
   const fetch = async (url, options) => {
     assert.equal(options.credentials, 'omit');
     assert.equal(options.referrerPolicy, 'no-referrer');
@@ -45,6 +46,7 @@ test('Try verifies the release and input before opening a standalone draft', asy
     },
   };
   const input = { customer: 'Avery' };
+
   const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
   const item = {
     path: 'community/new-example',
@@ -52,6 +54,7 @@ test('Try verifies the release and input before opening a standalone draft', asy
     sha256: digest(release),
     inputSha256: digest(input),
   };
+
   const fetch = async (url, options) => {
     assert.equal(options.credentials, 'omit');
     assert.equal(options.redirect, 'error');

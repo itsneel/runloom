@@ -70,26 +70,53 @@ export function makeStep(
       };
     case 'guard':
       return {
-        id, type, name: 'Failure handler',
+        id,
+        type,
+        name: 'Failure handler',
         branches: [
-          { id: 'body', steps: [
-            { id: uniqueId(`${id}-work`), type: 'activity', activity: 'runloom.echo', with: {} },
-          ] },
-          { id: 'on_error', steps: [
-            { id: uniqueId(`${id}-report`), type: 'activity', activity: 'runloom.echo', with: { reason: '${failure.type}' } },
-          ] },
+          {
+            id: 'body',
+            steps: [
+              { id: uniqueId(`${id}-work`), type: 'activity', activity: 'runloom.echo', with: {} },
+            ],
+          },
+          {
+            id: 'on_error',
+            steps: [
+              {
+                id: uniqueId(`${id}-report`),
+                type: 'activity',
+                activity: 'runloom.echo',
+                with: { reason: '${failure.type}' },
+              },
+            ],
+          },
         ],
       };
     case 'repeat':
       return {
-        id, type, name: 'Repeat until',
+        id,
+        type,
+        name: 'Repeat until',
         repeat: {
           until: { left: '${loop.index}', operator: 'equals', right: 1 },
-          max_iterations: 3, wait_seconds: 1, output: '${loop.index}',
+          max_iterations: 3,
+          wait_seconds: 1,
+          output: '${loop.index}',
         },
-        branches: [{ id: 'body', steps: [
-          { id: uniqueId(`${id}-attempt`), type: 'activity', activity: 'runloom.echo', with: { index: '${loop.index}' } },
-        ] }],
+        branches: [
+          {
+            id: 'body',
+            steps: [
+              {
+                id: uniqueId(`${id}-attempt`),
+                type: 'activity',
+                activity: 'runloom.echo',
+                with: { index: '${loop.index}' },
+              },
+            ],
+          },
+        ],
       };
     case 'foreach':
       return {
@@ -112,7 +139,13 @@ export function makeStep(
       };
     case 'fail':
       return { id, name: 'Fail workflow', type, message: 'The request could not be processed' };
-    case 'file': return { id, name: 'File operation', type, file: { connection_id: '', operation: 'list', path: '.', allowed_extensions: [] } };
+    case 'file':
+      return {
+        id,
+        name: 'File operation',
+        type,
+        file: { connection_id: '', operation: 'list', path: '.', allowed_extensions: [] },
+      };
     case 'database':
       return {
         id,

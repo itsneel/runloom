@@ -8,15 +8,15 @@ import { TableAction } from '@runloom/studio-platform';
   styleUrl: './copy-value.component.scss',
 })
 export class CopyValue implements OnChanges, OnDestroy {
-  @Input({ required: true }) value = '';
-  @Input({ required: true }) label = '';
-  @Input() iconOnly = false;
+  @Input({ required: true }) public value = '';
+  @Input({ required: true }) public label = '';
+  @Input() public iconOnly = false;
 
-  readonly feedback = signal<'copied' | 'manual' | ''>('');
+  public readonly feedback = signal<'copied' | 'manual' | ''>('');
   private timer?: ReturnType<typeof setTimeout>;
   private request = 0;
 
-  async copy(): Promise<void> {
+  public async copy(): Promise<void> {
     if (!this.value) return;
     const request = ++this.request;
     clearTimeout(this.timer);
@@ -30,11 +30,11 @@ export class CopyValue implements OnChanges, OnDestroy {
     }
   }
 
-  ngOnChanges(): void {
+  public ngOnChanges(): void {
     this.reset();
   }
 
-  ngOnDestroy(): void {
+  public ngOnDestroy(): void {
     this.reset();
   }
 

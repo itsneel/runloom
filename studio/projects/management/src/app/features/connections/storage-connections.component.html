@@ -1,119 +1,219 @@
 <section class="connection-group">
   <h3 id="storage-heading">Storage connections <runloom-credential-usage [usage]="usage()" /></h3>
-  @if (message() && !editor.open) { <p role="status">{{ message() }}</p> }
+  @if (message() && !editor.open) {
+    <p role="status">{{ message() }}</p>
+  }
   <div class="table-scroll">
     <table aria-labelledby="storage-heading">
-      <thead><tr>
-        <th scope="col">Connection</th><th scope="col">Provider</th><th scope="col">Location</th><th scope="col">Access</th>
-        @if (auth.teamAdmin()) { <th scope="col">Actions</th> }
-      </tr></thead>
+      <thead>
+        <tr>
+          <th scope="col">Connection</th>
+          <th scope="col">Provider</th>
+          <th scope="col">Location</th>
+          <th scope="col">Access</th>
+          @if (auth.teamAdmin()) {
+            <th scope="col">Actions</th>
+          }
+        </tr>
+      </thead>
       <tbody>
         @for (c of items(); track c.id) {
           <tr>
             <th scope="row">
-              {{ c.name || c.id }} @if(c.id===defaultId()){<small>Default workflow storage</small>}
-              @if (c.name) { <small>{{ c.id }}</small> }
+              {{ c.name || c.id }}
+              @if (c.id === defaultId()) {
+                <small>Default workflow storage</small>
+              }
+              @if (c.name) {
+                <small>{{ c.id }}</small>
+              }
             </th>
-            <td>{{ c.provider === 'gcs' ? 'Google Cloud Storage' : c.provider === 's3' ? 'Amazon S3' : c.provider === 'azure' ? 'Azure Blob Storage' : 'Mounted NFS' }}</td>
+            <td>
+              {{
+                c.provider === 'gcs'
+                  ? 'Google Cloud Storage'
+                  : c.provider === 's3'
+                    ? 'Amazon S3'
+                    : c.provider === 'azure'
+                      ? 'Azure Blob Storage'
+                      : 'Mounted NFS'
+              }}
+            </td>
             <td>{{ c.container }}{{ c.prefix ? '/' + c.prefix : '' }}</td>
             <td>{{ c.writable ? 'Read and write' : 'Read only' }}</td>
             @if (auth.teamAdmin()) {
-              <td><div class="row-actions">
-                <button type="button" rlTableAction="plug" [disabled]="busy()" [actionLabel]="'Test storage connection ' + (c.name || c.id)" (click)="test(c)"></button>
-                @if (!c.platform_managed) {<button type="button" rlTableAction="edit" [disabled]="busy()" [actionLabel]="'Edit ' + (c.name || c.id)" (click)="edit(c)"></button>
-                <button type="button" class="danger" rlTableAction="trash" [disabled]="busy()" [actionLabel]="'Delete ' + (c.name || c.id)" (click)="remove(c)"></button>}
-              </div></td>
+              <td>
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    rlTableAction="plug"
+                    [disabled]="busy()"
+                    [actionLabel]="'Test storage connection ' + (c.name || c.id)"
+                    (click)="test(c)"
+                  ></button>
+                  @if (!c.platform_managed) {
+                    <button
+                      type="button"
+                      rlTableAction="edit"
+                      [disabled]="busy()"
+                      [actionLabel]="'Edit ' + (c.name || c.id)"
+                      (click)="edit(c)"
+                    ></button>
+                    <button
+                      type="button"
+                      class="danger"
+                      rlTableAction="trash"
+                      [disabled]="busy()"
+                      [actionLabel]="'Delete ' + (c.name || c.id)"
+                      (click)="remove(c)"
+                    ></button>
+                  }
+                </div>
+              </td>
             }
           </tr>
         } @empty {
-          <tr><td class="empty" [attr.colspan]="auth.teamAdmin() ? 5 : 4">No storage connections.</td></tr>
+          <tr>
+            <td class="empty" [attr.colspan]="auth.teamAdmin() ? 5 : 4">No storage connections.</td>
+          </tr>
         }
       </tbody>
     </table>
   </div>
-  <dialog #editor class="credential-dialog" aria-labelledby="storage-editor-heading" (cancel)="$event.preventDefault(); dismiss()">
+  <dialog
+    #editor
+    class="credential-dialog"
+    aria-labelledby="storage-editor-heading"
+    (cancel)="$event.preventDefault(); dismiss()"
+  >
     @if (auth.teamAdmin()) {
       <form #form="ngForm" (ngSubmit)="form.valid && save()">
-        <header><h2 id="storage-editor-heading">{{ selectedId ? 'Edit storage connection' : 'Add storage connection' }}</h2></header>
-        @if (message()) { <p role="alert">{{ message() }}</p> }
+        <header>
+          <h2 id="storage-editor-heading">
+            {{ selectedId ? 'Edit storage connection' : 'Add storage connection' }}
+          </h2>
+        </header>
+        @if (message()) {
+          <p role="alert">{{ message() }}</p>
+        }
         <fieldset [disabled]="busy()">
-        <label
-          >Name<input
-            required
-            pattern=".*\S.*" maxlength="120"
-            name="name"
-            [(ngModel)]="draft.name"
-        /></label>
-        <label
-          >Provider<select
-            name="provider"
-            [(ngModel)]="draft.provider"
-            (ngModelChange)="draft.auth_mode = 'secret'; draft.secret = ''; draft.region = ''; draft.account = ''"
-          >
-            <option value="s3">Amazon S3</option>
-            <option value="azure">Azure Blob Storage</option>
-            <option value="gcs">Google Cloud Storage</option>
-            <option value="nfs">Mounted NFS</option>
-          </select></label
-        >
-        <label
-          >{{
-            (draft.provider === 's3' || draft.provider === 'gcs')
-              ? 'Bucket'
-              : draft.provider === 'azure'
-                ? 'Container'
-                : 'Mounted volume name'
-          }}
-          <input required name="container" [(ngModel)]="draft.container"
-        /></label>
-        @if (draft.provider === 's3') {
-          <label>AWS region<input required name="region" [(ngModel)]="draft.region" /></label>
-        }
-        @if (draft.provider === 'azure') {
           <label
-            >Storage account<input required name="account" [(ngModel)]="draft.account"
+            >Name<input
+              required
+              pattern=".*\S.*"
+              maxlength="120"
+              name="name"
+              [(ngModel)]="draft.name"
           /></label>
-        }
-        @if (draft.provider !== 'nfs') {
-          <label>Authentication<select name="auth_mode" [(ngModel)]="draft.auth_mode"
-              (ngModelChange)="draft.secret = ''; $event === 'secret' && loadSecretNames()">
-            <option value="secret">Team secret</option>
-            <option value="workload_identity">Workload identity (keyless)</option>
-          </select></label>
-          @if (draft.auth_mode === 'workload_identity') {
-            <p>Uses the cloud identity assigned to Runloom. Your operator must grant this team access to the storage location.</p>
+          <label
+            >Provider<select
+              name="provider"
+              [(ngModel)]="draft.provider"
+              (ngModelChange)="
+                draft.auth_mode = 'secret'; draft.secret = ''; draft.region = ''; draft.account = ''
+              "
+            >
+              <option value="s3">Amazon S3</option>
+              <option value="azure">Azure Blob Storage</option>
+              <option value="gcs">Google Cloud Storage</option>
+              <option value="nfs">Mounted NFS</option>
+            </select></label
+          >
+          <label
+            >{{
+              draft.provider === 's3' || draft.provider === 'gcs'
+                ? 'Bucket'
+                : draft.provider === 'azure'
+                  ? 'Container'
+                  : 'Mounted volume name'
+            }}
+            <input required name="container" [(ngModel)]="draft.container"
+          /></label>
+          @if (draft.provider === 's3') {
+            <label>AWS region<input required name="region" [(ngModel)]="draft.region" /></label>
           }
-        }
-        @if (draft.provider !== 'nfs' && draft.auth_mode !== 'workload_identity') {
-          <label>Team secret
-            <select required name="secret" [(ngModel)]="draft.secret">
-              <option value="">Choose a saved secret</option>
-              @if (draft.secret && !secretNames().includes(draft.secret)) {
-                <option [value]="draft.secret">{{ draft.secret }}</option>
-              }
-              @for (name of secretNames(); track name) {
-                <option [value]="name">{{ name }}</option>
-              }
-            </select>
-          </label>
-          <p>In <a href="/management/secrets" target="_blank" rel="noopener noreferrer">Secrets and variables</a>,
-            save {{ draft.provider === 'gcs' ? 'the single-line JSON key for your Google service account'
-              : draft.provider === 'azure' ? 'your Azure storage account key as the secret value'
-              : 'single-line JSON with access_key_id, secret_access_key and an optional session_token' }}.
-            Then refresh and select the secret here.</p>
-          <button type="button" (click)="loadSecretNames()">Refresh secret names</button>
-          @if (secretError()) { <p role="alert">{{ secretError() }}</p> }
-        }
-        @if (docsOrigin()) {
-          <p><a [href]="docsOrigin() + '/integrations/storage-credentials#' + guideSections[draft.provider]"
-              target="_blank" rel="noopener noreferrer">Open {{ draft.provider === 'nfs' ? 'mount setup' : 'credential setup' }} guide</a></p>
-        }
-        <label>Base path<input name="prefix" [(ngModel)]="draft.prefix" aria-describedby="storage-base-help" /></label>
-        <small id="storage-base-help">/ is the root of this storage location. Each workflow run gets its own folder beneath the base path.</small>
-        <label class="check"
-          ><input name="writable" type="checkbox" [(ngModel)]="draft.writable" />Allow writes and
-          deletes</label
-        >
+          @if (draft.provider === 'azure') {
+            <label
+              >Storage account<input required name="account" [(ngModel)]="draft.account"
+            /></label>
+          }
+          @if (draft.provider !== 'nfs') {
+            <label
+              >Authentication<select
+                name="auth_mode"
+                [(ngModel)]="draft.auth_mode"
+                (ngModelChange)="draft.secret = ''; $event === 'secret' && loadSecretNames()"
+              >
+                <option value="secret">Team secret</option>
+                <option value="workload_identity">Workload identity (keyless)</option>
+              </select></label
+            >
+            @if (draft.auth_mode === 'workload_identity') {
+              <p>
+                Uses the cloud identity assigned to Runloom. Your operator must grant this team
+                access to the storage location.
+              </p>
+            }
+          }
+          @if (draft.provider !== 'nfs' && draft.auth_mode !== 'workload_identity') {
+            <label
+              >Team secret
+              <select required name="secret" [(ngModel)]="draft.secret">
+                <option value="">Choose a saved secret</option>
+                @if (draft.secret && !secretNames().includes(draft.secret)) {
+                  <option [value]="draft.secret">{{ draft.secret }}</option>
+                }
+                @for (name of secretNames(); track name) {
+                  <option [value]="name">{{ name }}</option>
+                }
+              </select>
+            </label>
+            <p>
+              In
+              <a href="/management/secrets" target="_blank" rel="noopener noreferrer"
+                >Secrets and variables</a
+              >, save
+              {{
+                draft.provider === 'gcs'
+                  ? 'the single-line JSON key for your Google service account'
+                  : draft.provider === 'azure'
+                    ? 'your Azure storage account key as the secret value'
+                    : 'single-line JSON with access_key_id, secret_access_key and an optional session_token'
+              }}. Then refresh and select the secret here.
+            </p>
+            <button type="button" (click)="loadSecretNames()">Refresh secret names</button>
+            @if (secretError()) {
+              <p role="alert">{{ secretError() }}</p>
+            }
+          }
+          @if (docsOrigin()) {
+            <p>
+              <a
+                [href]="
+                  docsOrigin() +
+                  '/integrations/storage-credentials#' +
+                  guideSections[draft.provider]
+                "
+                target="_blank"
+                rel="noopener noreferrer"
+                >Open {{ draft.provider === 'nfs' ? 'mount setup' : 'credential setup' }} guide</a
+              >
+            </p>
+          }
+          <label
+            >Base path<input
+              name="prefix"
+              [(ngModel)]="draft.prefix"
+              aria-describedby="storage-base-help"
+          /></label>
+          <small id="storage-base-help"
+            >/ is the root of this storage location. Each workflow run gets its own folder beneath
+            the base path.</small
+          >
+          <label class="check"
+            ><input name="writable" type="checkbox" [(ngModel)]="draft.writable" />Allow writes and
+            deletes</label
+          >
         </fieldset>
         <footer>
           <button type="button" [disabled]="busy()" (click)="dismiss()">Cancel</button>

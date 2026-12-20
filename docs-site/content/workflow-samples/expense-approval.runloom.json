@@ -19,9 +19,7 @@
           "minLength": 1
         }
       },
-      "required": [
-        "expense"
-      ]
+      "required": ["expense"]
     },
     "steps": [
       {

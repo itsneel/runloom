@@ -1,5 +1,8 @@
 **
 !package.json
+!.prettierrc
+!.prettierignore
+!eslint.config.mjs
 !package-lock.json
 !angular.json
 !tsconfig.json

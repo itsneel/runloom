@@ -19,7 +19,7 @@ const markdown = new Marked({
 
 @Pipe({ name: 'noteMarkdown' })
 export class NoteMarkdown implements PipeTransform {
-  transform(body = ''): string {
+  public transform(body = ''): string {
     return markdown.parse(body, { async: false });
   }
 }

@@ -93,9 +93,7 @@
               "src/app/layout/shell/sidebar-footer.global.scss"
             ],
             "browser": "src/main.ts",
-            "polyfills": [
-              "es-module-shims"
-            ]
+            "polyfills": ["es-module-shims"]
           },
           "configurations": {
             "production": {

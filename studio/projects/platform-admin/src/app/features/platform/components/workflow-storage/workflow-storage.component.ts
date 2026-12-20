@@ -32,19 +32,21 @@ export class WorkflowStorage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly dialogs = injectDialogs();
   private readonly endpoint = '/api/v1/studio/platform-storage';
-  @ViewChild('editor', { static: true }) editor!: ElementRef<HTMLDialogElement>;
-  catalog = signal<Catalog>({ items: [], teams: [] });
-  busy = signal(false);
-  message = signal('');
-  formError = signal('');
-  draft?: StorageLocation;
-  scope: 'instance' | 'team' = 'instance';
-  editing = false;
+  @ViewChild('editor', { static: true }) public editor!: ElementRef<HTMLDialogElement>;
+  public catalog = signal<Catalog>({ items: [], teams: [] });
+  public busy = signal(false);
+  public message = signal('');
+  public formError = signal('');
+  public draft?: StorageLocation;
+  public scope: 'instance' | 'team' = 'instance';
+  public editing = false;
   private initial = '';
-  ngOnInit() {
+
+  public ngOnInit() {
     void this.reload();
   }
-  async reload() {
+
+  public async reload() {
     this.busy.set(true);
     try {
       this.catalog.set(await this.auth.request<Catalog>(this.endpoint));
@@ -54,10 +56,12 @@ export class WorkflowStorage implements OnInit {
       this.busy.set(false);
     }
   }
-  teamName(id: string) {
+
+  public teamName(id: string) {
     return this.catalog().teams.find((t) => t.id === id)?.label || id;
   }
-  open(item?: StorageLocation) {
+
+  public open(item?: StorageLocation) {
     const hasDefault = this.catalog().items.some((x) => !x.team_id && !x.disabled);
     this.scope = item ? (item.team_id ? 'team' : 'instance') : hasDefault ? 'team' : 'instance';
     this.draft = item
@@ -79,7 +83,8 @@ export class WorkflowStorage implements OnInit {
     this.formError.set('');
     this.editor.nativeElement.showModal();
   }
-  async dismiss() {
+
+  public async dismiss() {
     if (this.busy()) return;
     if (
       JSON.stringify([this.scope, this.draft]) !== this.initial &&
@@ -91,7 +96,8 @@ export class WorkflowStorage implements OnInit {
       return;
     this.editor.nativeElement.close();
   }
-  async save() {
+
+  public async save() {
     if (!this.draft || this.busy()) return;
     const record = structuredClone(this.draft);
     if (this.scope === 'instance') {

@@ -23,12 +23,14 @@ const runs = [1, 2].map((i) => ({
   output: { approved: true },
 }));
 const requests = [];
+
 async function checkBackdrop(dialog) {
   assert.equal(
     await dialog.evaluate((el) => getComputedStyle(el, '::backdrop').backdropFilter),
     'blur(6px)',
   );
 }
+
 async function capture(name) {
   if (!process.env.DEST) return;
   await page.mouse.move(4, 4);
@@ -162,6 +164,7 @@ await page.route('**/api/**', (route) => {
   if (path.endsWith('/secrets')) json = { configured: true, items: [{ name: 'identity' }] };
   return route.fulfill({ json });
 });
+
 async function open(section) {
   await page.goto(
     new URL('/management/' + section, process.env.RUNLOOM_UI_URL || 'http://localhost:4200').href,
@@ -181,6 +184,7 @@ async function open(section) {
     auth.signedIn.set(true);
   }, org);
 }
+
 const button = (name) => page.getByRole('button', { name, exact: true });
 try {
   await open('webhooks');
@@ -196,6 +200,7 @@ try {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {
     origin: new URL(page.url()).origin,
   });
+
   const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
   await destinations.first().getByRole('button', { name: 'Copy destination ID' }).click();
   await destinations.first().getByRole('button', { name: 'Copied' }).waitFor();
@@ -208,9 +213,10 @@ try {
   await table.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await capture('destinations-mobile');
   assert.ok(
-    await table.evaluate((el) =>
-      el.parentElement.scrollWidth <= el.parentElement.clientWidth &&
-      el.getBoundingClientRect().right <= window.innerWidth
+    await table.evaluate(
+      (el) =>
+        el.parentElement.scrollWidth <= el.parentElement.clientWidth &&
+        el.getBoundingClientRect().right <= window.innerWidth,
     ),
   );
   await page.setViewportSize({ width: 1560, height: 1000 });
@@ -263,7 +269,9 @@ try {
   await editor.getByPlaceholder('Runloom').fill('Finance');
   await button('+ Add secret header').click();
   await editor.getByPlaceholder('X-API-Key').fill('x-source');
-  await editor.getByRole('combobox', { name: 'Team secret', exact: true }).selectOption({ label: 'identity' });
+  await editor
+    .getByRole('combobox', { name: 'Team secret', exact: true })
+    .selectOption({ label: 'identity' });
   await editor.getByText(/Each header name must be unique/).waitFor();
   assert.ok(await button('Save').isDisabled());
   await editor.getByPlaceholder('X-API-Key').fill('X-Key');
@@ -293,12 +301,20 @@ try {
   await page.getByText('example-one-time-key', { exact: true }).waitFor({ state: 'detached' });
   await editor.waitFor({ state: 'hidden' });
   assert.equal(created.private, true);
-  assert.deepEqual(created.signing, {content:'body',encoding:'base64',header:'X-Event-MAC',prefix:'sha256='});
+  assert.deepEqual(created.signing, {
+    content: 'body',
+    encoding: 'base64',
+    header: 'X-Event-MAC',
+    prefix: 'sha256=',
+  });
   assert.deepEqual(created.headers, { 'X-Source': 'Finance' });
   assert.deepEqual(created.secret_headers, { 'X-Key': { secret: 'identity' } });
   await button('Edit destination').click();
   assert.equal(await editor.getByPlaceholder('Runloom').inputValue(), 'Finance');
-  assert.equal(await editor.getByRole('combobox', { name: 'Team secret', exact: true }).inputValue(), 'identity');
+  assert.equal(
+    await editor.getByRole('combobox', { name: 'Team secret', exact: true }).inputValue(),
+    'identity',
+  );
   await page.waitForFunction(
     () => document.querySelector('input[name=name]')?.value === 'Finance notifications',
   );
@@ -306,7 +322,7 @@ try {
   await button('Configure signing').click();
   await format.waitFor();
   await button('Keep Standard Webhooks').click();
-  await format.waitFor({state:'detached'});
+  await format.waitFor({ state: 'detached' });
   assert.equal(
     await page.getByLabel('Name', { exact: true }).inputValue(),
     'Finance notifications',
@@ -317,6 +333,7 @@ try {
   assert.deepEqual(requests, []);
   await open('runs');
   const modal = page.getByRole('dialog', { name: 'Run details' });
+
   const tab = (name) => modal.getByRole('button', { name, exact: true });
   const listUrl = page.url();
   await button('Open run invoice-processing-1').click();
@@ -357,7 +374,10 @@ try {
   await tab('Replay selected (1)').click();
   await replay.getByText(/send 1 webhook request/).waitFor();
   await replay.getByRole('button', { name: 'Cancel' }).click();
-  assert.equal(requests.some((r) => r.method === 'POST'), false);
+  assert.equal(
+    requests.some((r) => r.method === 'POST'),
+    false,
+  );
   await tab('Replay selected (1)').click();
   await replay.getByRole('button', { name: 'Replay' }).click();
   await modal.getByText(/1 accepted/).waitFor();

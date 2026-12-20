@@ -1,5 +1,8 @@
 import { CopyValue } from '../../shared/components/copy-value/copy-value.component';
-import { CredentialUsage, CredentialUsageComponent } from '../../shared/components/credential-usage/credential-usage.component';
+import {
+  CredentialUsage,
+  CredentialUsageComponent,
+} from '../../shared/components/credential-usage/credential-usage.component';
 import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import { injectDialogs } from '@runloom/studio-platform';
 import { CommonModule } from '@angular/common';
@@ -46,42 +49,74 @@ interface Credentials {
 
 @Component({
   selector: 'runloom-service-accounts',
-  imports: [CopyValue, CredentialUsageComponent, FieldValidation, CommonModule, FormsModule, Notice],
+  imports: [
+    CopyValue,
+    CredentialUsageComponent,
+    FieldValidation,
+    CommonModule,
+    FormsModule,
+    Notice,
+  ],
   templateUrl: './service-accounts.component.html',
   styleUrls: ['../../shared/styles/management-forms.scss', './service-accounts.component.scss'],
-  
 })
 export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
-  @Input({ required: true }) teamId = '';
-  @Input({ required: true }) orgId = '';
+  @Input({ required: true }) public teamId = '';
+  @Input({ required: true }) public orgId = '';
   private readonly dialogs = injectDialogs();
   private readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly cd = inject(ChangeDetectorRef);
   private generation = 0;
-  accounts: Account[] = [];
-  usage?: CredentialUsage;
-  definitions: { id: string; name: string; latest_version: number; published_versions: number[]; published_kind: string; has_draft: boolean; draft_kind?: string }[] = [];
-  scopes = ['workflows:read', 'runs:start', 'runs:read', 'runs:cancel', 'runs:callback', 'runs:signal', 'mcp:access'];
-  policy: Policy = this.emptyPolicy();
-  editing = '';
-  credentials?: Credentials;
-  busy = false;
-  error = '';
-  notice = '';
+  public accounts: Account[] = [];
+  public usage?: CredentialUsage;
+  public definitions: {
+    id: string;
+    name: string;
+    latest_version: number;
+    published_versions: number[];
+    published_kind: string;
+    has_draft: boolean;
+    draft_kind?: string;
+  }[] = [];
+  public scopes = [
+    'workflows:read',
+    'runs:start',
+    'runs:read',
+    'runs:cancel',
+    'runs:callback',
+    'runs:signal',
+    'mcp:access',
+  ];
+  public policy: Policy = this.emptyPolicy();
+  public editing = '';
+  public credentials?: Credentials;
+  public busy = false;
+  public error = '';
+  public notice = '';
 
-  readonly consumerApiUrl = signal('');
-  readonly endpointStatus = signal('');
+  public readonly consumerApiUrl = signal('');
+  public readonly endpointStatus = signal('');
 
-  async ngOnInit(): Promise<void> {
+  public async ngOnInit(): Promise<void> {
     try {
-      const response = await fetch('/consumer-api.json', { cache: 'no-store', credentials: 'omit' });
+      const response = await fetch('/consumer-api.json', {
+        cache: 'no-store',
+        credentials: 'omit',
+      });
       if (!response.ok) throw new Error();
       const { baseUrl } = await response.json();
       if (typeof baseUrl !== 'string' || !baseUrl) throw new Error();
       const url = new URL(baseUrl, location.origin);
-      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
-          url.pathname !== '/api/v1' || url.search || url.hash) throw new Error();
+      if (
+        !['http:', 'https:'].includes(url.protocol) ||
+        url.username ||
+        url.password ||
+        url.pathname !== '/api/v1' ||
+        url.search ||
+        url.hash
+      )
+        throw new Error();
       this.consumerApiUrl.set(url.href);
     } catch {
       this.endpointStatus.set('Could not load the consumer API URL. Reload the page to retry.');
@@ -93,42 +128,61 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
       name: '',
       all_workflows: false,
       allow_draft_runs: false,
-      scopes: new URLSearchParams(location.search).get('purpose') === 'mcp'
-        ? ['mcp:access'] : ['workflows:read', 'runs:start', 'runs:read'],
+      scopes:
+        new URLSearchParams(location.search).get('purpose') === 'mcp'
+          ? ['mcp:access']
+          : ['workflows:read', 'runs:start', 'runs:read'],
       grants: [],
       requests_per_minute: 60,
       max_concurrent_runs: 5,
     };
   }
+
   private path(): string {
     return `/api/v1/studio/orgs/${encodeURIComponent(this.orgId)}/teams/${encodeURIComponent(this.teamId)}/service-accounts`;
   }
-  ngOnChanges(): void {
+
+  public ngOnChanges(): void {
     this.dialogs.cancel();
     this.credentials = undefined;
     this.reset();
     void this.load();
   }
-  ngOnDestroy(): void {
+
+  public ngOnDestroy(): void {
     this.generation++;
     this.credentials = undefined;
   }
   private confirmedExit?: Credentials;
-  async confirmDiscard(): Promise<boolean> {
-    const credentials = this.credentials, generation = this.generation;
+
+  public async confirmDiscard(): Promise<boolean> {
+    const credentials = this.credentials,
+      generation = this.generation;
     if (!credentials) return true;
     const accepted = await this.dialogs.confirm(
       'This client secret is visible only once. Save it somewhere secure before leaving; it cannot be retrieved later.',
-      { title: 'Leave one-time credentials?', confirmText: 'Leave anyway', cancelText: 'Stay and copy', danger: true },
+      {
+        title: 'Leave one-time credentials?',
+        confirmText: 'Leave anyway',
+        cancelText: 'Stay and copy',
+        danger: true,
+      },
     );
     return accepted && generation === this.generation && credentials === this.credentials;
   }
-  async withConfirmedExit(work: () => Promise<void>): Promise<void> {
+
+  public async withConfirmedExit(work: () => Promise<void>): Promise<void> {
     this.confirmedExit = this.credentials;
-    try { await work(); }
-    finally { this.confirmedExit = undefined; }
+    try {
+      await work();
+    } finally {
+      this.confirmedExit = undefined;
+    }
   }
-  @HostListener('window:beforeunload', ['$event']) warnSecret(event: BeforeUnloadEvent): void {
+
+  @HostListener('window:beforeunload', ['$event']) public warnSecret(
+    event: BeforeUnloadEvent,
+  ): void {
     const confirmed = this.confirmedExit;
     this.confirmedExit = undefined;
     if (this.credentials && this.credentials !== confirmed) {
@@ -136,7 +190,8 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
       event.returnValue = '';
     }
   }
-  async load(): Promise<void> {
+
+  public async load(): Promise<void> {
     const generation = ++this.generation;
     this.busy = true;
     this.error = '';
@@ -145,7 +200,9 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
     this.definitions = [];
     try {
       const [accounts, definitions] = await Promise.all([
-        this.auth.request<Account[] | { items: Account[]; usage: CredentialUsage }>(this.path() + '?include_usage=true'),
+        this.auth.request<Account[] | { items: Account[]; usage: CredentialUsage }>(
+          this.path() + '?include_usage=true',
+        ),
         firstValueFrom(
           this.http.get<typeof this.definitions>('/api/v1/studio/definitions', {
             headers: { 'X-Runloom-Team': this.teamId },
@@ -165,46 +222,66 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
       }
     }
   }
-  toggleScope(scope: string, checked: boolean): void {
+
+  public toggleScope(scope: string, checked: boolean): void {
     if (this.editing) return;
     this.policy.scopes = checked
       ? [...this.policy.scopes, scope]
       : this.policy.scopes.filter((s) => s !== scope);
   }
-  get eligibleDefinitions() {
-    return this.definitions.filter(d => (d.latest_version > 0 && d.published_kind !== 'child') ||
-      (this.policy.allow_draft_runs && d.has_draft && d.draft_kind !== 'child'));
+
+  public get eligibleDefinitions() {
+    return this.definitions.filter(
+      (d) =>
+        (d.latest_version > 0 && d.published_kind !== 'child') ||
+        (this.policy.allow_draft_runs && d.has_draft && d.draft_kind !== 'child'),
+    );
   }
-  setDraftAccess(enabled: boolean): void {
+
+  public setDraftAccess(enabled: boolean): void {
     this.policy.allow_draft_runs = enabled;
     if (!enabled) {
       for (const grant of this.policy.grants) {
-        grant.versions = grant.versions.filter(version => version > 0);
-        if (!this.eligibleDefinitions.some(d => d.id === grant.definition_id)) grant.definition_id = '';
+        grant.versions = grant.versions.filter((version) => version > 0);
+        if (!this.eligibleDefinitions.some((d) => d.id === grant.definition_id))
+          grant.definition_id = '';
       }
     }
   }
-  addGrant(): void {
+
+  public addGrant(): void {
     this.policy.grants.push({
       definition_id: '',
       versions: [],
     });
   }
-  selectDefinition(grant: Grant, id: string): void {
+
+  public selectDefinition(grant: Grant, id: string): void {
     grant.definition_id = id;
-    const definition = this.definitions.find(d => d.id === id);
-    grant.versions = definition ? [definition.published_kind === 'child' ? 0 : definition.latest_version || 0] : [];
+    const definition = this.definitions.find((d) => d.id === id);
+    grant.versions = definition
+      ? [definition.published_kind === 'child' ? 0 : definition.latest_version || 0]
+      : [];
   }
-  availableVersions(grant: Grant): number[] {
-    const definition = this.definitions.find(d => d.id === grant.definition_id);
-    const drafts = this.policy.allow_draft_runs && definition?.has_draft && definition.draft_kind !== 'child' ? [0] : [];
-    const published = definition?.published_kind === 'child' ? [] : definition?.published_versions || [];
+
+  public availableVersions(grant: Grant): number[] {
+    const definition = this.definitions.find((d) => d.id === grant.definition_id);
+    const drafts =
+      this.policy.allow_draft_runs && definition?.has_draft && definition.draft_kind !== 'child'
+        ? [0]
+        : [];
+    const published =
+      definition?.published_kind === 'child' ? [] : definition?.published_versions || [];
     return [...new Set([...drafts, ...published, ...grant.versions])].sort((a, b) => b - a);
   }
-  toggleVersion(grant: Grant, version: number, checked: boolean): void {
-    grant.versions = checked ? [...grant.versions, version].sort((a, b) => a - b) : grant.versions.filter(v => v !== version);
+
+  public toggleVersion(grant: Grant, version: number, checked: boolean): void {
+    grant.versions = checked
+      ? [...grant.versions, version].sort((a, b) => a - b)
+      : grant.versions.filter((v) => v !== version);
   }
-  edit(account: Account): void {
+
+  public edit(account: Account): void {
     if (this.credentials) return;
     this.editing = account.client_id;
     const { name, scopes, grants, requests_per_minute, max_concurrent_runs } = account;
@@ -218,22 +295,27 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
       max_concurrent_runs,
     });
   }
-  reset(): void {
+
+  public reset(): void {
     this.editing = '';
     this.policy = this.emptyPolicy();
   }
-  async save(): Promise<void> {
+
+  public async save(): Promise<void> {
     if (this.busy || this.credentials) return;
     const body = {
       ...this.policy,
-      grants: this.policy.all_workflows ? [] : this.policy.grants.map((g) => ({
-        definition_id: g.definition_id,
-        versions: g.versions,
-      })),
+      grants: this.policy.all_workflows
+        ? []
+        : this.policy.grants.map((g) => ({
+            definition_id: g.definition_id,
+            versions: g.versions,
+          })),
     };
     await this.mutate(this.editing ? `/${this.editing}` : '', body, this.editing ? 'PUT' : 'POST');
   }
-  async rotate(account: Account): Promise<void> {
+
+  public async rotate(account: Account): Promise<void> {
     if (this.busy || this.credentials) return;
     const generation = this.generation;
     if (
@@ -246,17 +328,24 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
     if (generation !== this.generation) return;
     await this.mutate(`/${account.client_id}/rotate`, {});
   }
-  canRevoke(account: Account): boolean {
+
+  public canRevoke(account: Account): boolean {
     return !['revoked', 'revoking', 'cleanup_failed'].includes(account.status);
   }
-  canRetryCleanup(account: Account): boolean {
-    return account.status === 'cleanup_failed' || (account.status === 'revoking' &&
-      Date.now() - Date.parse(account.operation_at || '') >= 60_000);
+
+  public canRetryCleanup(account: Account): boolean {
+    return (
+      account.status === 'cleanup_failed' ||
+      (account.status === 'revoking' &&
+        Date.now() - Date.parse(account.operation_at || '') >= 60_000)
+    );
   }
-  async retryCleanup(account: Account): Promise<void> {
+
+  public async retryCleanup(account: Account): Promise<void> {
     if (this.canRetryCleanup(account)) await this.mutate(`/${account.client_id}/retry-cleanup`, {});
   }
-  async revoke(account: Account): Promise<void> {
+
+  public async revoke(account: Account): Promise<void> {
     if (this.busy || this.credentials || !this.canRevoke(account)) return;
     const generation = this.generation;
     if (
@@ -269,9 +358,11 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
     if (generation !== this.generation) return;
     await this.mutate(`/${account.client_id}/revoke`, {});
   }
-  dismissSecret(): void {
+
+  public dismissSecret(): void {
     this.credentials = undefined;
   }
+
   private async mutate(suffix: string, body: unknown, method = 'POST'): Promise<void> {
     if (this.busy || this.credentials) return;
     const generation = this.generation,
@@ -304,6 +395,7 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
       }
     }
   }
+
   private message(error: unknown): string {
     return (error as { message?: string })?.message || 'Service account request failed.';
   }

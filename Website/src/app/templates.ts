@@ -16,16 +16,16 @@ interface Template {
   styleUrl: './templates.scss',
 })
 export class Templates {
-  readonly repo = 'https://github.com/itsneel/runloom-workflows';
-  readonly raw = 'https://raw.githubusercontent.com/itsneel/runloom-workflows/master/';
-  readonly items = signal<Template[]>([]);
-  readonly state = signal<'loading' | 'ready' | 'error'>('loading');
-  readonly query = signal('');
-  readonly category = signal('');
-  readonly categories = computed(() =>
+  public readonly repo = 'https://github.com/itsneel/runloom-workflows';
+  public readonly raw = 'https://raw.githubusercontent.com/itsneel/runloom-workflows/master/';
+  public readonly items = signal<Template[]>([]);
+  public readonly state = signal<'loading' | 'ready' | 'error'>('loading');
+  public readonly query = signal('');
+  public readonly category = signal('');
+  public readonly categories = computed(() =>
     [...new Set(this.items().map((item) => item.category))].sort(),
   );
-  readonly matches = computed(() =>
+  public readonly matches = computed(() =>
     this.items().filter(
       (item) =>
         (!this.category() || this.category() === item.category) &&
@@ -35,12 +35,14 @@ export class Templates {
           .includes(this.query().trim().toLowerCase()),
     ),
   );
-  constructor() {
+
+  public constructor() {
     void this.load();
   }
-  readonly downloading = signal('');
-  readonly failed = signal('');
-  async download(item: Template) {
+  public readonly downloading = signal('');
+  public readonly failed = signal('');
+
+  public async download(item: Template) {
     this.downloading.set(item.path);
     this.failed.set('');
     try {
@@ -67,7 +69,8 @@ export class Templates {
       this.downloading.set('');
     }
   }
-  async load() {
+
+  public async load() {
     this.state.set('loading');
     try {
       const response = await fetch(this.raw + 'catalog.json', {

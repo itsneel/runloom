@@ -102,7 +102,9 @@ header p {
   margin-inline-end: 4px;
   --rl-node-chip-size: 26px;
 }
-h4 runloom-workflow-node-icon { --rl-node-chip-size: 26px; }
+h4 runloom-workflow-node-icon {
+  --rl-node-chip-size: 26px;
+}
 .label strong {
   font-size: 13px;
 }

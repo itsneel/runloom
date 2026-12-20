@@ -20,33 +20,33 @@ import { RunTree } from '../run-tree/run-tree.component';
   styleUrl: './related-runs.component.scss',
 })
 export class RelatedRuns implements OnChanges, OnDestroy {
-  @Input({ required: true }) teamId = '';
-  @Input({ required: true }) run!: RunRecord;
-  @Output() openRun = new EventEmitter<string>();
+  @Input({ required: true }) public teamId = '';
+  @Input({ required: true }) public run!: RunRecord;
+  @Output() public openRun = new EventEmitter<string>();
   private readonly api = inject(DashboardApi);
   private readonly cd = inject(ChangeDetectorRef);
   private request = 0;
   private identity = '';
   private loaded = false;
-  retryCursor = '';
-  expanded = false;
-  busy = false;
-  failed = false;
-  next = '';
-  rows: RunRecord[] = [];
+  public retryCursor = '';
+  public expanded = false;
+  public busy = false;
+  public failed = false;
+  public next = '';
+  public rows: RunRecord[] = [];
 
-  get root() {
+  public get root() {
     return this.run.metadata?.root_execution_id;
   }
 
-  get hasLinks() {
+  public get hasLinks() {
     return !!(
       this.run.state?.parent_workflow_id ||
       Object.keys(this.run.state?.child_workflows ?? {}).length
     );
   }
 
-  ngOnChanges(): void {
+  public ngOnChanges(): void {
     const key = JSON.stringify([this.teamId, this.root || this.run.workflow_id]);
     if (key === this.identity) {
       // Polling and navigation within the same family keep open branches and loaded pages.
@@ -62,12 +62,12 @@ export class RelatedRuns implements OnChanges, OnDestroy {
     if (this.expanded && this.root) void this.load();
   }
 
-  toggle(): void {
+  public toggle(): void {
     this.expanded = !this.expanded;
     if (this.expanded && this.root && !this.loaded && !this.busy) void this.load();
   }
 
-  async load(cursor = ''): Promise<void> {
+  public async load(cursor = ''): Promise<void> {
     if (!this.root || this.busy) return;
     const request = ++this.request;
     this.retryCursor = cursor;
@@ -95,7 +95,7 @@ export class RelatedRuns implements OnChanges, OnDestroy {
     }
   }
 
-  ngOnDestroy(): void {
+  public ngOnDestroy(): void {
     this.request++;
   }
 }

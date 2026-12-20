@@ -47,13 +47,13 @@ input {
 }
 section {
   --lane: #2689e1;
-  &[data-lane="Mine"] {
+  &[data-lane='Mine'] {
     --lane: #9b71e5;
   }
-  &[data-lane="With others"] {
+  &[data-lane='With others'] {
     --lane: #1498a8;
   }
-  &[data-lane="Completed"] {
+  &[data-lane='Completed'] {
     --lane: #20976c;
   }
   min-height: 340px;
@@ -68,7 +68,7 @@ h2 {
   font-weight: 650;
   padding: 14px 4px;
   &::before {
-    content: "";
+    content: '';
     width: 10px;
     height: 10px;
     background: var(--lane);
@@ -108,7 +108,7 @@ button {
   &:focus-visible {
     outline: 2px solid var(--rl-accent);
   }
-  &[draggable="true"] {
+  &[draggable='true'] {
     cursor: grab;
   }
 }

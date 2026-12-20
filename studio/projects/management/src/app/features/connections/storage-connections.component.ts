@@ -1,4 +1,7 @@
-import { CredentialUsage, CredentialUsageComponent } from '../../shared/components/credential-usage/credential-usage.component';
+import {
+  CredentialUsage,
+  CredentialUsageComponent,
+} from '../../shared/components/credential-usage/credential-usage.component';
 import { Component, ElementRef, Input, OnChanges, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -18,6 +21,7 @@ interface StorageConnection {
   secret: string;
   writable: boolean;
 }
+
 const blank = (): StorageConnection => ({
   id: '',
   name: '',
@@ -35,53 +39,72 @@ const blank = (): StorageConnection => ({
   selector: 'runloom-storage-connections',
   imports: [CredentialUsageComponent, FormsModule, TableAction],
   templateUrl: './storage-connections.component.html',
-  styleUrls: ['../../shared/styles/management-forms.scss', './connections.component.scss', '../../shared/styles/credential-dialog.scss'],
+  styleUrls: [
+    '../../shared/styles/management-forms.scss',
+    './connections.component.scss',
+    '../../shared/styles/credential-dialog.scss',
+  ],
 })
 export class StorageConnections implements OnChanges {
-  @Input() orgId = '';
-  @Input() teamId = '';
+  @Input() public orgId = '';
+  @Input() public teamId = '';
   @ViewChild('editor') private editor?: ElementRef<HTMLDialogElement>;
-  readonly auth = inject(AuthService);
+  public readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly dialogs = injectDialogs();
-  readonly usage = signal<CredentialUsage | undefined>(undefined);
-  readonly defaultId = signal('');
-  readonly items = signal<StorageConnection[]>([]);
-  readonly message = signal('');
-  readonly busy = signal(false);
-  readonly secretNames = signal<string[]>([]);
-  readonly secretError = signal('');
-  readonly docsOrigin = signal('');
-  readonly guideSections: Record<string, string> = {
-    s3: 'amazon-s3', azure: 'azure-blob-storage', gcs: 'google-cloud-storage', nfs: 'mounted-nfs',
+  public readonly usage = signal<CredentialUsage | undefined>(undefined);
+  public readonly defaultId = signal('');
+  public readonly items = signal<StorageConnection[]>([]);
+  public readonly message = signal('');
+  public readonly busy = signal(false);
+  public readonly secretNames = signal<string[]>([]);
+  public readonly secretError = signal('');
+  public readonly docsOrigin = signal('');
+  public readonly guideSections: Record<string, string> = {
+    s3: 'amazon-s3',
+    azure: 'azure-blob-storage',
+    gcs: 'google-cloud-storage',
+    nfs: 'mounted-nfs',
   };
-  constructor() {
+
+  public constructor() {
     void fetch('/documentation.json', { cache: 'no-store', credentials: 'omit' })
-      .then(response => response.ok ? response.json() : undefined)
-      .then(config => {
+      .then((response) => (response.ok ? response.json() : undefined))
+      .then((config) => {
         if (typeof config?.url !== 'string') return;
         const url = new URL(config.url);
-        if (['http:', 'https:'].includes(url.protocol) && url.pathname === '/' &&
-            !url.username && !url.password && !url.search && !url.hash) this.docsOrigin.set(url.origin);
+        if (
+          ['http:', 'https:'].includes(url.protocol) &&
+          url.pathname === '/' &&
+          !url.username &&
+          !url.password &&
+          !url.search &&
+          !url.hash
+        )
+          this.docsOrigin.set(url.origin);
       })
       .catch(() => {});
   }
-  async loadSecretNames() {
+
+  public async loadSecretNames() {
     const url = this.endpoint.replace(/storage-connections$/, 'secrets');
     const team = this.teamId;
     const org = this.orgId;
     this.secretError.set('');
     try {
       const data = await firstValueFrom(this.http.get<{ items: { name: string }[] }>(url));
-      if (team === this.teamId && org === this.orgId) this.secretNames.set(data.items.map(item => item.name).sort());
+      if (team === this.teamId && org === this.orgId)
+        this.secretNames.set(data.items.map((item) => item.name).sort());
     } catch {
-      if (team === this.teamId && org === this.orgId) this.secretError.set('Could not load team secret names. Try refreshing.');
+      if (team === this.teamId && org === this.orgId)
+        this.secretError.set('Could not load team secret names. Try refreshing.');
     }
   }
-  draft = blank();
-  selectedId = '';
+  public draft = blank();
+  public selectedId = '';
   private savedDraft = '';
-  get endpoint() {
+
+  public get endpoint() {
     return (
       '/api/v1/studio/orgs/' +
       encodeURIComponent(this.orgId) +
@@ -90,7 +113,8 @@ export class StorageConnections implements OnChanges {
       '/storage-connections'
     );
   }
-  ngOnChanges() {
+
+  public ngOnChanges() {
     this.items.set([]);
     this.usage.set(undefined);
     this.secretNames.set([]);
@@ -100,10 +124,15 @@ export class StorageConnections implements OnChanges {
     this.busy.set(false);
     if (this.teamId) void this.reload();
   }
-  async reload() {
+
+  public async reload() {
     const url = this.endpoint;
     try {
-      const data = await firstValueFrom(this.http.get<{ items: StorageConnection[]; default_id?:string; usage?: CredentialUsage }>(url));
+      const data = await firstValueFrom(
+        this.http.get<{ items: StorageConnection[]; default_id?: string; usage?: CredentialUsage }>(
+          url,
+        ),
+      );
       if (url === this.endpoint) {
         this.items.set(data.items);
         this.defaultId.set(data.default_id ?? '');
@@ -113,27 +142,45 @@ export class StorageConnections implements OnChanges {
       if (url === this.endpoint) this.message.set('Could not load storage connections.');
     }
   }
-  edit(c?: StorageConnection) {
-    this.draft = c ? { ...c, auth_mode: c.auth_mode || 'secret', name: c.name || c.id, prefix: '/' + (c.prefix || '') } : { ...blank(), id: 'conn-' + crypto.randomUUID() };
+
+  public edit(c?: StorageConnection) {
+    this.draft = c
+      ? {
+          ...c,
+          auth_mode: c.auth_mode || 'secret',
+          name: c.name || c.id,
+          prefix: '/' + (c.prefix || ''),
+        }
+      : { ...blank(), id: 'conn-' + crypto.randomUUID() };
     this.selectedId = c?.id ?? '';
     this.savedDraft = JSON.stringify(this.draft);
     this.editor?.nativeElement.showModal();
-    if (this.draft.provider !== 'nfs' && this.draft.auth_mode === 'secret') void this.loadSecretNames();
+    if (this.draft.provider !== 'nfs' && this.draft.auth_mode === 'secret')
+      void this.loadSecretNames();
     this.message.set('');
   }
+
   private close() {
     this.editor?.nativeElement.close();
     this.draft = blank();
     this.selectedId = '';
   }
-  async dismiss() {
+
+  public async dismiss() {
     if (this.busy()) return;
     const url = this.endpoint;
-    if (JSON.stringify(this.draft) !== this.savedDraft &&
-      !(await this.dialogs.confirm('Discard the changes to this storage connection?', { title: 'Discard changes?', confirmText: 'Discard' }))) return;
+    if (
+      JSON.stringify(this.draft) !== this.savedDraft &&
+      !(await this.dialogs.confirm('Discard the changes to this storage connection?', {
+        title: 'Discard changes?',
+        confirmText: 'Discard',
+      }))
+    )
+      return;
     if (url === this.endpoint) this.close();
   }
-  async save() {
+
+  public async save() {
     if (this.busy()) return;
     const url = this.endpoint;
     this.busy.set(true);
@@ -152,25 +199,32 @@ export class StorageConnections implements OnChanges {
       if (url === this.endpoint) this.busy.set(false);
     }
   }
-  async test(connection: StorageConnection) {
+
+  public async test(connection: StorageConnection) {
     if (this.busy()) return;
     const url = this.endpoint;
     const name = connection.name || connection.id;
     this.busy.set(true);
     this.message.set('Testing ' + name + '…');
     try {
-      await firstValueFrom(this.http.post(url + '/' + encodeURIComponent(connection.id) + '/test', {}));
+      await firstValueFrom(
+        this.http.post(url + '/' + encodeURIComponent(connection.id) + '/test', {}),
+      );
       if (url === this.endpoint) this.message.set(name + ': base path listing succeeded.');
     } catch (e: any) {
-      if (url === this.endpoint) this.message.set(e.error?.detail || 'Storage connection test failed.');
+      if (url === this.endpoint)
+        this.message.set(e.error?.detail || 'Storage connection test failed.');
     } finally {
       if (url === this.endpoint) this.busy.set(false);
     }
   }
-  async remove(connection: StorageConnection) {
+
+  public async remove(connection: StorageConnection) {
     const url = this.endpoint;
     if (
-      !(await this.dialogs.confirm('Delete storage connection ' + (connection.name || connection.id) + '?')) ||
+      !(await this.dialogs.confirm(
+        'Delete storage connection ' + (connection.name || connection.id) + '?',
+      )) ||
       url !== this.endpoint
     )
       return;

@@ -34,25 +34,25 @@ export const annotationColors = {
   styleUrl: './annotation-editor.component.scss',
 })
 export class AnnotationEditor {
-  @Input() layout?: CanvasLayout;
-  @Input() editable = false;
-  @Output() changed = new EventEmitter<CanvasLayout>();
-  @ViewChild('dialog') dialog!: ElementRef<HTMLDialogElement>;
-  readonly colors = Object.keys(annotationColors) as AnnotationColor[];
-  readonly tones = annotationColors;
-  kind: 'section' | 'note' = 'note';
-  original?: CanvasNote | CanvasSection;
-  title = '';
-  color: AnnotationColor = 'amber';
-  body = '';
-  pin = '';
-  members = new Set<string>();
-  choices: { key: string; label: string; disabled: boolean }[] = [];
+  @Input() public layout?: CanvasLayout;
+  @Input() public editable = false;
+  @Output() public changed = new EventEmitter<CanvasLayout>();
+  @ViewChild('dialog') public dialog!: ElementRef<HTMLDialogElement>;
+  public readonly colors = Object.keys(annotationColors) as AnnotationColor[];
+  public readonly tones = annotationColors;
+  public kind: 'section' | 'note' = 'note';
+  public original?: CanvasNote | CanvasSection;
+  public title = '';
+  public color: AnnotationColor = 'amber';
+  public body = '';
+  public pin = '';
+  public members = new Set<string>();
+  public choices: { key: string; label: string; disabled: boolean }[] = [];
   private readonly cdr = inject(ChangeDetectorRef);
   private center!: Point;
   private nodes: CanvasNode[] = [];
 
-  open(
+  public open(
     kind: 'section' | 'note',
     nodes: CanvasNode[],
     center: Point,
@@ -92,7 +92,7 @@ export class AnnotationEditor {
     return { x: this.center.x - 134 + offset, y: this.center.y - NODE_HEIGHT / 2 - 192 + offset };
   }
 
-  submit(action: 'save' | 'remove' | 'duplicate'): void {
+  public submit(action: 'save' | 'remove' | 'duplicate'): void {
     if (!this.editable) return;
     const layout = { positions: {}, ...this.layout };
     const old = this.original;

@@ -44,22 +44,22 @@ type Change = { email: string; action: string };
   styleUrl: './review-groups.component.scss',
 })
 export class ReviewGroups implements OnChanges {
-  @Input({ required: true }) teamId = '';
-  @Input({ required: true }) orgId = '';
-  @Input({ required: true }) editable = false;
-  @Input({ required: true }) groupsView = true;
-  @Output() readonly showMembers = new EventEmitter<void>();
-  @ViewChild('dialog') dialog?: ElementRef<HTMLDialogElement>;
+  @Input({ required: true }) public teamId = '';
+  @Input({ required: true }) public orgId = '';
+  @Input({ required: true }) public editable = false;
+  @Input({ required: true }) public groupsView = true;
+  @Output() public readonly showMembers = new EventEmitter<void>();
+  @ViewChild('dialog') public dialog?: ElementRef<HTMLDialogElement>;
   private readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private generation = 0;
-  readonly data = signal<Roster | undefined>(undefined);
-  readonly stats = computed(() => {
+  public readonly data = signal<Roster | undefined>(undefined);
+  public readonly stats = computed(() => {
     const roster = this.data();
     return roster ? reviewStats(roster) : undefined;
   });
-  readonly groupSearch = signal('');
-  readonly groups = computed(() => {
+  public readonly groupSearch = signal('');
+  public readonly groups = computed(() => {
     const term = this.groupSearch().trim().toLowerCase();
     return (
       this.stats()?.groups.filter(
@@ -67,24 +67,25 @@ export class ReviewGroups implements OnChanges {
       ) ?? []
     );
   });
-  readonly usage = signal<Record<string, number> | undefined>(undefined);
-  readonly error = signal('');
-  readonly notice = signal('');
-  readonly busy = signal(false);
-  readonly preview = signal<Change[]>([]);
-  readonly validName = validName;
-  readonly groupKey = groupKey;
-  readonly assignments = assignments;
-  selected = '';
-  groupAction?: Group;
-  search = '';
-  panel?: Panel;
-  label = '';
-  email = '';
-  role: Assignment['role'] = 'reviewer';
-  chosen: string[] = [];
-  csv = '';
-  get path() {
+  public readonly usage = signal<Record<string, number> | undefined>(undefined);
+  public readonly error = signal('');
+  public readonly notice = signal('');
+  public readonly busy = signal(false);
+  public readonly preview = signal<Change[]>([]);
+  public readonly validName = validName;
+  public readonly groupKey = groupKey;
+  public readonly assignments = assignments;
+  public selected = '';
+  public groupAction?: Group;
+  public search = '';
+  public panel?: Panel;
+  public label = '';
+  public email = '';
+  public role: Assignment['role'] = 'reviewer';
+  public chosen: string[] = [];
+  public csv = '';
+
+  public get path() {
     return (
       '/api/v1/studio/orgs/' +
       encodeURIComponent(this.orgId) +
@@ -92,10 +93,12 @@ export class ReviewGroups implements OnChanges {
       encodeURIComponent(this.teamId)
     );
   }
-  get current() {
+
+  public get current() {
     return this.data()?.groups.find((g) => g.id === this.selected);
   }
-  get filtered() {
+
+  public get filtered() {
     const term = this.search.toLowerCase().trim();
     return (
       this.data()?.members.filter(
@@ -105,17 +108,20 @@ export class ReviewGroups implements OnChanges {
       ) ?? []
     );
   }
-  viewGroup(id: string) {
+
+  public viewGroup(id: string) {
     this.selected = id;
     this.search = '';
     this.notice.set('');
     this.showMembers.emit();
   }
-  openGroup(panel: 'Rename group' | 'Archive group' | 'Restore group', group: Group) {
+
+  public openGroup(panel: 'Rename group' | 'Archive group' | 'Restore group', group: Group) {
     this.groupAction = group;
     this.open(panel);
   }
-  ngOnChanges(changes: SimpleChanges) {
+
+  public ngOnChanges(changes: SimpleChanges) {
     if (!changes['teamId'] && !changes['orgId'] && !changes['editable']) {
       this.notice.set('');
       return;
@@ -142,7 +148,8 @@ export class ReviewGroups implements OnChanges {
         /* Usage is optional and never blocks roster management. */
       });
   }
-  async reload() {
+
+  public async reload() {
     const generation = this.generation;
     this.error.set('');
     this.busy.set(true);
@@ -158,7 +165,8 @@ export class ReviewGroups implements OnChanges {
       if (generation === this.generation) this.busy.set(false);
     }
   }
-  open(panel: Panel, member?: Assignment) {
+
+  public open(panel: Panel, member?: Assignment) {
     if (!this.editable || this.busy()) return;
     this.panel = panel;
     this.label = panel === 'Rename group' ? (this.groupAction?.name ?? '') : '';
@@ -175,18 +183,21 @@ export class ReviewGroups implements OnChanges {
     this.notice.set('');
     this.dialog?.nativeElement.showModal();
   }
-  close() {
+
+  public close() {
     if (this.busy()) return;
     this.dialog?.nativeElement.close();
     this.panel = undefined;
     this.error.set('');
   }
-  toggle(id: string) {
+
+  public toggle(id: string) {
     this.chosen = this.chosen.includes(id)
       ? this.chosen.filter((g) => g !== id)
       : [...this.chosen, id];
   }
-  async readFile(file?: File) {
+
+  public async readFile(file?: File) {
     this.preview.set([]);
     this.csv = '';
     this.error.set('');
@@ -208,7 +219,8 @@ export class ReviewGroups implements OnChanges {
       if (generation === this.generation) this.busy.set(false);
     }
   }
-  async save() {
+
+  public async save() {
     if (!this.editable || !this.panel || this.busy()) return;
     const generation = this.generation;
     const members = this.path + '/review-members';

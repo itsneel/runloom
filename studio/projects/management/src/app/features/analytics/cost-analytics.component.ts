@@ -58,23 +58,23 @@ type Group = 'runs' | 'teams' | 'models';
   styleUrl: './cost-analytics.component.scss',
 })
 export class CostAnalytics implements OnChanges, OnDestroy {
-  @Input({ required: true }) orgId = '';
-  @Input() teamId = '';
-  readonly auth = inject(AuthService);
+  @Input({ required: true }) public orgId = '';
+  @Input() public teamId = '';
+  public readonly auth = inject(AuthService);
   private readonly cd = inject(ChangeDetectorRef);
   private generation = 0;
   private asOf = '';
-  data?: Analytics;
-  busy = false;
-  error = '';
-  period = '1m';
-  team = '';
-  mode = 'all';
-  page = 0;
-  group: Group = 'runs';
-  sort: Sort = 'cost';
-  direction: 'asc' | 'desc' = 'desc';
-  readonly periods = [
+  public data?: Analytics;
+  public busy = false;
+  public error = '';
+  public period = '1m';
+  public team = '';
+  public mode = 'all';
+  public page = 0;
+  public group: Group = 'runs';
+  public sort: Sort = 'cost';
+  public direction: 'asc' | 'desc' = 'desc';
+  public readonly periods = [
     { id: '1d', label: '1 day' },
     { id: '1w', label: '1 week' },
     { id: '1m', label: '1 month' },
@@ -83,45 +83,55 @@ export class CostAnalytics implements OnChanges, OnDestroy {
     { id: '6m', label: '6 months' },
     { id: '1y', label: '1 year' },
   ];
-  readonly groups: Group[] = ['runs', 'teams', 'models'];
-  ngOnChanges(changes: SimpleChanges): void {
+  public readonly groups: Group[] = ['runs', 'teams', 'models'];
+
+  public ngOnChanges(changes: SimpleChanges): void {
     this.team = changes['orgId'] ? '' : this.teamId;
     this.refresh();
   }
-  ngOnDestroy(): void {
+
+  public ngOnDestroy(): void {
     this.generation++;
   }
-  refresh(): void {
+
+  public refresh(): void {
     this.asOf = '';
     this.page = 0;
     void this.load();
   }
-  changeGroup(group: Group): void {
+
+  public changeGroup(group: Group): void {
     this.group = group;
     this.page = 0;
     void this.load();
   }
-  order(field: Sort): void {
+
+  public order(field: Sort): void {
     this.direction = this.sort === field && this.direction === 'desc' ? 'asc' : 'desc';
     this.sort = field;
     this.page = 0;
     void this.load();
   }
-  sortState(field: Sort): 'ascending' | 'descending' | 'none' {
+
+  public sortState(field: Sort): 'ascending' | 'descending' | 'none' {
     return this.sort === field ? (this.direction === 'asc' ? 'ascending' : 'descending') : 'none';
   }
-  navigate(delta: number): void {
+
+  public navigate(delta: number): void {
     if (this.busy) return;
     this.page += delta;
     void this.load();
   }
-  get teams(): Team[] {
+
+  public get teams(): Team[] {
     return this.data?.allowed_teams || this.auth.organization()?.teams || [];
   }
-  get lastPage(): number {
+
+  public get lastPage(): number {
     return Math.max(1, Math.ceil((this.data?.total_rows || 0) / 50));
   }
-  money(value: string | null | undefined): string {
+
+  public money(value: string | null | undefined): string {
     if (value == null) return '—';
     const amount = Number(value);
     if (amount > 0 && amount < 0.000001) return '<$0.000001';
@@ -129,14 +139,17 @@ export class CostAnalytics implements OnChanges, OnDestroy {
       '$' + amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
     );
   }
-  spend(m: Metrics): string {
+
+  public spend(m: Metrics): string {
     return m.priced ? this.money(m.estimated_usd) : '—';
   }
-  get coverage(): string {
+
+  public get coverage(): string {
     const m = this.data?.summary;
     return m?.requests ? ((100 * m.priced) / m.requests).toFixed(1) + '%' : '—';
   }
-  get change(): string {
+
+  public get change(): string {
     if (!this.data) return '';
     const { summary: a, previous: b } = this.data;
     if (
@@ -151,11 +164,13 @@ export class CostAnalytics implements OnChanges, OnDestroy {
       (100 * (Number(a.estimated_usd) - Number(b.estimated_usd))) / Number(b.estimated_usd);
     return (percent > 0 ? '+' : '') + percent.toFixed(1) + '% vs previous equal-length period';
   }
-  barHeight(row: CostRow): number {
+
+  public barHeight(row: CostRow): number {
     const max = Math.max(...(this.data?.trend.map((r) => Number(r.estimated_usd)) || [0]));
     return max > 0 ? Math.max(row.priced ? 2 : 0, (100 * Number(row.estimated_usd)) / max) : 0;
   }
-  async load(): Promise<void> {
+
+  public async load(): Promise<void> {
     const generation = ++this.generation,
       org = this.orgId;
     this.busy = true;

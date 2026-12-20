@@ -1,5 +1,9 @@
 import type { WorkflowApiService } from '../../../core/api/workflow-api.service';
-import type { DefinitionCommit, DefinitionHistory, WorkflowDefinition } from '../../../core/models/workflow.types';
+import type {
+  DefinitionCommit,
+  DefinitionHistory,
+  WorkflowDefinition,
+} from '../../../core/models/workflow.types';
 import type { BuilderFeedback } from './builder-context';
 
 interface WorkflowVersionsContext extends BuilderFeedback {
@@ -20,7 +24,10 @@ interface WorkflowVersionsContext extends BuilderFeedback {
   loadDefinitions(): Promise<void>;
   checkDraftValidation(definition: WorkflowDefinition): Promise<string>;
   confirmDiscardChanges(): Promise<boolean>;
-  confirm(message: string, options: { title: string; confirmText: string; danger: boolean }): Promise<boolean>;
+  confirm(
+    message: string,
+    options: { title: string; confirmText: string; danger: boolean },
+  ): Promise<boolean>;
   promptPublish(initial: string): Promise<string | null>;
   advanceGeneration(): number;
   canApplyResponse(generation: number, snapshot: string): boolean;
@@ -33,18 +40,31 @@ interface WorkflowVersionsContext extends BuilderFeedback {
 
 // Commit/publish/history orchestration; draft ownership stays with the builder.
 export class WorkflowVersions {
-  constructor(private readonly api: WorkflowApiService, private readonly context: WorkflowVersionsContext) {}
+  public constructor(
+    private readonly api: WorkflowApiService,
+    private readonly context: WorkflowVersionsContext,
+  ) {}
 
-  versionOpen = false;
-  saving = false;
-  lastWriteSucceeded = false;
-  saveFailed = false;
-  definitionHistory?: DefinitionHistory;
-  commitMessage = 'Updated workflow';
+  public versionOpen = false;
+  public saving = false;
+  public lastWriteSucceeded = false;
+  public saveFailed = false;
+  public definitionHistory?: DefinitionHistory;
+  public commitMessage = 'Updated workflow';
   private publishPending = false;
 
-  async save(automatic = false, allowOpenInspector = false, message = this.commitMessage): Promise<boolean> {
-    if (this.saving || this.context.projectBusy || !this.context.canEditWorkflow || !this.context.canSaveEditors(allowOpenInspector)) return false;
+  public async save(
+    automatic = false,
+    allowOpenInspector = false,
+    message = this.commitMessage,
+  ): Promise<boolean> {
+    if (
+      this.saving ||
+      this.context.projectBusy ||
+      !this.context.canEditWorkflow ||
+      !this.context.canSaveEditors(allowOpenInspector)
+    )
+      return false;
     this.saving = true;
     this.lastWriteSucceeded = false;
     this.saveFailed = false;
@@ -70,10 +90,19 @@ export class WorkflowVersions {
       const validationError = await this.context.checkDraftValidation(saved);
       if (this.context.destroyed || generation !== this.context.documentGeneration) return false;
       if (!this.context.hasUnsavedChanges) this.context.draftValidationError = validationError;
-      if (!automatic) this.context.notify(this.context.hasUnsavedChanges
-        ? 'Draft committed. Newer edits are still unsaved.'
-        : validationError ? 'Draft saved. Fix the validation errors before publishing or testing.' : 'Draft committed to workflow history.');
-      return generation === this.context.documentGeneration && !this.context.destroyed && !this.context.hasUnsavedChanges;
+      if (!automatic)
+        this.context.notify(
+          this.context.hasUnsavedChanges
+            ? 'Draft committed. Newer edits are still unsaved.'
+            : validationError
+              ? 'Draft saved. Fix the validation errors before publishing or testing.'
+              : 'Draft committed to workflow history.',
+        );
+      return (
+        generation === this.context.documentGeneration &&
+        !this.context.destroyed &&
+        !this.context.hasUnsavedChanges
+      );
     } catch (error) {
       this.saveFailed = true;
       this.context.handleError(error);
@@ -85,17 +114,30 @@ export class WorkflowVersions {
     }
   }
 
-  async publish(): Promise<void> {
-    if (this.publishPending || this.saving || this.context.projectBusy || !this.context.canEditWorkflow) return;
+  public async publish(): Promise<void> {
+    if (
+      this.publishPending ||
+      this.saving ||
+      this.context.projectBusy ||
+      !this.context.canEditWorkflow
+    )
+      return;
     const generation = this.context.documentGeneration;
     const snapshot = this.context.editSnapshot();
     const note = this.commitMessage.trim();
-    const initial = note && note !== 'Updated workflow' ? note : `Publish ${this.context.definition.name}`;
+    const initial =
+      note && note !== 'Updated workflow' ? note : `Publish ${this.context.definition.name}`;
     this.publishPending = true;
     try {
       const message = await this.context.promptPublish(initial);
-      if (!message || this.context.destroyed || generation !== this.context.documentGeneration ||
-          snapshot !== this.context.editSnapshot() || !this.context.canEditWorkflow) return;
+      if (
+        !message ||
+        this.context.destroyed ||
+        generation !== this.context.documentGeneration ||
+        snapshot !== this.context.editSnapshot() ||
+        !this.context.canEditWorkflow
+      )
+        return;
       await this.publishConfirmed(message);
     } finally {
       this.publishPending = false;
@@ -105,24 +147,34 @@ export class WorkflowVersions {
   private async publishConfirmed(message: string): Promise<void> {
     if (this.context.hasUnsavedChanges || !this.context.hasSavedDraft || !this.context.ownsEdit) {
       if (!(await this.save(false, false, 'Save draft before publishing'))) return;
-    } else if (this.saving || this.context.projectBusy || !this.context.canEditWorkflow || !this.context.canSaveEditors()) {
+    } else if (
+      this.saving ||
+      this.context.projectBusy ||
+      !this.context.canEditWorkflow ||
+      !this.context.canSaveEditors()
+    ) {
       return;
     }
-    if (this.context.draftValidationError) { this.context.notify('Draft saved, but publishing is blocked: ' + this.context.draftValidationError, true); return; }
+    if (this.context.draftValidationError) {
+      this.context.notify(
+        'Draft saved, but publishing is blocked: ' + this.context.draftValidationError,
+        true,
+      );
+      return;
+    }
     const generation = this.context.documentGeneration;
     const snapshot = this.context.editSnapshot();
     this.saving = true;
     try {
-      const published = await this.api.publish(
-        this.context.definition.id,
-        message,
-      );
+      const published = await this.api.publish(this.context.definition.id, message);
       if (this.context.destroyed || generation !== this.context.documentGeneration) return;
       this.context.acceptSaved(published, snapshot);
       await this.context.loadDefinitions();
       if (this.versionOpen) await this.loadDefinitionHistory();
       this.commitMessage = 'Updated workflow';
-      this.context.notify(`Version ${published.version} is published.${this.context.hasUnsavedChanges ? ' Newer edits are still unsaved.' : ''}`);
+      this.context.notify(
+        `Version ${published.version} is published.${this.context.hasUnsavedChanges ? ' Newer edits are still unsaved.' : ''}`,
+      );
     } catch (error) {
       this.context.handleError(error);
     } finally {
@@ -131,14 +183,23 @@ export class WorkflowVersions {
     }
   }
 
-  async retire(id: string, version: number): Promise<void> {
+  public async retire(id: string, version: number): Promise<void> {
     const generation = this.context.documentGeneration;
     if (this.saving || !this.context.canEditWorkflow || this.context.definition.id !== id) return;
-    if (!(await this.context.confirm(
-      `Retire this workflow? No new runs or draft tests can start, even if another version is published. Existing runs can finish.`,
-      { title: 'Retire this workflow?', confirmText: 'Retire workflow', danger: true },
-    ))) return;
-    if (this.context.destroyed || generation !== this.context.documentGeneration || this.saving || !this.context.canEditWorkflow) return;
+    if (
+      !(await this.context.confirm(
+        `Retire this workflow? No new runs or draft tests can start, even if another version is published. Existing runs can finish.`,
+        { title: 'Retire this workflow?', confirmText: 'Retire workflow', danger: true },
+      ))
+    )
+      return;
+    if (
+      this.context.destroyed ||
+      generation !== this.context.documentGeneration ||
+      this.saving ||
+      !this.context.canEditWorkflow
+    )
+      return;
     this.saving = true;
     try {
       await this.api.retire(id, version);
@@ -155,14 +216,19 @@ export class WorkflowVersions {
     }
   }
 
-  async openVersions(): Promise<void> {
+  public async openVersions(): Promise<void> {
     this.versionOpen = true;
     await this.loadDefinitionHistory();
   }
 
-  async restoreCommit(commit: DefinitionCommit): Promise<void> {
+  public async restoreCommit(commit: DefinitionCommit): Promise<void> {
     if (!this.context.ownsEdit || !this.context.canEditWorkflow) return;
-    if (!(await this.context.confirm(`${this.context.hasUnsavedChanges ? 'Discard your unsaved workflow changes? ' : ''}Restore commit #${commit.sequence} as a new draft? Published versions will not change.`, { title: 'Restore workflow draft?', confirmText: 'Restore draft', danger: true }))) {
+    if (
+      !(await this.context.confirm(
+        `${this.context.hasUnsavedChanges ? 'Discard your unsaved workflow changes? ' : ''}Restore commit #${commit.sequence} as a new draft? Published versions will not change.`,
+        { title: 'Restore workflow draft?', confirmText: 'Restore draft', danger: true },
+      ))
+    ) {
       return;
     }
     if (!this.context.ownsEdit || !this.context.canEditWorkflow) return;
@@ -187,7 +253,7 @@ export class WorkflowVersions {
     }
   }
 
-  async openPublishedVersion(version: number): Promise<void> {
+  public async openPublishedVersion(version: number): Promise<void> {
     if (!(await this.context.confirmDiscardChanges())) return;
     const generation = this.context.advanceGeneration();
     const snapshot = this.context.editSnapshot();
@@ -206,17 +272,18 @@ export class WorkflowVersions {
     }
   }
 
-  commitKindLabel(commit: DefinitionCommit): string {
+  public commitKindLabel(commit: DefinitionCommit): string {
     if (commit.kind === 'publish') return `Published v${commit.published_version}`;
     if (commit.kind === 'restore') return 'Restored snapshot';
     return 'Draft commit';
   }
 
-  async loadDefinitionHistory(): Promise<void> {
+  public async loadDefinitionHistory(): Promise<void> {
     try {
       const id = this.context.definition.id;
       const history = await this.api.definitionHistory(id);
-      if (!this.context.destroyed && this.context.definition.id === id) this.definitionHistory = history;
+      if (!this.context.destroyed && this.context.definition.id === id)
+        this.definitionHistory = history;
     } catch (error) {
       this.definitionHistory = undefined;
       this.context.handleError(error);

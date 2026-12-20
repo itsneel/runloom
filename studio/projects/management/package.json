@@ -10,8 +10,10 @@
     "watch": "ng build management --watch --configuration development",
     "test": "npm run check:boundaries && node --test tests/*.test.mjs",
     "check:boundaries": "node tests/boundaries.mjs",
-    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,cjs,html,scss,css,json}\"",
-    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mjs,cjs,html,scss,css,json}\""
+    "format": "prettier --write \"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,html,scss,css,json}\" && eslint . --fix",
+    "format:check": "prettier --check \"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,html,scss,css,json}\"",
+    "lint": "eslint .",
+    "prebuild": "npm run lint && npm run format:check"
   },
   "private": true,
   "packageManager": "npm@11.21.3",
@@ -33,7 +35,10 @@
     "@angular/cli": "22.3.1",
     "@angular/compiler-cli": "22.3.3",
     "prettier": "3.10.3",
-    "typescript": "~6.0.2"
+    "typescript": "~6.0.2",
+    "@stylistic/eslint-plugin": "6.1.0",
+    "eslint": "10.17.0",
+    "typescript-eslint": "8.76.0"
   },
   "engines": {
     "node": "26.14.0"

@@ -35,19 +35,26 @@ export RUNLOOM_LOCAL_ENV_FILE DOCKER
 # Each Node project owns its formatter; Go uses gofmt directly.
 FORMAT_BASE ?= HEAD
 FORMAT_GO_PATHS = '*.go' ':!**/vendor/**' ':!**/node_modules/**' ':!**/dist/**' ':!**/*.pb.go' ':!**/*.generated.go'
-FORMAT_NODE_PROJECTS = studio/projects/host studio/projects/workflows studio/projects/management studio/projects/platform-admin studio/libraries/platform Website docs-site server/api-docs
 .PHONY: format format-check format-go format-node format-go-check format-node-check
 format: format-go format-node
 format-check: format-go-check format-node-check
 format-go format-node format-go-check format-node-check: SHELL := /bin/bash
 format-go:
 	@set -o pipefail; git diff --name-only --diff-filter=ACMR -z "$(FORMAT_BASE)" -- $(FORMAT_GO_PATHS) | xargs -0 -r gofmt -w
-format-node:
-	@set -e; for project in $(FORMAT_NODE_PROJECTS); do npm --prefix "$$project" run format; done
+format-node: node-quality-tools
+	$(NODE) tools/node-quality/run.mjs write
 format-go-check:
 	@set -o pipefail; git diff --name-only --diff-filter=ACMR -z "$(FORMAT_BASE)" -- $(FORMAT_GO_PATHS) | xargs -0 -r gofmt -d | diff -u /dev/null -
-format-node-check:
-	@set -e; for project in $(FORMAT_NODE_PROJECTS); do npm --prefix "$$project" run format:check; done
+format-node-check: node-quality-tools
+	$(NODE) tools/node-quality/run.mjs check
+
+.PHONY: setup-node-quality node-quality-tools install-hooks
+setup-node-quality:
+	npm --prefix tools/node-quality ci --ignore-scripts --no-audit --no-fund
+node-quality-tools:
+	@test -x tools/node-quality/node_modules/.bin/eslint || $(MAKE) setup-node-quality
+install-hooks: node-quality-tools
+	sh tools/node-quality/install-hooks.sh
 
 .PHONY: zip
 zip: SHELL := /bin/bash
@@ -306,7 +313,7 @@ vendor-go: sync-assistant-contract bundle-studio-openapi
 setup-go: vendor-go
 	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup tools/runloom-operator; do $(MAKE) -C $$dir build || exit $$?; done
 
-setup-ui:
+setup-ui: install-hooks
 	cd studio/projects/host && npm ci
 	cd studio/projects/workflows && npm ci
 	cd studio/projects/review && npm ci
@@ -314,7 +321,7 @@ setup-ui:
 	cd studio/projects/platform-admin && npm ci
 	cd studio/libraries/platform && npm ci
 
-build: build-go build-ui
+build: format-node-check build-go build-ui
 
 build-go:
 	@for dir in server/auth server/workflows server/management server/gateway server/assistant tools/database-setup tools/runloom-operator; do $(MAKE) -C $$dir build || exit $$?; done
@@ -323,7 +330,7 @@ build-ui: build-review build-host build-workflows build-management build-platfor
 
 test: check-branding test-go test-ui
 
-check: check-branding vet-go check-go
+check: format-node-check check-branding vet-go check-go
 
 # No deployment, bootstrap, browser or live integration tests are implicit here.
 verify: check test-go-race build-ui docker-config helm-lint
@@ -770,12 +777,4 @@ e2e-catalog:
 e2e-catalog-check:
 	@node e2e/catalog/generate.mjs --check
 
-e2e-install-hook:
-	@set -eu; \
-	if git config --get core.hooksPath >/dev/null; then echo "Custom hook path detected. See e2e/README.md."; exit 1; fi; \
-	hook=$$(git rev-parse --git-path hooks/pre-commit); \
-	mkdir -p "$$(dirname "$$hook")"; \
-	if cmp -s e2e/catalog/pre-commit "$$hook" && test -x "$$hook"; then exit 0; fi; \
-	if test -e "$$hook" || test -L "$$hook"; then echo "Keeping existing pre-commit hook. See e2e/README.md."; exit 1; fi; \
-	install -m 755 e2e/catalog/pre-commit "$$hook"; \
-	echo "Installed the E2E catalog hook in this clone."
+e2e-install-hook: install-hooks

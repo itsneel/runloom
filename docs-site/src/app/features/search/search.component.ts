@@ -16,18 +16,18 @@ interface Result {
   styleUrl: './search.component.scss',
 })
 export class SearchComponent {
-  readonly dismissed = output<void>();
+  public readonly dismissed = output<void>();
   private readonly router = inject(Router);
-  readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
-  readonly input = viewChild.required<ElementRef<HTMLInputElement>>('input');
-  readonly query = signal('');
-  readonly results = signal<Result[]>([]);
-  readonly loading = signal(false);
-  readonly error = signal(false);
-  readonly selected = signal(0);
+  public readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  public readonly input = viewChild.required<ElementRef<HTMLInputElement>>('input');
+  public readonly query = signal('');
+  public readonly results = signal<Result[]>([]);
+  public readonly loading = signal(false);
+  public readonly error = signal(false);
+  public readonly selected = signal(0);
   private index?: MiniSearch<Result>;
 
-  async open(): Promise<void> {
+  public async open(): Promise<void> {
     if (!this.dialog().nativeElement.open) this.dialog().nativeElement.showModal();
     this.input().nativeElement.focus();
     if (this.index || this.loading()) return;
@@ -51,10 +51,12 @@ export class SearchComponent {
       this.loading.set(false);
     }
   }
-  close(): void {
+
+  public close(): void {
     this.dialog().nativeElement.close();
   }
-  update(value: string): void {
+
+  public update(value: string): void {
     this.query.set(value);
     this.selected.set(0);
     this.results.set(
@@ -66,7 +68,8 @@ export class SearchComponent {
       })),
     );
   }
-  navigate(event: KeyboardEvent): void {
+
+  public navigate(event: KeyboardEvent): void {
     const results = this.results();
     if (!results.length) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

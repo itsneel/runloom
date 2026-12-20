@@ -26,14 +26,27 @@ export function runTags(run: RunRecord) {
 
 // Status filter values: Temporal statuses and a running run's own status (server: store.RunStatus).
 export const runStatuses = [
-  'running', 'paused', 'queued', 'waiting_signal', 'waiting_callback', 'listening',
-  'completed', 'failed', 'timedout', 'canceled', 'terminated', 'continuedasnew',
+  'running',
+  'paused',
+  'queued',
+  'waiting_signal',
+  'waiting_callback',
+  'listening',
+  'completed',
+  'failed',
+  'timedout',
+  'canceled',
+  'terminated',
+  'continuedasnew',
 ];
+
 export function runStatus(run: RunRecord): string {
   // Closed Temporal status wins over an older builder snapshot.
-  const status = run.temporal_status === 'running' ? run.state?.status || 'running' : run.temporal_status;
+  const status =
+    run.temporal_status === 'running' ? run.state?.status || 'running' : run.temporal_status;
   return status === 'timed_out' ? 'timedout' : status;
 }
+
 export function isTest(run: RunRecord): boolean {
   return (
     run.metadata?.is_test === true ||
@@ -41,6 +54,7 @@ export function isTest(run: RunRecord): boolean {
     run.state?.['is_test'] === true
   );
 }
+
 export function duration(run: RunRecord): number {
   if (!run.completed_at) return -1;
   const value = Date.parse(run.completed_at) - Date.parse(run.created_at);
@@ -57,6 +71,7 @@ export function durationLabel(run: RunRecord): string {
         ? (ms / 1000).toFixed(1) + ' s'
         : (ms / 60000).toFixed(1) + ' min';
 }
+
 export function runTone(run: RunRecord): string {
   return ['failed', 'timedout', 'timed_out'].includes(run.temporal_status)
     ? 'danger'

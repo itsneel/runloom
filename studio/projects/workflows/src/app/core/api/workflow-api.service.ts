@@ -26,37 +26,43 @@ import {
 
 @Injectable()
 export class WorkflowApiService {
-  deleteProject(id: string): Promise<void> {
+  public deleteProject(id: string): Promise<void> {
     return firstValueFrom(
       this.http.delete<void>(`/api/v1/studio/projects/${encodeURIComponent(id)}`),
     );
   }
-  deleteDraftWorkflow(id: string): Promise<void> {
+
+  public deleteDraftWorkflow(id: string): Promise<void> {
     return firstValueFrom(
       this.http.delete<void>(`/api/v1/studio/definitions/${encodeURIComponent(id)}`, {
         headers: this.editHeaders(id),
       }),
     );
   }
-  nodeCatalog(): Promise<NodeCatalog> {
+
+  public nodeCatalog(): Promise<NodeCatalog> {
     return firstValueFrom(this.http.get<NodeCatalog>('/api/v1/studio/catalog'));
   }
-  prompts(): Promise<PromptEntry[]> {
+
+  public prompts(): Promise<PromptEntry[]> {
     return firstValueFrom(this.http.get<PromptEntry[]>('/api/v1/studio/prompts'));
   }
-  prompt(id: string, version = 0): Promise<PromptEntry> {
+
+  public prompt(id: string, version = 0): Promise<PromptEntry> {
     return firstValueFrom(
       this.http.get<PromptEntry>(
         `/api/v1/studio/prompts/${encodeURIComponent(id)}?version=${version}`,
       ),
     );
   }
-  promptHistory(id: string): Promise<PromptEntry[]> {
+
+  public promptHistory(id: string): Promise<PromptEntry[]> {
     return firstValueFrom(
       this.http.get<PromptEntry[]>(`/api/v1/studio/prompts/${encodeURIComponent(id)}/history`),
     );
   }
-  savePrompt(entry: Partial<PromptEntry>, publish: boolean): Promise<PromptEntry> {
+
+  public savePrompt(entry: Partial<PromptEntry>, publish: boolean): Promise<PromptEntry> {
     return firstValueFrom(
       this.http.post<PromptEntry>(
         `/api/v1/studio/prompts/${encodeURIComponent(entry.id!)}/${publish ? 'publish' : 'save'}`,
@@ -64,10 +70,15 @@ export class WorkflowApiService {
       ),
     );
   }
-  previewPrompt(template: PromptTemplate, inputs: Record<string, unknown>): Promise<unknown> {
+
+  public previewPrompt(
+    template: PromptTemplate,
+    inputs: Record<string, unknown>,
+  ): Promise<unknown> {
     return firstValueFrom(this.http.post('/api/v1/studio/prompts/preview', { template, inputs }));
   }
-  testPrompt(
+
+  public testPrompt(
     definition_id: string,
     template: PromptTemplate,
     inputs: Record<string, unknown>,
@@ -82,21 +93,25 @@ export class WorkflowApiService {
       }),
     );
   }
-  variables(definition: WorkflowDefinition, step_id: string): Promise<VariableHint[]> {
+
+  public variables(definition: WorkflowDefinition, step_id: string): Promise<VariableHint[]> {
     return firstValueFrom(
       this.http.post<VariableHint[]>('/api/v1/studio/variables', { definition, step_id }),
     );
   }
   private readonly editTokens = new Map<string, string>();
-  setEditToken(id: string, token?: string): void {
+
+  public setEditToken(id: string, token?: string): void {
     if (token) this.editTokens.set(id, token);
     else this.editTokens.delete(id);
   }
+
   private editHeaders(id: string): Record<string, string> {
     const token = this.editTokens.get(id);
     return token ? { 'X-Runloom-Edit-Token': token } : {};
   }
-  editLock(id: string, method = 'GET', token = ''): Promise<EditLockStatus> {
+
+  public editLock(id: string, method = 'GET', token = ''): Promise<EditLockStatus> {
     return firstValueFrom(
       this.client.request<EditLockStatus>(
         method,
@@ -124,7 +139,7 @@ export class WorkflowApiService {
       }),
   };
 
-  health(): Promise<{
+  public health(): Promise<{
     status: string;
     temporal: boolean;
     database?: boolean;
@@ -140,11 +155,11 @@ export class WorkflowApiService {
     );
   }
 
-  listDefinitions(): Promise<DefinitionSummary[]> {
+  public listDefinitions(): Promise<DefinitionSummary[]> {
     return firstValueFrom(this.http.get<DefinitionSummary[]>('/api/v1/studio/definitions'));
   }
 
-  testCode(
+  public testCode(
     code: { runtime: string; source: string },
     input: Record<string, unknown>,
   ): Promise<{ output: unknown }> {
@@ -154,26 +169,39 @@ export class WorkflowApiService {
   }
 
   private readonly org = inject(AuthService).organizationId();
-  async secretNames(): Promise<string[]> {
-    const path = '/api/v1/studio/orgs/' + encodeURIComponent(this.org) +
-      '/teams/' + encodeURIComponent(this.team) + '/secrets';
+
+  public async secretNames(): Promise<string[]> {
+    const path =
+      '/api/v1/studio/orgs/' +
+      encodeURIComponent(this.org) +
+      '/teams/' +
+      encodeURIComponent(this.team) +
+      '/secrets';
     const { items } = await firstValueFrom(this.http.get<{ items: { name: string }[] }>(path));
-    return items.map(item => item.name);
+    return items.map((item) => item.name);
   }
 
-  reviewGroups():Promise<string[]>{
-    return firstValueFrom(this.http.get<string[]>('/api/v1/studio/orgs/'+encodeURIComponent(this.org)+'/teams/'+encodeURIComponent(this.team)+'/review-groups'));
+  public reviewGroups(): Promise<string[]> {
+    return firstValueFrom(
+      this.http.get<string[]>(
+        '/api/v1/studio/orgs/' +
+          encodeURIComponent(this.org) +
+          '/teams/' +
+          encodeURIComponent(this.team) +
+          '/review-groups',
+      ),
+    );
   }
 
-  listProjects(): Promise<WorkflowProject[]> {
+  public listProjects(): Promise<WorkflowProject[]> {
     return firstValueFrom(this.http.get<WorkflowProject[]>('/api/v1/studio/projects'));
   }
 
-  createProject(name: string): Promise<WorkflowProject> {
+  public createProject(name: string): Promise<WorkflowProject> {
     return firstValueFrom(this.http.post<WorkflowProject>('/api/v1/studio/projects', { name }));
   }
 
-  renameProject(id: string, name: string): Promise<WorkflowProject> {
+  public renameProject(id: string, name: string): Promise<WorkflowProject> {
     return firstValueFrom(
       this.http.post<WorkflowProject>(`/api/v1/studio/projects/${encodeURIComponent(id)}/rename`, {
         name,
@@ -181,7 +209,7 @@ export class WorkflowApiService {
     );
   }
 
-  moveToProject(id: string, projectId: string): Promise<unknown> {
+  public moveToProject(id: string, projectId: string): Promise<unknown> {
     return firstValueFrom(
       this.http.post(
         `/api/v1/studio/definitions/${encodeURIComponent(id)}/project`,
@@ -191,7 +219,7 @@ export class WorkflowApiService {
     );
   }
 
-  async applyAuthoringDraft(request: AuthoringDraftRequest): Promise<void> {
+  public async applyAuthoringDraft(request: AuthoringDraftRequest): Promise<void> {
     const query = new URLSearchParams({
       authoring_version: '2',
       workflow_id: request.workflowId,
@@ -207,7 +235,11 @@ export class WorkflowApiService {
             encodeURIComponent(request.jobId) +
             '/apply?' +
             query,
-          { approved: true, proposal_hash: request.proposalHash, revert: (request as AuthoringDraftRequest & {revert?:boolean}).revert },
+          {
+            approved: true,
+            proposal_hash: request.proposalHash,
+            revert: (request as AuthoringDraftRequest & { revert?: boolean }).revert,
+          },
           { headers: this.editHeaders(request.workflowId) },
         ),
       );
@@ -221,7 +253,7 @@ export class WorkflowApiService {
     }
   }
 
-  getDefinition(id: string, version?: number): Promise<WorkflowDefinition> {
+  public getDefinition(id: string, version?: number): Promise<WorkflowDefinition> {
     const suffix = version === undefined ? '' : `?version=${version}`;
     return firstValueFrom(
       this.http.get<WorkflowDefinition>(
@@ -230,7 +262,7 @@ export class WorkflowApiService {
     );
   }
 
-  validate(
+  public validate(
     definition: WorkflowDefinition,
   ): Promise<{ valid: boolean; definition: WorkflowDefinition }> {
     return firstValueFrom(
@@ -241,7 +273,7 @@ export class WorkflowApiService {
     );
   }
 
-  save(
+  public save(
     definition: WorkflowDefinition,
     message: string,
     projectId: string,
@@ -254,20 +286,25 @@ export class WorkflowApiService {
           'X-Runloom-Actor': 'studio-user',
           'X-Runloom-Commit-Message': message,
           'X-Runloom-Project': projectId,
-          ...(Object.keys(renames).length ? {'X-Runloom-Node-Renames': JSON.stringify(renames)} : {}),
+          ...(Object.keys(renames).length
+            ? { 'X-Runloom-Node-Renames': JSON.stringify(renames) }
+            : {}),
         },
       }),
     );
   }
 
-  retire(id: string, throughVersion: number): Promise<void> {
-    return firstValueFrom(this.http.post<void>(
-      `/api/v1/studio/definitions/${encodeURIComponent(id)}/retire`,
-      { through_version: throughVersion }, { headers: this.editHeaders(id) },
-    ));
+  public retire(id: string, throughVersion: number): Promise<void> {
+    return firstValueFrom(
+      this.http.post<void>(
+        `/api/v1/studio/definitions/${encodeURIComponent(id)}/retire`,
+        { through_version: throughVersion },
+        { headers: this.editHeaders(id) },
+      ),
+    );
   }
 
-  publish(id: string, message: string): Promise<WorkflowDefinition> {
+  public publish(id: string, message: string): Promise<WorkflowDefinition> {
     return firstValueFrom(
       this.http.post<WorkflowDefinition>(
         `/api/v1/studio/definitions/${encodeURIComponent(id)}/publish`,
@@ -283,13 +320,15 @@ export class WorkflowApiService {
     );
   }
 
-  nodeAttribution(id: string, version: number): Promise<Record<string,NodeAttribution>> {
-    return firstValueFrom(this.http.get<Record<string,NodeAttribution>>(
-      `/api/v1/studio/definitions/${encodeURIComponent(id)}/node-attribution?version=${version}`,
-    ));
+  public nodeAttribution(id: string, version: number): Promise<Record<string, NodeAttribution>> {
+    return firstValueFrom(
+      this.http.get<Record<string, NodeAttribution>>(
+        `/api/v1/studio/definitions/${encodeURIComponent(id)}/node-attribution?version=${version}`,
+      ),
+    );
   }
 
-  definitionHistory(id: string): Promise<DefinitionHistory> {
+  public definitionHistory(id: string): Promise<DefinitionHistory> {
     return firstValueFrom(
       this.http.get<DefinitionHistory>(
         `/api/v1/studio/definitions/${encodeURIComponent(id)}/history`,
@@ -297,7 +336,7 @@ export class WorkflowApiService {
     );
   }
 
-  restoreCommit(id: string, commitId: string, message: string): Promise<WorkflowDefinition> {
+  public restoreCommit(id: string, commitId: string, message: string): Promise<WorkflowDefinition> {
     return firstValueFrom(
       this.http.post<WorkflowDefinition>(
         `/api/v1/studio/definitions/${encodeURIComponent(id)}/commits/${encodeURIComponent(commitId)}/restore`,
@@ -307,7 +346,7 @@ export class WorkflowApiService {
     );
   }
 
-  startRun(
+  public startRun(
     definitionId: string,
     version: number | undefined,
     input: unknown,
@@ -321,7 +360,10 @@ export class WorkflowApiService {
     );
   }
 
-  testDraft(definition: WorkflowDefinition, input: unknown): Promise<{ workflow_id: string; run_id?: string }> {
+  public testDraft(
+    definition: WorkflowDefinition,
+    input: unknown,
+  ): Promise<{ workflow_id: string; run_id?: string }> {
     return firstValueFrom(
       this.http.post<{ workflow_id: string; run_id?: string }>(
         `/api/v1/studio/definitions/${encodeURIComponent(definition.id)}/test`,
@@ -330,7 +372,7 @@ export class WorkflowApiService {
     );
   }
 
-  startWebhook(
+  public startWebhook(
     definitionId: string,
     path: string,
     input: unknown,
@@ -343,19 +385,19 @@ export class WorkflowApiService {
     );
   }
 
-  runStatus(workflowId: string): Promise<RunStatus> {
+  public runStatus(workflowId: string): Promise<RunStatus> {
     return firstValueFrom(
       this.http.get<RunStatus>(`/api/v1/studio/runs/${encodeURIComponent(workflowId)}`),
     );
   }
 
-  listRuns(limit = 20): Promise<WorkflowRunRecord[]> {
+  public listRuns(limit = 20): Promise<WorkflowRunRecord[]> {
     return firstValueFrom(
       this.http.get<WorkflowRunRecord[]>(`/api/v1/studio/runs?limit=${limit}&include_usage=true`),
     );
   }
 
-  llmUsage(
+  public llmUsage(
     id: string,
     after = '',
     model = '',
@@ -369,13 +411,13 @@ export class WorkflowApiService {
     );
   }
 
-  runHistory(workflowId: string): Promise<RunHistory> {
+  public runHistory(workflowId: string): Promise<RunHistory> {
     return firstValueFrom(
       this.http.get<RunHistory>(`/api/v1/studio/runs/${encodeURIComponent(workflowId)}/history`),
     );
   }
 
-  approval(
+  public approval(
     workflowId: string,
     stepId: string,
     approved: boolean,
@@ -391,7 +433,7 @@ export class WorkflowApiService {
     );
   }
 
-  callback(workflowId: string, stepId: string, payload: unknown): Promise<unknown> {
+  public callback(workflowId: string, stepId: string, payload: unknown): Promise<unknown> {
     return firstValueFrom(
       this.http.post(
         `/api/v1/studio/callbacks/${encodeURIComponent(workflowId)}/${encodeURIComponent(stepId)}`,
@@ -403,7 +445,7 @@ export class WorkflowApiService {
     );
   }
 
-  resume(workflowId: string, stepId: string, payload: unknown): Promise<unknown> {
+  public resume(workflowId: string, stepId: string, payload: unknown): Promise<unknown> {
     return firstValueFrom(
       this.http.post(`/api/v1/studio/runs/${encodeURIComponent(workflowId)}/resume`, {
         step_id: stepId,
@@ -413,7 +455,7 @@ export class WorkflowApiService {
     );
   }
 
-  signal(
+  public signal(
     workflowId: string,
     signalName: string,
     payload: unknown,
@@ -427,7 +469,7 @@ export class WorkflowApiService {
     );
   }
 
-  cancel(workflowId: string): Promise<unknown> {
+  public cancel(workflowId: string): Promise<unknown> {
     return firstValueFrom(
       this.http.post(`/api/v1/studio/runs/${encodeURIComponent(workflowId)}/cancel`, {}),
     );

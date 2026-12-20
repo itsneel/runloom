@@ -19,21 +19,19 @@ export interface Visit {
 }
 
 export const outcomes: Record<string, string> = {
-  approve: "Approved",
-  reject: "Rejected",
-  confirm: "Confirmed",
-  submit: "Submitted",
-  submit_file: "File submitted",
-  escalate: "Escalated",
-  timeout: "Timed out",
-  cancel: "Cancelled",
-  closed: "Run closed",
+  approve: 'Approved',
+  reject: 'Rejected',
+  confirm: 'Confirmed',
+  submit: 'Submitted',
+  submit_file: 'File submitted',
+  escalate: 'Escalated',
+  timeout: 'Timed out',
+  cancel: 'Cancelled',
+  closed: 'Run closed',
 };
 
 export function resolved(row: Visit) {
-  return ["approve", "reject", "confirm", "submit", "submit_file"].includes(
-    row.outcome || "",
-  );
+  return ['approve', 'reject', 'confirm', 'submit', 'submit_file'].includes(row.outcome || '');
 }
 
 export function daysBack(now: number, n: number) {
@@ -43,11 +41,11 @@ export function daysBack(now: number, n: number) {
 }
 
 export function describeTime(ms: number | null) {
-  if (ms === null || !Number.isFinite(ms)) return "—";
+  if (ms === null || !Number.isFinite(ms)) return '—';
   const secs = Math.max(0, Math.round(ms / 1000));
-  if (secs < 60) return secs + "s";
-  if (secs < 3600) return Math.floor(secs / 60) + "m " + (secs % 60) + "s";
-  return Math.floor(secs / 3600) + "h " + Math.floor((secs % 3600) / 60) + "m";
+  if (secs < 60) return secs + 's';
+  if (secs < 3600) return Math.floor(secs / 60) + 'm ' + (secs % 60) + 's';
+  return Math.floor(secs / 3600) + 'h ' + Math.floor((secs % 3600) / 60) + 'm';
 }
 
 export function summarize(rows: Visit[]) {
@@ -55,6 +53,7 @@ export function summarize(rows: Visit[]) {
   const done = rows.filter(resolved);
   const due = done.filter((r) => r.on_time !== undefined);
   const onTime = due.filter((r) => r.on_time).length;
+
   const average = (times: number[]) =>
     times.length ? times.reduce((a, b) => a + b, 0) / times.length : null;
   return {
@@ -65,36 +64,34 @@ export function summarize(rows: Visit[]) {
     completed: done.length,
     onTime,
     deadlines: due.length,
-    sla: due.length ? Math.round((onTime * 100) / due.length) + "%" : "—",
-    resolution: describeTime(
-      average(done.flatMap((r) => r.resolution_ms ?? [])),
-    ),
+    sla: due.length ? Math.round((onTime * 100) / due.length) + '%' : '—',
+    resolution: describeTime(average(done.flatMap((r) => r.resolution_ms ?? []))),
     queue: describeTime(average(done.flatMap((r) => r.queue_ms ?? []))),
-    escalated: rows.filter((r) => r.outcome === "escalate").length,
+    escalated: rows.filter((r) => r.outcome === 'escalate').length,
   };
 }
 
 export function exportCSV(rows: Visit[], cutoff: number, generated: string) {
   const cell = (value: string | undefined) => {
-    let text = value || "";
+    let text = value || '';
     if (/^\s*[=+@-]|^[\t\r\n]/.test(text)) text = "'" + text;
     return '"' + text.replaceAll('"', '""') + '"';
   };
   return [
     [
-      "Workflow",
-      "Run",
-      "Task",
-      "Group",
-      "Reviewer",
-      "Received",
-      "First claim",
-      "Due",
-      "Closed",
-      "Outcome",
-      "Test",
-      "Report cutoff (UTC)",
-      "Calculated (UTC)",
+      'Workflow',
+      'Run',
+      'Task',
+      'Group',
+      'Reviewer',
+      'Received',
+      'First claim',
+      'Due',
+      'Closed',
+      'Outcome',
+      'Test',
+      'Report cutoff (UTC)',
+      'Calculated (UTC)',
     ],
     ...rows.map((r) => [
       r.definition,
@@ -106,12 +103,12 @@ export function exportCSV(rows: Visit[], cutoff: number, generated: string) {
       r.first_claim,
       r.due,
       r.ended,
-      r.outcome || "open",
-      r.test ? "Yes" : "No",
+      r.outcome || 'open',
+      r.test ? 'Yes' : 'No',
       new Date(cutoff).toISOString(),
       generated,
     ]),
   ]
-    .map((row) => row.map(cell).join(","))
-    .join("\r\n");
+    .map((row) => row.map(cell).join(','))
+    .join('\r\n');
 }

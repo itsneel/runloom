@@ -12,10 +12,15 @@ page.setDefaultTimeout(10000);
 const errors = [];
 let failReviewUsage = false;
 page.on('pageerror', (e) => errors.push(e.message));
+
 const button = (name, root = page) => root.getByRole('button', { name, exact: true });
+
 const tab = (name) => page.getByRole('tab', { name, exact: true });
+
 const totals = () => page.locator('runloom-review-groups .stats dd').allTextContents();
+
 const groupRow = (name) => page.getByRole('row').filter({ has: button('View members of ' + name) });
+
 async function checkNarrowLayout(selector) {
   await page.setViewportSize({ width: 390, height: 844 });
   const region = page.locator(selector);
@@ -51,6 +56,7 @@ await page.route('**/api/**', async (route) => {
   }
   return route.fulfill({ json: [] });
 });
+
 async function studio(role) {
   await page.goto(ui + '/management/teams');
   await page.waitForFunction(() =>
@@ -167,6 +173,7 @@ try {
   failReviewUsage = false;
   await button('Refresh').click();
   await claims.getByRole('cell').last().getByText('2', { exact: true }).waitFor();
+
   const counts = async (row) =>
     (await row.getByRole('cell').allTextContents()).slice(1).map((text) => text.trim());
   assert.deepEqual(await counts(claims), ['1', '1', '2']);
@@ -184,6 +191,7 @@ try {
   await button('Add reviewer').waitFor();
   assert.equal(await tab('Add members').getAttribute('aria-selected'), 'true');
   const cards = page.locator('#roster-content .intake');
+
   const positions = () => cards.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
   const [left, right] = await positions();
   assert(left.right <= right.left && left.top === right.top);

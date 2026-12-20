@@ -4,14 +4,18 @@
   "type": "module",
   "scripts": {
     "check": "node --test tests/*.test.mjs",
-    "format": "prettier --no-error-on-unmatched-pattern --write '*.mjs' tests ui",
-    "format:check": "prettier --no-error-on-unmatched-pattern --check '*.mjs' tests ui"
+    "format": "prettier --write \"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,html,scss,css,json}\" && eslint . --fix",
+    "format:check": "prettier --check \"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,html,scss,css,json}\"",
+    "lint": "eslint ."
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/node": "26.0.0",
     "allure": "3.34.1",
-    "prettier": "3.9.9",
-    "typescript": "6.0.2"
+    "prettier": "3.10.3",
+    "typescript": "6.0.2",
+    "@stylistic/eslint-plugin": "6.1.0",
+    "eslint": "10.17.0",
+    "typescript-eslint": "8.76.0"
   }
 }

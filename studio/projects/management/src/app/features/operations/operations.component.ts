@@ -94,33 +94,33 @@ export class OperationsComponent {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  @ViewChild('dialog') dialog!: ElementRef<HTMLDialogElement>;
+  @ViewChild('dialog') public dialog!: ElementRef<HTMLDialogElement>;
   private generation = 0;
   private selection = 0;
   private poll?: ReturnType<typeof setTimeout>;
-  team = '';
-  rows: Failure[] = [];
-  next = '';
-  history = false;
-  search = '';
-  version: number | null = null;
-  from = '';
-  until = '';
-  eligibility = '';
-  busy = false;
-  inspecting = false;
-  submitting = false;
-  error = '';
-  detailError = '';
-  notice = '';
-  detail?: Detail;
-  preview?: Preview;
-  reason = '';
-  evidence = '';
-  discard = false;
-  confirmationError = '';
-  stale = false;
-  readonly labels: Record<string, string> = {
+  public team = '';
+  public rows: Failure[] = [];
+  public next = '';
+  public history = false;
+  public search = '';
+  public version: number | null = null;
+  public from = '';
+  public until = '';
+  public eligibility = '';
+  public busy = false;
+  public inspecting = false;
+  public submitting = false;
+  public error = '';
+  public detailError = '';
+  public notice = '';
+  public detail?: Detail;
+  public preview?: Preview;
+  public reason = '';
+  public evidence = '';
+  public discard = false;
+  public confirmationError = '';
+  public stale = false;
+  public readonly labels: Record<string, string> = {
     unresolved: 'Unresolved',
     verification: 'Verify effects',
     dispatching: 'Starting',
@@ -130,7 +130,7 @@ export class OperationsComponent {
     not_started: 'Not started',
   };
 
-  constructor() {
+  public constructor() {
     effect(() => {
       const team = this.auth.teamId();
       const role = [this.auth.profile()?.user.id, this.auth.teamAdmin(), this.auth.canEdit()];
@@ -165,26 +165,30 @@ export class OperationsComponent {
       this.clearDetail();
     });
   }
-  @ViewChild('batchDialog') batchDialog!: ElementRef<HTMLDialogElement>;
-  readonly selected = new Set<string>();
-  batch: BatchRow[] = [];
-  batchId = '';
-  batchReason = '';
-  batchMethod: 'retry' | 'restart' = 'retry';
-  batchSent = false;
-  batchDiscard = false;
-  batchBusy = false;
-  toggleRow(id: string) {
+  @ViewChild('batchDialog') public batchDialog!: ElementRef<HTMLDialogElement>;
+  public readonly selected = new Set<string>();
+  public batch: BatchRow[] = [];
+  public batchId = '';
+  public batchReason = '';
+  public batchMethod: 'retry' | 'restart' = 'retry';
+  public batchSent = false;
+  public batchDiscard = false;
+  public batchBusy = false;
+
+  public toggleRow(id: string) {
     if (this.selected.has(id)) this.selected.delete(id);
     else if (this.selected.size < 20) this.selected.add(id);
   }
-  get chosen() {
+
+  public get chosen() {
     return this.filtered.filter((row) => this.selected.has(row.workflow_id));
   }
-  get remaining() {
+
+  public get remaining() {
     return this.batch.filter((entry) => entry.state === 'ready' || entry.state === 'unknown')
       .length;
   }
+
   private resetBatch() {
     this.batchDialog?.nativeElement.close();
     this.batch = [];
@@ -192,7 +196,8 @@ export class OperationsComponent {
     this.batchBusy = this.batchSent = this.batchDiscard = false;
     this.selected.clear();
   }
-  closeBatch(force = false) {
+
+  public closeBatch(force = false) {
     if (this.batchBusy) return;
     if (!force && !this.batchSent && this.batchReason.trim()) {
       this.batchDiscard = true;
@@ -202,7 +207,8 @@ export class OperationsComponent {
     this.resetBatch();
     if (changed) this.refresh();
   }
-  async previewBatch(method: 'retry' | 'restart') {
+
+  public async previewBatch(method: 'retry' | 'restart') {
     if (this.batchBusy || !this.chosen.length) return;
     this.batchMethod = method;
     // getRandomValues is also available on development HTTP origins.
@@ -217,7 +223,8 @@ export class OperationsComponent {
     this.batchDialog.nativeElement.showModal();
     await this.processBatch(false);
   }
-  async processBatch(confirm: boolean) {
+
+  public async processBatch(confirm: boolean) {
     if (this.batchBusy || (confirm && (!this.remaining || !this.batchReason.trim()))) return;
     this.batchBusy = true;
     if (confirm) this.batchSent = true;
@@ -288,6 +295,7 @@ export class OperationsComponent {
     this.detailError = this.notice = this.reason = this.evidence = '';
     this.inspecting = this.submitting = false;
   }
+
   private request<T>(suffix: string, body?: unknown) {
     return firstValueFrom(
       this.http.request<T>(body ? 'POST' : 'GET', '/api/v1/studio/operations' + suffix, {
@@ -296,6 +304,7 @@ export class OperationsComponent {
       }),
     );
   }
+
   private message(error: unknown) {
     if (error instanceof HttpErrorResponse) {
       switch (error.status) {
@@ -311,7 +320,8 @@ export class OperationsComponent {
     }
     return 'Operations is unavailable. Try again.';
   }
-  async list(cursor = '') {
+
+  public async list(cursor = '') {
     if (this.busy) return;
     const generation = this.generation;
     this.busy = true;
@@ -338,7 +348,8 @@ export class OperationsComponent {
       }
     }
   }
-  select(id?: string) {
+
+  public select(id?: string) {
     if (this.submitting) return;
     if (
       id &&
@@ -353,7 +364,8 @@ export class OperationsComponent {
       queryParams: id ? { failure: id, team: this.team } : {},
     });
   }
-  refresh() {
+
+  public refresh() {
     void this.list();
     const id = this.route.snapshot.queryParamMap.get('failure');
     if (
@@ -365,6 +377,7 @@ export class OperationsComponent {
       void this.inspect(id);
     }
   }
+
   private async inspect(id: string, background = false) {
     const key = ++this.selection;
     clearTimeout(this.poll);
@@ -396,11 +409,13 @@ export class OperationsComponent {
       }
     }
   }
-  reset() {
+
+  public reset() {
     this.search = this.eligibility = this.from = this.until = '';
     this.version = null;
   }
-  get filtered() {
+
+  public get filtered() {
     const term = this.search.trim().toLowerCase();
     return this.rows.filter((row) => {
       const day = row.failed_at.slice(0, 10);
@@ -422,14 +437,17 @@ export class OperationsComponent {
       );
     });
   }
-  total(status: string) {
+
+  public total(status: string) {
     return this.filtered.filter((row) => row.status === status).length;
   }
-  toggle(policy: Policy, id: string) {
+
+  public toggle(policy: Policy, id: string) {
     policy.operators = policy.operators.includes(id)
       ? policy.operators.filter((v) => v !== id)
       : [...policy.operators, id];
   }
+
   private async action<T>(action: string, body: unknown, success: (value: T) => void) {
     if (this.submitting || !this.detail) return;
     const key = ++this.selection;
@@ -464,23 +482,26 @@ export class OperationsComponent {
       this.cd.markForCheck();
     }
   }
-  save(policy: Policy) {
+
+  public save(policy: Policy) {
     void this.action<Policy>('policy', policy, () => {
       this.notice = 'Policy saved for this published version.';
       void this.list();
       void this.inspect(this.detail!.workflow_id);
     });
   }
-  correcting = false;
-  replacement = '';
-  correctionError = '';
+  public correcting = false;
+  public replacement = '';
+  public correctionError = '';
   private corrected?: Record<string, unknown>;
+
   private resetCorrection() {
     this.correcting = false;
     this.corrected = undefined;
     this.replacement = this.correctionError = '';
   }
-  openCorrection() {
+
+  public openCorrection() {
     this.resetCorrection();
     this.discard = this.stale = false;
     this.correcting = true;
@@ -488,7 +509,8 @@ export class OperationsComponent {
     this.cd.detectChanges();
     this.dialog.nativeElement.showModal();
   }
-  previewCorrection() {
+
+  public previewCorrection() {
     this.correctionError = '';
     try {
       const input: unknown = JSON.parse(this.replacement);
@@ -503,7 +525,8 @@ export class OperationsComponent {
       this.correcting = false;
     });
   }
-  review(method: Method) {
+
+  public review(method: Method) {
     void this.action<Preview>('preview', { method }, (plan) => {
       this.preview = plan;
       this.discard = this.stale = false;
@@ -512,7 +535,8 @@ export class OperationsComponent {
       this.dialog.nativeElement.showModal();
     });
   }
-  dismiss(force = false) {
+
+  public dismiss(force = false) {
     if (this.submitting) return;
     if (!force && (this.reason || this.evidence || this.replacement)) {
       this.discard = true;
@@ -523,7 +547,8 @@ export class OperationsComponent {
     this.resetCorrection();
     if (this.stale) this.refresh();
   }
-  confirm(plan: Preview) {
+
+  public confirm(plan: Preview) {
     const body = {
       method: plan.method,
       ...(plan.method === 'correct' ? { input: this.corrected } : {}),

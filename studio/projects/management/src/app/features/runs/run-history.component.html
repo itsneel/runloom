@@ -7,9 +7,16 @@
 <ng-container *ngIf="teamId && !wrongTeam">
   <ng-template #customTags let-run>
     <div class="run-tags custom-tags" aria-label="Consumer tags" *ngIf="run.tags?.length">
-      <button type="button" *ngFor="let tag of run.tags" class="run-tag"
-        [attr.aria-label]="'Filter by custom tag ' + tag" [attr.aria-pressed]="tag === customTag"
-        (click)="filterCustomTag(tag)">{{ tag }}</button>
+      <button
+        type="button"
+        *ngFor="let tag of run.tags"
+        class="run-tag"
+        [attr.aria-label]="'Filter by custom tag ' + tag"
+        [attr.aria-pressed]="tag === customTag"
+        (click)="filterCustomTag(tag)"
+      >
+        {{ tag }}
+      </button>
     </div>
   </ng-template>
   <div class="metrics" aria-label="Filtered recent run summary">
@@ -52,8 +59,13 @@
     >
   </div>
   <div class="toolbar tag-filters">
-    <label>Custom tag<input type="search" [(ngModel)]="customTag" (ngModelChange)="searchChanged()"
-      placeholder="Exact match, e.g. order:1042" /></label>
+    <label
+      >Custom tag<input
+        type="search"
+        [(ngModel)]="customTag"
+        (ngModelChange)="searchChanged()"
+        placeholder="Exact match, e.g. order:1042"
+    /></label>
     <label
       >Tag<select [(ngModel)]="tagKey" (ngModelChange)="searchChanged()">
         <option value="">No exact tag filter</option>
@@ -69,10 +81,13 @@
     /></label>
   </div>
   <div class="toolbar">
-    <label>From (UTC)<input type="date" [(ngModel)]="from" (ngModelChange)="searchChanged()" /></label
-    ><label>Through (UTC)<input type="date" [(ngModel)]="to" (ngModelChange)="searchChanged()" /></label
+    <label
+      >From (UTC)<input type="date" [(ngModel)]="from" (ngModelChange)="searchChanged()" /></label
+    ><label
+      >Through (UTC)<input type="date" [(ngModel)]="to" (ngModelChange)="searchChanged()" /></label
     ><button (click)="resetFilters()">Clear filters</button
-    ><button [disabled]="busy" (click)="load(tree ? 0 : page, true)">{{ busy && !pageLoad ? 'Refreshing…' : 'Refresh runs' }}</button
+    ><button [disabled]="busy" (click)="load(tree ? 0 : page, true)">
+      {{ busy && !pageLoad ? 'Refreshing…' : 'Refresh runs' }}</button
     ><button (click)="bridge.host?.openManagement('analytics')">View cost analytics</button>
   </div>
   <p class="notice">
@@ -98,43 +113,84 @@
         {{ refreshed ? 'Refreshed ' + (refreshed | date: 'shortTime') : 'Loading…' }}</span
       >
     </div>
-    <runloom-run-tree *ngIf="tree" [runs]="runs" (openRun)="open($event)" (selectTag)="filterCustomTag($event)" />
+    <runloom-run-tree
+      *ngIf="tree"
+      [runs]="runs"
+      (openRun)="open($event)"
+      (selectTag)="filterCustomTag($event)"
+    />
     <div class="table-wrap" *ngIf="!tree">
       <table>
         <thead>
           <tr>
             <th [attr.aria-sort]="ariaSort('workflow')">
-              Workflow <button type="button" rlTableAction="sort" actionLabel="Sort by workflow" (click)="setSort('workflow')"></button>
+              Workflow
+              <button
+                type="button"
+                rlTableAction="sort"
+                actionLabel="Sort by workflow"
+                (click)="setSort('workflow')"
+              ></button>
             </th>
             <th [attr.aria-sort]="ariaSort('status')">
-              Status <button type="button" rlTableAction="sort" actionLabel="Sort by status" (click)="setSort('status')"></button>
+              Status
+              <button
+                type="button"
+                rlTableAction="sort"
+                actionLabel="Sort by status"
+                (click)="setSort('status')"
+              ></button>
             </th>
             <th>Run tags</th>
             <th [attr.aria-sort]="ariaSort('started')">
-              Started <button type="button" rlTableAction="sort" actionLabel="Sort by started" (click)="setSort('started')"></button>
+              Started
+              <button
+                type="button"
+                rlTableAction="sort"
+                actionLabel="Sort by started"
+                (click)="setSort('started')"
+              ></button>
             </th>
             <th [attr.aria-sort]="ariaSort('duration')">
-              Duration <button type="button" rlTableAction="sort" actionLabel="Sort by duration" (click)="setSort('duration')"></button>
+              Duration
+              <button
+                type="button"
+                rlTableAction="sort"
+                actionLabel="Sort by duration"
+                (click)="setSort('duration')"
+              ></button>
             </th>
           </tr>
         </thead>
         <tbody>
           <tr *ngFor="let run of rows" [class.selected]="selectedId === run.workflow_id">
             <td>
-              <strong>{{ run.definition_id }}</strong> <button type="button" aria-haspopup="dialog" (click)="open(run.workflow_id)" rlTableAction="arrow" [actionLabel]="'Open run ' + run.workflow_id"></button><small class="run-id">{{ run.workflow_id }}</small>
+              <strong>{{ run.definition_id }}</strong>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                (click)="open(run.workflow_id)"
+                rlTableAction="arrow"
+                [actionLabel]="'Open run ' + run.workflow_id"
+              ></button
+              ><small class="run-id">{{ run.workflow_id }}</small>
             </td>
             <td>
               <span class="badge" [ngClass]="tone(run)">{{
                 statusOf(run).replaceAll('_', ' ')
-              }}</span
-              ><small *ngIf="testRun(run)">Test execution</small>
+              }}</span><small *ngIf="testRun(run)">Test execution</small>
             </td>
             <td>
               <ng-container *ngTemplateOutlet="customTags; context: { $implicit: run }" />
               <div class="run-tags" *ngIf="tagsOf(run).length; else legacyTags">
                 <span *ngFor="let tag of tagsOf(run).slice(0, 4)" class="run-tag">
                   <span>{{ tag.label }}</span><strong>{{ tag.value }}</strong>
-                  <button type="button" rlTableAction="filter" [actionLabel]="'Filter by ' + tag.label + ': ' + tag.value" (click)="filterTag(tag.key, tag.value)"></button>
+                  <button
+                    type="button"
+                    rlTableAction="filter"
+                    [actionLabel]="'Filter by ' + tag.label + ': ' + tag.value"
+                    (click)="filterTag(tag.key, tag.value)"
+                  ></button>
                 </span>
               </div>
               <ng-template #legacyTags
@@ -156,17 +212,27 @@
     <p class="empty" *ngIf="!busy && !runs.length">
       {{
         hasNext
-          ? (tree ? 'No matches yet. Load more runs to check older results.' : 'No matches in the runs checked so far. Select Next runs to check older runs.')
+          ? tree
+            ? 'No matches yet. Load more runs to check older results.'
+            : 'No matches in the runs checked so far. Select Next runs to check older runs.'
           : search || customTag || tagKey || workflow || status || classification || from || to
             ? 'No runs match these filters.'
             : 'No workflow runs yet. Test a workflow from the builder to get started.'
       }}
     </p>
     <div class="pagination">
-      <runloom-copy-value [value]="busy || error ? '' : listLink" label="Copy link" [iconOnly]="true" />
+      <runloom-copy-value
+        [value]="busy || error ? '' : listLink"
+        label="Copy link"
+        [iconOnly]="true"
+      />
       @if (tree) {
-        <span role="status">{{ pageLoad === 'loading' ? 'Loading runs…' : runs.length + ' runs loaded' }}</span>
-        <button type="button" *ngIf="hasNext" [disabled]="busy" (click)="nextPage()">Load more runs</button>
+        <span role="status">{{
+          pageLoad === 'loading' ? 'Loading runs…' : runs.length + ' runs loaded'
+        }}</span>
+        <button type="button" *ngIf="hasNext" [disabled]="busy" (click)="nextPage()">
+          Load more runs
+        </button>
       } @else {
         <span role="status" [class.error]="pageLoad === 'failed'">{{ pageLoadMessage }}</span>
         <span>{{ pageLabel }}</span>
@@ -186,28 +252,75 @@
     <div class="panel-heading">
       <h2 id="run-details-title">Run details</h2>
       <div class="actions">
-        @if (detail && !showWebhooks && (detail.run.trigger_type === 'recovery' ||
-          (detail.run.temporal_status === 'failed' && detail.run.definition_version > 0 && !detail.run.metadata?.is_test &&
-          !detail.run.state?.parent_workflow_id && !['child','child_test','draft_test'].includes(detail.run.trigger_type)))) {
-          <button [disabled]="switchingRun || terminationOpen" (click)="openOperations()">Operations</button>
+        @if (
+          detail &&
+          !showWebhooks &&
+          (detail.run.trigger_type === 'recovery' ||
+            (detail.run.temporal_status === 'failed' &&
+              detail.run.definition_version > 0 &&
+              !detail.run.metadata?.is_test &&
+              !detail.run.state?.parent_workflow_id &&
+              !['child', 'child_test', 'draft_test'].includes(detail.run.trigger_type)))
+        ) {
+          <button [disabled]="switchingRun || terminationOpen" (click)="openOperations()">
+            Operations
+          </button>
         }
-        <button *ngIf="detail && !showWebhooks" (click)="downloadFiles()" [disabled]="switchingRun || downloading">{{ downloading ? 'Preparing ZIP…' : 'Download all files' }}</button>
-        <button *ngIf="!showWebhooks && canTerminate && detail?.run?.temporal_status === 'running' && !terminationOpen"
-          class="terminate-action" [disabled]="switchingRun" (click)="terminationOpen = true; terminationMessage = ''">Terminate run</button>
+        <button
+          *ngIf="detail && !showWebhooks"
+          (click)="downloadFiles()"
+          [disabled]="switchingRun || downloading"
+        >
+          {{ downloading ? 'Preparing ZIP…' : 'Download all files' }}
+        </button>
+        <button
+          *ngIf="
+            !showWebhooks &&
+            canTerminate &&
+            detail?.run?.temporal_status === 'running' &&
+            !terminationOpen
+          "
+          class="terminate-action"
+          [disabled]="switchingRun"
+          (click)="terminationOpen = true; terminationMessage = ''"
+        >
+          Terminate run
+        </button>
         <button autofocus (click)="close()">Close details</button>
       </div>
     </div>
     <div class="run-views" role="group" aria-label="Run view" *ngIf="detail?.run?.temporal_run_id">
-      <button type="button" [attr.aria-pressed]="!showWebhooks" (click)="showWebhooks = false">Execution</button>
-      <button type="button" [attr.aria-pressed]="showWebhooks" [disabled]="switchingRun || terminationOpen" (click)="showWebhooks = true">Webhooks</button>
-      <span class="muted" role="status" *ngIf="switchingRun && detailBusy">Loading run details…</span>
+      <button type="button" [attr.aria-pressed]="!showWebhooks" (click)="showWebhooks = false">
+        Execution
+      </button>
+      <button
+        type="button"
+        [attr.aria-pressed]="showWebhooks"
+        [disabled]="switchingRun || terminationOpen"
+        (click)="showWebhooks = true"
+      >
+        Webhooks
+      </button>
+      <span class="muted" role="status" *ngIf="switchingRun && detailBusy"
+        >Loading run details…</span
+      >
     </div>
     <div class="run-link" *ngIf="selectedId">
-      <span class="muted run-id" aria-live="polite">{{ detail?.run?.workflow_id || selectedId }}</span>
-      <runloom-copy-value [value]="switchingRun ? '' : runLink" label="Copy run link" [iconOnly]="true" />
+      <span class="muted run-id" aria-live="polite">{{
+        detail?.run?.workflow_id || selectedId
+      }}</span>
+      <runloom-copy-value
+        [value]="switchingRun ? '' : runLink"
+        label="Copy run link"
+        [iconOnly]="true"
+      />
     </div>
     <div class="dialog-content" *ngIf="showWebhooks && detail?.run?.temporal_run_id as rid">
-      <runloom-webhook-history [teamId]="teamId" [runId]="rid" [draftRun]="detail?.run?.definition_version === 0" />
+      <runloom-webhook-history
+        [teamId]="teamId"
+        [runId]="rid"
+        [draftRun]="detail?.run?.definition_version === 0"
+      />
     </div>
     <div class="dialog-content" *ngIf="selectedId && !showWebhooks">
       <p class="empty" *ngIf="detailBusy && !detail">Loading run details…</p>
@@ -215,29 +328,59 @@
         <span *ngIf="switchingRun">Couldn’t load {{ selectedId }}. </span>
         {{ detailError }} <button (click)="loadDetails(selectedId)">Retry details</button>
       </p>
-      <form class="terminate-form" *ngIf="canTerminate && terminationOpen && detail?.run?.temporal_status === 'running'" (ngSubmit)="terminate()">
+      <form
+        class="terminate-form"
+        *ngIf="canTerminate && terminationOpen && detail?.run?.temporal_status === 'running'"
+        (ngSubmit)="terminate()"
+      >
         <h3>Terminate this run?</h3>
-        <p>This permanently stops the execution, including any pending review. Completed external actions cannot be undone.</p>
-        <label>Termination reason
-          <textarea name="terminationReason" [(ngModel)]="terminationReason" required maxlength="500" rows="2" [disabled]="terminationBusy"></textarea>
+        <p>
+          This permanently stops the execution, including any pending review. Completed external
+          actions cannot be undone.
+        </p>
+        <label
+          >Termination reason
+          <textarea
+            name="terminationReason"
+            [(ngModel)]="terminationReason"
+            required
+            maxlength="500"
+            rows="2"
+            [disabled]="terminationBusy"
+          ></textarea>
         </label>
         <div class="actions">
-          <button type="button" [disabled]="terminationBusy" (click)="terminationOpen = false; terminationReason = ''; terminationMessage = ''">Keep running</button>
-          <button type="submit" class="terminate-action" [disabled]="terminationBusy || !terminationReason.trim()">{{ terminationBusy ? 'Terminating…' : 'Confirm termination' }}</button>
+          <button
+            type="button"
+            [disabled]="terminationBusy"
+            (click)="terminationOpen = false; terminationReason = ''; terminationMessage = ''"
+          >
+            Keep running
+          </button>
+          <button
+            type="submit"
+            class="terminate-action"
+            [disabled]="terminationBusy || !terminationReason.trim()"
+          >
+            {{ terminationBusy ? 'Terminating…' : 'Confirm termination' }}
+          </button>
         </div>
       </form>
       <p *ngIf="terminationMessage" role="status">{{ terminationMessage }}</p>
       <p *ngIf="downloadMessage" role="status">{{ downloadMessage }}</p>
-      <runloom-related-runs *ngIf="detail as history" [teamId]="teamId" [run]="history.run"
-        (openRun)="open($event, true)" />
+      <runloom-related-runs
+        *ngIf="detail as history"
+        [teamId]="teamId"
+        [run]="history.run"
+        (openRun)="open($event, true)"
+      />
       <runloom-execution-timeline *ngIf="detail as history" [history]="history" />
       <div class="detail-grid" *ngIf="detail as history">
         <div class="stack">
           <div class="actions">
             <span class="badge" [ngClass]="tone(history.run)">{{
               statusOf(history.run).replaceAll('_', ' ')
-            }}</span
-            ><span class="muted"
+            }}</span><span class="muted"
               >{{ history.run.definition_id }} ·
               {{
                 history.run.definition_version
@@ -246,7 +389,9 @@
               }}</span
             >
           </div>
-          <p *ngIf="history.run.temporal_run_id" class="muted run-id">Temporal run ID · {{ history.run.temporal_run_id }}</p>
+          <p *ngIf="history.run.temporal_run_id" class="muted run-id">
+            Temporal run ID · {{ history.run.temporal_run_id }}
+          </p>
           <p class="muted">
             Recorded {{ history.run.updated_at | date: 'medium' }} · Duration
             {{ durationLabel(history.run) }}
@@ -259,8 +404,7 @@
               [title]="'Filter by ' + tag.label + ': ' + tag.value"
               (click)="close(); filterTag(tag.key, tag.value)"
             >
-              <span>{{ tag.label }}</span
-              ><strong>{{ tag.value }}</strong>
+              <span>{{ tag.label }}</span><strong>{{ tag.value }}</strong>
             </button>
             <span class="muted" *ngIf="!tagsOf(history.run).length && !history.run.tags?.length"
               >Tags were not recorded for this run.</span
@@ -298,8 +442,8 @@
           </p>
           <p class="muted" *ngIf="!history.events.length">No audit events recorded.</p>
           <article class="revision" *ngFor="let event of history.events">
-            <strong>{{ event.event_type }}</strong
-            ><small>{{ event.created_at | date: 'medium' }} · {{ event.actor }}</small
+            <strong>{{ event.event_type }}</strong><small
+              >{{ event.created_at | date: 'medium' }} · {{ event.actor }}</small
             ><small *ngIf="event.step_id">Node {{ event.step_id }}</small>
             <details>
               <summary>Event data</summary>

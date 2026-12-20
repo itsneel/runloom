@@ -18,23 +18,23 @@ interface WorkflowTestRunContext extends BuilderFeedback {
   canSaveEditors(): boolean;
 }
 export class WorkflowTestRun {
-  constructor(
+  public constructor(
     private readonly api: WorkflowApiService,
     private readonly context: WorkflowTestRunContext,
   ) {}
 
-  pollTimer?: ReturnType<typeof setInterval>;
-  runOpen = false;
-  startingTest = false;
-  runInput = '{}';
-  preferJson = false;
-  readonly errorForField = fieldError;
+  public pollTimer?: ReturnType<typeof setInterval>;
+  public runOpen = false;
+  public startingTest = false;
+  public runInput = '{}';
+  public preferJson = false;
+  public readonly errorForField = fieldError;
 
-  get fields() {
+  public get fields() {
     return testFields(this.context.definition.input_schema);
   }
 
-  get inputObject(): Record<string, unknown> | null {
+  public get inputObject(): Record<string, unknown> | null {
     try {
       const value = JSON.parse(this.runInput);
       return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
@@ -43,61 +43,71 @@ export class WorkflowTestRun {
     }
   }
 
-  get invalidFields(): boolean {
+  public get invalidFields(): boolean {
     const input = this.inputObject;
     return !this.preferJson && !!input && this.fields.some((field) => !!fieldError(field, input));
   }
 
   private lastEntry?: { field: string; text: string; payload: string };
 
-  toggleInputMode(): void {
+  public toggleInputMode(): void {
     this.preferJson = !this.preferJson;
     this.lastEntry = undefined;
   }
 
-  fieldText(field: TestField, input: Record<string, unknown>): string {
+  public fieldText(field: TestField, input: Record<string, unknown>): string {
     if (this.lastEntry?.field === field.key && this.lastEntry.payload === this.runInput)
       return this.lastEntry.text;
     return Object.hasOwn(input, field.key) ? String(input[field.key]) : '';
   }
 
-  updateField(field: TestField, text: string): void {
+  public updateField(field: TestField, text: string): void {
     const input = this.inputObject;
     if (!input) return;
     this.runInput = editTestField(input, field, text);
     this.lastEntry = { field: field.key, text, payload: this.runInput };
   }
-  callbackPayload = '{\n  "status": "ready"\n}';
-  resumePayload = '{}';
-  signalPayload = '{\n  "status": "received"\n}';
-  approvalComment = '';
-  run?: RunStatus;
-  runHistory?: RunHistory;
+  public callbackPayload = '{\n  "status": "ready"\n}';
+  public resumePayload = '{}';
+  public signalPayload = '{\n  "status": "received"\n}';
+  public approvalComment = '';
+  public run?: RunStatus;
+  public runHistory?: RunHistory;
 
-  get runState(): RunStatus['state'] {
+  public get runState(): RunStatus['state'] {
     return this.run?.state;
   }
 
-  get activeApproval(): { step_id: string; prompt: string; group?: string } | undefined {
+  public get activeApproval(): { step_id: string; prompt: string; group?: string } | undefined {
     return this.runState?.waiting_approval ?? this.firstValue(this.runState?.waiting_approvals);
   }
 
-  get activeCallback(): { upload?: {required?: boolean}; step_id: string; callback_key: string; prompt: string } | undefined {
+  public get activeCallback():
+    | { upload?: { required?: boolean }; step_id: string; callback_key: string; prompt: string }
+    | undefined {
     return this.runState?.waiting_callback ?? this.firstValue(this.runState?.waiting_callbacks);
   }
 
-  get activePause(): PauseGate | undefined {
+  public get activePause(): PauseGate | undefined {
     return this.runState?.paused_step ?? this.firstValue(this.runState?.paused_steps);
   }
 
-  readonly handlerPayloads: Record<string, string> = {};
-  readonly handlerSending = new Set<string>();
+  public readonly handlerPayloads: Record<string, string> = {};
+  public readonly handlerSending = new Set<string>();
   private readonly handlerRequests = new Map<string, { id: string; payload: string }>();
-  get signalHandlers() {
+
+  public get signalHandlers() {
     return Object.values(this.runState?.signal_handlers ?? {});
   }
-  async sendHandlerSignal(name: string): Promise<void> {
-    if (!this.run || this.runFinished || this.handlerSending.has(name) || this.runState?.signal_handlers?.[name]?.external_only) return;
+
+  public async sendHandlerSignal(name: string): Promise<void> {
+    if (
+      !this.run ||
+      this.runFinished ||
+      this.handlerSending.has(name) ||
+      this.runState?.signal_handlers?.[name]?.external_only
+    )
+      return;
     const key = this.run.workflow_id + '/' + name,
       raw = this.handlerPayloads[name] || '{}';
     this.handlerSending.add(name);
@@ -117,21 +127,23 @@ export class WorkflowTestRun {
       this.context.markForCheck();
     }
   }
-  get activeSignal(): { step_id: string; signal_name: string; prompt: string; external_only?: boolean } | undefined {
+
+  public get activeSignal():
+    { step_id: string; signal_name: string; prompt: string; external_only?: boolean } | undefined {
     return this.runState?.waiting_signal ?? this.firstValue(this.runState?.waiting_signals);
   }
 
-  get runFinished(): boolean {
+  public get runFinished(): boolean {
     return ['completed', 'failed', 'canceled', 'cancelled', 'terminated', 'timed_out'].includes(
       this.run?.temporal_status ?? '',
     );
   }
 
-  async openRun(): Promise<void> {
+  public async openRun(): Promise<void> {
     this.runOpen = true;
   }
 
-  async startRun(): Promise<void> {
+  public async startRun(): Promise<void> {
     if (this.startingTest || !this.context.canEdit() || (!!this.run && !this.runFinished)) return;
     if (!this.context.canSaveEditors() || this.invalidFields) return;
     if (this.context.isNewWorkflow) {
@@ -168,7 +180,7 @@ export class WorkflowTestRun {
     }
   }
 
-  async pollRun(): Promise<void> {
+  public async pollRun(): Promise<void> {
     if (!this.run?.workflow_id) return;
     const workflowId = this.run.workflow_id;
     try {
@@ -186,7 +198,7 @@ export class WorkflowTestRun {
     }
   }
 
-  async decide(approved: boolean): Promise<void> {
+  public async decide(approved: boolean): Promise<void> {
     const gate = this.activeApproval;
     if (!this.run || !gate) return;
     try {
@@ -200,7 +212,7 @@ export class WorkflowTestRun {
     }
   }
 
-  async sendCallback(): Promise<void> {
+  public async sendCallback(): Promise<void> {
     const gate = this.activeCallback;
     if (!this.run || !gate) return;
     try {
@@ -213,7 +225,7 @@ export class WorkflowTestRun {
     }
   }
 
-  async resume(): Promise<void> {
+  public async resume(): Promise<void> {
     const gate = this.activePause;
     if (!this.run || !gate) return;
     try {
@@ -230,7 +242,7 @@ export class WorkflowTestRun {
     }
   }
 
-  async sendSignal(): Promise<void> {
+  public async sendSignal(): Promise<void> {
     const gate = this.activeSignal;
     if (!this.run || !gate || gate.external_only) return;
     try {
@@ -243,7 +255,7 @@ export class WorkflowTestRun {
     }
   }
 
-  async cancelRun(): Promise<void> {
+  public async cancelRun(): Promise<void> {
     if (!this.run) return;
     try {
       await this.api.cancel(this.run.workflow_id);
@@ -255,7 +267,7 @@ export class WorkflowTestRun {
     }
   }
 
-  async openHistoricRun(record: WorkflowRunRecord): Promise<void> {
+  public async openHistoricRun(record: WorkflowRunRecord): Promise<void> {
     this.stopPolling();
     this.runHistory = undefined;
     this.run = {
@@ -280,11 +292,11 @@ export class WorkflowTestRun {
     this.context.markForCheck();
   }
 
-  eventLabel(value: string): string {
+  public eventLabel(value: string): string {
     return value.replaceAll('.', ' ').replaceAll('_', ' ');
   }
 
-  async openRelatedRun(id: string): Promise<void> {
+  public async openRelatedRun(id: string): Promise<void> {
     this.runOpen = true;
     this.stopPolling();
     this.runHistory = undefined;
@@ -295,7 +307,7 @@ export class WorkflowTestRun {
     this.context.markForCheck();
   }
 
-  async loadRunHistory(workflowId: string): Promise<void> {
+  public async loadRunHistory(workflowId: string): Promise<void> {
     try {
       const history = await this.api.runHistory(workflowId);
       if (this.context.destroyed || this.run?.workflow_id !== workflowId) return;
@@ -308,12 +320,12 @@ export class WorkflowTestRun {
     }
   }
 
-  stopPolling(): void {
+  public stopPolling(): void {
     if (this.pollTimer) clearInterval(this.pollTimer);
     this.pollTimer = undefined;
   }
 
-  firstValue<T>(values: Record<string, T> | undefined): T | undefined {
+  public firstValue<T>(values: Record<string, T> | undefined): T | undefined {
     return values ? Object.values(values)[0] : undefined;
   }
 }

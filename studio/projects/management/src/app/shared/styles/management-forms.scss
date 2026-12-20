@@ -69,7 +69,7 @@
 }
 :host button[type='submit'] {
   background: var(--rl-accent);
-  color:var(--rl-on-accent);
+  color: var(--rl-on-accent);
   border-color: var(--rl-ink);
 }
 :host button:hover:not(:disabled) {

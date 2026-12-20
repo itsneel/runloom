@@ -50,11 +50,17 @@ button.primary {
   font-weight: 600;
 }
 button:disabled {
-  opacity: .5;
+  opacity: 0.5;
   cursor: not-allowed;
 }
-button:enabled:hover { border-color: var(--rl-accent); }
+button:enabled:hover {
+  border-color: var(--rl-accent);
+}
 @media (max-width: 540px) {
-  dialog { padding-inline: 14px; }
-  h2 { flex-basis: 100%; }
+  dialog {
+    padding-inline: 14px;
+  }
+  h2 {
+    flex-basis: 100%;
+  }
 }

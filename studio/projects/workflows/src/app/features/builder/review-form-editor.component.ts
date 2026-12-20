@@ -22,35 +22,38 @@ import type { WorkflowStep } from '../../core/models/workflow.types';
   styleUrl: './review-form-editor.scss',
 })
 export class ReviewFormEditor {
-  @Input({ required: true }) step!: WorkflowStep;
-  @Input() sampleInput = '{}';
-  @Output() changed = new EventEmitter<void>();
-  @Output() requireUpload = new EventEmitter<void>();
-  preview = false;
-  previewPrompt = '';
-  previewEvidence = '';
-  previewNeedsFile() {
+  @Input({ required: true }) public step!: WorkflowStep;
+  @Input() public sampleInput = '{}';
+  @Output() public changed = new EventEmitter<void>();
+  @Output() public requireUpload = new EventEmitter<void>();
+  public preview = false;
+  public previewPrompt = '';
+  public previewEvidence = '';
+
+  public previewNeedsFile() {
     return (
       !!this.step.review_upload &&
       reviewVisible(this.step.review_form?.upload_when, this.previewFields, this.answers)
     );
   }
-  answers: ReviewAnswers = {};
-  previewFields: ReviewField[] = [];
-  modes: ReviewMode[] = ['approval', 'input', 'verify', 'file'];
-  labels = {
+  public answers: ReviewAnswers = {};
+  public previewFields: ReviewField[] = [];
+  public modes: ReviewMode[] = ['approval', 'input', 'verify', 'file'];
+  public labels = {
     approval: 'Approval decision',
     input: 'Collect inputs',
     verify: 'Verify values',
     file: 'Collect a file',
   };
-  actions = reviewActions;
-  actionLabels = reviewActionLabels;
-  update() {
+  public actions = reviewActions;
+  public actionLabels = reviewActionLabels;
+
+  public update() {
     this.preview = false;
     this.changed.emit();
   }
-  mode(value: ReviewMode) {
+
+  public mode(value: ReviewMode) {
     const form = this.step.review_form;
     this.step.review_form = { ...form, mode: value, reason_on: [] };
     if (value === 'file') {
@@ -60,30 +63,35 @@ export class ReviewFormEditor {
     if (value !== 'approval') this.step.on_timeout = 'fail';
     this.update();
   }
-  addSection(name: string) {
+
+  public addSection(name: string) {
     name = name.trim();
     const form = this.step.review_form;
     if (!name || !form || form.sections?.includes(name)) return;
     form.sections = [...(form.sections || []), name];
     this.update();
   }
-  removeSection(name: string) {
+
+  public removeSection(name: string) {
     const form = this.step.review_form!;
     form.sections = form.sections?.filter((s) => s !== name);
     for (const field of this.step.review_fields || [])
       if (field.section === name) delete field.section;
     this.update();
   }
-  add() {
+
+  public add() {
     (this.step.review_fields ??= []).push({ key: '', label: '', type: 'text' });
     this.update();
   }
-  type(field: ReviewField, type: ReviewField['type']) {
+
+  public type(field: ReviewField, type: ReviewField['type']) {
     field.type = type;
     if (type !== 'choice') delete field.choices;
     this.update();
   }
-  options(index: number) {
+
+  public options(index: number) {
     return (this.step.review_fields || [])
       .slice(0, index)
       .filter((f) => f.key && !f.when)
@@ -93,18 +101,21 @@ export class ReviewFormEditor {
         ),
       );
   }
-  condition(value: string): ReviewCondition | undefined {
+
+  public condition(value: string): ReviewCondition | undefined {
     if (!value) return undefined;
     const [field, test] = value.split(' ');
     return { field, test: test as ReviewCondition['test'] };
   }
-  requireReason(action: string, on: boolean) {
+
+  public requireReason(action: string, on: boolean) {
     const form = this.step.review_form!;
     form.reason_on = (form.reason_on || []).filter((a) => a !== action);
     if (on) form.reason_on.push(action);
     this.update();
   }
-  togglePreview() {
+
+  public togglePreview() {
     this.preview = !this.preview;
     if (!this.preview) return;
     let input: unknown;
@@ -113,6 +124,7 @@ export class ReviewFormEditor {
     } catch {
       input = {};
     }
+
     const lookup = (path: string) =>
       path
         .split('.')
@@ -123,6 +135,7 @@ export class ReviewFormEditor {
               : undefined,
           input,
         );
+
     const render = (text: string) =>
       text.replace(/\$\{input\.([\w.-]+)\}/g, (expression, path: string) => {
         const value = lookup(path);

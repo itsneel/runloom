@@ -10,11 +10,7 @@
   },
   "input_schema": {
     "type": "object",
-    "required": [
-      "invoice_id",
-      "amount",
-      "expected"
-    ],
+    "required": ["invoice_id", "amount", "expected"],
     "properties": {
       "invoice_id": {
         "type": "string"
@@ -59,13 +55,8 @@
       "review_evidence": "Invoice total ${input.amount}. Purchase order total ${input.expected}.",
       "review_form": {
         "mode": "approval",
-        "sections": [
-          "Invoice details",
-          "Reconciliation"
-        ],
-        "reason_on": [
-          "reject"
-        ]
+        "sections": ["Invoice details", "Reconciliation"],
+        "reason_on": ["reject"]
       },
       "review_fields": [
         {
@@ -105,11 +96,7 @@
           "key": "category",
           "label": "Discrepancy category",
           "type": "choice",
-          "choices": [
-            "Rounding",
-            "Incorrect charge",
-            "Other"
-          ],
+          "choices": ["Rounding", "Incorrect charge", "Other"],
           "section": "Reconciliation"
         }
       ]

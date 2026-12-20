@@ -20,10 +20,7 @@
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "assets": [{ "glob": "**/*", "input": "public" }],
-            "styles": [
-              "node_modules/@runloom/studio-platform/styles.scss",
-              "src/styles.scss"
-            ],
+            "styles": ["node_modules/@runloom/studio-platform/styles.scss", "src/styles.scss"],
             "baseHref": "/review/"
           },
           "configurations": {

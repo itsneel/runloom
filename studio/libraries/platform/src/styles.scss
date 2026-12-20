@@ -69,13 +69,33 @@
   --rl-shadow-panel: 0 4px 16px #00000024;
   --rl-shadow-overlay: 0 12px 32px #00000040, 0 32px 80px #00000050;
 }
-html, body { margin: 0; min-height: 100%; }
-body { font-family: var(--rl-font); background: var(--rl-canvas); color: var(--rl-ink); -webkit-font-smoothing: antialiased; }
-button, input, select, textarea { font-family: inherit; }
-input, select, textarea { color: var(--rl-ink); background-color: var(--rl-surface); }
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+body {
+  font-family: var(--rl-font);
+  background: var(--rl-canvas);
+  color: var(--rl-ink);
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+input,
+select,
+textarea {
+  color: var(--rl-ink);
+  background-color: var(--rl-surface);
+}
 /* These icon-only invariants survive component background/padding shorthands.
    Keep native select semantics, keyboard interaction and the platform popup. */
-select:not([multiple]):not([size]), select:not([multiple])[size='1'] {
+select:not([multiple]):not([size]),
+select:not([multiple])[size='1'] {
   appearance: none;
   -webkit-appearance: none;
   background-image: var(--rl-select-chevron) !important;
@@ -84,24 +104,61 @@ select:not([multiple]):not([size]), select:not([multiple])[size='1'] {
   background-repeat: no-repeat !important;
   padding-inline-end: 40px !important;
 }
-select:not([multiple]):not([size]):dir(rtl), select:not([multiple])[size='1']:dir(rtl) {
+select:not([multiple]):not([size]):dir(rtl),
+select:not([multiple])[size='1']:dir(rtl) {
   background-position: left 12px center !important;
 }
 @media (forced-colors: active) {
-  select:not([multiple]):not([size]), select:not([multiple])[size='1'] {
+  select:not([multiple]):not([size]),
+  select:not([multiple])[size='1'] {
     appearance: auto;
     -webkit-appearance: auto;
     background-image: none !important;
   }
 }
-button, a, input, select, textarea, summary { -webkit-tap-highlight-color: transparent; }
-button { transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease; }
-input::placeholder, textarea::placeholder { color: var(--rl-muted); opacity: 1; }
-input[type='checkbox'], input[type='radio'] { accent-color: var(--rl-accent); }
-:where(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid var(--rl-accent); outline-offset: 3px; }
-::selection { background: var(--rl-accent-line); color: var(--rl-ink); }
+button,
+a,
+input,
+select,
+textarea,
+summary {
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--rl-muted);
+  opacity: 1;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--rl-accent);
+}
+:where(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--rl-accent);
+  outline-offset: 3px;
+}
+::selection {
+  background: var(--rl-accent-line);
+  color: var(--rl-ink);
+}
 /* Swap the whole palette together, without animating mismatched text/surfaces. */
-.theme-changing *, .theme-changing *::before, .theme-changing *::after { transition: none !important; }
+.theme-changing *,
+.theme-changing *::before,
+.theme-changing *::after {
+  transition: none !important;
+}
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,4 +1,7 @@
-import { CredentialUsage, CredentialUsageComponent } from '../../shared/components/credential-usage/credential-usage.component';
+import {
+  CredentialUsage,
+  CredentialUsageComponent,
+} from '../../shared/components/credential-usage/credential-usage.component';
 import { injectDialogs } from '@runloom/studio-platform';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -22,44 +25,54 @@ import { secretNameError, secretValueError } from './secret-validation';
 @Component({
   selector: 'runloom-workflow-secrets',
   imports: [CredentialUsageComponent, CommonModule, FormsModule, Notice, UiIcon, TableAction],
-  styleUrls: ['../../shared/styles/management-forms.scss', './workflow-secrets.component.scss', '../../shared/styles/credential-dialog.scss'],
+  styleUrls: [
+    '../../shared/styles/management-forms.scss',
+    './workflow-secrets.component.scss',
+    '../../shared/styles/credential-dialog.scss',
+  ],
   templateUrl: './workflow-secrets.component.html',
 })
 export class WorkflowSecrets implements OnChanges, OnDestroy {
   @ViewChild('editor') private editor?: ElementRef<HTMLDialogElement>;
   @ViewChild('secretForm') private form?: NgForm;
-  selected = '';
-  @Input() teamId = '';
-  @Input() orgId = '';
+  public selected = '';
+  @Input() public teamId = '';
+  @Input() public orgId = '';
   private readonly dialogs = injectDialogs();
-  readonly auth = inject(AuthService);
+  public readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly root = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly cd = inject(ChangeDetectorRef);
   private generation = 0;
   private confirmedExit?: () => boolean;
-  name = '';
-  value = '';
-  message = '';
-  configured = false;
-  busy = false;
-  loaded = false;
-  usage?: CredentialUsage;
-  messageError = false;
-  items: Array<{ name: string; updated_at: string }> = [];
-  get nameError(): string {
+  public name = '';
+  public value = '';
+  public message = '';
+  public configured = false;
+  public busy = false;
+  public loaded = false;
+  public usage?: CredentialUsage;
+  public messageError = false;
+  public items: Array<{ name: string; updated_at: string }> = [];
+
+  public get nameError(): string {
     const invalid = secretNameError(this.name);
     if (!invalid && !this.selected && this.items.some((item) => item.name === this.name)) {
-      return this.auth.teamAdmin() ? 'This name is already in use. Edit the saved secret to replace its value.' : 'This name is already in use. Only a team administrator can replace a secret.';
+      return this.auth.teamAdmin()
+        ? 'This name is already in use. Edit the saved secret to replace its value.'
+        : 'This name is already in use. Only a team administrator can replace a secret.';
     }
     return invalid;
   }
-  get valueError(): string {
+
+  public get valueError(): string {
     return secretValueError(this.value);
   }
-  get dirty(): boolean {
+
+  public get dirty(): boolean {
     return this.name !== this.selected || !!this.value || this.busy;
   }
+
   private unchanged(): () => boolean {
     const { generation, name, value, busy } = this;
     return () =>
@@ -68,7 +81,8 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
       value === this.value &&
       busy === this.busy;
   }
-  async confirmDiscard(): Promise<boolean> {
+
+  public async confirmDiscard(): Promise<boolean> {
     if (!this.dirty) return true;
     const unchanged = this.unchanged();
     return (
@@ -80,7 +94,8 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
       })) && unchanged()
     );
   }
-  async withConfirmedExit(work: () => Promise<void>): Promise<void> {
+
+  public async withConfirmedExit(work: () => Promise<void>): Promise<void> {
     this.confirmedExit = this.unchanged();
     try {
       await work();
@@ -88,7 +103,10 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
       this.confirmedExit = undefined;
     }
   }
-  @HostListener('window:beforeunload', ['$event']) beforeUnload(event: BeforeUnloadEvent): void {
+
+  @HostListener('window:beforeunload', ['$event']) public beforeUnload(
+    event: BeforeUnloadEvent,
+  ): void {
     const confirmed = this.confirmedExit;
     this.confirmedExit = undefined;
     if (confirmed?.()) return;
@@ -97,21 +115,27 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
       event.returnValue = '';
     }
   }
-  openEditor(name = '') {
-    if (this.busy || !this.configured || !this.auth.canEdit() || (name && !this.auth.teamAdmin())) return;
+
+  public openEditor(name = '') {
+    if (this.busy || !this.configured || !this.auth.canEdit() || (name && !this.auth.teamAdmin()))
+      return;
     this.selected = name;
     this.name = name;
     this.value = '';
     this.message = '';
     this.form?.resetForm({ 'secret-name': name, 'secret-value': '' });
     this.editor?.nativeElement.showModal();
-    this.editor?.nativeElement.querySelector<HTMLInputElement>(name ? '[name="secret-value"]' : '[name="secret-name"]')?.focus();
+    this.editor?.nativeElement
+      .querySelector<HTMLInputElement>(name ? '[name="secret-value"]' : '[name="secret-name"]')
+      ?.focus();
   }
-  async dismiss() {
+
+  public async dismiss() {
     if (this.busy || !(await this.confirmDiscard())) return;
     this.closeEditor();
     this.message = '';
   }
+
   private closeEditor() {
     this.editor?.nativeElement.close();
     this.selected = '';
@@ -119,7 +143,8 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
     this.value = '';
     this.form?.resetForm({ 'secret-name': '', 'secret-value': '' });
   }
-  ngOnChanges(): void {
+
+  public ngOnChanges(): void {
     this.dialogs.cancel();
     this.generation++;
     this.closeEditor();
@@ -131,21 +156,26 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
     this.loaded = false;
     void this.load();
   }
-  ngOnDestroy(): void {
+
+  public ngOnDestroy(): void {
     this.generation++;
     this.value = '';
   }
+
   private get endpoint(): string {
     return `/api/v1/studio/orgs/${encodeURIComponent(this.orgId)}/teams/${encodeURIComponent(this.teamId)}/secrets`;
   }
+
   private async load(): Promise<void> {
     if (!this.orgId || !this.teamId) return;
     const generation = this.generation;
     try {
       const result = await firstValueFrom(
-        this.http.get<{ usage?: CredentialUsage; configured: boolean; items: Array<{ name: string; updated_at: string }> }>(
-          this.endpoint,
-        ),
+        this.http.get<{
+          usage?: CredentialUsage;
+          configured: boolean;
+          items: Array<{ name: string; updated_at: string }>;
+        }>(this.endpoint),
       );
       if (generation !== this.generation) return;
       this.items = Array.isArray(result.items) ? result.items : [];
@@ -161,7 +191,8 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
-  async save(form?: NgForm): Promise<void> {
+
+  public async save(form?: NgForm): Promise<void> {
     if (this.busy || !this.configured || !this.auth.canEdit()) return;
     if (this.nameError || this.valueError) {
       form?.form.markAllAsTouched();
@@ -202,6 +233,7 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
+
   private saveError(error: unknown): string {
     // Never echo a server/proxy response body: it may contain the submitted credential.
     const status = error instanceof HttpErrorResponse ? error.status : 0;
@@ -219,7 +251,8 @@ export class WorkflowSecrets implements OnChanges, OnDestroy {
                 : 'The server could not save the secret. Try again or contact your operator.';
     return `${reason} Re-enter the value to retry.`;
   }
-  async remove(name: string): Promise<void> {
+
+  public async remove(name: string): Promise<void> {
     if (this.busy || !this.auth.teamAdmin()) return;
     const generation = this.generation;
     if (

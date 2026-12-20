@@ -91,17 +91,17 @@ p {
   display: block;
 }
 .warning,
-[role="alert"] {
+[role='alert'] {
   padding: 12px;
   border-radius: 8px;
   color: var(--rl-warning);
   background: var(--rl-warning-soft);
 }
 .danger,
-[role="alert"] {
+[role='alert'] {
   color: var(--rl-danger);
 }
-[role="alert"] {
+[role='alert'] {
   background: var(--rl-danger-soft);
 }
 .outcome {

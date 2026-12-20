@@ -6,6 +6,7 @@ const { attributionTime, attributionLines } = loadTypeScript(
 );
 test('node times use the viewer’s calendar day, including across a month boundary', () => {
   const now = new Date(2026, 11, 1, 11, 30);
+
   const format = (v) => attributionTime(v.toISOString(), now, 'en-US');
   assert.equal(format(now), 'now');
   assert.equal(format(new Date(+now - 60000)), '1m ago');

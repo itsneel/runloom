@@ -10,7 +10,7 @@ async function fixture(t) {
   t.after(() => rm(directory, { recursive: true, force: true }));
   return directory;
 }
-test('local key is created outside the repo, reused without rotation, and privately stored', async t => {
+test('local key is created outside the repo, reused without rotation, and privately stored', async (t) => {
   const directory = await fixture(t);
   const first = await ensureLocalWorkflowKey({}, directory);
   assert.equal(first.created, true);
@@ -26,20 +26,22 @@ test('local key is created outside the repo, reused without rotation, and privat
     assert.equal((await stat(join(directory, '.config/runloom/local'))).mode & 0o777, 0o700);
   }
 });
-test('concurrent creation publishes exactly one complete key', async t => {
+test('concurrent creation publishes exactly one complete key', async (t) => {
   const directory = await fixture(t);
-  const results = await Promise.all(Array.from({ length: 8 }, () => ensureLocalWorkflowKey({}, directory)));
-  assert.equal(results.filter(result => result.created).length, 1);
+  const results = await Promise.all(
+    Array.from({ length: 8 }, () => ensureLocalWorkflowKey({}, directory)),
+  );
+  assert.equal(results.filter((result) => result.created).length, 1);
   assert.equal((await readFile(results[0].path)).length, 32);
 });
-test('existing invalid keys are never replaced', async t => {
+test('existing invalid keys are never replaced', async (t) => {
   const directory = await fixture(t);
   const key = await ensureLocalWorkflowKey({}, directory);
   await writeFile(key.path, 'invalid');
   await assert.rejects(ensureLocalWorkflowKey({}, directory), /not replaced/);
   assert.equal(await readFile(key.path, 'utf8'), 'invalid');
 });
-test('explicit keys are reused without changing permissions; absent keys are not generated', async t => {
+test('explicit keys are reused without changing permissions; absent keys are not generated', async (t) => {
   const directory = await fixture(t);
   const path = join(directory, 'external-key');
   const env = { RUNLOOM_SECRETS_KEY_PATH: path };
@@ -48,10 +50,13 @@ test('explicit keys are reused without changing permissions; absent keys are not
   assert.equal((await ensureLocalWorkflowKey(env, directory)).created, false);
   assert.equal((await stat(path)).mode & 0o777, 0o600);
 });
-test('managed symlinks, relative overrides and production auto-generation are rejected', async t => {
+test('managed symlinks, relative overrides and production auto-generation are rejected', async (t) => {
   const directory = await fixture(t);
   assert.throws(() => localWorkflowKeyPath({ RUNLOOM_ENV: 'production' }, directory), /local-only/);
-  assert.throws(() => localWorkflowKeyPath({ RUNLOOM_SECRETS_KEY_PATH: './key' }, directory), /absolute/);
+  assert.throws(
+    () => localWorkflowKeyPath({ RUNLOOM_SECRETS_KEY_PATH: './key' }, directory),
+    /absolute/,
+  );
   const key = await ensureLocalWorkflowKey({}, directory);
   const other = join(directory, 'other');
   await writeFile(other, Buffer.alloc(32), { mode: 0o600 });

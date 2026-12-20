@@ -7,8 +7,11 @@ export function oneTimeGreeting(delayMinutes = 5, now = new Date()) {
   if (!Number.isInteger(delayMinutes) || delayMinutes < 1 || delayMinutes > 1440) {
     throw new Error('Delay must be a whole number of minutes from 1 to 1440.');
   }
-  if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new Error('Invalid current time.');
-  const sample = JSON.parse(readFileSync(new URL('./hourly-greeting.json', import.meta.url), 'utf8'));
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime()))
+    throw new Error('Invalid current time.');
+  const sample = JSON.parse(
+    readFileSync(new URL('./hourly-greeting.json', import.meta.url), 'utf8'),
+  );
   delete sample.interval_seconds;
   return {
     ...sample,
@@ -19,7 +22,8 @@ export function oneTimeGreeting(delayMinutes = 5, now = new Date()) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    if (process.argv.length > 3) throw new Error('Usage: node one-time-greeting.mjs [delay-minutes]');
+    if (process.argv.length > 3)
+      throw new Error('Usage: node one-time-greeting.mjs [delay-minutes]');
     const delay = process.argv[2] === undefined ? 5 : Number(process.argv[2]);
     process.stdout.write(`${JSON.stringify(oneTimeGreeting(delay), null, 2)}\n`);
   } catch (error) {

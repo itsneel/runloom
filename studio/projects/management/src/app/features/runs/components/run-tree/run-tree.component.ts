@@ -11,22 +11,22 @@ import { runStatus, durationLabel, runTone } from '../../utils/run-history.utils
   styleUrl: './run-tree.component.scss',
 })
 export class RunTree implements OnChanges {
-  @Input({ required: true }) runs: RunRecord[] = [];
-  @Input() current = '';
-  @Output() openRun = new EventEmitter<string>();
-  @Output() selectTag = new EventEmitter<string>();
+  @Input({ required: true }) public runs: RunRecord[] = [];
+  @Input() public current = '';
+  @Output() public openRun = new EventEmitter<string>();
+  @Output() public selectTag = new EventEmitter<string>();
 
-  roots: RunBranch[] = [];
-  readonly collapsed = new Set<string>();
-  readonly status = runStatus;
-  readonly duration = durationLabel;
-  readonly tone = runTone;
+  public roots: RunBranch[] = [];
+  public readonly collapsed = new Set<string>();
+  public readonly status = runStatus;
+  public readonly duration = durationLabel;
+  public readonly tone = runTone;
 
-  ngOnChanges(): void {
+  public ngOnChanges(): void {
     this.roots = runForest(this.runs, !!this.current);
   }
 
-  toggle(id: string): void {
+  public toggle(id: string): void {
     if (!this.collapsed.delete(id)) this.collapsed.add(id);
   }
 }

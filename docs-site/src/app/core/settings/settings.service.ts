@@ -6,9 +6,10 @@ import { safeStudioUrl } from './destination';
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
   private readonly document = inject(DOCUMENT);
-  readonly dark = signal(false);
-  readonly studioUrl = signal(safeStudioUrl(config.studioUrl) || 'http://localhost:4200');
-  constructor() {
+  public readonly dark = signal(false);
+  public readonly studioUrl = signal(safeStudioUrl(config.studioUrl) || 'http://localhost:4200');
+
+  public constructor() {
     afterNextRender(() => {
       this.dark.set(this.document.documentElement.dataset['theme'] === 'dark');
       void this.loadDestination();
@@ -20,6 +21,7 @@ export class SettingsService {
       }
     });
   }
+
   private async loadDestination(): Promise<void> {
     try {
       const response = await fetch(new URL('studio.json', this.document.baseURI), {
@@ -40,7 +42,8 @@ export class SettingsService {
       /* Static hosting may use the compiled default instead. */
     }
   }
-  toggleTheme(): void {
+
+  public toggleTheme(): void {
     this.dark.update((value) => !value);
     const theme = this.dark() ? 'dark' : 'light';
     this.document.documentElement.dataset['theme'] = theme;
@@ -50,7 +53,8 @@ export class SettingsService {
       /* Storage is optional. */
     }
   }
-  setStudio(value: string): boolean {
+
+  public setStudio(value: string): boolean {
     const url = safeStudioUrl(value);
     if (!url) return false;
     this.studioUrl.set(url);

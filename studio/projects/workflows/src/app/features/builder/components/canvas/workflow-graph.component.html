@@ -15,22 +15,44 @@
 >
   <div class="graph-world" [style.transform]="transform">
     @for (box of view.sections; track box.section.id) {
-      <section class="annotation section" [class.collapsed]="box.section.collapsed"
-        [style.left.px]="box.x" [style.top.px]="box.y" [style.width.px]="box.width" [style.height.px]="box.height"
-        [style.--tone]="tones[box.section.color]" [attr.aria-label]="box.section.title">
+      <section
+        class="annotation section"
+        [class.collapsed]="box.section.collapsed"
+        [style.left.px]="box.x"
+        [style.top.px]="box.y"
+        [style.width.px]="box.width"
+        [style.height.px]="box.height"
+        [style.--tone]="tones[box.section.color]"
+        [attr.aria-label]="box.section.title"
+      >
         <header (pointerdown)="startAnnotation($event, box)" [class.draggable]="editable">
-          <button type="button" [attr.aria-expanded]="!box.section.collapsed"
-            [attr.aria-label]="(box.section.collapsed ? 'Expand ' : 'Collapse ') + box.section.title"
-            (click)="toggleSection(box.section)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          <button
+            type="button"
+            [attr.aria-expanded]="!box.section.collapsed"
+            [attr.aria-label]="
+              (box.section.collapsed ? 'Expand ' : 'Collapse ') + box.section.title
+            "
+            (click)="toggleSection(box.section)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </button>
           <div class="section-title">
             <strong [title]="box.section.title">{{ box.section.title }}</strong>
-            <small>{{ box.section.members.length }} {{ box.section.members.length === 1 ? 'node' : 'nodes' }}</small>
+            <small
+              >{{ box.section.members.length }}
+              {{ box.section.members.length === 1 ? 'node' : 'nodes' }}</small
+            >
           </div>
           @if (editable) {
-            <button type="button" class="options" title="Edit section" [attr.aria-label]="'Edit section ' + box.section.title"
-              (click)="openAnnotation('section', box.section)">•••</button>
+            <button
+              type="button"
+              class="options"
+              title="Edit section"
+              [attr.aria-label]="'Edit section ' + box.section.title"
+              (click)="openAnnotation('section', box.section)"
+            >
+              •••
+            </button>
           }
         </header>
       </section>
@@ -38,8 +60,15 @@
     <svg class="connections" aria-hidden="true">
       @for (box of view.notes; track box.note.id) {
         @if (box.pin) {
-          <line [attr.x1]="box.pin.x" [attr.y1]="box.pin.y" [attr.x2]="box.x + box.width / 2"
-            [attr.y2]="box.y + box.height / 2" [attr.stroke]="tones[box.note.color]" stroke-width="1.6" stroke-dasharray="5 4"/>
+          <line
+            [attr.x1]="box.pin.x"
+            [attr.y1]="box.pin.y"
+            [attr.x2]="box.x + box.width / 2"
+            [attr.y2]="box.y + box.height / 2"
+            [attr.stroke]="tones[box.note.color]"
+            stroke-width="1.6"
+            stroke-dasharray="5 4"
+          />
         }
       }
       <defs>
@@ -71,8 +100,8 @@
           (moving ? 'Move node to ' : 'Add node to ') +
           (edge.label ||
             edge.insert.steps[edge.insert.index]?.name ||
-              edge.insert.steps[edge.insert.index]?.id ||
-              'end of path')
+            edge.insert.steps[edge.insert.index]?.id ||
+            'end of path')
         "
         (click)="insert(edge)"
       >
@@ -80,26 +109,49 @@
       </button>
     </div>
     @for (box of view.notes; track box.note.id) {
-      <article #card class="annotation note" tabindex="0" [attr.data-node-id]="'@note:' + box.note.id"
+      <article
+        #card
+        class="annotation note"
+        tabindex="0"
+        [attr.data-node-id]="'@note:' + box.note.id"
         [attr.aria-describedby]="tooltip?.key === '@note:' + box.note.id ? tooltipId : null"
-        [style.left.px]="box.x" [style.top.px]="box.y" [style.width.px]="box.width" [style.height.px]="box.height"
+        [style.left.px]="box.x"
+        [style.top.px]="box.y"
+        [style.width.px]="box.width"
+        [style.height.px]="box.height"
         [style.--tone]="tones[box.note.color]"
-        (mouseenter)="showAttribution(card,false)" (mouseleave)="leaveAttribution(card,false,$event)"
-        (focusin)="showAttribution(card,true)" (focusout)="leaveAttribution(card,true,$event)">
+        (mouseenter)="showAttribution(card, false)"
+        (mouseleave)="leaveAttribution(card, false, $event)"
+        (focusin)="showAttribution(card, true)"
+        (focusout)="leaveAttribution(card, true, $event)"
+      >
         <header (pointerdown)="startAnnotation($event, box.note)" [class.draggable]="editable">
           @if (box.note.pin) {
-            <svg viewBox="0 0 24 24" role="img" [attr.aria-label]="'Pinned to ' + box.note.pin"><path d="m15 3 6 6-3 1-4 5-1 4-8-8 4-1 5-4ZM9 15l-6 6"/></svg>
+            <svg viewBox="0 0 24 24" role="img" [attr.aria-label]="'Pinned to ' + box.note.pin">
+              <path d="m15 3 6 6-3 1-4 5-1 4-8-8 4-1 5-4ZM9 15l-6 6" />
+            </svg>
           }
           <strong [title]="box.note.title">{{ box.note.title }}</strong>
           @if (editable) {
-            <button type="button" class="options" title="Edit, duplicate or delete note"
-              [attr.aria-label]="'Edit note ' + box.note.title" (click)="openAnnotation('note', box.note)">•••</button>
+            <button
+              type="button"
+              class="options"
+              title="Edit, duplicate or delete note"
+              [attr.aria-label]="'Edit note ' + box.note.title"
+              (click)="openAnnotation('note', box.note)"
+            >
+              •••
+            </button>
           }
         </header>
         <div class="note-body" [innerHTML]="box.note.body | noteMarkdown"></div>
         @if (editable) {
-          <span class="resize" title="Resize note" (pointerdown)="startAnnotation($event, box.note, true)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 19 14-14m-6 14 6-6"/></svg>
+          <span
+            class="resize"
+            title="Resize note"
+            (pointerdown)="startAnnotation($event, box.note, true)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 19 14-14m-6 14 6-6" /></svg>
           </span>
         }
       </article>
@@ -109,10 +161,10 @@
       #nodeCard
       class="canvas-node"
       [class.synthetic-node]="node.kind === 'finish' || node.kind === 'join'"
-      (mouseenter)="showAttribution(nodeCard,false)"
-      (mouseleave)="leaveAttribution(nodeCard,false,$event)"
-      (focusin)="showAttribution(nodeCard,true)"
-      (focusout)="leaveAttribution(nodeCard,true,$event)"
+      (mouseenter)="showAttribution(nodeCard, false)"
+      (mouseleave)="leaveAttribution(nodeCard, false, $event)"
+      (focusin)="showAttribution(nodeCard, true)"
+      (focusout)="leaveAttribution(nodeCard, true, $event)"
       [attr.aria-describedby]="tooltip?.key === node.key ? tooltipId : null"
       [class.workflow-node]="node.kind === 'step'"
       [class.selected]="node.step === selected && node.kind === 'step'"
@@ -137,7 +189,8 @@
           (click)="select($event, node)"
         >
           <runloom-workflow-node-icon type="handler" />
-          <small>On Signal{{ node.handler?.external_only ? ' · External only' : '' }}</small><strong>{{ node.handler?.name || node.label }}</strong
+          <small>On Signal{{ node.handler?.external_only ? ' · External only' : '' }}</small
+          ><strong>{{ node.handler?.name || node.label }}</strong
           ><code>{{ node.label }}</code>
         </button>
         <ng-container *ngSwitchCase="'step'">
@@ -238,8 +291,20 @@
   </div>
 </div>
 
-<div *ngIf="tooltip as tip" class="attribution-tooltip" role="tooltip" [id]="tooltipId"
-  [style.left.px]="tip.x" [style.top.px]="tip.y" (mouseenter)="holdTooltip()" (mouseleave)="scheduleTooltipClose()">
+<div
+  *ngIf="tooltip as tip"
+  class="attribution-tooltip"
+  role="tooltip"
+  [id]="tooltipId"
+  [style.left.px]="tip.x"
+  [style.top.px]="tip.y"
+  (mouseenter)="holdTooltip()"
+  (mouseleave)="scheduleTooltipClose()"
+>
   <div *ngFor="let line of tip.lines">{{ line }}</div>
 </div>
-<runloom-annotation-editor [layout]="layout" [editable]="editable" (changed)="saveAnnotations($event)" />
+<runloom-annotation-editor
+  [layout]="layout"
+  [editable]="editable"
+  (changed)="saveAnnotations($event)"
+/>

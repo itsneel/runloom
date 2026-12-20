@@ -39,6 +39,7 @@ interface Target {
   headers?: Record<string, string>;
   secret_headers?: Record<string, { secret: string; prefix?: string }>;
 }
+
 const blank = (): Target => ({
   name: '',
   url: '',
@@ -66,12 +67,12 @@ type List = {
   ],
 })
 export class Webhooks implements OnChanges {
-  @Input() teamId = '';
-  @Input() orgId = '';
-  @ViewChild('editor') editor?: ElementRef<HTMLDialogElement>;
-  @ViewChild('reveal') reveal?: ElementRef<HTMLDialogElement>;
-  readonly variableExample = '${env.WEBHOOK_URL}/events';
-  readonly authOptions = [
+  @Input() public teamId = '';
+  @Input() public orgId = '';
+  @ViewChild('editor') public editor?: ElementRef<HTMLDialogElement>;
+  @ViewChild('reveal') public reveal?: ElementRef<HTMLDialogElement>;
+  public readonly variableExample = '${env.WEBHOOK_URL}/events';
+  public readonly authOptions = [
     ['none', 'None'],
     ['bearer', 'Bearer token'],
     ['api_key', 'API key'],
@@ -79,31 +80,35 @@ export class Webhooks implements OnChanges {
     ['custom', 'Custom headers'],
     ['oauth2', 'OAuth 2.0 client credentials'],
   ];
-  readonly authLabels = new Map(this.authOptions.map(([key, label]) => [key, label]));
-  readonly pageSize = 15;
-  formatTime(at: number) {
+  public readonly authLabels = new Map(this.authOptions.map(([key, label]) => [key, label]));
+  public readonly pageSize = 15;
+
+  public formatTime(at: number) {
     return new Date(at * 1000).toLocaleString();
   }
-  readonly auth = inject(AuthService);
+  public readonly auth = inject(AuthService);
   private readonly dialogs = injectDialogs();
   private http = inject(HttpClient);
-  readonly url = '/api/v1/studio/webhook-destinations';
-  list = signal<List>({ items: [], usage: {}, limit: 512, signing_required: false });
-  names = signal<string[]>([]);
-  notice = signal('');
-  busy = signal(false);
-  shown = signal('');
-  draft = blank();
-  imports = '';
-  headers: HeaderRow[] = [];
-  secretHeaders: HeaderRow[] = [];
-  get variableURL() {
+  public readonly url = '/api/v1/studio/webhook-destinations';
+  public list = signal<List>({ items: [], usage: {}, limit: 512, signing_required: false });
+  public names = signal<string[]>([]);
+  public notice = signal('');
+  public busy = signal(false);
+  public shown = signal('');
+  public draft = blank();
+  public imports = '';
+  public headers: HeaderRow[] = [];
+  public secretHeaders: HeaderRow[] = [];
+
+  public get variableURL() {
     return this.draft.url.startsWith('${env.');
   }
-  get usingHTTP() {
+
+  public get usingHTTP() {
     return /^http:\/\//i.test(this.draft.url);
   }
-  get headerError(): string {
+
+  public get headerError(): string {
     const auth = this.draft.authentication;
     const names = new Set<string>();
     if (auth.type === 'api_key' && auth.header) names.add(auth.header.trim().toLowerCase());
@@ -126,11 +131,12 @@ export class Webhooks implements OnChanges {
       return 'Use up to 32 printable characters without spaces in the signature prefix.';
     return '';
   }
-  query = '';
-  status = '';
-  page = 0;
-  desc = false;
-  ngOnChanges() {
+  public query = '';
+  public status = '';
+  public page = 0;
+  public desc = false;
+
+  public ngOnChanges() {
     this.editor?.nativeElement.close();
     this.reveal?.nativeElement.close();
     this.shown.set('');
@@ -141,7 +147,8 @@ export class Webhooks implements OnChanges {
     this.page = 0;
     this.load();
   }
-  async load() {
+
+  public async load() {
     const team = this.teamId;
     if (!team) return;
     try {
@@ -169,7 +176,8 @@ export class Webhooks implements OnChanges {
         this.notice.set('Could not load destinations or team secret names. Refresh to try again.');
     }
   }
-  filtered() {
+
+  public filtered() {
     const rows = this.list().items.filter(
       (t) =>
         (!this.status || t.status === this.status) &&
@@ -177,11 +185,12 @@ export class Webhooks implements OnChanges {
     );
     return rows.sort((a, b) => (this.desc ? -1 : 1) * a.name.localeCompare(b.name));
   }
-  legacy = false;
-  readonly exampleMessage = exampleMessage;
-  readonly digest = signal('');
+  public legacy = false;
+  public readonly exampleMessage = exampleMessage;
+  public readonly digest = signal('');
   private previewID = 0;
-  async preview() {
+
+  public async preview() {
     const n = ++this.previewID;
     const s = this.draft.signing;
     if (!s) return;
@@ -194,11 +203,13 @@ export class Webhooks implements OnChanges {
         this.digest.set(s.encoding === 'hex' ? '<hex digest>' : '<Base64 digest>');
     }
   }
-  configureSigning() {
+
+  public configureSigning() {
     this.draft.signing = defaultSigning();
     this.preview();
   }
-  open(d?: Target) {
+
+  public open(d?: Target) {
     this.draft = d
       ? structuredClone(d)
       : { ...blank(), unsigned: this.list().signing_default === false };
@@ -217,9 +228,11 @@ export class Webhooks implements OnChanges {
     this.editor?.nativeElement.showModal();
     this.editor?.nativeElement.querySelector('.hook-body')?.scrollTo(0, 0);
   }
-  async save() {
+
+  public async save() {
     if (this.headerError || this.busy()) return;
-    const team = this.teamId, draft = this.draft;
+    const team = this.teamId,
+      draft = this.draft;
     this.draft.headers = Object.fromEntries(this.headers.map((h) => [h.key.trim(), h.value]));
     this.draft.secret_headers = Object.fromEntries(
       this.secretHeaders.map((h) => [
@@ -244,23 +257,35 @@ export class Webhooks implements OnChanges {
     }
     await this.act(draft, 'save');
   }
-  async act(t: Target, action: 'save' | 'test' | 'rotate' | 'revoke' | 'suspend' | 'resume' | 'delete') {
+
+  public async act(
+    t: Target,
+    action: 'save' | 'test' | 'rotate' | 'revoke' | 'suspend' | 'resume' | 'delete',
+  ) {
     if (this.busy()) return;
     const team = this.teamId;
     if (action !== 'save') {
       const label = {
-        test: 'Send test event', rotate: 'Rotate signing key', revoke: 'Revoke signing key',
-        suspend: 'Suspend webhook', resume: 'Resume webhook', delete: 'Delete destination',
+        test: 'Send test event',
+        rotate: 'Rotate signing key',
+        revoke: 'Revoke signing key',
+        suspend: 'Suspend webhook',
+        resume: 'Resume webhook',
+        delete: 'Delete destination',
       }[action];
-      const message = action === 'test'
-        ? `Runloom will send a real request with sample data to “${t.name}”. This may trigger actions at the destination.`
-        : action === 'rotate' && t.signing
-          ? `The old signing key for “${t.name}” will stop working immediately.`
-          : `This affects “${t.name}” and every workflow subscribed to it.`;
+      const message =
+        action === 'test'
+          ? `Runloom will send a real request with sample data to “${t.name}”. This may trigger actions at the destination.`
+          : action === 'rotate' && t.signing
+            ? `The old signing key for “${t.name}” will stop working immediately.`
+            : `This affects “${t.name}” and every workflow subscribed to it.`;
       const accepted = await this.dialogs.confirm(message, {
-        title: label + '?', confirmText: label, danger: action !== 'test' && action !== 'resume',
+        title: label + '?',
+        confirmText: label,
+        danger: action !== 'test' && action !== 'resume',
       });
-      if (!accepted || team !== this.teamId || this.busy() || !this.list().items.includes(t)) return;
+      if (!accepted || team !== this.teamId || this.busy() || !this.list().items.includes(t))
+        return;
     }
     this.busy.set(true);
     this.notice.set('');

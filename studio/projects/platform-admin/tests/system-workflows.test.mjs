@@ -4,6 +4,7 @@ import { loadTypeScript } from './helpers/load-typescript.mjs';
 
 const signal = (initial) => {
   let value = initial;
+
   const get = () => value;
   get.set = (next) => {
     value = next;
@@ -15,6 +16,7 @@ const { SystemWorkflowsState } = loadTypeScript(
   { modules: { '@angular/core': { signal } } },
 );
 const schedule = { id: 'a', team_id: 'team-a' };
+
 const systemSchedules = async () => ({ items: [schedule], offset: 0 });
 
 test('start window defaults to the last hour and resets the history cursor when changed', async () => {

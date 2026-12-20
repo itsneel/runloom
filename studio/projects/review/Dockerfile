@@ -6,6 +6,7 @@ USER node
 COPY --chown=node:node package.json package-lock.json ./
 COPY --chown=node:node vendor ./vendor
 RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY --chown=node:node .prettierrc .prettierignore eslint.config.mjs ./
 COPY --chown=node:node angular.json tsconfig.json tsconfig.app.json LICENSE ./
 COPY --chown=node:node public ./public
 COPY --chown=node:node src ./src

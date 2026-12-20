@@ -31,6 +31,7 @@ export function mergeTreePage(previous: RunRecord[], page: RunRecord[]): RunReco
 export function runForest(runs: RunRecord[], includeChildLinks = false): RunBranch[] {
   const nodes = new Map<string, RunBranch>();
   const parents = new Map<string, string>();
+
   function node(id: string): RunBranch {
     let value = nodes.get(id);
     if (!value) {

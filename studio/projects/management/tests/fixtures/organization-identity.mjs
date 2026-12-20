@@ -17,6 +17,7 @@ export async function organizationIdentity(base) {
   const suffix = randomUUID();
   const prefix = 'Hierarchy browser test ' + suffix;
   const users = [];
+
   const call = async (path, method = 'GET', body) => {
     const result = await fetch(base + '/auth/admin/realms/runloom' + path, {
       method,
@@ -27,6 +28,7 @@ export async function organizationIdentity(base) {
     if (result.status === 204 || result.status === 201) return;
     return result.json();
   };
+
   async function cleanup() {
     const orgs = [];
     for (let first = 0; ; first += 100) {

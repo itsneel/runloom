@@ -21,12 +21,15 @@ import type {
 import { allDefinitionSteps } from '../../model/workflow-tree';
 interface List {
   subscription_limit?: number;
-  effective_delivery?: Record<string, {
-    maximum_attempts: number;
-    timeout_seconds: number;
-    max_age_hours: number;
-    retry_conflict?: boolean;
-  }>;
+  effective_delivery?: Record<
+    string,
+    {
+      maximum_attempts: number;
+      timeout_seconds: number;
+      max_age_hours: number;
+      retry_conflict?: boolean;
+    }
+  >;
   items: {
     id: string;
     name: string;
@@ -45,20 +48,20 @@ const finals = ['run.completed', 'run.failed', 'run.cancelled', 'run.terminated'
   styleUrl: './subscriptions.component.scss',
 })
 export class WebhookSubscriptions implements OnChanges {
-  @Input({ required: true }) definition!: WorkflowDefinition;
-  @Input() editable = false;
-  @Input() saving = false;
-  @Input() beginEdit?: () => Promise<WorkflowDefinition | undefined>;
-  readonly acquiring = signal(false);
-  @Output() changed = new EventEmitter<void>();
-  @ViewChild('dialog') dialog?: ElementRef<HTMLDialogElement>;
-  readonly catalog = signal<List>({ items: [], events: [], fields: [] });
-  readonly error = signal('');
-  readonly url = '/api/v1/studio/webhook-destinations';
+  @Input({ required: true }) public definition!: WorkflowDefinition;
+  @Input() public editable = false;
+  @Input() public saving = false;
+  @Input() public beginEdit?: () => Promise<WorkflowDefinition | undefined>;
+  public readonly acquiring = signal(false);
+  @Output() public changed = new EventEmitter<void>();
+  @ViewChild('dialog') public dialog?: ElementRef<HTMLDialogElement>;
+  public readonly catalog = signal<List>({ items: [], events: [], fields: [] });
+  public readonly error = signal('');
+  public readonly url = '/api/v1/studio/webhook-destinations';
   private readonly dialogs = injectDialogs();
   private http = inject(HttpClient);
-  readonly groups = ['run', 'node', 'signal', 'callback', 'child'];
-  readonly presets = [
+  public readonly groups = ['run', 'node', 'signal', 'callback', 'child'];
+  public readonly presets = [
     'Final result',
     'Failures only',
     'Progress tracking',
@@ -67,19 +70,28 @@ export class WebhookSubscriptions implements OnChanges {
     'Everything',
     'Custom',
   ];
-  readonly filters = ['node_ids', 'node_types', 'signal_names', 'sources', 'tags', 'error_types'];
-  draft?: WebhookSubscription;
-  body = '';
-  preset = 'Final result';
-  preview = '';
-  loading = signal(false);
-  ngOnChanges(c: SimpleChanges) {
+  public readonly filters = [
+    'node_ids',
+    'node_types',
+    'signal_names',
+    'sources',
+    'tags',
+    'error_types',
+  ];
+  public draft?: WebhookSubscription;
+  public body = '';
+  public preset = 'Final result';
+  public preview = '';
+  public loading = signal(false);
+
+  public ngOnChanges(c: SimpleChanges) {
     if (c['definition']?.previousValue && c['definition'].previousValue.id !== this.definition.id) {
       this.dialog?.nativeElement.close();
       this.draft = undefined;
     }
   }
-  async open() {
+
+  public async open() {
     this.draft = undefined;
     this.error.set('');
     this.dialog?.nativeElement.showModal();
@@ -93,13 +105,16 @@ export class WebhookSubscriptions implements OnChanges {
       this.loading.set(false);
     }
   }
-  target(id: string) {
+
+  public target(id: string) {
     return this.catalog().items.find((x) => x.id === id);
   }
-  events(g: string) {
+
+  public events(g: string) {
     return this.catalog().events.filter((e) => e.startsWith(g + '.'));
   }
-  async openEditor(h?: WebhookSubscription) {
+
+  public async openEditor(h?: WebhookSubscription) {
     if (this.acquiring() || this.saving) return;
     if (!this.editable && this.beginEdit) {
       this.acquiring.set(true);
@@ -128,7 +143,8 @@ export class WebhookSubscriptions implements OnChanges {
     }
     if (h || this.editable || this.beginEdit) this.edit(h);
   }
-  edit(h?: WebhookSubscription) {
+
+  public edit(h?: WebhookSubscription) {
     this.preview = '';
     this.error.set('');
     this.preset = h ? 'Custom' : 'Final result';
@@ -150,7 +166,12 @@ export class WebhookSubscriptions implements OnChanges {
     d.filters ??= {};
     // An empty policy inherits the destination, including on older subscriptions.
     const policy = d.delivery;
-    if (!policy?.maximum_attempts && !policy?.timeout_seconds && !policy?.max_age_hours && !policy?.retry_conflict) {
+    if (
+      !policy?.maximum_attempts &&
+      !policy?.timeout_seconds &&
+      !policy?.max_age_hours &&
+      !policy?.retry_conflict
+    ) {
       d.delivery = { inherit_defaults: true };
     }
     this.body = JSON.stringify(
@@ -159,7 +180,8 @@ export class WebhookSubscriptions implements OnChanges {
       2,
     );
   }
-  choose(i: string) {
+
+  public choose(i: string) {
     const n = this.presets.indexOf(i),
       all = this.catalog().events;
     if (n < 6)
@@ -174,27 +196,32 @@ export class WebhookSubscriptions implements OnChanges {
         ][n],
       ];
   }
-  toggle(a: string[], k: string) {
+
+  public toggle(a: string[], k: string) {
     const i = a.indexOf(k);
     if (i < 0) a.push(k);
     else a.splice(i, 1);
     this.preset = 'Custom';
   }
-  allSelected(d: WebhookSubscription, group: string) {
+
+  public allSelected(d: WebhookSubscription, group: string) {
     const events = this.events(group);
     return events.length > 0 && events.every((event) => d.events.includes(event));
   }
-  group(d: WebhookSubscription, g: string) {
+
+  public group(d: WebhookSubscription, g: string) {
     const a = this.events(g);
     d.events = this.allSelected(d, g)
       ? d.events.filter((k) => !a.includes(k))
       : [...new Set([...d.events, ...a])];
     this.preset = 'Custom';
   }
-  get nodes() {
+
+  public get nodes() {
     return allDefinitionSteps(this.definition).map((n) => n.id);
   }
-  get hints() {
+
+  public get hints() {
     return [
       'run.run_id',
       'run.is_test',
@@ -208,18 +235,21 @@ export class WebhookSubscriptions implements OnChanges {
       ...this.nodes.map((k) => 'steps.' + k + '.output'),
     ];
   }
-  suggest(el: HTMLTextAreaElement, hint: string) {
+
+  public suggest(el: HTMLTextAreaElement, hint: string) {
     el.setRangeText('"${' + hint + '}"', el.selectionStart, el.selectionEnd, 'end');
     this.body = el.value;
     el.focus();
   }
-  setFilter(d: WebhookSubscription, k: string, v: string) {
+
+  public setFilter(d: WebhookSubscription, k: string, v: string) {
     d.filters![k] = v
       .split(',')
       .map((x) => x.trim())
       .filter(Boolean);
   }
-  render(d: WebhookSubscription) {
+
+  public render(d: WebhookSubscription) {
     this.error.set('');
     this.preview = '';
     try {
@@ -242,8 +272,9 @@ export class WebhookSubscriptions implements OnChanges {
       this.error.set('Invalid JSON body.');
     }
   }
-  readonly testing = signal(false);
-  async test(id: string) {
+  public readonly testing = signal(false);
+
+  public async test(id: string) {
     const target = this.target(id);
     if (!target || this.testing()) return;
     const accepted = await this.dialogs.confirm(
@@ -256,14 +287,16 @@ export class WebhookSubscriptions implements OnChanges {
       const res = await firstValueFrom(
         this.http.post<{ status: number; error: string }>(this.url + '/' + id + '/test', {}),
       );
-      if (this.draft?.destination_id === id) this.error.set(res.error || 'Test delivered · HTTP ' + res.status);
+      if (this.draft?.destination_id === id)
+        this.error.set(res.error || 'Test delivered · HTTP ' + res.status);
     } catch {
       if (this.draft?.destination_id === id) this.error.set('Test could not be sent.');
     } finally {
       this.testing.set(false);
     }
   }
-  save(d: WebhookSubscription) {
+
+  public save(d: WebhookSubscription) {
     if (!this.editable || this.saving) return;
     if (!d.events.length || !this.target(d.destination_id)) {
       this.error.set('Select a destination and at least one event.');
@@ -287,14 +320,20 @@ export class WebhookSubscriptions implements OnChanges {
     this.draft = undefined;
     this.error.set('');
   }
-  async remove(i: number) {
+
+  public async remove(i: number) {
     const subscription = this.definition.webhooks?.[i];
     if (!subscription || !this.editable || this.saving) return;
     const accepted = await this.dialogs.confirm(
       'This removes the subscription from the draft. Published versions keep their subscriptions.',
       { title: 'Remove subscription?', confirmText: 'Remove subscription', danger: true },
     );
-    if (accepted && this.editable && !this.saving && this.definition.webhooks?.[i] === subscription) {
+    if (
+      accepted &&
+      this.editable &&
+      !this.saving &&
+      this.definition.webhooks?.[i] === subscription
+    ) {
       this.definition.webhooks?.splice(i, 1);
       this.changed.emit();
     }

@@ -6,15 +6,17 @@ interface OrganizationLimitContext {
   saved(): void;
 }
 export class OrganizationLimitEditor {
-  organization?: OrganizationMetadata;
-  editing = false;
-  busy = false;
-  error = '';
-  mode = 'default';
-  limit = 2;
+  public organization?: OrganizationMetadata;
+  public editing = false;
+  public busy = false;
+  public error = '';
+  public mode = 'default';
+  public limit = 2;
   private generation = 0;
-  constructor(private readonly context: OrganizationLimitContext) {}
-  load(org: OrganizationMetadata): void {
+
+  public constructor(private readonly context: OrganizationLimitContext) {}
+
+  public load(org: OrganizationMetadata): void {
     this.generation++;
     this.organization = org;
     this.editing = this.busy = false;
@@ -22,18 +24,22 @@ export class OrganizationLimitEditor {
     this.mode = org.child_limit?.override == null ? 'default' : 'custom';
     this.limit = org.child_limit?.max_children ?? 2;
   }
-  destroy(): void {
+
+  public destroy(): void {
     this.generation++;
   }
-  edit(): void {
+
+  public edit(): void {
     if (!this.context.canEdit() || !this.organization?.child_limit || this.busy) return;
     this.editing = true;
     this.error = '';
   }
-  cancel(): void {
+
+  public cancel(): void {
     if (!this.busy && this.organization) this.load(this.organization);
   }
-  async save(): Promise<void> {
+
+  public async save(): Promise<void> {
     const org = this.organization;
     if (this.busy || !this.editing || !this.context.canEdit() || !org?.child_limit) return;
     if (

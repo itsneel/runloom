@@ -22,7 +22,9 @@ try {
   if (!authenticated || authenticated.ok === 0) return 1;
   const hello = db.hello();
   if (hello.isWritablePrimary && hello.setName === 'runloom') return 0;
-  ${initialize ? `try {
+  ${
+    initialize
+      ? `try {
     rs.status();
   } catch (error) {
     if (error.code === 94) {
@@ -30,7 +32,9 @@ try {
       const result = rs.initiate({_id: 'runloom', members: [{_id: 0, host: ${JSON.stringify(host)}}]});
       if (result.ok !== 1) return 1;
     }
-  }` : ''}
+  }`
+      : ''
+  }
 } catch (error) {
   // Never emit connection details or credentials from probes.
 }

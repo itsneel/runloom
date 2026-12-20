@@ -4,14 +4,7 @@
     "types": [],
     "resolveJsonModule": true
   },
-  "files": [
-    "src/main.ts",
-    "src/app/federation/entry.ts"
-  ],
-  "include": [
-    "src/**/*.d.ts"
-  ],
-  "exclude": [
-    "**/*.spec.ts"
-  ]
+  "files": ["src/main.ts", "src/app/federation/entry.ts"],
+  "include": ["src/**/*.d.ts"],
+  "exclude": ["**/*.spec.ts"]
 }
