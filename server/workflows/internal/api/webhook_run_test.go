@@ -12,16 +12,17 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/worker"
+	"go.temporal.io/sdk/workflow"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/engine"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/protection"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/webhooks"
-	"github.com/stretchr/testify/require"
-	"go.temporal.io/sdk/client"
-	"go.temporal.io/sdk/worker"
-	"go.temporal.io/sdk/workflow"
 )
 
 // Exercise the whole route, including encrypted Temporal payloads, separate
@@ -36,7 +37,7 @@ func TestWebhookRunDelivery(t *testing.T) {
 	team := "team-" + uuid.NewString()
 	queue := "hooks-" + team
 	key := t.TempDir() + "/key"
-	require.NoError(t, os.WriteFile(key, make([]byte, 32), 0600))
+	require.NoError(t, os.WriteFile(key, make([]byte, 32), 0o600))
 	t.Setenv("RUNLOOM_SECRETS_KEY_FILE", key)
 	t.Setenv("RUNLOOM_DEVELOPER_MODE", "true")
 	t.Setenv("RUNLOOM_WEBHOOK_OPTIONS", `{"taskQueue":"`+queue+`","intervalSeconds":2}`)
@@ -66,7 +67,9 @@ func TestWebhookRunDelivery(t *testing.T) {
 				Version int `json:"version"`
 			} `json:"workflow"`
 		}
-		if json.NewDecoder(r.Body).Decode(&event) != nil || r.Header.Get("Webhook-Signature") == "" || event.Execution.Test != (event.Workflow.Version == 0) {
+		if json.NewDecoder(r.Body).Decode(&event) != nil ||
+			r.Header.Get("Webhook-Signature") == "" ||
+			event.Execution.Test != (event.Workflow.Version == 0) {
 			t.Error("bad signed event")
 		}
 		mu.Lock()
@@ -75,7 +78,14 @@ func TestWebhookRunDelivery(t *testing.T) {
 		w.WriteHeader(204)
 	}))
 	defer receiver.Close()
-	target := webhooks.Target{Destination: webhooks.Destination{ID: "wh_receiver", Name: "Receiver", URL: receiver.URL, Status: "active"}}
+	target := webhooks.Target{
+		Destination: webhooks.Destination{
+			ID:     "wh_receiver",
+			Name:   "Receiver",
+			URL:    receiver.URL,
+			Status: "active",
+		},
+	}
 	_, err = target.Rotate(v, team, "", 0)
 	require.NoError(t, err)
 	require.NoError(t, webhooks.Save(ctx, b, map[string]webhooks.Target{target.ID: target}, 0))
@@ -85,23 +95,38 @@ func TestWebhookRunDelivery(t *testing.T) {
 	require.NoError(t, business.Start())
 	defer business.Stop()
 	delivery := worker.New(c, queue, worker.Options{})
-	webhooks.Register(delivery, &webhooks.Activities{Client: c, Open: func(_ context.Context, id string) (store.Backend, error) {
-		if id != team {
-			t.Error("wrong team")
-		}
-		return b, nil
-	}, Sender: &webhooks.Sender{Vault: v}})
+	webhooks.Register(
+		delivery,
+		&webhooks.Activities{
+			Client: c,
+			Open: func(_ context.Context, id string) (store.Backend, error) {
+				if id != team {
+					t.Error("wrong team")
+				}
+				return b, nil
+			},
+			Sender: &webhooks.Sender{Vault: v},
+		},
+	)
 	require.NoError(t, delivery.Start())
 	defer delivery.Stop()
 	defer c.ScheduleClient().GetHandle(ctx, "webhook-reconciliation-"+team).Delete(ctx)
-	replayer, err := worker.NewWorkflowReplayerWithOptions(worker.WorkflowReplayerOptions{DataConverter: opts.DataConverter})
+	replayer, err := worker.NewWorkflowReplayerWithOptions(
+		worker.WorkflowReplayerOptions{DataConverter: opts.DataConverter},
+	)
 	require.NoError(t, err)
 	replayer.RegisterWorkflow(engine.RunloomDraftTestWorkflow)
 	replayer.RegisterWorkflow(engine.RunloomWorkflow)
 	d := model.Definition{
-		SchemaVersion: "1.0", ID: "invoice", Name: "Invoice", Kind: "main",
-		Trigger: model.Trigger{Type: "manual"}, Steps: []model.Step{{ID: "finish", Type: "end"}},
-		Webhooks: []model.Subscription{{ID: "notify", Destination: target.ID, Enabled: true, Events: model.WebhookEvents}},
+		SchemaVersion: "1.0",
+		ID:            "invoice",
+		Name:          "Invoice",
+		Kind:          "main",
+		Trigger:       model.Trigger{Type: "manual"},
+		Steps:         []model.Step{{ID: "finish", Type: "end"}},
+		Webhooks: []model.Subscription{
+			{ID: "notify", Destination: target.ID, Enabled: true, Events: model.WebhookEvents},
+		},
 	}
 	d, err = b.SaveDraft(d)
 	require.NoError(t, err)
@@ -129,11 +154,26 @@ func TestWebhookRunDelivery(t *testing.T) {
 		}
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &run))
 		require.NoError(t, c.GetWorkflow(ctx, run.ID, run.Run).Get(ctx, nil))
-		require.NoError(t, replayer.ReplayWorkflowExecution(ctx, c.WorkflowService(), nil, "default", workflow.Execution{ID: run.ID, RunID: run.Run}))
+		require.NoError(
+			t,
+			replayer.ReplayWorkflowExecution(
+				ctx,
+				c.WorkflowService(),
+				nil,
+				"default",
+				workflow.Execution{ID: run.ID, RunID: run.Run},
+			),
+		)
 		return run.Run
 	}
 	check := func(run string) {
-		expected := []string{"run.started", "node.scheduled", "node.started", "node.completed", "run.completed"}
+		expected := []string{
+			"run.started",
+			"node.scheduled",
+			"node.started",
+			"node.completed",
+			"run.completed",
+		}
 		require.Eventually(t, func() bool {
 			mu.Lock()
 			defer mu.Unlock()

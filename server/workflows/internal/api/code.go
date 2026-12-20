@@ -31,7 +31,11 @@ func (s *Server) testCode(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 422, fmt.Errorf("expected a single JSON request"))
 		return
 	}
-	input := model.CodeActivityInput{TeamID: r.Header.Get("X-Runloom-Team"), Code: body.Code, Input: body.Input}
+	input := model.CodeActivityInput{
+		TeamID: r.Header.Get("X-Runloom-Team"),
+		Code:   body.Code,
+		Input:  body.Input,
+	}
 	if err := codecontract.ValidateInput(input); err != nil {
 		writeError(w, 422, err)
 		return
@@ -41,7 +45,13 @@ func (s *Server) testCode(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		status = "failed"
 	}
-	s.audit(store.AuditEvent{EventType: "code.tested", Actor: requestActor(r, "studio-user"), Payload: map[string]any{"runtime": body.Code.Runtime, "status": status}})
+	s.audit(
+		store.AuditEvent{
+			EventType: "code.tested",
+			Actor:     requestActor(r, "studio-user"),
+			Payload:   map[string]any{"runtime": body.Code.Runtime, "status": status},
+		},
+	)
 	if err != nil {
 		code := http.StatusUnprocessableEntity
 		if errors.Is(err, codeexec.ErrBusy) {

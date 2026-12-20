@@ -8,14 +8,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/google/uuid"
-	"github.com/itsneel/runloom/assistant/internal/config"
-	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/itsneel/runloom/assistant/internal/config"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 
 	observability "github.com/itsneel/runloom/sdk/go-observability"
 )
@@ -58,8 +60,22 @@ type AuthoringClient struct {
 
 func NewAuthoringClient(base string) *AuthoringClient {
 	u, err := url.Parse(base)
-	valid := err == nil && u.Host != "" && u.User == nil && u.RawQuery == "" && u.Fragment == "" && (u.Scheme == "http" || u.Scheme == "https")
-	return &AuthoringClient{strings.TrimRight(base, "/"), &http.Client{Transport: observability.InternalTransport(servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME")).Transport(nil), base), Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, valid}
+	valid := err == nil && u.Host != "" && u.User == nil && u.RawQuery == "" && u.Fragment == "" &&
+		(u.Scheme == "http" || u.Scheme == "https")
+	return &AuthoringClient{
+		strings.TrimRight(base, "/"),
+		&http.Client{
+			Transport: observability.InternalTransport(
+				servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME")).Transport(nil),
+				base,
+			),
+			Timeout: 15 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
+		valid,
+	}
 }
 
 type authoringError struct {
@@ -68,7 +84,13 @@ type authoringError struct {
 }
 
 func (e *authoringError) Error() string { return e.detail }
-func (c *AuthoringClient) call(ctx context.Context, r *http.Request, scope Scope, body any, out any) error {
+
+func (c *AuthoringClient) call(
+	ctx context.Context,
+	r *http.Request,
+	scope Scope,
+	body, out any,
+) error {
 	if c == nil || !c.valid || (scope.Workflow != "" && !workflowID.MatchString(scope.Workflow)) {
 		return ErrWorkflowUnavailable
 	}
@@ -110,7 +132,8 @@ func (c *AuthoringClient) call(ctx context.Context, r *http.Request, scope Scope
 		case 404:
 			return ErrWorkflowNotFound
 		case 409:
-			detail = "The saved draft changed. Your newer edits were kept; regenerate from the latest draft or use draft history to restore a revision."
+			detail = "The saved draft changed. Your newer edits were kept; regenerate from the " +
+				"latest draft or use draft history to restore a revision."
 		case 423:
 			var locked struct {
 				ID     string `json:"workflow_id"`
@@ -119,15 +142,19 @@ func (c *AuthoringClient) call(ctx context.Context, r *http.Request, scope Scope
 			_ = json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&locked)
 			if workflowID.MatchString(locked.ID) {
 				if strings.Contains(locked.Detail, "expired") {
-					detail = "Your editing session for " + locked.ID + " expired. Keep any local changes and reload before retrying Lumi."
+					detail = "Your editing session for " + locked.ID + " expired. Keep any " +
+						"local changes and reload before retrying Lumi."
 				} else {
-					detail = "Workflow " + locked.ID + " is locked by another editing session. Finish editing that workflow in its other tab before retrying Lumi."
+					detail = "Workflow " + locked.ID + " is locked by another editing session. " +
+						"Finish editing that workflow in its other tab before retrying Lumi."
 				}
 			} else {
-				detail = "A workflow in this draft graph is locked by another session. Finish editing it in the other tab before retrying Lumi."
+				detail = "A workflow in this draft graph is locked by another session. Finish " +
+					"editing it in the other tab before retrying Lumi."
 			}
 		case 422:
-			detail = "Draft save validation failed. Check the generated node configuration and workflow references."
+			detail = "Draft save validation failed. Check the generated node configuration and " +
+				"workflow references."
 			var validation struct {
 				Detail string `json:"detail"`
 			}
@@ -149,7 +176,12 @@ func (c *AuthoringClient) call(ctx context.Context, r *http.Request, scope Scope
 	}
 	return nil
 }
-func (c *AuthoringClient) Context(ctx context.Context, r *http.Request, scope Scope) (*AuthoringContext, error) {
+
+func (c *AuthoringClient) Context(
+	ctx context.Context,
+	r *http.Request,
+	scope Scope,
+) (*AuthoringContext, error) {
 	var value AuthoringContext
 	err := c.call(ctx, r, scope, nil, &value)
 	if err != nil {
@@ -163,6 +195,7 @@ func (c *AuthoringClient) Context(ctx context.Context, r *http.Request, scope Sc
 	}
 	return &value, nil
 }
+
 func proposalHash(j Job) string {
 	b, _ := json.Marshal(struct {
 		Context  *AuthoringContext
@@ -171,7 +204,13 @@ func proposalHash(j Job) string {
 	return fmt.Sprintf("%x", sha256.Sum256(b))
 }
 
-func (s *Server) apply(w http.ResponseWriter, r *http.Request, c Conversation, scope Scope, id string) {
+func (s *Server) apply(
+	w http.ResponseWriter,
+	r *http.Request,
+	c Conversation,
+	scope Scope,
+	id string,
+) {
 	var body struct {
 		Approved bool   `json:"approved"`
 		Hash     string `json:"proposal_hash"`
@@ -181,7 +220,13 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request, c Conversation, s
 		return
 	}
 	if !body.Approved || s.Authoring == nil {
-		respond(w, 400, map[string]string{"detail": "Review a workflow-scoped proposal and explicitly approve it first."})
+		respond(
+			w,
+			400,
+			map[string]string{
+				"detail": "Review a workflow-scoped proposal and explicitly approve it first.",
+			},
+		)
 		return
 	}
 	var job *Job
@@ -191,8 +236,14 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request, c Conversation, s
 			break
 		}
 	}
-	if job == nil || job.Status != "completed" || job.Proposal == nil || job.Context == nil || job.Context.RootID != scope.Workflow || body.Hash != proposalHash(*job) {
-		respond(w, 409, map[string]string{"detail": "This exact proposal is not available for approval."})
+	if job == nil || job.Status != "completed" || job.Proposal == nil || job.Context == nil ||
+		job.Context.RootID != scope.Workflow ||
+		body.Hash != proposalHash(*job) {
+		respond(
+			w,
+			409,
+			map[string]string{"detail": "This exact proposal is not available for approval."},
+		)
 		return
 	}
 	if body.Revert {
@@ -203,7 +254,12 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request, c Conversation, s
 		respond(w, 200, c)
 		return
 	}
-	payload := map[string]any{"request_id": job.ID, "revision": job.Context.Revision, "approved": true, "proposal": job.Proposal}
+	payload := map[string]any{
+		"request_id": job.ID,
+		"revision":   job.Context.Revision,
+		"approved":   true,
+		"proposal":   job.Proposal,
+	}
 	var receipt ApplyReceipt
 	if err := s.Authoring.call(r.Context(), r, scope, payload, &receipt); err != nil {
 		failure(w, err)
@@ -215,15 +271,24 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request, c Conversation, s
 	} else if job.Proposal.Operation == "update" {
 		expectedChild = ""
 	}
-	if receipt.RequestID != id || receipt.ParentID != expectedParent || receipt.ChildID != expectedChild || !receipt.DraftOnly {
+	if receipt.RequestID != id || receipt.ParentID != expectedParent ||
+		receipt.ChildID != expectedChild ||
+		!receipt.DraftOnly {
 		failure(w, ErrWorkflowUnavailable)
 		return
 	}
 	s.recordApplyReceipt(w, r, c, scope, id, receipt, false)
 }
 
-func (s *Server) recordApplyReceipt(w http.ResponseWriter, r *http.Request, c Conversation, scope Scope, id string, receipt ApplyReceipt, reverted bool) {
-
+func (s *Server) recordApplyReceipt(
+	w http.ResponseWriter,
+	r *http.Request,
+	c Conversation,
+	scope Scope,
+	id string,
+	receipt ApplyReceipt,
+	reverted bool,
+) {
 	for attempt := 0; attempt < 12; attempt++ {
 		current, err := s.Store.Get(r.Context(), c.ID)
 		if err != nil {
@@ -265,9 +330,20 @@ func (s *Server) recordApplyReceipt(w http.ResponseWriter, r *http.Request, c Co
 
 // Restores server-retained pre-edit content without a model request. The owning
 // service checks the applied draft hash under its normal edit and CAS guards.
-func (s *Server) revert(w http.ResponseWriter, r *http.Request, c Conversation, scope Scope, job Job) {
-	if scope.Workflow == "" || job.Applied == nil || job.Proposal.Operation != "update" || job.Applied.ParentID != scope.Workflow {
-		respond(w, 409, map[string]string{"detail": "Only a saved Lumi edit to this workflow can be reverted."})
+func (s *Server) revert(
+	w http.ResponseWriter,
+	r *http.Request,
+	c Conversation,
+	scope Scope,
+	job Job,
+) {
+	if scope.Workflow == "" || job.Applied == nil || job.Proposal.Operation != "update" ||
+		job.Applied.ParentID != scope.Workflow {
+		respond(
+			w,
+			409,
+			map[string]string{"detail": "Only a saved Lumi edit to this workflow can be reverted."},
+		)
 		return
 	}
 	if job.Reverted != nil {
@@ -276,7 +352,11 @@ func (s *Server) revert(w http.ResponseWriter, r *http.Request, c Conversation, 
 	}
 	for _, other := range c.Jobs {
 		if other.Active() {
-			respond(w, 409, map[string]string{"detail": "Wait for Lumi to finish before reverting a draft."})
+			respond(
+				w,
+				409,
+				map[string]string{"detail": "Wait for Lumi to finish before reverting a draft."},
+			)
 			return
 		}
 	}
@@ -296,7 +376,14 @@ func (s *Server) revert(w http.ResponseWriter, r *http.Request, c Conversation, 
 		}
 	}
 	if len(before) == 0 {
-		respond(w, 409, map[string]string{"detail": "This older Lumi edit has no full draft snapshot. Restore it from workflow draft history."})
+		respond(
+			w,
+			409,
+			map[string]string{
+				"detail": "This older Lumi edit has no full draft snapshot. Restore it from " +
+					"workflow draft history.",
+			},
+		)
 		return
 	}
 	fresh, err := s.Authoring.Context(r.Context(), r, scope)
@@ -304,8 +391,15 @@ func (s *Server) revert(w http.ResponseWriter, r *http.Request, c Conversation, 
 		failure(w, err)
 		return
 	}
-	requestID := uuid.NewSHA1(uuid.NameSpaceOID, []byte("runloom-lumi-revert/"+c.ID+"/"+job.ID)).String()
-	payload := map[string]any{"request_id": requestID, "revision": fresh.Revision, "approved": true, "restore": true, "proposal": Proposal{Name: job.Proposal.Name, Operation: "update", Definition: before}}
+	requestID := uuid.NewSHA1(uuid.NameSpaceOID, []byte("runloom-lumi-revert/"+c.ID+"/"+job.ID)).
+		String()
+	payload := map[string]any{
+		"request_id": requestID,
+		"revision":   fresh.Revision,
+		"approved":   true,
+		"restore":    true,
+		"proposal":   Proposal{Name: job.Proposal.Name, Operation: "update", Definition: before},
+	}
 	if job.Applied.ParentHash != "" {
 		payload["expected_parent_hash"] = job.Applied.ParentHash
 	} else {
@@ -316,7 +410,9 @@ func (s *Server) revert(w http.ResponseWriter, r *http.Request, c Conversation, 
 		failure(w, err)
 		return
 	}
-	if receipt.RequestID != requestID || receipt.ParentID != scope.Workflow || receipt.ChildID != "" || !receipt.DraftOnly {
+	if receipt.RequestID != requestID || receipt.ParentID != scope.Workflow ||
+		receipt.ChildID != "" ||
+		!receipt.DraftOnly {
 		failure(w, ErrWorkflowUnavailable)
 		return
 	}

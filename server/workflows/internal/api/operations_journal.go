@@ -65,18 +65,22 @@ func recoveryHash(v any) string {
 	}
 	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }
+
 func chainKey(r store.RunRecord) string {
 	return recoveryHash([2]string{r.WorkflowID, r.TemporalRunID})
 }
+
 func policyKey(r store.RunRecord) string {
 	return fmt.Sprintf("%s@%d", r.DefinitionID, r.DefinitionVersion)
 }
+
 func (j recoveryJournal) policy(r store.RunRecord) recoveryPolicy {
 	if p, ok := j.Policies[policyKey(r)]; ok {
 		return p
 	}
 	return recoveryPolicy{Max: 3, Days: 7, Operators: []string{}}
 }
+
 func (j recoveryJournal) latest(r store.RunRecord) recoveryAttempt {
 	ids := j.Chains[chainKey(r)]
 	if len(ids) == 0 {
@@ -88,7 +92,14 @@ func (a recoveryAttempt) active() bool { return a.Status == "dispatching" || a.S
 func (a recoveryAttempt) closed() bool { return a.Status == "completed" || a.Status == "manual" }
 
 func (s *Server) readJournal(ctx context.Context) (recoveryJournal, int64, error) {
-	j := recoveryJournal{Digests: map[string]string{}, Policies: map[string]recoveryPolicy{}, Actions: map[string]recoveryAttempt{}, Previews: map[string]recoveryPreview{}, Chains: map[string][]string{}, Links: map[string]string{}}
+	j := recoveryJournal{
+		Digests:  map[string]string{},
+		Policies: map[string]recoveryPolicy{},
+		Actions:  map[string]recoveryAttempt{},
+		Previews: map[string]recoveryPreview{},
+		Chains:   map[string][]string{},
+		Links:    map[string]string{},
+	}
 	rows, rev, err := s.modules.Operations().Read(ctx)
 	if err == nil && len(rows) > 0 {
 		err = recordset.Decode(rows, &j)

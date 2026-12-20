@@ -4,13 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/access"
-	"github.com/itsneel/runloom/workflows/internal/budget"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"net/http"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/budget"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 func (g *Gateway) budgetPolicies(w http.ResponseWriter, r *http.Request) {
@@ -58,7 +59,8 @@ func (g *Gateway) budgetPolicies(w http.ResponseWriter, r *http.Request) {
 			code := 400
 			if errors.Is(err, store.ErrBudgetConflict) {
 				code = 409
-			} else if !errors.Is(err, store.ErrBudgetInput) && !errors.Is(err, store.ErrProjectNotFound) {
+			} else if !errors.Is(err, store.ErrBudgetInput) &&
+				!errors.Is(err, store.ErrProjectNotFound) {
 				code = 503
 				err = fmt.Errorf("budget policy storage unavailable; refresh before retrying")
 			}
@@ -75,7 +77,11 @@ func (g *Gateway) budgetPolicies(w http.ResponseWriter, r *http.Request) {
 	}
 	totals, err := store.MonthlyBudgetSpend(ctx, t.backend, c, now)
 	if err != nil {
-		writeError(w, 503, fmt.Errorf("monthly budget accounting unavailable; no partial totals returned"))
+		writeError(
+			w,
+			503,
+			fmt.Errorf("monthly budget accounting unavailable; no partial totals returned"),
+		)
 		return
 	}
 	definitions, err := t.backend.List()
@@ -98,13 +104,23 @@ func (g *Gateway) budgetPolicies(w http.ResponseWriter, r *http.Request) {
 		for _, project := range projects {
 			if p.Applies(project.ID, "") {
 				total := totals[project.ID]
-				alerts = append(alerts, budget.Evaluate(p, project.ID, project.Name, now, total.SpendUSD, total.Incomplete)...)
+				alerts = append(
+					alerts,
+					budget.Evaluate(
+						p,
+						project.ID,
+						project.Name,
+						now,
+						total.SpendUSD,
+						total.Incomplete,
+					)...)
 			}
 		}
 	}
 	sort.Slice(policies, func(i, j int) bool { return policies[i].Name < policies[j].Name })
 	sort.Slice(alerts, func(i, j int) bool {
-		return alerts[i].PolicyID+alerts[i].ProjectID+alerts[i].Reason < alerts[j].PolicyID+alerts[j].ProjectID+alerts[j].Reason
+		return alerts[i].PolicyID+alerts[i].ProjectID+alerts[i].Reason < alerts[j].PolicyID+
+			alerts[j].ProjectID+alerts[j].Reason
 	})
 	events, err := t.backend.ListAudit("", "", 100)
 	if err != nil {
@@ -125,5 +141,21 @@ func (g *Gateway) budgetPolicies(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	start, end := budget.Month(now)
-	writeJSON(w, 200, map[string]any{"items": policies, "projects": projects, "workflows": definitions, "spend": spend, "alerts": alerts, "events": budgetEvents, "changes": changes, "month": start.Format("2006-01"), "resets_at": end.Format(time.RFC3339), "currency": "USD", "timezone": "UTC"})
+	writeJSON(
+		w,
+		200,
+		map[string]any{
+			"items":     policies,
+			"projects":  projects,
+			"workflows": definitions,
+			"spend":     spend,
+			"alerts":    alerts,
+			"events":    budgetEvents,
+			"changes":   changes,
+			"month":     start.Format("2006-01"),
+			"resets_at": end.Format(time.RFC3339),
+			"currency":  "USD",
+			"timezone":  "UTC",
+		},
+	)
 }

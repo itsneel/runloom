@@ -8,8 +8,40 @@ import (
 	"strings"
 )
 
-var WebhookEvents = []string{"run.started", "run.completed", "run.failed", "run.cancelled", "run.terminated", "run.timed_out", "run.paused", "run.resumed", "node.scheduled", "node.started", "node.completed", "node.failed", "signal.received", "signal.handler_completed", "signal.handler_failed", "callback.waiting", "callback.received", "child.completed", "child.failed"}
-var WebhookFields = []string{"workflow_input", "workflow_output", "node_input", "node_output", "tags", "signal_payload", "callback_payload", "files", "actor"}
+var (
+	WebhookEvents = []string{
+		"run.started",
+		"run.completed",
+		"run.failed",
+		"run.cancelled",
+		"run.terminated",
+		"run.timed_out",
+		"run.paused",
+		"run.resumed",
+		"node.scheduled",
+		"node.started",
+		"node.completed",
+		"node.failed",
+		"signal.received",
+		"signal.handler_completed",
+		"signal.handler_failed",
+		"callback.waiting",
+		"callback.received",
+		"child.completed",
+		"child.failed",
+	}
+	WebhookFields = []string{
+		"workflow_input",
+		"workflow_output",
+		"node_input",
+		"node_output",
+		"tags",
+		"signal_payload",
+		"callback_payload",
+		"files",
+		"actor",
+	}
+)
 
 type Subscription struct {
 	ID               string      `json:"id"`
@@ -44,11 +76,14 @@ type HookPayload struct {
 	Body    map[string]any `json:"body,omitempty"`
 }
 
-var hookID = regexp.MustCompile("^[a-z][a-z0-9-]{0,63}$")
-var DestinationID = regexp.MustCompile("^wh_[a-z0-9-]{1,64}$")
+var (
+	hookID        = regexp.MustCompile("^[a-z][a-z0-9-]{0,63}$")
+	DestinationID = regexp.MustCompile("^wh_[a-z0-9-]{1,64}$")
+)
 
 func (p HookPolicy) Valid() bool {
-	return p.Attempts >= 0 && p.Attempts <= 30 && p.Timeout >= 0 && p.Timeout <= 60 && p.Age >= 0 && p.Age <= 72
+	return p.Attempts >= 0 && p.Attempts <= 30 && p.Timeout >= 0 && p.Timeout <= 60 && p.Age >= 0 &&
+		p.Age <= 72
 }
 
 var hookRef = regexp.MustCompile(`\$\{([^}]*)\}`)
@@ -59,7 +94,11 @@ func ValidateHooks(subs []Subscription, nodes map[string]bool) error {
 	}
 	seen := map[string]bool{}
 	for _, s := range subs {
-		if !hookID.MatchString(s.ID) || seen[s.ID] || len(s.Name) > 120 || !DestinationID.MatchString(s.Destination) || len(s.Events) == 0 || !s.Delivery.Valid() || !slices.Contains([]string{"", "self", "children", "tree"}, s.Scope) {
+		if !hookID.MatchString(s.ID) || seen[s.ID] || len(s.Name) > 120 ||
+			!DestinationID.MatchString(s.Destination) ||
+			len(s.Events) == 0 ||
+			!s.Delivery.Valid() ||
+			!slices.Contains([]string{"", "self", "children", "tree"}, s.Scope) {
 			return fmt.Errorf("invalid webhook subscription or duplicate id %q", s.ID)
 		}
 		seen[s.ID] = true
@@ -79,7 +118,8 @@ func ValidateHooks(subs []Subscription, nodes map[string]bool) error {
 			}
 		}
 		p := s.Payload
-		if !slices.Contains([]string{"", "standard", "custom"}, p.Mode) || (p.Mode == "custom") != (p.Body != nil) {
+		if !slices.Contains([]string{"", "standard", "custom"}, p.Mode) ||
+			(p.Mode == "custom") != (p.Body != nil) {
 			return fmt.Errorf("custom webhook payload requires a JSON object")
 		}
 		if p.Body == nil {
@@ -91,11 +131,20 @@ func ValidateHooks(subs []Subscription, nodes map[string]bool) error {
 		}
 		for _, match := range hookRef.FindAllSubmatch(raw, -1) {
 			path := string(match[1])
-			if !regexp.MustCompile(`^(input|event\.(type|id|data)|run\.(workflow_id|root_workflow_id|run_id|is_test)|steps\.[a-z0-9-]+\.output)(\.[a-zA-Z0-9_-]+)*$`).MatchString(path) {
+			if !regexp.MustCompile(
+				`^(input|event\.(type|id|data)|run\.(workflow_id|root_workflow_id|run_id|is` +
+					`_test)|steps\.[a-z0-9-]+\.output)(\.[a-zA-Z0-9_-]+)*$`,
+			).
+				MatchString(path) {
 				return fmt.Errorf("unsupported webhook expression %q", path)
 			}
 			for _, kind := range s.Events {
-				if strings.HasPrefix(path, "event.data.node") && !strings.HasPrefix(kind, "node.") && !strings.HasPrefix(kind, "child.") && !strings.HasPrefix(kind, "callback.") || strings.HasPrefix(path, "event.data.output") && !strings.HasSuffix(kind, ".completed") {
+				if strings.HasPrefix(path, "event.data.node") &&
+					!strings.HasPrefix(kind, "node.") &&
+					!strings.HasPrefix(kind, "child.") &&
+					!strings.HasPrefix(kind, "callback.") ||
+					strings.HasPrefix(path, "event.data.output") &&
+						!strings.HasSuffix(kind, ".completed") {
 					return fmt.Errorf("event %s does not expose %s", kind, path)
 				}
 			}

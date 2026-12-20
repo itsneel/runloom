@@ -13,8 +13,12 @@ import (
 
 var ErrMissingEnvironment = errors.New("missing team workflow variable")
 
-// EnvironmentRequest examines executable fields only. Code, SQL, names and schemas are literal; secret header selectors may reference env variables.
-func EnvironmentRequest(root model.Definition, children map[string]model.Definition) *model.EnvironmentRequest {
+// EnvironmentRequest examines executable fields only. Code, SQL, names and schemas are literal;
+// secret header selectors may reference env variables.
+func EnvironmentRequest(
+	root model.Definition,
+	children map[string]model.Definition,
+) *model.EnvironmentRequest {
 	paths, optionalPaths, bases := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	scan := func(value any, optional bool) {
 		for _, text := range promptMappingStrings(value) {
@@ -47,7 +51,14 @@ func EnvironmentRequest(root model.Definition, children map[string]model.Definit
 				scan(s.VectorSearch.Embedding, false)
 				scan(s.VectorSearch.Question, false)
 			}
-			for _, v := range []any{s.With, s.PromptInputs, s.Prompt, s.ReviewEvidence, s.SystemPrompt, s.Model} {
+			for _, v := range []any{
+				s.With,
+				s.PromptInputs,
+				s.Prompt,
+				s.ReviewEvidence,
+				s.SystemPrompt,
+				s.Model,
+			} {
 				scan(v, false)
 			}
 			if s.Type == "pause" || s.Type == "fail" {
@@ -92,7 +103,12 @@ func EnvironmentRequest(root model.Definition, children map[string]model.Definit
 				}
 			}
 			if mail := s.Email; mail != nil {
-				for _, list := range [][]string{mail.To, mail.CC, mail.BCC, {mail.Subject, mail.Text, mail.HTML, mail.ReplyTo}} {
+				for _, list := range [][]string{
+					mail.To,
+					mail.CC,
+					mail.BCC,
+					{mail.Subject, mail.Text, mail.HTML, mail.ReplyTo},
+				} {
 					for _, v := range list {
 						scan(v, false)
 					}
@@ -130,10 +146,17 @@ func EnvironmentRequest(root model.Definition, children map[string]model.Definit
 	if len(paths) == 0 && len(optionalPaths) == 0 {
 		return nil
 	}
-	return &model.EnvironmentRequest{Paths: slices.Sorted(maps.Keys(paths)), OptionalPaths: slices.Sorted(maps.Keys(optionalPaths)), URLBases: slices.Sorted(maps.Keys(bases))}
+	return &model.EnvironmentRequest{
+		Paths:         slices.Sorted(maps.Keys(paths)),
+		OptionalPaths: slices.Sorted(maps.Keys(optionalPaths)),
+		URLBases:      slices.Sorted(maps.Keys(bases)),
+	}
 }
 
-func SnapshotEnvironment(req model.EnvironmentRequest, values map[string]any) (map[string]any, error) {
+func SnapshotEnvironment(
+	req model.EnvironmentRequest,
+	values map[string]any,
+) (map[string]any, error) {
 	if values == nil {
 		values = map[string]any{}
 	}

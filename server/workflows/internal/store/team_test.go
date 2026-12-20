@@ -2,15 +2,21 @@ package store
 
 import (
 	"context"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/google/uuid"
-	"github.com/stretchr/testify/require"
 	"os"
 	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestTeamIsolation(t *testing.T) {
-	for _, test := range []struct{ driver, variable string }{{"file", ""}, {"postgres", "RUNLOOM_TEST_POSTGRES_URL"}, {"mongodb", "RUNLOOM_TEST_MONGODB_URL"}} {
+	for _, test := range []struct{ driver, variable string }{
+		{"file", ""},
+		{"postgres", "RUNLOOM_TEST_POSTGRES_URL"},
+		{"mongodb", "RUNLOOM_TEST_MONGODB_URL"},
+	} {
 		t.Run(test.driver, func(t *testing.T) {
 			url := os.Getenv(test.variable)
 			if test.variable != "" && url == "" {
@@ -18,16 +24,37 @@ func TestTeamIsolation(t *testing.T) {
 			}
 			ctx := context.Background()
 			root := t.TempDir()
-			first, err := OpenTeam(ctx, test.driver, url, "runloom_team_test", root, uuid.NewString())
+			first, err := OpenTeam(
+				ctx,
+				test.driver,
+				url,
+				"runloom_team_test",
+				root,
+				uuid.NewString(),
+			)
 			require.NoError(t, err)
 			defer first.Close(ctx)
-			second, err := OpenTeam(ctx, test.driver, url, "runloom_team_test", root, uuid.NewString())
+			second, err := OpenTeam(
+				ctx,
+				test.driver,
+				url,
+				"runloom_team_test",
+				root,
+				uuid.NewString(),
+			)
 			require.NoError(t, err)
 			defer second.Close(ctx)
 			legacy, err := Open(ctx, test.driver, url, "runloom_team_test", root)
 			require.NoError(t, err)
 			defer legacy.Close(ctx)
-			value := model.Definition{SchemaVersion: "1.0", ID: "same-id", Name: "First team", Steps: []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo"}}}
+			value := model.Definition{
+				SchemaVersion: "1.0",
+				ID:            "same-id",
+				Name:          "First team",
+				Steps: []model.Step{
+					{ID: "echo", Type: "activity", Activity: "runloom.echo"},
+				},
+			}
 			_, err = first.SaveDraft(value)
 			require.NoError(t, err)
 			_, err = first.Publish(value.ID)
@@ -56,19 +83,41 @@ func TestTeamIsolation(t *testing.T) {
 			got, err := first.Get(value.ID, nil)
 			require.NoError(t, err)
 			require.Equal(t, "First team", got.Name)
-			_, err = first.RecordRunStart(RunRecord{WorkflowID: "same-run", TemporalStatus: "running", Input: map[string]any{}})
+			_, err = first.RecordRunStart(
+				RunRecord{
+					WorkflowID:     "same-run",
+					TemporalStatus: "running",
+					Input:          map[string]any{},
+				},
+			)
 			require.NoError(t, err)
 			_, err = second.GetRun("same-run")
 			require.Error(t, err)
-			_, err = first.AppendAudit(AuditEvent{WorkflowID: "same-run", Actor: "first-team", EventType: "test"})
+			_, err = first.AppendAudit(
+				AuditEvent{WorkflowID: "same-run", Actor: "first-team", EventType: "test"},
+			)
 			require.NoError(t, err)
 			events, err := second.ListAudit("same-run", "", 10)
 			require.NoError(t, err)
 			require.Empty(t, events)
 			id := uuid.NewString()
-			_, err = first.AppendAudit(AuditEvent{EventID: id, WorkflowID: "retry-run", EventType: "workflow.started", Actor: "original"})
+			_, err = first.AppendAudit(
+				AuditEvent{
+					EventID:    id,
+					WorkflowID: "retry-run",
+					EventType:  "workflow.started",
+					Actor:      "original",
+				},
+			)
 			require.NoError(t, err)
-			_, err = first.AppendAudit(AuditEvent{EventID: id, WorkflowID: "retry-run", EventType: "workflow.started", Actor: "must-not-overwrite"})
+			_, err = first.AppendAudit(
+				AuditEvent{
+					EventID:    id,
+					WorkflowID: "retry-run",
+					EventType:  "workflow.started",
+					Actor:      "must-not-overwrite",
+				},
+			)
 			require.NoError(t, err)
 			events, err = first.ListAudit("retry-run", "", 10)
 			require.NoError(t, err)

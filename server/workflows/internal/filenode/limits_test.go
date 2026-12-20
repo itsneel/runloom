@@ -28,7 +28,7 @@ func TestDeploymentFileLimit(t *testing.T) {
 func TestFileSizeBoundariesAndAtomicCopy(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "team", "docs")
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	c := Connection{ID: "docs", Provider: "nfs", Container: "docs", Writable: true}
@@ -37,7 +37,7 @@ func TestFileSizeBoundariesAndAtomicCopy(t *testing.T) {
 		return Execute(context.Background(), c, "team", "", root, op, cap)
 	}
 	file := filepath.Join(dir, "input.csv")
-	if err := os.WriteFile(file, []byte("input"), 0600); err != nil {
+	if err := os.WriteFile(file, []byte("input"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	read := Operation{Action: "read", Path: "input.csv", AllowedExtensions: []string{".csv"}}
@@ -55,12 +55,18 @@ func TestFileSizeBoundariesAndAtomicCopy(t *testing.T) {
 			}
 		} else {
 			encoded, err := json.Marshal(got)
-			if err != nil || len(encoded) > 200 || got.Content != nil || got.ConnectionID != c.ID || got.SizeBytes != size {
+			if err != nil || len(encoded) > 200 || got.Content != nil || got.ConnectionID != c.ID ||
+				got.SizeBytes != size {
 				t.Fatal("expected only a storage reference", err)
 			}
 		}
 	}
-	copyOp := Operation{Action: "write", Path: "result.csv", SourcePath: "input.csv", AllowedExtensions: []string{".CSV"}}
+	copyOp := Operation{
+		Action:            "write",
+		Path:              "result.csv",
+		SourcePath:        "input.csv",
+		AllowedExtensions: []string{".CSV"},
+	}
 	if _, err := run(copyOp, DefaultMaxBytes); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +75,7 @@ func TestFileSizeBoundariesAndAtomicCopy(t *testing.T) {
 	if err != nil || info.Size() != DefaultMaxBytes {
 		t.Fatal("large copy incomplete", err)
 	}
-	if err = os.WriteFile(dest, []byte("original"), 0600); err != nil {
+	if err = os.WriteFile(dest, []byte("original"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err = os.Truncate(file, DefaultMaxBytes+1); err != nil {
@@ -90,7 +96,19 @@ func TestFileSizeBoundariesAndAtomicCopy(t *testing.T) {
 	if data, err := os.ReadFile(dest); err != nil || string(data) != "original" {
 		t.Fatal("destination changed", err)
 	}
-	if _, err = run(Operation{Action: "write", Path: "result.csv", Content: "YWJjZA==", MaxSizeBytes: &nodeLimit, AllowedExtensions: []string{".csv"}}, DefaultMaxBytes); !errors.Is(err, ErrFileSize) {
+	if _, err = run(
+		Operation{
+			Action:            "write",
+			Path:              "result.csv",
+			Content:           "YWJjZA==",
+			MaxSizeBytes:      &nodeLimit,
+			AllowedExtensions: []string{".csv"},
+		},
+		DefaultMaxBytes,
+	); !errors.Is(
+		err,
+		ErrFileSize,
+	) {
 		t.Fatal(err)
 	}
 }
@@ -101,9 +119,15 @@ func TestStreamRejectsOversizeBeforeDestinationWrite(t *testing.T) {
 		if action == "write" {
 			op.SourcePath = "src.csv"
 		}
-		_, err := transfer(context.Background(), op, InlineBytes+5, func(string) (io.ReadCloser, error) {
-			return io.NopCloser(strings.NewReader(strings.Repeat("a", InlineBytes+6))), nil
-		}, func(io.ReadSeeker) error { t.Fatal("published oversized stream"); return nil })
+		_, err := transfer(
+			context.Background(),
+			op,
+			InlineBytes+5,
+			func(string) (io.ReadCloser, error) {
+				return io.NopCloser(strings.NewReader(strings.Repeat("a", InlineBytes+6))), nil
+			},
+			func(io.ReadSeeker) error { t.Fatal("published oversized stream"); return nil },
+		)
 		if !errors.Is(err, ErrFileSize) {
 			t.Fatal(action, err)
 		}
@@ -113,7 +137,12 @@ func TestStreamRejectsOversizeBeforeDestinationWrite(t *testing.T) {
 func TestFileOperationsRequireExtensions(t *testing.T) {
 	for _, action := range []string{"list", "read", "write", "delete"} {
 		for _, extensions := range [][]string{nil, {}, {""}, {" "}, {"*"}} {
-			op := Operation{ConnectionID: "docs", Action: action, Path: "report.csv", AllowedExtensions: extensions}
+			op := Operation{
+				ConnectionID:      "docs",
+				Action:            action,
+				Path:              "report.csv",
+				AllowedExtensions: extensions,
+			}
 			for _, resolved := range []bool{false, true} {
 				if op.Validate(resolved) == nil {
 					t.Errorf("%s accepted %q (resolved=%v)", action, extensions, resolved)
@@ -124,7 +153,11 @@ func TestFileOperationsRequireExtensions(t *testing.T) {
 }
 
 func TestFileExtensionRules(t *testing.T) {
-	op := Operation{ConnectionID: "docs", Path: "reports/old.Tar.GZ", AllowedExtensions: []string{".csv", ".tar.gz"}}
+	op := Operation{
+		ConnectionID:      "docs",
+		Path:              "reports/old.Tar.GZ",
+		AllowedExtensions: []string{".csv", ".tar.gz"},
+	}
 	for _, action := range []string{"read", "write", "delete"} {
 		op.Action = action
 		op.Path = "reports/old.Tar.GZ"
@@ -153,18 +186,26 @@ func TestFileExtensionRules(t *testing.T) {
 	}
 	root := t.TempDir()
 	dir := filepath.Join(root, "team", "docs")
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"a.txt", "A.CSV", "a.csv.bak"} {
-		if err := os.WriteFile(filepath.Join(dir, name), nil, 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	op.Action = "list"
 	op.AllowedExtensions = []string{".csv"}
 	op.Path = "."
-	got, err := Execute(context.Background(), Connection{ID: "docs", Provider: "nfs", Container: "docs"}, "team", "", root, op, DefaultMaxBytes)
+	got, err := Execute(
+		context.Background(),
+		Connection{ID: "docs", Provider: "nfs", Container: "docs"},
+		"team",
+		"",
+		root,
+		op,
+		DefaultMaxBytes,
+	)
 	if err != nil || len(got.Entries) != 1 || got.Entries[0] != "A.CSV" {
 		t.Fatal(got, err)
 	}

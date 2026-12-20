@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/itsneel/runloom/auth/internal/store"
-	"github.com/stretchr/testify/require"
 )
 
 func TestSystemWorkflowsOnlyPlatformAdmins(t *testing.T) {
@@ -47,19 +48,35 @@ func TestSystemWorkflowsOnlyPlatformAdmins(t *testing.T) {
 			return store.ErrNotFound
 		}
 		if q.History {
-			if q.Since == nil || time.Since(*q.Since) < time.Hour || time.Since(*q.Since) > time.Hour+time.Minute {
+			if q.Since == nil || time.Since(*q.Since) < time.Hour ||
+				time.Since(*q.Since) > time.Hour+time.Minute {
 				return errors.New("unexpected default window")
 			}
 			if q.Before == nil {
 				return errors.New("sensitive upstream failure")
 			}
-			return json.Unmarshal([]byte(`{"items":[{"run_id":"one","status":"failed","payload":"secret","failure":"raw detail"}]}`), out)
+			return json.Unmarshal(
+				[]byte(
+					`{"items":[{"run_id":"one","status":"failed","payload":"secret",`+
+						`"failure":"raw detail"}]}`,
+				),
+				out,
+			)
 		}
-		return json.Unmarshal([]byte(`{"id":"one","team":"forged","notes":"secret","paused":true}`), out)
+		return json.Unmarshal(
+			[]byte(`{"id":"one","team":"forged","notes":"secret","paused":true}`),
+			out,
+		)
 	}
 	response := get("outsider", "")
 	require.Equal(t, 200, response.Code)
-	require.JSONEq(t, `{"items":[{"id":"one","team":"Engineering","organization":"Example","team_id":"team","paused":true,"interval_seconds":0}],"total_teams":2,"limit":20,"offset":0,"unavailable":0}`, response.Body.String())
+	require.JSONEq(
+		t,
+		`{"items":[{"id":"one","team":"Engineering","organization":"Example",`+
+			`"team_id":"team","paused":true,"interval_seconds":0}],"total_teams":2,`+
+			`"limit":20,"offset":0,"unavailable":0}`,
+		response.Body.String(),
+	)
 	require.Equal(t, 400, get("outsider", "?offset=-1").Code)
 	require.Equal(t, 400, get("outsider", "/team/runs?before=bad").Code)
 	require.Equal(t, 400, get("outsider", "/team/runs?window=1m").Code)

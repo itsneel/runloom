@@ -22,6 +22,7 @@ func ChildOrganizationLimit(s State) int {
 	}
 	return *s.MaxChildOrganizations
 }
+
 func (d *Directory) SetChildOrganizationLimit(ctx context.Context, actor User, limit int) error {
 	if limit < 0 || limit > 10 {
 		return invalid("child organization limit must be between 0 and 10")
@@ -32,10 +33,20 @@ func (d *Directory) SetChildOrganizationLimit(ctx context.Context, actor User, l
 		}
 		previous := ChildOrganizationLimit(*s)
 		s.MaxChildOrganizations = &limit
-		s.PlatformEvents = append(s.PlatformEvents, PlatformEvent{Actor: actor.ID, Target: "organization_child_limit", Action: "organization.child_limit.changed", Reason: fmt.Sprintf("Child limit changed from %d to %d", previous, limit), CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+		s.PlatformEvents = append(
+			s.PlatformEvents,
+			PlatformEvent{
+				Actor:     actor.ID,
+				Target:    "organization_child_limit",
+				Action:    "organization.child_limit.changed",
+				Reason:    fmt.Sprintf("Child limit changed from %d to %d", previous, limit),
+				CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+			},
+		)
 		return nil
 	})
 }
+
 func (d *Directory) RenameOrganization(ctx context.Context, actor User, id, name string) error {
 	name, err := cleanName(name)
 	if err != nil {
@@ -84,14 +95,26 @@ func Hierarchy(s State, user, id string) (OrganizationHierarchy, error) {
 		}
 	}
 	summary := func(o Organization) OrganizationSummary {
-		return OrganizationSummary{ID: o.ID, Name: o.Name, ParentID: o.ParentID, Role: OrgRole(s, o.ID, user)}
+		return OrganizationSummary{
+			ID:       o.ID,
+			Name:     o.Name,
+			ParentID: o.ParentID,
+			Role:     OrgRole(s, o.ID, user),
+		}
 	}
-	out := OrganizationHierarchy{Root: summary(root), Children: []OrganizationSummary{}, MaxChildren: OrganizationChildLimit(s, root.ID)}
+	out := OrganizationHierarchy{
+		Root:        summary(root),
+		Children:    []OrganizationSummary{},
+		MaxChildren: OrganizationChildLimit(s, root.ID),
+	}
 	for _, o := range s.Orgs {
 		if o.ParentID == root.ID {
 			out.Children = append(out.Children, summary(o))
 		}
 	}
-	sort.Slice(out.Children, func(i, j int) bool { return out.Children[i].Name < out.Children[j].Name })
+	sort.Slice(
+		out.Children,
+		func(i, j int) bool { return out.Children[i].Name < out.Children[j].Name },
+	)
 	return out, nil
 }

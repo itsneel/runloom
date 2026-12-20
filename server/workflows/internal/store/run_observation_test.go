@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestRunObservationOrderingAndFullPagination(t *testing.T) {
@@ -37,7 +38,9 @@ func TestRunObservationOrderingAndFullPagination(t *testing.T) {
 			require.NoError(t, err)
 			defer b.Close(ctx)
 			for i := 0; i < 251; i++ {
-				_, err = b.RecordRunStart(RunRecord{WorkflowID: fmt.Sprintf("run-%03d", i), TemporalStatus: "running"})
+				_, err = b.RecordRunStart(
+					RunRecord{WorkflowID: fmt.Sprintf("run-%03d", i), TemporalStatus: "running"},
+				)
 				require.NoError(t, err)
 			}
 			seen := map[string]bool{}
@@ -63,7 +66,13 @@ func TestRunObservationOrderingAndFullPagination(t *testing.T) {
 			changed, err = b.ObserveRun(ctx, "run-000", "running", state, now.Add(3*time.Second))
 			require.NoError(t, err)
 			require.False(t, changed)
-			changed, err = b.ObserveRun(ctx, "run-000", "running", &model.RunState{Status: "running"}, now.Add(time.Second))
+			changed, err = b.ObserveRun(
+				ctx,
+				"run-000",
+				"running",
+				&model.RunState{Status: "running"},
+				now.Add(time.Second),
+			)
 			require.NoError(t, err)
 			require.False(t, changed, "unchanged newer observation must advance watermark")
 			_, err = b.ObserveRun(ctx, "run-000", "completed", nil, now.Add(4*time.Second))

@@ -3,19 +3,26 @@ package definition
 import (
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestNestedConfigurationReferences(t *testing.T) {
 	leaf := model.Step{
 		Integration: &model.Integration{Secret: "billing-key"},
-		If:          &model.ConditionExpression{Operator: "exists", Left: "${env.SETTINGS.enabled}"},
+		If: &model.ConditionExpression{
+			Operator: "exists",
+			Left:     "${env.SETTINGS.enabled}",
+		},
 	}
 	then := model.Step{Then: []model.Step{leaf}}
 	parallel := model.Step{Branches: []model.Branch{{Steps: []model.Step{then}}}}
 	handler := model.SignalHandler{Steps: []model.Step{{Else: []model.Step{parallel}}}}
-	d := model.Definition{Description: "${env.UNUSED}", SignalHandlers: []model.SignalHandler{handler}}
+	d := model.Definition{
+		Description:    "${env.UNUSED}",
+		SignalHandlers: []model.SignalHandler{handler},
+	}
 	require.True(t, UsesSecret(d, "billing-key"))
 	require.False(t, UsesSecret(d, "billing"))
 	require.True(t, UsesEnvironmentVariable(d, "SETTINGS"))
@@ -30,7 +37,11 @@ func TestNestedConfigurationReferences(t *testing.T) {
 			HTTP: &model.HTTPRequest{
 				URL: "https://api.example.com/jobs", Method: "POST",
 				SecretHeaders: map[string]model.SecretHeader{
-					"Authorization": {Secret: "${input.secret_name}", Prefix: "Bearer ", AllowedSecrets: []string{"billing-key", "orders-key"}},
+					"Authorization": {
+						Secret:         "${input.secret_name}",
+						Prefix:         "Bearer ",
+						AllowedSecrets: []string{"billing-key", "orders-key"},
+					},
 				},
 			},
 		}},

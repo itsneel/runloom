@@ -7,12 +7,20 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/stretchr/testify/require"
 )
 
-func transferCall(t *testing.T, f *consumerFixture, user, team, method, path string, body any, status int, out any) {
+func transferCall(
+	t *testing.T,
+	f *consumerFixture,
+	user, team, method, path string,
+	body any,
+	status int,
+	out any,
+) {
 	t.Helper()
 	raw, err := json.Marshal(body)
 	require.NoError(t, err)
@@ -34,20 +42,83 @@ func TestPromoteBetweenIndependentInstances(t *testing.T) {
 	require.NoError(t, err)
 	to, err := prod.g.tenant(ctx, prod.team)
 	require.NoError(t, err)
-	parent := model.Definition{SchemaVersion: "1.0", ID: "intake", Name: "Intake", Steps: []model.Step{{ID: "invoke", Type: "subworkflow", DefinitionID: "child", Version: 1, With: map[string]any{"name": "Example"}}}, Output: "${env.REGION}"}
-	parent.Layout = &model.CanvasLayout{Positions: map[string]model.CanvasPoint{},
-		Notes:    []model.CanvasNote{{ID: "help", Title: "Info", Color: "amber", Pin: "invoke", Position: &model.CanvasPoint{Y: -180}, Width: 230, Height: 130}},
-		Sections: []model.CanvasSection{{ID: "part", Title: "Delegate", Color: "blue", Members: []string{"invoke"}, Collapsed: true}}}
+	parent := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "intake",
+		Name:          "Intake",
+		Steps: []model.Step{
+			{
+				ID:           "invoke",
+				Type:         "subworkflow",
+				DefinitionID: "child",
+				Version:      1,
+				With:         map[string]any{"name": "Example"},
+			},
+		},
+		Output: "${env.REGION}",
+	}
+	parent.Layout = &model.CanvasLayout{
+		Positions: map[string]model.CanvasPoint{},
+		Notes: []model.CanvasNote{
+			{
+				ID:       "help",
+				Title:    "Info",
+				Color:    "amber",
+				Pin:      "invoke",
+				Position: &model.CanvasPoint{Y: -180},
+				Width:    230,
+				Height:   130,
+			},
+		},
+		Sections: []model.CanvasSection{
+			{
+				ID:        "part",
+				Title:     "Delegate",
+				Color:     "blue",
+				Members:   []string{"invoke"},
+				Collapsed: true,
+			},
+		},
+	}
 	_, err = from.backend.SaveDraft(parent)
 	require.NoError(t, err)
 	_, err = from.backend.Publish(parent.ID)
 	require.NoError(t, err)
 	var release workflowRelease
-	transferCall(t, stage, "admin", stage.team, "GET", "definitions/intake/release?version=1", nil, 200, &release)
+	transferCall(
+		t,
+		stage,
+		"admin",
+		stage.team,
+		"GET",
+		"definitions/intake/release?version=1",
+		nil,
+		200,
+		&release,
+	)
 	require.Contains(t, release.Children, "child@1")
 	require.Contains(t, release.Requirements, "variable env.REGION")
-	transferCall(t, stage, "admin", stage.team, "GET", "definitions/intake/release?version=0", nil, 400, nil)
-	b := transferRequest{Mode: "import", Release: &release, Team: prod.team, Project: "default", SourceID: "intake", Version: 1, ID: "intake", Name: "Intake"}
+	transferCall(
+		t,
+		stage,
+		"admin",
+		stage.team,
+		"GET",
+		"definitions/intake/release?version=0",
+		nil,
+		400,
+		nil,
+	)
+	b := transferRequest{
+		Mode:     "import",
+		Release:  &release,
+		Team:     prod.team,
+		Project:  "default",
+		SourceID: "intake",
+		Version:  1,
+		ID:       "intake",
+		Name:     "Intake",
+	}
 	var preview struct {
 		Warnings  []string
 		Proposed  model.Definition
@@ -91,7 +162,17 @@ func TestPromoteBetweenIndependentInstances(t *testing.T) {
 	require.NoError(t, err)
 	_, err = from.backend.Publish(parent.ID)
 	require.NoError(t, err)
-	transferCall(t, stage, "admin", stage.team, "GET", "definitions/intake/release?version=2", nil, 200, &release)
+	transferCall(
+		t,
+		stage,
+		"admin",
+		stage.team,
+		"GET",
+		"definitions/intake/release?version=2",
+		nil,
+		200,
+		&release,
+	)
 	b.Version = 2
 	b.Name = parent.Name
 	b.ID = "another-target" // Later promotions must reuse the original destination.
@@ -111,12 +192,31 @@ func TestPromoteBetweenIndependentInstances(t *testing.T) {
 func TestImportAsNewOrUpgradeSelectedWorkflow(t *testing.T) {
 	f := newConsumerFixture(t)
 	var release workflowRelease
-	transferCall(t, f, "admin", f.team, "GET", "definitions/main/release?version=1", nil, 200, &release)
+	transferCall(
+		t,
+		f,
+		"admin",
+		f.team,
+		"GET",
+		"definitions/main/release?version=1",
+		nil,
+		200,
+		&release,
+	)
 	tenant, err := f.g.tenant(t.Context(), f.team)
 	require.NoError(t, err)
 	project, err := tenant.backend.CreateProject(t.Context(), "Imports")
 	require.NoError(t, err)
-	b := transferRequest{Mode: "import", Team: f.team, Project: project.ID, Release: &release, SourceID: "main", Version: 1, Name: "Copy", ID: "legacy-target"}
+	b := transferRequest{
+		Mode:     "import",
+		Team:     f.team,
+		Project:  project.ID,
+		Release:  &release,
+		SourceID: "main",
+		Version:  1,
+		Name:     "Copy",
+		ID:       "legacy-target",
+	}
 	var p struct {
 		Current   *model.Definition
 		Proposed  model.Definition
@@ -207,12 +307,40 @@ func TestDuplicateWorkflowTeamAndProjectPermissions(t *testing.T) {
 	version := 0
 	main, err := source.backend.Get("main", &version)
 	require.NoError(t, err)
-	main.Layout = &model.CanvasLayout{Positions: map[string]model.CanvasPoint{},
-		Notes:    []model.CanvasNote{{ID: "help", Title: "Info", Color: "amber", Pin: "@trigger", Position: &model.CanvasPoint{Y: -180}, Width: 230, Height: 130}},
-		Sections: []model.CanvasSection{{ID: "part", Title: "Start", Color: "blue", Members: []string{"@trigger"}, Collapsed: true}}}
+	main.Layout = &model.CanvasLayout{
+		Positions: map[string]model.CanvasPoint{},
+		Notes: []model.CanvasNote{
+			{
+				ID:       "help",
+				Title:    "Info",
+				Color:    "amber",
+				Pin:      "@trigger",
+				Position: &model.CanvasPoint{Y: -180},
+				Width:    230,
+				Height:   130,
+			},
+		},
+		Sections: []model.CanvasSection{
+			{
+				ID:        "part",
+				Title:     "Start",
+				Color:     "blue",
+				Members:   []string{"@trigger"},
+				Collapsed: true,
+			},
+		},
+	}
 	_, err = source.backend.SaveDraft(main)
 	require.NoError(t, err)
-	b := transferRequest{Mode: "duplicate", SourceID: "main", Version: 0, ID: "copy", Name: "Copy", Team: f.team, Project: "default"}
+	b := transferRequest{
+		Mode:     "duplicate",
+		SourceID: "main",
+		Version:  0,
+		ID:       "copy",
+		Name:     "Copy",
+		Team:     f.team,
+		Project:  "default",
+	}
 	var p struct {
 		Expected string
 		Problems []string
@@ -272,7 +400,6 @@ func TestDuplicateWorkflowTeamAndProjectPermissions(t *testing.T) {
 	require.NotEqual(t, b.SourceID, fresh.Proposed.ID)
 	b.ID, b.Expected = fresh.Proposed.ID, fresh.Expected
 	transferCall(t, f, "editor", f.team, "POST", "transfers/apply", b, 200, nil)
-
 }
 
 func TestTwoProjectsPinTheSameSharedWorkflow(t *testing.T) {
@@ -288,7 +415,13 @@ func TestTwoProjectsPinTheSameSharedWorkflow(t *testing.T) {
 		project, err := tenant.backend.CreateProject(ctx, id)
 		require.NoError(t, err)
 		parent := model.Definition{SchemaVersion: "1.0", ID: id, Name: id, Steps: []model.Step{
-			{ID: "review", Type: "subworkflow", DefinitionID: "child", Version: 1, With: map[string]any{"name": "Example"}},
+			{
+				ID:           "review",
+				Type:         "subworkflow",
+				DefinitionID: "child",
+				Version:      1,
+				With:         map[string]any{"name": "Example"},
+			},
 		}}
 		_, err = tenant.backend.SaveDraft(parent)
 		require.NoError(t, err)
@@ -304,7 +437,17 @@ func TestTwoProjectsPinTheSameSharedWorkflow(t *testing.T) {
 	transferCall(t, f, "admin", f.team, "POST", "definitions/child/publish", nil, 200, nil)
 	for _, id := range parents {
 		var release workflowRelease
-		transferCall(t, f, "admin", f.team, "GET", "definitions/"+id+"/release?version=1", nil, 200, &release)
+		transferCall(
+			t,
+			f,
+			"admin",
+			f.team,
+			"GET",
+			"definitions/"+id+"/release?version=1",
+			nil,
+			200,
+			&release,
+		)
 		require.Len(t, release.Children, 1)
 		require.Equal(t, "child", release.Children["child@1"].Name)
 	}
@@ -321,7 +464,11 @@ func TestReleaseRequirementsIncludeAllowedSecretsNotExpression(t *testing.T) {
 			HTTP: &model.HTTPRequest{
 				URL: "https://api.example.com/jobs", Method: "POST",
 				SecretHeaders: map[string]model.SecretHeader{
-					"Authorization": {Secret: "${input.secret_name}", Prefix: "Bearer ", AllowedSecrets: []string{"billing-key", "orders-key"}},
+					"Authorization": {
+						Secret:         "${input.secret_name}",
+						Prefix:         "Bearer ",
+						AllowedSecrets: []string{"billing-key", "orders-key"},
+					},
 				},
 			},
 		}},
@@ -331,7 +478,17 @@ func TestReleaseRequirementsIncludeAllowedSecretsNotExpression(t *testing.T) {
 	_, err = tenant.backend.Publish(wf.ID)
 	require.NoError(t, err)
 	var release workflowRelease
-	transferCall(t, f, "admin", f.team, "GET", "definitions/dyn-secret-export/release?version=1", nil, 200, &release)
+	transferCall(
+		t,
+		f,
+		"admin",
+		f.team,
+		"GET",
+		"definitions/dyn-secret-export/release?version=1",
+		nil,
+		200,
+		&release,
+	)
 	require.Contains(t, release.Requirements, "secret billing-key")
 	require.Contains(t, release.Requirements, "secret orders-key")
 	require.NotContains(t, release.Requirements, "secret ${input.secret_name}")

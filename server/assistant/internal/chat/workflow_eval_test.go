@@ -92,7 +92,9 @@ func TestLumiWorkflowEval(t *testing.T) {
 			authoring := &AuthoringContext{AuthoringVersion: 2, SaveDraft: true}
 			if tc.Outcome == "update" {
 				authoring.RootID = root
-				authoring.Workflows, err = json.Marshal([]any{map[string]any{"id": root, "definition": suite.Draft}})
+				authoring.Workflows, err = json.Marshal(
+					[]any{map[string]any{"id": root, "definition": suite.Draft}},
+				)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -101,13 +103,21 @@ func TestLumiWorkflowEval(t *testing.T) {
 			defer cancel()
 			var result *Proposal
 			var response strings.Builder
-			err := p.StreamAuthoring(ctx, Scope{Workflow: authoring.RootID}, authoring, []Message{{Role: "user", Content: tc.Prompt}}, func(s string) error { response.WriteString(s); return nil }, func(v *Proposal) { result = v })
+			err := p.StreamAuthoring(
+				ctx,
+				Scope{Workflow: authoring.RootID},
+				authoring,
+				[]Message{{Role: "user", Content: tc.Prompt}},
+				func(s string) error { response.WriteString(s); return nil },
+				func(v *Proposal) { result = v },
+			)
 			if err != nil {
 				t.Fatalf("generation/validation: %v", err)
 			}
 			if tc.Outcome == "question" {
 				term, _ := tc.Expect["question_contains"].(string)
-				if term == "" || result != nil || !strings.Contains(strings.ToLower(response.String()), strings.ToLower(term)) {
+				if term == "" || result != nil ||
+					!strings.Contains(strings.ToLower(response.String()), strings.ToLower(term)) {
 					t.Fatal("expected clarification about the missing connection and no draft")
 				}
 				return
@@ -156,11 +166,37 @@ func replayTool(t *testing.T, name string, args any) *Provider {
 		writeEvalTool(w, name, args)
 	}))
 	t.Cleanup(server.Close)
-	return &Provider{BaseURL: server.URL, Model: "scripted", Client: server.Client(), MaxTokens: 4096}
+	return &Provider{
+		BaseURL:   server.URL,
+		Model:     "scripted",
+		Client:    server.Client(),
+		MaxTokens: 4096,
+	}
 }
 
 func writeEvalTool(w http.ResponseWriter, name string, args any) {
 	raw, _ := json.Marshal(args)
-	event, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"delta": map[string]any{"tool_calls": []any{map[string]any{"index": 0, "id": "eval", "type": "function", "function": map[string]string{"name": name, "arguments": string(raw)}}}}, "finish_reason": "tool_calls"}}})
+	event, _ := json.Marshal(
+		map[string]any{
+			"choices": []any{
+				map[string]any{
+					"delta": map[string]any{
+						"tool_calls": []any{
+							map[string]any{
+								"index": 0,
+								"id":    "eval",
+								"type":  "function",
+								"function": map[string]string{
+									"name":      name,
+									"arguments": string(raw),
+								},
+							},
+						},
+					},
+					"finish_reason": "tool_calls",
+				},
+			},
+		},
+	)
 	fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", event)
 }

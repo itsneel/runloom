@@ -40,16 +40,212 @@ func integrationRoutes() []integrationRoute {
 	}
 	cursor := IntegrationParameter{"cursor", "Next-page token (optional)", "string", false}
 	return []integrationRoute{
-		{IntegrationSpec: IntegrationSpec{"sheets-read", "Google Sheets", "Read cells", "Read one bounded range; spreadsheet access token required.", []IntegrationParameter{text("spreadsheet", "Spreadsheet ID"), text("range", "A1 range")}, "https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/get", false}, method: "GET", endpoint: "https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet}/values/{range}", path: []string{"spreadsheet", "range"}},
-		{IntegrationSpec: IntegrationSpec{"sheets-append", "Google Sheets", "Append rows", "Appends RAW values without interpreting formulas. One attempt.", []IntegrationParameter{text("spreadsheet", "Spreadsheet ID"), text("range", "A1 range"), {"values", "Rows (JSON array of arrays)", "array", true}}, "https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/append", true}, method: "POST", endpoint: "https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet}/values/{range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", path: []string{"spreadsheet", "range"}, body: map[string]any{"values": "${parameters.values}", "majorDimension": "ROWS"}},
-		{IntegrationSpec: IntegrationSpec{"drive-list", "Google Drive", "List files", "One page of at most 100 file metadata records; does not download contents.", []IntegrationParameter{{"query", "Drive search query (optional)", "string", false}, cursor}, "https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list", false}, method: "GET", endpoint: "https://www.googleapis.com/drive/v3/files?pageSize=100&fields=nextPageToken,files(id,name,mimeType)", query: [][2]string{{"query", "q"}, {"cursor", "pageToken"}}},
-		{IntegrationSpec: IntegrationSpec{"gmail-list", "Gmail", "List messages", "One page of at most 100 message IDs. Requires a Gmail access token.", []IntegrationParameter{{"query", "Gmail search query (optional)", "string", false}, cursor}, "https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list", false}, method: "GET", endpoint: "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100", query: [][2]string{{"query", "q"}, {"cursor", "pageToken"}}},
-		{IntegrationSpec: IntegrationSpec{"calendar-list", "Google Calendar", "List events", "One page of at most 100 events.", []IntegrationParameter{text("calendar", "Calendar ID (primary for your calendar)"), cursor}, "https://developers.google.com/workspace/calendar/api/v3/reference/events/list", false}, method: "GET", endpoint: "https://www.googleapis.com/calendar/v3/calendars/{calendar}/events?maxResults=100", path: []string{"calendar"}, query: [][2]string{{"cursor", "pageToken"}}},
-		{IntegrationSpec: IntegrationSpec{"slack-send", "Slack", "Send message", "Requires a bot token with chat:write and access to the channel.", []IntegrationParameter{text("channel", "Channel ID"), text("text", "Message")}, "https://docs.slack.dev/reference/methods/chat.postMessage/", true}, method: "POST", endpoint: "https://slack.com/api/chat.postMessage", body: map[string]any{"channel": "${parameters.channel}", "text": "${parameters.text}", "unfurl_links": false, "unfurl_media": false}},
-		{IntegrationSpec: IntegrationSpec{"teams-send", "Microsoft Teams", "Send channel message", "Requires a delegated Graph token with channel message permission; ordinary app-only sending is not supported.", []IntegrationParameter{text("team", "Microsoft team ID"), text("channel", "Channel ID"), text("text", "Message")}, "https://learn.microsoft.com/en-us/graph/api/channel-post-messages?view=graph-rest-1.0", true}, method: "POST", endpoint: "https://graph.microsoft.com/v1.0/teams/{team}/channels/{channel}/messages", path: []string{"team", "channel"}, body: map[string]any{"body": map[string]any{"contentType": "text", "content": "${parameters.text}"}}},
-		{IntegrationSpec: IntegrationSpec{"outlook-send", "Microsoft Outlook", "Send email", "Sends from the delegated signed-in user's mailbox. Requires Mail.Send; acceptance is not proof of delivery.", []IntegrationParameter{text("to", "Recipient email"), text("subject", "Subject"), text("text", "Message")}, "https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0", true}, method: "POST", endpoint: "https://graph.microsoft.com/v1.0/me/sendMail", body: map[string]any{"message": map[string]any{"subject": "${parameters.subject}", "body": map[string]any{"contentType": "Text", "content": "${parameters.text}"}, "toRecipients": []any{map[string]any{"emailAddress": map[string]any{"address": "${parameters.to}"}}}}, "saveToSentItems": true}},
-		{IntegrationSpec: IntegrationSpec{"notion-search", "Notion", "Search pages", "Search shared content by title, returning one page. Requires a Notion integration token.", []IntegrationParameter{{"query", "Title search (optional)", "string", false}, cursor}, "https://developers.notion.com/reference/post-search", false}, method: "POST", endpoint: "https://api.notion.com/v1/search", headers: map[string]string{"Notion-Version": "2026-03-11"}, body: map[string]any{"page_size": 100}},
-		{IntegrationSpec: IntegrationSpec{"hubspot-contacts", "HubSpot", "List contacts", "One page of at most 100 contacts. Requires a token with contact read access.", []IntegrationParameter{cursor}, "https://developers.hubspot.com/docs/api-reference/legacy/crm/objects/contacts/guide", false}, method: "GET", endpoint: "https://api.hubapi.com/crm/v3/objects/contacts?limit=100", query: [][2]string{{"cursor", "after"}}},
+		{
+			IntegrationSpec: IntegrationSpec{
+				"sheets-read",
+				"Google Sheets",
+				"Read cells",
+				"Read one bounded range; spreadsheet access token required.",
+				[]IntegrationParameter{
+					text("spreadsheet", "Spreadsheet ID"),
+					text("range", "A1 range"),
+				},
+				"https://developers.google.com/workspace/sheets/api/reference/rest/v4/" +
+					"spreadsheets.values/get",
+				false,
+			},
+			method:   "GET",
+			endpoint: "https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet}/values/{range}",
+			path:     []string{"spreadsheet", "range"},
+		},
+		{
+			IntegrationSpec: IntegrationSpec{
+				"sheets-append",
+				"Google Sheets",
+				"Append rows",
+				"Appends RAW values without interpreting formulas. One attempt.",
+				[]IntegrationParameter{
+					text("spreadsheet", "Spreadsheet ID"),
+					text("range", "A1 range"),
+					{"values", "Rows (JSON array of arrays)", "array", true},
+				},
+				"https://developers.google.com/workspace/sheets/api/reference/rest/v4/" +
+					"spreadsheets.values/append",
+				true,
+			},
+			method: "POST",
+			endpoint: "https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet}/values/" +
+				"{range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+			path: []string{"spreadsheet", "range"},
+			body: map[string]any{
+				"values":         "${parameters.values}",
+				"majorDimension": "ROWS",
+			},
+		},
+		{
+			IntegrationSpec: IntegrationSpec{
+				"drive-list",
+				"Google Drive",
+				"List files",
+				"One page of at most 100 file metadata records; does not download contents.",
+				[]IntegrationParameter{
+					{"query", "Drive search query (optional)", "string", false},
+					cursor,
+				},
+				"https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list",
+				false,
+			},
+			method: "GET",
+			endpoint: "https://www.googleapis.com/drive/v3/files?pageSize=100&fields=nextPageTo" +
+				"ken,files(id,name,mimeType)",
+			query: [][2]string{{"query", "q"}, {"cursor", "pageToken"}},
+		},
+		{
+			IntegrationSpec: IntegrationSpec{
+				"gmail-list",
+				"Gmail",
+				"List messages",
+				"One page of at most 100 message IDs. Requires a Gmail access token.",
+				[]IntegrationParameter{
+					{"query", "Gmail search query (optional)", "string", false},
+					cursor,
+				},
+				"https://developers.google.com/workspace/gmail/api/reference/rest/v1/" +
+					"users.messages/list",
+				false,
+			},
+			method:   "GET",
+			endpoint: "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100",
+			query:    [][2]string{{"query", "q"}, {"cursor", "pageToken"}},
+		},
+		{
+			IntegrationSpec: IntegrationSpec{
+				"calendar-list",
+				"Google Calendar",
+				"List events",
+				"One page of at most 100 events.",
+				[]IntegrationParameter{
+					text("calendar", "Calendar ID (primary for your calendar)"),
+					cursor,
+				},
+				"https://developers.google.com/workspace/calendar/api/v3/reference/events/list",
+				false,
+			},
+			method: "GET",
+			endpoint: "https://www.googleapis.com/calendar/v3/calendars/{calendar}/" +
+				"events?maxResults=100",
+			path:  []string{"calendar"},
+			query: [][2]string{{"cursor", "pageToken"}},
+		},
+		{
+			IntegrationSpec: IntegrationSpec{
+				"slack-send",
+				"Slack",
+				"Send message",
+				"Requires a bot token with chat:write and access to the channel.",
+				[]IntegrationParameter{text("channel", "Channel ID"), text("text", "Message")},
+				"https://docs.slack.dev/reference/methods/chat.postMessage/",
+				true,
+			},
+			method:   "POST",
+			endpoint: "https://slack.com/api/chat.postMessage",
+			body: map[string]any{
+				"channel":      "${parameters.channel}",
+				"text":         "${parameters.text}",
+				"unfurl_links": false,
+				"unfurl_media": false,
+			},
+		},
+		{
+			IntegrationSpec: IntegrationSpec{
+				"teams-send",
+				"Microsoft Teams",
+				"Send channel message",
+				"Requires a delegated Graph token with channel message permission; " +
+					"ordinary app-only sending is not supported.",
+				[]IntegrationParameter{
+					text("team", "Microsoft team ID"),
+					text("channel", "Channel ID"),
+					text("text", "Message"),
+				},
+				"https://learn.microsoft.com/en-us/graph/api/" +
+					"channel-post-messages?view=graph-rest-1.0",
+				true,
+			},
+			method:   "POST",
+			endpoint: "https://graph.microsoft.com/v1.0/teams/{team}/channels/{channel}/messages",
+			path:     []string{"team", "channel"},
+			body: map[string]any{
+				"body": map[string]any{"contentType": "text", "content": "${parameters.text}"},
+			},
+		},
+		{
+			IntegrationSpec: IntegrationSpec{
+				"outlook-send",
+				"Microsoft Outlook",
+				"Send email",
+				"Sends from the delegated signed-in user's mailbox. Requires Mail.Send; " +
+					"acceptance is not proof of delivery.",
+				[]IntegrationParameter{
+					text("to", "Recipient email"),
+					text("subject", "Subject"),
+					text("text", "Message"),
+				},
+				"https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0",
+				true,
+			},
+			method:   "POST",
+			endpoint: "https://graph.microsoft.com/v1.0/me/sendMail",
+			body: map[string]any{
+				"message": map[string]any{
+					"subject": "${parameters.subject}",
+					"body": map[string]any{
+						"contentType": "Text",
+						"content":     "${parameters.text}",
+					},
+					"toRecipients": []any{
+						map[string]any{
+							"emailAddress": map[string]any{"address": "${parameters.to}"},
+						},
+					},
+				},
+				"saveToSentItems": true,
+			},
+		},
+		{
+			IntegrationSpec: IntegrationSpec{
+				"notion-search",
+				"Notion",
+				"Search pages",
+				"Search shared content by title, returning one page. Requires a Notion " +
+					"integration token.",
+				[]IntegrationParameter{
+					{"query", "Title search (optional)", "string", false},
+					cursor,
+				},
+				"https://developers.notion.com/reference/post-search",
+				false,
+			},
+			method:   "POST",
+			endpoint: "https://api.notion.com/v1/search",
+			headers:  map[string]string{"Notion-Version": "2026-03-11"},
+			body:     map[string]any{"page_size": 100},
+		},
+		{
+			IntegrationSpec: IntegrationSpec{
+				"hubspot-contacts",
+				"HubSpot",
+				"List contacts",
+				"One page of at most 100 contacts. Requires a token with contact read access.",
+				[]IntegrationParameter{cursor},
+				"https://developers.hubspot.com/docs/api-reference/legacy/crm/objects/" +
+					"contacts/guide",
+				false,
+			},
+			method:   "GET",
+			endpoint: "https://api.hubapi.com/crm/v3/objects/contacts?limit=100",
+			query:    [][2]string{{"cursor", "after"}},
+		},
 	}
 }
 
@@ -65,11 +261,14 @@ func ValidateIntegrationResponse(operation string, output map[string]any) error 
 	if operation == "slack-send" {
 		body, _ := output["body"].(map[string]any)
 		if body["ok"] != true {
-			return fmt.Errorf("Slack rejected the message; verify token permissions and channel access")
+			return fmt.Errorf(
+				"Slack rejected the message; verify token permissions and channel access",
+			)
 		}
 	}
 	return nil
 }
+
 func integrationRouteFor(id string) (integrationRoute, error) {
 	for _, route := range integrationRoutes() {
 		if route.ID == id {
@@ -78,9 +277,11 @@ func integrationRouteFor(id string) (integrationRoute, error) {
 	}
 	return integrationRoute{}, fmt.Errorf("unsupported integration operation")
 }
+
 func ValidateIntegration(in *model.Integration, resolved bool) error {
 	if in != nil && in.ConnectionID != "" {
-		if in.Operation != "slack-send" || in.Secret != "" || !idPattern.MatchString(in.ConnectionID) {
+		if in.Operation != "slack-send" || in.Secret != "" ||
+			!idPattern.MatchString(in.ConnectionID) {
 			return fmt.Errorf("use one saved Slack connection for slack-send")
 		}
 	} else if in == nil || !idPattern.MatchString(in.Secret) {
@@ -104,7 +305,8 @@ func ValidateIntegration(in *model.Integration, resolved bool) error {
 			if !resolved && referencePattern.MatchString(text) {
 				continue
 			}
-			if p.Type != "string" || len(text) > 16000 || strings.ContainsRune(text, 0) || (p.Required && strings.TrimSpace(text) == "") {
+			if p.Type != "string" || len(text) > 16000 || strings.ContainsRune(text, 0) ||
+				(p.Required && strings.TrimSpace(text) == "") {
 				return fmt.Errorf("invalid integration parameter %s", p.Name)
 			}
 		} else if p.Type == "array" {
@@ -179,6 +381,14 @@ func BuildIntegration(in model.Integration) (model.HTTPRequest, error) {
 	if in.ConnectionID != "" {
 		credential = in.ConnectionID
 	}
-	h := model.HTTPRequest{URL: parsed.String(), Method: route.method, Headers: route.headers, Body: body, SecretHeaders: map[string]model.SecretHeader{"Authorization": {Secret: credential, Prefix: "Bearer "}}}
+	h := model.HTTPRequest{
+		URL:     parsed.String(),
+		Method:  route.method,
+		Headers: route.headers,
+		Body:    body,
+		SecretHeaders: map[string]model.SecretHeader{
+			"Authorization": {Secret: credential, Prefix: "Bearer "},
+		},
+	}
 	return h, ValidateHTTP(&h)
 }

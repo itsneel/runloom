@@ -2,14 +2,15 @@ package main
 
 import (
 	"context"
-	"github.com/itsneel/runloom/auth/internal/config"
-	"github.com/itsneel/runloom/auth/internal/healthcheck"
-	"github.com/itsneel/runloom/auth/internal/services"
-	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 	"log"
 	"os"
 	"os/signal"
 	"syscall"
+
+	"github.com/itsneel/runloom/auth/internal/config"
+	"github.com/itsneel/runloom/auth/internal/healthcheck"
+	"github.com/itsneel/runloom/auth/internal/services"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 )
 
 func main() {

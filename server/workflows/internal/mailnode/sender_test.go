@@ -50,7 +50,9 @@ func fakeSMTP(t *testing.T, reject bool) (Config, <-chan smtpCapture) {
 				return
 			}
 			switch {
-			case strings.HasPrefix(line, "EHLO"), strings.HasPrefix(line, "HELO"), strings.HasPrefix(line, "MAIL FROM"):
+			case strings.HasPrefix(line, "EHLO"),
+				strings.HasPrefix(line, "HELO"),
+				strings.HasPrefix(line, "MAIL FROM"):
 				fmt.Fprint(conn, "250 local.test\r\n")
 			case strings.HasPrefix(line, "RCPT TO"):
 				capture.recipients = append(capture.recipients, line)
@@ -71,25 +73,40 @@ func fakeSMTP(t *testing.T, reject bool) (Config, <-chan smtpCapture) {
 			}
 		}
 	}()
-	return Config{Host: "127.0.0.1", Port: listener.Addr().(*net.TCPAddr).Port, From: "sender@example.test", TLS: "none"}, done
+	return Config{
+		Host: "127.0.0.1",
+		Port: listener.Addr().(*net.TCPAddr).Port,
+		From: "sender@example.test",
+		TLS:  "none",
+	}, done
 }
 
 func TestSendEnvelopeMIMEAndBCC(t *testing.T) {
 	config, done := fakeSMTP(t, false)
-	message := model.EmailMessage{To: []string{"to@example.test"}, CC: []string{"cc@example.test"}, BCC: []string{"hidden@example.test", "to@example.test"}, ReplyTo: "reply@example.test", Subject: "Hello 世界", Text: "Plain 世界\n.line", HTML: "<p>Hello 世界</p>"}
+	message := model.EmailMessage{
+		To:      []string{"to@example.test"},
+		CC:      []string{"cc@example.test"},
+		BCC:     []string{"hidden@example.test", "to@example.test"},
+		ReplyTo: "reply@example.test",
+		Subject: "Hello 世界",
+		Text:    "Plain 世界\n.line",
+		HTML:    "<p>Hello 世界</p>",
+	}
 	result, err := (&Sender{Config: config}).Send(context.Background(), message)
 	if err != nil || !result.Accepted || result.RecipientCount != 3 || result.MessageID == "" {
 		t.Fatal(result, err)
 	}
 	capture := <-done
-	if len(capture.recipients) != 3 || !strings.Contains(capture.recipients[2], "hidden@example.test") {
+	if len(capture.recipients) != 3 ||
+		!strings.Contains(capture.recipients[2], "hidden@example.test") {
 		t.Fatal(capture.recipients)
 	}
 	parsed, err := mail.ReadMessage(bytes.NewReader(capture.body))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if parsed.Header.Get("Bcc") != "" || strings.Contains(string(capture.body), "hidden@example.test") {
+	if parsed.Header.Get("Bcc") != "" ||
+		strings.Contains(string(capture.body), "hidden@example.test") {
 		t.Fatal("BCC leaked into message headers")
 	}
 	subject, err := new(mime.WordDecoder).DecodeHeader(parsed.Header.Get("Subject"))
@@ -114,7 +131,11 @@ func TestSendEnvelopeMIMEAndBCC(t *testing.T) {
 }
 
 func TestSMTPRejectsBeforeBodyAndRequiresTLS(t *testing.T) {
-	message := model.EmailMessage{To: []string{"to@example.test"}, Subject: "test", Text: "private body"}
+	message := model.EmailMessage{
+		To:      []string{"to@example.test"},
+		Subject: "test",
+		Text:    "private body",
+	}
 	for _, kind := range []string{"recipient", "tls"} {
 		t.Run(kind, func(t *testing.T) {
 			config, done := fakeSMTP(t, kind == "recipient")
@@ -147,8 +168,18 @@ func TestSMTPValidationAndCancellation(t *testing.T) {
 	if Validate(&message, true) != nil || Validate(&message, false) == nil {
 		t.Fatal("template was not revalidated")
 	}
-	config := Config{Host: "127.0.0.1", Port: 1, From: "sender@example.test", TLS: "none", AllowedDomains: []string{"allowed.test"}}
-	if _, err := (&Sender{Config: config}).Send(context.Background(), base); err == nil || !strings.Contains(err.Error(), "domain") {
+	config := Config{
+		Host:           "127.0.0.1",
+		Port:           1,
+		From:           "sender@example.test",
+		TLS:            "none",
+		AllowedDomains: []string{"allowed.test"},
+	}
+	if _, err := (&Sender{Config: config}).Send(
+		context.Background(),
+		base,
+	); err == nil ||
+		!strings.Contains(err.Error(), "domain") {
 		t.Fatal(err)
 	}
 	config.Username = "user"
@@ -173,7 +204,12 @@ func TestSMTPValidationAndCancellation(t *testing.T) {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
-	config = Config{Host: "127.0.0.1", Port: listener.Addr().(*net.TCPAddr).Port, From: "sender@example.test", TLS: "none"}
+	config = Config{
+		Host: "127.0.0.1",
+		Port: listener.Addr().(*net.TCPAddr).Port,
+		From: "sender@example.test",
+		TLS:  "none",
+	}
 	start := time.Now()
 	if _, err := (&Sender{Config: config}).Send(ctx, base); err == nil {
 		t.Fatal("hung greeting accepted")

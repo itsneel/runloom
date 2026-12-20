@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/api"
-	"github.com/itsneel/runloom/workflows/internal/services"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +15,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/itsneel/runloom/workflows/internal/api"
+	"github.com/itsneel/runloom/workflows/internal/services"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+	enumspb "go.temporal.io/api/enums/v1"
+	historypb "go.temporal.io/api/history/v1"
+	"go.temporal.io/sdk/activity"
+	temporalclient "go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/worker"
+
 	"github.com/itsneel/runloom/workflows/internal/activities"
 	"github.com/itsneel/runloom/workflows/internal/budget"
 	"github.com/itsneel/runloom/workflows/internal/definition"
@@ -25,13 +34,6 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/protection"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/usage"
-	"github.com/google/uuid"
-	"github.com/stretchr/testify/require"
-	enumspb "go.temporal.io/api/enums/v1"
-	historypb "go.temporal.io/api/history/v1"
-	"go.temporal.io/sdk/activity"
-	temporalclient "go.temporal.io/sdk/client"
-	"go.temporal.io/sdk/worker"
 )
 
 // Opt-in local Temporal test: isolated team/queue and loopback fake LLM only.
@@ -43,10 +45,18 @@ func TestServiceLLMUsageLive(t *testing.T) {
 	}
 	host, _, err := net.SplitHostPort(address)
 	require.NoError(t, err)
-	require.Contains(t, []string{"localhost", "127.0.0.1", "::1"}, host, "service verification is local-only")
+	require.Contains(
+		t,
+		[]string{"localhost", "127.0.0.1", "::1"},
+		host,
+		"service verification is local-only",
+	)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	t.Setenv("RUNLOOM_SECRETS_KEY_FILE", filepath.Join(os.Getenv("RUNLOOM_TEST_SERVICE_CONFIG_DIR"), "workflow-key"))
+	t.Setenv(
+		"RUNLOOM_SECRETS_KEY_FILE",
+		filepath.Join(os.Getenv("RUNLOOM_TEST_SERVICE_CONFIG_DIR"), "workflow-key"),
+	)
 	namespace := os.Getenv("RUNLOOM_TEST_NAMESPACE")
 	require.NotEmpty(t, namespace)
 	clientOptions, err := protection.TemporalOptions(address, namespace)
@@ -61,7 +71,20 @@ func TestServiceLLMUsageLive(t *testing.T) {
 		if n == 2 {
 			w.WriteHeader(503)
 		} // Child's first attempt is billable but fails.
-		_ = json.NewEncoder(w).Encode(map[string]any{"model": "test-model", "choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]any{"content": `{"content":"synthetic output","hitl_required":false,"hitl_reason":""}`}}}, "usage": map[string]any{"prompt_tokens": 1000, "completion_tokens": 500}})
+		_ = json.NewEncoder(w).
+			Encode(map[string]any{
+				"model": "test-model",
+				"choices": []any{
+					map[string]any{
+						"finish_reason": "stop",
+						"message": map[string]any{
+							"content": `{"content":"synthetic output","hitl_required":false,` +
+								`"hitl_reason":""}`,
+						},
+					},
+				},
+				"usage": map[string]any{"prompt_tokens": 1000, "completion_tokens": 500},
+			})
 	}))
 	defer provider.Close()
 	t.Setenv("RUNLOOM_LLM_API_KEY_FILE", "")
@@ -99,7 +122,11 @@ func TestServiceLLMUsageLive(t *testing.T) {
 	managementAddress, err := url.Parse(managementURL)
 	require.NoError(t, err)
 	require.Contains(t, []string{"localhost", "127.0.0.1"}, managementAddress.Hostname())
-	remote, err := services.NewClient(managementURL, "worker", filepath.Join(directory, "worker-token"))
+	remote, err := services.NewClient(
+		managementURL,
+		"worker",
+		filepath.Join(directory, "worker-token"),
+	)
 	require.NoError(t, err)
 	openTeam := func(ctx context.Context, id string) (store.Backend, error) {
 		local, err := rawOpen(ctx, id)
@@ -113,13 +140,30 @@ func TestServiceLLMUsageLive(t *testing.T) {
 	defer b.Close(context.Background())
 	prices, err := usage.Load("../../../testdata/deploy/llm-pricing.example.json")
 	require.NoError(t, err)
-	meter := activities.MeteredLLM{OpenTeam: func(ctx context.Context, id string) (activities.MeteringStore, error) { return openTeam(ctx, id) }, Prices: prices, Provider: "local-test", Ancestors: activities.LLMAncestors(c)}
-	recorder := activities.RunRecorder{OpenTeam: func(ctx context.Context, id string) (activities.RecordingStore, error) { return openTeam(ctx, id) }}
+	meter := activities.MeteredLLM{
+		OpenTeam: func(ctx context.Context, id string) (activities.MeteringStore, error) {
+			return openTeam(ctx, id)
+		},
+		Prices:    prices,
+		Provider:  "local-test",
+		Ancestors: activities.LLMAncestors(c),
+	}
+	recorder := activities.RunRecorder{
+		OpenTeam: func(ctx context.Context, id string) (activities.RecordingStore, error) {
+			return openTeam(ctx, id)
+		},
+	}
 	w := worker.New(c, queue, worker.Options{})
 	w.RegisterWorkflow(engine.RunloomWorkflow)
 	w.RegisterActivityWithOptions(meter.Call, activity.RegisterOptions{Name: "runloom.llm"})
-	w.RegisterActivityWithOptions(meter.Check, activity.RegisterOptions{Name: "runloom.internal.check_llm_budget"})
-	w.RegisterActivityWithOptions(recorder.Record, activity.RegisterOptions{Name: "runloom.internal.record_run"})
+	w.RegisterActivityWithOptions(
+		meter.Check,
+		activity.RegisterOptions{Name: "runloom.internal.check_llm_budget"},
+	)
+	w.RegisterActivityWithOptions(
+		recorder.Record,
+		activity.RegisterOptions{Name: "runloom.internal.record_run"},
+	)
 	require.NoError(t, w.Start())
 	defer w.Stop()
 	s := api.New(b, c, queue)
@@ -136,14 +180,51 @@ func TestServiceLLMUsageLive(t *testing.T) {
 		require.Equal(t, status, response.Code, response.Body.String())
 		return response
 	}
-	llm := model.Step{ID: "ask", Type: "llm", Model: "test-model", Prompt: "synthetic prompt", Retry: &model.RetryPolicy{MaximumAttempts: 2, InitialInterval: 1, BackoffCoefficient: 2, MaximumInterval: 2}}
-	child := model.Definition{SchemaVersion: "1.0", ID: "usage-child", Name: "Usage child", Kind: "child", Steps: []model.Step{llm}, Output: "${steps.ask.output.content}"}
-	parent := model.Definition{SchemaVersion: "1.0", ID: "usage-parent", Name: "Usage parent", Steps: []model.Step{llm, {ID: "child", Type: "subworkflow", DefinitionID: child.ID, Version: 1, With: map[string]any{}}}}
+	llm := model.Step{
+		ID:     "ask",
+		Type:   "llm",
+		Model:  "test-model",
+		Prompt: "synthetic prompt",
+		Retry: &model.RetryPolicy{
+			MaximumAttempts:    2,
+			InitialInterval:    1,
+			BackoffCoefficient: 2,
+			MaximumInterval:    2,
+		},
+	}
+	child := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "usage-child",
+		Name:          "Usage child",
+		Kind:          "child",
+		Steps:         []model.Step{llm},
+		Output:        "${steps.ask.output.content}",
+	}
+	parent := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "usage-parent",
+		Name:          "Usage parent",
+		Steps: []model.Step{
+			llm,
+			{
+				ID:           "child",
+				Type:         "subworkflow",
+				DefinitionID: child.ID,
+				Version:      1,
+				With:         map[string]any{},
+			},
+		},
+	}
 	for _, d := range []model.Definition{child, parent} {
 		call("POST", "/api/v1/studio/definitions", d, 200)
 		call("POST", "/api/v1/studio/definitions/"+d.ID+"/publish", map[string]any{}, 200)
 	}
-	started := call("POST", "/api/v1/studio/runs", map[string]any{"definition_id": parent.ID, "version": 1, "input": map[string]any{}}, 201)
+	started := call(
+		"POST",
+		"/api/v1/studio/runs",
+		map[string]any{"definition_id": parent.ID, "version": 1, "input": map[string]any{}},
+		201,
+	)
 	var run struct {
 		ID    string `json:"workflow_id"`
 		RunID string `json:"run_id"`
@@ -186,13 +267,24 @@ func TestServiceLLMUsageLive(t *testing.T) {
 	require.NoError(t, local.Close(ctx))
 	// Replay consumes recorded commands/results without another provider request.
 	history := &historypb.History{}
-	iterator := c.GetWorkflowHistory(ctx, run.ID, run.RunID, false, enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+	iterator := c.GetWorkflowHistory(
+		ctx,
+		run.ID,
+		run.RunID,
+		false,
+		enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT,
+	)
 	for iterator.HasNext() {
 		event, err := iterator.Next()
 		require.NoError(t, err)
 		history.Events = append(history.Events, event)
 	}
-	replayer, err := worker.NewWorkflowReplayerWithOptions(worker.WorkflowReplayerOptions{DataConverter: clientOptions.DataConverter, FailureConverter: clientOptions.FailureConverter})
+	replayer, err := worker.NewWorkflowReplayerWithOptions(
+		worker.WorkflowReplayerOptions{
+			DataConverter:    clientOptions.DataConverter,
+			FailureConverter: clientOptions.FailureConverter,
+		},
+	)
 	require.NoError(t, err)
 	replayer.RegisterWorkflow(engine.RunloomWorkflow)
 	require.NoError(t, replayer.ReplayWorkflowHistory(nil, history))
@@ -204,8 +296,17 @@ func TestServiceLLMUsageLive(t *testing.T) {
 		if err != nil {
 			return p, err
 		}
-		endpoint := os.Getenv("RUNLOOM_UI_URL") + "/api/v1/studio/orgs/" + os.Getenv("RUNLOOM_TEST_ORG_ID") + "/teams/" + team + "/llm-budget-policies/" + p.ID
-		req, err := http.NewRequestWithContext(ctx, http.MethodPut, endpoint, strings.NewReader(string(raw)))
+		endpoint := os.Getenv(
+			"RUNLOOM_UI_URL",
+		) + "/api/v1/studio/orgs/" + os.Getenv(
+			"RUNLOOM_TEST_ORG_ID",
+		) + "/teams/" + team + "/llm-budget-policies/" + p.ID
+		req, err := http.NewRequestWithContext(
+			ctx,
+			http.MethodPut,
+			endpoint,
+			strings.NewReader(string(raw)),
+		)
 		if err != nil {
 			return p, err
 		}
@@ -222,11 +323,36 @@ func TestServiceLLMUsageLive(t *testing.T) {
 		err = json.NewDecoder(response.Body).Decode(&p)
 		return p, err
 	}
-	policy, err := savePolicy(budget.Policy{ID: uuid.NewString(), Name: "Live service budget", Enabled: true, SoftUSD: "0", HardUSD: "0", Reason: "Synthetic service verification"})
+	policy, err := savePolicy(
+		budget.Policy{
+			ID:      uuid.NewString(),
+			Name:    "Live service budget",
+			Enabled: true,
+			SoftUSD: "0",
+			HardUSD: "0",
+			Reason:  "Synthetic service verification",
+		},
+	)
 	require.NoError(t, err)
-	d, err := definition.Normalize(model.Definition{SchemaVersion: "1.0", ID: "budget-live", Name: "Service budget", Steps: []model.Step{llm}, Output: "${steps.ask.output.content}"})
+	d, err := definition.Normalize(
+		model.Definition{
+			SchemaVersion: "1.0",
+			ID:            "budget-live",
+			Name:          "Service budget",
+			Steps:         []model.Step{llm},
+			Output:        "${steps.ask.output.content}",
+		},
+	)
 	require.NoError(t, err)
-	budgetRun, err := c.ExecuteWorkflow(ctx, temporalclient.StartWorkflowOptions{ID: team + "-budget-" + uuid.NewString(), TaskQueue: queue}, engine.RunloomWorkflow, model.RunInput{Definition: d, TeamID: team, Source: "schedule", Input: map[string]any{}})
+	budgetRun, err := c.ExecuteWorkflow(
+		ctx,
+		temporalclient.StartWorkflowOptions{
+			ID:        team + "-budget-" + uuid.NewString(),
+			TaskQueue: queue,
+		},
+		engine.RunloomWorkflow,
+		model.RunInput{Definition: d, TeamID: team, Source: "schedule", Input: map[string]any{}},
+	)
 	require.NoError(t, err)
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -240,11 +366,21 @@ func TestServiceLLMUsageLive(t *testing.T) {
 				return false
 			}
 			var state model.RunState
-			return v.Get(&state) == nil && state.Status == "paused" && state.PausedStep != nil && state.PausedStep.Budget != nil
+			return v.Get(&state) == nil && state.Status == "paused" && state.PausedStep != nil &&
+				state.PausedStep.Budget != nil
 		}, 10*time.Second, 100*time.Millisecond)
 	}
 	resume := func() {
-		require.NoError(t, c.SignalWorkflow(ctx, budgetRun.GetID(), budgetRun.GetRunID(), "resume", model.WorkflowEvent{StepID: "ask", Actor: "test-admin"}))
+		require.NoError(
+			t,
+			c.SignalWorkflow(
+				ctx,
+				budgetRun.GetID(),
+				budgetRun.GetRunID(),
+				"resume",
+				model.WorkflowEvent{StepID: "ask", Actor: "test-admin"},
+			),
+		)
 	}
 	paused()
 	require.Equal(t, int32(3), requests.Load(), "zero hard limit must prevent dispatch")
@@ -252,18 +388,33 @@ func TestServiceLLMUsageLive(t *testing.T) {
 	policy, err = savePolicy(policy)
 	require.NoError(t, err)
 	resume()
-	require.Eventually(t, func() bool { return requests.Load() == 4 }, 10*time.Second, 100*time.Millisecond)
+	require.Eventually(
+		t,
+		func() bool { return requests.Load() == 4 },
+		10*time.Second,
+		100*time.Millisecond,
+	)
 	paused()
 	resume()
 	time.Sleep(300 * time.Millisecond)
 	paused()
-	require.Equal(t, int32(4), requests.Load(), "blocked resume must not rebill the retained response")
+	require.Equal(
+		t,
+		int32(4),
+		requests.Load(),
+		"blocked resume must not rebill the retained response",
+	)
 	policy.HardUSD = "1"
 	_, err = savePolicy(policy)
 	require.NoError(t, err)
 	resume()
 	require.NoError(t, budgetRun.Get(ctx, &result))
-	require.Equal(t, int32(4), requests.Load(), "resuming after policy change reuses the completed LLM result")
+	require.Equal(
+		t,
+		int32(4),
+		requests.Load(),
+		"resuming after policy change reuses the completed LLM result",
+	)
 	events, err := b.ListAudit(budgetRun.GetID(), "", 100)
 	require.NoError(t, err)
 	require.NotEmpty(t, events)

@@ -45,8 +45,10 @@ func AnalyticsWindow(period string, now time.Time) (Window, error) {
 	w.PreviousFrom = w.From.Add(-end.Sub(w.From))
 	return w, nil
 }
+
 func monthsBefore(t time.Time, n int) time.Time {
-	first := time.Date(t.Year(), t.Month(), 1, t.Hour(), t.Minute(), t.Second(), 0, time.UTC).AddDate(0, -n, 0)
+	first := time.Date(t.Year(), t.Month(), 1, t.Hour(), t.Minute(), t.Second(), 0, time.UTC).
+		AddDate(0, -n, 0)
 	last := first.AddDate(0, 1, -1).Day()
 	day := t.Day()
 	if day > last {
@@ -99,10 +101,16 @@ type accumulator struct {
 
 func accumulatorFor(rows map[string]*accumulator, id, name string) *accumulator {
 	if rows[id] == nil {
-		rows[id] = &accumulator{row: AnalyticsRow{ID: id, Name: name}, cost: new(big.Rat), runs: map[string]bool{}, pricedRuns: map[string]bool{}}
+		rows[id] = &accumulator{
+			row:        AnalyticsRow{ID: id, Name: name},
+			cost:       new(big.Rat),
+			runs:       map[string]bool{},
+			pricedRuns: map[string]bool{},
+		}
 	}
 	return rows[id]
 }
+
 func (a *accumulator) add(e Entry, now time.Time) {
 	m := &a.row.Metrics
 	m.Requests++
@@ -122,7 +130,11 @@ func (a *accumulator) add(e Entry, now time.Time) {
 		a.row.LastRequestAt = e.StartedAt
 	}
 	if e.Accounting == "pending" {
-		if started, err := time.Parse(time.RFC3339Nano, e.StartedAt); err == nil && now.Sub(started) > time.Hour {
+		if started, err := time.Parse(
+			time.RFC3339Nano,
+			e.StartedAt,
+		); err == nil &&
+			now.Sub(started) > time.Hour {
 			e.Accounting = "unknown"
 		}
 	}
@@ -143,6 +155,7 @@ func (a *accumulator) add(e Entry, now time.Time) {
 		m.Unknown++
 	}
 }
+
 func (a *accumulator) finish() AnalyticsRow {
 	a.row.EstimatedUSD = a.cost.FloatString(12)
 	a.row.Runs = len(a.runs)
@@ -153,6 +166,7 @@ func (a *accumulator) finish() AnalyticsRow {
 	}
 	return a.row
 }
+
 func rowsFrom(values map[string]*accumulator) []AnalyticsRow {
 	rows := make([]AnalyticsRow, 0, len(values))
 	for _, a := range values {
@@ -161,6 +175,7 @@ func rowsFrom(values map[string]*accumulator) []AnalyticsRow {
 	SortAnalytics(rows, "cost", "desc")
 	return rows
 }
+
 func bucketAt(t time.Time, bucket string) time.Time {
 	if bucket == "hour" {
 		return t.Truncate(time.Hour)
@@ -177,7 +192,10 @@ func Aggregate(entries []Entry, names map[string]string, w Window, now time.Time
 	all := map[string]*accumulator{}
 	total := accumulatorFor(all, "current", "")
 	previous := accumulatorFor(all, "previous", "")
-	teams, runs, models, trend := map[string]*accumulator{}, map[string]*accumulator{}, map[string]*accumulator{}, map[string]*accumulator{}
+	teams := map[string]*accumulator{}
+	runs := map[string]*accumulator{}
+	models := map[string]*accumulator{}
+	trend := map[string]*accumulator{}
 	for id, name := range names {
 		accumulatorFor(teams, id, name)
 	}
@@ -203,7 +221,11 @@ func Aggregate(entries []Entry, names map[string]string, w Window, now time.Time
 		}
 		total.add(e, now)
 		accumulatorFor(teams, e.TeamID, names[e.TeamID]).add(e, now)
-		run := accumulatorFor(runs, e.TeamID+":"+RunKey(e.WorkflowID, e.TemporalRunID), e.DefinitionID)
+		run := accumulatorFor(
+			runs,
+			e.TeamID+":"+RunKey(e.WorkflowID, e.TemporalRunID),
+			e.DefinitionID,
+		)
 		run.row.TeamID = e.TeamID
 		run.row.TeamName = names[e.TeamID]
 		run.row.WorkflowID = e.WorkflowID
@@ -224,7 +246,15 @@ func Aggregate(entries []Entry, names map[string]string, w Window, now time.Time
 	}
 	timeline := rowsFrom(trend)
 	sort.Slice(timeline, func(i, j int) bool { return timeline[i].ID < timeline[j].ID })
-	return Analytics{Window: w, Summary: total.finish().Metrics, Previous: previous.finish().Metrics, Trend: timeline, Teams: rowsFrom(teams), Runs: rowsFrom(runs), Models: rowsFrom(models)}
+	return Analytics{
+		Window:   w,
+		Summary:  total.finish().Metrics,
+		Previous: previous.finish().Metrics,
+		Trend:    timeline,
+		Teams:    rowsFrom(teams),
+		Runs:     rowsFrom(runs),
+		Models:   rowsFrom(models),
+	}
 }
 
 func SortAnalytics(rows []AnalyticsRow, field, direction string) {
@@ -269,6 +299,7 @@ func SortAnalytics(rows []AnalyticsRow, field, direction string) {
 		return cmp > 0
 	})
 }
+
 func compare(a, b int64) int {
 	if a < b {
 		return -1

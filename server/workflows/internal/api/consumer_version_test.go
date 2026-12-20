@@ -6,9 +6,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/consumer"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/stretchr/testify/require"
 )
 
 func latestStartBody() map[string]any {
@@ -62,7 +63,11 @@ func TestConsumerLatestFollowsPublicationAndPinsRetries(t *testing.T) {
 	require.Equal(t, first, assertLatestRun(t, start("order-lost"), 1))
 	require.Equal(t, 2, f.c.starts)
 	for id, version := range map[string]int{first: 1, second: 2} {
-		require.Equal(t, id, assertLatestRun(t, f.call("GET", "/api/v1/runs/"+id, a.ClientID, "", nil), version))
+		require.Equal(
+			t,
+			id,
+			assertLatestRun(t, f.call("GET", "/api/v1/runs/"+id, a.ClientID, "", nil), version),
+		)
 		var input model.RunInput
 		_, err = f.g.ConsumerStore.Read(t.Context(), "payload_"+id, &input)
 		require.NoError(t, err)
@@ -130,7 +135,18 @@ func TestConsumerLatestChecksExactGrantAndNeverFallsBack(t *testing.T) {
 func TestConsumerLatestRejectsInvalidVersionsAndUnpublishedWorkflows(t *testing.T) {
 	f := newConsumerFixture(t)
 	a := f.account()
-	for _, bad := range []any{nil, "1", "LATEST", "latest ", "draft", -1, 1.5, true, []int{1}, map[string]any{}} {
+	for _, bad := range []any{
+		nil,
+		"1",
+		"LATEST",
+		"latest ",
+		"draft",
+		-1,
+		1.5,
+		true,
+		[]int{1},
+		map[string]any{},
+	} {
 		body := startBody()
 		body["version"] = bad
 		w := f.call("POST", "/api/v1/runs", a.ClientID, "invalid-key", body)
@@ -157,7 +173,12 @@ func TestConsumerLatestRejectsInvalidVersionsAndUnpublishedWorkflows(t *testing.
 // before the version 2 request reached Reserve, without writing its payload.
 type latestRaceStore struct{ consumer.Repository }
 
-func (r latestRaceStore) Reserve(ctx context.Context, clientID string, run consumer.Run, limit int) (consumer.Run, consumer.Reservation, error) {
+func (r latestRaceStore) Reserve(
+	ctx context.Context,
+	clientID string,
+	run consumer.Run,
+	limit int,
+) (consumer.Run, consumer.Reservation, error) {
 	winner := run
 	winner.Version = 1
 	if _, _, err := r.Repository.Reserve(ctx, clientID, winner, limit); err != nil {
@@ -180,7 +201,11 @@ func TestConsumerLatestRacingPublishUsesWinningReservation(t *testing.T) {
 	_, err = tenant.backend.Publish("main")
 	require.NoError(t, err)
 	f.g.ConsumerStore = latestRaceStore{f.g.ConsumerStore}
-	id := assertLatestRun(t, f.call("POST", "/api/v1/runs", a.ClientID, "racing-key", latestStartBody()), 1)
+	id := assertLatestRun(
+		t,
+		f.call("POST", "/api/v1/runs", a.ClientID, "racing-key", latestStartBody()),
+		1,
+	)
 	var input model.RunInput
 	_, err = f.g.ConsumerStore.Read(t.Context(), "payload_"+id, &input)
 	require.NoError(t, err)

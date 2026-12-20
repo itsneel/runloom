@@ -28,7 +28,10 @@ func Open(ctx context.Context, driver, url, databaseName, dataDir string) (Backe
 	}
 }
 
-func OpenTeam(ctx context.Context, driver, url, databaseName, dataDir, team string) (Backend, error) {
+func OpenTeam(
+	ctx context.Context,
+	driver, url, databaseName, dataDir, team string,
+) (Backend, error) {
 	id, err := uuid.Parse(team)
 	if err != nil || id.String() != team {
 		return nil, fmt.Errorf("invalid team identifier")

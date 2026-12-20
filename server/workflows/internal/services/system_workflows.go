@@ -9,15 +9,16 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/protection"
-	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/itsneel/runloom/workflows/internal/webhooks"
 	common "go.temporal.io/api/common/v1"
 	enum "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
 	workflow "go.temporal.io/api/workflow/v1"
 	ws "go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/converter"
+
+	"github.com/itsneel/runloom/workflows/internal/protection"
+	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/webhooks"
 )
 
 const systemPageSize = 20
@@ -52,12 +53,23 @@ func (h *Internal) systemWorkflows(ctx context.Context, q systemQuery) (any, err
 	if err != nil {
 		return nil, err
 	}
-	return readSystemWorkflow(ctx, h.Namespaces.Cluster.WorkflowService(), ns, webhooks.ScheduleID(q.Team), q)
+	return readSystemWorkflow(
+		ctx,
+		h.Namespaces.Cluster.WorkflowService(),
+		ns,
+		webhooks.ScheduleID(q.Team),
+		q,
+	)
 }
 
 // Only accept a server-derived schedule ID in its owned organization namespace.
 // Neither a caller-selected query nor an arbitrary workflow ID crosses this API.
-func readSystemWorkflow(ctx context.Context, c ws.WorkflowServiceClient, ns, id string, q systemQuery) (any, error) {
+func readSystemWorkflow(
+	ctx context.Context,
+	c ws.WorkflowServiceClient,
+	ns, id string,
+	q systemQuery,
+) (any, error) {
 	d, err := c.DescribeSchedule(ctx, &ws.DescribeScheduleRequest{Namespace: ns, ScheduleId: id})
 	var missing *serviceerror.NotFound
 	if errors.As(err, &missing) {
@@ -68,11 +80,16 @@ func readSystemWorkflow(ctx context.Context, c ws.WorkflowServiceClient, ns, id 
 	}
 	schedule := d.GetSchedule()
 	action := schedule.GetAction().GetStartWorkflow()
-	if action.GetWorkflowType().GetName() != webhooks.ReconcileName || action.GetWorkflowId() != id {
+	if action.GetWorkflowType().GetName() != webhooks.ReconcileName ||
+		action.GetWorkflowId() != id {
 		return nil, store.ErrNotFound
 	}
 
-	query := fmt.Sprintf("WorkflowType = '%s' AND TemporalScheduledById = '%s'", webhooks.ReconcileName, id)
+	query := fmt.Sprintf(
+		"WorkflowType = '%s' AND TemporalScheduledById = '%s'",
+		webhooks.ReconcileName,
+		id,
+	)
 	size := 1
 	if q.History {
 		size = systemPageSize + 1
@@ -86,7 +103,10 @@ func readSystemWorkflow(ctx context.Context, c ws.WorkflowServiceClient, ns, id 
 			query += " AND StartTime < '" + q.Before.UTC().Format(time.RFC3339Nano) + "'"
 		}
 	}
-	page, err := c.ListWorkflowExecutions(ctx, &ws.ListWorkflowExecutionsRequest{Namespace: ns, Query: query, PageSize: int32(size)})
+	page, err := c.ListWorkflowExecutions(
+		ctx,
+		&ws.ListWorkflowExecutionsRequest{Namespace: ns, Query: query, PageSize: int32(size)},
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +123,9 @@ func readSystemWorkflow(ctx context.Context, c ws.WorkflowServiceClient, ns, id 
 		if intervals := schedule.GetSpec().GetInterval(); len(intervals) == 1 {
 			out["interval_seconds"] = int64(intervals[0].GetInterval().AsDuration() / time.Second)
 		}
-		if times := d.GetInfo().GetFutureActionTimes(); len(times) > 0 && !schedule.GetState().GetPaused() {
+		if times := d.GetInfo().
+			GetFutureActionTimes(); len(times) > 0 &&
+			!schedule.GetState().GetPaused() {
 			out["next_at"] = times[0].AsTime()
 		}
 		if len(runs) > 0 {
@@ -140,8 +162,15 @@ func readSystemWorkflow(ctx context.Context, c ws.WorkflowServiceClient, ns, id 
 
 func systemExecution(id string, v *workflow.WorkflowExecutionInfo) (systemRun, bool) {
 	e := v.GetExecution()
-	row := systemRun{Execution: e.GetWorkflowId(), Run: e.GetRunId(), Started: v.GetStartTime().AsTime()}
-	if v.GetType().GetName() != webhooks.ReconcileName || !strings.HasPrefix(row.Execution, id+"-") || row.Run == "" || v.GetStartTime() == nil {
+	row := systemRun{
+		Execution: e.GetWorkflowId(),
+		Run:       e.GetRunId(),
+		Started:   v.GetStartTime().AsTime(),
+	}
+	if v.GetType().GetName() != webhooks.ReconcileName ||
+		!strings.HasPrefix(row.Execution, id+"-") ||
+		row.Run == "" ||
+		v.GetStartTime() == nil {
 		return systemRun{}, false
 	}
 	if end := v.GetCloseTime(); end != nil {
@@ -169,10 +198,18 @@ func systemExecution(id string, v *workflow.WorkflowExecutionInfo) (systemRun, b
 	return row, true
 }
 
-func (r *systemRun) details(ctx context.Context, c ws.WorkflowServiceClient, ns string, dc converter.DataConverter) {
+func (r *systemRun) details(
+	ctx context.Context,
+	c ws.WorkflowServiceClient,
+	ns string,
+	dc converter.DataConverter,
+) {
 	execution := &common.WorkflowExecution{WorkflowId: r.Execution, RunId: r.Run}
 	if r.Status == "running" {
-		d, err := c.DescribeWorkflowExecution(ctx, &ws.DescribeWorkflowExecutionRequest{Namespace: ns, Execution: execution})
+		d, err := c.DescribeWorkflowExecution(
+			ctx,
+			&ws.DescribeWorkflowExecutionRequest{Namespace: ns, Execution: execution},
+		)
 		if err == nil {
 			for _, a := range d.GetPendingActivities() {
 				if a.GetActivityType().GetName() == "hooks.sweep" {
@@ -184,22 +221,36 @@ func (r *systemRun) details(ctx context.Context, c ws.WorkflowServiceClient, ns 
 	}
 	// A reconciliation is one activity. Read a bounded history page and only
 	// decode that activity's numeric result. Never copy failure text or inputs.
-	h, err := c.GetWorkflowExecutionHistory(ctx, &ws.GetWorkflowExecutionHistoryRequest{Namespace: ns, Execution: execution, MaximumPageSize: 64})
+	h, err := c.GetWorkflowExecutionHistory(
+		ctx,
+		&ws.GetWorkflowExecutionHistoryRequest{
+			Namespace:       ns,
+			Execution:       execution,
+			MaximumPageSize: 64,
+		},
+	)
 	if err != nil {
 		return
 	}
 	var scheduled int64
 	for _, e := range h.GetHistory().GetEvents() {
-		if e.GetActivityTaskScheduledEventAttributes().GetActivityType().GetName() == "hooks.sweep" {
+		if e.GetActivityTaskScheduledEventAttributes().
+			GetActivityType().
+			GetName() ==
+			"hooks.sweep" {
 			scheduled = e.GetEventId()
 		}
 		if scheduled == 0 {
 			continue
 		}
-		if started := e.GetActivityTaskStartedEventAttributes(); started.GetScheduledEventId() == scheduled {
+		if started := e.
+			GetActivityTaskStartedEventAttributes(); started.GetScheduledEventId() == scheduled {
 			r.Attempts = started.GetAttempt()
 		}
-		if completed := e.GetActivityTaskCompletedEventAttributes(); completed.GetScheduledEventId() == scheduled && len(completed.GetResult().GetPayloads()) == 1 {
+		if completed := e.
+			GetActivityTaskCompletedEventAttributes(); completed.
+			GetScheduledEventId() == scheduled &&
+			len(completed.GetResult().GetPayloads()) == 1 {
 			var counts *webhooks.SweepCounts
 			if dc.FromPayloads(completed.GetResult(), &counts) == nil {
 				r.Counts = counts

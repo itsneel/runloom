@@ -16,13 +16,30 @@ type Choice struct {
 }
 
 func Schema(ids []string) map[string]any {
-	return map[string]any{"type": "object", "additionalProperties": false, "required": []string{"outcome", "actions", "reason", "hitl_required", "hitl_reason"}, "properties": map[string]any{
-		"hitl_required": map[string]any{"type": "boolean"},
-		"hitl_reason":   map[string]any{"type": "string"},
-		"outcome":       map[string]any{"type": "string", "enum": []string{"actions", "finish", "handoff"}},
-		"actions":       map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": ids}},
-		"reason":        map[string]any{"type": "string"},
-	}}
+	return map[string]any{
+		"type":                 "object",
+		"additionalProperties": false,
+		"required": []string{
+			"outcome",
+			"actions",
+			"reason",
+			"hitl_required",
+			"hitl_reason",
+		},
+		"properties": map[string]any{
+			"hitl_required": map[string]any{"type": "boolean"},
+			"hitl_reason":   map[string]any{"type": "string"},
+			"outcome": map[string]any{
+				"type": "string",
+				"enum": []string{"actions", "finish", "handoff"},
+			},
+			"actions": map[string]any{
+				"type":  "array",
+				"items": map[string]any{"type": "string", "enum": ids},
+			},
+			"reason": map[string]any{"type": "string"},
+		},
+	}
 }
 
 func Parse(content string, ids []string, mode string, remaining int) (Choice, error) {
@@ -30,7 +47,14 @@ func Parse(content string, ids []string, mode string, remaining int) (Choice, er
 	if len(content) > 16384 {
 		return c, fmt.Errorf("decision response exceeds 16 KiB")
 	}
-	fields, err := llmcontract.Object(content, "outcome", "actions", "reason", "hitl_required", "hitl_reason")
+	fields, err := llmcontract.Object(
+		content,
+		"outcome",
+		"actions",
+		"reason",
+		"hitl_required",
+		"hitl_reason",
+	)
 	if err != nil {
 		return c, err
 	}
@@ -82,7 +106,10 @@ func Validate(c Choice, ids []string, mode string, remaining int) error {
 		return err
 	}
 	if c.Required != (c.Outcome == "handoff") {
-		return fmt.Errorf("human review requires handoff without executable actions; other outcomes require hitl_required false")
+		return fmt.Errorf(
+			"human review requires handoff without executable actions; other outcomes " +
+				"require hitl_required false",
+		)
 	}
 	if c.Actions == nil || c.Reason == "" || len(c.Reason) > 2000 {
 		return fmt.Errorf("decision requires actions and a brief reason (1–2000 bytes)")
@@ -93,7 +120,8 @@ func Validate(c Choice, ids []string, mode string, remaining int) error {
 		}
 		return nil
 	}
-	if c.Outcome != "actions" || len(c.Actions) == 0 || len(c.Actions) > remaining || (mode != "multiple" && len(c.Actions) != 1) {
+	if c.Outcome != "actions" || len(c.Actions) == 0 || len(c.Actions) > remaining ||
+		(mode != "multiple" && len(c.Actions) != 1) {
 		return fmt.Errorf("decision selection violates the configured mode or action limit")
 	}
 	seen := map[string]bool{}

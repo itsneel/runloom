@@ -36,10 +36,12 @@ func (d *Directory) ResolveMCP(ctx context.Context, token string) (mcpaccess.Ide
 	id.Connection = c
 	if c.Client != "" {
 		a := state.ServiceAccounts[c.Client]
-		if a.Status != "active" || a.Generation != key.Generation || a.TeamID != c.Team || !slices.Contains(a.Scopes, "mcp:access") {
+		if a.Status != "active" || a.Generation != key.Generation || a.TeamID != c.Team ||
+			!slices.Contains(a.Scopes, "mcp:access") {
 			return id, ErrForbidden
 		}
-		id.Org, id.Role, id.Actor, id.Generation, id.Scopes = a.OrgID, "admin", "service-account:"+a.ClientID, a.Generation, key.Scopes
+		id.Org, id.Role, id.Actor, id.Generation, id.Scopes = a.OrgID, "admin", "service-account:"+
+			a.ClientID, a.Generation, key.Scopes
 	} else {
 		if !s.MCPEnabled[c.Team+"/"+c.User] {
 			return id, ErrForbidden
@@ -78,9 +80,21 @@ func (d *Directory) ChangeMCP(ctx context.Context, change func(*State) error) er
 		return change(s)
 	})
 }
+
 func AppendMCPEvent(s *State, org, team, actor, action, target string) {
-	s.Events = append(s.Events, Event{OrgID: org, TeamID: team, Actor: actor, Action: "mcp." + action, Target: target, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+	s.Events = append(
+		s.Events,
+		Event{
+			OrgID:     org,
+			TeamID:    team,
+			Actor:     actor,
+			Action:    "mcp." + action,
+			Target:    target,
+			CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+		},
+	)
 }
+
 func (d *Directory) MCPState(ctx context.Context) (State, error) {
 	s, _, err := d.Repo.Module("mcp").ReadOwned(ctx)
 	return s, err

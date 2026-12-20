@@ -14,7 +14,18 @@ type vectorRoundTrip func(*http.Request) (*http.Response, error)
 func (f vectorRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 func TestVectorQueriesRespectScope(t *testing.T) {
 	for _, provider := range []string{"qdrant", "pinecone", "pgvector"} {
-		c := Connection{ID: "docs", Name: "Docs", Provider: provider, Database: "docs", Host: "vectors.example.org", Port: 443, TLS: true, Enabled: true, Password: "key", Access: "read"}
+		c := Connection{
+			ID:       "docs",
+			Name:     "Docs",
+			Provider: provider,
+			Database: "docs",
+			Host:     "vectors.example.org",
+			Port:     443,
+			TLS:      true,
+			Enabled:  true,
+			Password: "key",
+			Access:   "read",
+		}
 		if provider == "pgvector" {
 			c.Username = "app"
 		}
@@ -45,22 +56,35 @@ func TestVectorQueriesRespectScope(t *testing.T) {
 						t.Fatal(string(b))
 					}
 				}
-				response = `{"matches":[{"metadata":{"runloom_scope":"team-a","text":"yes"}},{"metadata":{"runloom_scope":"team-b","text":"no"}}]}`
+				response = `{"matches":[{"metadata":{"runloom_scope":"team-a","text":"yes"}},` +
+					`{"metadata":{"runloom_scope":"team-b","text":"no"}}]}`
 				if provider == "qdrant" {
-					response = `{"result":{"points":[{"payload":{"runloom_scope":"team-b","text":"no"}},{"payload":{"runloom_scope":"team-a","text":"yes"}}]}}`
+					response = `{"result":{"points":[{"payload":{"runloom_scope":"team-b",` +
+						`"text":"no"}},{"payload":{"runloom_scope":"team-a","text":"yes"}}]}}`
 				}
 			}
-			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(response))}, nil
+			return &http.Response{
+				StatusCode: 200,
+				Body:       io.NopCloser(strings.NewReader(response)),
+			}, nil
 		})
 		if e.TestVector(context.Background(), c) != nil {
 			t.Fatal(provider)
 		}
-		hits, err := e.Search(context.Background(), c, "team-a", []float64{1, 2, 3}, map[string]string{"kind": "billing"}, 4)
+		hits, err := e.Search(
+			context.Background(),
+			c,
+			"team-a",
+			[]float64{1, 2, 3},
+			map[string]string{"kind": "billing"},
+			4,
+		)
 		if err != nil || len(hits) != 1 || hits[0].Text != "yes" {
 			t.Fatal(hits, err)
 		}
 	}
 }
+
 func TestVectorBounds(t *testing.T) {
 	q := VectorSearch{ConnectionID: "search", Embedding: "$" + "{input.vector}", Limit: 5}
 	if q.Validate() != nil {
@@ -79,36 +103,63 @@ func TestVectorBounds(t *testing.T) {
 
 func TestManagedDocumentRemovalTargetsExactPoints(t *testing.T) {
 	for _, provider := range []string{"pinecone", "qdrant"} {
-		c := Connection{ID: "docs", Name: "Docs", Provider: provider, Database: "docs", Host: "vectors.example.org", Port: 443, TLS: true, Enabled: true, Password: "key", Access: "read"}
+		c := Connection{
+			ID:       "docs",
+			Name:     "Docs",
+			Provider: provider,
+			Database: "docs",
+			Host:     "vectors.example.org",
+			Port:     443,
+			TLS:      true,
+			Enabled:  true,
+			Password: "key",
+			Access:   "read",
+		}
 		id := "54064538-8b27-4f18-9739-31221f8704be"
 		var key string
-		e := Executor{vectorTransport: vectorRoundTrip(func(r *http.Request) (*http.Response, error) {
-			b, _ := io.ReadAll(r.Body)
-			if strings.Contains(r.URL.Path, "delete") {
-				if key == "" || !strings.Contains(string(b), key) {
-					t.Fatal("point identity changed")
+		e := Executor{
+			vectorTransport: vectorRoundTrip(func(r *http.Request) (*http.Response, error) {
+				b, _ := io.ReadAll(r.Body)
+				if strings.Contains(r.URL.Path, "delete") {
+					if key == "" || !strings.Contains(string(b), key) {
+						t.Fatal("point identity changed")
+					}
+				} else {
+					var body map[string][]struct{ ID string }
+					var raw map[string]json.RawMessage
+					if err := json.Unmarshal(b, &raw); err != nil {
+						t.Fatal(err)
+					}
+					delete(raw, "namespace")
+					points, _ := json.Marshal(raw)
+					if err := json.Unmarshal(points, &body); err != nil {
+						t.Fatal(err)
+					}
+					for _, rows := range body {
+						key = rows[0].ID
+					}
+					if !strings.Contains(string(b), "runloom_scope") ||
+						!strings.Contains(string(b), id) {
+						t.Fatal("missing access metadata")
+					}
 				}
-			} else {
-				var body map[string][]struct{ ID string }
-				var raw map[string]json.RawMessage
-				if err := json.Unmarshal(b, &raw); err != nil {
-					t.Fatal(err)
-				}
-				delete(raw, "namespace")
-				points, _ := json.Marshal(raw)
-				if err := json.Unmarshal(points, &body); err != nil {
-					t.Fatal(err)
-				}
-				for _, rows := range body {
-					key = rows[0].ID
-				}
-				if !strings.Contains(string(b), "runloom_scope") || !strings.Contains(string(b), id) {
-					t.Fatal("missing access metadata")
-				}
-			}
-			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"upsertedCount":1,"status":"ok"}`))}, nil
-		})}
-		if err := e.ChangeDocument(context.Background(), c, "a", id, 1, []string{"doc"}, [][]float64{{1}}); err != nil {
+				return &http.Response{
+					StatusCode: 200,
+					Body: io.NopCloser(
+						strings.NewReader(`{"upsertedCount":1,"status":"ok"}`),
+					),
+				}, nil
+			}),
+		}
+		if err := e.ChangeDocument(
+			context.Background(),
+			c,
+			"a",
+			id,
+			1,
+			[]string{"doc"},
+			[][]float64{{1}},
+		); err != nil {
 			t.Fatal(err)
 		}
 		if err := e.ChangeDocument(context.Background(), c, "a", id, 1, nil, nil); err != nil {

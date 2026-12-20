@@ -24,7 +24,7 @@ test('Assistant prepares the current schema before each tool and supports a prep
   for (const file of ['Makefile', 'server/assistant/Makefile']) {
     copyFileSync(new URL('../../' + file, import.meta.url), join(repo, file));
   }
-  // Stand in for both tools and record the bytes available at invocation.
+  // Stand in for the build tools and record the bytes available at invocation.
   writeFileSync(
     join(service, 'probe'),
     '#!/bin/sh\ncat internal/chat/workflow.schema.json > observed\n',
@@ -32,7 +32,10 @@ test('Assistant prepares the current schema before each tool and supports a prep
   );
 
   const make = (cwd, target) =>
-    spawnSync('make', [target, 'GO=./probe', 'DOCKER=./probe'], { cwd, encoding: 'utf8' });
+    spawnSync('make', [target, 'GO=./probe', 'LINT=./probe', 'DOCKER=./probe'], {
+      cwd,
+      encoding: 'utf8',
+    });
   for (const target of ['build', 'test', 'run', 'vet', 'race', 'docker-build']) {
     const data = JSON.stringify({ title: target });
     writeFileSync(source, data);

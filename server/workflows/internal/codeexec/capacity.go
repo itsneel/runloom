@@ -12,8 +12,10 @@ import (
 )
 
 // Retain at most 64 waiting inputs per worker, with space for other teams.
-const maxWaiting = 64
-const queueTimeout = 30 * time.Second
+const (
+	maxWaiting   = 64
+	queueTimeout = 30 * time.Second
+)
 
 type waiter struct {
 	team     string
@@ -69,6 +71,7 @@ func (q *runnerQueue) dispatch() {
 		close(w.ready)
 	}
 }
+
 func (q *runnerQueue) release(team string) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -79,6 +82,7 @@ func (q *runnerQueue) release(team string) {
 	}
 	q.dispatch()
 }
+
 func (q *runnerQueue) acquire(ctx context.Context, team string) (func(), error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

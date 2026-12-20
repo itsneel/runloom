@@ -80,7 +80,7 @@ func syncDir(path string) error {
 
 func writeFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	tmp, err := os.CreateTemp(dir, ".tmp-")
@@ -170,7 +170,11 @@ func (f *fileAdmissions) loadAccountLocked(clientID string) (*fileAccount, error
 				maxSeq = run.Sequence
 			}
 		}
-		acc.runs[runID] = &fileRunEntry{run: run, checkedAt: rec.CheckedAt, terminalAt: rec.TerminalAt}
+		acc.runs[runID] = &fileRunEntry{
+			run:        run,
+			checkedAt:  rec.CheckedAt,
+			terminalAt: rec.TerminalAt,
+		}
 	}
 	// head.json durably marks migration completion. While absent, resume importing
 	// any legacy ledger records not yet written to runs/ before committing head.json.
@@ -180,7 +184,7 @@ func (f *fileAdmissions) loadAccountLocked(clientID string) (*fileAccount, error
 			return nil, lErr
 		}
 		if len(legacyRuns) > 0 {
-			if err := os.MkdirAll(runsDir, 0700); err != nil {
+			if err := os.MkdirAll(runsDir, 0o700); err != nil {
 				return nil, err
 			}
 			now := time.Now().UTC()
@@ -223,7 +227,8 @@ func (f *fileAdmissions) loadAccountLocked(clientID string) (*fileAccount, error
 			maxSeq = entry.run.Sequence
 		}
 	}
-	// Rebuild counters if head.json was missing or a prior process crashed between a run write and head.json update.
+	// Rebuild counters if head.json was missing or a prior process crashed between a run write and
+	// head.json update.
 	repaired := headMissing
 	if acc.head.Active != computedActive {
 		acc.head.Active = computedActive
@@ -348,7 +353,12 @@ func (f *fileAdmissions) IsPruned(_ context.Context, clientID, runID string) (bo
 	return pruned, nil
 }
 
-func (f *fileAdmissions) Reserve(_ context.Context, clientID string, run Run, limit int) (Run, Reservation, error) {
+func (f *fileAdmissions) Reserve(
+	_ context.Context,
+	clientID string,
+	run Run,
+	limit int,
+) (Run, Reservation, error) {
 	fileMu.Lock()
 	defer fileMu.Unlock()
 	acc, err := f.loadAccountLocked(clientID)
@@ -392,7 +402,11 @@ func (f *fileAdmissions) Reserve(_ context.Context, clientID string, run Run, li
 	return run, ReservationCreated, nil
 }
 
-func (f *fileAdmissions) Update(_ context.Context, clientID, runID string, fn func(*Run) error) (Run, error) {
+func (f *fileAdmissions) Update(
+	_ context.Context,
+	clientID, runID string,
+	fn func(*Run) error,
+) (Run, error) {
 	fileMu.Lock()
 	defer fileMu.Unlock()
 	acc, err := f.loadAccountLocked(clientID)
@@ -432,7 +446,10 @@ func (f *fileAdmissions) Update(_ context.Context, clientID, runID string, fn fu
 	return next, nil
 }
 
-func (f *fileAdmissions) Settle(_ context.Context, clientID, runID, status, temporalRunID string) (bool, error) {
+func (f *fileAdmissions) Settle(
+	_ context.Context,
+	clientID, runID, status, temporalRunID string,
+) (bool, error) {
 	fileMu.Lock()
 	defer fileMu.Unlock()
 	acc, err := f.loadAccountLocked(clientID)
@@ -465,7 +482,11 @@ func (f *fileAdmissions) Settle(_ context.Context, clientID, runID, status, temp
 	return true, nil
 }
 
-func (f *fileAdmissions) ReleaseUnattempted(_ context.Context, clientID, runID string, createdAt time.Time) (bool, error) {
+func (f *fileAdmissions) ReleaseUnattempted(
+	_ context.Context,
+	clientID, runID string,
+	createdAt time.Time,
+) (bool, error) {
 	fileMu.Lock()
 	defer fileMu.Unlock()
 	acc, err := f.loadAccountLocked(clientID)
@@ -478,14 +499,20 @@ func (f *fileAdmissions) ReleaseUnattempted(_ context.Context, clientID, runID s
 	}
 	// Remove the unattempted payload durably before releasing the run file so a future
 	// reservation for the same key never observes a stale payload snapshot.
-	if err := os.Remove(filepath.Join(f.dir, "payload_"+runID+".json")); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.Remove(
+		filepath.Join(f.dir, "payload_"+runID+".json"),
+	); err != nil &&
+		!errors.Is(err, os.ErrNotExist) {
 		return false, err
 	}
 	if err := syncDir(f.dir); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return false, err
 	}
 	runsDir := filepath.Join(f.accountDir(clientID), "runs")
-	if err := os.Remove(filepath.Join(runsDir, runID+".json")); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.Remove(
+		filepath.Join(runsDir, runID+".json"),
+	); err != nil &&
+		!errors.Is(err, os.ErrNotExist) {
 		f.dropAccountLocked(clientID)
 		return false, err
 	}
@@ -560,7 +587,12 @@ func (f *fileAdmissions) Touch(_ context.Context, clientID string, ids []string)
 	return nil
 }
 
-func (f *fileAdmissions) List(_ context.Context, clientID string, afterSeq int64, limit int) ([]Run, error) {
+func (f *fileAdmissions) List(
+	_ context.Context,
+	clientID string,
+	afterSeq int64,
+	limit int,
+) ([]Run, error) {
 	if limit <= 0 {
 		return nil, nil
 	}
@@ -641,7 +673,11 @@ func (f *fileAdmissions) ActiveClients(_ context.Context, limit int) ([]string, 
 	return out, nil
 }
 
-func (f *fileAdmissions) Claim(_ context.Context, clientID string, every time.Duration) (bool, error) {
+func (f *fileAdmissions) Claim(
+	_ context.Context,
+	clientID string,
+	every time.Duration,
+) (bool, error) {
 	fileMu.Lock()
 	defer fileMu.Unlock()
 	acc, err := f.loadAccountLocked(clientID)
@@ -686,7 +722,12 @@ func (f *fileAdmissions) readLegacyRateLocked(clientID string) (int64, int, erro
 	return l.Minute, l.Requests, nil
 }
 
-func (f *fileAdmissions) Hit(_ context.Context, clientID string, minute int64, limit int) (bool, error) {
+func (f *fileAdmissions) Hit(
+	_ context.Context,
+	clientID string,
+	minute int64,
+	limit int,
+) (bool, error) {
 	if limit <= 0 {
 		return false, nil
 	}
@@ -778,7 +819,10 @@ func (f *fileAdmissions) Prune(_ context.Context, before time.Time, limit int) (
 		for id, entry := range acc.runs {
 			liveCount[id]++
 			if entry.terminalAt != nil && entry.terminalAt.Before(cutoff) {
-				doomed = append(doomed, filePruneKey{clientID: de.Name(), runID: id, termAt: *entry.terminalAt})
+				doomed = append(
+					doomed,
+					filePruneKey{clientID: de.Name(), runID: id, termAt: *entry.terminalAt},
+				)
 			}
 		}
 	}
@@ -882,11 +926,12 @@ func (f *fileAdmissions) Prune(_ context.Context, before time.Time, limit int) (
 		accDir := f.accountDir(c.clientID)
 		prunedDir := filepath.Join(accDir, "pruned")
 		if !syncedPrunedParent[c.clientID] {
-			if err := os.MkdirAll(prunedDir, 0700); err != nil {
+			if err := os.MkdirAll(prunedDir, 0o700); err != nil {
 				note(err)
 				continue
 			}
-			// Persist the pruned/ directory entry inside accDir before removing any payload or run file.
+			// Persist the pruned/ directory entry inside accDir before removing any payload or run
+			// file.
 			if err := syncDir(accDir); err != nil {
 				note(err)
 				continue
@@ -908,7 +953,8 @@ func (f *fileAdmissions) Prune(_ context.Context, before time.Time, limit int) (
 			continue
 		}
 		liveCount[c.runID]--
-		// Remove start payload before dropping the run record so interrupted cleanups can always retry.
+		// Remove start payload before dropping the run record so interrupted cleanups can always
+		// retry.
 		if liveCount[c.runID] <= 0 {
 			if err := os.Remove(filepath.Join(f.dir, "payload_"+c.runID+".json")); err != nil {
 				if !errors.Is(err, os.ErrNotExist) {

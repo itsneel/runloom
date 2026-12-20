@@ -56,7 +56,18 @@ func ReviewTeams(s State, u User) []ReviewTeam {
 				m = ReviewMember{}
 			}
 			if admin || m.Role != "" {
-				teams = append(teams, ReviewTeam{ID: t.ID, Name: t.Name, Role: m.Role, Group: m.Group, Groups: m.Groups(), Manage: admin || m.Role == "review_manager", Admin: admin})
+				teams = append(
+					teams,
+					ReviewTeam{
+						ID:     t.ID,
+						Name:   t.Name,
+						Role:   m.Role,
+						Group:  m.Group,
+						Groups: m.Groups(),
+						Manage: admin || m.Role == "review_manager",
+						Admin:  admin,
+					},
+				)
 			}
 		}
 	}
@@ -87,7 +98,8 @@ func (d *Directory) BindReview(ctx context.Context, u User) error {
 func NewReviewMember(email, role, group string) (ReviewMember, error) {
 	email, err := cleanEmail(email)
 	role, group = strings.TrimSpace(role), strings.TrimSpace(group)
-	if err != nil || !reviewGroup.MatchString(group) || (role != "reviewer" && role != "review_manager") {
+	if err != nil || !reviewGroup.MatchString(group) ||
+		(role != "reviewer" && role != "review_manager") {
 		return ReviewMember{}, invalid("enter a valid email, role and review group")
 	}
 	return ReviewMember{Email: email, Role: role, Group: group}, nil
@@ -154,7 +166,12 @@ func checkReviewDomain(org Organization, email string) error {
 	return invalid("email domain " + domain + " is outside this organization’s allowed domains")
 }
 
-func ManageReview(s *State, u User, studioOrg, team, op string, rows []ReviewMember) ([]ReviewMember, []ReviewChange, error) {
+func ManageReview(
+	s *State,
+	u User,
+	studioOrg, team, op string,
+	rows []ReviewMember,
+) ([]ReviewMember, []ReviewChange, error) {
 	org, studioRole := TeamRole(*s, team, u.ID)
 	o, ok := s.Orgs[org]
 	if !ok {
@@ -164,10 +181,13 @@ func ManageReview(s *State, u User, studioOrg, team, op string, rows []ReviewMem
 	manager := t.Reviewers[strings.ToLower(u.Email)]
 	studio := studioOrg != ""
 	if studio {
-		if org != studioOrg || (studioRole != "admin" && studioRole != "editor" && !(studioRole == "viewer" && op == "list")) {
+		if org != studioOrg ||
+			(studioRole != "admin" && studioRole != "editor" && !(studioRole == "viewer" &&
+				op == "list")) {
 			return nil, nil, ErrForbidden
 		}
-	} else if studioRole != "admin" && (manager.Subject != u.ID || manager.Disabled || manager.Role != "review_manager") {
+	} else if studioRole != "admin" && (manager.Subject != u.ID || manager.Disabled ||
+		manager.Role != "review_manager") {
 		return nil, nil, ErrForbidden
 	}
 	members := []ReviewMember{}
@@ -203,12 +223,16 @@ func ManageReview(s *State, u User, studioOrg, team, op string, rows []ReviewMem
 		}
 		seen := map[string]bool{}
 		if cfg := m.Routing; cfg != nil {
-			if m.Role != "reviewer" || cfg.Capacity < 1 || cfg.Capacity > 100 || len(cfg.Skills) > 20 {
+			if m.Role != "reviewer" || cfg.Capacity < 1 || cfg.Capacity > 100 ||
+				len(cfg.Skills) > 20 {
 				return nil, nil, invalid("reviewers can have capacity 1–100 and up to 20 skills")
 			}
 			for _, skill := range cfg.Skills {
 				if !reviewGroup.MatchString(skill) {
-					return nil, nil, invalid("skills must start with a lowercase letter and use up to 64 lowercase letters, digits or hyphens")
+					return nil, nil, invalid(
+						"skills must start with a lowercase letter and use up to 64 " +
+							"lowercase letters, digits or hyphens",
+					)
 				}
 			}
 		}
@@ -223,8 +247,11 @@ func ManageReview(s *State, u User, studioOrg, team, op string, rows []ReviewMem
 			}
 			seen[id] = true
 		}
-		if op == "add" && ok && !old.Disabled && (m.Role != old.Role || !slices.Equal(m.Groups(), old.Groups())) {
-			return nil, nil, invalid("this member already belongs to this review team; edit their assignments instead")
+		if op == "add" && ok && !old.Disabled &&
+			(m.Role != old.Role || !slices.Equal(m.Groups(), old.Groups())) {
+			return nil, nil, invalid(
+				"this member already belongs to this review team; edit their assignments instead",
+			)
 		}
 	}
 	if t.Reviewers == nil {
@@ -248,7 +275,10 @@ func ManageReview(s *State, u User, studioOrg, team, op string, rows []ReviewMem
 			m.Disabled = true
 			action = "removed"
 		}
-		if ok && reflect.DeepEqual(m.Routing, old.Routing) && m.Disabled == old.Disabled && m.Role == old.Role && m.Group == old.Group && slices.Equal(m.AdditionalGroups, old.AdditionalGroups) {
+		if ok && reflect.DeepEqual(m.Routing, old.Routing) && m.Disabled == old.Disabled &&
+			m.Role == old.Role &&
+			m.Group == old.Group &&
+			slices.Equal(m.AdditionalGroups, old.AdditionalGroups) {
 			action = "unchanged"
 		}
 		changes = append(changes, ReviewChange{m.Email, action})

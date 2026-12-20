@@ -4,19 +4,30 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestDraftDeliveryIsPerSubscription(t *testing.T) {
-	sub := model.Subscription{ID: "notify", Destination: "wh_notify", Enabled: true, Events: model.WebhookEvents, IncludeDraftRuns: true}
+	sub := model.Subscription{
+		ID:               "notify",
+		Destination:      "wh_notify",
+		Enabled:          true,
+		Events:           model.WebhookEvents,
+		IncludeDraftRuns: true,
+	}
 	published := sub
 	published.ID = "published"
 	published.IncludeDraftRuns = false
 	disabled := sub
 	disabled.ID = "disabled"
 	disabled.Enabled = false
-	in := model.RunInput{IsTest: true, Source: "draft_test", Definition: model.Definition{Webhooks: []model.Subscription{published, sub, disabled}}}
+	in := model.RunInput{
+		IsTest:     true,
+		Source:     "draft_test",
+		Definition: model.Definition{Webhooks: []model.Subscription{published, sub, disabled}},
+	}
 	for _, kind := range model.WebhookEvents {
 		jobs := (Event{Input: in, Kind: kind}).Jobs()
 		require.Len(t, jobs, 1, kind)
@@ -44,9 +55,22 @@ func TestDraftDeliveryIsPerSubscription(t *testing.T) {
 }
 
 func TestDraftCustomWebhookMarker(t *testing.T) {
-	sub := model.Subscription{ID: "custom", Destination: "wh_test", Enabled: true, IncludeDraftRuns: true, Events: []string{"run.completed"}, Payload: model.HookPayload{Mode: "custom", Body: Fields{"test": "${run.is_test}"}}}
+	sub := model.Subscription{
+		ID:               "custom",
+		Destination:      "wh_test",
+		Enabled:          true,
+		IncludeDraftRuns: true,
+		Events:           []string{"run.completed"},
+		Payload:          model.HookPayload{Mode: "custom", Body: Fields{"test": "${run.is_test}"}},
+	}
 	require.NoError(t, model.ValidateHooks([]model.Subscription{sub}, nil))
-	e := Event{Kind: "run.completed", Input: model.RunInput{IsTest: true, Definition: model.Definition{Webhooks: []model.Subscription{sub}}}}
+	e := Event{
+		Kind: "run.completed",
+		Input: model.RunInput{
+			IsTest:     true,
+			Definition: model.Definition{Webhooks: []model.Subscription{sub}},
+		},
+	}
 	jobs := e.Jobs()
 	require.Len(t, jobs, 1)
 	require.JSONEq(t, `{"test":true}`, string(jobs[0].Body))

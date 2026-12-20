@@ -26,7 +26,10 @@ func TestEditLocksAcrossDatabaseHandles(t *testing.T) {
 				a, e := NewPostgresTeam(ctx, url, schema)
 				require.NoError(t, e)
 				t.Cleanup(func() {
-					_, e := a.db.ExecContext(ctx, "DROP SCHEMA "+pgx.Identifier{schema}.Sanitize()+" CASCADE")
+					_, e := a.db.ExecContext(
+						ctx,
+						"DROP SCHEMA "+pgx.Identifier{schema}.Sanitize()+" CASCADE",
+					)
 					require.NoError(t, e)
 					require.NoError(t, a.Close(ctx))
 				})
@@ -40,7 +43,12 @@ func TestEditLocksAcrossDatabaseHandles(t *testing.T) {
 				name := "runloom_lock_test_" + uuid.NewString()
 				a, e := NewMongo(ctx, url, name)
 				require.NoError(t, e)
-				t.Cleanup(func() { require.NoError(t, a.database.Drop(ctx)); require.NoError(t, a.Close(ctx)) })
+				t.Cleanup(
+					func() {
+						require.NoError(t, a.database.Drop(ctx))
+						require.NoError(t, a.Close(ctx))
+					},
+				)
 				first = a
 				second, err = NewMongo(ctx, url, name)
 			}
@@ -58,7 +66,14 @@ func TestEditLocksAcrossDatabaseHandles(t *testing.T) {
 			for i, b := range stores {
 				go func(i int, b Backend) {
 					<-start
-					_, err := b.ChangeEditLock(ctx, "shared", "alice", "Alice", tokens[i], "acquire")
+					_, err := b.ChangeEditLock(
+						ctx,
+						"shared",
+						"alice",
+						"Alice",
+						tokens[i],
+						"acquire",
+					)
 					results <- result{i, err}
 				}(i, b)
 			}
@@ -79,7 +94,14 @@ func TestEditLocksAcrossDatabaseHandles(t *testing.T) {
 			require.ErrorIs(t, err, ErrEditLocked)
 			_, err = other.ChangeEditLock(ctx, "shared", "alice", "Alice", tokens[winner], "renew")
 			require.NoError(t, err)
-			_, err = other.ChangeEditLock(ctx, "shared", "alice", "Alice", tokens[winner], "release")
+			_, err = other.ChangeEditLock(
+				ctx,
+				"shared",
+				"alice",
+				"Alice",
+				tokens[winner],
+				"release",
+			)
 			require.NoError(t, err)
 			status, err := stores[winner].EditLock(ctx, "shared")
 			require.NoError(t, err)

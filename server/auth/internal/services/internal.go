@@ -1,9 +1,10 @@
 package services
 
 import (
-	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
 	"net/http"
 	"strings"
+
+	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
 
 	"github.com/itsneel/runloom/auth/internal/access"
 )

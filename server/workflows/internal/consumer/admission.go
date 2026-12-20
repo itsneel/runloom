@@ -27,7 +27,11 @@ type Admissions interface {
 	Reserve(ctx context.Context, clientID string, run Run, limit int) (Run, Reservation, error)
 	Update(ctx context.Context, clientID, runID string, fn func(*Run) error) (Run, error)
 	Settle(ctx context.Context, clientID, runID, status, temporalRunID string) (bool, error)
-	ReleaseUnattempted(ctx context.Context, clientID, runID string, createdAt time.Time) (bool, error)
+	ReleaseUnattempted(
+		ctx context.Context,
+		clientID, runID string,
+		createdAt time.Time,
+	) (bool, error)
 	Stalest(ctx context.Context, clientID string, limit int) ([]Run, error)
 	Touch(ctx context.Context, clientID string, ids []string) error
 	List(ctx context.Context, clientID string, afterSeq int64, limit int) ([]Run, error)
@@ -117,10 +121,15 @@ func applySettle(current Run, status, temporalRunID string) (Run, bool) {
 }
 
 func canReleaseUnattempted(current Run, createdAt time.Time) bool {
-	return !Terminal(current.Status) && current.TemporalRunID == "" && current.AttemptedAt.IsZero() && current.CreatedAt.Equal(createdAt)
+	return !Terminal(current.Status) && current.TemporalRunID == "" &&
+		current.AttemptedAt.IsZero() &&
+		current.CreatedAt.Equal(createdAt)
 }
 
-func nextRateBucket(storedMinute, incomingMinute int64, storedRequests, limit int) (int64, int, bool) {
+func nextRateBucket(
+	storedMinute, incomingMinute int64,
+	storedRequests, limit int,
+) (int64, int, bool) {
 	if limit <= 0 {
 		return storedMinute, storedRequests, false
 	}
@@ -174,7 +183,10 @@ func normalizeLegacyLedger(l Ledger) ([]Run, int, int64) {
 
 // legacyAccountState reads a pre-migration ledger_<clientID> aggregate once so
 // existing runs, active counts, and sequence numbers carry over lazily.
-func (r *repository) legacyAccountState(ctx context.Context, clientID string) ([]Run, int, int64, error) {
+func (r *repository) legacyAccountState(
+	ctx context.Context,
+	clientID string,
+) ([]Run, int, int64, error) {
 	l := NewLedger()
 	_, err := r.Read(ctx, "ledger_"+clientID, &l)
 	if errors.Is(err, ErrNotFound) {

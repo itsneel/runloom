@@ -7,8 +7,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"go.temporal.io/sdk/client"
+
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 type healthClient struct {
@@ -16,7 +17,10 @@ type healthClient struct {
 	err error
 }
 
-func (c healthClient) CheckHealth(context.Context, *client.CheckHealthRequest) (*client.CheckHealthResponse, error) {
+func (c healthClient) CheckHealth(
+	context.Context,
+	*client.CheckHealthRequest,
+) (*client.CheckHealthResponse, error) {
 	return &client.CheckHealthResponse{}, c.err
 }
 
@@ -40,9 +44,16 @@ func TestHealthProbes(t *testing.T) {
 		{"temporal unavailable", true, errors.New("unavailable"), http.StatusServiceUnavailable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := &Server{modules: store.Bind(healthStore{ok: tc.dbOK}), temporal: healthClient{err: tc.err}, mux: http.NewServeMux()}
+			s := &Server{
+				modules:  store.Bind(healthStore{ok: tc.dbOK}),
+				temporal: healthClient{err: tc.err},
+				mux:      http.NewServeMux(),
+			}
 			s.routes()
-			for path, want := range map[string]int{"/api/v1/health": tc.code, "/healthz": http.StatusOK} {
+			for path, want := range map[string]int{
+				"/api/v1/health": tc.code,
+				"/healthz":       http.StatusOK,
+			} {
 				r := httptest.NewRecorder()
 				s.Handler().ServeHTTP(r, httptest.NewRequest(http.MethodGet, path, nil))
 				if r.Code != want {

@@ -7,11 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/santhosh-tekuri/jsonschema/v6"
-	"github.com/stretchr/testify/require"
 )
 
 func TestScheduleSampleContracts(t *testing.T) {
@@ -29,7 +30,13 @@ func TestScheduleSampleContracts(t *testing.T) {
 	require.NoError(t, err)
 	b, err := store.New(t.TempDir())
 	require.NoError(t, err)
-	for _, id := range []string{"reusable-greeting", "parent-with-subworkflow", "parent-with-two-subworkflows", "parallel-greeting", "parent-with-parallel-subworkflows"} {
+	for _, id := range []string{
+		"reusable-greeting",
+		"parent-with-subworkflow",
+		"parent-with-two-subworkflows",
+		"parallel-greeting",
+		"parent-with-parallel-subworkflows",
+	} {
 		var value model.Definition
 		read("examples/"+id+".json", &value)
 		_, err = b.SaveDraft(value)
@@ -51,7 +58,11 @@ func TestScheduleSampleContracts(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, definition.ValidateInput(root.InputSchema, body.Input))
 			s := &Server{modules: store.Bind(b)}
-			input, err := s.prepareRun(httptest.NewRequest("POST", "/api/v1/studio/schedules", nil), root, body.Input)
+			input, err := s.prepareRun(
+				httptest.NewRequest("POST", "/api/v1/studio/schedules", nil),
+				root,
+				body.Input,
+			)
 			require.NoError(t, err)
 			require.Contains(t, input.Definitions, "reusable-greeting@1")
 		})

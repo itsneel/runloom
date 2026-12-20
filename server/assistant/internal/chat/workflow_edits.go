@@ -13,13 +13,34 @@ const editStepsTool = "edit_workflow_steps"
 
 func workflowEditTool() map[string]any {
 	text := map[string]string{"type": "string"}
-	edit := map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
-		"action":    map[string]any{"type": "string", "enum": []string{"update_fields", "insert_before", "delete"}},
-		"target_id": text, "fields_json": text,
-	}, "required": []string{"action", "target_id", "fields_json"}}
+	edit := map[string]any{
+		"type":                 "object",
+		"additionalProperties": false,
+		"properties": map[string]any{
+			"action": map[string]any{
+				"type": "string",
+				"enum": []string{"update_fields", "insert_before", "delete"},
+			},
+			"target_id":   text,
+			"fields_json": text,
+		},
+		"required": []string{"action", "target_id", "fields_json"},
+	}
 	return map[string]any{"type": "function", "function": map[string]any{
-		"name": editStepsTool, "description": "Edit top-level nodes of the selected saved draft in order. update_fields changes only the supplied node fields (exclude id and type). insert_before takes a full new node and the id of the node it precedes. delete takes an existing node id and an empty object. fields_json is one serialized JSON object. All edits are validated and saved together.",
-		"parameters": map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{"edits": map[string]any{"type": "array", "items": edit}}, "required": []string{"edits"}},
+		"name": editStepsTool,
+		"description": "Edit top-level nodes of the selected saved draft in order. " +
+			"update_fields changes only the supplied node fields (exclude id and type). " +
+			"insert_before takes a full new node and the id of the node it precedes. " +
+			"delete takes an existing node id and an empty object. fields_json is one " +
+			"serialized JSON object. All edits are validated and saved together.",
+		"parameters": map[string]any{
+			"type":                 "object",
+			"additionalProperties": false,
+			"properties": map[string]any{
+				"edits": map[string]any{"type": "array", "items": edit},
+			},
+			"required": []string{"edits"},
+		},
 	}}
 }
 
@@ -95,7 +116,9 @@ func applyStepEdit(steps []editNode, edit workflowEdit) ([]editNode, error) {
 func buildEditedWorkflow(saved json.RawMessage, arguments string) (string, error) {
 	var definition editNode
 	var steps []editNode
-	if json.Unmarshal(saved, &definition) != nil || json.Unmarshal(definition["steps"], &steps) != nil || len(steps) == 0 {
+	if json.Unmarshal(saved, &definition) != nil ||
+		json.Unmarshal(definition["steps"], &steps) != nil ||
+		len(steps) == 0 {
 		return "", errors.New("selected draft steps are unavailable")
 	}
 	var plan struct {

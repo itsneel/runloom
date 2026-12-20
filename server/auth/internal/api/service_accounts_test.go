@@ -12,14 +12,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/itsneel/runloom/auth/internal/consumer"
 	"github.com/itsneel/runloom/auth/internal/store"
-	"github.com/stretchr/testify/require"
 )
 
 func TestServiceAccountProvisioningDiagnostics(t *testing.T) {
-	const mcpPolicy = `{"name":"Test","scopes":["mcp:access"],"grants":[],"requests_per_minute":60,"max_concurrent_runs":1}`
+	const mcpPolicy = `{"name":"Test","scopes":["mcp:access"],"grants":[],` +
+		`"requests_per_minute":60,"max_concurrent_runs":1}`
 	const path = "/api/v1/studio/orgs/org/teams/team/service-accounts"
 	for _, tc := range []struct {
 		name                     string
@@ -31,15 +33,25 @@ func TestServiceAccountProvisioningDiagnostics(t *testing.T) {
 		{"rejected credential", 401, 0, "rejected the Runloom provisioner credential", false},
 		{"insufficient permission", 200, 403, "denied the Runloom provisioner access", false},
 		{"provider error", 200, 500, "List realm client scopes: Keycloak returned HTTP 500", false},
-		{"read-only scope, create denied", 200, 200, "Create Keycloak client: Keycloak denied", true},
+		{
+			"read-only scope, create denied",
+			200,
+			200,
+			"Create Keycloak client: Keycloak denied",
+			true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			policy := mcpPolicy
 			if tc.denyCreate {
-				policy = `{"name":"Read only","scopes":["runs:read"],"grants":[{"definition_id":"main","versions":[1]}],"requests_per_minute":60,"max_concurrent_runs":1}`
+				policy = `{"name":"Read only","scopes":["runs:read"],` +
+					`"grants":[{"definition_id":"main","versions":[1]}],` +
+					`"requests_per_minute":60,"max_concurrent_runs":1}`
 			}
 			g := membershipGateway(t)
-			g.OpenTeam = func(context.Context, string) (store.Backend, error) { return workflowReferences{}, nil }
+			g.OpenTeam = func(context.Context, string) (store.Backend, error) {
+				return workflowReferences{}, nil
+			}
 			kc := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
 				case "/realms/test/protocol/openid-connect/token":
@@ -65,8 +77,13 @@ func TestServiceAccountProvisioningDiagnostics(t *testing.T) {
 			}))
 			defer kc.Close()
 			file := filepath.Join(t.TempDir(), "provisioner")
-			require.NoError(t, os.WriteFile(file, []byte("synthetic-private-credential"), 0600))
-			g.ConsumerProvider = &consumer.Keycloak{BaseURL: kc.URL, Realm: "test", SecretFile: file, ClientID: "provisioner"}
+			require.NoError(t, os.WriteFile(file, []byte("synthetic-private-credential"), 0o600))
+			g.ConsumerProvider = &consumer.Keycloak{
+				BaseURL:    kc.URL,
+				Realm:      "test",
+				SecretFile: file,
+				ClientID:   "provisioner",
+			}
 			require.Equal(t, 403, rosterRequest(g, "editor", "POST", path, policy).Code)
 			res := rosterRequest(g, "team-admin", "POST", path, policy)
 			require.Equal(t, 503, res.Code)
@@ -105,10 +122,20 @@ func TestServiceAccountRevokesOnlyOnce(t *testing.T) {
 	provider := &cleanupProvider{started: make(chan struct{}), finish: make(chan struct{})}
 	g.ConsumerProvider = provider
 	const path = "/api/v1/studio/orgs/org/teams/team/service-accounts/test/"
-	require.NoError(t, g.Directory.UpdateModule(t.Context(), "consumers", func(s *access.State) error {
-		s.ServiceAccounts["test"] = consumer.Account{ClientID: "test", TeamID: "team", OrgID: "org", ProviderID: "provider", Generation: "initial", Status: "active"}
-		return nil
-	}))
+	require.NoError(
+		t,
+		g.Directory.UpdateModule(t.Context(), "consumers", func(s *access.State) error {
+			s.ServiceAccounts["test"] = consumer.Account{
+				ClientID:   "test",
+				TeamID:     "team",
+				OrgID:      "org",
+				ProviderID: "provider",
+				Generation: "initial",
+				Status:     "active",
+			}
+			return nil
+		}),
+	)
 	call := func(action string) *httptest.ResponseRecorder {
 		return rosterRequest(g, "team-admin", "POST", path+action, "{}")
 	}
@@ -165,14 +192,30 @@ func TestServiceAccountRevokesOnlyOnce(t *testing.T) {
 func TestServiceAccountLimitStopsProvisioning(t *testing.T) {
 	t.Setenv("RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM", "1")
 	g := membershipGateway(t)
-	g.OpenTeam = func(context.Context, string) (store.Backend, error) { return workflowReferences{}, nil }
+	g.OpenTeam = func(context.Context, string) (store.Backend, error) {
+		return workflowReferences{}, nil
+	}
 	g.ConsumerProvider = &cleanupProvider{} // Create must never be called for this request.
-	require.NoError(t, g.Directory.UpdateModule(t.Context(), "consumers", func(s *access.State) error {
-		s.ServiceAccounts["pending"] = consumer.Account{TeamID: "team", OrgID: "org", Status: "provisioning"}
-		return nil
-	}))
-	const policy = `{"name":"New","scopes":["mcp:access"],"grants":[],"requests_per_minute":60,"max_concurrent_runs":1}`
-	res := rosterRequest(g, "team-admin", "POST", "/api/v1/studio/orgs/org/teams/team/service-accounts", policy)
+	require.NoError(
+		t,
+		g.Directory.UpdateModule(t.Context(), "consumers", func(s *access.State) error {
+			s.ServiceAccounts["pending"] = consumer.Account{
+				TeamID: "team",
+				OrgID:  "org",
+				Status: "provisioning",
+			}
+			return nil
+		}),
+	)
+	const policy = `{"name":"New","scopes":["mcp:access"],"grants":[],"requests_per_minute":60,` +
+		`"max_concurrent_runs":1}`
+	res := rosterRequest(
+		g,
+		"team-admin",
+		"POST",
+		"/api/v1/studio/orgs/org/teams/team/service-accounts",
+		policy,
+	)
 	require.Equal(t, 400, res.Code, res.Body.String())
 	require.Contains(t, res.Body.String(), "service accounts (1)")
 }
@@ -181,27 +224,45 @@ type acceptProvider struct {
 	consumer.Provider
 }
 
-func (acceptProvider) Create(_ context.Context, id, _, _ string, _ []string) (string, string, error) {
+func (acceptProvider) Create(
+	_ context.Context,
+	id, _, _ string,
+	_ []string,
+) (string, string, error) {
 	return "provider-" + id, "subject-" + id, nil
 }
 
 func TestServiceAccountMaxConcurrentRunsLimit(t *testing.T) {
 	g := membershipGateway(t)
-	g.OpenTeam = func(context.Context, string) (store.Backend, error) { return workflowReferences{}, nil }
+	g.OpenTeam = func(context.Context, string) (store.Backend, error) {
+		return workflowReferences{}, nil
+	}
 	g.ConsumerProvider = acceptProvider{}
 	const path = "/api/v1/studio/orgs/org/teams/team/service-accounts"
-	over := `{"name":"Over","scopes":["mcp:access"],"grants":[],"requests_per_minute":60,"max_concurrent_runs":10001}`
+	over := `{"name":"Over","scopes":["mcp:access"],"grants":[],"requests_per_minute":60,` +
+		`"max_concurrent_runs":10001}`
 	res := rosterRequest(g, "team-admin", "POST", path, over)
 	require.Equal(t, 422, res.Code, res.Body.String())
 	require.Contains(t, res.Body.String(), "max_concurrent_runs 1..10000")
 
-	atLimit := `{"name":"Max","scopes":["mcp:access"],"grants":[],"requests_per_minute":60,"max_concurrent_runs":10000}`
+	atLimit := `{"name":"Max","scopes":["mcp:access"],"grants":[],"requests_per_minute":60,` +
+		`"max_concurrent_runs":10000}`
 	res = rosterRequest(g, "team-admin", "POST", path, atLimit)
 	require.Equal(t, 201, res.Code, res.Body.String())
 	require.Contains(t, res.Body.String(), `"max_concurrent_runs":10000`)
 
-	valid := consumer.Policy{Name: "Max", Scopes: []string{"mcp:access"}, RequestsPerMinute: 60, MaxConcurrentRuns: 10000}
+	valid := consumer.Policy{
+		Name:              "Max",
+		Scopes:            []string{"mcp:access"},
+		RequestsPerMinute: 60,
+		MaxConcurrentRuns: 10000,
+	}
 	require.NoError(t, valid.Validate())
-	invalid := consumer.Policy{Name: "Over", Scopes: []string{"mcp:access"}, RequestsPerMinute: 60, MaxConcurrentRuns: 10001}
+	invalid := consumer.Policy{
+		Name:              "Over",
+		Scopes:            []string{"mcp:access"},
+		RequestsPerMinute: 60,
+		MaxConcurrentRuns: 10001,
+	}
 	require.ErrorContains(t, invalid.Validate(), "max_concurrent_runs 1..10000")
 }

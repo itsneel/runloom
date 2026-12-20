@@ -12,8 +12,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/itsneel/runloom/workflows/internal/webhooks"
 	"github.com/stretchr/testify/require"
 	common "go.temporal.io/api/common/v1"
 	enum "go.temporal.io/api/enums/v1"
@@ -27,12 +25,25 @@ import (
 	"go.temporal.io/sdk/workflow"
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/webhooks"
 )
 
 func TestSystemWorkflowServiceBoundary(t *testing.T) {
-	h := Internal{Role: "workflows", Trust: Trust{"auth": fmt.Sprintf("%x", sha256.Sum256([]byte("test-auth"))), "management": fmt.Sprintf("%x", sha256.Sum256([]byte("test-management")))}}
+	h := Internal{
+		Role: "workflows",
+		Trust: Trust{
+			"auth":       fmt.Sprintf("%x", sha256.Sum256([]byte("test-auth"))),
+			"management": fmt.Sprintf("%x", sha256.Sum256([]byte("test-management"))),
+		},
+	}
 	for caller, status := range map[string]int{"unknown": 401, "management": 403, "auth": 404} {
-		r := httptest.NewRequest("POST", "/internal/v1/system-workflows", strings.NewReader(`{"Team":"bad' OR 1=1"}`))
+		r := httptest.NewRequest(
+			"POST",
+			"/internal/v1/system-workflows",
+			strings.NewReader(`{"Team":"bad' OR 1=1"}`),
+		)
 		r.Header.Set("X-Runloom-Service", caller)
 		r.Header.Set("Authorization", "Bearer test-"+caller)
 		w := httptest.NewRecorder()
@@ -46,16 +57,55 @@ type sweepHistory struct {
 	result *common.Payloads
 }
 
-func (h sweepHistory) GetWorkflowExecutionHistory(context.Context, *ws.GetWorkflowExecutionHistoryRequest, ...grpc.CallOption) (*ws.GetWorkflowExecutionHistoryResponse, error) {
-	return &ws.GetWorkflowExecutionHistoryResponse{History: &history.History{Events: []*history.HistoryEvent{
-		{EventId: 4, Attributes: &history.HistoryEvent_ActivityTaskScheduledEventAttributes{ActivityTaskScheduledEventAttributes: &history.ActivityTaskScheduledEventAttributes{ActivityType: &common.ActivityType{Name: "hooks.sweep"}}}},
-		{Attributes: &history.HistoryEvent_ActivityTaskStartedEventAttributes{ActivityTaskStartedEventAttributes: &history.ActivityTaskStartedEventAttributes{ScheduledEventId: 4, Attempt: 3, Identity: "private worker"}}},
-		{Attributes: &history.HistoryEvent_ActivityTaskCompletedEventAttributes{ActivityTaskCompletedEventAttributes: &history.ActivityTaskCompletedEventAttributes{ScheduledEventId: 4, Result: h.result}}},
-	}}}, nil
+func (h sweepHistory) GetWorkflowExecutionHistory(
+	context.Context,
+	*ws.GetWorkflowExecutionHistoryRequest,
+	...grpc.CallOption,
+) (*ws.GetWorkflowExecutionHistoryResponse, error) {
+	return &ws.GetWorkflowExecutionHistoryResponse{
+		History: &history.History{Events: []*history.HistoryEvent{
+			{
+				EventId: 4,
+				Attributes: &history.HistoryEvent_ActivityTaskScheduledEventAttributes{
+					ActivityTaskScheduledEventAttributes: &history.
+						ActivityTaskScheduledEventAttributes{
+						ActivityType: &common.ActivityType{Name: "hooks.sweep"},
+					},
+				},
+			},
+			{
+				Attributes: &history.HistoryEvent_ActivityTaskStartedEventAttributes{
+					ActivityTaskStartedEventAttributes: &history.ActivityTaskStartedEventAttributes{
+						ScheduledEventId: 4,
+						Attempt:          3,
+						Identity:         "private worker",
+					},
+				},
+			},
+			{
+				Attributes: &history.HistoryEvent_ActivityTaskCompletedEventAttributes{
+					ActivityTaskCompletedEventAttributes: &history.
+						ActivityTaskCompletedEventAttributes{
+						ScheduledEventId: 4,
+						Result:           h.result,
+					},
+				},
+			},
+		}},
+	}, nil
 }
+
 func TestOnlyReconciliationMetadataIsExposed(t *testing.T) {
 	id := webhooks.ScheduleID(uuid.NewString())
-	v := &workflowpb.WorkflowExecutionInfo{Type: &common.WorkflowType{Name: webhooks.ReconcileName}, Execution: &common.WorkflowExecution{WorkflowId: id + "-2026-12-17T10:00:00Z", RunId: uuid.NewString()}, StartTime: timestamppb.Now(), Status: enum.WORKFLOW_EXECUTION_STATUS_COMPLETED}
+	v := &workflowpb.WorkflowExecutionInfo{
+		Type: &common.WorkflowType{Name: webhooks.ReconcileName},
+		Execution: &common.WorkflowExecution{
+			WorkflowId: id + "-2026-12-17T10:00:00Z",
+			RunId:      uuid.NewString(),
+		},
+		StartTime: timestamppb.Now(),
+		Status:    enum.WORKFLOW_EXECUTION_STATUS_COMPLETED,
+	}
 	_, ok := systemExecution("other", v)
 	require.False(t, ok)
 	row, ok := systemExecution(id, v)
@@ -66,7 +116,9 @@ func TestOnlyReconciliationMetadataIsExposed(t *testing.T) {
 	dc := converter.GetDefaultDataConverter()
 	row.details(t.Context(), sweepHistory{}, "ns", dc)
 	require.Nil(t, row.Counts, "legacy activities have no result")
-	results, err := dc.ToPayloads(map[string]any{"scanned": 12, "reconciled": 3, "skipped": 9, "secret": "private data"})
+	results, err := dc.ToPayloads(
+		map[string]any{"scanned": 12, "reconciled": 3, "skipped": 9, "secret": "private data"},
+	)
 	require.NoError(t, err)
 	row.details(t.Context(), sweepHistory{result: results}, "ns", dc)
 	require.Equal(t, &webhooks.SweepCounts{Scanned: 12, Reconciled: 3, Skipped: 9}, row.Counts)
@@ -90,9 +142,15 @@ func TestLiveReconciliationHistory(t *testing.T) {
 	defer c.Close()
 	b, err := store.New(t.TempDir())
 	require.NoError(t, err)
-	acts := &webhooks.Activities{Client: c, Open: func(context.Context, string) (store.Backend, error) { return b, nil }}
+	acts := &webhooks.Activities{
+		Client: c,
+		Open:   func(context.Context, string) (store.Backend, error) { return b, nil },
+	}
 	w := worker.New(c, queue, worker.Options{})
-	w.RegisterWorkflowWithOptions(webhooks.Reconcile, workflow.RegisterOptions{Name: webhooks.ReconcileName})
+	w.RegisterWorkflowWithOptions(
+		webhooks.Reconcile,
+		workflow.RegisterOptions{Name: webhooks.ReconcileName},
+	)
 	w.RegisterActivityWithOptions(acts.Sweep, activity.RegisterOptions{Name: "hooks.sweep"})
 	require.NoError(t, w.Start())
 	defer w.Stop()

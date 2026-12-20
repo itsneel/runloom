@@ -13,7 +13,13 @@ import (
 
 const MountRoot = "/var/run/runloom-storage"
 
-func local(ctx context.Context, c Connection, team, root string, op Operation, limit int64) (Result, error) {
+func local(
+	ctx context.Context,
+	c Connection,
+	team, root string,
+	op Operation,
+	limit int64,
+) (Result, error) {
 	result := Result{Path: op.Path}
 	if team == "" || team == "." || team == ".." || strings.ContainsAny(team, "/\\") {
 		return result, errors.New("invalid storage team")
@@ -25,7 +31,7 @@ func local(ctx context.Context, c Connection, team, root string, op Operation, l
 	defer volume.Close()
 	if c.Prefix != "" {
 		if op.Action == "write" {
-			if err := volume.MkdirAll(c.Prefix, 0700); err != nil {
+			if err := volume.MkdirAll(c.Prefix, 0o700); err != nil {
 				return result, err
 			}
 		}
@@ -66,11 +72,11 @@ func local(ctx context.Context, c Connection, team, root string, op Operation, l
 			return volume.Open(name)
 		}
 		put := func(reader io.ReadSeeker) error {
-			if err := volume.MkdirAll(path.Dir(op.Path), 0700); err != nil {
+			if err := volume.MkdirAll(path.Dir(op.Path), 0o700); err != nil {
 				return err
 			}
 			name := path.Join(path.Dir(op.Path), ".runloom-"+rand.Text())
-			f, err := volume.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+			f, err := volume.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 			if err != nil {
 				return err
 			}

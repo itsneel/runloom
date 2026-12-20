@@ -9,9 +9,24 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-var terminalStatuses = []string{"completed", "failed", "canceled", "cancelled", "terminated", "timed_out", "timedout", "continued_as_new", "continuedasnew"}
+var terminalStatuses = []string{
+	"completed",
+	"failed",
+	"canceled",
+	"cancelled",
+	"terminated",
+	"timed_out",
+	"timedout",
+	"continued_as_new",
+	"continuedasnew",
+}
 
-func acceptObservation(previous string, previousAt time.Time, status string, observed time.Time) bool {
+func acceptObservation(
+	previous string,
+	previousAt time.Time,
+	status string,
+	observed time.Time,
+) bool {
 	return observed.After(previousAt) && (!finished(previous) || previous == status)
 }
 
@@ -40,8 +55,21 @@ func (s *Store) PendingRuns(ctx context.Context, after string, limit int) ([]Run
 	return result[:min(len(result), pageLimit(limit))], nil
 }
 
-func (s *PostgresStore) PendingRuns(ctx context.Context, after string, limit int) ([]RunRecord, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT workflow_id, temporal_run_id, definition_id, definition_version, trigger_type, input, temporal_status, state, output, created_at, updated_at, completed_at, metadata, tags FROM runloom_runs WHERE workflow_id > $1 AND NOT (temporal_status = ANY($2)) ORDER BY workflow_id LIMIT $3`, after, terminalStatuses, pageLimit(limit))
+func (s *PostgresStore) PendingRuns(
+	ctx context.Context,
+	after string,
+	limit int,
+) ([]RunRecord, error) {
+	rows, err := s.db.QueryContext(
+		ctx,
+		`SELECT workflow_id, temporal_run_id, definition_id, definition_version, `+
+			`trigger_type, input, temporal_status, state, output, created_at, updated_at, `+
+			`completed_at, metadata, tags FROM runloom_runs WHERE workflow_id > $1 AND NOT `+
+			`(temporal_status = ANY($2)) ORDER BY workflow_id LIMIT $3`,
+		after,
+		terminalStatuses,
+		pageLimit(limit),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -57,8 +85,21 @@ func (s *PostgresStore) PendingRuns(ctx context.Context, after string, limit int
 	return result, rows.Err()
 }
 
-func (s *MongoStore) PendingRuns(ctx context.Context, after string, limit int) ([]RunRecord, error) {
-	cursor, err := s.runs.Find(ctx, bson.M{"workflow_id": bson.M{"$gt": after}, "temporal_status": bson.M{"$nin": terminalStatuses}}, options.Find().SetSort(bson.D{{Key: "workflow_id", Value: 1}}).SetLimit(int64(pageLimit(limit))))
+func (s *MongoStore) PendingRuns(
+	ctx context.Context,
+	after string,
+	limit int,
+) ([]RunRecord, error) {
+	cursor, err := s.runs.Find(
+		ctx,
+		bson.M{
+			"workflow_id":     bson.M{"$gt": after},
+			"temporal_status": bson.M{"$nin": terminalStatuses},
+		},
+		options.Find().
+			SetSort(bson.D{{Key: "workflow_id", Value: 1}}).
+			SetLimit(int64(pageLimit(limit))),
+	)
 	if err != nil {
 		return nil, err
 	}

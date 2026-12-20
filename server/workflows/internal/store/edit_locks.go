@@ -11,8 +11,12 @@ import (
 
 const EditLeaseTTL = 90 * time.Second
 
-var ErrEditLocked = errors.New("workflow is locked by another editing session")
-var ErrEditLease = errors.New("editing session expired or is no longer owned; reload before editing")
+var (
+	ErrEditLocked = errors.New("workflow is locked by another editing session")
+	ErrEditLease  = errors.New(
+		"editing session expired or is no longer owned; reload before editing",
+	)
+)
 
 // Stored only in team metadata; never serialize this record into public responses.
 type EditLease struct {
@@ -37,7 +41,14 @@ func leaseStatus(l EditLease) EditLockStatus {
 	if l.Operation == "" && !l.ExpiresAt.After(time.Now()) {
 		return EditLockStatus{}
 	}
-	return EditLockStatus{Locked: true, Owner: l.Owner, OwnerName: l.Name, ExpiresAt: &l.ExpiresAt, Writing: l.Operation != "", TTLSeconds: int(EditLeaseTTL.Seconds())}
+	return EditLockStatus{
+		Locked:     true,
+		Owner:      l.Owner,
+		OwnerName:  l.Name,
+		ExpiresAt:  &l.ExpiresAt,
+		Writing:    l.Operation != "",
+		TTLSeconds: int(EditLeaseTTL.Seconds()),
+	}
 }
 
 func (s *projectStore) EditLock(ctx context.Context, id string) (EditLockStatus, error) {
@@ -48,7 +59,10 @@ func (s *projectStore) EditLock(ctx context.Context, id string) (EditLockStatus,
 	return leaseStatus(c.EditLocks[id]), err
 }
 
-func (s *projectStore) ChangeEditLock(ctx context.Context, id, owner, name, token, action string) (EditLockStatus, error) {
+func (s *projectStore) ChangeEditLock(
+	ctx context.Context,
+	id, owner, name, token, action string,
+) (EditLockStatus, error) {
 	if !projectDefinitionID.MatchString(id) {
 		return EditLockStatus{}, ErrNotFound
 	}
@@ -139,7 +153,10 @@ func (s *projectStore) BeginConfigurationDelete(ctx context.Context) (func() err
 // stop writers and inspect the definition before clearing its operation record.
 // Legacy API writes without a token get a single-operation lock only when no
 // editor holds the workflow. The authenticated API is the mutation boundary.
-func (s *projectStore) BeginDefinitionWrite(ctx context.Context, id, owner, token string) (func() error, error) {
+func (s *projectStore) BeginDefinitionWrite(
+	ctx context.Context,
+	id, owner, token string,
+) (func() error, error) {
 	if !projectDefinitionID.MatchString(id) {
 		return nil, ErrNotFound
 	}
@@ -160,7 +177,13 @@ func (s *projectStore) BeginDefinitionWrite(ctx context.Context, id, owner, toke
 			if leaseStatus(l).Locked {
 				return ErrEditLocked
 			}
-			l = EditLease{Owner: owner, Name: owner, Token: op, Ephemeral: true, ExpiresAt: time.Now().UTC().Add(EditLeaseTTL)}
+			l = EditLease{
+				Owner:     owner,
+				Name:      owner,
+				Token:     op,
+				Ephemeral: true,
+				ExpiresAt: time.Now().UTC().Add(EditLeaseTTL),
+			}
 		}
 		if c.EditLocks == nil {
 			c.EditLocks = map[string]EditLease{}

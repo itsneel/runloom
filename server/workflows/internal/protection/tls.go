@@ -10,14 +10,18 @@ import (
 )
 
 func temporalTLS() (*tls.Config, error) {
-	if value := config.Value("TEMPORAL_TLS_ENABLED"); value != "" && value != "true" && value != "false" {
+	if value := config.Value(
+		"TEMPORAL_TLS_ENABLED",
+	); value != "" && value != "true" &&
+		value != "false" {
 		return nil, fmt.Errorf("TEMPORAL_TLS_ENABLED must be true or false")
 	}
 	ca := config.Value("TEMPORAL_TLS_CA_FILE")
 	cert := config.Value("TEMPORAL_TLS_CERT_FILE")
 	key := config.Value("TEMPORAL_TLS_KEY_FILE")
 	server := config.Value("TEMPORAL_TLS_SERVER_NAME")
-	if ca == "" && cert == "" && key == "" && server == "" && config.Value("TEMPORAL_TLS_ENABLED") != "true" {
+	if ca == "" && cert == "" && key == "" && server == "" &&
+		config.Value("TEMPORAL_TLS_ENABLED") != "true" {
 		return nil, nil
 	}
 	out := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: server}

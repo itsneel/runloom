@@ -10,7 +10,10 @@ import (
 	"strings"
 )
 
-func (k *KeycloakDirectory) load(ctx context.Context, base State) (State, map[string]nativeOrganization, error) {
+func (k *KeycloakDirectory) load(
+	ctx context.Context,
+	base State,
+) (State, map[string]nativeOrganization, error) {
 	native, err := k.organizations(ctx)
 	if err != nil {
 		return base, nil, err
@@ -24,7 +27,14 @@ func (k *KeycloakDirectory) load(ctx context.Context, base State) (State, map[st
 		if err != nil {
 			return base, nil, err
 		}
-		org := Organization{ID: id, Name: o.Name, ParentID: attribute(o, "runloom.parent_id"), CreatedBy: attribute(o, "runloom.created_by"), Members: map[string]Member{}, Teams: map[string]Team{}}
+		org := Organization{
+			ID:        id,
+			Name:      o.Name,
+			ParentID:  attribute(o, "runloom.parent_id"),
+			CreatedBy: attribute(o, "runloom.created_by"),
+			Members:   map[string]Member{},
+			Teams:     map[string]Team{},
+		}
 		for _, domain := range o.Domains {
 			name, ok := domain["name"].(string)
 			if !ok || strings.TrimSpace(name) == "" {
@@ -45,7 +55,11 @@ func (k *KeycloakDirectory) load(ctx context.Context, base State) (State, map[st
 			if role == "" {
 				role = "member"
 			}
-			org.Members[strings.ToLower(m.Email)] = Member{Email: strings.ToLower(m.Email), UserID: m.ID, Role: role}
+			org.Members[strings.ToLower(m.Email)] = Member{
+				Email:  strings.ToLower(m.Email),
+				UserID: m.ID,
+				Role:   role,
+			}
 		}
 		for _, raw := range o.Attributes["runloom.pending_members"] {
 			var m Member
@@ -72,6 +86,7 @@ func (k *KeycloakDirectory) load(ctx context.Context, base State) (State, map[st
 	}
 	return base, native, nil
 }
+
 func sameOrganizationIdentity(a, b Organization) bool {
 	a.Teams = nil
 	b.Teams = nil
@@ -80,8 +95,17 @@ func sameOrganizationIdentity(a, b Organization) bool {
 
 // Metadata is editable in Keycloak. Membership is native; role/hierarchy
 // attributes do not grant access unless the user is also a native member.
-func (k *KeycloakDirectory) save(ctx context.Context, org Organization, previous *nativeOrganization) error {
-	current := nativeOrganization{Name: org.Name, Alias: "runloom-" + org.ID, Enabled: true, Attributes: map[string][]string{}}
+func (k *KeycloakDirectory) save(
+	ctx context.Context,
+	org Organization,
+	previous *nativeOrganization,
+) error {
+	current := nativeOrganization{
+		Name:       org.Name,
+		Alias:      "runloom-" + org.ID,
+		Enabled:    true,
+		Attributes: map[string][]string{},
+	}
 	if previous != nil {
 		current = *previous
 		current.Name = org.Name
@@ -94,7 +118,9 @@ func (k *KeycloakDirectory) save(ctx context.Context, org Organization, previous
 	attrs["runloom.id"] = []string{org.ID}
 	attrs["runloom.parent_id"] = []string{org.ParentID}
 	attrs["runloom.created_by"] = []string{org.CreatedBy}
-	attrs["runloom.owners"], attrs["runloom.admins"], attrs["runloom.pending_members"] = []string{}, []string{}, []string{}
+	attrs["runloom.owners"] = []string{}
+	attrs["runloom.admins"] = []string{}
+	attrs["runloom.pending_members"] = []string{}
 	desired := map[string]bool{}
 	for _, m := range org.Members {
 		if m.UserID == "" {
@@ -129,7 +155,13 @@ func (k *KeycloakDirectory) save(ctx context.Context, org Organization, previous
 		}
 		created = true
 	} else {
-		if _, err := k.call(ctx, "PUT", "/organizations/"+url.PathEscape(current.ID), current, nil); err != nil {
+		if _, err := k.call(
+			ctx,
+			"PUT",
+			"/organizations/"+url.PathEscape(current.ID),
+			current,
+			nil,
+		); err != nil {
 			return err
 		}
 	}
@@ -143,9 +175,21 @@ func (k *KeycloakDirectory) save(ctx context.Context, org Organization, previous
 	}
 	for id := range desired {
 		if !existing[id] {
-			if _, err = k.call(ctx, "POST", "/organizations/"+url.PathEscape(current.ID)+"/members", id, nil); err != nil {
+			if _, err = k.call(
+				ctx,
+				"POST",
+				"/organizations/"+url.PathEscape(current.ID)+"/members",
+				id,
+				nil,
+			); err != nil {
 				if created {
-					_, _ = k.call(ctx, "DELETE", "/organizations/"+url.PathEscape(current.ID), nil, nil)
+					_, _ = k.call(
+						ctx,
+						"DELETE",
+						"/organizations/"+url.PathEscape(current.ID),
+						nil,
+						nil,
+					)
 				}
 				return err
 			}
@@ -153,7 +197,13 @@ func (k *KeycloakDirectory) save(ctx context.Context, org Organization, previous
 	}
 	for id := range existing {
 		if !desired[id] {
-			if _, err = k.call(ctx, "DELETE", "/organizations/"+url.PathEscape(current.ID)+"/members/"+url.PathEscape(id), nil, nil); err != nil {
+			if _, err = k.call(
+				ctx,
+				"DELETE",
+				"/organizations/"+url.PathEscape(current.ID)+"/members/"+url.PathEscape(id),
+				nil,
+				nil,
+			); err != nil {
 				return err
 			}
 		}

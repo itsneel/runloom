@@ -6,10 +6,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/stretchr/testify/require"
 )
 
 func TestEnvironmentAPIAndRunSnapshot(t *testing.T) {
@@ -21,8 +22,14 @@ func TestEnvironmentAPIAndRunSnapshot(t *testing.T) {
 		people[role] = person
 		_, err := f.directory.Bind(ctx, person)
 		require.NoError(t, err)
-		require.NoError(t, f.directory.SetMember(ctx, people["admin"], f.org, "", person.Email, "member", false))
-		require.NoError(t, f.directory.SetMember(ctx, people["admin"], f.org, f.team, person.Email, role, false))
+		require.NoError(
+			t,
+			f.directory.SetMember(ctx, people["admin"], f.org, "", person.Email, "member", false),
+		)
+		require.NoError(
+			t,
+			f.directory.SetMember(ctx, people["admin"], f.org, f.team, person.Email, role, false),
+		)
 	}
 	tenant, err := f.g.tenant(ctx, f.team)
 	require.NoError(t, err)
@@ -58,17 +65,35 @@ func TestEnvironmentAPIAndRunSnapshot(t *testing.T) {
 	call("PUT", toggle, enable, "editor", 403)
 	call("PUT", toggle, enable, "admin", 200)
 	call("PUT", "/SERVICE", `{"value":"https://orders.example.test/new"}`, "admin", 200)
-	require.Contains(t, call("GET", "?include_private_access=true", "", "editor", 200), `"private_http_hosts":{"SERVICE":"orders.example.test"}`)
+	require.Contains(
+		t,
+		call("GET", "?include_private_access=true", "", "editor", 200),
+		`"private_http_hosts":{"SERVICE":"orders.example.test"}`,
+	)
 	require.NotContains(t, call("GET", "", "", "editor", 200), "private_http_hosts")
 	call("PUT", toggle, `{"host":"orders.example.test","enabled":false}`, "admin", 200)
-	require.Contains(t, call("GET", "?include_private_access=true", "", "admin", 200), `"private_http_hosts":{}`)
+	require.Contains(
+		t,
+		call("GET", "?include_private_access=true", "", "admin", 200),
+		`"private_http_hosts":{}`,
+	)
 	call("PUT", toggle, enable, "admin", 200)
 	call("PUT", "/SERVICE", `{"value":"https://other.example.test"}`, "admin", 200)
 	call("PUT", toggle, enable, "admin", 409)
-	require.Contains(t, call("GET", "?include_private_access=true", "", "admin", 200), `"private_http_hosts":{}`)
+	require.Contains(
+		t,
+		call("GET", "?include_private_access=true", "", "admin", 200),
+		`"private_http_hosts":{}`,
+	)
 	call("DELETE", "/SERVICE", "", "admin", 200)
 	request := httptest.NewRequest("POST", "/", nil)
-	def := model.Definition{SchemaVersion: "1.0", ID: "orders", Name: "Orders", Steps: []model.Step{{ID: "wait", Type: "wait", Seconds: 1}}, Output: "${env.SIZE}"}
+	def := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "orders",
+		Name:          "Orders",
+		Steps:         []model.Step{{ID: "wait", Type: "wait", Seconds: 1}},
+		Output:        "${env.SIZE}",
+	}
 	first, err := s.prepareRun(request, def, map[string]any{"env": map[string]any{"SIZE": 999}})
 	require.NoError(t, err)
 	schedule, err := s.prepareRunSnapshots(request, def, nil, true)
@@ -95,8 +120,20 @@ func TestStudioOffersResolvableTeamObjectFields(t *testing.T) {
 		"retries": float64(3), "unset": nil, "regions": []any{"west"},
 		"literal.key": true, "": false, "${nested}": true,
 	}
-	require.NoError(t, tenant.server.modules.Projects.SetEnvironmentVariable(t.Context(), "SETTINGS", settings, true))
-	req := httptest.NewRequest("POST", "/api/v1/studio/variables", strings.NewReader(`{"definition":{"steps":[{"id":"ask","type":"llm"}]},"step_id":"ask"}`))
+	require.NoError(
+		t,
+		tenant.server.modules.Projects.SetEnvironmentVariable(
+			t.Context(),
+			"SETTINGS",
+			settings,
+			true,
+		),
+	)
+	req := httptest.NewRequest(
+		"POST",
+		"/api/v1/studio/variables",
+		strings.NewReader(`{"definition":{"steps":[{"id":"ask","type":"llm"}]},"step_id":"ask"}`),
+	)
 	req.Header.Set("Authorization", "Bearer admin")
 	req.Header.Set("X-Runloom-Team", f.team)
 	w := httptest.NewRecorder()
@@ -121,8 +158,12 @@ func TestStudioOffersResolvableTeamObjectFields(t *testing.T) {
 		}
 	}
 	require.Equal(t, map[string]string{
-		"env.SETTINGS": "object", "env.SETTINGS.api": "object", "env.SETTINGS.api.base-url": "string",
-		"env.SETTINGS.api.enabled": "boolean", "env.SETTINGS.retries": "number",
-		"env.SETTINGS.unset": "null", "env.SETTINGS.regions": "array",
+		"env.SETTINGS":              "object",
+		"env.SETTINGS.api":          "object",
+		"env.SETTINGS.api.base-url": "string",
+		"env.SETTINGS.api.enabled":  "boolean",
+		"env.SETTINGS.retries":      "number",
+		"env.SETTINGS.unset":        "null",
+		"env.SETTINGS.regions":      "array",
 	}, got)
 }

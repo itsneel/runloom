@@ -13,7 +13,13 @@ func (s *Server) deleteProject(w http.ResponseWriter, r *http.Request) {
 		writeProjectError(w, err)
 		return
 	}
-	s.audit(store.AuditEvent{EventType: "project.deleted", Actor: requestActor(r, "api-user"), Payload: map[string]string{"project_id": id}})
+	s.audit(
+		store.AuditEvent{
+			EventType: "project.deleted",
+			Actor:     requestActor(r, "api-user"),
+			Payload:   map[string]string{"project_id": id},
+		},
+	)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -32,6 +38,13 @@ func (s *Server) deleteDraftWorkflow(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	s.audit(store.AuditEvent{DefinitionID: id, EventType: "definition.deleted", Actor: requestActor(r, "api-user"), Payload: map[string]any{"draft_only": true}})
+	s.audit(
+		store.AuditEvent{
+			DefinitionID: id,
+			EventType:    "definition.deleted",
+			Actor:        requestActor(r, "api-user"),
+			Payload:      map[string]any{"draft_only": true},
+		},
+	)
 	w.WriteHeader(http.StatusNoContent)
 }

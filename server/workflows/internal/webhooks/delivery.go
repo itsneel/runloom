@@ -6,21 +6,25 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/definition"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
+	"slices"
+	"strings"
+	"time"
+
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
-	"slices"
-	"strings"
-	"time"
+
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
-const DeliveryName = "RunloomWebhookDelivery"
-const bucketCount = 32
+const (
+	DeliveryName = "RunloomWebhookDelivery"
+	bucketCount  = 32
+)
 
 type Job struct {
 	Team, RunID, WorkflowID, EventID, Event, Destination, Subscription string
@@ -32,7 +36,17 @@ type Job struct {
 }
 
 func (j Job) ID() string {
-	return fmt.Sprintf("del_%x", sha256.Sum256([]byte(strings.Join([]string{j.Team, j.RunID, j.EventID, j.Subscription, j.Destination}, "\x00"))))
+	return fmt.Sprintf(
+		"del_%x",
+		sha256.Sum256(
+			[]byte(
+				strings.Join(
+					[]string{j.Team, j.RunID, j.EventID, j.Subscription, j.Destination},
+					"\x00",
+				),
+			),
+		),
+	)
 }
 func (j Job) Key() string { return j.ID() + j.Replay }
 
@@ -64,9 +78,11 @@ type Row struct {
 func (d Row) Active() bool {
 	return slices.Contains([]string{"pending", "delivering", "retrying", "suspended"}, d.Status)
 }
+
 func shard(id string) string {
 	return fmt.Sprintf("deliveries/%d", int(sha256.Sum256([]byte(id))[0])%bucketCount)
 }
+
 func Change(ctx context.Context, b store.HookStorage, id string, fn func(*Row) error) (Row, error) {
 	repo := b.HookRecords(shard(id))
 	for range 16 {
@@ -97,6 +113,7 @@ func Change(ctx context.Context, b store.HookStorage, id string, fn func(*Row) e
 	}
 	return Row{}, errors.New("delivery store busy")
 }
+
 func Rows(ctx context.Context, b store.HookStorage, prune bool) ([]Row, error) {
 	return rows(ctx, b, prune, "")
 }
@@ -232,7 +249,18 @@ func (a *Activities) Prepare(ctx context.Context, j Job) (Plan, error) {
 	if len(j.Body) > opts.MaxPayloadBytes {
 		j.Problem = "payload limit exceeded"
 	}
-	d := Row{ID: j.Key(), EventID: j.EventID, Event: j.Event, Destination: j.Destination, WorkflowID: j.WorkflowID, RunID: j.RunID, Created: j.At, Status: "pending", Expires: j.At.Add(time.Duration(p.Age) * time.Hour), Policy: p}
+	d := Row{
+		ID:          j.Key(),
+		EventID:     j.EventID,
+		Event:       j.Event,
+		Destination: j.Destination,
+		WorkflowID:  j.WorkflowID,
+		RunID:       j.RunID,
+		Created:     j.At,
+		Status:      "pending",
+		Expires:     j.At.Add(time.Duration(p.Age) * time.Hour),
+		Policy:      p,
+	}
 	if j.Problem != "" {
 		d.Status = "failed"
 		d.Problem = j.Problem
@@ -253,12 +281,24 @@ func (a *Activities) Prepare(ctx context.Context, j Job) (Plan, error) {
 		return nil
 	})
 	p = saved.Policy
-	return Plan{p.Attempts, p.Timeout, opts.InitialRetrySeconds, opts.MaximumRetrySeconds, opts.BackoffCoefficient, saved.Expires, !saved.Active()}, err
+	return Plan{
+		p.Attempts,
+		p.Timeout,
+		opts.InitialRetrySeconds,
+		opts.MaximumRetrySeconds,
+		opts.BackoffCoefficient,
+		saved.Expires,
+		!saved.Active(),
+	}, err
 }
 
 type Ref struct{ Team, ID string }
 
-func (a *Activities) Read(ctx context.Context, b store.HookStorage, k Ref) (Row, Job, Message, error) {
+func (a *Activities) Read(
+	ctx context.Context,
+	b store.HookStorage,
+	k Ref,
+) (Row, Job, Message, error) {
 	rows, _, err := b.HookRecords(shard(k.ID)).Read(ctx)
 	var d Row
 	var req request
@@ -271,6 +311,7 @@ func (a *Activities) Read(ctx context.Context, b store.HookStorage, k Ref) (Row,
 	}
 	return d, req.Job, req.Message, nil
 }
+
 func (a *Activities) Mark(ctx context.Context, k Ref, status string) error {
 	b, err := a.Open(ctx, k.Team)
 	if err != nil {
@@ -285,6 +326,7 @@ func (a *Activities) Mark(ctx context.Context, k Ref, status string) error {
 	})
 	return err
 }
+
 func (a *Activities) Post(ctx context.Context, k Ref) (string, error) {
 	b, err := a.Open(ctx, k.Team)
 	if err != nil {
@@ -354,7 +396,10 @@ func (a *Activities) Post(ctx context.Context, k Ref) (string, error) {
 		if !row.Active() {
 			return nil
 		}
-		row.Attempts = append(row.Attempts, Attempt{started, time.Since(started).Milliseconds(), res})
+		row.Attempts = append(
+			row.Attempts,
+			Attempt{started, time.Since(started).Milliseconds(), res},
+		)
 		row.Problem = res.Error
 		switch {
 		case res.Error == "":
@@ -370,14 +415,29 @@ func (a *Activities) Post(ctx context.Context, k Ref) (string, error) {
 		return "", err
 	}
 	if saved.Status == "retrying" {
-		return "", temporal.NewApplicationErrorWithOptions("temporary webhook failure", "WebhookRetry", temporal.ApplicationErrorOptions{NextRetryDelay: time.Duration(res.RetryAfter) * time.Second})
+		return "", temporal.NewApplicationErrorWithOptions(
+			"temporary webhook failure",
+			"WebhookRetry",
+			temporal.ApplicationErrorOptions{
+				NextRetryDelay: time.Duration(res.RetryAfter) * time.Second,
+			},
+		)
 	}
 	return saved.Status, nil
 }
+
 func Delivery(ctx workflow.Context, j Job) error {
-	control := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: time.Minute, ScheduleToCloseTimeout: 24 * time.Hour})
+	control := workflow.WithActivityOptions(
+		ctx,
+		workflow.ActivityOptions{
+			StartToCloseTimeout:    time.Minute,
+			ScheduleToCloseTimeout: 24 * time.Hour,
+		},
+	)
 	var p Plan
-	if err := workflow.ExecuteActivity(control, "hooks.prepare", j).Get(control, &p); err != nil || p.Skip {
+	if err := workflow.ExecuteActivity(control, "hooks.prepare", j).
+		Get(control, &p); err != nil ||
+		p.Skip {
 		return err
 	}
 	k := Ref{j.Team, j.Key()}
@@ -390,12 +450,30 @@ func Delivery(ctx workflow.Context, j Job) error {
 		if left <= 0 {
 			return mark("expired")
 		}
-		child, stop := workflow.WithCancel(workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: time.Duration(p.Timeout+15) * time.Second, ScheduleToCloseTimeout: left, WaitForCancellation: true, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: int32(p.Attempts), InitialInterval: time.Duration(p.Initial) * time.Second, MaximumInterval: time.Duration(p.Maximum) * time.Second, BackoffCoefficient: p.Coefficient}}))
+		child, stop := workflow.WithCancel(
+			workflow.WithActivityOptions(
+				ctx,
+				workflow.ActivityOptions{
+					StartToCloseTimeout:    time.Duration(p.Timeout+15) * time.Second,
+					ScheduleToCloseTimeout: left,
+					WaitForCancellation:    true,
+					RetryPolicy: &temporal.RetryPolicy{
+						MaximumAttempts:    int32(p.Attempts),
+						InitialInterval:    time.Duration(p.Initial) * time.Second,
+						MaximumInterval:    time.Duration(p.Maximum) * time.Second,
+						BackoffCoefficient: p.Coefficient,
+					},
+				},
+			),
+		)
 		f := workflow.ExecuteActivity(child, "hooks.post", k)
 		var status, command string
 		sel := workflow.NewSelector(ctx)
 		sel.AddFuture(f, func(workflow.Future) {})
-		sel.AddReceive(workflow.GetSignalChannel(ctx, "control"), func(c workflow.ReceiveChannel, _ bool) { c.Receive(ctx, &command); stop() })
+		sel.AddReceive(
+			workflow.GetSignalChannel(ctx, "control"),
+			func(c workflow.ReceiveChannel, _ bool) { c.Receive(ctx, &command); stop() },
+		)
 		sel.Select(ctx)
 		err := f.Get(ctx, &status)
 		stop()
@@ -419,6 +497,7 @@ func Delivery(ctx workflow.Context, j Job) error {
 		}
 	}
 }
+
 func Register(w worker.Worker, a *Activities) {
 	w.RegisterWorkflowWithOptions(Reconcile, workflow.RegisterOptions{Name: ReconcileName})
 	w.RegisterActivityWithOptions(a.Sweep, activity.RegisterOptions{Name: "hooks.sweep"})

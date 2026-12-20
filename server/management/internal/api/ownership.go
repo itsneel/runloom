@@ -5,7 +5,9 @@ import "strings"
 // RouteOwner is shared by the gateway and each destination's route firewall.
 // Authorization is always performed by the destination, never by the proxy.
 func RouteOwner(path string) string {
-	if path == "/api/v1/review/me" || strings.HasPrefix(path, "/api/v1/review/teams/") && (strings.HasSuffix(path, "/members") || strings.Contains(path, "/members/")) {
+	if path == "/api/v1/review/me" ||
+		strings.HasPrefix(path, "/api/v1/review/teams/") &&
+			(strings.HasSuffix(path, "/members") || strings.Contains(path, "/members/")) {
 		return "auth"
 	}
 	if path == "/api/v1/mcp/token" || strings.HasPrefix(path, "/api/v1/studio/mcp/access/") {
@@ -30,12 +32,15 @@ func RouteOwner(path string) string {
 		return "auth"
 	}
 	// Testing a prompt executes a workflow and must stay in the execution domain.
-	if path != "/api/v1/studio/prompts/test" && (path == "/api/v1/studio/prompts" || strings.HasPrefix(path, "/api/v1/studio/prompts/")) {
+	if path != "/api/v1/studio/prompts/test" &&
+		(path == "/api/v1/studio/prompts" || strings.HasPrefix(path, "/api/v1/studio/prompts/")) {
 		return "management"
 	}
 	return "workflows"
 }
 
 func SharedRoute(path string) bool {
-	return path == "/healthz" || path == "/api/v1/health" || path == "/readyz" || path == "/api/docs" || strings.HasPrefix(path, "/api/docs/")
+	return path == "/healthz" || path == "/api/v1/health" || path == "/readyz" ||
+		path == "/api/docs" ||
+		strings.HasPrefix(path, "/api/docs/")
 }

@@ -1,26 +1,46 @@
 package engine
 
 import (
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/stretchr/testify/require"
-	"go.temporal.io/sdk/testsuite"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/testsuite"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestDeadlineReassignsOnceAndInvalidatesOldClaim(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	e := suite.NewTestWorkflowEnvironment()
 	input := reviewInput()
-	input.Definition.Steps[0].ReviewDeadline = &model.ReviewDeadline{DueSeconds: 60, RemindBeforeSeconds: 10, EscalateTo: "leads"}
+	input.Definition.Steps[0].ReviewDeadline = &model.ReviewDeadline{
+		DueSeconds:          60,
+		RemindBeforeSeconds: 10,
+		EscalateTo:          "leads",
+	}
 	updates := 0
 	send := func(at time.Duration, group, op string, want bool) {
 		e.RegisterDelayedCallback(func() {
-			e.UpdateWorkflow("review-task", group+op+at.String(), &testsuite.TestUpdateCallback{OnReject: func(err error) { t.Error(err) }, OnComplete: func(v any, err error) {
-				require.NoError(t, err)
-				require.Equal(t, want, v.(model.ReviewResult).Applied)
-				updates++
-			}}, model.ReviewCommand{TaskID: "check:1", Actor: group, Group: group, Operation: op, Reason: "Checked"})
+			e.UpdateWorkflow(
+				"review-task",
+				group+op+at.String(),
+				&testsuite.TestUpdateCallback{
+					OnReject: func(err error) { t.Error(err) },
+					OnComplete: func(v any, err error) {
+						require.NoError(t, err)
+						require.Equal(t, want, v.(model.ReviewResult).Applied)
+						updates++
+					},
+				},
+				model.ReviewCommand{
+					TaskID:    "check:1",
+					Actor:     group,
+					Group:     group,
+					Operation: op,
+					Reason:    "Checked",
+				},
+			)
 		}, at)
 	}
 	send(time.Second, "claims", "claim", true)

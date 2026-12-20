@@ -11,11 +11,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/access"
-	"github.com/itsneel/runloom/workflows/internal/definition"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/outboundhttp"
-	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 	"io"
 	"net/http"
 	"net/url"
@@ -23,6 +18,12 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/outboundhttp"
+	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 )
 
 type Auth struct {
@@ -55,7 +56,11 @@ type Target struct {
 	Previous string `json:"previous,omitempty"`
 }
 
-func (t *Target) Rotate(v *access.SecretVault, team, imported string, grace time.Duration) (string, error) {
+func (t *Target) Rotate(
+	v *access.SecretVault,
+	team, imported string,
+	grace time.Duration,
+) (string, error) {
 	raw := make([]byte, 32)
 	if imported != "" {
 		b, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(imported, "whsec_"))
@@ -92,6 +97,7 @@ func sign(key []byte, id, ts string, body []byte) string {
 	mac.Write(body)
 	return "v1," + base64.StdEncoding.EncodeToString(mac.Sum(nil))
 }
+
 func (d Destination) References() map[string]model.SecretHeader {
 	m := map[string]model.SecretHeader{}
 	for k, v := range d.SecretHeaders {
@@ -106,15 +112,20 @@ func (d Destination) References() map[string]model.SecretHeader {
 	}
 	return m
 }
+
 func (d Destination) Validate() error {
 	if err := d.Signing.validate(); err != nil {
 		return err
 	}
-	if strings.TrimSpace(d.Name) == "" || len(d.Name) > 120 || len(d.Description) > 2000 || !d.Policy.Valid() {
+	if strings.TrimSpace(d.Name) == "" || len(d.Name) > 120 || len(d.Description) > 2000 ||
+		!d.Policy.Valid() {
 		return errors.New("invalid name, description or delivery settings")
 	}
 	if d.Private && privatehttp.Host(d.URL) == "" {
-		return errors.New("private access requires a literal HTTPS hostname; for URL variables, manage private access on the variable")
+		return errors.New(
+			"private access requires a literal HTTPS hostname; for URL variables, manage " +
+				"private access on the variable",
+		)
 	}
 	switch d.Status {
 	case "active", "suspended", "disabled":
@@ -148,21 +159,35 @@ func (d Destination) Validate() error {
 		}
 	}
 	if d.Auth.Type == "oauth2" {
-		if definition.HTTPBaseVariable(d.Auth.TokenURL) == "" && !strings.HasPrefix(strings.ToLower(d.Auth.TokenURL), "https://") {
+		if definition.HTTPBaseVariable(d.Auth.TokenURL) == "" &&
+			!strings.HasPrefix(strings.ToLower(d.Auth.TokenURL), "https://") {
 			return errors.New("OAuth token URL requires HTTPS")
 		}
-		if err := definition.ValidateHTTPTemplate(&model.HTTPRequest{URL: d.Auth.TokenURL, Method: "POST"}); err != nil {
+		if err := definition.ValidateHTTPTemplate(
+			&model.HTTPRequest{URL: d.Auth.TokenURL, Method: "POST"},
+		); err != nil {
 			return err
 		}
 	}
-	return definition.ValidateHTTPTemplate(&model.HTTPRequest{URL: d.URL, Method: "POST", Headers: d.Headers, SecretHeaders: d.References()})
+	return definition.ValidateHTTPTemplate(
+		&model.HTTPRequest{
+			URL:           d.URL,
+			Method:        "POST",
+			Headers:       d.Headers,
+			SecretHeaders: d.References(),
+		},
+	)
 }
+
 func (d Destination) reserved(k string) bool {
 	if d.Signing != nil && strings.EqualFold(k, d.Signing.Header) {
 		return true
 	}
 	k = strings.ToLower(k)
-	return strings.HasPrefix(k, "webhook-") || strings.HasPrefix(k, "x-runloom-") || k == "content-type" || k == "idempotency-key" || k == "user-agent"
+	return strings.HasPrefix(k, "webhook-") || strings.HasPrefix(k, "x-runloom-") ||
+		k == "content-type" ||
+		k == "idempotency-key" ||
+		k == "user-agent"
 }
 
 type Message struct {
@@ -189,12 +214,34 @@ type token struct {
 
 func (s *Sender) client(team, variable, endpoint string) *http.Client {
 	if s.transport != nil {
-		return &http.Client{Transport: s.transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		return &http.Client{
+			Transport: s.transport,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
 	}
-	return s.Policy.Client(model.HTTPActivityInput{TeamID: team, BaseVariable: variable, Request: model.HTTPRequest{URL: endpoint}})
+	return s.Policy.Client(
+		model.HTTPActivityInput{
+			TeamID:       team,
+			BaseVariable: variable,
+			Request:      model.HTTPRequest{URL: endpoint},
+		},
+	)
 }
-func (s *Sender) oauth(ctx context.Context, t Target, m Message, user, secret string, refresh bool) (string, error) {
-	k := sha256.Sum256([]byte(strings.Join([]string{m.Team, t.ID, m.TokenURL, user, secret, t.Auth.Scopes}, "\x00")))
+
+func (s *Sender) oauth(
+	ctx context.Context,
+	t Target,
+	m Message,
+	user, secret string,
+	refresh bool,
+) (string, error) {
+	k := sha256.Sum256(
+		[]byte(
+			strings.Join([]string{m.Team, t.ID, m.TokenURL, user, secret, t.Auth.Scopes}, "\x00"),
+		),
+	)
 	if cached, ok := s.tokens.Load(k); ok && !refresh && cached.(token).Until.After(time.Now()) {
 		return cached.(token).Value, nil
 	}
@@ -203,7 +250,12 @@ func (s *Sender) oauth(ctx context.Context, t Target, m Message, user, secret st
 	if t.Auth.Scopes != "" {
 		values.Set("scope", t.Auth.Scopes)
 	}
-	req, err := http.NewRequestWithContext(ctx, "POST", m.TokenURL, strings.NewReader(values.Encode()))
+	req, err := http.NewRequestWithContext(
+		ctx,
+		"POST",
+		m.TokenURL,
+		strings.NewReader(values.Encode()),
+	)
 	if err != nil {
 		return "", failure
 	}
@@ -220,25 +272,35 @@ func (s *Sender) oauth(ctx context.Context, t Target, m Message, user, secret st
 		Token   string `json:"access_token"`
 		Expires int    `json:"expires_in"`
 	}
-	if resp.StatusCode != 200 || json.NewDecoder(io.LimitReader(resp.Body, 65536)).Decode(&x) != nil || x.Token == "" {
+	if resp.StatusCode != 200 ||
+		json.NewDecoder(io.LimitReader(resp.Body, 65536)).Decode(&x) != nil ||
+		x.Token == "" {
 		return "", failure
 	}
 	if x.Expires > 30 {
-		s.tokens.Store(k, token{x.Token, time.Now().Add(time.Duration(min(x.Expires, 3600)-30) * time.Second)})
+		s.tokens.Store(
+			k,
+			token{x.Token, time.Now().Add(time.Duration(min(x.Expires, 3600)-30) * time.Second)},
+		)
 	}
 	return x.Token, nil
 }
+
 func (s *Sender) Send(ctx context.Context, t Target, m Message) Result {
 	bad := Result{Error: "invalid destination or credentials"}
 	if Settings().Required && t.Unsigned {
 		return bad
 	}
 	origin, err := definition.HTTPOrigin(m.URL)
-	if err != nil || t.Validate() != nil || (strings.HasPrefix(origin, "http://") && len(t.References()) != 0) {
+	if err != nil || t.Validate() != nil ||
+		(strings.HasPrefix(origin, "http://") && len(t.References()) != 0) {
 		return bad
 	}
 	if t.Auth.Type == "oauth2" {
-		if tokenOrigin, err := definition.HTTPOrigin(m.TokenURL); err != nil || !strings.HasPrefix(tokenOrigin, "https://") {
+		if tokenOrigin, err := definition.HTTPOrigin(
+			m.TokenURL,
+		); err != nil ||
+			!strings.HasPrefix(tokenOrigin, "https://") {
 			return bad
 		}
 	}
@@ -269,7 +331,9 @@ func (s *Sender) Send(ctx context.Context, t Target, m Message) Result {
 		}
 		policy := s.Policy
 		policy.ApprovedWebhookHost = privatehttp.Host(t.URL)
-		c = policy.Client(model.HTTPActivityInput{TeamID: m.Team, Request: model.HTTPRequest{URL: m.URL}})
+		c = policy.Client(
+			model.HTTPActivityInput{TeamID: m.Team, Request: model.HTTPRequest{URL: m.URL}},
+		)
 	} else {
 		c = s.client(m.Team, m.Variable, m.URL)
 	}
@@ -293,7 +357,17 @@ func (s *Sender) Send(ctx context.Context, t Target, m Message) Result {
 			req.Header.Set("Authorization", "Bearer "+tok)
 		}
 		ts := strconv.FormatInt(time.Now().Unix(), 10)
-		for k, v := range map[string]string{"Content-Type": "application/json", "User-Agent": "Runloom-Webhooks/1.0", "Webhook-Id": m.ID, "Webhook-Timestamp": ts, "X-Runloom-Delivery-Id": m.Delivery, "Idempotency-Key": m.Delivery, "X-Runloom-Event": m.Event, "X-Runloom-Attempt": strconv.Itoa(m.Attempt), "X-Runloom-Schema-Version": "1.0"} {
+		for k, v := range map[string]string{
+			"Content-Type":             "application/json",
+			"User-Agent":               "Runloom-Webhooks/1.0",
+			"Webhook-Id":               m.ID,
+			"Webhook-Timestamp":        ts,
+			"X-Runloom-Delivery-Id":    m.Delivery,
+			"Idempotency-Key":          m.Delivery,
+			"X-Runloom-Event":          m.Event,
+			"X-Runloom-Attempt":        strconv.Itoa(m.Attempt),
+			"X-Runloom-Schema-Version": "1.0",
+		} {
 			req.Header.Set(k, v)
 		}
 		if !t.Unsigned {
@@ -333,7 +407,8 @@ func (s *Sender) Send(ctx context.Context, t Target, m Message) Result {
 			return result
 		}
 		result.Error = fmt.Sprintf("HTTP %d", code)
-		result.Retry = code == 408 || code == 425 || code == 429 || code >= 500 || code == 409 && t.Policy.RetryConflict
+		result.Retry = code == 408 || code == 425 || code == 429 || code >= 500 ||
+			code == 409 && t.Policy.RetryConflict
 		if code == 429 || code == 503 {
 			v := resp.Header.Get("Retry-After")
 			n, _ := strconv.Atoi(v)

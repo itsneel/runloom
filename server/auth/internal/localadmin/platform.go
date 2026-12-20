@@ -10,10 +10,12 @@ import (
 )
 
 // Public development defaults, available only through the guarded local setup CLI.
-const PlatformAdminEmail = "platform-admin@runloom.test"
-const PlatformAdminPassword = "RunloomPlatformAdmin!123"
-const PlatformStaffEmail = "platform-staff@runloom.test"
-const PlatformStaffPassword = "RunloomPlatformStaff!123"
+const (
+	PlatformAdminEmail    = "platform-admin@runloom.test"
+	PlatformAdminPassword = "RunloomPlatformAdmin!123"
+	PlatformStaffEmail    = "platform-staff@runloom.test"
+	PlatformStaffPassword = "RunloomPlatformStaff!123"
+)
 
 type PlatformAccountResult struct {
 	Email           string `json:"email"`
@@ -23,13 +25,25 @@ type PlatformAccountResult struct {
 	Role            string `json:"role"`
 }
 
-func EnsurePlatformAccounts(ctx context.Context, base string, d *access.Directory, reset bool) (map[string]PlatformAccountResult, error) {
+func EnsurePlatformAccounts(
+	ctx context.Context,
+	base string,
+	d *access.Directory,
+	reset bool,
+) (map[string]PlatformAccountResult, error) {
 	results := map[string]PlatformAccountResult{}
 	for _, account := range []struct{ email, password, name, role string }{
 		{PlatformAdminEmail, PlatformAdminPassword, "Local Platform Admin", access.PlatformAdmin},
 		{PlatformStaffEmail, PlatformStaffPassword, "Local Platform Staff", access.PlatformStaff},
 	} {
-		user, created, err := ensureIdentity(ctx, base, reset, account.email, account.password, account.name)
+		user, created, err := ensureIdentity(
+			ctx,
+			base,
+			reset,
+			account.email,
+			account.password,
+			account.name,
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -40,7 +54,13 @@ func EnsurePlatformAccounts(ctx context.Context, base string, d *access.Director
 		if err != nil {
 			return nil, errors.New("cannot read local platform account permissions")
 		}
-		results[account.role] = PlatformAccountResult{Email: account.email, DefaultPassword: account.password, Created: created, Reset: reset, Role: state.PlatformRoles[user.ID]}
+		results[account.role] = PlatformAccountResult{
+			Email:           account.email,
+			DefaultPassword: account.password,
+			Created:         created,
+			Reset:           reset,
+			Role:            state.PlatformRoles[user.ID],
+		}
 	}
 	return results, nil
 }
@@ -63,8 +83,11 @@ func EnsurePlatformDirectory(ctx context.Context, d *access.Directory, user acce
 	}
 	return d.Update(ctx, func(s *access.State) error {
 		for id, existing := range s.Users {
-			if (id == user.ID && existing.Email != user.Email) || (id != user.ID && strings.EqualFold(existing.Email, user.Email)) {
-				return errors.New("local platform account belongs to a different identity; refusing to rebind")
+			if (id == user.ID && existing.Email != user.Email) ||
+				(id != user.ID && strings.EqualFold(existing.Email, user.Email)) {
+				return errors.New(
+					"local platform account belongs to a different identity; refusing to rebind",
+				)
 			}
 		}
 		previous := s.PlatformRoles[user.ID]
@@ -91,9 +114,13 @@ func EnsurePlatformDirectory(ctx context.Context, d *access.Directory, user acce
 			s.PlatformRoles[user.ID] = role
 		}
 		s.PlatformEvents = append(s.PlatformEvents, access.PlatformEvent{
-			Actor: "operator:local-bootstrap", Target: user.ID, Action: "local.platform.account.ensured",
-			PreviousRole: previous, Role: s.PlatformRoles[user.ID], Reason: "Local development account setup; existing access preserved",
-			CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+			Actor:        "operator:local-bootstrap",
+			Target:       user.ID,
+			Action:       "local.platform.account.ensured",
+			PreviousRole: previous,
+			Role:         s.PlatformRoles[user.ID],
+			Reason:       "Local development account setup; existing access preserved",
+			CreatedAt:    time.Now().UTC().Format(time.RFC3339Nano),
 		})
 		return nil
 	})
@@ -126,12 +153,20 @@ func SeparateOrganizationAdmin(ctx context.Context, d *access.Directory, user ac
 			}
 		}
 		if !dedicatedAdmin {
-			return errors.New("dedicated local platform administrator must have active platform_admin access before removing the legacy organization-admin grant")
+			return errors.New(
+				"dedicated local platform administrator must have active platform_admin " +
+					"access before removing the legacy organization-admin grant",
+			)
 		}
 		delete(s.PlatformRoles, user.ID)
 		s.PlatformEvents = append(s.PlatformEvents, access.PlatformEvent{
-			Actor: "operator:local-bootstrap", Target: user.ID, Action: "platform.role.changed",
-			PreviousRole: previous, Role: "", Reason: "Separate local organization administrator from dedicated platform accounts",
+			Actor:        "operator:local-bootstrap",
+			Target:       user.ID,
+			Action:       "platform.role.changed",
+			PreviousRole: previous,
+			Role:         "",
+			Reason: "Separate local organization administrator from dedicated platform " +
+				"accounts",
 			CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
 		})
 		return nil

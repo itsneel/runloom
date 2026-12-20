@@ -4,14 +4,20 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/auth/internal/access"
 )
 
 func TestPerOrganizationChildLimits(t *testing.T) {
 	g := membershipGateway(t)
 	owner := access.User{ID: "owner", Email: "owner@example.test"}
-	other, err := g.Directory.CreateOrganization(t.Context(), access.User{ID: "new-user", Email: "new-user@example.test"}, "Other parent", "")
+	other, err := g.Directory.CreateOrganization(
+		t.Context(),
+		access.User{ID: "new-user", Email: "new-user@example.test"},
+		"Other parent",
+		"",
+	)
 	require.NoError(t, err)
 	child, err := g.Directory.CreateOrganization(t.Context(), owner, "Existing child", "org")
 	require.NoError(t, err)
@@ -27,16 +33,63 @@ func TestPerOrganizationChildLimits(t *testing.T) {
 		}
 	}
 	require.Equal(t, 200, rosterRequest(g, "viewer", "GET", path, "").Code)
-	for _, body := range []string{`{}`, `{"max_children":null}`, `{"max_children":-1}`, `{"max_children":11}`, `{"max_children":1.5}`, `{"max_children":3,"id":"changed"}`} {
+	for _, body := range []string{
+		`{}`,
+		`{"max_children":null}`,
+		`{"max_children":-1}`,
+		`{"max_children":11}`,
+		`{"max_children":1.5}`,
+		`{"max_children":3,"id":"changed"}`,
+	} {
 		require.Equal(t, 400, rosterRequest(g, "owner", "PUT", path, body).Code)
 	}
-	require.Equal(t, 404, rosterRequest(g, "owner", "PUT", "/api/v1/platform/organizations/missing/child-limit", `{"max_children":3}`).Code)
-	require.Equal(t, 400, rosterRequest(g, "owner", "PUT", "/api/v1/platform/organizations/"+child+"/child-limit", `{"max_children":3}`).Code)
+	require.Equal(
+		t,
+		404,
+		rosterRequest(
+			g,
+			"owner",
+			"PUT",
+			"/api/v1/platform/organizations/missing/child-limit",
+			`{"max_children":3}`,
+		).Code,
+	)
+	require.Equal(
+		t,
+		400,
+		rosterRequest(
+			g,
+			"owner",
+			"PUT",
+			"/api/v1/platform/organizations/"+child+"/child-limit",
+			`{"max_children":3}`,
+		).Code,
+	)
 	response := rosterRequest(g, "owner", "PUT", path, `{"max_children":0}`)
 	require.Equal(t, 200, response.Code)
 	require.Contains(t, response.Body.String(), `"override":0`)
-	require.Equal(t, 400, rosterRequest(g, "owner", "POST", "/api/v1/studio/orgs", `{"name":"Blocked","parent_id":"org"}`).Code)
-	require.Equal(t, 200, rosterRequest(g, "owner", "PUT", "/api/v1/platform/organization-settings", `{"max_children":5}`).Code)
+	require.Equal(
+		t,
+		400,
+		rosterRequest(
+			g,
+			"owner",
+			"POST",
+			"/api/v1/studio/orgs",
+			`{"name":"Blocked","parent_id":"org"}`,
+		).Code,
+	)
+	require.Equal(
+		t,
+		200,
+		rosterRequest(
+			g,
+			"owner",
+			"PUT",
+			"/api/v1/platform/organization-settings",
+			`{"max_children":5}`,
+		).Code,
+	)
 	state, _, err := g.Directory.Repo.Read(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, 0, access.OrganizationChildLimit(state, "org"))
@@ -45,7 +98,13 @@ func TestPerOrganizationChildLimits(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 0, hierarchy.MaxChildren)
 	require.Len(t, hierarchy.Children, 1)
-	options := rosterRequest(g, "owner", "GET", "/api/v1/studio/orgs/creation?organization_id="+child, "")
+	options := rosterRequest(
+		g,
+		"owner",
+		"GET",
+		"/api/v1/studio/orgs/creation?organization_id="+child,
+		"",
+	)
 	require.Contains(t, options.Body.String(), `"max_children":0`)
 	listing := rosterRequest(g, "owner", "GET", "/api/v1/platform/organizations", "")
 	var page struct {
@@ -82,5 +141,15 @@ func TestPerOrganizationChildLimits(t *testing.T) {
 	require.Equal(t, "org", last.Target)
 	require.Equal(t, "owner", last.Actor)
 	require.Contains(t, last.Reason, "0 (organization override) to 5 (platform default)")
-	require.Equal(t, 201, rosterRequest(g, "owner", "POST", "/api/v1/studio/orgs", `{"name":"Allowed after reset","parent_id":"org"}`).Code)
+	require.Equal(
+		t,
+		201,
+		rosterRequest(
+			g,
+			"owner",
+			"POST",
+			"/api/v1/studio/orgs",
+			`{"name":"Allowed after reset","parent_id":"org"}`,
+		).Code,
+	)
 }

@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-
 	"time"
 
 	"github.com/itsneel/runloom/management/internal/recordset"
@@ -16,8 +15,10 @@ const postgresSchema = `
 CREATE TABLE IF NOT EXISTS runloom_llm_usage (
  id TEXT PRIMARY KEY, ancestors JSONB NOT NULL, status TEXT NOT NULL, body JSONB NOT NULL
 );
-CREATE INDEX IF NOT EXISTS runloom_llm_usage_ancestors_idx ON runloom_llm_usage USING GIN (ancestors);
-CREATE INDEX IF NOT EXISTS runloom_llm_usage_started_idx ON runloom_llm_usage ((body->>'started_at'), id);
+CREATE INDEX IF NOT EXISTS runloom_llm_usage_ancestors_idx ON runloom_llm_usage USING GIN ` +
+	`(ancestors);
+CREATE INDEX IF NOT EXISTS runloom_llm_usage_started_idx ON runloom_llm_usage ` +
+	`((body->>'started_at'), id);
 `
 
 type PostgresStore struct {
@@ -43,7 +44,10 @@ func NewPostgresTeam(ctx context.Context, url, schema string) (*PostgresStore, e
 	}
 	admin := stdlib.OpenDB(*cfg)
 	defer admin.Close()
-	if _, err = admin.ExecContext(ctx, "CREATE SCHEMA IF NOT EXISTS "+pgx.Identifier{schema}.Sanitize()); err != nil {
+	if _, err = admin.ExecContext(
+		ctx,
+		"CREATE SCHEMA IF NOT EXISTS "+pgx.Identifier{schema}.Sanitize(),
+	); err != nil {
 		return nil, err
 	}
 	cfg.RuntimeParams["search_path"] = schema

@@ -6,8 +6,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 type failingAudit struct {
@@ -22,6 +23,7 @@ func (a *failingAudit) AppendAudit(v store.AuditEvent) (store.AuditEvent, error)
 	}
 	return v, nil
 }
+
 func TestAuditFailureBoundaries(t *testing.T) {
 	for _, at := range []int{1, 2} {
 		a := &failingAudit{failAt: at}
@@ -29,15 +31,21 @@ func TestAuditFailureBoundaries(t *testing.T) {
 		called := false
 		response := httptest.NewRecorder()
 		r := httptest.NewRequest("POST", "/api/v1/studio/definitions", nil)
-		s.auditRequest(response, r, "POST /api/v1/studio/definitions", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			called = true
-			_, _ = w.Write([]byte("sensitive-output"))
-		}))
+		s.auditRequest(
+			response,
+			r,
+			"POST /api/v1/studio/definitions",
+			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				called = true
+				_, _ = w.Write([]byte("sensitive-output"))
+			}),
+		)
 		require.Equal(t, at == 2, called)
 		require.Equal(t, 503, response.Code)
 		require.NotContains(t, response.Body.String(), "sensitive")
 	}
 }
+
 func TestSensitiveExecutionRoles(t *testing.T) {
 	require.True(t, sensitiveRunAccess("admin"))
 	require.False(t, sensitiveRunAccess("editor"))
@@ -46,6 +54,7 @@ func TestSensitiveExecutionRoles(t *testing.T) {
 	require.True(t, sensitiveRunAccess("editor"))
 	require.False(t, sensitiveRunAccess("viewer"))
 }
+
 func TestServerErrorsDoNotExposeData(t *testing.T) {
 	response := httptest.NewRecorder()
 	writeError(response, 500, errors.New("synthetic-private-value"))

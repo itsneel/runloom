@@ -5,9 +5,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/stretchr/testify/require"
 )
 
 func TestExecutionMetadataPinnedFromCatalog(t *testing.T) {
@@ -16,7 +17,14 @@ func TestExecutionMetadataPinnedFromCatalog(t *testing.T) {
 	s := New(b, nil, "test")
 	defer s.Close()
 	s.orgID, s.namespace = "trusted-org", "trusted-namespace"
-	d := model.Definition{SchemaVersion: "1.0", ID: "example", Name: "Example", Kind: "main", Trigger: model.Trigger{Type: "manual"}, Steps: []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo"}}}
+	d := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "example",
+		Name:          "Example",
+		Kind:          "main",
+		Trigger:       model.Trigger{Type: "manual"},
+		Steps:         []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo"}},
+	}
 	d, err = b.SaveDraft(d)
 	require.NoError(t, err)
 	p, err := b.CreateProject(context.Background(), "Private project")

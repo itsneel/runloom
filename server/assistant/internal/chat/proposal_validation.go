@@ -11,11 +11,13 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-var schemaOnce sync.Once
-var proposalSchema *jsonschema.Schema
-var proposalLayoutSchema *jsonschema.Schema
-var proposalSchemaError error
-var nodeSchemas = map[string]*jsonschema.Schema{}
+var (
+	schemaOnce           sync.Once
+	proposalSchema       *jsonschema.Schema
+	proposalLayoutSchema *jsonschema.Schema
+	proposalSchemaError  error
+	nodeSchemas          = map[string]*jsonschema.Schema{}
+)
 
 // Validate against the bundled contract before persisting a reviewable proposal.
 // Execution semantics, graph references, credentials and concurrency are checked
@@ -23,7 +25,10 @@ var nodeSchemas = map[string]*jsonschema.Schema{}
 func initializeProposalSchemas() {
 	schemaOnce.Do(func() {
 		var document any
-		if proposalSchemaError = json.Unmarshal([]byte(WorkflowSchema), &document); proposalSchemaError != nil {
+		if proposalSchemaError = json.Unmarshal(
+			[]byte(WorkflowSchema),
+			&document,
+		); proposalSchemaError != nil {
 			return
 		}
 		c := jsonschema.NewCompiler()
@@ -31,11 +36,16 @@ func initializeProposalSchemas() {
 		if proposalSchemaError = c.AddResource(location, document); proposalSchemaError == nil {
 			proposalSchema, proposalSchemaError = c.Compile(location)
 			if proposalSchemaError == nil {
-				proposalLayoutSchema, proposalSchemaError = c.Compile(location + "#/properties/layout")
+				proposalLayoutSchema, proposalSchemaError = c.Compile(
+					location + "#/properties/layout",
+				)
 				defs := document.(map[string]any)["$defs"].(map[string]any)
 				for _, alternative := range defs["step"].(map[string]any)["oneOf"].([]any) {
 					ref := alternative.(map[string]any)["$ref"].(string)
-					properties := defs[strings.TrimPrefix(ref, "#/$defs/")].(map[string]any)["properties"].(map[string]any)
+					properties := defs[strings.TrimPrefix(
+						ref,
+						"#/$defs/",
+					)].(map[string]any)["properties"].(map[string]any)
 					types := properties["type"].(map[string]any)
 					schema, err := c.Compile(location + ref)
 					if err != nil {
@@ -66,7 +76,14 @@ func validateProposal(p *Proposal) error {
 		raw, _ := json.Marshal(p.Steps)
 		var steps any
 		_ = json.Unmarshal(raw, &steps)
-		d = map[string]any{"schema_version": "1.0", "id": "child-proposal", "name": p.Name, "kind": "child", "trigger": map[string]any{"type": "manual"}, "steps": steps}
+		d = map[string]any{
+			"schema_version": "1.0",
+			"id":             "child-proposal",
+			"name":           p.Name,
+			"kind":           "child",
+			"trigger":        map[string]any{"type": "manual"},
+			"steps":          steps,
+		}
 	} else if json.Unmarshal(p.Definition, &d) != nil || d == nil {
 		return errors.New("invalid workflow JSON")
 	}
@@ -96,16 +113,28 @@ func validateProposal(p *Proposal) error {
 	pin(d["signal_handlers"])
 	if err := proposalSchema.Validate(d); err != nil {
 		if detail := nodeDiagnostic(d["steps"], "steps"); detail != nil {
-			return &proposalValidationError{cause: detail, message: "Workflow validation: " + detail.Error()}
+			return &proposalValidationError{
+				cause:   detail,
+				message: "Workflow validation: " + detail.Error(),
+			}
 		}
 		handlers, _ := d["signal_handlers"].([]any)
 		for i, value := range handlers {
 			handler, _ := value.(map[string]any)
-			if detail := nodeDiagnostic(handler["steps"], fmt.Sprintf("signal_handlers[%d].steps", i)); detail != nil {
-				return &proposalValidationError{cause: detail, message: "Workflow validation: " + detail.Error()}
+			if detail := nodeDiagnostic(
+				handler["steps"],
+				fmt.Sprintf("signal_handlers[%d].steps", i),
+			); detail != nil {
+				return &proposalValidationError{
+					cause:   detail,
+					message: "Workflow validation: " + detail.Error(),
+				}
 			}
 		}
-		return &proposalValidationError{cause: err, message: "Workflow validation: " + shortDiagnostic(err)}
+		return &proposalValidationError{
+			cause:   err,
+			message: "Workflow validation: " + shortDiagnostic(err),
+		}
 	}
 	return nil
 }
@@ -130,7 +159,10 @@ func nodeDiagnostic(value any, path string) error {
 			branches, _ := node["branches"].([]any)
 			for i, entry := range branches {
 				branch, _ := entry.(map[string]any)
-				if problem := nodeDiagnostic(branch["steps"], fmt.Sprintf("%s.branches[%d].steps", here, i)); problem != nil {
+				if problem := nodeDiagnostic(
+					branch["steps"],
+					fmt.Sprintf("%s.branches[%d].steps", here, i),
+				); problem != nil {
 					return problem
 				}
 			}
@@ -180,7 +212,16 @@ func geminiWorkflowParameters() map[string]any {
 			}
 		}
 	}
-	parameters := map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{"operation": map[string]any{"type": "string", "enum": []string{"create", "update"}}, "workflow_json": definition}, "required": []string{"operation", "workflow_json"}, "$defs": definitions}
+	parameters := map[string]any{
+		"type":                 "object",
+		"additionalProperties": false,
+		"properties": map[string]any{
+			"operation":     map[string]any{"type": "string", "enum": []string{"create", "update"}},
+			"workflow_json": definition,
+		},
+		"required": []string{"operation", "workflow_json"},
+		"$defs":    definitions,
+	}
 	relax(parameters)
 	return parameters
 }
@@ -233,17 +274,69 @@ func geminiDraftParameters() map[string]any {
 		}
 	}
 	fields["id"] = defs["identifier"]
-	fields["type"] = map[string]any{"type": "string", "enum": names, "description": "Required sibling fields by node type: " + strings.Join(requiredByKind, "; ")}
-	steps := map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": fields, "required": []string{"id", "type"}, "additionalProperties": false}}
+	fields["type"] = map[string]any{
+		"type": "string",
+		"enum": names,
+		"description": "Required sibling fields by node type: " + strings.Join(
+			requiredByKind,
+			"; ",
+		),
+	}
+	steps := map[string]any{
+		"type": "array",
+		"items": map[string]any{
+			"type":                 "object",
+			"properties":           fields,
+			"required":             []string{"id", "type"},
+			"additionalProperties": false,
+		},
+	}
 	properties := contract["properties"].(map[string]any)
 	properties["schema_version"] = map[string]any{"type": "string", "enum": []string{"1.0"}}
 	properties["kind"] = map[string]any{"type": "string", "enum": []string{"main", "child"}}
 	properties["steps"] = steps
 	properties["id"] = defs["identifier"]
-	properties["trigger"] = map[string]any{"type": "object", "properties": map[string]any{"type": map[string]any{"type": "string", "enum": []string{"manual", "webhook"}}, "path": map[string]string{"type": "string"}, "method": map[string]string{"type": "string"}}, "required": []string{"type"}}
-	properties["signal_handlers"] = map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"id": defs["identifier"], "name": map[string]string{"type": "string"}, "signal_name": map[string]string{"type": "string"}, "external_only": map[string]string{"type": "boolean"}, "input_schema": map[string]string{"type": "object"}, "steps": steps}, "required": []string{"id", "signal_name", "steps"}}}
-	properties["layout"] = map[string]string{"type": "object", "description": "Visual metadata with positions (required object, default {}), notes and sections. Use the annotation format in the instructions."}
-	return map[string]any{"type": "object", "properties": map[string]any{"operation": map[string]any{"type": "string", "enum": []string{"create", "update"}}, "workflow_json": map[string]any{"type": "object", "properties": properties, "required": []string{"schema_version", "id", "name", "kind", "trigger", "steps"}}}, "required": []string{"operation", "workflow_json"}}
+	properties["trigger"] = map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"type":   map[string]any{"type": "string", "enum": []string{"manual", "webhook"}},
+			"path":   map[string]string{"type": "string"},
+			"method": map[string]string{"type": "string"},
+		},
+		"required": []string{"type"},
+	}
+	properties["signal_handlers"] = map[string]any{
+		"type": "array",
+		"items": map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"id":            defs["identifier"],
+				"name":          map[string]string{"type": "string"},
+				"signal_name":   map[string]string{"type": "string"},
+				"external_only": map[string]string{"type": "boolean"},
+				"input_schema":  map[string]string{"type": "object"},
+				"steps":         steps,
+			},
+			"required": []string{"id", "signal_name", "steps"},
+		},
+	}
+	properties["layout"] = map[string]string{
+		"type": "object",
+		"description": "Visual metadata with positions (required object, default {}), notes " +
+			"and sections. Use the annotation format in the instructions.",
+	}
+	return map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"operation": map[string]any{"type": "string", "enum": []string{"create", "update"}},
+			"workflow_json": map[string]any{
+				"type":       "object",
+				"properties": properties,
+				"required":   []string{"schema_version", "id", "name", "kind", "trigger", "steps"},
+			},
+		},
+		"required": []string{"operation", "workflow_json"},
+	}
 }
 
 type proposalValidationError struct {
@@ -255,7 +348,8 @@ func (e *proposalValidationError) Error() string {
 	if e.message != "" {
 		return e.message
 	}
-	return "Generated workflow contract is invalid. Lumi could not correct the node fields or input mappings; the draft was not changed."
+	return "Generated workflow contract is invalid. Lumi could not correct the node " +
+		"fields or input mappings; the draft was not changed."
 }
 
 // Canvas coordinates do not affect workflow execution. If generated layout is
@@ -278,8 +372,14 @@ func normalizeGeneratedLayout(p *Proposal, authoring *AuthoringContext) {
 	// Studio's deterministic graph layout owns the new arrangement.
 	rearrange := p.Operation == "create"
 	var saved map[string]json.RawMessage
-	if p.Operation == "update" && json.Unmarshal(selectedDefinition(authoring), &saved) == nil && len(saved["steps"]) > 0 {
-		rearrange = workflowTopology(saved["steps"]) != workflowTopology(definition["steps"]) || handlerTopology(saved["signal_handlers"]) != handlerTopology(definition["signal_handlers"])
+	if p.Operation == "update" && json.Unmarshal(selectedDefinition(authoring), &saved) == nil &&
+		len(saved["steps"]) > 0 {
+		rearrange = workflowTopology(saved["steps"]) != workflowTopology(definition["steps"]) ||
+			handlerTopology(
+				saved["signal_handlers"],
+			) != handlerTopology(
+				definition["signal_handlers"],
+			)
 	}
 	read := func(raw json.RawMessage) map[string]json.RawMessage {
 		var parsed any
@@ -366,7 +466,10 @@ func handlerTopology(raw json.RawMessage) string {
 	return string(encoded)
 }
 
-func prepareGeneratedWorkflow(raw, operation string, authoring *AuthoringContext) (*Proposal, error) {
+func prepareGeneratedWorkflow(
+	raw, operation string,
+	authoring *AuthoringContext,
+) (*Proposal, error) {
 	name, err := validateGeneratedWorkflow(raw, operation, authoring.RootID)
 	if err != nil {
 		return nil, err
@@ -395,7 +498,10 @@ func prepareGeneratedWorkflow(raw, operation string, authoring *AuthoringContext
 // failures. The schema owns node counts; a second smaller limit rejects valid edits.
 func validateGeneratedWorkflow(raw, operation, selectedID string) (string, error) {
 	fail := func(message string) (string, error) {
-		return "", &proposalValidationError{cause: errors.New(message), message: message + " The draft was not changed."}
+		return "", &proposalValidationError{
+			cause:   errors.New(message),
+			message: message + " The draft was not changed.",
+		}
 	}
 	if len(raw) > 48000 {
 		return fail("Generated workflow contract exceeds the response size limit.")

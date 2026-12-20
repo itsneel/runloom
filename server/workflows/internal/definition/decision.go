@@ -51,7 +51,8 @@ func normalizeDecision(step *model.Step, path string) error {
 			return fmt.Errorf("%s: action IDs must be valid and unique", path)
 		}
 		ids[b.ID] = true
-		if strings.TrimSpace(b.Description) == "" || len(b.Description) > 2000 || len(b.Steps) == 0 {
+		if strings.TrimSpace(b.Description) == "" || len(b.Description) > 2000 ||
+			len(b.Steps) == 0 {
 			return fmt.Errorf("%s: every action needs a description and at least one node", path)
 		}
 	}
@@ -62,11 +63,23 @@ func normalizeDecision(step *model.Step, path string) error {
 		llm.Retry = &model.RetryPolicy{MaximumAttempts: 1}
 	}
 	count := 0
-	normalized, err := normalizeSteps([]model.Step{llm}, map[string]bool{}, map[string]bool{}, &count, 1, path)
+	normalized, err := normalizeSteps(
+		[]model.Step{llm},
+		map[string]bool{},
+		map[string]bool{},
+		&count,
+		1,
+		path,
+	)
 	if err != nil {
 		return err
 	}
-	step.Temperature, step.MaxTokens, step.TimeoutSeconds, step.Retry = normalized[0].Temperature, normalized[0].MaxTokens, normalized[0].TimeoutSeconds, normalized[0].Retry
+	step.
+		Temperature, step.
+		MaxTokens, step.
+		TimeoutSeconds, step.
+		Retry = normalized[0].
+		Temperature, normalized[0].MaxTokens, normalized[0].TimeoutSeconds, normalized[0].Retry
 	if step.Retry.MaximumAttempts > 3 {
 		return fmt.Errorf("%s: AI decisions allow at most 3 provider attempts per round", path)
 	}

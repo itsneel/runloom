@@ -8,7 +8,7 @@ AUTH_CLIENTS = ("server/assistant", "server/auth", "server/management", "server/
 SERVICES = (*AUTH_CLIENTS, "server/gateway")
 STUDIO_APPS = ("studio/projects/host", "studio/projects/management",
                "studio/projects/platform-admin", "studio/projects/workflows")
-GO = ("sdk/go-auth", "sdk/go-observability", "sdk/go-webhooks", *SERVICES, "tools/database-setup", "tools/runloom-operator")
+GO = ("e2e/api", "sdk/go-auth", "sdk/go-observability", "sdk/go-webhooks", *SERVICES, "tools/database-setup", "tools/runloom-operator")
 NODE = ("Website", "docs-site", "server/api-docs", "sdk/node-webhooks", "studio/libraries/platform", *STUDIO_APPS)
 
 # Match a changed project once. Its consumers do not themselves count as edits.

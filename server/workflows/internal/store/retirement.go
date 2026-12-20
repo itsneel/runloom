@@ -6,8 +6,10 @@ import (
 	"time"
 )
 
-var ErrRetired = errors.New("workflow is retired")
-var ErrReleaseChanged = errors.New("refresh publish history before retiring the current releases")
+var (
+	ErrRetired        = errors.New("workflow is retired")
+	ErrReleaseChanged = errors.New("refresh publish history before retiring the current releases")
+)
 
 // Retirement belongs to the workflow identity, independently of its snapshots.
 func (s *projectStore) RetirePublished(ctx context.Context, id string, through int) error {
@@ -52,7 +54,11 @@ func (s *projectStore) Retirements(ctx context.Context) (map[string]time.Time, e
 }
 
 func (s *projectStore) CompleteSchedulePauses(ctx context.Context, id string) error {
-	return s.updateScope(ctx, "retirements", func(c *ProjectCatalog) error { delete(c.PendingSchedulePauses, id); return nil })
+	return s.updateScope(
+		ctx,
+		"retirements",
+		func(c *ProjectCatalog) error { delete(c.PendingSchedulePauses, id); return nil },
+	)
 }
 
 func (s *projectStore) markRetired(items []Summary) ([]Summary, error) {

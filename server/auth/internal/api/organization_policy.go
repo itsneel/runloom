@@ -36,12 +36,21 @@ func (g *Gateway) organizationChildLimit(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		if body.MaxChildren == nil {
-			writeError(w, 400, fmt.Errorf("max_children is required; use DELETE to restore the platform default"))
+			writeError(
+				w,
+				400,
+				fmt.Errorf("max_children is required; use DELETE to restore the platform default"),
+			)
 			return
 		}
 		limit = body.MaxChildren
 	}
-	if err := g.Directory.SetOrganizationChildLimit(r.Context(), principal(r), id, limit); err != nil {
+	if err := g.Directory.SetOrganizationChildLimit(
+		r.Context(),
+		principal(r),
+		id,
+		limit,
+	); err != nil {
 		accessError(w, err)
 		return
 	}

@@ -39,7 +39,10 @@ func NewMongoTeam(ctx context.Context, url, databaseName, prefix string) (*Mongo
 		database: database,
 		usage:    database.Collection(prefix + "llm_usage"),
 	}
-	_, err = store.projects.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}}})
+	_, err = store.projects.Indexes().
+		CreateOne(ctx, mongo.IndexModel{
+			Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}},
+		})
 	if err != nil {
 		client.Disconnect(context.Background())
 		return nil, err
@@ -52,11 +55,22 @@ func NewMongoTeam(ctx context.Context, url, databaseName, prefix string) (*Mongo
 	}
 	return store, nil
 }
+
 func (s *MongoStore) createIndexes(ctx context.Context) error {
-	if _, err := s.usage.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "ancestors", Value: 1}, {Key: "_id", Value: 1}}}); err != nil {
+	if _, err := s.usage.Indexes().
+		CreateOne(
+			ctx,
+			mongo.IndexModel{Keys: bson.D{{Key: "ancestors", Value: 1}, {Key: "_id", Value: 1}}},
+		); err != nil {
 		return err
 	}
-	if _, err := s.usage.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "body.started_at", Value: 1}, {Key: "_id", Value: 1}}}); err != nil {
+	if _, err := s.usage.Indexes().
+		CreateOne(
+			ctx,
+			mongo.IndexModel{
+				Keys: bson.D{{Key: "body.started_at", Value: 1}, {Key: "_id", Value: 1}},
+			},
+		); err != nil {
 		return err
 	}
 	return nil

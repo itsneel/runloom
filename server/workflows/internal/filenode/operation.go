@@ -12,9 +12,11 @@ import (
 )
 
 // InlineBytes bounds the bytes carried inside workflow history.
-const InlineBytes = 64 * 1024
-const DefaultMaxBytes int64 = 100_000_000
-const MaxEntries = 100
+const (
+	InlineBytes           = 64 * 1024
+	DefaultMaxBytes int64 = 100_000_000
+	MaxEntries            = 100
+)
 
 var connectionID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
@@ -90,7 +92,8 @@ func (o Operation) validatePath(name string, resolved bool) error {
 		return errors.New("a relative file path is required")
 	}
 	if resolved || !strings.Contains(name, "${") {
-		if !fs.ValidPath(name) || strings.ContainsAny(name, "\\\x00") || (name == "." && o.Action != "list") {
+		if !fs.ValidPath(name) || strings.ContainsAny(name, "\\\x00") ||
+			(name == "." && o.Action != "list") {
 			return errors.New("path must stay within the storage connection")
 		}
 		if o.Action != "list" && !o.allows(name) {
@@ -106,7 +109,9 @@ func DeploymentLimit(value string) (int64, error) {
 	}
 	mb, err := strconv.ParseInt(value, 10, 64)
 	if err != nil || mb < 1 || mb > math.MaxInt64/1_000_000 {
-		return 0, errors.New("RUNLOOM_FILE_MAX_SIZE_MB must be a positive whole number of MB within int64 capacity")
+		return 0, errors.New(
+			"RUNLOOM_FILE_MAX_SIZE_MB must be a positive whole number of MB within int64 capacity",
+		)
 	}
 	return mb * 1_000_000, nil
 }
@@ -138,7 +143,12 @@ func (o Operation) References(location string, result map[string]any) []Referenc
 		}
 		for _, ext := range o.AllowedExtensions {
 			if strings.HasSuffix(strings.ToLower(name), strings.ToLower(ext)) {
-				ref := Reference{ConnectionID: o.ConnectionID, Location: location, Path: name, Extension: ext}
+				ref := Reference{
+					ConnectionID: o.ConnectionID,
+					Location:     location,
+					Path:         name,
+					Extension:    ext,
+				}
 				if o.MaxSizeBytes != nil {
 					ref.MaxBytes = *o.MaxSizeBytes
 				}

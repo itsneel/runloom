@@ -18,8 +18,12 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
-var ErrBusy = errors.New("JavaScript capacity is busy; try again shortly")
-var ErrUnavailable = errors.New("JavaScript runner unavailable; build runloom-code or set RUNLOOM_CODE_RUNNER")
+var (
+	ErrBusy        = errors.New("JavaScript capacity is busy; try again shortly")
+	ErrUnavailable = errors.New(
+		"JavaScript runner unavailable; build runloom-code or set RUNLOOM_CODE_RUNNER",
+	)
+)
 
 type Result struct {
 	Output json.RawMessage `json:"output,omitempty"`

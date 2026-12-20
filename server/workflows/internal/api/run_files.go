@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/filenode"
@@ -64,7 +65,12 @@ func (a *runArchive) add(name string, read func(io.Writer) error) error {
 	return nil
 }
 
-func (a *runArchive) storageFiles(ctx context.Context, service *runFileStorage, team, run string, refs []filenode.Reference) error {
+func (a *runArchive) storageFiles(
+	ctx context.Context,
+	service *runFileStorage,
+	team, run string,
+	refs []filenode.Reference,
+) error {
 	if len(refs) == 0 {
 		return nil
 	}
@@ -110,7 +116,12 @@ func (a *runArchive) storageFiles(ctx context.Context, service *runFileStorage, 
 					secrets[scoped.Secret] = secret
 				}
 			}
-			op := filenode.Operation{Action: "read", ConnectionID: ref.ConnectionID, Path: ref.Path, AllowedExtensions: []string{ref.Extension}}
+			op := filenode.Operation{
+				Action:            "read",
+				ConnectionID:      ref.ConnectionID,
+				Path:              ref.Path,
+				AllowedExtensions: []string{ref.Extension},
+			}
 			if ref.MaxBytes > 0 {
 				op.MaxSizeBytes = &ref.MaxBytes
 			}
@@ -146,7 +157,8 @@ func (a *runArchive) reviewFiles(ctx context.Context, root, run string) error {
 		}
 		var receipt model.ReviewFile
 		raw, err := dir.ReadFile(slot.Name() + "/receipt.json")
-		if err != nil || json.Unmarshal(raw, &receipt) != nil || path.Dir(receipt.Path) != run+"/"+slot.Name() {
+		if err != nil || json.Unmarshal(raw, &receipt) != nil ||
+			path.Dir(receipt.Path) != run+"/"+slot.Name() {
 			a.unavailable = append(a.unavailable, "review/"+slot.Name())
 			continue
 		}
@@ -218,7 +230,14 @@ func (s *Server) downloadRunFiles(w http.ResponseWriter, r *http.Request) {
 	}
 	if archive.count == 0 {
 		if len(archive.unavailable) > 0 {
-			writeError(w, 409, errors.New("the files recorded for this run are no longer available at their storage locations"))
+			writeError(
+				w,
+				409,
+				errors.New(
+					"the files recorded for this run are no longer available at their "+
+						"storage locations",
+				),
+			)
 			return
 		}
 		writeError(w, 404, errors.New("no files available for this run"))
@@ -255,7 +274,8 @@ func (s *Server) downloadRunFiles(w http.ResponseWriter, r *http.Request) {
 	response.file = f
 	handedOff = true
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"run-%s-files.zip\"", run))
+	w.Header().
+		Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"run-%s-files.zip\"", run))
 	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 	w.WriteHeader(200)
 }

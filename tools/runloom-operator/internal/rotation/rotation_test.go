@@ -56,24 +56,35 @@ func (m *memory) state(t *testing.T) state {
 	}
 	return s
 }
+
 func (m *memory) bundle(t *testing.T, role string) servicetoken.Bundle {
 	var b servicetoken.Bundle
-	if err := json.Unmarshal(m.items["demo-tokens-"+role].Data["credentials.json"], &b); err != nil {
+	if err := json.Unmarshal(
+		m.items["demo-tokens-"+role].Data["credentials.json"],
+		&b,
+	); err != nil {
 		t.Fatal(err)
 	}
 	return b
 }
+
 func TestFreshAndInterruptedRotation(t *testing.T) {
 	m := &memory{items: map[string]kube.Secret{}}
 	now := time.Now().UTC()
 	day := 24 * time.Hour
 	blocked := false
-	p := policy{prefix: "demo", bootstrap: "install", due: 75 * day, grace: day, confirm: func(b map[string][]byte) error {
-		if blocked {
-			return errors.New("stale replica")
-		}
-		return nil
-	}}
+	p := policy{
+		prefix:    "demo",
+		bootstrap: "install",
+		due:       75 * day,
+		grace:     day,
+		confirm: func(b map[string][]byte) error {
+			if blocked {
+				return errors.New("stale replica")
+			}
+			return nil
+		},
+	}
 	run := func(at time.Duration, want string, fail bool) {
 		t.Helper()
 		err := p.reconcile(m, now.Add(at))
@@ -152,7 +163,7 @@ func TestLegacyAdoptionAndLock(t *testing.T) {
 	}
 	old := generate()
 	write := func(name string, data []byte) {
-		if err := os.WriteFile(filepath.Join(p.seedDir, name), data, 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(p.seedDir, name), data, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -187,7 +198,13 @@ func TestLegacyAdoptionAndLock(t *testing.T) {
 func TestEarlyRotationStillChecksAdoption(t *testing.T) {
 	m := &memory{items: map[string]kube.Secret{}}
 	now := time.Now().UTC()
-	p := policy{prefix: "demo", bootstrap: "install", due: 75 * 24 * time.Hour, grace: 24 * time.Hour, confirm: func(map[string][]byte) error { return nil }}
+	p := policy{
+		prefix:    "demo",
+		bootstrap: "install",
+		due:       75 * 24 * time.Hour,
+		grace:     24 * time.Hour,
+		confirm:   func(map[string][]byte) error { return nil },
+	}
 	run := func(want string) {
 		t.Helper()
 		if err := p.reconcile(m, now); err != nil {

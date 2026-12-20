@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
@@ -26,12 +27,14 @@ type RejectedBeforeData struct{ Message string }
 
 func (e RejectedBeforeData) Error() string { return e.Message }
 
-type Sender struct{ Config Config }
-type Result struct {
-	Accepted       bool   `json:"accepted"`
-	MessageID      string `json:"message_id"`
-	RecipientCount int    `json:"recipient_count"`
-}
+type (
+	Sender struct{ Config Config }
+	Result struct {
+		Accepted       bool   `json:"accepted"`
+		MessageID      string `json:"message_id"`
+		RecipientCount int    `json:"recipient_count"`
+	}
+)
 
 func (s *Sender) Send(ctx context.Context, message model.EmailMessage) (Result, error) {
 	var result Result
@@ -59,7 +62,9 @@ func (s *Sender) Send(ctx context.Context, message model.EmailMessage) (Result, 
 					}
 				}
 				if !allowed {
-					return result, fmt.Errorf("recipient domain is not allowed by the SMTP configuration")
+					return result, fmt.Errorf(
+						"recipient domain is not allowed by the SMTP configuration",
+					)
 				}
 			}
 			if !seen[address] {
@@ -113,7 +118,9 @@ func (s *Sender) Send(ctx context.Context, message model.EmailMessage) (Result, 
 	defer client.Close()
 	if c.TLS == "starttls" {
 		if ok, _ := client.Extension("STARTTLS"); !ok {
-			return result, fmt.Errorf("SMTP server must support STARTTLS; plaintext fallback is disabled")
+			return result, fmt.Errorf(
+				"SMTP server must support STARTTLS; plaintext fallback is disabled",
+			)
 		}
 		if err := client.StartTLS(tlsConfig); err != nil {
 			return result, fmt.Errorf("SMTP TLS handshake failed")
@@ -143,10 +150,15 @@ func (s *Sender) Send(ctx context.Context, message model.EmailMessage) (Result, 
 		return result, RejectedBeforeData{"SMTP message was rejected before sending"}
 	}
 	if _, err = writer.Write(body); err != nil {
-		return result, fmt.Errorf("SMTP send interrupted; delivery may have occurred, check the provider before retrying")
+		return result, fmt.Errorf(
+			"SMTP send interrupted; delivery may have occurred, check the provider before retrying",
+		)
 	}
 	if err = writer.Close(); err != nil {
-		return result, fmt.Errorf("SMTP acknowledgement missing; delivery may have occurred, check the provider before retrying")
+		return result, fmt.Errorf(
+			"SMTP acknowledgement missing; delivery may have occurred, check the provider " +
+				"before retrying",
+		)
 	}
 	// DATA's final 250 is the acceptance boundary. A failed QUIT must not turn a
 	// successful send into an error that encourages duplicate delivery.
@@ -163,15 +175,35 @@ func messageBytes(from, id string, message model.EmailMessage) ([]byte, error) {
 		fmt.Fprintf(&body, "Reply-To: %s\r\n", message.ReplyTo)
 	}
 	// Bcc is deliberately envelope-only. Bodies are base64 with bounded lines.
-	fmt.Fprintf(&body, "Subject: %s\r\nMessage-ID: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\n", mime.QEncoding.Encode("utf-8", message.Subject), id, time.Now().UTC().Format(time.RFC1123Z))
+	fmt.Fprintf(
+		&body,
+		"Subject: %s\r\nMessage-ID: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\n",
+		mime.QEncoding.Encode("utf-8", message.Subject),
+		id,
+		time.Now().UTC().Format(time.RFC1123Z),
+	)
 	if message.HTML == "" {
-		body.WriteString("Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")
+		body.WriteString(
+			"Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n",
+		)
 		writeBody(&body, message.Text)
 	} else {
 		multipartWriter := multipart.NewWriter(&body)
-		fmt.Fprintf(&body, "Content-Type: multipart/alternative; boundary=%q\r\n\r\n", multipartWriter.Boundary())
-		for _, part := range []struct{ kind, text string }{{"text/plain", message.Text}, {"text/html", message.HTML}} {
-			writer, err := multipartWriter.CreatePart(textproto.MIMEHeader{"Content-Type": {part.kind + "; charset=utf-8"}, "Content-Transfer-Encoding": {"base64"}})
+		fmt.Fprintf(
+			&body,
+			"Content-Type: multipart/alternative; boundary=%q\r\n\r\n",
+			multipartWriter.Boundary(),
+		)
+		for _, part := range []struct{ kind, text string }{
+			{"text/plain", message.Text},
+			{"text/html", message.HTML},
+		} {
+			writer, err := multipartWriter.CreatePart(
+				textproto.MIMEHeader{
+					"Content-Type":              {part.kind + "; charset=utf-8"},
+					"Content-Transfer-Encoding": {"base64"},
+				},
+			)
 			if err != nil {
 				return nil, err
 			}

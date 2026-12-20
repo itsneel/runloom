@@ -6,9 +6,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/protection"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
+
+	"github.com/itsneel/runloom/workflows/internal/protection"
 )
 
 // Workers hosts independent SDK pollers per org. Process resources are shared;

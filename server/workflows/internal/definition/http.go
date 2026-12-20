@@ -38,12 +38,18 @@ func isCredentialHeaderName(name string, responseHeader bool) bool {
 			}
 		}
 	}
-	return (lower != "idempotency-key" && strings.Contains(lower, "key")) || strings.Contains(lower, "token") || strings.Contains(lower, "secret")
+	return (lower != "idempotency-key" && strings.Contains(lower, "key")) ||
+		strings.Contains(lower, "token") ||
+		strings.Contains(lower, "secret")
 }
 
 func IsHeuristicRedactedKey(key string) bool {
 	lower := strings.ToLower(key)
-	return strings.Contains(lower, "token") || strings.Contains(lower, "secret") || strings.Contains(lower, "password") || strings.Contains(lower, "authorization") || strings.Contains(lower, "cookie") || strings.Contains(lower, "api_key")
+	return strings.Contains(lower, "token") || strings.Contains(lower, "secret") ||
+		strings.Contains(lower, "password") ||
+		strings.Contains(lower, "authorization") ||
+		strings.Contains(lower, "cookie") ||
+		strings.Contains(lower, "api_key")
 }
 
 // SplitKeySegments splits an identifier or query parameter name into lowercase
@@ -66,7 +72,8 @@ func SplitKeySegments(key string) []string {
 		if len(cur) > 0 && unicode.IsUpper(r) {
 			prev := runes[i-1]
 			nextLower := i+1 < len(runes) && unicode.IsLower(runes[i+1])
-			if unicode.IsLower(prev) || unicode.IsDigit(prev) || (unicode.IsUpper(prev) && nextLower) {
+			if unicode.IsLower(prev) || unicode.IsDigit(prev) ||
+				(unicode.IsUpper(prev) && nextLower) {
 				flush()
 			}
 		}
@@ -252,15 +259,22 @@ func HTTPOrigin(raw string) (string, error) {
 		if _, ok := privatehttp.DeveloperHTTP(u); ok && !strings.Contains(raw, "#") {
 			return "http://" + strings.ToLower(u.Host), nil
 		}
-		return "", fmt.Errorf("HTTP requires Developer mode and a loopback or approved private IP with an explicit port")
+		return "", fmt.Errorf(
+			"HTTP requires Developer mode and a loopback or approved private IP with an " +
+				"explicit port",
+		)
 	}
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || (u.Port() != "" && u.Port() != "443") || strings.ContainsAny(u.Host, "${}\\") {
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
+		u.Fragment != "" ||
+		(u.Port() != "" && u.Port() != "443") ||
+		strings.ContainsAny(u.Host, "${}\\") {
 		return "", fmt.Errorf("API URL must use HTTPS on port 443 without credentials or fragments")
 	}
 	return "https://" + strings.ToLower(u.Hostname()), nil
 }
 
-// Only team-managed base URLs can supply an origin. Runtime activity validation still checks the resolved request.
+// Only team-managed base URLs can supply an origin. Runtime activity validation still checks the
+// resolved request.
 var environmentBase = regexp.MustCompile(`^\$\{(env\.[A-Za-z_][A-Za-z0-9_]*)\}([/?]|$)`)
 
 func HTTPBaseVariable(template string) string {
@@ -290,7 +304,9 @@ func ValidateHTTPTemplate(h *model.HTTPRequest) error {
 				}
 				sh.Secret = sh.AllowedSecrets[0]
 			} else if sh.AllowedSecrets != nil {
-				return fmt.Errorf("allowed_secrets is only valid with dynamic secret_headers expressions")
+				return fmt.Errorf(
+					"allowed_secrets is only valid with dynamic secret_headers expressions",
+				)
 			}
 			headers[name] = sh
 		}
@@ -350,7 +366,9 @@ func ValidateHTTP(h *model.HTTPRequest) error {
 	seenStatus := map[int]bool{}
 	for _, status := range h.HandledStatuses {
 		if status < 400 || status > 599 || seenStatus[status] {
-			return fmt.Errorf("handled_statuses must contain unique HTTP status codes from 400 to 599")
+			return fmt.Errorf(
+				"handled_statuses must contain unique HTTP status codes from 400 to 599",
+			)
 		}
 		seenStatus[status] = true
 	}
@@ -360,12 +378,23 @@ func ValidateHTTP(h *model.HTTPRequest) error {
 	seen := map[string]bool{}
 	check := func(name, value string) error {
 		key := http.CanonicalHeaderKey(name)
-		if !headerName.MatchString(name) || len(name) > 100 || strings.ContainsAny(value, "\r\n\x00") || len(value) > 8192 || seen[key] {
+		if !headerName.MatchString(name) || len(name) > 100 ||
+			strings.ContainsAny(value, "\r\n\x00") ||
+			len(value) > 8192 ||
+			seen[key] {
 			return fmt.Errorf("invalid or duplicate API header")
 		}
 		seen[key] = true
 		switch strings.ToLower(name) {
-		case "host", "connection", "content-length", "transfer-encoding", "proxy-authorization", "proxy-connection", "trailer", "upgrade", "te":
+		case "host",
+			"connection",
+			"content-length",
+			"transfer-encoding",
+			"proxy-authorization",
+			"proxy-connection",
+			"trailer",
+			"upgrade",
+			"te":
 			return fmt.Errorf("reserved API header")
 		}
 		return nil
@@ -382,7 +411,8 @@ func ValidateHTTP(h *model.HTTPRequest) error {
 		if err := check(name, value.Prefix); err != nil {
 			return err
 		}
-		if !idPattern.MatchString(value.Secret) || (value.Prefix != "" && value.Prefix != "Bearer " && value.Prefix != "Basic ") {
+		if !idPattern.MatchString(value.Secret) ||
+			(value.Prefix != "" && value.Prefix != "Bearer " && value.Prefix != "Basic ") {
 			return fmt.Errorf("invalid secret reference or prefix")
 		}
 		if len(value.AllowedSecrets) > 0 {
@@ -404,7 +434,9 @@ func ValidateHTTP(h *model.HTTPRequest) error {
 			return fmt.Errorf("response_headers must contain unique expression-safe header names")
 		}
 		if isCredentialHeaderName(name, true) {
-			return fmt.Errorf("response_headers cannot include credential or authentication headers")
+			return fmt.Errorf(
+				"response_headers cannot include credential or authentication headers",
+			)
 		}
 		seenResp[lower] = true
 	}
@@ -415,10 +447,15 @@ func ValidateHTTP(h *model.HTTPRequest) error {
 	for _, key := range h.UnredactedKeys {
 		lower := strings.ToLower(key)
 		if key == "" || len(key) > 100 || strings.TrimSpace(key) != key || seenKeys[lower] {
-			return fmt.Errorf("unredacted_keys must contain unique nonempty key names up to 100 characters")
+			return fmt.Errorf(
+				"unredacted_keys must contain unique nonempty key names up to 100 characters",
+			)
 		}
 		if !IsHeuristicRedactedKey(key) {
-			return fmt.Errorf("unredacted_keys entry %q does not match automatic key-name redaction", key)
+			return fmt.Errorf(
+				"unredacted_keys entry %q does not match automatic key-name redaction",
+				key,
+			)
 		}
 		if IsBlockedUnredactedKey(key) {
 			return fmt.Errorf("unredacted_keys cannot allow credential key %q", key)
@@ -437,6 +474,7 @@ func HasHeaderExpressions(headers map[string]string) bool {
 	}
 	return false
 }
+
 func ResolveHeaders(headers map[string]string, context map[string]any) (map[string]string, error) {
 	out := make(map[string]string, len(headers))
 	names := make([]string, 0, len(headers))
@@ -469,7 +507,10 @@ func HasSecretHeaderExpressions(headers map[string]model.SecretHeader) bool {
 	return false
 }
 
-func ResolveSecretHeaders(headers map[string]model.SecretHeader, context map[string]any) (map[string]model.SecretHeader, error) {
+func ResolveSecretHeaders(
+	headers map[string]model.SecretHeader,
+	context map[string]any,
+) (map[string]model.SecretHeader, error) {
 	out := make(map[string]model.SecretHeader, len(headers))
 	names := make([]string, 0, len(headers))
 	//workflowcheck:ignore keys are sorted before resolving or returning an error

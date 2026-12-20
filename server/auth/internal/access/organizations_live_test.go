@@ -2,15 +2,16 @@ package access
 
 import (
 	"context"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/stretchr/testify/require"
 	"net/url"
 	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/stretchr/testify/require"
 )
 
 // Opt-in local identity contract. Creates isolated users and organizations,
@@ -24,7 +25,12 @@ func TestKeycloakOrganizationDirectoryLive(t *testing.T) {
 	parsed, err := url.Parse(address)
 	require.NoError(t, err)
 	require.Contains(t, []string{"localhost", "127.0.0.1"}, parsed.Hostname())
-	k := &KeycloakDirectory{BaseURL: address, Realm: "runloom", ClientID: "runloom-provisioner", SecretFile: secret}
+	k := &KeycloakDirectory{
+		BaseURL:    address,
+		Realm:      "runloom",
+		ClientID:   "runloom-provisioner",
+		SecretFile: secret,
+	}
 	for _, driver := range []string{"file", "postgres", "mongodb"} {
 		t.Run(driver, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
@@ -46,7 +52,10 @@ func TestKeycloakOrganizationDirectoryLive(t *testing.T) {
 				_, e = admin.Exec(ctx, "CREATE SCHEMA "+pgx.Identifier{schema}.Sanitize())
 				require.NoError(t, e)
 				t.Cleanup(func() {
-					_, e := admin.Exec(context.Background(), "DROP SCHEMA "+pgx.Identifier{schema}.Sanitize()+" CASCADE")
+					_, e := admin.Exec(
+						context.Background(),
+						"DROP SCHEMA "+pgx.Identifier{schema}.Sanitize()+" CASCADE",
+					)
 					require.NoError(t, e)
 					admin.Close(context.Background())
 				})
@@ -73,17 +82,40 @@ func TestKeycloakOrganizationDirectoryLive(t *testing.T) {
 				require.NoError(t, e)
 				for _, o := range native {
 					if strings.HasPrefix(o.Name, prefix) {
-						_, e = k.call(context.Background(), "DELETE", "/organizations/"+o.ID, nil, nil)
+						_, e = k.call(
+							context.Background(),
+							"DELETE",
+							"/organizations/"+o.ID,
+							nil,
+							nil,
+						)
 						require.NoError(t, e)
 					}
 				}
 			}()
 			newUser := func(label string) User {
 				email := suffix + "-" + label + "@example.test"
-				_, e := k.call(ctx, "POST", "/users", map[string]any{"username": email, "email": email, "enabled": true, "emailVerified": true}, nil)
+				_, e := k.call(
+					ctx,
+					"POST",
+					"/users",
+					map[string]any{
+						"username":      email,
+						"email":         email,
+						"enabled":       true,
+						"emailVerified": true,
+					},
+					nil,
+				)
 				require.NoError(t, e)
 				var users []nativeMember
-				_, e = k.call(ctx, "GET", "/users?exact=true&email="+url.QueryEscape(email), nil, &users)
+				_, e = k.call(
+					ctx,
+					"GET",
+					"/users?exact=true&email="+url.QueryEscape(email),
+					nil,
+					&users,
+				)
 				require.NoError(t, e)
 				require.Len(t, users, 1)
 				t.Cleanup(func() {
@@ -98,7 +130,13 @@ func TestKeycloakOrganizationDirectoryLive(t *testing.T) {
 			require.NoError(t, err)
 			root, err := legacy.CreateOrg(ctx, owner, prefix+" root")
 			require.NoError(t, err)
-			require.NoError(t, legacy.Update(ctx, func(s *State) error { s.PlatformRoles[owner.ID] = PlatformAdmin; return nil }))
+			require.NoError(
+				t,
+				legacy.Update(
+					ctx,
+					func(s *State) error { s.PlatformRoles[owner.ID] = PlatformAdmin; return nil },
+				),
+			)
 			d := &Directory{Repo: WithKeycloakOrganizations(base, k)}
 			state, _, err := d.Repo.Read(ctx)
 			require.NoError(t, err)
@@ -108,7 +146,11 @@ func TestKeycloakOrganizationDirectoryLive(t *testing.T) {
 			nativeID := native[root].ID
 			raw, _, err := base.ReadOwned(ctx)
 			require.NoError(t, err)
-			require.Empty(t, raw.Orgs, "Application storage must not retain organization identities")
+			require.Empty(
+				t,
+				raw.Orgs,
+				"Application storage must not retain organization identities",
+			)
 			require.NotEmpty(t, raw.OrganizationBindings[root].Teams)
 			child, err := d.CreateOrganization(ctx, owner, prefix+" child", root)
 			require.NoError(t, err)
@@ -118,7 +160,12 @@ func TestKeycloakOrganizationDirectoryLive(t *testing.T) {
 				wait.Add(1)
 				go func(i int) {
 					defer wait.Done()
-					_, results[i] = d.CreateOrganization(ctx, owner, prefix+" concurrent "+string(rune('a'+i)), root)
+					_, results[i] = d.CreateOrganization(
+						ctx,
+						owner,
+						prefix+" concurrent "+string(rune('a'+i)),
+						root,
+					)
 				}(i)
 			}
 			wait.Wait()
@@ -163,7 +210,12 @@ func TestKeycloakOrganizationDirectoryLive(t *testing.T) {
 			require.Error(t, d.SetChildOrganizationLimit(ctx, owner, 11))
 			require.NoError(t, d.SetChildOrganizationLimit(ctx, owner, 10))
 			for i := 2; i < 10; i++ {
-				_, err = d.CreateOrganization(ctx, owner, prefix+" extra "+string(rune('a'+i)), root)
+				_, err = d.CreateOrganization(
+					ctx,
+					owner,
+					prefix+" extra "+string(rune('a'+i)),
+					root,
+				)
 				require.NoError(t, err)
 			}
 			_, err = d.CreateOrganization(ctx, owner, prefix+" eleventh child", root)
@@ -176,8 +228,19 @@ func TestKeycloakOrganizationDirectoryLive(t *testing.T) {
 			require.Len(t, hierarchy.Children, 10)
 			_, err = d.CreateOrganization(ctx, owner, prefix+" blocked", root)
 			require.ErrorContains(t, err, "limit")
-			manual := Organization{ID: uuid.NewString(), Name: prefix + " administrator override", ParentID: root, Members: map[string]Member{owner.Email: {Email: owner.Email, UserID: owner.ID, Role: "owner"}}}
-			require.NoError(t, k.save(ctx, manual, nil), "Direct Keycloak administration can override Runloom policy")
+			manual := Organization{
+				ID:       uuid.NewString(),
+				Name:     prefix + " administrator override",
+				ParentID: root,
+				Members: map[string]Member{
+					owner.Email: {Email: owner.Email, UserID: owner.ID, Role: "owner"},
+				},
+			}
+			require.NoError(
+				t,
+				k.save(ctx, manual, nil),
+				"Direct Keycloak administration can override Runloom policy",
+			)
 			zero, three := 0, 3
 			require.ErrorIs(t, d.SetOrganizationChildLimit(ctx, member, root, &zero), ErrForbidden)
 			require.NoError(t, d.SetOrganizationChildLimit(ctx, owner, root, &zero))
@@ -185,12 +248,25 @@ func TestKeycloakOrganizationDirectoryLive(t *testing.T) {
 			require.NoError(t, e)
 			_, e = d.CreateOrg(ctx, owner, prefix+" forbidden second root")
 			require.ErrorContains(t, e, "one organization family")
-			require.ErrorContains(t, d.SetMember(ctx, otherOwner, other, "", owner.Email, "member", false), "one organization family")
-			require.ErrorContains(t, d.SetMember(ctx, otherOwner, other, "", member.Email, "member", false), "one organization family")
+			require.ErrorContains(
+				t,
+				d.SetMember(ctx, otherOwner, other, "", owner.Email, "member", false),
+				"one organization family",
+			)
+			require.ErrorContains(
+				t,
+				d.SetMember(ctx, otherOwner, other, "", member.Email, "member", false),
+				"one organization family",
+			)
 			require.NoError(t, d.SetOrganizationChildLimit(ctx, owner, other, &three))
 			require.NoError(t, d.SetChildOrganizationLimit(ctx, owner, 0))
 			for i := 0; i < 3; i++ {
-				_, e = d.CreateOrganization(ctx, otherOwner, prefix+" override child "+string(rune('a'+i)), other)
+				_, e = d.CreateOrganization(
+					ctx,
+					otherOwner,
+					prefix+" override child "+string(rune('a'+i)),
+					other,
+				)
 				require.NoError(t, e)
 			}
 			_, e = d.CreateOrganization(ctx, otherOwner, prefix+" override blocked", other)
@@ -206,7 +282,12 @@ func TestKeycloakOrganizationDirectoryLive(t *testing.T) {
 			require.NotContains(t, reloaded.ChildOrganizationOverrides, other)
 			hierarchy, e = Hierarchy(reloaded, otherOwner.ID, other)
 			require.NoError(t, e)
-			require.Len(t, hierarchy.Children, 3, "Lowering/resetting policy preserves existing children")
+			require.Len(
+				t,
+				hierarchy.Children,
+				3,
+				"Lowering/resetting policy preserves existing children",
+			)
 			raw, _, err = base.ReadOwned(ctx)
 			require.NoError(t, err)
 			require.Empty(t, raw.Orgs)

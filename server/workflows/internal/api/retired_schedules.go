@@ -7,12 +7,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/protection"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	commonpb "go.temporal.io/api/common/v1"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/protection"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 // Read the pinned schedule action, including children. The current draft can
@@ -83,7 +84,11 @@ func (s *Server) pauseRetiredSchedules(ctx context.Context, team, id string) err
 			return err
 		}
 		if blocked {
-			if err := handle.Pause(ctx, client.SchedulePauseOptions{Note: "Workflow retired"}); err != nil && !errors.As(err, &missing) {
+			if err := handle.Pause(
+				ctx,
+				client.SchedulePauseOptions{Note: "Workflow retired"},
+			); err != nil &&
+				!errors.As(err, &missing) {
 				return err
 			}
 		}

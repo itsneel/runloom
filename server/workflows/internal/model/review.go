@@ -37,7 +37,10 @@ func ValidateReviewFields(fields []ReviewField, group string) error {
 	}
 	seen := map[string]bool{}
 	for _, f := range fields {
-		if !reviewKey.MatchString(f.Key) || seen[f.Key] || strings.TrimSpace(f.Label) == "" || len(f.Label) > 120 || len(f.Source) > 1024 || f.Value != nil {
+		if !reviewKey.MatchString(f.Key) || seen[f.Key] || strings.TrimSpace(f.Label) == "" ||
+			len(f.Label) > 120 ||
+			len(f.Source) > 1024 ||
+			f.Value != nil {
 			return fmt.Errorf("invalid or duplicate review field %q", f.Key)
 		}
 		switch f.Type {
@@ -71,6 +74,7 @@ func (f ReviewField) Accepts(v any) bool {
 	}
 	return false
 }
+
 func ValidReviewValues(fields []ReviewField, values map[string]any) bool {
 	if len(fields) != len(values) {
 		return false
@@ -139,7 +143,9 @@ func (u ReviewUpload) Valid() bool {
 	if u.ConnectionID != "" && !uploadConnectionID.MatchString(u.ConnectionID) {
 		return false
 	}
-	if u.Folder != "" && (u.ConnectionID == "" || len(u.Folder) > 900 || !fs.ValidPath(u.Folder) || strings.ContainsAny(u.Folder, "\\\x00") || strings.Contains(u.Folder, "${")) {
+	if u.Folder != "" &&
+		(u.ConnectionID == "" || len(u.Folder) > 900 || !fs.ValidPath(u.Folder) ||
+			strings.ContainsAny(u.Folder, "\\\x00") || strings.Contains(u.Folder, "${")) {
 		return false
 	}
 
@@ -155,10 +161,12 @@ func (u ReviewUpload) Valid() bool {
 	}
 	return true
 }
+
 func (u ReviewUpload) Extension(name string) string {
 	var longest string
 	for _, ext := range u.Extensions {
-		if len(ext) > len(longest) && len(name) > len(ext) && strings.HasSuffix(strings.ToLower(name), ext) {
+		if len(ext) > len(longest) && len(name) > len(ext) &&
+			strings.HasSuffix(strings.ToLower(name), ext) {
 			longest = ext
 		}
 	}

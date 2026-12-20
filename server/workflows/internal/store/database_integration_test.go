@@ -6,9 +6,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/v2/bson"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func exerciseDatabaseStore(t *testing.T, values Backend) {
@@ -29,7 +30,9 @@ func exerciseDatabaseStore(t *testing.T, values Backend) {
 		InputSchema:   map[string]any{"type": "object"},
 		Steps:         []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo"}},
 		Output:        "${steps.echo.output}",
-		Layout:        &model.CanvasLayout{Positions: map[string]model.CanvasPoint{"echo": {X: -200, Y: 320}}},
+		Layout: &model.CanvasLayout{
+			Positions: map[string]model.CanvasPoint{"echo": {X: -200, Y: 320}},
+		},
 	}
 	_, err := values.SaveDraft(value)
 	require.NoError(t, err)
@@ -48,18 +51,43 @@ func exerciseDatabaseStore(t *testing.T, values Backend) {
 	require.NotNil(t, source.Body)
 	require.Equal(t, definitionID, source.Body.ID)
 	require.Equal(t, value.Layout, source.Body.Layout)
-	restored, restoreCommit, err := values.RestoreCommit(definitionID, source.CommitID, CommitMeta{Actor: "database-test", Message: "Restore tested snapshot"})
+	restored, restoreCommit, err := values.RestoreCommit(
+		definitionID,
+		source.CommitID,
+		CommitMeta{Actor: "database-test", Message: "Restore tested snapshot"},
+	)
 	require.NoError(t, err)
 	require.Equal(t, 0, restored.Version)
 	require.Equal(t, value.Layout, restored.Layout)
 	require.Equal(t, "restore", restoreCommit.Kind)
 	require.Equal(t, int64(3), restoreCommit.Sequence)
 
-	_, err = values.RecordRunStart(RunRecord{WorkflowID: workflowID, TemporalRunID: "temporal-" + suffix, DefinitionID: definitionID, DefinitionVersion: 1, TriggerType: "manual", Input: map[string]any{"value": "forty-two"}, TemporalStatus: "running"})
+	_, err = values.RecordRunStart(
+		RunRecord{
+			WorkflowID:        workflowID,
+			TemporalRunID:     "temporal-" + suffix,
+			DefinitionID:      definitionID,
+			DefinitionVersion: 1,
+			TriggerType:       "manual",
+			Input:             map[string]any{"value": "forty-two"},
+			TemporalStatus:    "running",
+		},
+	)
 	require.NoError(t, err)
-	_, err = values.AppendAudit(AuditEvent{WorkflowID: workflowID, DefinitionID: definitionID, EventType: "workflow.started", Actor: "test"})
+	_, err = values.AppendAudit(
+		AuditEvent{
+			WorkflowID:   workflowID,
+			DefinitionID: definitionID,
+			EventType:    "workflow.started",
+			Actor:        "test",
+		},
+	)
 	require.NoError(t, err)
-	changed, err := values.UpdateRun(workflowID, "completed", &model.RunState{Status: "completed", Output: map[string]any{"value": "forty-two"}})
+	changed, err := values.UpdateRun(
+		workflowID,
+		"completed",
+		&model.RunState{Status: "completed", Output: map[string]any{"value": "forty-two"}},
+	)
 	require.NoError(t, err)
 	require.True(t, changed)
 	storedRun, err := values.GetRun(workflowID)
@@ -99,9 +127,20 @@ func TestMongoPublishRollsBackWhenCommitFails(t *testing.T) {
 	require.NoError(t, err)
 	defer b.Close(ctx)
 	defer b.database.Drop(ctx)
-	_, err = b.SaveDraft(model.Definition{SchemaVersion: "1.0", ID: "atomic", Name: "Atomic", Steps: []model.Step{{ID: "done", Type: "end"}}})
+	_, err = b.SaveDraft(
+		model.Definition{
+			SchemaVersion: "1.0",
+			ID:            "atomic",
+			Name:          "Atomic",
+			Steps:         []model.Step{{ID: "done", Type: "end"}},
+		},
+	)
 	require.NoError(t, err)
-	err = b.database.RunCommand(ctx, bson.D{{Key: "collMod", Value: b.commits.Name()}, {Key: "validator", Value: bson.M{"kind": bson.M{"$ne": "publish"}}}}).Err()
+	err = b.database.RunCommand(ctx, bson.D{
+		{Key: "collMod", Value: b.commits.Name()},
+		{Key: "validator", Value: bson.M{"kind": bson.M{"$ne": "publish"}}},
+	}).
+		Err()
 	require.NoError(t, err)
 	_, err = b.Publish("atomic")
 	require.Error(t, err)

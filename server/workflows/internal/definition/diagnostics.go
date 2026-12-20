@@ -54,12 +54,24 @@ func NodeIssues(value model.Definition, resolve func(model.Step) (model.Step, er
 					add(err)
 				} else {
 					step.Prompt, step.SystemPrompt = resolved.Prompt, resolved.SystemPrompt
-					step.PromptRef, step.PromptTemplate = resolved.PromptRef, resolved.PromptTemplate
+					step.
+						PromptRef, step.PromptTemplate = resolved.PromptRef, resolved.PromptTemplate
 				}
 			}
 			// Count separately: strict validation can fail before incrementing it.
 			strictCount := count
-			_, err := normalizeStep(step, index, len(steps), seen, signals, &strictCount, depth, path, stepPath, false)
+			_, err := normalizeStep(
+				step,
+				index,
+				len(steps),
+				seen,
+				signals,
+				&strictCount,
+				depth,
+				path,
+				stepPath,
+				false,
+			)
 			add(err)
 			if err == nil {
 				add(validatePromptMappingStep(d, step))

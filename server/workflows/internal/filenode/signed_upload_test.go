@@ -22,8 +22,20 @@ func TestKeylessSignedCallbackUpload(t *testing.T) {
 	t.Setenv("AWS_SESSION_TOKEN", "synthetic-temporary-session")
 	t.Setenv("AWS_ENDPOINT_URL_S3", "")
 	t.Setenv("AWS_REGION", "us-east-1")
-	t.Setenv("RUNLOOM_STORAGE_IDENTITY_GRANTS", `[{"team":"general","provider":"s3","region":"us-east-1","container":"bucket","basePath":"/team","writable":true}]`)
-	c := Connection{ID: "reports", AuthMode: WorkloadIdentity, Provider: "s3", Container: "bucket", Prefix: "team", Region: "us-east-1", Writable: true}
+	t.Setenv(
+		"RUNLOOM_STORAGE_IDENTITY_GRANTS",
+		`[{"team":"general","provider":"s3","region":"us-east-1","container":"bucket",`+
+			`"basePath":"/team","writable":true}]`,
+	)
+	c := Connection{
+		ID:        "reports",
+		AuthMode:  WorkloadIdentity,
+		Provider:  "s3",
+		Container: "bucket",
+		Prefix:    "team",
+		Region:    "us-east-1",
+		Writable:  true,
+	}
 	c, err := c.ForRun(uuid.NewString())
 	require.NoError(t, err)
 	id := uuid.NewString()
@@ -40,7 +52,14 @@ func TestSignedCallbackUploads(t *testing.T) {
 	require.NoError(t, err)
 	der, err := x509.MarshalPKCS8PrivateKey(private)
 	require.NoError(t, err)
-	google, err := json.Marshal(map[string]string{"type": "service_account", "token_uri": googleTokenURL, "client_email": "uploader@example.test", "private_key": string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))})
+	google, err := json.Marshal(
+		map[string]string{
+			"type":         "service_account",
+			"token_uri":    googleTokenURL,
+			"client_email": "uploader@example.test",
+			"private_key":  string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})),
+		},
+	)
 	require.NoError(t, err)
 	for provider, secret := range map[string]string{
 		"s3":    `{"access_key_id":"test-id","secret_access_key":"test-secret"}`,
@@ -49,7 +68,14 @@ func TestSignedCallbackUploads(t *testing.T) {
 	} {
 		t.Run(provider, func(t *testing.T) {
 			run, id := uuid.NewString(), uuid.NewString()
-			c := Connection{ID: "files", Provider: provider, Container: "test-bucket", Secret: "key", Prefix: "base path", Writable: true}
+			c := Connection{
+				ID:        "files",
+				Provider:  provider,
+				Container: "test-bucket",
+				Secret:    "key",
+				Prefix:    "base path",
+				Writable:  true,
+			}
 			if provider == "s3" {
 				c.Region = "us-east-1"
 			}
@@ -58,7 +84,16 @@ func TestSignedCallbackUploads(t *testing.T) {
 			}
 			c, err := c.ForRun(run)
 			require.NoError(t, err)
-			dst, err := SignUpload(context.Background(), c, "team", secret, id, "application/pdf", 2000000, 15*time.Minute)
+			dst, err := SignUpload(
+				context.Background(),
+				c,
+				"team",
+				secret,
+				id,
+				"application/pdf",
+				2000000,
+				15*time.Minute,
+			)
 			require.NoError(t, err)
 			u, err := url.Parse(dst.URL)
 			require.NoError(t, err)
@@ -86,7 +121,16 @@ func TestSignedCallbackUploads(t *testing.T) {
 				require.Contains(t, q.Get("X-Goog-SignedHeaders"), "x-goog-if-generation-match")
 			}
 			c.Writable = false
-			_, err = SignUpload(context.Background(), c, "team", secret, id, "application/pdf", 10, time.Minute)
+			_, err = SignUpload(
+				context.Background(),
+				c,
+				"team",
+				secret,
+				id,
+				"application/pdf",
+				10,
+				time.Minute,
+			)
 			require.ErrorIs(t, err, ErrSigning)
 		})
 	}

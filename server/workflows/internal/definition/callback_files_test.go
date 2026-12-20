@@ -1,22 +1,40 @@
 package definition
 
 import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/strictjson"
-	"github.com/stretchr/testify/require"
-	"testing"
 )
 
 func TestCallbackUploadContract(t *testing.T) {
 	var d model.Definition
-	require.NoError(t, strictjson.Decode([]byte(`{"schema_version":"1.0","id":"main","name":"Main","steps":[{"id":"response","type":"callback","callback_key":"external.done","prompt":"Wait for report","callback_upload":{"connection_id":"reports","extensions":[".pdf"],"required":true}}]}`), &d))
+	require.NoError(
+		t,
+		strictjson.Decode(
+			[]byte(
+				`{"schema_version":"1.0","id":"main","name":"Main",`+
+					`"steps":[{"id":"response","type":"callback",`+
+					`"callback_key":"external.done","prompt":"Wait for report",`+
+					`"callback_upload":{"connection_id":"reports","extensions":[".pdf"],`+
+					`"required":true}}]}`,
+			),
+			&d,
+		),
+	)
 	normalized, err := NormalizeDraftSnapshot(d)
 	require.NoError(t, err)
 	u := normalized.Steps[0].CallbackUpload
 	require.True(t, u.Required)
 	require.Equal(t, 900, u.TTL())
 	require.Equal(t, 10, u.Limit())
-	require.Equal(t, "RunloomWorkflowWithCallbackFiles", model.WorkflowType("RunloomWorkflow", model.RunInput{Definition: normalized}))
+	require.Equal(
+		t,
+		"RunloomWorkflowWithCallbackFiles",
+		model.WorkflowType("RunloomWorkflow", model.RunInput{Definition: normalized}),
+	)
 	for _, bad := range []func(*model.CallbackUpload){
 		func(v *model.CallbackUpload) { v.ConnectionID = "" },
 		func(v *model.CallbackUpload) { v.Extensions = nil },

@@ -7,28 +7,33 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/itsneel/runloom/auth/internal/mcpaccess"
 	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
-	"github.com/google/uuid"
 )
 
 const accessPath = "/api/v1/studio/mcp/access/"
 
-func (g *Gateway) mcpTeam(w http.ResponseWriter, r *http.Request) (team, org, role string, ok bool) {
+func (g *Gateway) mcpTeam(
+	w http.ResponseWriter,
+	r *http.Request,
+) (team, org, role string, ok bool) {
 	team = r.Header.Get("X-Runloom-Team")
 	state, _, err := g.Directory.Repo.Module("identity").ReadOwned(r.Context())
 	if err != nil {
 		accessError(w, err)
-		return
+		return team, org, role, ok
 	}
 	org, role = access.TeamRole(state, team, principal(r).ID)
 	if role != "admin" && role != "editor" {
 		accessError(w, access.ErrForbidden)
-		return
+		return team, org, role, ok
 	}
 	return team, org, role, true
 }
+
 func (g *Gateway) mcpStatus(w http.ResponseWriter, r *http.Request) {
 	team, _, role, ok := g.mcpTeam(w, r)
 	if !ok {
@@ -60,8 +65,18 @@ func (g *Gateway) mcpStatus(w http.ResponseWriter, r *http.Request) {
 			permissions = append(permissions, p)
 		}
 	}
-	writeJSON(w, 200, map[string]any{"enabled": s.MCPEnabled[team+"/"+user], "connections": items, "permissions": permissions, "events": events})
+	writeJSON(
+		w,
+		200,
+		map[string]any{
+			"enabled":     s.MCPEnabled[team+"/"+user],
+			"connections": items,
+			"permissions": permissions,
+			"events":      events,
+		},
+	)
 }
+
 func (g *Gateway) mcpEnable(w http.ResponseWriter, r *http.Request) {
 	team, org, _, ok := g.mcpTeam(w, r)
 	if !ok {
@@ -99,6 +114,7 @@ func (g *Gateway) mcpEnable(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, b)
 }
+
 func (g *Gateway) mcpCreate(w http.ResponseWriter, r *http.Request) {
 	team, org, role, ok := g.mcpTeam(w, r)
 	if !ok {
@@ -109,8 +125,18 @@ func (g *Gateway) mcpCreate(w http.ResponseWriter, r *http.Request) {
 		Permissions           []string
 		Days                  int
 	}
-	if decodeJSON(w, r, &b) != nil || strings.TrimSpace(b.Name) == "" || len(b.Name) > 100 || len(b.Project) > 128 || b.Days < 1 || b.Days > 365 || len(b.Permissions) > len(mcpaccess.Permissions) {
-		writeError(w, 422, &access.ValidationError{Message: "provide a name, valid permissions and an expiry of 1–365 days"})
+	if decodeJSON(w, r, &b) != nil || strings.TrimSpace(b.Name) == "" || len(b.Name) > 100 ||
+		len(b.Project) > 128 ||
+		b.Days < 1 ||
+		b.Days > 365 ||
+		len(b.Permissions) > len(mcpaccess.Permissions) {
+		writeError(
+			w,
+			422,
+			&access.ValidationError{
+				Message: "provide a name, valid permissions and an expiry of 1–365 days",
+			},
+		)
 		return
 	}
 	slices.Sort(b.Permissions)
@@ -125,7 +151,15 @@ func (g *Gateway) mcpCreate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	user := principal(r).ID
-	c := mcpaccess.Connection{ID: uuid.NewString(), Name: strings.TrimSpace(b.Name), Team: team, User: user, Project: b.Project, Permissions: b.Permissions, Expires: time.Now().UTC().Add(time.Duration(b.Days) * 24 * time.Hour)}
+	c := mcpaccess.Connection{
+		ID:          uuid.NewString(),
+		Name:        strings.TrimSpace(b.Name),
+		Team:        team,
+		User:        user,
+		Project:     b.Project,
+		Permissions: b.Permissions,
+		Expires:     time.Now().UTC().Add(time.Duration(b.Days) * 24 * time.Hour),
+	}
 	token := ""
 	if b.Client != "" {
 		accounts, _, err := g.Directory.Repo.Module("consumers").ReadOwned(r.Context())
@@ -134,7 +168,9 @@ func (g *Gateway) mcpCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a := accounts.ServiceAccounts[b.Client]
-		if role != "admin" || a.Status != "active" || a.TeamID != team || !slices.Contains(a.Scopes, "mcp:access") || b.Project == "" {
+		if role != "admin" || a.Status != "active" || a.TeamID != team ||
+			!slices.Contains(a.Scopes, "mcp:access") ||
+			b.Project == "" {
 			accessError(w, access.ErrForbidden)
 			return
 		}
@@ -148,7 +184,8 @@ func (g *Gateway) mcpCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		active := 0
 		for _, existing := range s.MCPConnections {
-			if existing.Team == c.Team && existing.User == c.User && existing.Client == c.Client && existing.Expires.After(time.Now()) {
+			if existing.Team == c.Team && existing.User == c.User && existing.Client == c.Client &&
+				existing.Expires.After(time.Now()) {
 				active++
 			}
 		}
@@ -157,7 +194,10 @@ func (g *Gateway) mcpCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		s.MCPConnections[c.ID] = c
 		if token != "" {
-			s.MCPCredentials[mcpaccess.Hash(token)] = mcpaccess.Credential{Connection: c.ID, Expires: c.Expires}
+			s.MCPCredentials[mcpaccess.Hash(token)] = mcpaccess.Credential{
+				Connection: c.ID,
+				Expires:    c.Expires,
+			}
 		}
 		access.AppendMCPEvent(s, org, team, user, "connection.created", c.ID)
 		return nil
@@ -168,6 +208,7 @@ func (g *Gateway) mcpCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 201, map[string]any{"connection": c, "token": token})
 }
+
 func (g *Gateway) mcpRevoke(w http.ResponseWriter, r *http.Request) {
 	team, org, role, ok := g.mcpTeam(w, r)
 	if !ok {
@@ -219,7 +260,8 @@ func (g *Gateway) exchangeMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a := accounts.ServiceAccounts[id.ClientID]
-	if a.Status != "active" || a.Subject != id.Subject || a.Generation != id.Generation || !slices.Contains(a.Scopes, "mcp:access") {
+	if a.Status != "active" || a.Subject != id.Subject || a.Generation != id.Generation ||
+		!slices.Contains(a.Scopes, "mcp:access") {
 		accessError(w, access.ErrForbidden)
 		return
 	}
@@ -239,13 +281,29 @@ func (g *Gateway) exchangeMCP(w http.ResponseWriter, r *http.Request) {
 		if active >= 100 {
 			return &access.ValidationError{Message: "reuse a live MCP token or wait for expiry"}
 		}
-		s.MCPCredentials[mcpaccess.Hash(raw)] = mcpaccess.Credential{Connection: c.ID, Generation: a.Generation, Scopes: id.Scopes, Expires: expiry}
-		access.AppendMCPEvent(s, a.OrgID, a.TeamID, "service-account:"+a.ClientID, "token.issued", c.ID)
+		s.MCPCredentials[mcpaccess.Hash(raw)] = mcpaccess.Credential{
+			Connection: c.ID,
+			Generation: a.Generation,
+			Scopes:     id.Scopes,
+			Expires:    expiry,
+		}
+		access.AppendMCPEvent(
+			s,
+			a.OrgID,
+			a.TeamID,
+			"service-account:"+a.ClientID,
+			"token.issued",
+			c.ID,
+		)
 		return nil
 	})
 	if err != nil {
 		accessError(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"access_token": raw, "token_type": "Bearer", "expires_in": 300})
+	writeJSON(
+		w,
+		200,
+		map[string]any{"access_token": raw, "token_type": "Bearer", "expires_in": 300},
+	)
 }

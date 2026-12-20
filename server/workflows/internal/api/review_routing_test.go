@@ -1,14 +1,21 @@
 package api
 
 import (
-	"github.com/itsneel/runloom/workflows/internal/access"
 	"testing"
+
+	"github.com/itsneel/runloom/workflows/internal/access"
 )
 
 func TestAutomaticAssignments(t *testing.T) {
 	roster := map[string]access.ReviewMember{}
 	for _, s := range []string{"a", "b", "c", "d"} {
-		roster[s] = access.ReviewMember{Subject: s, Role: "reviewer", Group: "billing", Disabled: s == "d", Routing: &access.ReviewRouting{Available: true, Capacity: 2, Skills: []string{s}}}
+		roster[s] = access.ReviewMember{
+			Subject:  s,
+			Role:     "reviewer",
+			Group:    "billing",
+			Disabled: s == "d",
+			Routing:  &access.ReviewRouting{Available: true, Capacity: 2, Skills: []string{s}},
+		}
 	}
 	m := roster["c"]
 	m.Group = "private"

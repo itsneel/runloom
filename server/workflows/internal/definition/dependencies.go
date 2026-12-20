@@ -7,24 +7,38 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
-const MaxSubworkflowDepth = 8
-const MaxSubworkflowDefinitions = 100
+const (
+	MaxSubworkflowDepth       = 8
+	MaxSubworkflowDefinitions = 100
+)
 
 func DefinitionKey(id string, version int) string { return fmt.Sprintf("%s@%d", id, version) }
 
 // ResolveDependencies runs outside workflow code. Every pinned dependency is
 // embedded in the root run input so replay never fetches a mutable definition.
-func ResolveDependencies(root model.Definition, get func(string, *int) (model.Definition, error)) (map[string]model.Definition, error) {
+func ResolveDependencies(
+	root model.Definition,
+	get func(string, *int) (model.Definition, error),
+) (map[string]model.Definition, error) {
 	return resolveDependencies(root, get, Normalize, nil)
 }
 
 // ResolveDraftDependencies returns normalized snapshots keyed by the requested reference.
 // onDraft runs after its dependencies so callers can publish leaves first.
-func ResolveDraftDependencies(root model.Definition, get func(string, *int) (model.Definition, error), onDraft func(model.Definition)) (map[string]model.Definition, error) {
+func ResolveDraftDependencies(
+	root model.Definition,
+	get func(string, *int) (model.Definition, error),
+	onDraft func(model.Definition),
+) (map[string]model.Definition, error) {
 	return resolveDependencies(root, get, NormalizeDraftSnapshot, onDraft)
 }
 
-func resolveDependencies(root model.Definition, get func(string, *int) (model.Definition, error), normalize func(model.Definition) (model.Definition, error), onDraft func(model.Definition)) (map[string]model.Definition, error) {
+func resolveDependencies(
+	root model.Definition,
+	get func(string, *int) (model.Definition, error),
+	normalize func(model.Definition) (model.Definition, error),
+	onDraft func(model.Definition),
+) (map[string]model.Definition, error) {
 	resolved := map[string]model.Definition{}
 	visiting := map[string]bool{}
 	checkedDepth := map[string]int{}
@@ -40,12 +54,19 @@ func resolveDependencies(root model.Definition, get func(string, *int) (model.De
 				child, found := resolved[key]
 				if !found {
 					if len(resolved) >= MaxSubworkflowDefinitions {
-						return fmt.Errorf("too many subworkflow definitions (maximum %d)", MaxSubworkflowDefinitions)
+						return fmt.Errorf(
+							"too many subworkflow definitions (maximum %d)",
+							MaxSubworkflowDefinitions,
+						)
 					}
 					var err error
 					child, err = get(step.DefinitionID, &step.Version)
 					if err != nil {
-						return fmt.Errorf("subworkflow %s is not available in this team: %w", key, err)
+						return fmt.Errorf(
+							"subworkflow %s is not available in this team: %w",
+							key,
+							err,
+						)
 					}
 					if child.Kind != "child" {
 						return fmt.Errorf("subworkflow %s must be published with kind child", key)

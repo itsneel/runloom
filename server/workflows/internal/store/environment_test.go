@@ -2,8 +2,9 @@ package store
 
 import (
 	"fmt"
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestEnvironmentTeamLimitAndConcurrentCreate(t *testing.T) {
@@ -30,11 +31,18 @@ func TestEnvironmentTeamLimitAndConcurrentCreate(t *testing.T) {
 		require.ErrorIs(t, a, ErrEnvironmentLimit)
 		require.NoError(t, b)
 	}
-	require.NoError(t, first.SetEnvironmentVariable(ctx, "KEY_0", map[string]any{"enabled": true}, true))
+	require.NoError(
+		t,
+		first.SetEnvironmentVariable(ctx, "KEY_0", map[string]any{"enabled": true}, true),
+	)
 	values, err := first.Environment(ctx)
 	require.NoError(t, err)
 	require.Len(t, values, 1000)
-	require.ErrorIs(t, first.SetEnvironmentVariable(ctx, "bad.key", "no", false), ErrEnvironmentName)
+	require.ErrorIs(
+		t,
+		first.SetEnvironmentVariable(ctx, "bad.key", "no", false),
+		ErrEnvironmentName,
+	)
 	values, err = second.Environment(ctx)
 	require.NoError(t, err)
 	require.Empty(t, values)

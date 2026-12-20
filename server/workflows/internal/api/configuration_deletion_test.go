@@ -8,17 +8,18 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/stretchr/testify/require"
 )
 
 func TestTeamConfigurationDeletion(t *testing.T) {
 	f := newConsumerFixture(t)
 	ctx := t.Context()
 	keyFile := filepath.Join(t.TempDir(), "vault-key")
-	require.NoError(t, os.WriteFile(keyFile, make([]byte, 32), 0600))
+	require.NoError(t, os.WriteFile(keyFile, make([]byte, 32), 0o600))
 	var err error
 	f.g.Secrets, err = access.NewSecretVault(f.directory, keyFile)
 	require.NoError(t, err)
@@ -36,7 +37,10 @@ func TestTeamConfigurationDeletion(t *testing.T) {
 		return w.Body.String()
 	}
 	paths := func() []string {
-		return []string{"environment/SETTINGS", "orgs/" + f.org + "/teams/" + team + "/secrets/billing-key"}
+		return []string{
+			"environment/SETTINGS",
+			"orgs/" + f.org + "/teams/" + team + "/secrets/billing-key",
+		}
 	}
 	create := func() {
 		t.Helper()
@@ -67,11 +71,20 @@ func TestTeamConfigurationDeletion(t *testing.T) {
 	httpStep := model.Step{
 		ID: "send", Type: "http",
 		HTTP: &model.HTTPRequest{
-			URL: "https://example.com", Method: "POST", Body: "${env.SETTINGS.url}",
-			SecretHeaders: map[string]model.SecretHeader{"Authorization": {Secret: "billing-key", Prefix: "Bearer "}},
+			URL:    "https://example.com",
+			Method: "POST",
+			Body:   "${env.SETTINGS.url}",
+			SecretHeaders: map[string]model.SecretHeader{
+				"Authorization": {Secret: "billing-key", Prefix: "Bearer "},
+			},
 		},
 	}
-	d := model.Definition{SchemaVersion: "1.0", ID: "orders", Name: "Orders", Steps: []model.Step{httpStep}}
+	d := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "orders",
+		Name:          "Orders",
+		Steps:         []model.Step{httpStep},
+	}
 	create()
 	save(d)
 	blocked(0)
@@ -109,7 +122,12 @@ func TestConfigurationDeleteFailsClosed(t *testing.T) {
 	root := t.TempDir()
 	catalog, err := store.New(root)
 	require.NoError(t, err)
-	d := model.Definition{SchemaVersion: "1.0", ID: "orders", Name: "Orders", Steps: []model.Step{{ID: "done", Type: "end"}}}
+	d := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "orders",
+		Name:          "Orders",
+		Steps:         []model.Step{{ID: "done", Type: "end"}},
+	}
 	_, err = catalog.SaveDraft(d)
 	require.NoError(t, err)
 	_, err = catalog.Publish(d.ID)
@@ -117,14 +135,27 @@ func TestConfigurationDeleteFailsClosed(t *testing.T) {
 	file := filepath.Join(root, d.ID, "v1.json")
 	raw, err := os.ReadFile(file)
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(file, []byte("{"), 0600))
+	require.NoError(t, os.WriteFile(file, []byte("{"), 0o600))
 	tenant.server.modules.Catalog = catalog
 	keyFile := filepath.Join(t.TempDir(), "key")
-	require.NoError(t, os.WriteFile(keyFile, make([]byte, 32), 0600))
+	require.NoError(t, os.WriteFile(keyFile, make([]byte, 32), 0o600))
 	f.g.Secrets, err = access.NewSecretVault(f.directory, keyFile)
 	require.NoError(t, err)
-	require.NoError(t, tenant.server.modules.Projects.SetEnvironmentVariable(t.Context(), "KEY", true, true))
-	require.NoError(t, f.g.Secrets.Put(t.Context(), f.g.Verifier.(testVerifier)["admin"], f.org, f.team, "key", "example"))
+	require.NoError(
+		t,
+		tenant.server.modules.Projects.SetEnvironmentVariable(t.Context(), "KEY", true, true),
+	)
+	require.NoError(
+		t,
+		f.g.Secrets.Put(
+			t.Context(),
+			f.g.Verifier.(testVerifier)["admin"],
+			f.org,
+			f.team,
+			"key",
+			"example",
+		),
+	)
 	paths := []string{"/environment/KEY", "/orgs/" + f.org + "/teams/" + f.team + "/secrets/key"}
 	remove := func(path string, want int) {
 		t.Helper()
@@ -138,7 +169,7 @@ func TestConfigurationDeleteFailsClosed(t *testing.T) {
 	for _, path := range paths {
 		remove(path, 503)
 	}
-	require.NoError(t, os.WriteFile(file, raw, 0600))
+	require.NoError(t, os.WriteFile(file, raw, 0o600))
 	for _, path := range paths {
 		remove(path, 200)
 	}

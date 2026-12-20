@@ -7,9 +7,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/filenode"
-	"github.com/stretchr/testify/require"
 )
 
 func TestPlatformStorageIsolationAndDefaults(t *testing.T) {
@@ -31,7 +32,17 @@ func TestPlatformStorageIsolationAndDefaults(t *testing.T) {
 		return nil
 	}))
 	makeRecord := func(team string) access.StoredStorageConnection {
-		return access.StoredStorageConnection{TeamID: team, Connection: filenode.Connection{ID: "platform-" + uuid.NewString(), Name: "Files", Container: "example-bucket", Provider: "s3", Region: "us-east-1", Prefix: "reports"}}
+		return access.StoredStorageConnection{
+			TeamID: team,
+			Connection: filenode.Connection{
+				ID:        "platform-" + uuid.NewString(),
+				Name:      "Files",
+				Container: "example-bucket",
+				Provider:  "s3",
+				Region:    "us-east-1",
+				Prefix:    "reports",
+			},
+		}
 	}
 	save := func(c access.StoredStorageConnection, status int) {
 		request("PUT", "platform-storage/"+c.Connection.ID, c, status)
@@ -39,7 +50,12 @@ func TestPlatformStorageIsolationAndDefaults(t *testing.T) {
 	global := makeRecord("")
 	save(global, 200)
 	save(makeRecord(""), 400)
-	other, err := f.directory.CreateTeam(ctx, access.User{ID: "admin", Email: "admin@example.test"}, f.org, "New team")
+	other, err := f.directory.CreateTeam(
+		ctx,
+		access.User{ID: "admin", Email: "admin@example.test"},
+		f.org,
+		"New team",
+	)
 	require.NoError(t, err)
 	a := makeRecord(f.team)
 	save(a, 400) // Cannot assign the shared root to one team.
@@ -55,7 +71,13 @@ func TestPlatformStorageIsolationAndDefaults(t *testing.T) {
 			Items   []storageListItem
 			Default string `json:"default_id"`
 		}
-		require.NoError(t, json.Unmarshal(request("GET", "orgs/"+f.org+"/teams/"+team+"/storage-connections", nil, 200), &data))
+		require.NoError(
+			t,
+			json.Unmarshal(
+				request("GET", "orgs/"+f.org+"/teams/"+team+"/storage-connections", nil, 200),
+				&data,
+			),
+		)
 		return data.Items, data.Default
 	}
 	aa, pref := list(f.team)
@@ -69,7 +91,12 @@ func TestPlatformStorageIsolationAndDefaults(t *testing.T) {
 	base := "orgs/" + f.org + "/teams/" + f.team + "/storage-connections/"
 	request("PUT", base+a.Connection.ID, forged, 403)
 	request("DELETE", base+a.Connection.ID, nil, 403)
-	request("PUT", "platform-storage/"+a.Connection.ID, access.StoredStorageConnection{TeamID: other, Connection: a.Connection}, 400)
+	request(
+		"PUT",
+		"platform-storage/"+a.Connection.ID,
+		access.StoredStorageConnection{TeamID: other, Connection: a.Connection},
+		400,
+	)
 	saved, _, err := f.directory.Repo.Module("secrets").ReadOwned(ctx)
 	require.NoError(t, err)
 	run := uuid.NewString()

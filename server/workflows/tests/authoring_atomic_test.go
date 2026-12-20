@@ -7,14 +7,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/authoring"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/itsneel/runloom/workflows/internal/authoring"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 // Force the parent's commit insert to fail AFTER the child insert. The child,
@@ -32,7 +33,10 @@ func TestLiveAuthoringRollsBack(t *testing.T) {
 		require.NoError(t, e)
 		defer db.Close()
 		constraint := "authoring_failure_" + suffix
-		_, err = db.Exec(`ALTER TABLE runloom_definition_commits ADD CONSTRAINT ` + constraint + ` CHECK (actor <> 'fail-authoring')`)
+		_, err = db.Exec(
+			`ALTER TABLE runloom_definition_commits ADD CONSTRAINT ` + constraint +
+				` CHECK (actor <> 'fail-authoring')`,
+		)
 		require.NoError(t, err)
 		defer db.Exec(`ALTER TABLE runloom_definition_commits DROP CONSTRAINT ` + constraint)
 	} else if uri := os.Getenv("RUNLOOM_TEST_MONGODB_URL"); uri != "" {
@@ -43,21 +47,50 @@ func TestLiveAuthoringRollsBack(t *testing.T) {
 		require.NoError(t, e)
 		defer client.Disconnect(ctx)
 		defer client.Database(name).Drop(ctx)
-		err = client.Database(name).RunCommand(ctx, bson.D{{Key: "collMod", Value: "definition_commits"}, {Key: "validator", Value: bson.M{"$nor": []bson.M{{"actor": "fail-authoring"}}}}}).Err()
+		err = client.Database(name).
+			RunCommand(ctx, bson.D{
+				{Key: "collMod", Value: "definition_commits"},
+				{Key: "validator", Value: bson.M{"$nor": []bson.M{{"actor": "fail-authoring"}}}},
+			}).
+			Err()
 		require.NoError(t, err)
 	} else {
 		t.Skip("disposable database required")
 	}
 	defer backend.Close(ctx)
-	parent, err := backend.SaveDraft(model.Definition{SchemaVersion: "1.0", ID: parentID, Name: "Parent", Kind: "main", Steps: []model.Step{{ID: "done", Type: "end"}}})
+	parent, err := backend.SaveDraft(
+		model.Definition{
+			SchemaVersion: "1.0",
+			ID:            parentID,
+			Name:          "Parent",
+			Kind:          "main",
+			Steps:         []model.Step{{ID: "done", Type: "end"}},
+		},
+	)
 	require.NoError(t, err)
 	graph, err := authoring.Graph(parent, "default", backend.Get)
 	require.NoError(t, err)
 	id := uuid.NewString()
-	changed, child, err := authoring.Build(parent, graph, "child-"+id, authoring.Proposal{Name: "Child", Steps: []model.Step{{ID: "done", Type: "end"}}})
+	changed, child, err := authoring.Build(
+		parent,
+		graph,
+		"child-"+id,
+		authoring.Proposal{Name: "Child", Steps: []model.Step{{ID: "done", Type: "end"}}},
+	)
 	require.NoError(t, err)
 	atomic := backend.(store.Authoring)
-	_, err = atomic.CommitAuthoring(ctx, store.AuthoringBatch{RequestID: id, Fingerprint: "rollback", Actor: "fail-authoring", ParentHash: authoring.Fingerprint(parent), ProjectID: "default", Parent: changed, Child: child})
+	_, err = atomic.CommitAuthoring(
+		ctx,
+		store.AuthoringBatch{
+			RequestID:   id,
+			Fingerprint: "rollback",
+			Actor:       "fail-authoring",
+			ParentHash:  authoring.Fingerprint(parent),
+			ProjectID:   "default",
+			Parent:      changed,
+			Child:       child,
+		},
+	)
 	require.Error(t, err)
 	zero := 0
 	_, err = backend.Get(child.ID, &zero)
@@ -86,7 +119,18 @@ func TestLiveAuthoringRollsBack(t *testing.T) {
 		if mode == "create" {
 			candidate.ID = "workflow-" + requestID
 		}
-		_, err = atomic.CommitAuthoring(ctx, store.AuthoringBatch{RequestID: requestID, Fingerprint: "rollback-" + mode, Actor: "fail-authoring", ParentHash: authoring.Fingerprint(parent), ProjectID: "default", Parent: candidate, Mode: mode})
+		_, err = atomic.CommitAuthoring(
+			ctx,
+			store.AuthoringBatch{
+				RequestID:   requestID,
+				Fingerprint: "rollback-" + mode,
+				Actor:       "fail-authoring",
+				ParentHash:  authoring.Fingerprint(parent),
+				ProjectID:   "default",
+				Parent:      candidate,
+				Mode:        mode,
+			},
+		)
 		require.Error(t, err)
 		_, err = atomic.AuthoringReceipt(ctx, requestID)
 		require.ErrorIs(t, err, store.ErrNotFound)
@@ -98,5 +142,4 @@ func TestLiveAuthoringRollsBack(t *testing.T) {
 			require.Equal(t, parent.Name, actual.Name)
 		}
 	}
-
 }

@@ -30,7 +30,13 @@ func TestReviewEnrollmentKeepsStudioRolesIndependent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = d.Update(ctx, func(s *State) error { _, err := ChangeReviewGroup(s, owner, org, team, "", "Claims", nil); return err }); err != nil {
+	if err = d.Update(
+		ctx,
+		func(s *State) error {
+			_, err := ChangeReviewGroup(s, owner, org, team, "", "Claims", nil)
+			return err
+		},
+	); err != nil {
 		t.Fatal(err)
 	}
 	run := func(u User, op string, rows []ReviewMember) ([]ReviewChange, error) {
@@ -46,7 +52,12 @@ func TestReviewEnrollmentKeepsStudioRolesIndependent(t *testing.T) {
 		})
 		return changes, err
 	}
-	rows, err := ParseReviewCSV("email,role,group\nreviewer@example.org,reviewer,claims\nmanager@example.org,review_manager,claims\nreviewer@example.org,reviewer,claims\n")
+	rows, err := ParseReviewCSV(
+		"email,role,group\n" +
+			"reviewer@example.org,reviewer,claims\n" +
+			"manager@example.org,review_manager,claims\n" +
+			"reviewer@example.org,reviewer,claims\n",
+	)
 	if err != nil || len(rows) != 2 {
 		t.Fatal(rows, err)
 	}
@@ -134,7 +145,13 @@ func TestGroupCreatorKeepsBothGroupsAndPreviewDoesNotEnroll(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = d.Update(ctx, func(s *State) error { _, _, err := ManageReview(s, u, org, team, op, []ReviewMember{row}); return err })
+		err = d.Update(
+			ctx,
+			func(s *State) error {
+				_, _, err := ManageReview(s, u, org, team, op, []ReviewMember{row})
+				return err
+			},
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -146,12 +163,19 @@ func TestGroupCreatorKeepsBothGroupsAndPreviewDoesNotEnroll(t *testing.T) {
 			t.Fatal(err)
 		}
 		m := s.Orgs[org].Teams[team].Reviewers[u.Email]
-		if !slices.Equal(m.Groups(), want) || len(want) > 0 && (m.Subject != u.ID || m.Role != "reviewer") {
+		if !slices.Equal(m.Groups(), want) ||
+			len(want) > 0 && (m.Subject != u.ID || m.Role != "reviewer") {
 			t.Fatalf("unexpected creator membership: %+v", m)
 		}
 	}
 	create := func(name string) {
-		if err := d.Update(ctx, func(s *State) error { _, err := ChangeReviewGroup(s, u, org, team, "", name, nil); return err }); err != nil {
+		if err := d.Update(
+			ctx,
+			func(s *State) error {
+				_, err := ChangeReviewGroup(s, u, org, team, "", name, nil)
+				return err
+			},
+		); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -170,9 +194,23 @@ func TestGroupCreatorKeepsBothGroupsAndPreviewDoesNotEnroll(t *testing.T) {
 func TestLegacyReviewGroupsSurviveLastRemoval(t *testing.T) {
 	u := User{ID: "editor", Email: "editor@example.test"}
 	actor := Member{UserID: u.ID, Role: "editor"}
-	row := ReviewMember{Email: "legacy@example.test", Group: "legacy-long-group-name", Role: "reviewer", AdditionalGroups: []string{"secondary"}}
+	row := ReviewMember{
+		Email:            "legacy@example.test",
+		Group:            "legacy-long-group-name",
+		Role:             "reviewer",
+		AdditionalGroups: []string{"secondary"},
+	}
 	s := NewState()
-	s.Orgs["org"] = Organization{Members: map[string]Member{u.Email: {UserID: u.ID, Role: "member"}}, Teams: map[string]Team{"team": {ID: "team", Members: map[string]Member{u.Email: actor}, Reviewers: map[string]ReviewMember{row.Email: row}}}}
+	s.Orgs["org"] = Organization{
+		Members: map[string]Member{u.Email: {UserID: u.ID, Role: "member"}},
+		Teams: map[string]Team{
+			"team": {
+				ID:        "team",
+				Members:   map[string]Member{u.Email: actor},
+				Reviewers: map[string]ReviewMember{row.Email: row},
+			},
+		},
+	}
 	get := func() Team { return s.Orgs["org"].Teams["team"] }
 	if len(get().ReviewGroupList(false)) != 2 || get().ReviewGroups != nil {
 		t.Fatal("legacy group discovery must be read-only")

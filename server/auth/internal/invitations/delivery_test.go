@@ -14,8 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/auth/internal/access"
 )
 
 func TestInvitationDeliveryAndRetry(t *testing.T) {
@@ -24,12 +25,25 @@ func TestInvitationDeliveryAndRetry(t *testing.T) {
 	require.NoError(t, err)
 	defer repo.Close(context.Background())
 	d := access.Directory{Repo: repo}
-	invite := access.TeamInvitation{ID: "unique", Org: "org", Team: "team", OrgName: "Example", TeamName: "Design", Email: "member@example.test"}
+	invite := access.TeamInvitation{
+		ID:       "unique",
+		Org:      "org",
+		Team:     "team",
+		OrgName:  "Example",
+		TeamName: "Design",
+		Email:    "member@example.test",
+	}
 	require.NoError(t, d.Update(ctx, func(s *access.State) error {
 		s.TeamInvitations = map[string]access.TeamInvitation{invite.ID: invite}
 		return nil
 	}))
-	_, err = dispatch(ctx, repo, func(context.Context, access.TeamInvitation) error { return errors.New("SMTP unavailable") })
+	_, err = dispatch(
+		ctx,
+		repo,
+		func(context.Context, access.TeamInvitation) error {
+			return errors.New("SMTP unavailable")
+		},
+	)
 	require.Error(t, err)
 	s, _, err := repo.ReadOwned(ctx)
 	require.NoError(t, err)
@@ -73,7 +87,13 @@ func TestInvitationDeliveryAndRetry(t *testing.T) {
 			fmt.Fprint(conn, "250 OK\r\n")
 		}
 	}()
-	config := Config{Host: "127.0.0.1", Port: listener.Addr().(*net.TCPAddr).Port, TLS: "none", From: "studio@example.test", StudioURL: "https://studio.example.test"}
+	config := Config{
+		Host:      "127.0.0.1",
+		Port:      listener.Addr().(*net.TCPAddr).Port,
+		TLS:       "none",
+		From:      "studio@example.test",
+		StudioURL: "https://studio.example.test",
+	}
 	more, err = dispatch(ctx, repo, config.Send)
 	require.NoError(t, err)
 	require.True(t, more)

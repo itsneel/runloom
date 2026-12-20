@@ -9,9 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/api"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/stretchr/testify/require"
 )
 
 // Explicit local browser fixture: anonymous, synthetic data, loopback only.

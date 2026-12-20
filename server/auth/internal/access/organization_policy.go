@@ -27,9 +27,15 @@ func ChildOrganizationPolicy(s State, id string) (OrganizationChildPolicy, error
 		return OrganizationChildPolicy{}, ErrNotFound
 	}
 	if org.ParentID != "" {
-		return OrganizationChildPolicy{}, invalid("child organizations cannot contain child organizations")
+		return OrganizationChildPolicy{}, invalid(
+			"child organizations cannot contain child organizations",
+		)
 	}
-	policy := OrganizationChildPolicy{MaxChildren: OrganizationChildLimit(s, id), DefaultMaxChildren: ChildOrganizationLimit(s), Maximum: 10}
+	policy := OrganizationChildPolicy{
+		MaxChildren:        OrganizationChildLimit(s, id),
+		DefaultMaxChildren: ChildOrganizationLimit(s),
+		Maximum:            10,
+	}
 	if limit, ok := s.ChildOrganizationOverrides[id]; ok {
 		policy.Override = &limit
 	}
@@ -37,7 +43,12 @@ func ChildOrganizationPolicy(s State, id string) (OrganizationChildPolicy, error
 }
 
 // A nil limit restores inheritance; zero explicitly blocks new children.
-func (d *Directory) SetOrganizationChildLimit(ctx context.Context, actor User, id string, limit *int) error {
+func (d *Directory) SetOrganizationChildLimit(
+	ctx context.Context,
+	actor User,
+	id string,
+	limit *int,
+) error {
 	return d.Update(ctx, func(s *State) error {
 		if s.PlatformRoles[actor.ID] != PlatformAdmin {
 			return ErrForbidden
@@ -49,7 +60,8 @@ func (d *Directory) SetOrganizationChildLimit(ctx context.Context, actor User, i
 		if err != nil {
 			return err
 		}
-		if limit == nil && previous.Override == nil || limit != nil && previous.Override != nil && *limit == *previous.Override {
+		if limit == nil && previous.Override == nil ||
+			limit != nil && previous.Override != nil && *limit == *previous.Override {
 			return nil
 		}
 		if s.ChildOrganizationOverrides == nil {
@@ -66,7 +78,22 @@ func (d *Directory) SetOrganizationChildLimit(ctx context.Context, actor User, i
 		if previous.Override != nil {
 			oldSource = "organization override"
 		}
-		s.PlatformEvents = append(s.PlatformEvents, PlatformEvent{Actor: actor.ID, Target: id, Action: action, Reason: fmt.Sprintf("Child limit changed from %d (%s) to %d (%s)", previous.MaxChildren, oldSource, OrganizationChildLimit(*s, id), source), CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+		s.PlatformEvents = append(
+			s.PlatformEvents,
+			PlatformEvent{
+				Actor:  actor.ID,
+				Target: id,
+				Action: action,
+				Reason: fmt.Sprintf(
+					"Child limit changed from %d (%s) to %d (%s)",
+					previous.MaxChildren,
+					oldSource,
+					OrganizationChildLimit(*s, id),
+					source,
+				),
+				CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+			},
+		)
 		return nil
 	})
 }

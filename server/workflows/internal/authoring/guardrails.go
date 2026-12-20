@@ -54,7 +54,11 @@ func Fingerprint(value any) string {
 
 // Authorized workflow definitions reach the configured provider. Credential stores
 // and connection records are never loaded by this graph operation.
-func Graph(root model.Definition, project string, get func(string, *int) (model.Definition, error)) (Context, error) {
+func Graph(
+	root model.Definition,
+	project string,
+	get func(string, *int) (model.Definition, error),
+) (Context, error) {
 	result := Context{RootID: root.ID, ProjectID: project, Workflows: []Outline{}}
 	hashes := map[string]string{}
 	visiting := map[string]bool{}
@@ -113,7 +117,10 @@ func Graph(root model.Definition, project string, get func(string, *int) (model.
 			return err
 		}
 		if !exists {
-			result.Workflows = append(result.Workflows, Outline{ID: d.ID, Version: d.Version, Kind: d.Kind, Nodes: ns})
+			result.Workflows = append(
+				result.Workflows,
+				Outline{ID: d.ID, Version: d.Version, Kind: d.Kind, Nodes: ns},
+			)
 		}
 		hashes[key] = Fingerprint(d)
 		depths[key] = depth
@@ -123,7 +130,13 @@ func Graph(root model.Definition, project string, get func(string, *int) (model.
 		return result, err
 	}
 	sort.Slice(result.Workflows, func(i, j int) bool {
-		return definition.DefinitionKey(result.Workflows[i].ID, result.Workflows[i].Version) < definition.DefinitionKey(result.Workflows[j].ID, result.Workflows[j].Version)
+		return definition.DefinitionKey(
+			result.Workflows[i].ID,
+			result.Workflows[i].Version,
+		) < definition.DefinitionKey(
+			result.Workflows[j].ID,
+			result.Workflows[j].Version,
+		)
 	})
 	result.Revision = Fingerprint(struct {
 		Project string
@@ -138,7 +151,12 @@ func Graph(root model.Definition, project string, get func(string, *int) (model.
 
 // Build changes only the root's top-level sequence. Existing nodes and metadata
 // are preserved. New children are never published implicitly.
-func Build(root model.Definition, scope Context, id string, p Proposal) (model.Definition, model.Definition, error) {
+func Build(
+	root model.Definition,
+	scope Context,
+	id string,
+	p Proposal,
+) (model.Definition, model.Definition, error) {
 	if root.ID != scope.RootID || id == root.ID {
 		return root, model.Definition{}, fmt.Errorf("invalid authoring scope")
 	}
@@ -154,7 +172,9 @@ func Build(root model.Definition, scope Context, id string, p Proposal) (model.D
 	var check func([]model.Step) error
 	check = func(steps []model.Step) error {
 		for _, s := range steps {
-			if s.Type == "subworkflow" && (!allowed[definition.DefinitionKey(s.DefinitionID, s.Version)] || s.DefinitionID == id) {
+			if s.Type == "subworkflow" &&
+				(!allowed[definition.DefinitionKey(s.DefinitionID, s.Version)] ||
+					s.DefinitionID == id) {
 				return fmt.Errorf("child reference is outside the authorized root graph")
 			}
 			if s.HTTP != nil {
@@ -179,7 +199,17 @@ func Build(root model.Definition, scope Context, id string, p Proposal) (model.D
 	if err := check(p.Steps); err != nil {
 		return root, model.Definition{}, err
 	}
-	child, err := definition.Draft(model.Definition{SchemaVersion: "1.0", ID: id, Name: p.Name, Kind: "child", Trigger: model.Trigger{Type: "manual"}, Steps: p.Steps, InputSchema: map[string]any{}})
+	child, err := definition.Draft(
+		model.Definition{
+			SchemaVersion: "1.0",
+			ID:            id,
+			Name:          p.Name,
+			Kind:          "child",
+			Trigger:       model.Trigger{Type: "manual"},
+			Steps:         p.Steps,
+			InputSchema:   map[string]any{},
+		},
+	)
 	if err != nil {
 		return root, child, err
 	}
@@ -229,7 +259,14 @@ func Build(root model.Definition, scope Context, id string, p Proposal) (model.D
 			}
 		}
 	}
-	node := model.Step{ID: "call-" + strings.TrimPrefix(id, "child-"), Name: p.Name, Type: "subworkflow", DefinitionID: id, Version: 0, With: map[string]any{}}
+	node := model.Step{
+		ID:           "call-" + strings.TrimPrefix(id, "child-"),
+		Name:         p.Name,
+		Type:         "subworkflow",
+		DefinitionID: id,
+		Version:      0,
+		With:         map[string]any{},
+	}
 	var collision func([]model.Step) bool
 	collision = func(steps []model.Step) bool {
 		for _, s := range steps {
@@ -256,7 +293,12 @@ func Build(root model.Definition, scope Context, id string, p Proposal) (model.D
 
 // BuildWorkflow replaces only the selected root draft, or creates a new main draft.
 // Identity, kind and project ownership of existing workflows remain server-controlled.
-func BuildWorkflow(root model.Definition, scope Context, id string, p Proposal) (model.Definition, error) {
+func BuildWorkflow(
+	root model.Definition,
+	scope Context,
+	id string,
+	p Proposal,
+) (model.Definition, error) {
 	if p.Definition == nil {
 		return root, fmt.Errorf("a complete workflow definition is required")
 	}
@@ -292,7 +334,8 @@ func BuildWorkflow(root model.Definition, scope Context, id string, p Proposal) 
 	var check func([]model.Step) error
 	check = func(steps []model.Step) error {
 		for _, s := range steps {
-			if s.Type == "subworkflow" && !allowed[definition.DefinitionKey(s.DefinitionID, s.Version)] {
+			if s.Type == "subworkflow" &&
+				!allowed[definition.DefinitionKey(s.DefinitionID, s.Version)] {
 				return fmt.Errorf("child reference is outside the authorized graph")
 			}
 			if err := check(s.Then); err != nil {

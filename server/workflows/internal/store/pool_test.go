@@ -2,14 +2,18 @@ package store
 
 import (
 	"context"
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestTeamPoolReusesAndBoundsLeases(t *testing.T) {
 	ctx := context.Background()
 	opens := 0
-	p := NewTeamPool(1, func(context.Context, string) (Backend, error) { opens++; return New(t.TempDir()) })
+	p := NewTeamPool(
+		1,
+		func(context.Context, string) (Backend, error) { opens++; return New(t.TempDir()) },
+	)
 	a, err := p.Acquire(ctx, "a")
 	require.NoError(t, err)
 	b, err := p.Acquire(ctx, "a")

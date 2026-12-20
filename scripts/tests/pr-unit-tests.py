@@ -23,6 +23,7 @@ class ProjectRules(unittest.TestCase):
             go, node, _ = select([project + "/file"])
             self.assertIn(project, go + node)
         self.check(["README.md"])
+        self.check(["e2e/api/client_test.go"], go=["e2e/api"])
         self.check(["Website/src/app.ts"], node=["Website"])
         self.check(["docs-site/content/intro.md", "docs/intro.md"], node=["docs-site"])
         self.check(["server/management/service.go"], go=["server/management"])
@@ -69,7 +70,7 @@ class ProjectRules(unittest.TestCase):
         ])
 
     def test_unmapped_and_ci_changes_select_everything(self):
-        self.assertEqual((len(GO), len(NODE)), (10, 9))
+        self.assertEqual((len(GO), len(NODE)), (11, 9))
         for path in ["Website-new/index.html", ".github/workflows/pr-unit-tests.yml",
                      "scripts/select_pr_tests.py", ".nvmrc", "server/new-project/main.go"]:
             self.check(["Website/src/app.ts", path], GO, NODE)

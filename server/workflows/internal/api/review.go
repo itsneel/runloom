@@ -4,11 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/google/uuid"
-	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
-	"github.com/itsneel/runloom/workflows/internal/access"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"go.temporal.io/sdk/client"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -16,6 +11,13 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
+	"go.temporal.io/sdk/client"
+
+	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 type reviewTask struct {
@@ -50,7 +52,8 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
-	case len(parts) == 3 && r.Method == "GET" && (parts[2] == "reports" || parts[2] == "review-group-usage"):
+	case len(parts) == 3 && r.Method == "GET" && (parts[2] == "reports" ||
+		parts[2] == "review-group-usage"):
 	case len(parts) == 3 && r.Method == "PUT" && parts[2] == "files":
 	case len(parts) == 3 && (r.Method == "GET" || r.Method == "POST") && parts[2] == "tasks":
 	case len(parts) <= 4 && r.Method == "GET" && parts[2] == "runs":
@@ -70,7 +73,8 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 	// Roster access is team-wide. An admin without a review assignment
 	// may see group counts, but must not gain access to tasks or runs.
 	if parts[2] == "review-group-usage" {
-		manager := member.Subject == u.ID && !member.Disabled && member.Role == "review_manager" && member.Group != ""
+		manager := member.Subject == u.ID && !member.Disabled && member.Role == "review_manager" &&
+			member.Group != ""
 		if !found || u.ID == "" || (role != "admin" && !manager) {
 			accessError(w, access.ErrForbidden)
 			return
@@ -83,7 +87,9 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		tenant.server.writeReviewGroupUsage(w, r.WithContext(ctx), activeReviewGroupIDs(roster))
 		return
 	}
-	if u.ID == "" || member.Subject != u.ID || member.Disabled || (member.Role != "reviewer" && member.Role != "review_manager") || member.Group == "" {
+	if u.ID == "" || member.Subject != u.ID || member.Disabled ||
+		(member.Role != "reviewer" && member.Role != "review_manager") ||
+		member.Group == "" {
 		accessError(w, access.ErrForbidden)
 		return
 	}
@@ -113,7 +119,11 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
-		if view := r.URL.Query().Get("view"); slices.Contains([]string{"unassigned", "due-soon", "overdue"}, view) {
+		if view := r.URL.Query().
+			Get("view"); slices.Contains(
+			[]string{"unassigned", "due-soon", "overdue"},
+			view,
+		) {
 			if member.Role != "review_manager" {
 				accessError(w, access.ErrForbidden)
 				return
@@ -141,7 +151,17 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 			}
 			for _, gate := range row.State.WaitingApprovals {
 				if gate.Group == member.Group && gate.TaskID != "" {
-					tasks = append(tasks, reviewTask{DraftRun: row.DefinitionVersion == 0, ApprovalGate: gate, Tags: row.Tags, Workflow: row.WorkflowID, Run: row.TemporalRunID, Definition: row.DefinitionID})
+					tasks = append(
+						tasks,
+						reviewTask{
+							DraftRun:     row.DefinitionVersion == 0,
+							ApprovalGate: gate,
+							Tags:         row.Tags,
+							Workflow:     row.WorkflowID,
+							Run:          row.TemporalRunID,
+							Definition:   row.DefinitionID,
+						},
+					)
 				}
 			}
 		}
@@ -170,7 +190,21 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, err = uuid.Parse(b.Request)
-	if err != nil || b.Workflow == "" || b.Run == "" || b.Task == "" || len(b.Task) > 140 || !slices.Contains([]string{"claim", "approve", "reject", "submit", "confirm", "submit_file", "open-draft", "save-draft"}, b.Operation) || len(b.Reason) > 2000 {
+	if err != nil || b.Workflow == "" || b.Run == "" || b.Task == "" || len(b.Task) > 140 ||
+		!slices.Contains(
+			[]string{
+				"claim",
+				"approve",
+				"reject",
+				"submit",
+				"confirm",
+				"submit_file",
+				"open-draft",
+				"save-draft",
+			},
+			b.Operation,
+		) ||
+		len(b.Reason) > 2000 {
 		writeError(w, 422, fmt.Errorf("invalid review request or decision reason"))
 		return
 	}
@@ -179,17 +213,41 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 404, fmt.Errorf("review unavailable"))
 		return
 	}
-	cmd := model.ReviewCommand{TaskID: b.Task, Group: member.Group, Actor: u.ID, Operation: b.Operation, Lease: b.Claim, Reason: b.Reason, Values: b.Values}
-	if len(b.Values) > 16 || (slices.Contains([]string{"claim", "reject", "open-draft"}, b.Operation) && len(b.Values) > 0) {
+	cmd := model.ReviewCommand{
+		TaskID:    b.Task,
+		Group:     member.Group,
+		Actor:     u.ID,
+		Operation: b.Operation,
+		Lease:     b.Claim,
+		Reason:    b.Reason,
+		Values:    b.Values,
+	}
+	if len(b.Values) > 16 ||
+		(slices.Contains([]string{"claim", "reject", "open-draft"}, b.Operation) &&
+			len(b.Values) > 0) {
 		writeError(w, 422, fmt.Errorf("invalid review fields"))
 		return
 	}
-	if gate, ok := row.State.WaitingApprovals[b.Task]; ok && gate.Form == nil && b.Operation == "approve" && (gate.Group != member.Group || !model.ValidReviewValues(gate.Fields, b.Values)) {
-		writeError(w, 422, fmt.Errorf("provide all requested review fields using the displayed types"))
+	if gate, ok := row.State.WaitingApprovals[b.Task]; ok && gate.Form == nil &&
+		b.Operation == "approve" &&
+		(gate.Group != member.Group || !model.ValidReviewValues(gate.Fields, b.Values)) {
+		writeError(
+			w,
+			422,
+			fmt.Errorf("provide all requested review fields using the displayed types"),
+		)
 		return
 	}
 	if b.Lease != "" {
-		if _, err := time.Parse(time.RFC3339Nano, b.Lease); err != nil || !slices.Contains([]string{"approve", "confirm", "submit", "submit_file"}, b.Operation) || b.Claim != "" && b.Claim != b.Lease {
+		if _, err := time.Parse(
+			time.RFC3339Nano,
+			b.Lease,
+		); err != nil ||
+			!slices.Contains(
+				[]string{"approve", "confirm", "submit", "submit_file"},
+				b.Operation,
+			) ||
+			b.Claim != "" && b.Claim != b.Lease {
 			writeError(w, 422, fmt.Errorf("invalid file receipt"))
 			return
 		}
@@ -210,7 +268,17 @@ func (g *Gateway) reviewRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	cmd.Fingerprint = hashValue(cmd)
 	id := "review-" + hashValue([]string{u.ID, b.Request})
-	h, err := s.temporal.UpdateWorkflow(ctx, client.UpdateWorkflowOptions{WorkflowID: b.Workflow, RunID: b.Run, UpdateID: id, UpdateName: "review-task", Args: []any{cmd}, WaitForStage: client.WorkflowUpdateStageCompleted})
+	h, err := s.temporal.UpdateWorkflow(
+		ctx,
+		client.UpdateWorkflowOptions{
+			WorkflowID:   b.Workflow,
+			RunID:        b.Run,
+			UpdateID:     id,
+			UpdateName:   "review-task",
+			Args:         []any{cmd},
+			WaitForStage: client.WorkflowUpdateStageCompleted,
+		},
+	)
 	if err != nil {
 		writeTemporalError(w, err)
 		return

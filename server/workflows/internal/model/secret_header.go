@@ -49,7 +49,11 @@ func (h *SecretHeader) UnmarshalJSON(data []byte) error {
 	if _, err := decoder.Token(); err != io.EOF {
 		return fmt.Errorf("unexpected trailing data in secret header")
 	}
-	raw := struct{ Secret, Prefix, AllowedSecrets json.RawMessage }{fields["secret"], fields["prefix"], fields["allowed_secrets"]}
+	raw := struct{ Secret, Prefix, AllowedSecrets json.RawMessage }{
+		fields["secret"],
+		fields["prefix"],
+		fields["allowed_secrets"],
+	}
 	var parsed SecretHeader
 	if len(raw.Secret) > 0 {
 		if bytes.Equal(bytes.TrimSpace(raw.Secret), []byte("null")) {

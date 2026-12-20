@@ -8,10 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 func TestWorkflowEditLockEnforcesAllMutationRoutes(t *testing.T) {
@@ -29,7 +30,9 @@ func TestWorkflowEditLockEnforcesAllMutationRoutes(t *testing.T) {
 		require.Equal(t, code, w.Code, w.Body.String())
 		return w
 	}
-	draft := `{"schema_version":"1.0","id":"edit-test","name":"Edit test","trigger":{"type":"manual"},"steps":[{"id":"echo","type":"activity","activity":"runloom.echo"}]}`
+	draft := `{"schema_version":"1.0","id":"edit-test","name":"Edit test",` +
+		`"trigger":{"type":"manual"},"steps":[{"id":"echo","type":"activity",` +
+		`"activity":"runloom.echo"}]}`
 	call("POST", "/api/v1/studio/definitions", draft, "alice", "", 200)
 	commits, err := b.ListCommits("edit-test", 10)
 	require.NoError(t, err)
@@ -43,15 +46,43 @@ func TestWorkflowEditLockEnforcesAllMutationRoutes(t *testing.T) {
 	for _, owner := range []string{"alice", "bob"} {
 		call("POST", "/api/v1/studio/definitions", draft, owner, "", 423)
 		call("POST", "/api/v1/studio/definitions/edit-test/publish", "{}", owner, "", 423)
-		call("POST", "/api/v1/studio/definitions/edit-test/commits/"+commits[0].CommitID+"/restore", "{}", owner, "", 423)
-		call("POST", "/api/v1/studio/definitions/edit-test/project", `{"project_id":"default"}`, owner, "", 423)
+		call(
+			"POST",
+			"/api/v1/studio/definitions/edit-test/commits/"+commits[0].CommitID+"/restore",
+			"{}",
+			owner,
+			"",
+			423,
+		)
+		call(
+			"POST",
+			"/api/v1/studio/definitions/edit-test/project",
+			`{"project_id":"default"}`,
+			owner,
+			"",
+			423,
+		)
 	}
 	call("POST", "/api/v1/studio/definitions", draft, "bob", token, 423)
 	call("GET", "/api/v1/studio/definitions/edit-test?version=0", "", "bob", "", 200)
 	call("POST", "/api/v1/studio/definitions", draft, "alice", token, 200)
 	call("POST", "/api/v1/studio/definitions/edit-test/publish", "{}", "alice", token, 200)
-	call("POST", "/api/v1/studio/definitions/edit-test/commits/"+commits[0].CommitID+"/restore", "{}", "alice", token, 200)
-	call("POST", "/api/v1/studio/definitions/edit-test/project", `{"project_id":"default"}`, "alice", token, 200)
+	call(
+		"POST",
+		"/api/v1/studio/definitions/edit-test/commits/"+commits[0].CommitID+"/restore",
+		"{}",
+		"alice",
+		token,
+		200,
+	)
+	call(
+		"POST",
+		"/api/v1/studio/definitions/edit-test/project",
+		`{"project_id":"default"}`,
+		"alice",
+		token,
+		200,
+	)
 	call("DELETE", lockURL, "", "alice", token, 200)
 	call("POST", "/api/v1/studio/definitions", draft, "alice", token, 423)
 	call("POST", "/api/v1/studio/definitions", draft, "bob", "", 200)
@@ -68,7 +99,10 @@ type pausedPublishCatalog struct {
 	resume  chan struct{}
 }
 
-func (p *pausedPublishCatalog) PublishWithCommit(id string, meta store.CommitMeta) (model.Definition, bool, error) {
+func (p *pausedPublishCatalog) PublishWithCommit(
+	id string,
+	meta store.CommitMeta,
+) (model.Definition, bool, error) {
 	if meta.Actor == "alice" {
 		close(p.entered)
 		<-p.resume
@@ -80,7 +114,10 @@ func TestConcurrentWorkflowPublish(t *testing.T) {
 	backend, err := store.New(t.TempDir())
 	require.NoError(t, err)
 	_, err = backend.SaveDraft(model.Definition{
-		SchemaVersion: "1.0", ID: "invoice", Name: "Invoice", Steps: []model.Step{{ID: "done", Type: "end"}},
+		SchemaVersion: "1.0",
+		ID:            "invoice",
+		Name:          "Invoice",
+		Steps:         []model.Step{{ID: "done", Type: "end"}},
 	})
 	require.NoError(t, err)
 	modules := store.Bind(backend)
@@ -91,7 +128,11 @@ func TestConcurrentWorkflowPublish(t *testing.T) {
 	resume := sync.OnceFunc(func() { close(catalog.resume) })
 	defer resume()
 	publish := func(actor, body string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest("POST", "/api/v1/studio/definitions/invoice/publish", strings.NewReader(body))
+		r := httptest.NewRequest(
+			"POST",
+			"/api/v1/studio/definitions/invoice/publish",
+			strings.NewReader(body),
+		)
 		r.Header.Set("X-Runloom-Actor", actor)
 		r.Header.Set("X-Runloom-Commit-Message", "Header fallback")
 		w := httptest.NewRecorder()

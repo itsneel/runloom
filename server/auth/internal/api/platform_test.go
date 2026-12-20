@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/auth/internal/access"
 )
 
 func TestPlatformBoundariesAndRevocation(t *testing.T) {
@@ -19,14 +20,25 @@ func TestPlatformBoundariesAndRevocation(t *testing.T) {
 	path := "/api/v1/platform/"
 	for _, actor := range []string{"org-admin", "team-admin", "editor", "viewer", "outsider"} {
 		for _, endpoint := range []string{"organizations", "staff", "audit", "health"} {
-			require.Equal(t, 403, rosterRequest(g, actor, "GET", path+endpoint, "").Code, actor+" "+endpoint)
+			require.Equal(
+				t,
+				403,
+				rosterRequest(g, actor, "GET", path+endpoint, "").Code,
+				actor+" "+endpoint,
+			)
 		}
 	}
 	require.Equal(t, 401, rosterRequest(g, "", "GET", path+"organizations", "").Code)
 	require.Equal(t, 401, rosterRequest(g, "machine", "GET", path+"me", "").Code)
 	require.Equal(t, 200, rosterRequest(g, "viewer", "GET", path+"me", "").Code)
 	change := func(actor, target, role string) int {
-		b, _ := json.Marshal(map[string]string{"email": target + "@example.test", "role": role, "reason": "Platform access regression test"})
+		b, _ := json.Marshal(
+			map[string]string{
+				"email":  target + "@example.test",
+				"role":   role,
+				"reason": "Platform access regression test",
+			},
+		)
 		return rosterRequest(g, actor, "PUT", path+"staff", string(b)).Code
 	}
 	require.Equal(t, 200, change("owner", "outsider", access.PlatformStaff))
@@ -37,7 +49,11 @@ func TestPlatformBoundariesAndRevocation(t *testing.T) {
 		require.Equal(t, 403, rosterRequest(g, "outsider", "GET", path+endpoint, "").Code)
 	}
 	require.Equal(t, 403, change("outsider", "outsider", access.PlatformAdmin))
-	require.Equal(t, 403, rosterRequest(g, "outsider", "GET", "/api/v1/studio/orgs/org/members", "").Code)
+	require.Equal(
+		t,
+		403,
+		rosterRequest(g, "outsider", "GET", "/api/v1/studio/orgs/org/members", "").Code,
+	)
 	response := rosterRequest(g, "outsider", "GET", path+"organizations?limit=1", "")
 	require.Equal(t, 200, response.Code)
 	require.NotContains(t, response.Body.String(), "@example.test")
@@ -54,14 +70,23 @@ func TestPlatformBoundariesAndRevocation(t *testing.T) {
 	for key := range page.Items[0] {
 		keys = append(keys, key)
 	}
-	require.ElementsMatch(t, []string{"id", "name", "team_count", "member_count", "child_count", "child_limit"}, keys)
+	require.ElementsMatch(
+		t,
+		[]string{"id", "name", "team_count", "member_count", "child_count", "child_limit"},
+		keys,
+	)
 	policy := page.Items[0]["child_limit"].(map[string]any)
 	require.Len(t, policy, 4)
 	require.Equal(t, 400, rosterRequest(g, "owner", "GET", path+"audit?limit=999", "").Code)
 	require.Equal(t, 400, rosterRequest(g, "owner", "GET", path+"audit?offset=-1", "").Code)
 	require.Equal(t, 400, change("owner", "owner", ""), "last administrator")
 	require.Equal(t, 200, change("owner", "outsider", ""))
-	require.Equal(t, 403, rosterRequest(g, "outsider", "GET", path+"health", "").Code, "same token must lose access immediately")
+	require.Equal(
+		t,
+		403,
+		rosterRequest(g, "outsider", "GET", path+"health", "").Code,
+		"same token must lose access immediately",
+	)
 	s, _, err := g.Directory.Repo.ReadOwned(ctx)
 	require.NoError(t, err)
 	require.Equal(t, "member", access.OrgRole(s, "other-org", "outsider"))
@@ -72,7 +97,11 @@ func TestPlatformBoundariesAndRevocation(t *testing.T) {
 	}
 	// A platform admin without tenant membership is not a tenant administrator.
 	require.Equal(t, 200, change("owner", "outsider", access.PlatformAdmin))
-	require.Equal(t, 403, rosterRequest(g, "outsider", "GET", "/api/v1/studio/orgs/org/members", "").Code)
+	require.Equal(
+		t,
+		403,
+		rosterRequest(g, "outsider", "GET", "/api/v1/studio/orgs/org/members", "").Code,
+	)
 	// Explicit re-running of setup never resurrects a revoked admin.
 	require.Equal(t, 200, change("owner", "owner", ""))
 	require.NoError(t, g.Directory.BootstrapPlatformAdmin(ctx, user("owner")))
@@ -88,6 +117,9 @@ func TestPlatformDoesNotTrustCallerRoleOrActorHeaders(t *testing.T) {
 	response := httptest.NewRecorder()
 	g.ServeHTTP(response, req)
 	require.Equal(t, 403, response.Code)
-	g.PlatformHealth = func(context.Context) []ServiceStatus { t.Fatal("unauthorized health probing"); return nil }
+	g.PlatformHealth = func(context.Context) []ServiceStatus {
+		t.Fatal("unauthorized health probing")
+		return nil
+	}
 	require.Equal(t, 403, rosterRequest(g, "viewer", "GET", "/api/v1/platform/health", "").Code)
 }

@@ -10,20 +10,36 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/consumer"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/consumer"
 )
 
 func TestAPIDocsPublicRoutesAndAuthentication(t *testing.T) {
 	f := newConsumerFixture(t)
-	for _, path := range []string{"/api/docs/studio/", "/api/docs/consumer/", "/api/v1/studio/openapi.json", "/api/v1/openapi.json", "/api/docs/assets/docs.js", "/api/docs/assets/docs.css", "/api/docs/assets/swagger-ui-bundle.js", "/api/docs/assets/swagger-ui.css", "/api/docs/assets/LICENSE", "/api/docs/assets/NOTICE"} {
+	for _, path := range []string{
+		"/api/docs/studio/",
+		"/api/docs/consumer/",
+		"/api/v1/studio/openapi.json",
+		"/api/v1/openapi.json",
+		"/api/docs/assets/docs.js",
+		"/api/docs/assets/docs.css",
+		"/api/docs/assets/swagger-ui-bundle.js",
+		"/api/docs/assets/swagger-ui.css",
+		"/api/docs/assets/LICENSE",
+		"/api/docs/assets/NOTICE",
+	} {
 		t.Run(path, func(t *testing.T) {
 			for _, method := range []string{http.MethodGet, http.MethodHead} {
 				response := f.call(method, path, "", "", nil)
 				require.Equal(t, 200, response.Code)
 				require.Equal(t, "no-store", response.Header().Get("Cache-Control"))
 				require.Equal(t, "nosniff", response.Header().Get("X-Content-Type-Options"))
-				require.Contains(t, response.Header().Get("Content-Security-Policy"), "connect-src 'self'")
+				require.Contains(
+					t,
+					response.Header().Get("Content-Security-Policy"),
+					"connect-src 'self'",
+				)
 				if method == http.MethodHead {
 					require.Empty(t, response.Body.String())
 				} else {
@@ -35,20 +51,39 @@ func TestAPIDocsPublicRoutesAndAuthentication(t *testing.T) {
 			require.Equal(t, "GET, HEAD", response.Header().Get("Allow"))
 		})
 	}
-	for _, path := range []string{"/api/docs", "/api/docs/", "/api/docs/studio", "/api/docs/consumer"} {
+	for _, path := range []string{
+		"/api/docs",
+		"/api/docs/",
+		"/api/docs/studio",
+		"/api/docs/consumer",
+	} {
 		response := f.call("GET", path, "", "", nil)
 		require.Equal(t, http.StatusTemporaryRedirect, response.Code)
 		require.True(t, strings.HasSuffix(response.Header().Get("Location"), "/"))
 	}
-	for _, path := range []string{"/api/v1/studio/runs", "/api/v1/studio/me", "/api/v1/studio/openapi.json/extra", "/api/v1/runs"} {
+	for _, path := range []string{
+		"/api/v1/studio/runs",
+		"/api/v1/studio/me",
+		"/api/v1/studio/openapi.json/extra",
+		"/api/v1/runs",
+	} {
 		require.Equal(t, 401, f.call("GET", path, "", "", nil).Code, path)
 	}
 	account := f.account()
 	require.Equal(t, 401, f.call("GET", "/api/v1/studio/runs", account.ClientID, "", nil).Code)
 	for _, action := range []string{"pause", "stop", "resume", "terminate"} {
-		require.Equal(t, 404, f.call("POST", "/api/v1/runs/example/"+action, account.ClientID, "", nil).Code)
+		require.Equal(
+			t,
+			404,
+			f.call("POST", "/api/v1/runs/example/"+action, account.ClientID, "", nil).Code,
+		)
 	}
-	for _, path := range []string{"/api/docs/assets/../studio.openapi.json", "/api/docs/assets/private", "/api/v2/studio/openapi.json", "/api/v1/studio/openapi.json/extra"} {
+	for _, path := range []string{
+		"/api/docs/assets/../studio.openapi.json",
+		"/api/docs/assets/private",
+		"/api/v2/studio/openapi.json",
+		"/api/v1/studio/openapi.json/extra",
+	} {
 		response := httptest.NewRecorder()
 		require.False(t, serveAPIDocs(response, httptest.NewRequest("GET", path, nil)), path)
 	}
@@ -73,7 +108,7 @@ func TestStudioOpenAPIRouteCoverage(t *testing.T) {
 	require.Equal(t, "3.1.0", spec.OpenAPI)
 	require.Equal(t, []map[string][]string{{"studioBearer": {}}}, spec.Security)
 	registered := map[string]bool{}
-	route := regexp.MustCompile(`HandleFunc\("(GET|POST|PUT|DELETE) /api/v1/studio([^\"]*)"`)
+	route := regexp.MustCompile(`HandleFunc\(\s*"(GET|POST|PUT|DELETE) /api/v1/studio([^\"]*)"`)
 	for _, file := range []string{"server.go", "gateway.go"} {
 		body, err := os.ReadFile(file)
 		require.NoError(t, err)
@@ -125,12 +160,21 @@ func TestStudioOpenAPIRouteCoverage(t *testing.T) {
 			documented[method+" "+path] = true
 		}
 	}
-	require.Equal(t, registered, documented, "Swagger must track every Studio route, without documenting invented operations")
+	require.Equal(
+		t,
+		registered,
+		documented,
+		"Swagger must track every Studio route, without documenting invented operations",
+	)
 	require.NotContains(t, spec.Paths, "/runs/{id}/pause")
 	require.NotContains(t, spec.Paths, "/runs/{id}/stop")
 	policySchema := spec.Components.Schemas["ServiceAccountPolicy"]
 	require.NotNil(t, policySchema.Properties["max_concurrent_runs"].Maximum)
-	require.Equal(t, consumer.MaxConcurrentRunsLimit, *policySchema.Properties["max_concurrent_runs"].Maximum)
+	require.Equal(
+		t,
+		consumer.MaxConcurrentRunsLimit,
+		*policySchema.Properties["max_concurrent_runs"].Maximum,
+	)
 }
 
 func TestSwaggerBrowser(t *testing.T) {

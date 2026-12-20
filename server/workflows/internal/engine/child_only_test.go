@@ -1,10 +1,12 @@
 package engine
 
 import (
-	"github.com/itsneel/runloom/workflows/internal/model"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/testsuite"
-	"testing"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestChildRequiresActualTemporalParent(t *testing.T) {
@@ -13,7 +15,15 @@ func TestChildRequiresActualTemporalParent(t *testing.T) {
 			suite := testsuite.WorkflowTestSuite{}
 			env := suite.NewTestWorkflowEnvironment()
 			// No activities registered: no business or registration activity may run.
-			env.ExecuteWorkflow(RunloomWorkflow, model.RunInput{Definition: model.Definition{Kind: "child"}, Source: source, IsTest: true, ParentWorkflowID: "spoofed-parent"})
+			env.ExecuteWorkflow(
+				RunloomWorkflow,
+				model.RunInput{
+					Definition:       model.Definition{Kind: "child"},
+					Source:           source,
+					IsTest:           true,
+					ParentWorkflowID: "spoofed-parent",
+				},
+			)
 			require.ErrorContains(t, env.GetWorkflowError(), "ChildOnlyWorkflow")
 		})
 	}

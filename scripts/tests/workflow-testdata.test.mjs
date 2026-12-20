@@ -83,6 +83,7 @@ test('test and race refresh all ignored inputs before invoking Go and preserve l
 test('Workflows prepares a fresh bundle before Go and Docker commands', (t) => {
   const { module } = checkout(t);
   write(join(module, 'probe.sh'), 'test "$(cat internal/api/studio.openapi.json)" = "{}"');
+  writeFileSync(join(module, 'lint'), '#!/bin/sh\nexec sh probe.sh\n', { mode: 0o755 });
   for (const target of [
     'build',
     'run',
@@ -93,10 +94,14 @@ test('Workflows prepares a fresh bundle before Go and Docker commands', (t) => {
     'docker-build-worker',
   ]) {
     write(join(module, 'internal/api/studio.openapi.json'), 'stale');
-    const result = spawnSync('make', [target, 'GO=sh probe.sh', 'DOCKER=sh probe.sh'], {
-      cwd: module,
-      encoding: 'utf8',
-    });
+    const result = spawnSync(
+      'make',
+      [target, 'GO=sh probe.sh', 'LINT=./lint', 'DOCKER=sh probe.sh'],
+      {
+        cwd: module,
+        encoding: 'utf8',
+      },
+    );
     assert.equal(result.status, 0, result.stdout + result.stderr);
   }
 });

@@ -50,15 +50,22 @@ type Decision struct {
 var amount = regexp.MustCompile(`^[0-9]{1,9}(\.[0-9]{1,12})?$`)
 
 func Validate(p Policy) error {
-	if strings.TrimSpace(p.Name) == "" || len(p.Name) > 100 || strings.ContainsFunc(p.Name, unicode.IsControl) || strings.TrimSpace(p.Reason) == "" || len(p.Reason) > 500 {
-		return fmt.Errorf("a policy name (1–100 characters) and change reason (1–500 characters) are required")
+	if strings.TrimSpace(p.Name) == "" || len(p.Name) > 100 ||
+		strings.ContainsFunc(p.Name, unicode.IsControl) ||
+		strings.TrimSpace(p.Reason) == "" ||
+		len(p.Reason) > 500 {
+		return fmt.Errorf(
+			"a policy name (1–100 characters) and change reason (1–500 characters) are required",
+		)
 	}
 	if p.SoftUSD == "" && p.HardUSD == "" {
 		return fmt.Errorf("set a soft limit, hard limit, or both")
 	}
 	for _, value := range []string{p.SoftUSD, p.HardUSD} {
 		if value != "" && !amount.MatchString(value) {
-			return fmt.Errorf("limits must be nonnegative decimal USD amounts with at most 12 decimal places")
+			return fmt.Errorf(
+				"limits must be nonnegative decimal USD amounts with at most 12 decimal places",
+			)
 		}
 	}
 	if p.SoftUSD != "" && p.HardUSD != "" && Money(p.SoftUSD).Cmp(Money(p.HardUSD)) > 0 {
@@ -77,30 +84,72 @@ func Money(s string) *big.Rat {
 	}
 	return n
 }
+
 func (p Policy) Applies(project, definition string) bool {
-	return p.Enabled && (len(p.Projects) == 0 || slices.Contains(p.Projects, project)) && !slices.Contains(p.ExcludedWorkflows, definition)
+	return p.Enabled && (len(p.Projects) == 0 || slices.Contains(p.Projects, project)) &&
+		!slices.Contains(p.ExcludedWorkflows, definition)
 }
+
 func Month(now time.Time) (time.Time, time.Time) {
 	now = now.UTC()
 	start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
 	return start, start.AddDate(0, 1, 0)
 }
+
 func Unavailable(project string) Decision {
-	return Decision{ProjectID: project, Reason: "budget_accounting_unavailable", Message: "LLM budget accounting is unavailable. Further LLM calls are blocked and completed results are retained. Retry Resume after accounting is restored."}
+	return Decision{
+		ProjectID: project,
+		Reason:    "budget_accounting_unavailable",
+		Message: "LLM budget accounting is unavailable. Further LLM calls are blocked and " +
+			"completed results are retained. Retry Resume after accounting is restored.",
+	}
 }
 
-func Evaluate(p Policy, project, name string, now time.Time, spend string, incomplete bool) []Decision {
+func Evaluate(
+	p Policy,
+	project, name string,
+	now time.Time,
+	spend string,
+	incomplete bool,
+) []Decision {
 	start, end := Month(now)
 	decisions := []Decision{}
-	for _, limit := range []struct{ value, reason string }{{p.SoftUSD, "soft_limit_reached"}, {p.HardUSD, "hard_limit_reached"}} {
+	for _, limit := range []struct{ value, reason string }{
+		{p.SoftUSD, "soft_limit_reached"},
+		{p.HardUSD, "hard_limit_reached"},
+	} {
 		if limit.value == "" || Money(spend).Cmp(Money(limit.value)) < 0 {
 			continue
 		}
-		message := fmt.Sprintf("%s: project %s has recorded $%s against its $%s monthly UTC limit (%s).", p.Name, name, spend, limit.value, start.Format("2006-01"))
+		message := fmt.Sprintf(
+			"%s: project %s has recorded $%s against its $%s monthly UTC limit (%s).",
+			p.Name,
+			name,
+			spend,
+			limit.value,
+			start.Format("2006-01"),
+		)
 		if limit.reason == "hard_limit_reached" {
-			message += " This hard limit pauses affected workflows. Resume rechecks the budget; it does not override the limit."
+			message += " This hard limit pauses affected workflows. Resume rechecks the budget;" +
+				" it does not override the limit."
 		}
-		decisions = append(decisions, Decision{PolicyID: p.ID, PolicyName: p.Name, PolicyRevision: p.Revision, ProjectID: project, ProjectName: name, Month: start.Format("2006-01"), ResetsAt: end.Format(time.RFC3339), SpendUSD: spend, LimitUSD: limit.value, Incomplete: incomplete, Reason: limit.reason, Message: message})
+		decisions = append(
+			decisions,
+			Decision{
+				PolicyID:       p.ID,
+				PolicyName:     p.Name,
+				PolicyRevision: p.Revision,
+				ProjectID:      project,
+				ProjectName:    name,
+				Month:          start.Format("2006-01"),
+				ResetsAt:       end.Format(time.RFC3339),
+				SpendUSD:       spend,
+				LimitUSD:       limit.value,
+				Incomplete:     incomplete,
+				Reason:         limit.reason,
+				Message:        message,
+			},
+		)
 	}
 	return decisions
 }

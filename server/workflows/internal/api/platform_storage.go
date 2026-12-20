@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/filenode"
 )
@@ -29,7 +30,8 @@ type storageTeam struct {
 // team's own folder of a global location does not broaden access.
 func storageScopesOverlap(a, b access.StoredStorageConnection) bool {
 	x, y := a.Connection, b.Connection
-	if a.TeamID == b.TeamID || x.Provider != y.Provider || x.Container != y.Container || x.Account != y.Account {
+	if a.TeamID == b.TeamID || x.Provider != y.Provider || x.Container != y.Container ||
+		x.Account != y.Account {
 		return false
 	}
 	contains := func(root, child string) bool {
@@ -69,7 +71,10 @@ func (g *Gateway) platformStorage(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		sort.Slice(teams, func(i, j int) bool { return teams[i].Label < teams[j].Label })
-		sort.Slice(items, func(i, j int) bool { return items[i].Connection.ID < items[j].Connection.ID })
+		sort.Slice(
+			items,
+			func(i, j int) bool { return items[i].Connection.ID < items[j].Connection.ID },
+		)
 		writeJSON(w, 200, map[string]any{"teams": teams, "items": items})
 		return
 	}
@@ -103,7 +108,11 @@ func (g *Gateway) platformStorage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if record.ExistingFiles && (record.TeamID == "" || c.Writable) {
-		writeError(w, 400, fmt.Errorf("existing files require a read-only connection assigned to one team"))
+		writeError(
+			w,
+			400,
+			fmt.Errorf("existing files require a read-only connection assigned to one team"),
+		)
 		return
 	}
 	record.PlatformManaged = true
@@ -134,15 +143,30 @@ func (g *Gateway) platformStorage(w http.ResponseWriter, r *http.Request) {
 			if other.Connection.ID == id && (k != key || !other.PlatformManaged) {
 				return &access.ValidationError{Message: "connection ownership cannot change"}
 			}
-			if k != key && !other.Disabled && !record.Disabled && other.PlatformManaged && storageScopesOverlap(record, other) {
-				return &access.ValidationError{Message: "this base path overlaps storage assigned to other teams; choose a separate bucket or folder"}
+			if k != key && !other.Disabled && !record.Disabled && other.PlatformManaged &&
+				storageScopesOverlap(record, other) {
+				return &access.ValidationError{
+					Message: "this base path overlaps storage assigned to other teams; choose " +
+						"a separate bucket or folder",
+				}
 			}
-			if k != key && !other.Disabled && !record.Disabled && other.PlatformManaged && other.TeamID == "" && record.TeamID == "" {
-				return &access.ValidationError{Message: "edit the existing default workflow storage location"}
+			if k != key && !other.Disabled && !record.Disabled && other.PlatformManaged &&
+				other.TeamID == "" &&
+				record.TeamID == "" {
+				return &access.ValidationError{
+					Message: "edit the existing default workflow storage location",
+				}
 			}
 		}
 		if _, ok := s.StorageConnections[key]; !ok && record.TeamID != "" {
-			if err := access.CheckCredentialLimit("RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM", "storage connections", s.StorageConnections, func(saved access.StoredStorageConnection) bool { return saved.TeamID == record.TeamID }); err != nil {
+			if err := access.CheckCredentialLimit(
+				"RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM",
+				"storage connections",
+				s.StorageConnections,
+				func(saved access.StoredStorageConnection) bool {
+					return saved.TeamID == record.TeamID
+				},
+			); err != nil {
 				return err
 			}
 		}
@@ -158,7 +182,15 @@ func (g *Gateway) platformStorage(w http.ResponseWriter, r *http.Request) {
 			s.StorageConnections = map[string]access.StoredStorageConnection{}
 		}
 		s.StorageConnections[key] = record
-		s.Events = append(s.Events, access.Event{Actor: actor, Action: "platform.storage.saved", Target: key, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+		s.Events = append(
+			s.Events,
+			access.Event{
+				Actor:     actor,
+				Action:    "platform.storage.saved",
+				Target:    key,
+				CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+			},
+		)
 		return nil
 	})
 	if err != nil {

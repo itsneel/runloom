@@ -6,13 +6,15 @@ import (
 	"crypto/rsa"
 	"encoding/json"
 	"errors"
-	auth "github.com/itsneel/runloom/sdk/go-auth"
-	jose "github.com/go-jose/go-jose/v4"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	jose "github.com/go-jose/go-jose/v4"
+
+	auth "github.com/itsneel/runloom/sdk/go-auth"
 )
 
 func TestIdentityBoundaries(t *testing.T) {
@@ -21,10 +23,18 @@ func TestIdentityBoundaries(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, KeyID: "test", Algorithm: "RS256", Use: "sig"}}})
+		_ = json.NewEncoder(w).
+			Encode(jose.JSONWebKeySet{
+				Keys: []jose.JSONWebKey{
+					{Key: &key.PublicKey, KeyID: "test", Algorithm: "RS256", Use: "sig"},
+				},
+			})
 	}))
 	defer server.Close()
-	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: key}, (&jose.SignerOptions{}).WithHeader("kid", "test"))
+	signer, err := jose.NewSigner(
+		jose.SigningKey{Algorithm: jose.RS256, Key: key},
+		(&jose.SignerOptions{}).WithHeader("kid", "test"),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +43,18 @@ func TestIdentityBoundaries(t *testing.T) {
 		if kind == auth.ServiceAccount {
 			audience = "runloom-execution"
 		}
-		verifier := auth.New(context.Background(), auth.Config{Issuer: server.URL, JWKSURL: server.URL, Audience: audience, ClientID: "runloom", Kind: kind, RequiredACR: "runloom-mfa", MaxAuthAge: 5 * time.Minute})
+		verifier := auth.New(
+			context.Background(),
+			auth.Config{
+				Issuer:      server.URL,
+				JWKSURL:     server.URL,
+				Audience:    audience,
+				ClientID:    "runloom",
+				Kind:        kind,
+				RequiredACR: "runloom-mfa",
+				MaxAuthAge:  5 * time.Minute,
+			},
+		)
 		cases := []struct {
 			name   string
 			change func(map[string]any)
@@ -42,8 +63,16 @@ func TestIdentityBoundaries(t *testing.T) {
 			{"valid", func(map[string]any) {}, true},
 			{"wrong issuer", func(c map[string]any) { c["iss"] = "https://wrong.test" }, false},
 			{"wrong audience", func(c map[string]any) { c["aud"] = "wrong" }, false},
-			{"expired", func(c map[string]any) { c["exp"] = time.Now().Add(-time.Hour).Unix() }, false},
-			{"future nbf", func(c map[string]any) { c["nbf"] = time.Now().Add(time.Hour).Unix() }, false},
+			{
+				"expired",
+				func(c map[string]any) { c["exp"] = time.Now().Add(-time.Hour).Unix() },
+				false,
+			},
+			{
+				"future nbf",
+				func(c map[string]any) { c["nbf"] = time.Now().Add(time.Hour).Unix() },
+				false,
+			},
 			{"missing subject", func(c map[string]any) { delete(c, "sub") }, false},
 			{"missing expiration", func(c map[string]any) { delete(c, "exp") }, false},
 			{"ID token", func(c map[string]any) { c["typ"] = "ID" }, false},
@@ -58,11 +87,15 @@ func TestIdentityBoundaries(t *testing.T) {
 		}
 		if kind == auth.Human {
 			for name, change := range map[string]func(map[string]any){
-				"missing assurance":     func(c map[string]any) { delete(c, "acr") },
-				"wrong assurance":       func(c map[string]any) { c["acr"] = "password" },
-				"missing auth time":     func(c map[string]any) { delete(c, "auth_time") },
-				"stale authentication":  func(c map[string]any) { c["auth_time"] = time.Now().Add(-time.Hour).Unix() },
-				"future authentication": func(c map[string]any) { c["auth_time"] = time.Now().Add(time.Hour).Unix() },
+				"missing assurance": func(c map[string]any) { delete(c, "acr") },
+				"wrong assurance":   func(c map[string]any) { c["acr"] = "password" },
+				"missing auth time": func(c map[string]any) { delete(c, "auth_time") },
+				"stale authentication": func(c map[string]any) {
+					c["auth_time"] = time.Now().Add(-time.Hour).Unix()
+				},
+				"future authentication": func(c map[string]any) {
+					c["auth_time"] = time.Now().Add(time.Hour).Unix()
+				},
 			} {
 				cases = append(cases, struct {
 					name   string
@@ -85,7 +118,14 @@ func TestIdentityBoundaries(t *testing.T) {
 		}
 		for _, tc := range cases {
 			t.Run(string(kind)+"/"+tc.name, func(t *testing.T) {
-				claims := map[string]any{"iss": server.URL, "aud": audience, "sub": "subject", "azp": "runloom", "typ": "Bearer", "exp": time.Now().Add(time.Minute).Unix()}
+				claims := map[string]any{
+					"iss": server.URL,
+					"aud": audience,
+					"sub": "subject",
+					"azp": "runloom",
+					"typ": "Bearer",
+					"exp": time.Now().Add(time.Minute).Unix(),
+				}
 				if kind == auth.Human {
 					claims["acr"] = "runloom-mfa"
 					claims["auth_time"] = time.Now().Unix()
@@ -120,8 +160,16 @@ func TestIdentityBoundaries(t *testing.T) {
 		}
 	}
 }
+
 func TestBearer(t *testing.T) {
-	for _, headers := range [][]string{nil, {"Basic abc"}, {"Bearer"}, {"Bearer one two"}, {"Bearer " + strings.Repeat("x", 16385)}, {"Bearer one", "Bearer two"}} {
+	for _, headers := range [][]string{
+		nil,
+		{"Basic abc"},
+		{"Bearer"},
+		{"Bearer one two"},
+		{"Bearer " + strings.Repeat("x", 16385)},
+		{"Bearer one", "Bearer two"},
+	} {
 		r := httptest.NewRequest("GET", "/", nil)
 		for _, h := range headers {
 			r.Header.Add("Authorization", h)

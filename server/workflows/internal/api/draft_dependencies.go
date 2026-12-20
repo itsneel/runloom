@@ -10,7 +10,10 @@ import (
 
 // Development may use an explicit draft (0), or the first pending release of a
 // never-published child. Missing pins on previously published workflows stay errors.
-func (s *Server) draftChildLookup(r *http.Request, reserve func(string) error) func(string, *int) (model.Definition, error) {
+func (s *Server) draftChildLookup(
+	r *http.Request,
+	reserve func(string) error,
+) func(string, *int) (model.Definition, error) {
 	return func(id string, v *int) (model.Definition, error) {
 		if *v != 0 {
 			value, err := s.modules.Catalog.Get(id, v)

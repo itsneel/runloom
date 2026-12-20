@@ -3,18 +3,20 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/access"
-	"github.com/itsneel/runloom/workflows/internal/engine"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/stretchr/testify/require"
-	"go.temporal.io/sdk/client"
-	"go.temporal.io/sdk/worker"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/worker"
+
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/engine"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 // Run the exact Studio template through the consumer and review HTTP handlers
@@ -38,7 +40,9 @@ func TestInvoiceReviewJourneyLive(t *testing.T) {
 	require.NoError(t, w.Start())
 	defer w.Stop()
 	var sample model.Definition
-	data, err := os.ReadFile("../../../../studio/projects/workflows/src/app/features/builder/model/invoice-example.json")
+	data, err := os.ReadFile(
+		"../../../../studio/projects/workflows/src/app/features/builder/model/invoice-example.json",
+	)
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(data, &sample))
 	sample.ID = "main"
@@ -58,7 +62,14 @@ func TestInvoiceReviewJourneyLive(t *testing.T) {
 	require.NoError(t, f.directory.Update(ctx, func(s *access.State) error {
 		o := s.Orgs[f.org]
 		team := o.Teams[f.team]
-		team.Reviewers = map[string]access.ReviewMember{reviewer.Email: {Email: reviewer.Email, Subject: reviewer.ID, Group: "finance", Role: "reviewer"}}
+		team.Reviewers = map[string]access.ReviewMember{
+			reviewer.Email: {
+				Email:   reviewer.Email,
+				Subject: reviewer.ID,
+				Group:   "finance",
+				Role:    "reviewer",
+			},
+		}
 		o.Teams[f.team] = team
 		s.Orgs[f.org] = o
 		return nil
@@ -70,7 +81,22 @@ func TestInvoiceReviewJourneyLive(t *testing.T) {
 			if scenario == "matched" {
 				amount = 100
 			}
-			start := f.call("POST", "/api/v1/runs", account.ClientID, uuid.NewString(), map[string]any{"definition_id": "main", "version": 2, "tags": []string{"invoice"}, "input": map[string]any{"invoice_id": "INV-1042", "amount": amount, "expected": 100}})
+			start := f.call(
+				"POST",
+				"/api/v1/runs",
+				account.ClientID,
+				uuid.NewString(),
+				map[string]any{
+					"definition_id": "main",
+					"version":       2,
+					"tags":          []string{"invoice"},
+					"input": map[string]any{
+						"invoice_id": "INV-1042",
+						"amount":     amount,
+						"expected":   100,
+					},
+				},
+			)
 			require.Equal(t, 202, start.Code, start.Body.String())
 			id := responseID(t, start)
 			var task reviewTask
@@ -91,10 +117,20 @@ func TestInvoiceReviewJourneyLive(t *testing.T) {
 				}, 12*time.Second, 100*time.Millisecond)
 				require.Equal(t, "approval", task.Form.Mode)
 				require.Len(t, task.Form.Sections, 2)
-				if origin := os.Getenv("RUNLOOM_REVIEW_BROWSER_URL"); scenario == "approved" && origin != "" {
+				if origin := os.Getenv(
+					"RUNLOOM_REVIEW_BROWSER_URL",
+				); scenario == "approved" &&
+					origin != "" {
 					httpServer := httptest.NewServer(f.g)
 					defer httpServer.Close()
-					cmd := exec.CommandContext(ctx, "node", "../../../../studio/projects/review/tests/invoice-review.browser.mjs", origin, httpServer.URL, f.team)
+					cmd := exec.CommandContext(
+						ctx,
+						"node",
+						"../../../../studio/projects/review/tests/invoice-review.browser.mjs",
+						origin,
+						httpServer.URL,
+						f.team,
+					)
 					output, err := cmd.CombinedOutput()
 					require.NoError(t, err, string(output))
 				} else {
@@ -148,7 +184,8 @@ func TestInvoiceReviewJourneyLive(t *testing.T) {
 						return false
 					}
 					for _, item := range page.Tasks {
-						if item.Workflow == id && item.Actor == reviewer.ID && item.Status == "completed" {
+						if item.Workflow == id && item.Actor == reviewer.ID &&
+							item.Status == "completed" {
 							return true
 						}
 					}

@@ -11,14 +11,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/access"
-	"github.com/itsneel/runloom/workflows/internal/engine"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/stretchr/testify/require"
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
+
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/engine"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 type terminationClient struct {
@@ -26,7 +27,11 @@ type terminationClient struct {
 	calls int
 }
 
-func (c *terminationClient) TerminateWorkflow(_ context.Context, id, run, reason string, details ...any) error {
+func (c *terminationClient) TerminateWorkflow(
+	_ context.Context,
+	id, run, reason string,
+	details ...any,
+) error {
 	c.calls++
 	return nil
 }
@@ -36,15 +41,27 @@ func TestStudioTerminationValidation(t *testing.T) {
 		t.Run(role, func(t *testing.T) {
 			b, err := store.New(t.TempDir())
 			require.NoError(t, err)
-			_, err = b.RecordRunStart(store.RunRecord{WorkflowID: "invoice", TemporalRunID: "execution", TemporalStatus: "running"})
+			_, err = b.RecordRunStart(
+				store.RunRecord{
+					WorkflowID:     "invoice",
+					TemporalRunID:  "execution",
+					TemporalStatus: "running",
+				},
+			)
 			require.NoError(t, err)
 			c := &terminationClient{}
 			s := New(b, c, "test")
 			defer s.Close()
 			post := func(run, reason string) int {
-				body, err := json.Marshal(map[string]string{"temporal_run_id": run, "reason": reason})
+				body, err := json.Marshal(
+					map[string]string{"temporal_run_id": run, "reason": reason},
+				)
 				require.NoError(t, err)
-				r := httptest.NewRequest("POST", "/api/v1/studio/runs/invoice/terminate", bytes.NewReader(body))
+				r := httptest.NewRequest(
+					"POST",
+					"/api/v1/studio/runs/invoice/terminate",
+					bytes.NewReader(body),
+				)
 				r = r.WithContext(context.WithValue(r.Context(), teamRoleKey{}, role))
 				r.Header.Set("X-Runloom-Actor", "team-member")
 				w := httptest.NewRecorder()
@@ -86,10 +103,21 @@ func TestTerminateStudioDraftLive(t *testing.T) {
 	admin := f.g.Verifier.(testVerifier)["admin"]
 	f.g.Verifier.(testVerifier)["editor"] = editor
 	require.NoError(t, f.directory.SetMember(ctx, admin, f.org, "", editor.Email, "member", false))
-	require.NoError(t, f.directory.SetMember(ctx, admin, f.org, f.team, editor.Email, "editor", false))
+	require.NoError(
+		t,
+		f.directory.SetMember(ctx, admin, f.org, f.team, editor.Email, "editor", false),
+	)
 	require.NoError(t, f.directory.Update(ctx, func(s *access.State) error {
 		team := s.Orgs[f.org].Teams[f.team]
-		team.Reviewers = map[string]access.ReviewMember{editor.Email: {Email: editor.Email, Role: "reviewer", Subject: editor.ID, Group: "operations", AdditionalGroups: []string{"finance"}}}
+		team.Reviewers = map[string]access.ReviewMember{
+			editor.Email: {
+				Email:            editor.Email,
+				Role:             "reviewer",
+				Subject:          editor.ID,
+				Group:            "operations",
+				AdditionalGroups: []string{"finance"},
+			},
+		}
 		s.Orgs[f.org].Teams[f.team] = team
 		return nil
 	}))
@@ -105,7 +133,9 @@ func TestTerminateStudioDraftLive(t *testing.T) {
 		f.g.ServeHTTP(response, r)
 		return response
 	}
-	data, err := os.ReadFile("../../../../studio/projects/workflows/src/app/features/builder/model/invoice-example.json")
+	data, err := os.ReadFile(
+		"../../../../studio/projects/workflows/src/app/features/builder/model/invoice-example.json",
+	)
 	require.NoError(t, err)
 	var sample model.Definition
 	require.NoError(t, json.Unmarshal(data, &sample))
@@ -119,7 +149,13 @@ func TestTerminateStudioDraftLive(t *testing.T) {
 			}
 			_, err := tenant.backend.SaveDraft(d)
 			require.NoError(t, err)
-			start := call("POST", "/api/v1/studio/definitions/"+d.ID+"/test", "admin", "", map[string]any{"definition": d, "input": input})
+			start := call(
+				"POST",
+				"/api/v1/studio/definitions/"+d.ID+"/test",
+				"admin",
+				"",
+				map[string]any{"definition": d, "input": input},
+			)
 			require.Equal(t, 201, start.Code, start.Body.String())
 			var started struct {
 				Workflow string `json:"workflow_id"`
@@ -130,26 +166,48 @@ func TestTerminateStudioDraftLive(t *testing.T) {
 			require.Eventually(t, func() bool {
 				if kind == "approval" {
 					response := call("GET", tasks, "editor", "finance", nil)
-					return response.Code == 200 && bytes.Contains(response.Body.Bytes(), []byte(started.Run)) && bytes.Contains(response.Body.Bytes(), []byte(`"draft_run":true`))
+					return response.Code == 200 &&
+						bytes.Contains(response.Body.Bytes(), []byte(started.Run)) &&
+						bytes.Contains(response.Body.Bytes(), []byte(`"draft_run":true`))
 				}
 				record, err := tenant.backend.GetRun(started.Workflow)
 				return err == nil && record.State != nil && record.State.PausedStep != nil
 			}, 18*time.Second, 150*time.Millisecond)
 			require.Equal(t, 403, call("GET", tasks, "editor", "unrelated", nil).Code)
-			require.NotContains(t, call("GET", tasks, "editor", "operations", nil).Body.String(), started.Run)
+			require.NotContains(
+				t,
+				call("GET", tasks, "editor", "operations", nil).Body.String(),
+				started.Run,
+			)
 			path := "/api/v1/studio/runs/" + started.Workflow + "/terminate"
 			stop := func(run, reason string) *httptest.ResponseRecorder {
-				return call("POST", path, "editor", "", map[string]string{"temporal_run_id": run, "reason": reason})
+				return call(
+					"POST",
+					path,
+					"editor",
+					"",
+					map[string]string{"temporal_run_id": run, "reason": reason},
+				)
 			}
 			require.Equal(t, 422, stop(started.Run, " ").Code)
 			require.Equal(t, 409, stop(uuid.NewString(), "wrong execution").Code)
 			res := stop(started.Run, "Duplicate invoice")
 			require.Equal(t, 200, res.Code, res.Body.String())
 			require.Equal(t, 409, stop(started.Run, "already closed").Code)
-			h := c.GetWorkflowHistory(ctx, started.Workflow, started.Run, false, enumspb.HISTORY_EVENT_FILTER_TYPE_CLOSE_EVENT)
+			h := c.GetWorkflowHistory(
+				ctx,
+				started.Workflow,
+				started.Run,
+				false,
+				enumspb.HISTORY_EVENT_FILTER_TYPE_CLOSE_EVENT,
+			)
 			event, err := h.Next()
 			require.NoError(t, err)
-			require.Equal(t, "Duplicate invoice", event.GetWorkflowExecutionTerminatedEventAttributes().GetReason())
+			require.Equal(
+				t,
+				"Duplicate invoice",
+				event.GetWorkflowExecutionTerminatedEventAttributes().GetReason(),
+			)
 			record, err := tenant.backend.GetRun(started.Workflow)
 			require.NoError(t, err)
 			require.Equal(t, "terminated", record.TemporalStatus)
@@ -164,7 +222,11 @@ func TestTerminateStudioDraftLive(t *testing.T) {
 				}
 			}
 			require.True(t, found)
-			require.NotContains(t, call("GET", tasks, "editor", "finance", nil).Body.String(), started.Run)
+			require.NotContains(
+				t,
+				call("GET", tasks, "editor", "finance", nil).Body.String(),
+				started.Run,
+			)
 		})
 	}
 }

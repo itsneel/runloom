@@ -11,16 +11,17 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/activities"
-	"github.com/itsneel/runloom/workflows/internal/engine"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/stretchr/testify/require"
 	enumspb "go.temporal.io/api/enums/v1"
 	historypb "go.temporal.io/api/history/v1"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
+
+	"github.com/itsneel/runloom/workflows/internal/activities"
+	"github.com/itsneel/runloom/workflows/internal/engine"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 // Opt in against an isolated local Temporal server. This creates only synthetic
@@ -39,17 +40,31 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 	queue := "runloom-test-" + team
 	data := t.TempDir()
 	openTeam := func(ctx context.Context, id string) (store.Backend, error) {
-		return store.OpenTeam(ctx, os.Getenv("RUNLOOM_TEST_DATABASE_DRIVER"), os.Getenv("RUNLOOM_TEST_DATABASE_URL"), "runloom_schedule_tests", data, id)
+		return store.OpenTeam(
+			ctx,
+			os.Getenv("RUNLOOM_TEST_DATABASE_DRIVER"),
+			os.Getenv("RUNLOOM_TEST_DATABASE_URL"),
+			"runloom_schedule_tests",
+			data,
+			id,
+		)
 	}
 	b, err := openTeam(ctx, team)
 	require.NoError(t, err)
 	defer b.Close(context.Background())
-	recorder := activities.RunRecorder{OpenTeam: func(ctx context.Context, id string) (activities.RecordingStore, error) { return openTeam(ctx, id) }}
+	recorder := activities.RunRecorder{
+		OpenTeam: func(ctx context.Context, id string) (activities.RecordingStore, error) {
+			return openTeam(ctx, id)
+		},
+	}
 	w := worker.New(c, queue, worker.Options{})
 	w.RegisterWorkflow(engine.RunloomWorkflow)
 	w.RegisterWorkflow(engine.RunloomChildTestWorkflow)
 	w.RegisterWorkflow(engine.RunloomDraftTestWorkflow)
-	w.RegisterActivityWithOptions(recorder.Record, activity.RegisterOptions{Name: "runloom.internal.record_run"})
+	w.RegisterActivityWithOptions(
+		recorder.Record,
+		activity.RegisterOptions{Name: "runloom.internal.record_run"},
+	)
 	w.RegisterActivityWithOptions(activities.Echo, activity.RegisterOptions{Name: "runloom.echo"})
 	require.NoError(t, w.Start())
 	defer w.Stop()
@@ -67,9 +82,47 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 		require.Equal(t, status, result.Code, result.Body.String())
 		return result
 	}
-	child := model.Definition{SchemaVersion: "1.0", ID: "child", Name: "Child", InputSchema: map[string]any{"type": "object", "required": []any{"value"}}, Steps: []model.Step{{ID: "gate", Type: "callback", CallbackKey: "ready", Prompt: "Await callback", OnTimeout: "fail"}}, Output: map[string]any{"value": "${input.value}", "approved": "${steps.gate.output.payload.approved}", "child_run_id": "${run.run_id}"}}
+	child := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "child",
+		Name:          "Child",
+		InputSchema:   map[string]any{"type": "object", "required": []any{"value"}},
+		Steps: []model.Step{
+			{
+				ID:          "gate",
+				Type:        "callback",
+				CallbackKey: "ready",
+				Prompt:      "Await callback",
+				OnTimeout:   "fail",
+			},
+		},
+		Output: map[string]any{
+			"value":        "${input.value}",
+			"approved":     "${steps.gate.output.payload.approved}",
+			"child_run_id": "${run.run_id}",
+		},
+	}
 	child.Kind = "child"
-	parent := model.Definition{SchemaVersion: "1.0", ID: "parent", Name: "Parent", Steps: []model.Step{{ID: "child-call", Type: "subworkflow", DefinitionID: "child", Version: 1, With: map[string]any{"value": "${input.value}"}}}, Output: map[string]any{"value": "${steps.child-call.output.value}", "approved": "${steps.child-call.output.approved}", "child_run_id": "${steps.child-call.output.child_run_id}", "run_id": "${run.run_id}"}}
+	parent := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "parent",
+		Name:          "Parent",
+		Steps: []model.Step{
+			{
+				ID:           "child-call",
+				Type:         "subworkflow",
+				DefinitionID: "child",
+				Version:      1,
+				With:         map[string]any{"value": "${input.value}"},
+			},
+		},
+		Output: map[string]any{
+			"value":        "${steps.child-call.output.value}",
+			"approved":     "${steps.child-call.output.approved}",
+			"child_run_id": "${steps.child-call.output.child_run_id}",
+			"run_id":       "${run.run_id}",
+		},
+	}
 	publish := func(value model.Definition) {
 		call("POST", "/api/v1/studio/definitions", value, 200)
 		call("POST", "/api/v1/studio/definitions/"+value.ID+"/publish", map[string]any{}, 200)
@@ -78,15 +131,38 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 	// Use a terminal child for this probe so the test needs no external callback.
 	draftChild := child
 	draftChild.ID = "saved-child"
-	draftChild.Steps = []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo", With: map[string]any{"value": "${input.value}"}}}
+	draftChild.Steps = []model.Step{
+		{
+			ID:       "echo",
+			Type:     "activity",
+			Activity: "runloom.echo",
+			With:     map[string]any{"value": "${input.value}"},
+		},
+	}
 	draftChild.Output = "${steps.echo.output}"
 	draftParent := parent
 	draftParent.ID = "saved-parent"
-	draftParent.Steps = []model.Step{{ID: "call", Type: "subworkflow", DefinitionID: draftChild.ID, Version: 0, With: map[string]any{"value": "${input.value}"}}}
+	draftParent.Steps = []model.Step{
+		{
+			ID:           "call",
+			Type:         "subworkflow",
+			DefinitionID: draftChild.ID,
+			Version:      0,
+			With:         map[string]any{"value": "${input.value}"},
+		},
+	}
 	draftParent.Output = "${steps.call.output}"
 	call("POST", "/api/v1/studio/definitions", draftChild, 200)
 	call("POST", "/api/v1/studio/definitions", draftParent, 200)
-	testResponseDraft := call("POST", "/api/v1/studio/definitions/saved-parent/test", map[string]any{"definition": draftParent, "input": map[string]any{"value": "draft-child-ok"}}, 201)
+	testResponseDraft := call(
+		"POST",
+		"/api/v1/studio/definitions/saved-parent/test",
+		map[string]any{
+			"definition": draftParent,
+			"input":      map[string]any{"value": "draft-child-ok"},
+		},
+		201,
+	)
 	var draftRun struct {
 		ID string `json:"workflow_id"`
 	}
@@ -102,16 +178,42 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 	require.Equal(t, 1, pinned.Steps[0].Version)
 	publish(child)
 	publish(parent)
-	call("POST", "/api/v1/studio/runs", map[string]any{"definition_id": "child", "input": map[string]any{"value": "blocked"}}, 422)
+	call(
+		"POST",
+		"/api/v1/studio/runs",
+		map[string]any{"definition_id": "child", "input": map[string]any{"value": "blocked"}},
+		422,
+	)
 	call("POST", "/api/v1/studio/webhooks/child/anything", map[string]any{}, 422)
-	call("POST", "/api/v1/studio/schedules", scheduleRequest{Name: "Blocked child", DefinitionID: "child", Version: 1, IntervalSeconds: 60, Input: map[string]any{"value": "blocked"}}, 422)
+	call(
+		"POST",
+		"/api/v1/studio/schedules",
+		scheduleRequest{
+			Name:            "Blocked child",
+			DefinitionID:    "child",
+			Version:         1,
+			IntervalSeconds: 60,
+			Input:           map[string]any{"value": "blocked"},
+		},
+		422,
+	)
 	// Studio tests have an independent workflow ID and retain callback controls.
-	testResponse := call("POST", "/api/v1/studio/definitions/child/test", map[string]any{"version": 1, "input": map[string]any{"value": "studio-test"}}, 201)
+	testResponse := call(
+		"POST",
+		"/api/v1/studio/definitions/child/test",
+		map[string]any{"version": 1, "input": map[string]any{"value": "studio-test"}},
+		201,
+	)
 	var testRun struct {
 		ID string `json:"workflow_id"`
 	}
 	require.NoError(t, json.Unmarshal(testResponse.Body.Bytes(), &testRun))
-	call("POST", "/api/v1/studio/callbacks/"+testRun.ID+"/gate", map[string]any{"payload": map[string]any{"approved": true}}, 200)
+	call(
+		"POST",
+		"/api/v1/studio/callbacks/"+testRun.ID+"/gate",
+		map[string]any{"payload": map[string]any{"approved": true}},
+		200,
+	)
 	var testResult model.RunResult
 	require.NoError(t, c.GetWorkflow(ctx, testRun.ID, "").Get(ctx, &testResult))
 	require.Equal(t, "studio-test", testResult.Output.(map[string]any)["value"])
@@ -122,7 +224,13 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 	require.True(t, testRecord.State.IsTest)
 	require.Empty(t, testRecord.State.ParentWorkflowID)
 	testHistory := &historypb.History{}
-	testIterator := c.GetWorkflowHistory(ctx, testRun.ID, "", false, enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+	testIterator := c.GetWorkflowHistory(
+		ctx,
+		testRun.ID,
+		"",
+		false,
+		enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT,
+	)
 	for testIterator.HasNext() {
 		event, err := testIterator.Next()
 		require.NoError(t, err)
@@ -132,10 +240,29 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 	testReplay.RegisterWorkflow(engine.RunloomChildTestWorkflow)
 	require.NoError(t, testReplay.ReplayWorkflowHistory(nil, testHistory))
 	for _, kind := range []string{"main", "child"} {
-		draft := model.Definition{SchemaVersion: "1.0", ID: "draft-" + kind, Kind: kind, Name: "Unpublished test", Steps: []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo", With: map[string]any{"value": "${input.value}"}}}, Output: "${steps.echo.output}"}
+		draft := model.Definition{
+			SchemaVersion: "1.0",
+			ID:            "draft-" + kind,
+			Kind:          kind,
+			Name:          "Unpublished test",
+			Steps: []model.Step{
+				{
+					ID:       "echo",
+					Type:     "activity",
+					Activity: "runloom.echo",
+					With:     map[string]any{"value": "${input.value}"},
+				},
+			},
+			Output: "${steps.echo.output}",
+		}
 		_, err := b.SaveDraft(draft)
 		require.NoError(t, err)
-		response := call("POST", "/api/v1/studio/definitions/"+draft.ID+"/test", map[string]any{"definition": draft, "input": map[string]any{"value": "draft-snapshot"}}, 201)
+		response := call(
+			"POST",
+			"/api/v1/studio/definitions/"+draft.ID+"/test",
+			map[string]any{"definition": draft, "input": map[string]any{"value": "draft-snapshot"}},
+			201,
+		)
 		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &testRun))
 		require.NoError(t, c.GetWorkflow(ctx, testRun.ID, "").Get(ctx, &testResult))
 		require.Equal(t, "draft-snapshot", testResult.Output.(map[string]any)["value"])
@@ -145,7 +272,13 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 		require.Equal(t, "draft_test", record.TriggerType)
 		require.True(t, record.State.IsTest)
 		history := &historypb.History{}
-		it := c.GetWorkflowHistory(ctx, testRun.ID, "", false, enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+		it := c.GetWorkflowHistory(
+			ctx,
+			testRun.ID,
+			"",
+			false,
+			enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT,
+		)
 		for it.HasNext() {
 			event, err := it.Next()
 			require.NoError(t, err)
@@ -168,14 +301,43 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 			_ = c.ScheduleClient().GetHandle(context.Background(), id).Delete(context.Background())
 		}
 	}()
-	scheduled := create(scheduleRequest{Name: "Paused interval", DefinitionID: "parent", Version: 1, IntervalSeconds: 3600, Paused: true, Input: map[string]any{"value": "pinned"}})
+	scheduled := create(
+		scheduleRequest{
+			Name:            "Paused interval",
+			DefinitionID:    "parent",
+			Version:         1,
+			IntervalSeconds: 3600,
+			Paused:          true,
+			Input:           map[string]any{"value": "pinned"},
+		},
+	)
 	scheduleIDs = append(scheduleIDs, scheduled.ID)
-	calendar := create(scheduleRequest{Name: "Calendar", DefinitionID: "parent", Version: 1, Cron: "0 9 * * 1-5", TimeZone: "Asia/Kolkata", Paused: true, Input: map[string]any{"value": "calendar"}})
+	calendar := create(
+		scheduleRequest{
+			Name:         "Calendar",
+			DefinitionID: "parent",
+			Version:      1,
+			Cron:         "0 9 * * 1-5",
+			TimeZone:     "Asia/Kolkata",
+			Paused:       true,
+			Input:        map[string]any{"value": "calendar"},
+		},
+	)
 	scheduleIDs = append(scheduleIDs, calendar.ID)
 	calendarDescription, err := c.ScheduleClient().GetHandle(ctx, calendar.ID).Describe(ctx)
 	require.NoError(t, err)
 	require.Equal(t, "Asia/Kolkata", calendarDescription.Schedule.Spec.TimeZoneName)
-	call("POST", "/api/v1/studio/schedules", scheduleRequest{Name: "Invalid cron", DefinitionID: "parent", Version: 1, Cron: "99 99 * * *"}, 422)
+	call(
+		"POST",
+		"/api/v1/studio/schedules",
+		scheduleRequest{
+			Name:         "Invalid cron",
+			DefinitionID: "parent",
+			Version:      1,
+			Cron:         "99 99 * * *",
+		},
+		422,
+	)
 	// Later child publication must not change this schedule's pinned dependency.
 	child.Output = map[string]any{"value": "NEW VERSION"}
 	publish(child)
@@ -223,14 +385,23 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 		v, err := c.ScheduleClient().GetHandle(ctx, scheduled.ID).Describe(ctx)
 		return err == nil && v.Info.NumActionsSkippedOverlap > 0
 	}, 10*time.Second, 100*time.Millisecond)
-	call("POST", "/api/v1/studio/callbacks/"+childID+"/gate", map[string]any{"payload": map[string]any{"approved": true}}, 200)
+	call(
+		"POST",
+		"/api/v1/studio/callbacks/"+childID+"/gate",
+		map[string]any{"payload": map[string]any{"approved": true}},
+		200,
+	)
 	var result model.RunResult
 	require.NoError(t, c.GetWorkflow(ctx, parentID, "").Get(ctx, &result))
 	require.Equal(t, "pinned", result.Output.(map[string]any)["value"])
 	require.Equal(t, true, result.Output.(map[string]any)["approved"])
 	parentDesc, err := c.DescribeWorkflowExecution(ctx, parentID, "")
 	require.NoError(t, err)
-	require.Equal(t, parentDesc.WorkflowExecutionInfo.Execution.RunId, result.Output.(map[string]any)["run_id"])
+	require.Equal(
+		t,
+		parentDesc.WorkflowExecutionInfo.Execution.RunId,
+		result.Output.(map[string]any)["run_id"],
+	)
 	require.Equal(t, childRecord.TemporalRunID, result.Output.(map[string]any)["child_run_id"])
 	require.NotEqual(t, childRecord.TemporalRunID, parentDesc.WorkflowExecutionInfo.Execution.RunId)
 	for _, id := range []string{parentID, childID} {
@@ -265,12 +436,35 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 	call("POST", "/api/v1/studio/schedules/"+scheduled.ID+"/pause", nil, 200)
 	call("GET", "/api/v1/studio/schedules/"+scheduled.ID, nil, 200)
 	require.Eventually(t, func() bool {
-		return strings.Contains(call("GET", "/api/v1/studio/schedules", nil, 200).Body.String(), scheduled.ID)
+		return strings.Contains(
+			call("GET", "/api/v1/studio/schedules", nil, 200).Body.String(),
+			scheduled.ID,
+		)
 	}, 10*time.Second, 200*time.Millisecond)
 	// One-time execution must start automatically, not through Trigger.
-	simple := model.Definition{SchemaVersion: "1.0", ID: "simple", Name: "Simple", Steps: []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo", With: map[string]any{"ok": true}}}, Output: "${steps.echo.output}"}
+	simple := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "simple",
+		Name:          "Simple",
+		Steps: []model.Step{
+			{
+				ID:       "echo",
+				Type:     "activity",
+				Activity: "runloom.echo",
+				With:     map[string]any{"ok": true},
+			},
+		},
+		Output: "${steps.echo.output}",
+	}
 	publish(simple)
-	once := create(scheduleRequest{Name: "Once", DefinitionID: "simple", Version: 1, At: time.Now().Add(3 * time.Second).Format(time.RFC3339)})
+	once := create(
+		scheduleRequest{
+			Name:         "Once",
+			DefinitionID: "simple",
+			Version:      1,
+			At:           time.Now().Add(3 * time.Second).Format(time.RFC3339),
+		},
+	)
 	scheduleIDs = append(scheduleIDs, once.ID)
 	var onceID string
 	require.Eventually(t, func() bool {
@@ -289,7 +483,16 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 	require.NoError(t, c.GetWorkflow(ctx, onceID, "").Get(ctx, &result))
 	require.Equal(t, true, result.Output.(map[string]any)["ok"])
 	// Parent cancellation closes its active child, including callback waits.
-	started := call("POST", "/api/v1/studio/runs", map[string]any{"definition_id": "parent", "version": 1, "input": map[string]any{"value": "cancel"}}, 201)
+	started := call(
+		"POST",
+		"/api/v1/studio/runs",
+		map[string]any{
+			"definition_id": "parent",
+			"version":       1,
+			"input":         map[string]any{"value": "cancel"},
+		},
+		201,
+	)
 	var run struct {
 		ID string `json:"workflow_id"`
 	}
@@ -315,25 +518,56 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 	require.Error(t, c.GetWorkflow(ctx, run.ID, "").Get(ctx, nil))
 	require.Eventually(t, func() bool {
 		d, err := c.DescribeWorkflowExecution(ctx, cancelChild, "")
-		return err == nil && d.WorkflowExecutionInfo.Status != enumspb.WORKFLOW_EXECUTION_STATUS_RUNNING
+		return err == nil &&
+			d.WorkflowExecutionInfo.Status != enumspb.WORKFLOW_EXECUTION_STATUS_RUNNING
 	}, 10*time.Second, 100*time.Millisecond)
 	// Invalid mapped input remains in history, but no user child step runs.
 	parent.ID = "invalid-parent"
 	parent.Steps[0].With = map[string]any{}
 	publish(parent)
-	started = call("POST", "/api/v1/studio/runs", map[string]any{"definition_id": "invalid-parent", "input": map[string]any{}}, 201)
+	started = call(
+		"POST",
+		"/api/v1/studio/runs",
+		map[string]any{"definition_id": "invalid-parent", "input": map[string]any{}},
+		201,
+	)
 	require.NoError(t, json.Unmarshal(started.Body.Bytes(), &run))
 	require.ErrorContains(t, c.GetWorkflow(ctx, run.ID, "").Get(ctx, nil), "InvalidInput")
 	call("DELETE", "/api/v1/studio/schedules/"+scheduled.ID, nil, http.StatusOK)
 	call("GET", "/api/v1/studio/schedules/"+scheduled.ID, nil, http.StatusNotFound)
 	t.Run("retirement blocks new executions and preserves existing runs", func(t *testing.T) {
-		gate := model.Definition{SchemaVersion: "1.0", ID: "retirement-review", Name: "Retirement review", Steps: []model.Step{{ID: "review", Type: "callback", CallbackKey: "ready", Prompt: "Ready?", OnTimeout: "fail"}}}
+		gate := model.Definition{
+			SchemaVersion: "1.0",
+			ID:            "retirement-review",
+			Name:          "Retirement review",
+			Steps: []model.Step{
+				{
+					ID:          "review",
+					Type:        "callback",
+					CallbackKey: "ready",
+					Prompt:      "Ready?",
+					OnTimeout:   "fail",
+				},
+			},
+		}
 		publish(gate)
 		gate.Name = "Retirement review v2"
 		publish(gate)
-		queued := create(scheduleRequest{Name: "Retirement verification", DefinitionID: gate.ID, Version: 1, IntervalSeconds: 3600})
+		queued := create(
+			scheduleRequest{
+				Name:            "Retirement verification",
+				DefinitionID:    gate.ID,
+				Version:         1,
+				IntervalSeconds: 3600,
+			},
+		)
 		defer c.ScheduleClient().GetHandle(ctx, queued.ID).Delete(ctx)
-		start := call("POST", "/api/v1/studio/runs", map[string]any{"definition_id": gate.ID, "version": 1}, 201)
+		start := call(
+			"POST",
+			"/api/v1/studio/runs",
+			map[string]any{"definition_id": gate.ID, "version": 1},
+			201,
+		)
 		var active struct {
 			ID string `json:"workflow_id"`
 		}
@@ -356,10 +590,20 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 		gate.Name = "Retirement review v3"
 		publish(gate)
 		for _, v := range []int{1, 2, 3} {
-			result := call("POST", "/api/v1/studio/runs", map[string]any{"definition_id": gate.ID, "version": v}, 422)
+			result := call(
+				"POST",
+				"/api/v1/studio/runs",
+				map[string]any{"definition_id": gate.ID, "version": v},
+				422,
+			)
 			require.Contains(t, result.Body.String(), "retired")
 		}
-		call("POST", path+"/test", map[string]any{"definition": gate, "input": map[string]any{}}, 422)
+		call(
+			"POST",
+			path+"/test",
+			map[string]any{"definition": gate, "input": map[string]any{}},
+			422,
+		)
 		result := call("GET", path+"/history?limit=1", nil, 200)
 		var history struct {
 			Retired            bool
@@ -369,8 +613,12 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 		require.True(t, history.Retired)
 		require.Len(t, history.Publishes, 3)
 		require.Len(t, history.Commits, 1)
-		call("POST", "/api/v1/studio/callbacks/"+active.ID+"/review", map[string]any{"payload": map[string]any{"approved": true}}, 200)
+		call(
+			"POST",
+			"/api/v1/studio/callbacks/"+active.ID+"/review",
+			map[string]any{"payload": map[string]any{"approved": true}},
+			200,
+		)
 		require.NoError(t, c.GetWorkflow(ctx, active.ID, "").Get(ctx, nil))
 	})
-
 }

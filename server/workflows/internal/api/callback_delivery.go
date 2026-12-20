@@ -11,12 +11,13 @@ import (
 	"os"
 	"time"
 
+	"go.temporal.io/api/serviceerror"
+	"go.temporal.io/sdk/client"
+
 	"github.com/itsneel/runloom/workflows/internal/consumer"
 	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"go.temporal.io/api/serviceerror"
-	"go.temporal.io/sdk/client"
 )
 
 type deliveryBatch struct {
@@ -29,16 +30,35 @@ type deliveryBatch struct {
 	until   time.Time
 }
 
-func (s *Server) callbackUpdateResult(ctx context.Context, scope uploadScope, digest string) (bool, error) {
+func (s *Server) callbackUpdateResult(
+	ctx context.Context,
+	scope uploadScope,
+	digest string,
+) (bool, error) {
 	lookup, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	handle := s.temporal.GetWorkflowUpdateHandle(client.GetWorkflowUpdateHandleOptions{WorkflowID: scope.Run, RunID: scope.Execution, UpdateID: "callback-" + digest})
+	handle := s.temporal.GetWorkflowUpdateHandle(
+		client.GetWorkflowUpdateHandleOptions{
+			WorkflowID: scope.Run,
+			RunID:      scope.Execution,
+			UpdateID:   "callback-" + digest,
+		},
+	)
 	var applied bool
 	err := handle.Get(lookup, &applied)
 	return applied, err
 }
 
-func (g *Gateway) finishCallback(w http.ResponseWriter, r *http.Request, s *Server, scope uploadScope, run consumer.Run, ids []string, raw json.RawMessage, payload any) error {
+func (g *Gateway) finishCallback(
+	w http.ResponseWriter,
+	r *http.Request,
+	s *Server,
+	scope uploadScope,
+	run consumer.Run,
+	ids []string,
+	raw json.RawMessage,
+	payload any,
+) error {
 	ctx := r.Context()
 	if len(ids) > 10 {
 		return badTicket()
@@ -57,7 +77,8 @@ func (g *Gateway) finishCallback(w http.ResponseWriter, r *http.Request, s *Serv
 	tickets := make([]uploadTicket, 0, len(ids))
 	for _, id := range ids {
 		t, ok := items[id]
-		if !ok || t.Scope != scope || t.File.ID != id || seen[id] || t.Receipt != "" && t.Receipt != digest {
+		if !ok || t.Scope != scope || t.File.ID != id || seen[id] ||
+			t.Receipt != "" && t.Receipt != digest {
 			return badTicket()
 		}
 		if !time.Now().Before(t.Expires) {
@@ -97,10 +118,17 @@ func (g *Gateway) finishCallback(w http.ResponseWriter, r *http.Request, s *Serv
 	if err != nil {
 		return err
 	}
-	delivery := model.CallbackDelivery{StepID: scope.Step, Instance: gate.Instance, Actor: "service-account:" + scope.Client, Payload: payload, Location: dst.conn.Location()}
+	delivery := model.CallbackDelivery{
+		StepID:   scope.Step,
+		Instance: gate.Instance,
+		Actor:    "service-account:" + scope.Client,
+		Payload:  payload,
+		Location: dst.conn.Location(),
+	}
 	remaining := dst.limit
 	for _, t := range tickets {
-		if t.Instance != gate.Instance || t.Location != delivery.Location || t.File.ConnectionID != u.ConnectionID {
+		if t.Instance != gate.Instance || t.Location != delivery.Location ||
+			t.File.ConnectionID != u.ConnectionID {
 			return badTicket()
 		}
 		if t.File.Size > remaining || u.MaxBytes > 0 && t.File.Size > u.MaxBytes {
@@ -114,7 +142,15 @@ func (g *Gateway) finishCallback(w http.ResponseWriter, r *http.Request, s *Serv
 		return err
 	}
 	defer release()
-	batch := deliveryBatch{scope: scope, tickets: tickets, policy: u, update: delivery, ids: ids, digest: digest, until: until}
+	batch := deliveryBatch{
+		scope:   scope,
+		tickets: tickets,
+		policy:  u,
+		update:  delivery,
+		ids:     ids,
+		digest:  digest,
+		until:   until,
+	}
 	err = dst.withVerifiedFiles(ctx, tickets, func(verified []*os.File) error {
 		return g.promoteDelivery(ctx, s, dst, batch, verified)
 	})
@@ -124,19 +160,38 @@ func (g *Gateway) finishCallback(w http.ResponseWriter, r *http.Request, s *Serv
 	if err = g.recordDelivery(ctx, scope, ids, digest); err != nil {
 		return err
 	}
-	s.audit(store.AuditEvent{WorkflowID: scope.Run, DefinitionID: run.DefinitionID, EventType: "callback.received", StepID: scope.Step, Actor: delivery.Actor})
+	s.audit(
+		store.AuditEvent{
+			WorkflowID:   scope.Run,
+			DefinitionID: run.DefinitionID,
+			EventType:    "callback.received",
+			StepID:       scope.Step,
+			Actor:        delivery.Actor,
+		},
+	)
 	writeJSON(w, 202, map[string]bool{"accepted": true})
 	return nil
 }
 
-func (g *Gateway) claimDelivery(ctx context.Context, scope uploadScope, instance uint64, ids []string) (time.Time, func(), error) {
+func (g *Gateway) claimDelivery(
+	ctx context.Context,
+	scope uploadScope,
+	instance uint64,
+	ids []string,
+) (time.Time, func(), error) {
 	// Only one replica can promote files for an occurrence. Release on return
 	// and expire the reservation if the process dies mid-transfer.
 	until := time.Now().Add(5 * time.Minute)
 	err := g.changeUploads(ctx, scope.key(), func(current map[string]uploadTicket) error {
 		for _, t := range current {
-			if t.Scope == scope && t.Instance == instance && (t.Receipt != "" || time.Now().Before(t.WritingUntil)) {
-				return cerror(409, "delivery_in_progress", "Callback delivery is in progress or already accepted. Check the run before retrying.")
+			if t.Scope == scope && t.Instance == instance &&
+				(t.Receipt != "" || time.Now().Before(t.WritingUntil)) {
+				return cerror(
+					409,
+					"delivery_in_progress",
+					"Callback delivery is in progress or already accepted. Check the run "+
+						"before retrying.",
+				)
 			}
 		}
 		for _, id := range ids {
@@ -167,7 +222,11 @@ func (g *Gateway) claimDelivery(ctx context.Context, scope uploadScope, instance
 	}, nil
 }
 
-func (dst uploadStorage) withVerifiedFiles(ctx context.Context, tickets []uploadTicket, deliver func([]*os.File) error) error {
+func (dst uploadStorage) withVerifiedFiles(
+	ctx context.Context,
+	tickets []uploadTicket,
+	deliver func([]*os.File) error,
+) error {
 	verified := make([]*os.File, 0, len(tickets))
 	// Check every upload before promoting any file. A delegated staging URL
 	// must never point at a path that can change accepted workflow evidence.
@@ -179,9 +238,22 @@ func (dst uploadStorage) withVerifiedFiles(ctx context.Context, tickets []upload
 		defer os.Remove(tmp.Name())
 		defer tmp.Close()
 		h := sha256.New()
-		err = filenode.Download(ctx, dst.conn, dst.team, dst.secret, dst.root, dst.operation("read", t.File.ID), t.File.Size, io.MultiWriter(tmp, h))
+		err = filenode.Download(
+			ctx,
+			dst.conn,
+			dst.team,
+			dst.secret,
+			dst.root,
+			dst.operation("read", t.File.ID),
+			t.File.Size,
+			io.MultiWriter(tmp, h),
+		)
 		if err != nil {
-			return cerror(409, "upload_unavailable", "Check the uploaded object, its size and storage read access.")
+			return cerror(
+				409,
+				"upload_unavailable",
+				"Check the uploaded object, its size and storage read access.",
+			)
 		}
 		size, err := tmp.Seek(0, io.SeekCurrent)
 		if err != nil || size != t.File.Size || hex.EncodeToString(h.Sum(nil)) != t.File.SHA256 {
@@ -193,7 +265,13 @@ func (dst uploadStorage) withVerifiedFiles(ctx context.Context, tickets []upload
 	return deliver(verified)
 }
 
-func (g *Gateway) markDeliveryAttempt(ctx context.Context, scope uploadScope, ids []string, digest string, until time.Time) error {
+func (g *Gateway) markDeliveryAttempt(
+	ctx context.Context,
+	scope uploadScope,
+	ids []string,
+	digest string,
+	until time.Time,
+) error {
 	return g.changeUploads(ctx, scope.key(), func(items map[string]uploadTicket) error {
 		for _, id := range ids {
 			t := items[id]
@@ -207,7 +285,13 @@ func (g *Gateway) markDeliveryAttempt(ctx context.Context, scope uploadScope, id
 	})
 }
 
-func (g *Gateway) promoteDelivery(ctx context.Context, s *Server, dst uploadStorage, batch deliveryBatch, verified []*os.File) error {
+func (g *Gateway) promoteDelivery(
+	ctx context.Context,
+	s *Server,
+	dst uploadStorage,
+	batch deliveryBatch,
+	verified []*os.File,
+) error {
 	u := batch.policy
 	// Failures before dispatch can discard the new objects. An uncertain
 	// Temporal result must never trigger deletion of possibly accepted evidence.
@@ -221,15 +305,37 @@ func (g *Gateway) promoteDelivery(ctx context.Context, s *Server, dst uploadStor
 		defer cancel()
 		for _, op := range promoted {
 			op.Action = "delete"
-			_, _ = filenode.Execute(cleanup, dst.conn, dst.team, dst.secret, dst.root, op, dst.limit)
+			_, _ = filenode.Execute(
+				cleanup,
+				dst.conn,
+				dst.team,
+				dst.secret,
+				dst.root,
+				op,
+				dst.limit,
+			)
 		}
 	}()
 	for i, t := range batch.tickets {
 		if !time.Now().Before(t.Expires) {
 			return expiredTicket()
 		}
-		op := filenode.Operation{Action: "write", ConnectionID: u.ConnectionID, Path: t.File.Path, AllowedExtensions: []string{u.Extension(t.File.Name)}}
-		if err := filenode.Upload(ctx, dst.conn, dst.team, dst.secret, dst.root, op, t.File.Size, verified[i]); err != nil {
+		op := filenode.Operation{
+			Action:            "write",
+			ConnectionID:      u.ConnectionID,
+			Path:              t.File.Path,
+			AllowedExtensions: []string{u.Extension(t.File.Name)},
+		}
+		if err := filenode.Upload(
+			ctx,
+			dst.conn,
+			dst.team,
+			dst.secret,
+			dst.root,
+			op,
+			t.File.Size,
+			verified[i],
+		); err != nil {
 			return err
 		}
 		if t.Attempt == "" {
@@ -237,7 +343,13 @@ func (g *Gateway) promoteDelivery(ctx context.Context, s *Server, dst uploadStor
 		}
 	}
 
-	if err := g.markDeliveryAttempt(ctx, batch.scope, batch.ids, batch.digest, batch.until); err != nil {
+	if err := g.markDeliveryAttempt(
+		ctx,
+		batch.scope,
+		batch.ids,
+		batch.digest,
+		batch.until,
+	); err != nil {
 		return err
 	}
 	dispatched = true
@@ -255,7 +367,11 @@ func (g *Gateway) promoteDelivery(ctx context.Context, s *Server, dst uploadStor
 		// update wasn't committed before rolling back any final objects.
 		check, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		desc, describeErr := s.temporal.DescribeWorkflowExecution(check, batch.scope.Run, batch.scope.Execution)
+		desc, describeErr := s.temporal.DescribeWorkflowExecution(
+			check,
+			batch.scope.Run,
+			batch.scope.Execution,
+		)
 		if describeErr != nil || desc.GetWorkflowExecutionInfo().GetCloseTime() == nil {
 			return err
 		}
@@ -277,7 +393,13 @@ func (g *Gateway) promoteDelivery(ctx context.Context, s *Server, dst uploadStor
 
 	return nil
 }
-func (g *Gateway) recordDelivery(ctx context.Context, scope uploadScope, ids []string, digest string) error {
+
+func (g *Gateway) recordDelivery(
+	ctx context.Context,
+	scope uploadScope,
+	ids []string,
+	digest string,
+) error {
 	return g.changeUploads(ctx, scope.key(), func(items map[string]uploadTicket) error {
 		for _, id := range ids {
 			t := items[id]
@@ -308,7 +430,13 @@ func (g *Gateway) SweepCallbackUploads() {
 		}
 	}
 }
-func (g *Gateway) cleanUploads(ctx context.Context, svc *runFileStorage, key string, now time.Time) {
+
+func (g *Gateway) cleanUploads(
+	ctx context.Context,
+	svc *runFileStorage,
+	key string,
+	now time.Time,
+) {
 	items, _, err := g.uploads(ctx, key)
 	if err != nil {
 		return
@@ -320,7 +448,15 @@ func (g *Gateway) cleanUploads(ctx context.Context, svc *runFileStorage, key str
 		}
 		dst, err := svc.uploadStorage(ctx, t.Scope, t.File.ConnectionID)
 		if err == nil && dst.conn.Location() == t.Location {
-			_, err = filenode.Execute(ctx, dst.conn, dst.team, dst.secret, dst.root, dst.operation("delete", id), dst.limit)
+			_, err = filenode.Execute(
+				ctx,
+				dst.conn,
+				dst.team,
+				dst.secret,
+				dst.root,
+				dst.operation("delete", id),
+				dst.limit,
+			)
 			if err == nil || os.IsNotExist(err) {
 				removed[id] = true
 			}

@@ -2,15 +2,16 @@ package webhooks
 
 import (
 	"encoding/base64"
-	"github.com/itsneel/runloom/workflows/internal/access"
 	"os"
 	"testing"
 	"time"
+
+	"github.com/itsneel/runloom/workflows/internal/access"
 )
 
 func TestSigningAndIsolation(t *testing.T) {
 	file := t.TempDir() + "/key"
-	if err := os.WriteFile(file, make([]byte, 32), 0600); err != nil {
+	if err := os.WriteFile(file, make([]byte, 32), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	vault, _ := access.NewSecretVault(nil, file)
@@ -26,13 +27,20 @@ func TestSigningAndIsolation(t *testing.T) {
 	if _, err = vault.OpenWebhook("b", d.ID, d.Key); err == nil {
 		t.Fatal("cross team")
 	}
-	if _, err = d.Rotate(vault, "a", "", time.Hour); err != nil || d.Previous == "" || d.Key == d.Previous {
+	if _, err = d.Rotate(
+		vault,
+		"a",
+		"",
+		time.Hour,
+	); err != nil || d.Previous == "" ||
+		d.Key == d.Previous {
 		t.Fatal("rotation")
 	}
 	if sign(k, "1", "2", []byte("{}")) == sign(k, "1", "2", []byte("{ }")) {
 		t.Fatal("signature must cover exact bytes")
 	}
 }
+
 func TestHeaderProtection(t *testing.T) {
 	d := Destination{Name: "target", URL: "https://example.org", Status: "active"}
 	if err := d.Validate(); err != nil {
@@ -51,7 +59,12 @@ func TestHexSigningFormat(t *testing.T) {
 	if got := config.signature(make([]byte, 32), "ignored", "0", []byte("{}")); got != want {
 		t.Fatal("raw body signature did not match the known vector")
 	}
-	d := Destination{Name: "Receiver", URL: "https://example.org", Status: "active", Signing: config}
+	d := Destination{
+		Name:    "Receiver",
+		URL:     "https://example.org",
+		Status:  "active",
+		Signing: config,
+	}
 	if err := d.Validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +85,20 @@ func TestHexSigningFormat(t *testing.T) {
 }
 
 func TestSignatureSettings(t *testing.T) {
-	for _, name := range []string{"Webhook-Id", "Webhook-Timestamp", "Content-Length", "X-Runloom-Event", "Cookie", "Connection", "Authorization", "Content-Type", "bad header", "host", "Idempotency-Key", ""} {
+	for _, name := range []string{
+		"Webhook-Id",
+		"Webhook-Timestamp",
+		"Content-Length",
+		"X-Runloom-Event",
+		"Cookie",
+		"Connection",
+		"Authorization",
+		"Content-Type",
+		"bad header",
+		"host",
+		"Idempotency-Key",
+		"",
+	} {
 		s := DefaultSigning()
 		s.Header = name
 		if s.validate() == nil {

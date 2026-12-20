@@ -35,7 +35,8 @@ func (s *Server) Run(ctx context.Context) {
 			if j.Status == "running" {
 				if time.Now().After(j.Deadline) {
 					j.Status = "interrupted"
-					j.Error = "Response interrupted by service restart or timeout. Partial response saved; send a new message to continue."
+					j.Error = "Response interrupted by service restart or timeout. Partial " +
+						"response saved; send a new message to continue."
 					j.UpdatedAt = time.Now().UTC()
 					_ = s.Store.Save(ctx, &c)
 				}
@@ -60,10 +61,13 @@ func (s *Server) Run(ctx context.Context) {
 				continue
 			}
 			wg.Add(1)
-			go func(c Conversation) { defer wg.Done(); defer func() { <-slots }(); s.work(ctx, c) }(c)
+			go func(c Conversation) { defer wg.Done(); defer func() { <-slots }(); s.work(ctx, c) }(
+				c,
+			)
 		}
 	}
 }
+
 func (s *Server) work(parent context.Context, c Conversation) {
 	ctx, cancel := context.WithTimeout(parent, ResponseTimeout)
 	defer cancel()
@@ -105,7 +109,9 @@ func (s *Server) work(parent context.Context, c Conversation) {
 			break
 		}
 		for _, m := range c.Messages {
-			if m.JobID == j.ID && (m.Role == "user" || (j.Status == "completed" && (j.Model != "" || j.Kind == "approval_starter"))) {
+			if m.JobID == j.ID &&
+				(m.Role == "user" || (j.Status == "completed" && (j.Model != "" ||
+					j.Kind == "approval_starter"))) {
 				messages = append(messages, m)
 			}
 		}
@@ -142,40 +148,61 @@ func (s *Server) work(parent context.Context, c Conversation) {
 			c.Jobs[index].ProposalHash = proposalHash(c.Jobs[index])
 		}
 		if c.Jobs[index].Kind == "approval_starter" {
-			name, check := validateGeneratedWorkflow(string(approvalStarterDefinition), "create", c.Scope.Workflow)
-			proposal := &Proposal{Name: name, Operation: "create", Definition: approvalStarterDefinition}
+			name, check := validateGeneratedWorkflow(
+				string(approvalStarterDefinition),
+				"create",
+				c.Scope.Workflow,
+			)
+			proposal := &Proposal{
+				Name:       name,
+				Operation:  "create",
+				Definition: approvalStarterDefinition,
+			}
 			err = check
 			if err == nil {
 				err = validateProposal(proposal)
 			}
 			if err == nil {
 				attachProposal(proposal)
-				content = "Built the approval starter. It requests a review, sends one reminder after 24 hours without a decision, and escalates after another 24 hours. A human approval or rejection finishes the workflow. The request and both notification addresses are inputs. Studio will confirm the draft save."
+				content = "Built the approval starter. It requests a review, sends one " +
+					"reminder after 24 hours without a decision, and escalates after another " +
+					"24 hours. A human approval or rejection finishes the workflow. The " +
+					"request and both notification addresses are inputs. Studio will confirm " +
+					"the draft save."
 			}
 		} else {
-			err = s.Provider.StreamAuthoring(ctx, c.Scope, c.Jobs[index].Context, messages, func(delta string) error {
-				content += delta
-				if time.Since(last) < 100*time.Millisecond {
+			err = s.Provider.StreamAuthoring(
+				ctx,
+				c.Scope,
+				c.Jobs[index].Context,
+				messages,
+				func(delta string) error {
+					content += delta
+					if time.Since(last) < 100*time.Millisecond {
+						return nil
+					}
+					last = time.Now()
+					c.Messages[messageIndex].Content = content
+					c.Jobs[index].UpdatedAt = last.UTC()
+					if s.saveProgress(ctx, c, index, messageIndex) != nil {
+						return ErrConflict
+					}
 					return nil
-				}
-				last = time.Now()
-				c.Messages[messageIndex].Content = content
-				c.Jobs[index].UpdatedAt = last.UTC()
-				if s.saveProgress(ctx, c, index, messageIndex) != nil {
-					return ErrConflict
-				}
-				return nil
-			}, attachProposal)
+				},
+				attachProposal,
+			)
 		}
 		c.Jobs[index].Status = "completed"
-		if err == nil && requiresWorkflowAction(c.Jobs[index].Context) && c.Jobs[index].Proposal == nil {
+		if err == nil && requiresWorkflowAction(c.Jobs[index].Context) &&
+			c.Jobs[index].Proposal == nil {
 			c.Jobs[index].Kind = "needs_input"
 		}
 		if err != nil {
 			c.Jobs[index].Proposal = nil
 			c.Jobs[index].ProposalHash = ""
 			c.Jobs[index].Status = "failed"
-			c.Jobs[index].Error = "Response interrupted. Partial response saved; send a new message to retry."
+			c.Jobs[index].Error = "Response interrupted. Partial response saved; send a new " +
+				"message to retry."
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 				c.Jobs[index].Error = responseTimeoutMessage
 			} else if ctx.Err() == nil && err != ErrConflict {
@@ -193,7 +220,11 @@ func (s *Server) work(parent context.Context, c Conversation) {
 
 // Merge only this running job's progress into the latest aggregate. Enqueueing
 // must not interrupt generation, and cancelled/expired jobs must never revive.
-func (s *Server) saveProgress(ctx context.Context, progress Conversation, jobIndex, messageIndex int) error {
+func (s *Server) saveProgress(
+	ctx context.Context,
+	progress Conversation,
+	jobIndex, messageIndex int,
+) error {
 	job := progress.Jobs[jobIndex]
 	for attempt := 0; attempt < 12; attempt++ {
 		latest, err := s.Store.Get(ctx, progress.ID)

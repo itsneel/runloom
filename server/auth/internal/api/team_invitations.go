@@ -1,8 +1,9 @@
 package api
 
 import (
-	"github.com/itsneel/runloom/auth/internal/access"
 	"net/http"
+
+	"github.com/itsneel/runloom/auth/internal/access"
 )
 
 func (g *Gateway) teamCandidates(w http.ResponseWriter, r *http.Request) {
@@ -11,13 +12,19 @@ func (g *Gateway) teamCandidates(w http.ResponseWriter, r *http.Request) {
 		accessError(w, err)
 		return
 	}
-	emails, err := access.TeamCandidates(s, r.PathValue("org"), r.PathValue("team"), principal(r).ID)
+	emails, err := access.TeamCandidates(
+		s,
+		r.PathValue("org"),
+		r.PathValue("team"),
+		principal(r).ID,
+	)
 	if err != nil {
 		accessError(w, err)
 		return
 	}
 	writeJSON(w, 200, map[string]any{"emails": emails})
 }
+
 func (g *Gateway) addTeamMembers(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Emails []string `json:"emails"`
@@ -27,7 +34,14 @@ func (g *Gateway) addTeamMembers(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, err)
 		return
 	}
-	added, err := g.Directory.AddTeamMembers(r.Context(), principal(r), r.PathValue("org"), r.PathValue("team"), body.Emails, body.Role)
+	added, err := g.Directory.AddTeamMembers(
+		r.Context(),
+		principal(r),
+		r.PathValue("org"),
+		r.PathValue("team"),
+		body.Emails,
+		body.Role,
+	)
 	if err != nil {
 		accessError(w, err)
 		return

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/recordset"
@@ -52,23 +53,27 @@ type Summary struct {
 }
 
 type RunRecord struct {
-	Tags              []string                 `json:"tags,omitempty" bson:"tags,omitempty"`
-	MCPTestOwner      string                   `json:"mcp_test_owner,omitempty" bson:"mcp_test_owner,omitempty"`
-	Metadata          *model.ExecutionMetadata `json:"metadata,omitempty" bson:"metadata,omitempty"`
-	ObservedAt        time.Time                `json:"observed_at,omitempty" bson:"observed_at,omitempty"`
-	LLMCost           *usage.Summary           `json:"llm_cost,omitempty" bson:"-"`
-	WorkflowID        string                   `json:"workflow_id" bson:"workflow_id"`
-	TemporalRunID     string                   `json:"temporal_run_id" bson:"temporal_run_id"`
-	DefinitionID      string                   `json:"definition_id" bson:"definition_id"`
-	DefinitionVersion int                      `json:"definition_version" bson:"definition_version"`
-	TriggerType       string                   `json:"trigger_type" bson:"trigger_type"`
-	Input             map[string]any           `json:"input" bson:"input"`
-	TemporalStatus    string                   `json:"temporal_status" bson:"temporal_status"`
-	State             *model.RunState          `json:"state" bson:"state"`
-	Output            any                      `json:"output" bson:"output"`
-	CreatedAt         string                   `json:"created_at" bson:"created_at"`
-	UpdatedAt         string                   `json:"updated_at" bson:"updated_at"`
-	CompletedAt       *string                  `json:"completed_at" bson:"completed_at"`
+	Tags []string `json:"tags,omitempty" bson:"tags,omitempty"`
+
+	MCPTestOwner string `json:"mcp_test_owner,omitempty" bson:"mcp_test_owner,omitempty"`
+
+	Metadata *model.ExecutionMetadata `json:"metadata,omitempty" bson:"metadata,omitempty"`
+
+	ObservedAt time.Time `json:"observed_at,omitempty" bson:"observed_at,omitempty"`
+
+	LLMCost           *usage.Summary  `json:"llm_cost,omitempty" bson:"-"`
+	WorkflowID        string          `json:"workflow_id" bson:"workflow_id"`
+	TemporalRunID     string          `json:"temporal_run_id" bson:"temporal_run_id"`
+	DefinitionID      string          `json:"definition_id" bson:"definition_id"`
+	DefinitionVersion int             `json:"definition_version" bson:"definition_version"`
+	TriggerType       string          `json:"trigger_type" bson:"trigger_type"`
+	Input             map[string]any  `json:"input" bson:"input"`
+	TemporalStatus    string          `json:"temporal_status" bson:"temporal_status"`
+	State             *model.RunState `json:"state" bson:"state"`
+	Output            any             `json:"output" bson:"output"`
+	CreatedAt         string          `json:"created_at" bson:"created_at"`
+	UpdatedAt         string          `json:"updated_at" bson:"updated_at"`
+	CompletedAt       *string         `json:"completed_at" bson:"completed_at"`
 }
 
 type AuditEvent struct {
@@ -94,17 +99,21 @@ type CommitMeta struct {
 }
 
 type DefinitionCommit struct {
-	NodeHistory          NodeHistory       `json:"node_history,omitempty" bson:"node_history,omitempty"`
-	CommitID             string            `json:"commit_id" bson:"commit_id"`
-	DefinitionID         string            `json:"definition_id" bson:"definition_id"`
-	Sequence             int64             `json:"sequence" bson:"sequence"`
-	Kind                 string            `json:"kind" bson:"kind"`
-	Actor                string            `json:"actor" bson:"actor"`
-	Message              string            `json:"message" bson:"message"`
-	PublishedVersion     *int              `json:"published_version" bson:"published_version"`
-	RestoredFromCommitID string            `json:"restored_from_commit_id,omitempty" bson:"restored_from_commit_id,omitempty"`
-	CreatedAt            string            `json:"created_at" bson:"created_at"`
-	Body                 *model.Definition `json:"body,omitempty" bson:"body,omitempty"`
+	NodeHistory NodeHistory `json:"node_history,omitempty" bson:"node_history,omitempty"`
+
+	CommitID         string `json:"commit_id" bson:"commit_id"`
+	DefinitionID     string `json:"definition_id" bson:"definition_id"`
+	Sequence         int64  `json:"sequence" bson:"sequence"`
+	Kind             string `json:"kind" bson:"kind"`
+	Actor            string `json:"actor" bson:"actor"`
+	Message          string `json:"message" bson:"message"`
+	PublishedVersion *int   `json:"published_version" bson:"published_version"`
+
+	//nolint:lll // Keep the JSON and BSON field names together in one struct tag.
+	RestoredFromCommitID string `json:"restored_from_commit_id,omitempty" bson:"restored_from_commit_id,omitempty"`
+
+	CreatedAt string            `json:"created_at" bson:"created_at"`
+	Body      *model.Definition `json:"body,omitempty" bson:"body,omitempty"`
 }
 
 // Backend is a composition-root convenience, not an application-service dependency.
@@ -146,7 +155,10 @@ func (s *Store) SaveDraft(value model.Definition) (model.Definition, error) {
 	return normalized, err
 }
 
-func (s *Store) CommitDraft(value model.Definition, meta CommitMeta) (model.Definition, DefinitionCommit, error) {
+func (s *Store) CommitDraft(
+	value model.Definition,
+	meta CommitMeta,
+) (model.Definition, DefinitionCommit, error) {
 	normalized, err := definition.Draft(value)
 	if err != nil {
 		return normalized, DefinitionCommit{}, err
@@ -271,7 +283,12 @@ func (s *Store) listSnapshots() ([]Summary, error) {
 		if hasDraft {
 			value, err = s.read(draftPath)
 		} else if len(versions) > 0 {
-			value, err = s.read(filepath.Join(s.definitionDir(id), fmt.Sprintf("v%d.json", versions[len(versions)-1])))
+			value, err = s.read(
+				filepath.Join(
+					s.definitionDir(id),
+					fmt.Sprintf("v%d.json", versions[len(versions)-1]),
+				),
+			)
 		} else {
 			continue
 		}
@@ -283,7 +300,9 @@ func (s *Store) listSnapshots() ([]Summary, error) {
 		if len(versions) > 0 {
 			value := versions[len(versions)-1]
 			latest = &value
-			published, readErr := s.read(filepath.Join(s.definitionDir(id), fmt.Sprintf("v%d.json", value)))
+			published, readErr := s.read(
+				filepath.Join(s.definitionDir(id), fmt.Sprintf("v%d.json", value)),
+			)
 			if readErr != nil {
 				return nil, readErr
 			}
@@ -292,7 +311,19 @@ func (s *Store) listSnapshots() ([]Summary, error) {
 				publishedKind = "main"
 			}
 		}
-		items = append(items, Summary{DraftKind: value.Kind, PublishedKind: publishedKind, ID: value.ID, Name: value.Name, Description: value.Description, HasDraft: hasDraft, PublishedVersions: versions, LatestVersion: latest})
+		items = append(
+			items,
+			Summary{
+				DraftKind:         value.Kind,
+				PublishedKind:     publishedKind,
+				ID:                value.ID,
+				Name:              value.Name,
+				Description:       value.Description,
+				HasDraft:          hasDraft,
+				PublishedVersions: versions,
+				LatestVersion:     latest,
+			},
+		)
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
 	return items, nil
@@ -341,10 +372,16 @@ func (s *Store) VisitDefinitions(ctx context.Context, visit func(model.Definitio
 func (s *Store) ListCommits(definitionID string, limit int) ([]DefinitionCommit, error) {
 	return s.listCommits(definitionID, limit, false)
 }
+
 func (s *Store) ListPublishes(definitionID string) ([]DefinitionCommit, error) {
 	return s.listCommits(definitionID, 0, true)
 }
-func (s *Store) listCommits(definitionID string, limit int, publishes bool) ([]DefinitionCommit, error) {
+
+func (s *Store) listCommits(
+	definitionID string,
+	limit int,
+	publishes bool,
+) ([]DefinitionCommit, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	directory := s.commitDir(definitionID)
@@ -384,7 +421,10 @@ func (s *Store) GetCommit(definitionID, commitID string) (DefinitionCommit, erro
 	return s.getCommitLocked(definitionID, commitID)
 }
 
-func (s *Store) RestoreCommit(definitionID, commitID string, meta CommitMeta) (model.Definition, DefinitionCommit, error) {
+func (s *Store) RestoreCommit(
+	definitionID, commitID string,
+	meta CommitMeta,
+) (model.Definition, DefinitionCommit, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	source, err := s.getCommitLocked(definitionID, commitID)
@@ -434,7 +474,12 @@ func (s *Store) UpdateRun(workflowID, temporalStatus string, state *model.RunSta
 	return s.ObserveRun(context.Background(), workflowID, temporalStatus, state, time.Now().UTC())
 }
 
-func (s *Store) ObserveRun(ctx context.Context, workflowID, temporalStatus string, state *model.RunState, observed time.Time) (bool, error) {
+func (s *Store) ObserveRun(
+	ctx context.Context,
+	workflowID, temporalStatus string,
+	state *model.RunState,
+	observed time.Time,
+) (bool, error) {
 	observed = observed.UTC().Truncate(time.Millisecond)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -605,7 +650,13 @@ func (s *Store) commitDir(definitionID string) string {
 	return filepath.Join(s.root, "_commits", filepath.Base(s.definitionDir(definitionID)))
 }
 
-func (s *Store) createCommitLocked(value model.Definition, meta CommitMeta, kind string, publishedVersion *int, restoredFrom string) (DefinitionCommit, error) {
+func (s *Store) createCommitLocked(
+	value model.Definition,
+	meta CommitMeta,
+	kind string,
+	publishedVersion *int,
+	restoredFrom string,
+) (DefinitionCommit, error) {
 	directory := s.commitDir(value.ID)
 	entries, err := os.ReadDir(directory)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -614,12 +665,29 @@ func (s *Store) createCommitLocked(value model.Definition, meta CommitMeta, kind
 	var sequence int64 = 1
 	for _, entry := range entries {
 		prefix := strings.SplitN(entry.Name(), "-", 2)[0]
-		if parsed, parseErr := strconv.ParseInt(prefix, 10, 64); parseErr == nil && parsed >= sequence {
+		if parsed, parseErr := strconv.ParseInt(
+			prefix,
+			10,
+			64,
+		); parseErr == nil &&
+			parsed >= sequence {
 			sequence = parsed + 1
 		}
 	}
 	body := value
-	commit := normalizeCommit(DefinitionCommit{CommitID: uuid.NewString(), DefinitionID: value.ID, Sequence: sequence, Kind: kind, Actor: meta.Actor, Message: meta.Message, PublishedVersion: publishedVersion, RestoredFromCommitID: restoredFrom, Body: &body})
+	commit := normalizeCommit(
+		DefinitionCommit{
+			CommitID:             uuid.NewString(),
+			DefinitionID:         value.ID,
+			Sequence:             sequence,
+			Kind:                 kind,
+			Actor:                meta.Actor,
+			Message:              meta.Message,
+			PublishedVersion:     publishedVersion,
+			RestoredFromCommitID: restoredFrom,
+			Body:                 &body,
+		},
+	)
 	previous, err := s.fileNodeHistory(context.Background(), value.ID, 0)
 	if err != nil {
 		return commit, err
@@ -642,7 +710,10 @@ func (s *Store) getCommitLocked(definitionID, commitID string) (DefinitionCommit
 			continue
 		}
 		var value DefinitionCommit
-		if err := s.readJSON(filepath.Join(s.commitDir(definitionID), entry.Name()), &value); err != nil {
+		if err := s.readJSON(
+			filepath.Join(s.commitDir(definitionID), entry.Name()),
+			&value,
+		); err != nil {
 			return DefinitionCommit{}, err
 		}
 		if value.CommitID == commitID {

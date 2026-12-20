@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/mcp"
 	"github.com/itsneel/runloom/workflows/internal/model"
@@ -117,7 +118,11 @@ func (c mcpCall) workflow() (any, error) {
 			r.Header.Set(editTokenHeader, token)
 			return mcpResponse(r, c.s.Handler())
 		case "test_draft":
-			return c.studio("POST", wfPath(id)+"/test", map[string]any{"definition": d, "input": a.Input})
+			return c.studio(
+				"POST",
+				wfPath(id)+"/test",
+				map[string]any{"definition": d, "input": a.Input},
+			)
 		}
 		return nil, errors.New("unknown workflow tool")
 	})
@@ -145,9 +150,17 @@ func (c mcpCall) draft(id string) (reviewedDraft, error) {
 	}
 	return reviewedDraft{Commit: head, Definition: d, Revision: digest([]any{head, d})}, nil
 }
+
 func (c mcpCall) reviewed(id string, fn func(string, model.Definition) (any, error)) (any, error) {
 	token := uuid.NewString()
-	_, err := c.s.modules.Projects.ChangeEditLock(c.ctx, id, c.id.Actor, c.id.Name, token, "acquire")
+	_, err := c.s.modules.Projects.ChangeEditLock(
+		c.ctx,
+		id,
+		c.id.Actor,
+		c.id.Name,
+		token,
+		"acquire",
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -168,6 +181,7 @@ func (c mcpCall) reviewed(id string, fn func(string, model.Definition) (any, err
 	}
 	return fn(token, d.Definition)
 }
+
 func (c mcpCall) save(id, project string, create bool) (any, error) {
 	// The map below keeps the last of two repeated top-level keys, and the API sees
 	// only the re-encoded map, so check the definition as sent.
@@ -199,13 +213,15 @@ func (c mcpCall) save(id, project string, create bool) (any, error) {
 	}
 	return c.reviewed(id, save)
 }
+
 func (c mcpCall) transfer() (any, error) {
 	var b transferRequest
 	// The API sees only the re-encoded request, so read it as strictly as the API does.
 	if err := strictjson.Decode(c.a.Transfer, &b); err != nil {
 		return nil, fmt.Errorf("invalid transfer: %w", err)
 	}
-	if !slices.Contains([]string{"duplicate", "import"}, b.Mode) || !slices.Contains([]string{"upgrade", "create"}, b.DestinationAction) {
+	if !slices.Contains([]string{"duplicate", "import"}, b.Mode) ||
+		!slices.Contains([]string{"upgrade", "create"}, b.DestinationAction) {
 		return nil, errors.New("provide mode and explicit destination_action")
 	}
 	if b.Team != "" && b.Team != c.id.Team {
@@ -233,7 +249,22 @@ func (c mcpCall) transfer() (any, error) {
 		b.ID = ""
 	}
 	// The transfer handler checks team roles itself. Supply only a projection of the verified role.
-	state := access.State{Orgs: map[string]access.Organization{c.id.Org: {ID: c.id.Org, Members: map[string]access.Member{"actor": {UserID: c.id.Actor, Role: "member"}}, Teams: map[string]access.Team{c.id.Team: {ID: c.id.Team, Members: map[string]access.Member{"actor": {UserID: c.id.Actor, Role: c.id.Role}}}}}}}
+	state := access.State{
+		Orgs: map[string]access.Organization{
+			c.id.Org: {
+				ID:      c.id.Org,
+				Members: map[string]access.Member{"actor": {UserID: c.id.Actor, Role: "member"}},
+				Teams: map[string]access.Team{
+					c.id.Team: {
+						ID: c.id.Team,
+						Members: map[string]access.Member{
+							"actor": {UserID: c.id.Actor, Role: c.id.Role},
+						},
+					},
+				},
+			},
+		},
+	}
 	action := "preview"
 	if c.tool.Name == "apply_transfer" {
 		action = "apply"
@@ -242,5 +273,8 @@ func (c mcpCall) transfer() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return mcpResponse(r.WithContext(context.WithValue(r.Context(), transferDirectoryKey{}, state)), http.HandlerFunc(c.g.transfer))
+	return mcpResponse(
+		r.WithContext(context.WithValue(r.Context(), transferDirectoryKey{}, state)),
+		http.HandlerFunc(c.g.transfer),
+	)
 }

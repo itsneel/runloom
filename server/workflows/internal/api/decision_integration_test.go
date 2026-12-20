@@ -11,12 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/activities"
-	"github.com/itsneel/runloom/workflows/internal/engine"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/prompts"
-	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/itsneel/runloom/workflows/internal/usage"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	enumspb "go.temporal.io/api/enums/v1"
@@ -24,6 +18,13 @@ import (
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
+
+	"github.com/itsneel/runloom/workflows/internal/activities"
+	"github.com/itsneel/runloom/workflows/internal/engine"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/prompts"
+	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/usage"
 )
 
 // Opt-in, disposable Temporal and filesystem storage. Only a loopback fake
@@ -44,9 +45,27 @@ func TestDecisionLive(t *testing.T) {
 		var body map[string]any
 		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
 		require.Equal(t, "json_schema", body["response_format"].(map[string]any)["type"])
-		if body["response_format"].(map[string]any)["json_schema"].(map[string]any)["name"] == "runloom_llm_v1" {
-			require.Equal(t, "Draft a response for synthetic", body["messages"].([]any)[1].(map[string]any)["content"])
-			_ = json.NewEncoder(w).Encode(map[string]any{"model": "test-model", "choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]any{"content": `{"content":"Draft for review","hitl_required":true,"hitl_reason":"Confirm the destination"}`}}}, "usage": map[string]any{"prompt_tokens": 1000, "completion_tokens": 500}})
+		responseFormat := body["response_format"].(map[string]any)
+		if responseFormat["json_schema"].(map[string]any)["name"] == "runloom_llm_v1" {
+			require.Equal(
+				t,
+				"Draft a response for synthetic",
+				body["messages"].([]any)[1].(map[string]any)["content"],
+			)
+			_ = json.NewEncoder(w).
+				Encode(map[string]any{
+					"model": "test-model",
+					"choices": []any{
+						map[string]any{
+							"finish_reason": "stop",
+							"message": map[string]any{
+								"content": `{"content":"Draft for review","hitl_required":true,` +
+									`"hitl_reason":"Confirm the destination"}`,
+							},
+						},
+					},
+					"usage": map[string]any{"prompt_tokens": 1000, "completion_tokens": 500},
+				})
 			return
 		}
 		text := body["messages"].([]any)[1].(map[string]any)["content"].(string)
@@ -58,7 +77,11 @@ func TestDecisionLive(t *testing.T) {
 			} `json:"actions"`
 			History []any `json:"history"`
 		}
-		parts := strings.SplitN(text, "Available actions, limits, and previous results (JSON data):\n", 2)
+		parts := strings.SplitN(
+			text,
+			"Available actions, limits, and previous results (JSON data):\n",
+			2,
+		)
 		require.Len(t, parts, 2)
 		require.NoError(t, json.Unmarshal([]byte(parts[1]), &cfg))
 		outcome, selected := "actions", []string{cfg.Actions[0].ID}
@@ -68,8 +91,26 @@ func TestDecisionLive(t *testing.T) {
 		if cfg.Mode == "agent" && len(cfg.History) >= 2 {
 			outcome, selected = "finish", []string{}
 		}
-		content, _ := json.Marshal(map[string]any{"outcome": outcome, "actions": selected, "reason": "Synthetic verified choice", "hitl_required": false, "hitl_reason": ""})
-		_ = json.NewEncoder(w).Encode(map[string]any{"model": "test-model", "choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]any{"content": string(content)}}}, "usage": map[string]any{"prompt_tokens": 1000, "completion_tokens": 500}})
+		content, _ := json.Marshal(
+			map[string]any{
+				"outcome":       outcome,
+				"actions":       selected,
+				"reason":        "Synthetic verified choice",
+				"hitl_required": false,
+				"hitl_reason":   "",
+			},
+		)
+		_ = json.NewEncoder(w).
+			Encode(map[string]any{
+				"model": "test-model",
+				"choices": []any{
+					map[string]any{
+						"finish_reason": "stop",
+						"message":       map[string]any{"content": string(content)},
+					},
+				},
+				"usage": map[string]any{"prompt_tokens": 1000, "completion_tokens": 500},
+			})
 	}))
 	defer provider.Close()
 	t.Setenv("RUNLOOM_LLM_API_KEY_FILE", "")
@@ -87,14 +128,31 @@ func TestDecisionLive(t *testing.T) {
 	defer b.Close(context.Background())
 	prices, err := usage.Load("../../testdata/deploy/llm-pricing.example.json")
 	require.NoError(t, err)
-	meter := activities.MeteredLLM{OpenTeam: func(ctx context.Context, id string) (activities.MeteringStore, error) { return open(ctx, id) }, Prices: prices, Provider: "local-test", Ancestors: activities.LLMAncestors(c)}
-	recorder := activities.RunRecorder{OpenTeam: func(ctx context.Context, id string) (activities.RecordingStore, error) { return open(ctx, id) }}
+	meter := activities.MeteredLLM{
+		OpenTeam: func(ctx context.Context, id string) (activities.MeteringStore, error) {
+			return open(ctx, id)
+		},
+		Prices:    prices,
+		Provider:  "local-test",
+		Ancestors: activities.LLMAncestors(c),
+	}
+	recorder := activities.RunRecorder{
+		OpenTeam: func(ctx context.Context, id string) (activities.RecordingStore, error) {
+			return open(ctx, id)
+		},
+	}
 	w := worker.New(c, queue, worker.Options{})
 	w.RegisterWorkflow(engine.RunloomWorkflow)
 	w.RegisterActivityWithOptions(meter.Call, activity.RegisterOptions{Name: "runloom.llm"})
-	w.RegisterActivityWithOptions(recorder.Record, activity.RegisterOptions{Name: "runloom.internal.record_run"})
+	w.RegisterActivityWithOptions(
+		recorder.Record,
+		activity.RegisterOptions{Name: "runloom.internal.record_run"},
+	)
 	w.RegisterActivityWithOptions(activities.Echo, activity.RegisterOptions{Name: "runloom.echo"})
-	w.RegisterActivityWithOptions(activities.ValidateOutput, activity.RegisterOptions{Name: "runloom.internal.validate_output"})
+	w.RegisterActivityWithOptions(
+		activities.ValidateOutput,
+		activity.RegisterOptions{Name: "runloom.internal.validate_output"},
+	)
 	require.NoError(t, w.Start())
 	defer w.Stop()
 	s := New(b, c, queue)
@@ -115,19 +173,71 @@ func TestDecisionLive(t *testing.T) {
 	require.NoError(t, err)
 	var d model.Definition
 	require.NoError(t, json.Unmarshal(raw, &d))
-	child := model.Definition{SchemaVersion: "1.0", ID: "decision-child", Kind: "child", Name: "Decision child", Steps: []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo", With: map[string]any{"value": "${input.value}"}}}, Output: "${steps.echo.output}"}
+	child := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "decision-child",
+		Kind:          "child",
+		Name:          "Decision child",
+		Steps: []model.Step{
+			{
+				ID:       "echo",
+				Type:     "activity",
+				Activity: "runloom.echo",
+				With:     map[string]any{"value": "${input.value}"},
+			},
+		},
+		Output: "${steps.echo.output}",
+	}
 	call("POST", "/api/v1/studio/definitions", child, 200)
 	call("POST", "/api/v1/studio/definitions/decision-child/publish", map[string]any{}, 200)
-	d.Steps[2].Branches[0].Steps = []model.Step{{ID: "call-child", Type: "subworkflow", DefinitionID: child.ID, Version: 1, With: map[string]any{"value": "${decision.round}"}}}
-	prompt := prompts.Entry{ID: "draft-response", Name: "Draft response", Template: prompts.Template{Text: "Draft a response for ${vars.text}", Variables: []prompts.Variable{{Name: "text", Type: "string", Required: true}}}}
+	d.Steps[2].Branches[0].Steps = []model.Step{
+		{
+			ID:           "call-child",
+			Type:         "subworkflow",
+			DefinitionID: child.ID,
+			Version:      1,
+			With:         map[string]any{"value": "${decision.round}"},
+		},
+	}
+	prompt := prompts.Entry{
+		ID:   "draft-response",
+		Name: "Draft response",
+		Template: prompts.Template{
+			Text:      "Draft a response for ${vars.text}",
+			Variables: []prompts.Variable{{Name: "text", Type: "string", Required: true}},
+		},
+	}
 	raw = call("POST", "/api/v1/studio/prompts/draft-response/publish", prompt, 200).Body.Bytes()
 	require.NoError(t, json.Unmarshal(raw, &prompt))
-	d.Steps = append(d.Steps, model.Step{ID: "review-answer", Type: "llm", Model: "test-model", PromptRef: &prompts.Reference{ID: prompt.ID, Version: 1}, PromptInputs: map[string]any{"text": "${input.text}"}, OutputSchema: map[string]any{"type": "object", "required": []any{"content", "hitl_required", "prompt_hash"}}})
+	d.Steps = append(
+		d.Steps,
+		model.Step{
+			ID:           "review-answer",
+			Type:         "llm",
+			Model:        "test-model",
+			PromptRef:    &prompts.Reference{ID: prompt.ID, Version: 1},
+			PromptInputs: map[string]any{"text": "${input.text}"},
+			OutputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"content", "hitl_required", "prompt_hash"},
+			},
+		},
+	)
 	call("POST", "/api/v1/studio/definitions", d, 200)
 	call("POST", "/api/v1/studio/definitions/"+d.ID+"/publish", map[string]any{}, 200)
-	prompt.Template.Text = "New library version must not change the published workflow: ${vars.text}"
+	prompt.Template.Text = "New library version must not change the published workflow: " +
+		"${vars.text}"
 	call("POST", "/api/v1/studio/prompts/draft-response/publish", prompt, 200)
-	started := call("POST", "/api/v1/studio/runs", map[string]any{"definition_id": d.ID, "version": 1, "input": map[string]any{"text": "synthetic"}}, 201)
+	started := call(
+		"POST",
+		"/api/v1/studio/runs",
+		map[string]any{
+			"definition_id": d.ID,
+			"version":       1,
+			"input":         map[string]any{"text": "synthetic"},
+		},
+		201,
+	)
 	var run struct {
 		ID    string `json:"workflow_id"`
 		RunID string `json:"run_id"`
@@ -175,7 +285,13 @@ func TestDecisionLive(t *testing.T) {
 	}
 	require.Equal(t, 5, decisions)
 	history := &historypb.History{}
-	iterator := c.GetWorkflowHistory(ctx, run.ID, run.RunID, false, enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+	iterator := c.GetWorkflowHistory(
+		ctx,
+		run.ID,
+		run.RunID,
+		false,
+		enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT,
+	)
 	for iterator.HasNext() {
 		e, err := iterator.Next()
 		require.NoError(t, err)

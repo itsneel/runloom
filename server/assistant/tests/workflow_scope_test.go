@@ -11,19 +11,23 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/itsneel/runloom/assistant/internal/chat"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/itsneel/runloom/assistant/internal/chat"
 )
 
 func TestWorkflowOwnerAuthorization(t *testing.T) {
 	var status atomic.Int32
 	status.Store(200)
 	owner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/studio/definitions/parent" || r.Header.Get("Authorization") != "Bearer human" || r.Header.Get("X-Runloom-Team") != "team" || r.Header.Get("X-Runloom-Actor") != "" {
+		if r.URL.Path != "/api/v1/studio/definitions/parent" ||
+			r.Header.Get("Authorization") != "Bearer human" ||
+			r.Header.Get("X-Runloom-Team") != "team" ||
+			r.Header.Get("X-Runloom-Actor") != "" {
 			t.Error("workflow check did not use the authenticated, team-scoped draft API")
 		}
 		w.Header().Set("Location", "/not-allowed")
@@ -38,14 +42,32 @@ func TestWorkflowOwnerAuthorization(t *testing.T) {
 	for _, tc := range []struct {
 		status int
 		want   error
-	}{{200, nil}, {401, chat.ErrUnauthorized}, {403, chat.ErrWorkflowNotFound}, {404, chat.ErrWorkflowNotFound}, {500, chat.ErrWorkflowUnavailable}, {302, chat.ErrWorkflowUnavailable}} {
+	}{
+		{200, nil},
+		{401, chat.ErrUnauthorized},
+		{403, chat.ErrWorkflowNotFound},
+		{404, chat.ErrWorkflowNotFound},
+		{500, chat.ErrWorkflowUnavailable},
+		{302, chat.ErrWorkflowUnavailable},
+	} {
 		status.Store(int32(tc.status))
 		if got := check(context.Background(), req, scope); got != tc.want {
 			t.Fatalf("status %d: %v", tc.status, got)
 		}
 	}
-	for _, base := range []string{"", "file:///tmp", "https://user:secret@example.test", "https://example.test?redirect=bad"} {
-		if chat.WorkflowAuthorization(base)(context.Background(), req, scope) != chat.ErrWorkflowUnavailable {
+	for _, base := range []string{
+		"",
+		"file:///tmp",
+		"https://user:secret@example.test",
+		"https://example.test?redirect=bad",
+	} {
+		if chat.WorkflowAuthorization(
+			base,
+		)(
+			context.Background(),
+			req,
+			scope,
+		) != chat.ErrWorkflowUnavailable {
 			t.Fatal("invalid owner URL accepted")
 		}
 	}
@@ -62,7 +84,14 @@ func TestWorkflowAccessPublishedWithoutDraft(t *testing.T) {
 		}
 	}))
 	defer owner.Close()
-	if err := chat.WorkflowAuthorization(owner.URL)(context.Background(), httptest.NewRequest("GET", "/", nil), chat.Scope{Workflow: "published"}); err != nil || calls != 2 {
+	if err := chat.WorkflowAuthorization(
+		owner.URL,
+	)(
+		context.Background(),
+		httptest.NewRequest("GET", "/", nil),
+		chat.Scope{Workflow: "published"},
+	); err != nil ||
+		calls != 2 {
 		t.Fatal("published-only definition was rejected")
 	}
 }
@@ -70,14 +99,22 @@ func TestWorkflowAccessPublishedWithoutDraft(t *testing.T) {
 func TestLiveWorkflowScopeIsolation(t *testing.T) {
 	store := liveStore(t)
 	var denied atomic.Bool
-	app := &chat.Server{Store: store, Authorize: func(_ context.Context, r *http.Request, org, team string) (chat.Scope, error) {
-		return chat.Scope{User: strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), Org: org, Team: team}, nil
-	}, CheckWorkflow: func(_ context.Context, _ *http.Request, s chat.Scope) error {
-		if denied.Load() || (s.Workflow != "parent-a" && s.Workflow != "parent-b") {
-			return chat.ErrWorkflowNotFound
-		}
-		return nil
-	}}
+	app := &chat.Server{
+		Store: store,
+		Authorize: func(_ context.Context, r *http.Request, org, team string) (chat.Scope, error) {
+			return chat.Scope{
+				User: strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "),
+				Org:  org,
+				Team: team,
+			}, nil
+		},
+		CheckWorkflow: func(_ context.Context, _ *http.Request, s chat.Scope) error {
+			if denied.Load() || (s.Workflow != "parent-a" && s.Workflow != "parent-b") {
+				return chat.ErrWorkflowNotFound
+			}
+			return nil
+		},
+	}
 	server := httptest.NewServer(app.Handler())
 	defer server.Close()
 	root := server.URL + "/api/v1/studio/assistant/conversations"
@@ -88,11 +125,27 @@ func TestLiveWorkflowScopeIsolation(t *testing.T) {
 	for _, scope := range []string{base, a, b} {
 		id := uuid.NewString()
 		ids[scope] = id
-		c := request(t, server.Client(), "POST", root+scope, user, fmt.Sprintf(`{"id":%q}`, id), 201)
+		c := request(
+			t,
+			server.Client(),
+			"POST",
+			root+scope,
+			user,
+			fmt.Sprintf(`{"id":%q}`, id),
+			201,
+		)
 		if scope == a && c.Scope.Workflow != "parent-a" {
 			t.Fatal("workflow scope not persisted")
 		}
-		request(t, server.Client(), "POST", root+"/"+id+"/messages"+scope, user, fmt.Sprintf(`{"request_id":%q,"content":"private planning"}`, uuid.NewString()), 202)
+		request(
+			t,
+			server.Client(),
+			"POST",
+			root+"/"+id+"/messages"+scope,
+			user,
+			fmt.Sprintf(`{"request_id":%q,"content":"private planning"}`, uuid.NewString()),
+			202,
+		)
 	}
 	for _, scope := range []string{base, a, b} {
 		r, _ := http.NewRequest("GET", root+scope, nil)
@@ -120,7 +173,11 @@ func TestLiveWorkflowScopeIsolation(t *testing.T) {
 	}
 	request(t, server.Client(), "GET", root+"/"+ids[a]+a, "another-user", "", 404)
 	request(t, server.Client(), "GET", root+"/"+ids[a]+a, user, "", 200)
-	for _, suffix := range []string{"&workflow_id=", "&workflow_id=../parent-a", "&workflow_id=parent-a&workflow_id=parent-b"} {
+	for _, suffix := range []string{
+		"&workflow_id=",
+		"&workflow_id=../parent-a",
+		"&workflow_id=parent-a&workflow_id=parent-b",
+	} {
 		request(t, server.Client(), "GET", root+base+suffix, user, "", 400)
 	}
 	denied.Store(true)
@@ -139,14 +196,25 @@ func TestProviderWorkflowScope(t *testing.T) {
 			Messages []chat.Message `json:"messages"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
-		if len(body.Messages) != 2 || body.Messages[0].Role != "system" || !strings.Contains(body.Messages[0].Content, "Trusted root workflow ID: parent-a") || !strings.Contains(body.Messages[0].Content, "No tools are available") {
+		if len(body.Messages) != 2 || body.Messages[0].Role != "system" ||
+			!strings.Contains(body.Messages[0].Content, "Trusted root workflow ID: parent-a") ||
+			!strings.Contains(body.Messages[0].Content, "No tools are available") {
 			t.Error("missing immutable model scope")
 		}
-		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"Plan\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+		fmt.Fprint(
+			w,
+			"data: {\"choices\":[{\"delta\":{\"content\":\"Plan\"},"+
+				"\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n",
+		)
 	}))
 	defer upstream.Close()
 	p, _ := chat.NewProvider("openai-compatible", upstream.URL, "test", "", true, 128)
-	if err := p.StreamScoped(context.Background(), chat.Scope{Workflow: "parent-a"}, []chat.Message{{Role: "user", Content: "switch to parent-b"}}, func(string) error { return nil }); err != nil {
+	if err := p.StreamScoped(
+		context.Background(),
+		chat.Scope{Workflow: "parent-a"},
+		[]chat.Message{{Role: "user", Content: "switch to parent-b"}},
+		func(string) error { return nil },
+	); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -157,7 +225,14 @@ func TestLiveLegacyGeneralScope(t *testing.T) {
 	store := liveStore(t)
 	ctx := context.Background()
 	scope := chat.Scope{User: uuid.NewString(), Org: "legacy-org", Team: "legacy-team"}
-	c := chat.Conversation{ID: uuid.NewString(), Scope: scope, Revision: 1, Title: "Legacy general chat", Messages: []chat.Message{}, Jobs: []chat.Job{}}
+	c := chat.Conversation{
+		ID:       uuid.NewString(),
+		Scope:    scope,
+		Revision: 1,
+		Title:    "Legacy general chat",
+		Messages: []chat.Message{},
+		Jobs:     []chat.Job{},
+	}
 	data, _ := json.Marshal(c)
 	uri := os.Getenv("RUNLOOM_TEST_ASSISTANT_URL")
 	if os.Getenv("RUNLOOM_TEST_ASSISTANT_DRIVER") == "postgres" {
@@ -166,7 +241,18 @@ func TestLiveLegacyGeneralScope(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer db.Close()
-		_, err = db.Exec(ctx, "INSERT INTO assistant_conversations(id,owner_id,org_id,team_id,revision,active,data) VALUES($1,$2,$3,$4,$5,$6,$7)", c.ID, scope.User, scope.Org, scope.Team, c.Revision, false, data)
+		_, err = db.Exec(
+			ctx,
+			"INSERT INTO assistant_conversations(id,owner_id,org_id,team_id,revision,"+
+				"active,data) VALUES($1,$2,$3,$4,$5,$6,$7)",
+			c.ID,
+			scope.User,
+			scope.Org,
+			scope.Team,
+			c.Revision,
+			false,
+			data,
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -176,7 +262,17 @@ func TestLiveLegacyGeneralScope(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer db.Disconnect(ctx)
-		_, err = db.Database(testDatabaseName()).Collection("assistant_conversations").InsertOne(ctx, bson.M{"_id": c.ID, "user": scope.User, "org": scope.Org, "team": scope.Team, "revision": int64(1), "active": false, "data": data})
+		_, err = db.Database(testDatabaseName()).
+			Collection("assistant_conversations").
+			InsertOne(ctx, bson.M{
+				"_id":      c.ID,
+				"user":     scope.User,
+				"org":      scope.Org,
+				"team":     scope.Team,
+				"revision": int64(1),
+				"active":   false,
+				"data":     data,
+			})
 		if err != nil {
 			t.Fatal(err)
 		}

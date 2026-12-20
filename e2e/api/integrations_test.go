@@ -15,7 +15,21 @@ func TestConsumer(t *testing.T) {
 	c.save(obj{"id": "pause", "type": "pause", "message": "E2E checkpoint"})
 	c.publish()
 	accounts := c.prefix + "/service-accounts"
-	a := c.post(accounts, obj{"name": c.id, "scopes": []string{"workflows:read", "runs:start", "runs:read", "runs:cancel"}, "grants": []obj{{"definition_id": c.id, "versions": []int{1}}}, "requests_per_minute": 120, "max_concurrent_runs": 2})
+	a := c.post(
+		accounts,
+		obj{
+			"name": c.id,
+			"scopes": []string{
+				"workflows:read",
+				"runs:start",
+				"runs:read",
+				"runs:cancel",
+			},
+			"grants":              []obj{{"definition_id": c.id, "versions": []int{1}}},
+			"requests_per_minute": 120,
+			"max_concurrent_runs": 2,
+		},
+	)
 	id := text(a, "client_id")
 	require.NotEmpty(t, id)
 	done := c.track("account", id)
@@ -26,7 +40,13 @@ func TestConsumer(t *testing.T) {
 			revoke()
 		}
 	})
-	auth, err := c.http.R().SetFormData(map[string]string{"grant_type": "client_credentials", "client_id": id, "client_secret": text(a, "client_secret")}).Post("/auth/realms/runloom/protocol/openid-connect/token")
+	auth, err := c.http.R().
+		SetFormData(map[string]string{
+			"grant_type":    "client_credentials",
+			"client_id":     id,
+			"client_secret": text(a, "client_secret"),
+		}).
+		Post("/auth/realms/runloom/protocol/openid-connect/token")
 	require.NoError(t, err)
 	require.Equal(t, 200, auth.StatusCode())
 	var token obj
@@ -38,7 +58,12 @@ func TestConsumer(t *testing.T) {
 	require.Len(t, items, 1)
 	require.Equal(t, c.id, items[0].(obj)["id"])
 	path := "/api/v1/runs"
-	body := obj{"definition_id": c.id, "version": 1, "input": obj{}, "tags": []string{"one", "two", "three", "four"}}
+	body := obj{
+		"definition_id": c.id,
+		"version":       1,
+		"input":         obj{},
+		"tags":          []string{"one", "two", "three", "four"},
+	}
 	header := "Idempotency-Key"
 	require.Equal(t, 422, machine.call("POST", path, body, header, uuid.NewString()).StatusCode())
 	body["tags"] = []string{"invoice", "round-1"}
@@ -72,7 +97,11 @@ func TestWebhooks(t *testing.T) {
 	c := setup(t, "webhook")
 	path := studio + "/webhook-destinations"
 	// No event is sent to this reserved domain.
-	body := obj{"name": c.id, "url": "https://example.invalid/events", "delivery": obj{"maximum_attempts": 3}}
+	body := obj{
+		"name":     c.id,
+		"url":      "https://example.invalid/events",
+		"delivery": obj{"maximum_attempts": 3},
+	}
 	created := c.post(path, body)
 	id := text(created["destination"].(obj), "id")
 	require.NotEmpty(t, id)
@@ -92,7 +121,17 @@ func TestSchedule(t *testing.T) {
 	c.save()
 	c.publish()
 	path := studio + "/schedules"
-	s := c.post(path, obj{"definition_id": c.id, "name": c.id, "version": 1, "interval_seconds": 3600, "paused": true, "input": obj{"value": "test"}})
+	s := c.post(
+		path,
+		obj{
+			"definition_id":    c.id,
+			"name":             c.id,
+			"version":          1,
+			"interval_seconds": 3600,
+			"paused":           true,
+			"input":            obj{"value": "test"},
+		},
+	)
 	id := text(s, "id")
 	require.NotEmpty(t, id)
 	path += "/" + id
@@ -105,7 +144,10 @@ func TestMCP(t *testing.T) {
 	c := setup(t, "mcp")
 	path := studio + "/mcp/access/"
 	c.enableMCP()
-	result := c.post(path+"connections", obj{"name": c.id, "project": "default", "permissions": []string{"drafts:read"}, "days": 1})
+	result := c.post(
+		path+"connections",
+		obj{"name": c.id, "project": "default", "permissions": []string{"drafts:read"}, "days": 1},
+	)
 	id := text(result["connection"].(obj), "id")
 	endpoint := path + "connections/" + id
 	done := c.track("connection", id)
@@ -118,9 +160,24 @@ func TestMCP(t *testing.T) {
 	})
 	mcp := c.as("Bearer " + text(result, "token"))
 	rpc := func(method string, params obj) *resty.Response {
-		return mcp.call("POST", "/api/v1/mcp", obj{"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, "MCP-Protocol-Version", "2025-11-25", "Accept", "application/json, text/event-stream")
+		return mcp.call(
+			"POST",
+			"/api/v1/mcp",
+			obj{"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
+			"MCP-Protocol-Version",
+			"2025-11-25",
+			"Accept",
+			"application/json, text/event-stream",
+		)
 	}
-	init := rpc("initialize", obj{"protocolVersion": "2025-11-25", "capabilities": obj{}, "clientInfo": obj{"name": "e2e", "version": "1"}})
+	init := rpc(
+		"initialize",
+		obj{
+			"protocolVersion": "2025-11-25",
+			"capabilities":    obj{},
+			"clientInfo":      obj{"name": "e2e", "version": "1"},
+		},
+	)
 	require.Equal(t, 200, init.StatusCode())
 	require.True(t, strings.Contains(init.String(), "serverInfo"))
 	require.True(t, strings.Contains(rpc("tools/list", obj{}).String(), "get_node_definition"))
@@ -136,7 +193,11 @@ func TestApproval(t *testing.T) {
 	c.publish()
 	id := c.start()
 	c.wait(id, "waiting_approval")
-	c.ok("POST", runs+"/"+id+"/approvals", obj{"step_id": "approve", "approved": true, "comment": "Reviewed"})
+	c.ok(
+		"POST",
+		runs+"/"+id+"/approvals",
+		obj{"step_id": "approve", "approved": true, "comment": "Reviewed"},
+	)
 	c.wait(id, "completed")
 }
 
@@ -149,7 +210,11 @@ func TestTermination(t *testing.T) {
 	temporalID := c.get(runs + "/" + id + "/history")["run"].(obj)["temporal_run_id"]
 	require.NotEmpty(t, temporalID)
 	path := runs + "/" + id + "/terminate"
-	require.Contains(t, []int{400, 422}, c.call("POST", path, obj{"temporal_run_id": temporalID}).StatusCode())
+	require.Contains(
+		t,
+		[]int{400, 422},
+		c.call("POST", path, obj{"temporal_run_id": temporalID}).StatusCode(),
+	)
 	c.ok("POST", path, obj{"temporal_run_id": temporalID, "reason": "Synthetic E2E cleanup"})
 	c.wait(id, "terminated")
 }

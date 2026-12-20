@@ -4,15 +4,23 @@ import (
 	"crypto/sha256"
 
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/definition"
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
+
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
-func RunloomWorkflowWithExternalSignals(ctx workflow.Context, input model.RunInput) (model.RunResult, error) {
+func RunloomWorkflowWithExternalSignals(
+	ctx workflow.Context,
+	input model.RunInput,
+) (model.RunResult, error) {
 	if input.SignalOwner == "" || input.Definition.Kind == "child" {
-		return model.RunResult{}, temporal.NewNonRetryableApplicationError("external signals require an owning service account", "InvalidSignalOwner", nil)
+		return model.RunResult{}, temporal.NewNonRetryableApplicationError(
+			"external signals require an owning service account",
+			"InvalidSignalOwner",
+			nil,
+		)
 	}
 	return RunloomWorkflow(ctx, input)
 }
@@ -20,7 +28,10 @@ func RunloomWorkflowWithExternalSignals(ctx workflow.Context, input model.RunInp
 // Only the consumer API dispatches this update after checking ownership, the
 // pinned execution ID, token and current grant. Never trust a signal's actor
 // string to turn a generic Temporal signal into a protected delivery.
-func (r *interpreter) deliverExternalSignal(_ workflow.Context, e model.WorkflowEvent) (string, error) {
+func (r *interpreter) deliverExternalSignal(
+	_ workflow.Context,
+	e model.WorkflowEvent,
+) (string, error) {
 	if r.input.SignalOwner == "" || e.Actor != "service-account:"+r.input.SignalOwner {
 		return "forbidden", nil
 	}

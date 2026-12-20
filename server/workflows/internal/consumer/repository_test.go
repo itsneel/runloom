@@ -2,11 +2,12 @@ package consumer
 
 import (
 	"context"
-	"github.com/google/uuid"
-	"github.com/stretchr/testify/require"
 	"os"
 	"sync"
 	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
 )
 
 func TestRepositoryCAS(t *testing.T) {
@@ -14,7 +15,12 @@ func TestRepositoryCAS(t *testing.T) {
 		t.Run(driver, func(t *testing.T) {
 			connection := ""
 			if driver != "file" {
-				connection = os.Getenv("RUNLOOM_TEST_" + map[string]string{"postgres": "POSTGRES", "mongodb": "MONGODB"}[driver] + "_URL")
+				connection = os.Getenv(
+					"RUNLOOM_TEST_" + map[string]string{
+						"postgres": "POSTGRES",
+						"mongodb":  "MONGODB",
+					}[driver] + "_URL",
+				)
 				if connection == "" {
 					t.Skip("database integration not configured")
 				}

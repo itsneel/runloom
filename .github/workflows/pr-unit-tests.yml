@@ -89,7 +89,7 @@ jobs:
         with:
           persist-credentials: false
           # Include the PR merge commit's base parent for changed-line linting.
-          fetch-depth: ${{ matrix.module == 'server/gateway' && 2 || 1 }}
+          fetch-depth: 2
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.27.5'
@@ -98,7 +98,7 @@ jobs:
             ${{ matrix.module }}/go.mod
             ${{ matrix.module }}/go.sum
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: matrix.module == 'server/workflows'
+        if: matrix.module == 'server/workflows' || matrix.module == 'server/assistant'
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -106,12 +106,17 @@ jobs:
       - name: Verify Go SDK tags and consumer checksums in local Git repositories
         if: strategy.job-index == 0
         run: python3 scripts/tests/release-go-sdks.py
-      - name: Check Gateway formatting, lint rules and complexity report
-        if: matrix.module == 'server/gateway'
-        working-directory: server/gateway
+      - name: Check Go formatting, lint rules and complexity report
+        working-directory: ${{ matrix.module }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: make setup-quality quality lint-changes lint-report
+        run: |
+          make setup-quality quality
+          # A module's initial formatting pass establishes its changed-line baseline.
+          if git cat-file -e "$BASE_SHA:${{ matrix.module }}/.golangci.yml"; then
+            make lint-changes
+          fi
+          make lint-report
       - name: Run Go tests
         working-directory: ${{ matrix.module }}
         run: make test

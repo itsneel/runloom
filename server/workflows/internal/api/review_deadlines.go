@@ -2,10 +2,11 @@ package api
 
 import (
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"net/http"
 	"sort"
 	"time"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 // Managers can monitor queues across their team. This projection deliberately
@@ -54,7 +55,17 @@ func (s *Server) reviewDeadlines(w http.ResponseWriter, r *http.Request, view st
 		}
 		for _, g := range run.State.WaitingApprovals {
 			if deadlineMatch(g, view, now) {
-				result = append(result, deadlineRow{Workflow: run.WorkflowID, Task: g.TaskID, Group: g.Group, DueAt: g.DueAt, From: g.EscalatedFrom, Assigned: !deadlineMatch(g, "unassigned", now)})
+				result = append(
+					result,
+					deadlineRow{
+						Workflow: run.WorkflowID,
+						Task:     g.TaskID,
+						Group:    g.Group,
+						DueAt:    g.DueAt,
+						From:     g.EscalatedFrom,
+						Assigned: !deadlineMatch(g, "unassigned", now),
+					},
+				)
 			}
 		}
 	}

@@ -22,11 +22,20 @@ func TestWorkflowAndAuthoringClientsPropagateCorrelation(t *testing.T) {
 	calls := 0
 	owner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		if r.Header.Get(obs.RequestIDHeader) != id || r.Header.Get("Authorization") != "Bearer human" || r.Header.Get("X-Runloom-Team") != "team" {
+		if r.Header.Get(obs.RequestIDHeader) != id ||
+			r.Header.Get("Authorization") != "Bearer human" ||
+			r.Header.Get("X-Runloom-Team") != "team" {
 			t.Error("correlation or existing authorization headers lost")
 		}
 		if strings.HasSuffix(r.URL.Path, "/authoring") {
-			_ = json.NewEncoder(w).Encode(chat.AuthoringContext{RootID: "parent", Revision: strings.Repeat("a", 64), Workflows: json.RawMessage(`[]`)})
+			_ = json.NewEncoder(w).
+				Encode(
+					chat.AuthoringContext{
+						RootID:    "parent",
+						Revision:  strings.Repeat("a", 64),
+						Workflows: json.RawMessage(`[]`),
+					},
+				)
 		}
 	}))
 	defer owner.Close()
@@ -58,10 +67,12 @@ func TestLumiTelemetryDoesNotBufferSSE(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	collector := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.Copy(io.Discard, r.Body)
-		w.Header().Set("Content-Type", "application/x-protobuf")
-	})}
+	collector := &http.Server{
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.Copy(io.Discard, r.Body)
+			w.Header().Set("Content-Type", "application/x-protobuf")
+		}),
+	}
 	go collector.Serve(listener)
 	defer collector.Close()
 	telemetry, err := obs.Start(context.Background(), "assistant", "http://127.0.0.1:4318")
@@ -70,15 +81,17 @@ func TestLumiTelemetryDoesNotBufferSSE(t *testing.T) {
 	}
 	defer telemetry.Close()
 	release := make(chan struct{})
-	server := httptest.NewServer(telemetry.Wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = fmt.Fprint(w, "data: first\n\n")
-		if err := http.NewResponseController(w).Flush(); err != nil {
-			t.Error(err)
-		}
-		<-release
-		_, _ = fmt.Fprint(w, "data: done\n\n")
-	})))
+	server := httptest.NewServer(
+		telemetry.Wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = fmt.Fprint(w, "data: first\n\n")
+			if err := http.NewResponseController(w).Flush(); err != nil {
+				t.Error(err)
+			}
+			<-release
+			_, _ = fmt.Fprint(w, "data: done\n\n")
+		})),
+	)
 	defer server.Close()
 	defer close(release)
 	client := &http.Client{Timeout: 2 * time.Second}

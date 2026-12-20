@@ -8,8 +8,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/auth/internal/access"
 )
 
 const platformMePath = "/api/v1/platform/me"
@@ -56,8 +57,26 @@ func TestKeycloakBootstrapOnlyAtVerifiedPlatformDiscovery(t *testing.T) {
 	require.Equal(t, "org-admin", event.Target)
 	require.Contains(t, event.Reason, "runloom-bootstrap-platform-admin")
 
-	require.NoError(t, g.Directory.SetPlatformRole(t.Context(), state.Users["org-admin"], "owner@example.test", access.PlatformAdmin, "Add successor"))
-	require.NoError(t, g.Directory.SetPlatformRole(t.Context(), state.Users["owner"], "org-admin@example.test", "", "Revoke first admin"))
+	require.NoError(
+		t,
+		g.Directory.SetPlatformRole(
+			t.Context(),
+			state.Users["org-admin"],
+			"owner@example.test",
+			access.PlatformAdmin,
+			"Add successor",
+		),
+	)
+	require.NoError(
+		t,
+		g.Directory.SetPlatformRole(
+			t.Context(),
+			state.Users["owner"],
+			"org-admin@example.test",
+			"",
+			"Revoke first admin",
+		),
+	)
 	require.Empty(t, discover(), "continued Keycloak mapping must not restore access")
 	require.Equal(t, 1, lookupCount)
 }
@@ -69,7 +88,11 @@ func TestKeycloakBootstrapDeniesSpoofingAndLookupErrors(t *testing.T) {
 		require.Equal(t, "viewer", id)
 		return false, nil
 	}
-	r := httptest.NewRequest(http.MethodGet, platformMePath+"?subject=owner&role=runloom-bootstrap-platform-admin", nil)
+	r := httptest.NewRequest(
+		http.MethodGet,
+		platformMePath+"?subject=owner&role=runloom-bootstrap-platform-admin",
+		nil,
+	)
 	r.Header.Set("Authorization", "Bearer viewer")
 	r.Header.Set("X-Runloom-Actor", "owner")
 	r.Header.Set("X-Runloom-Role", "runloom-bootstrap-platform-admin")

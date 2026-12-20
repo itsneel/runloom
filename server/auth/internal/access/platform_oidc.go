@@ -3,9 +3,10 @@ package access
 import (
 	"context"
 	"errors"
+	"time"
+
 	"github.com/itsneel/runloom/auth/internal/config"
 	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
-	"time"
 )
 
 type unavailablePlatformVerifier struct{}
@@ -32,5 +33,19 @@ func NewPlatformOIDC(ctx context.Context, c Config) Verifier {
 			return unavailablePlatformVerifier{}
 		}
 	}
-	return &OIDC{ClientID: c.ClientID, verifier: runloomauth.New(ctx, runloomauth.Config{Issuer: c.Issuer, JWKSURL: c.JWKSURL, Audience: c.ClientID, ClientID: c.ClientID, Kind: runloomauth.Human, RequiredACR: acr, MaxAuthAge: age})}
+	return &OIDC{
+		ClientID: c.ClientID,
+		verifier: runloomauth.New(
+			ctx,
+			runloomauth.Config{
+				Issuer:      c.Issuer,
+				JWKSURL:     c.JWKSURL,
+				Audience:    c.ClientID,
+				ClientID:    c.ClientID,
+				Kind:        runloomauth.Human,
+				RequiredACR: acr,
+				MaxAuthAge:  age,
+			},
+		),
+	}
 }

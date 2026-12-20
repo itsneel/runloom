@@ -6,12 +6,17 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/usage"
-	"github.com/google/uuid"
 )
 
-func usageSummary(ctx context.Context, b store.Metering, run store.RunRecord) (usage.Summary, error) {
+func usageSummary(
+	ctx context.Context,
+	b store.Metering,
+	run store.RunRecord,
+) (usage.Summary, error) {
 	key := usage.RunKey(run.WorkflowID, run.TemporalRunID)
 	entries, err := b.QueryUsage(ctx, usage.Filter{RunKey: key, Limit: 10001})
 	if err != nil {
@@ -70,7 +75,16 @@ func (s *Server) runLLMUsage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, fmt.Errorf("usage accounting unavailable"))
 		return
 	}
-	entries, err := s.modules.Metering.QueryUsage(ctx, usage.Filter{RunKey: usage.RunKey(run.WorkflowID, run.TemporalRunID), Model: query.Get("model"), StepID: query.Get("step_id"), After: after, Limit: limit + 1})
+	entries, err := s.modules.Metering.QueryUsage(
+		ctx,
+		usage.Filter{
+			RunKey: usage.RunKey(run.WorkflowID, run.TemporalRunID),
+			Model:  query.Get("model"),
+			StepID: query.Get("step_id"),
+			After:  after,
+			Limit:  limit + 1,
+		},
+	)
 	if err != nil {
 		writeError(w, 503, fmt.Errorf("usage accounting unavailable"))
 		return
@@ -83,5 +97,15 @@ func (s *Server) runLLMUsage(w http.ResponseWriter, r *http.Request) {
 	for i := range entries {
 		markStaleUsage(&entries[i], run)
 	}
-	writeJSON(w, 200, map[string]any{"summary": summary, "entries": entries, "next_cursor": next, "currency": "USD", "scope": "run_and_descendants"})
+	writeJSON(
+		w,
+		200,
+		map[string]any{
+			"summary":     summary,
+			"entries":     entries,
+			"next_cursor": next,
+			"currency":    "USD",
+			"scope":       "run_and_descendants",
+		},
+	)
 }

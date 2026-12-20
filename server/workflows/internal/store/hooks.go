@@ -5,10 +5,11 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/recordset"
 	"os"
 	"path/filepath"
 	"syscall"
+
+	"github.com/itsneel/runloom/workflows/internal/recordset"
 )
 
 // Each bucket has a separate revision. Team backends already isolate tenants.
@@ -20,6 +21,7 @@ func bucket(n string) string { return fmt.Sprintf("hooks-%x", sha256.Sum256([]by
 func (s *PostgresStore) HookRecords(n string) recordset.Repository {
 	return recordset.Postgres(s.db, bucket(n))
 }
+
 func (s *MongoStore) HookRecords(n string) recordset.Repository {
 	return recordset.Mongo(s.client, s.projects, bucket(n))
 }
@@ -32,6 +34,7 @@ type hookFile struct {
 func (s *Store) HookRecords(n string) recordset.Repository {
 	return hookFile{s, filepath.Join(s.root, "_webhooks", bucket(n)+".json")}
 }
+
 func (h hookFile) Read(ctx context.Context) (recordset.Records, int64, error) {
 	var d entityFileDocument
 	if err := ctx.Err(); err != nil {
@@ -46,11 +49,12 @@ func (h hookFile) Read(ctx context.Context) (recordset.Records, int64, error) {
 	}
 	return d.Records, d.Revision, err
 }
+
 func (h hookFile) Swap(ctx context.Context, rev int64, r recordset.Records) (bool, error) {
-	if err := os.MkdirAll(filepath.Dir(h.path), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(h.path), 0o700); err != nil {
 		return false, err
 	}
-	f, err := os.OpenFile(h.path+".lock", os.O_CREATE|os.O_RDWR, 0600)
+	f, err := os.OpenFile(h.path+".lock", os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return false, err
 	}

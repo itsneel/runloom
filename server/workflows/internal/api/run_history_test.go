@@ -9,9 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/stretchr/testify/require"
 )
 
 // Run history pages by cursor with server-side filters and reads totals from run-counts.
@@ -25,7 +26,18 @@ func TestRunHistoryAPI(t *testing.T) {
 		if i%2 == 0 {
 			tags = []string{"a+b / #42&?"}
 		}
-		_, err = b.RecordRunStart(store.RunRecord{Tags: tags, WorkflowID: id, DefinitionID: "intake", TriggerType: "manual", TemporalStatus: "running", Input: map[string]any{}, CreatedAt: time.Date(2026, 10, 1, 9, i, 0, 0, time.UTC).Format(time.RFC3339Nano)})
+		_, err = b.RecordRunStart(
+			store.RunRecord{
+				Tags:           tags,
+				WorkflowID:     id,
+				DefinitionID:   "intake",
+				TriggerType:    "manual",
+				TemporalStatus: "running",
+				Input:          map[string]any{},
+				CreatedAt: time.Date(2026, 10, 1, 9, i, 0, 0, time.UTC).
+					Format(time.RFC3339Nano),
+			},
+		)
 		require.NoError(t, err)
 		sub := ""
 		if i%6 == 2 {
@@ -73,19 +85,34 @@ func TestRunHistoryAPI(t *testing.T) {
 	// paused is a running run's encrypted sub-status: runs 2, 8, 14, 20 (i%6 == 2).
 	w := get("/api/v1/studio/runs?limit=3&status=paused", 200)
 	require.Equal(t, []string{"run-20", "run-14", "run-08"}, ids(w))
-	w = get("/api/v1/studio/runs?limit=3&status=paused&cursor="+w.Header().Get("X-Runloom-Next-Cursor"), 200)
+	w = get(
+		"/api/v1/studio/runs?limit=3&status=paused&cursor="+w.Header().Get("X-Runloom-Next-Cursor"),
+		200,
+	)
 	require.Equal(t, []string{"run-02"}, ids(w))
 	require.Empty(t, w.Header().Get("X-Runloom-Next-Cursor"))
 
 	var counts store.RunCounts
-	require.NoError(t, json.Unmarshal(get("/api/v1/studio/run-counts?definition_id=intake", 200).Body.Bytes(), &counts))
+	require.NoError(
+		t,
+		json.Unmarshal(
+			get("/api/v1/studio/run-counts?definition_id=intake", 200).Body.Bytes(),
+			&counts,
+		),
+	)
 	require.Equal(t, store.RunCounts{Total: 25, Completed: 9, Open: 8, Failed: 8}, counts)
-	require.NoError(t, json.Unmarshal(get("/api/v1/studio/run-counts?status=paused", 200).Body.Bytes(), &counts))
+	require.NoError(
+		t,
+		json.Unmarshal(get("/api/v1/studio/run-counts?status=paused", 200).Body.Bytes(), &counts),
+	)
 	require.Equal(t, store.RunCounts{Total: 4, Open: 4}, counts)
 
 	q := "?custom_tag=" + url.QueryEscape("a+b / #42&?")
 	require.Len(t, ids(get("/api/v1/studio/runs"+q, 200)), 13)
-	require.NoError(t, json.Unmarshal(get("/api/v1/studio/run-counts"+q, 200).Body.Bytes(), &counts))
+	require.NoError(
+		t,
+		json.Unmarshal(get("/api/v1/studio/run-counts"+q, 200).Body.Bytes(), &counts),
+	)
 	require.Equal(t, 13, counts.Total)
 	for _, bad := range []string{"", "x%00", "%20", "x&custom_tag=y", strings.Repeat("x", 65)} {
 		for _, route := range []string{"runs", "run-counts"} {
@@ -93,8 +120,11 @@ func TestRunHistoryAPI(t *testing.T) {
 		}
 	}
 	for _, path := range []string{
-		"/api/v1/studio/runs?status=PAUSED", "/api/v1/studio/runs?run_type=all", "/api/v1/studio/runs?from=2026-13-01",
-		"/api/v1/studio/runs?cursor=bad", "/api/v1/studio/runs?status=paused&offset=10", "/api/v1/studio/run-counts?cursor=bad",
+		"/api/v1/studio/runs?status=PAUSED", "/api/v1/studio/runs?run_type=all", "/api/v1/" +
+			"studio/runs?from=2026-13-01",
+		"/api/v1/studio/runs?cursor=bad",
+		"/api/v1/studio/runs?status=paused&offset=10",
+		"/api/v1/studio/run-counts?cursor=bad",
 		"/api/v1/studio/run-counts?offset=10",
 	} {
 		get(path, 400)

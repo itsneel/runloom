@@ -10,10 +10,11 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/access"
-	"github.com/itsneel/runloom/workflows/internal/mcp"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/mcp"
 )
 
 type mcpBearer string
@@ -26,7 +27,25 @@ func (b mcpBearer) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func TestMCPClientAuthoring(t *testing.T) {
 	f := newConsumerFixture(t)
-	policy := mcp.Identity{Actor: "admin", Team: f.team, Org: f.org, Role: "admin", Name: "Editor", ID: "dev", Permissions: []string{"drafts:read", "drafts:write", "drafts:test", "workflows:publish", "variables:create", "variables:read", "runs:start", "runs:read", "workflows:read"}}
+	policy := mcp.Identity{
+		Actor: "admin",
+		Team:  f.team,
+		Org:   f.org,
+		Role:  "admin",
+		Name:  "Editor",
+		ID:    "dev",
+		Permissions: []string{
+			"drafts:read",
+			"drafts:write",
+			"drafts:test",
+			"workflows:publish",
+			"variables:create",
+			"variables:read",
+			"runs:start",
+			"runs:read",
+			"workflows:read",
+		},
+	}
 	f.g.EnableMCP(func(_ context.Context, token string) (mcp.Identity, error) {
 		if token != "rlmcp_test" {
 			return mcp.Identity{}, mcp.ErrUnauthorized
@@ -35,7 +54,10 @@ func TestMCPClientAuthoring(t *testing.T) {
 	})
 	srv := httptest.NewServer(f.g)
 	defer srv.Close()
-	transport := &sdk.StreamableClientTransport{Endpoint: srv.URL + "/api/v1/mcp", HTTPClient: &http.Client{Transport: mcpBearer("rlmcp_test")}}
+	transport := &sdk.StreamableClientTransport{
+		Endpoint:   srv.URL + "/api/v1/mcp",
+		HTTPClient: &http.Client{Transport: mcpBearer("rlmcp_test")},
+	}
 	client := sdk.NewClient(&sdk.Implementation{Name: "integration-test", Version: "1"}, nil)
 	session, err := client.Connect(t.Context(), transport, nil)
 	require.NoError(t, err)
@@ -52,12 +74,39 @@ func TestMCPClientAuthoring(t *testing.T) {
 		require.Equal(t, fail, r.IsError, msg)
 		return msg
 	}
-	require.Contains(t, call("get_node_definition", map[string]any{"type": "approval"}, false), "prompt")
+	require.Contains(
+		t,
+		call("get_node_definition", map[string]any{"type": "approval"}, false),
+		"prompt",
+	)
 	require.Contains(t, call("list_node_types", nil, false), "subworkflow")
-	body := map[string]any{"schema_version": "1.0", "name": "Approval draft", "kind": "main", "steps": []any{map[string]any{"id": "finish", "type": "end"}}}
-	note := map[string]any{"id": "tip", "title": "Review", "color": "mint", "pin": "finish", "position": map[string]int{"x": 0, "y": -170}, "width": 250, "height": 120}
-	body["layout"] = map[string]any{"positions": map[string]any{}, "notes": []any{note},
-		"sections": []any{map[string]any{"id": "group", "title": "Done", "members": []string{"finish"}, "color": "blue"}}}
+	body := map[string]any{
+		"schema_version": "1.0",
+		"name":           "Approval draft",
+		"kind":           "main",
+		"steps":          []any{map[string]any{"id": "finish", "type": "end"}},
+	}
+	note := map[string]any{
+		"id":       "tip",
+		"title":    "Review",
+		"color":    "mint",
+		"pin":      "finish",
+		"position": map[string]int{"x": 0, "y": -170},
+		"width":    250,
+		"height":   120,
+	}
+	body["layout"] = map[string]any{
+		"positions": map[string]any{},
+		"notes":     []any{note},
+		"sections": []any{
+			map[string]any{
+				"id":      "group",
+				"title":   "Done",
+				"members": []string{"finish"},
+				"color":   "blue",
+			},
+		},
+	}
 	args := map[string]any{"project": "default", "definition": body}
 	var draft reviewedDraft
 	require.NoError(t, json.Unmarshal([]byte(call("create_draft", args, false)), &draft))
@@ -91,11 +140,20 @@ func TestMCPClientAuthoring(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(call("test_draft", args, false)), &tested))
 	require.NotEmpty(t, tested.WorkflowID)
 	require.Equal(t, documentedRun{}.GetRunID(), tested.RunID)
-	require.Contains(t, call("get_run", map[string]any{"run": tested.WorkflowID}, false), `"run_id":"`+tested.RunID+`"`)
+	require.Contains(
+		t,
+		call("get_run", map[string]any{"run": tested.WorkflowID}, false),
+		`"run_id":"`+tested.RunID+`"`,
+	)
 	call("publish_draft", args, false)
 	call("publish_draft", args, true)
 	call("list_published", nil, false)
-	start := map[string]any{"workflow": id, "version": 1, "idempotency_key": "integration-retry", "input": map[string]any{}}
+	start := map[string]any{
+		"workflow":        id,
+		"version":         1,
+		"idempotency_key": "integration-retry",
+		"input":           map[string]any{},
+	}
 	before := f.c.starts
 	started := call("start_run", start, false)
 	require.Contains(t, started, `"run_id":"`+documentedRun{}.GetRunID()+`"`)
@@ -136,24 +194,68 @@ func TestMCPMachineProjectAndExecutionGrants(t *testing.T) {
 	require.NoError(t, err)
 	project, err := tenant.backend.CreateProject(t.Context(), "Sandbox")
 	require.NoError(t, err)
-	id := mcp.Identity{ID: "automation", Name: "Automation", Client: account.ClientID, Actor: "service-account:" + account.ClientID, Role: "admin", Org: f.org, Team: f.team, Project: project.ID, Generation: account.Generation, Scopes: account.Scopes, Permissions: []string{"drafts:read", "drafts:write", "workflows:read", "runs:start", "runs:read", "secrets:create", "secrets:read"}}
+	id := mcp.Identity{
+		ID:         "automation",
+		Name:       "Automation",
+		Client:     account.ClientID,
+		Actor:      "service-account:" + account.ClientID,
+		Role:       "admin",
+		Org:        f.org,
+		Team:       f.team,
+		Project:    project.ID,
+		Generation: account.Generation,
+		Scopes:     account.Scopes,
+		Permissions: []string{
+			"drafts:read",
+			"drafts:write",
+			"workflows:read",
+			"runs:start",
+			"runs:read",
+			"secrets:create",
+			"secrets:read",
+		},
+	}
 	call := func(name, permission string, a mcp.Arguments) (any, error) {
 		return f.g.callMCP(t.Context(), id, mcp.Tool{Name: name, Permission: permission}, a)
 	}
 	_, err = call("get_draft", "drafts:read", mcp.Arguments{Workflow: "main"})
 	require.Error(t, err)
-	body := json.RawMessage(`{"schema_version":"1.0","kind":"main","name":"Sample","steps":[{"id":"done","type":"end"}]}`)
-	_, err = call("create_draft", "drafts:write", mcp.Arguments{Project: "default", Definition: body})
+	body := json.RawMessage(
+		`{"schema_version":"1.0","kind":"main","name":"Sample","steps":[{"id":"done",` +
+			`"type":"end"}]}`,
+	)
+	_, err = call(
+		"create_draft",
+		"drafts:write",
+		mcp.Arguments{Project: "default", Definition: body},
+	)
 	require.Error(t, err)
-	value, err := call("create_draft", "drafts:write", mcp.Arguments{Project: "Sandbox", Definition: body})
+	value, err := call(
+		"create_draft",
+		"drafts:write",
+		mcp.Arguments{Project: "Sandbox", Definition: body},
+	)
 	require.NoError(t, err)
 	draft := value.(reviewedDraft)
-	for _, change := range []struct{ name, node string }{{"add_node", `{"id":"review","type":"approval","prompt":"Review?"}`}, {"update_node", `{"id":"review","type":"approval","prompt":"Approve?"}`}, {"remove_node", ""}} {
+	for _, change := range []struct{ name, node string }{
+		{"add_node", `{"id":"review","type":"approval","prompt":"Review?"}`},
+		{"update_node", `{"id":"review","type":"approval","prompt":"Approve?"}`},
+		{"remove_node", ""},
+	} {
 		anchor := "review"
 		if change.name == "add_node" {
 			anchor = ""
 		}
-		value, err = call(change.name, "drafts:write", mcp.Arguments{Workflow: draft.Definition.ID, Revision: draft.Revision, NodeID: anchor, Node: json.RawMessage(change.node)})
+		value, err = call(
+			change.name,
+			"drafts:write",
+			mcp.Arguments{
+				Workflow: draft.Definition.ID,
+				Revision: draft.Revision,
+				NodeID:   anchor,
+				Node:     json.RawMessage(change.node),
+			},
+		)
 		require.NoError(t, err)
 		draft = value.(reviewedDraft)
 	}
@@ -161,7 +263,12 @@ func TestMCPMachineProjectAndExecutionGrants(t *testing.T) {
 	value, err = call("list_published", "workflows:read", mcp.Arguments{})
 	require.NoError(t, err)
 	require.Contains(t, string(value.(json.RawMessage)), "main")
-	args := mcp.Arguments{Workflow: "main", Version: 2, Key: "service-account-start", Input: json.RawMessage(`{"name":"example"}`)}
+	args := mcp.Arguments{
+		Workflow: "main",
+		Version:  2,
+		Key:      "service-account-start",
+		Input:    json.RawMessage(`{"name":"example"}`),
+	}
 	_, err = call("start_run", "runs:start", args)
 	require.Error(t, err)
 	args.Version = 1
@@ -184,7 +291,11 @@ func TestMCPMachineProjectAndExecutionGrants(t *testing.T) {
 		require.Contains(t, string(result.(json.RawMessage)), `"run_id":"`+started.RunID+`"`)
 	}
 	account.AllWorkflows = true
-	require.Equal(t, 200, f.call("PUT", f.adminPath()+"/"+account.ClientID, "admin", "", account.Policy).Code)
+	require.Equal(
+		t,
+		200,
+		f.call("PUT", f.adminPath()+"/"+account.ClientID, "admin", "", account.Policy).Code,
+	)
 	_, err = tenant.backend.Publish(draft.Definition.ID)
 	require.NoError(t, err)
 	args.Workflow, args.Key = draft.Definition.Name, "all-workflows-mcp-start"
@@ -194,10 +305,13 @@ func TestMCPMachineProjectAndExecutionGrants(t *testing.T) {
 	_, err = call("start_run", "runs:start", args)
 	require.Error(t, err)
 	keyFile := filepath.Join(t.TempDir(), "vault-key")
-	require.NoError(t, os.WriteFile(keyFile, make([]byte, 32), 0600))
+	require.NoError(t, os.WriteFile(keyFile, make([]byte, 32), 0o600))
 	f.g.Secrets, err = access.NewSecretVault(f.directory, keyFile)
 	require.NoError(t, err)
-	secret := mcp.Arguments{Name: "demo-secret", Value: json.RawMessage(`"synthetic-private-value"`)}
+	secret := mcp.Arguments{
+		Name:  "demo-secret",
+		Value: json.RawMessage(`"synthetic-private-value"`),
+	}
 	_, err = call("create_secret", "secrets:create", secret)
 	require.NoError(t, err)
 	_, err = call("create_secret", "secrets:create", secret)
@@ -215,12 +329,32 @@ func TestMCPMachineProjectAndExecutionGrants(t *testing.T) {
 
 func TestMCPDuplicatePreviewAndApply(t *testing.T) {
 	f := newConsumerFixture(t)
-	id := mcp.Identity{ID: "editor", Name: "Editor", Actor: "admin", Team: f.team, Org: f.org, Role: "editor", Permissions: []string{"drafts:write", "drafts:read"}}
-	b := map[string]any{"mode": "duplicate", "destination_action": "create", "project": "General", "source_id": "main", "version": 1, "name": "Independent copy"}
+	id := mcp.Identity{
+		ID:          "editor",
+		Name:        "Editor",
+		Actor:       "admin",
+		Team:        f.team,
+		Org:         f.org,
+		Role:        "editor",
+		Permissions: []string{"drafts:write", "drafts:read"},
+	}
+	b := map[string]any{
+		"mode":               "duplicate",
+		"destination_action": "create",
+		"project":            "General",
+		"source_id":          "main",
+		"version":            1,
+		"name":               "Independent copy",
+	}
 	transfer := func(tool string) (json.RawMessage, error) {
 		raw, err := json.Marshal(b)
 		require.NoError(t, err)
-		v, err := f.g.callMCP(t.Context(), id, mcp.Tool{Name: tool, Permission: "drafts:write"}, mcp.Arguments{Transfer: raw})
+		v, err := f.g.callMCP(
+			t.Context(),
+			id,
+			mcp.Tool{Name: tool, Permission: "drafts:write"},
+			mcp.Arguments{Transfer: raw},
+		)
 		if err != nil {
 			return nil, err
 		}

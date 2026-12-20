@@ -5,12 +5,13 @@ import (
 	"os"
 	"testing"
 
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/llmcontract"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/google/uuid"
-	"github.com/stretchr/testify/require"
 )
 
 // Run only against disposable databases through make test-authoring. Tests use
@@ -26,13 +27,36 @@ func TestBuildingNodesStoreContract(t *testing.T) {
 			if url == "" {
 				t.Skip("disposable database URL not configured")
 			}
-			b, err := store.OpenTeam(context.Background(), driver, url, "runloom_building_test", "", uuid.NewString())
+			b, err := store.OpenTeam(
+				context.Background(),
+				driver,
+				url,
+				"runloom_building_test",
+				"",
+				uuid.NewString(),
+			)
 			require.NoError(t, err)
 			defer b.Close(context.Background())
 			d := loopDefinition()
-			d.Steps = append(d.Steps,
-				model.Step{ID: "llm", Type: "llm", Prompt: "Summarize", Model: "fixture", LLMTask: &llmcontract.Task{Kind: "summarize"}},
-				model.Step{ID: "notify", Type: "integration", Integration: &model.Integration{Operation: "slack-send", Secret: "fixture-token-name", Parameters: map[string]any{"channel": "fixture-channel", "text": "Ready"}}})
+			d.Steps = append(
+				d.Steps,
+				model.Step{
+					ID:      "llm",
+					Type:    "llm",
+					Prompt:  "Summarize",
+					Model:   "fixture",
+					LLMTask: &llmcontract.Task{Kind: "summarize"},
+				},
+				model.Step{
+					ID:   "notify",
+					Type: "integration",
+					Integration: &model.Integration{
+						Operation:  "slack-send",
+						Secret:     "fixture-token-name",
+						Parameters: map[string]any{"channel": "fixture-channel", "text": "Ready"},
+					},
+				},
+			)
 			d, err = definition.Normalize(d)
 			require.NoError(t, err)
 			_, err = b.SaveDraft(d)

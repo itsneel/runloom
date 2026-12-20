@@ -15,7 +15,12 @@ func BenchmarkAdmission(b *testing.B) {
 		b.Run(driver, func(b *testing.B) {
 			connection := ""
 			if driver != "file" {
-				connection = os.Getenv("RUNLOOM_TEST_" + map[string]string{"postgres": "POSTGRES", "mongodb": "MONGODB"}[driver] + "_URL")
+				connection = os.Getenv(
+					"RUNLOOM_TEST_" + map[string]string{
+						"postgres": "POSTGRES",
+						"mongodb":  "MONGODB",
+					}[driver] + "_URL",
+				)
 				if connection == "" {
 					b.Skip("database integration not configured")
 				}
@@ -26,7 +31,13 @@ func BenchmarkAdmission(b *testing.B) {
 			}{{"1k", 1000}, {"10k", 10000}} {
 				b.Run(size.name, func(b *testing.B) {
 					ctx := context.Background()
-					repo, err := Open(ctx, driver, connection, "runloom_consumer_bench", b.TempDir())
+					repo, err := Open(
+						ctx,
+						driver,
+						connection,
+						"runloom_consumer_bench",
+						b.TempDir(),
+					)
 					if err != nil {
 						b.Fatal(err)
 					}
@@ -61,7 +72,13 @@ func BenchmarkAdmission(b *testing.B) {
 						if err != nil || res != ReservationCreated {
 							b.Fatalf("reserve failed: res=%v err=%v", res, err)
 						}
-						if _, err := repo.Settle(ctx, clientID, runID, "completed", "tr-1"); err != nil {
+						if _, err := repo.Settle(
+							ctx,
+							clientID,
+							runID,
+							"completed",
+							"tr-1",
+						); err != nil {
 							b.Fatalf("settle failed: %v", err)
 						}
 					}

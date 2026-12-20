@@ -3,18 +3,20 @@ package engine
 import (
 	"errors"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/itsneel/runloom/workflows/internal/filenode"
+
+	enumspb "go.temporal.io/api/enums/v1"
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/workflow"
 
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/webhooks"
-	enumspb "go.temporal.io/api/enums/v1"
-	"go.temporal.io/sdk/temporal"
-	"go.temporal.io/sdk/workflow"
 )
 
 type interpreter struct {
@@ -53,11 +55,18 @@ type branchOutcome struct {
 
 var workflowInfo = workflow.GetInfo
 
-func RunloomWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunResult, runErr error) {
+func RunloomWorkflow(
+	ctx workflow.Context,
+	input model.RunInput,
+) (result model.RunResult, runErr error) {
 	// Trust Temporal's parent identity, not caller-controlled source/parent fields.
 	// Legacy inputs without kind keep their original command sequence on replay.
 	if input.Definition.Kind == "child" && workflow.GetInfo(ctx).ParentWorkflowExecution == nil {
-		return result, temporal.NewNonRetryableApplicationError("child workflows can only be started by a parent workflow", "ChildOnlyWorkflow", nil)
+		return result, temporal.NewNonRetryableApplicationError(
+			"child workflows can only be started by a parent workflow",
+			"ChildOnlyWorkflow",
+			nil,
+		)
 	}
 	return runWorkflow(ctx, input)
 }
@@ -66,7 +75,11 @@ func RunloomWorkflow(ctx workflow.Context, input model.RunInput) (result model.R
 // type keeps its parent-only guard even if source or is_test fields are forged.
 func RunloomChildTestWorkflow(ctx workflow.Context, input model.RunInput) (model.RunResult, error) {
 	if input.Definition.Kind != "child" || input.Definition.Version < 1 {
-		return model.RunResult{}, temporal.NewNonRetryableApplicationError("tests require a published child workflow", "InvalidChildTest", nil)
+		return model.RunResult{}, temporal.NewNonRetryableApplicationError(
+			"tests require a published child workflow",
+			"InvalidChildTest",
+			nil,
+		)
 	}
 	input.IsTest, input.Source = true, "child_test"
 	input.ParentWorkflowID, input.RootWorkflowID, input.ScheduleID = "", "", ""
@@ -76,8 +89,13 @@ func RunloomChildTestWorkflow(ctx workflow.Context, input model.RunInput) (model
 // Draft tests have a separate type; existing production and published child
 // histories retain their entry-point guards and command sequences.
 func RunloomDraftTestWorkflow(ctx workflow.Context, input model.RunInput) (model.RunResult, error) {
-	if input.Definition.Version != 0 || (input.Definition.Kind != "main" && input.Definition.Kind != "child") {
-		return model.RunResult{}, temporal.NewNonRetryableApplicationError("tests require a draft workflow snapshot", "InvalidDraftTest", nil)
+	if input.Definition.Version != 0 ||
+		(input.Definition.Kind != "main" && input.Definition.Kind != "child") {
+		return model.RunResult{}, temporal.NewNonRetryableApplicationError(
+			"tests require a draft workflow snapshot",
+			"InvalidDraftTest",
+			nil,
+		)
 	}
 	input.IsTest, input.Source = true, "draft_test"
 	input.ParentWorkflowID, input.RootWorkflowID, input.ScheduleID = "", "", ""
@@ -121,27 +139,47 @@ func runReference(ctx workflow.Context, input model.RunInput) map[string]any {
 	return ref
 }
 
-func runWorkflow(ctx workflow.Context, input model.RunInput) (result model.RunResult, runErr error) {
+func runWorkflow(
+	ctx workflow.Context,
+	input model.RunInput,
+) (result model.RunResult, runErr error) {
 	return runFromCheckpoint(ctx, input, nil)
 }
 
 // A separate workflow type ensures an older worker can never silently ignore
 // a checkpoint and execute the original workflow from step zero.
-func RunloomRetryWorkflow(ctx workflow.Context, input model.RunInput, cp model.RetryCheckpoint) (model.RunResult, error) {
-	if input.Source != "recovery" || input.Definition.Kind == "child" || cp.RunID == "" || cp.Step == "" {
-		return model.RunResult{}, temporal.NewNonRetryableApplicationError("Invalid retry checkpoint", "InvalidCheckpoint", nil)
+func RunloomRetryWorkflow(
+	ctx workflow.Context,
+	input model.RunInput,
+	cp model.RetryCheckpoint,
+) (model.RunResult, error) {
+	if input.Source != "recovery" || input.Definition.Kind == "child" || cp.RunID == "" ||
+		cp.Step == "" {
+		return model.RunResult{}, temporal.NewNonRetryableApplicationError(
+			"Invalid retry checkpoint",
+			"InvalidCheckpoint",
+			nil,
+		)
 	}
 	return runFromCheckpoint(ctx, input, &cp)
 }
 
-func runFromCheckpoint(ctx workflow.Context, input model.RunInput, cp *model.RetryCheckpoint) (result model.RunResult, runErr error) {
+func runFromCheckpoint(
+	ctx workflow.Context,
+	input model.RunInput,
+	cp *model.RetryCheckpoint,
+) (result model.RunResult, runErr error) {
 	if input.Metadata != nil {
 		m := *input.Metadata
 		info := workflow.GetInfo(ctx)
 		// Namespace routing is enforced outside workflow code. Offline history
 		// replay uses ReplayNamespace, not the original namespace.
 		if m.TeamID != input.TeamID || m.OrgID == "" {
-			return result, temporal.NewNonRetryableApplicationError("execution namespace identity mismatch", "InvalidNamespace", nil)
+			return result, temporal.NewNonRetryableApplicationError(
+				"execution namespace identity mismatch",
+				"InvalidNamespace",
+				nil,
+			)
 		}
 		if input.ParentWorkflowID == "" {
 			m.RootExecutionID = info.WorkflowExecution.ID
@@ -181,7 +219,8 @@ func runFromCheckpoint(ctx workflow.Context, input model.RunInput, cp *model.Ret
 		if len(state.ReviewGroups) > 0 {
 			snapshot.ReviewNodes, snapshot.ReviewOmitted = trace.reviewProgress()
 		}
-		if len(state.PausedSteps) > 0 && state.Status != "cancelled" && state.Status != "failed" && state.Status != "completed" {
+		if len(state.PausedSteps) > 0 && state.Status != "cancelled" && state.Status != "failed" &&
+			state.Status != "completed" {
 			ids := make([]string, 0, len(state.PausedSteps))
 			//workflowcheck:ignore read-only query; sorted before selecting a gate
 			for id := range state.PausedSteps {
@@ -212,7 +251,11 @@ func runFromCheckpoint(ctx workflow.Context, input model.RunInput, cp *model.Ret
 	}); err != nil {
 		return result, err
 	}
-	if err := workflow.SetQueryHandler(ctx, "execution_trace", func() (model.ExecutionTrace, error) { return trace.ExecutionTrace, nil }); err != nil {
+	if err := workflow.SetQueryHandler(
+		ctx,
+		"execution_trace",
+		func() (model.ExecutionTrace, error) { return trace.ExecutionTrace, nil },
+	); err != nil {
 		return result, err
 	}
 	defer func() {
@@ -235,7 +278,10 @@ func runFromCheckpoint(ctx workflow.Context, input model.RunInput, cp *model.Ret
 			started := workflow.GetInfo(ctx).WorkflowStartTime
 			registration.ScheduledStart = &started
 			for _, key := range workflow.DeterministicKeys(input.Definitions) {
-				registration.ScheduledDependencies = append(registration.ScheduledDependencies, input.Definitions[key].ID)
+				registration.ScheduledDependencies = append(
+					registration.ScheduledDependencies,
+					input.Definitions[key].ID,
+				)
 			}
 		}
 		registration.Env = nil
@@ -244,8 +290,15 @@ func runFromCheckpoint(ctx workflow.Context, input model.RunInput, cp *model.Ret
 		registration.Definition.Steps = nil
 		registration.Definition.SignalHandlers = nil
 		registration.Definition.Output = nil
-		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 30 * time.Second, ScheduleToCloseTimeout: 5 * time.Minute})
-		return workflow.ExecuteActivity(activityCtx, "runloom.internal.record_run", registration).Get(activityCtx, nil)
+		activityCtx := workflow.WithActivityOptions(
+			ctx,
+			workflow.ActivityOptions{
+				StartToCloseTimeout:    30 * time.Second,
+				ScheduleToCloseTimeout: 5 * time.Minute,
+			},
+		)
+		return workflow.ExecuteActivity(activityCtx, "runloom.internal.record_run", registration).
+			Get(activityCtx, nil)
 	}
 	registered := false
 	if req := input.ScheduledEnvironment; req != nil {
@@ -253,8 +306,20 @@ func runFromCheckpoint(ctx workflow.Context, input model.RunInput, cp *model.Ret
 			return result, err
 		}
 		registered = true
-		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 15 * time.Second, ScheduleToCloseTimeout: time.Minute})
-		if err := workflow.ExecuteActivity(activityCtx, "runloom.internal.environment", input.TeamID, *req).Get(activityCtx, &input.Env); err != nil {
+		activityCtx := workflow.WithActivityOptions(
+			ctx,
+			workflow.ActivityOptions{
+				StartToCloseTimeout:    15 * time.Second,
+				ScheduleToCloseTimeout: time.Minute,
+			},
+		)
+		if err := workflow.ExecuteActivity(
+			activityCtx,
+			"runloom.internal.environment",
+			input.TeamID,
+			*req,
+		).
+			Get(activityCtx, &input.Env); err != nil {
 			return result, err
 		}
 		input.ScheduledEnvironment = nil
@@ -278,18 +343,30 @@ func runFromCheckpoint(ctx workflow.Context, input model.RunInput, cp *model.Ret
 		signals:          map[string]model.WorkflowEvent{},
 	}
 	runner.initHooks(ctx)
-	if err := workflow.SetUpdateHandler(ctx, "review-task", func(ctx workflow.Context, cmd model.ReviewCommand) (model.ReviewResult, error) {
-		return runner.review(ctx, cmd)
-	}); err != nil {
+	if err := workflow.SetUpdateHandler(
+		ctx,
+		"review-task",
+		func(ctx workflow.Context, cmd model.ReviewCommand) (model.ReviewResult, error) {
+			return runner.review(ctx, cmd)
+		},
+	); err != nil {
 		return result, err
 	}
-	if err := workflow.SetUpdateHandler(ctx, "callback-files", runner.deliverCallbackFiles); err != nil {
+	if err := workflow.SetUpdateHandler(
+		ctx,
+		"callback-files",
+		runner.deliverCallbackFiles,
+	); err != nil {
 		return result, err
 	}
 	if len(state.ExternalSignals) > 0 {
 		runner.externalEvents = map[string]model.WorkflowEvent{}
 		runner.externalSeen = map[string][32]byte{}
-		if err := workflow.SetUpdateHandler(ctx, model.ExternalSignalUpdate, runner.deliverExternalSignal); err != nil {
+		if err := workflow.SetUpdateHandler(
+			ctx,
+			model.ExternalSignalUpdate,
+			runner.deliverExternalSignal,
+		); err != nil {
 			return result, err
 		}
 	}
@@ -349,7 +426,8 @@ func runFromCheckpoint(ctx workflow.Context, input model.RunInput, cp *model.Ret
 			}
 			if event.StepID != "" {
 				gate := state.WaitingCallbacks[event.StepID]
-				if gate.Upload != nil && (gate.Upload.Required || runner.callbackFiles[event.StepID] != nil) {
+				if gate.Upload != nil &&
+					(gate.Upload.Required || runner.callbackFiles[event.StepID] != nil) {
 					continue
 				}
 				runner.callbacks[event.StepID] = event
@@ -376,7 +454,12 @@ func runFromCheckpoint(ctx workflow.Context, input model.RunInput, cp *model.Ret
 			return result, err
 		}
 	}
-	context := definition.Context{Env: input.Env, Run: runner.run, Input: input.Input, Steps: map[string]any{}}
+	context := definition.Context{
+		Env:   input.Env,
+		Run:   runner.run,
+		Input: input.Input,
+		Steps: map[string]any{},
+	}
 	if runner.handlerProc != nil {
 		if err := workflow.Await(ctx, func() bool { return runner.handlerProc.ready }); err != nil {
 			return result, err
@@ -386,12 +469,20 @@ func runFromCheckpoint(ctx workflow.Context, input model.RunInput, cp *model.Ret
 	if cp != nil {
 		n := len(cp.Completed)
 		if n >= len(steps) || steps[n].ID != cp.Step {
-			return result, temporal.NewNonRetryableApplicationError("Retry target changed", "InvalidCheckpoint", nil)
+			return result, temporal.NewNonRetryableApplicationError(
+				"Retry target changed",
+				"InvalidCheckpoint",
+				nil,
+			)
 		}
 		for _, step := range steps[:n] {
 			out, ok := cp.Completed[step.ID]
 			if !ok {
-				return result, temporal.NewNonRetryableApplicationError("Missing checkpoint output", "InvalidCheckpoint", nil)
+				return result, temporal.NewNonRetryableApplicationError(
+					"Missing checkpoint output",
+					"InvalidCheckpoint",
+					nil,
+				)
 			}
 			context.Steps[step.ID] = map[string]any{"output": out.Output}
 			state.Steps[step.ID] = model.StepState{Status: "completed", Output: out.Output}
@@ -448,10 +539,20 @@ func runFromCheckpoint(ctx workflow.Context, input model.RunInput, cp *model.Ret
 			stepOutputs[key] = model.StepOutput{Output: value.Output}
 		}
 	}
-	return model.RunResult{Status: "completed", Output: output, Steps: stepOutputs, SignalHandlers: state.SignalHandlers}, nil
+	return model.RunResult{
+		Status:         "completed",
+		Output:         output,
+		Steps:          stepOutputs,
+		SignalHandlers: state.SignalHandlers,
+	}, nil
 }
 
-func (r *interpreter) executeSteps(ctx workflow.Context, steps []model.Step, values *definition.Context, trackState bool) error {
+func (r *interpreter) executeSteps(
+	ctx workflow.Context,
+	steps []model.Step,
+	values *definition.Context,
+	trackState bool,
+) error {
 	var previous webhooks.Fields
 	for index, step := range steps {
 		// A budget pause prevents new steps in sibling branches. Already dispatched
@@ -482,7 +583,14 @@ func (r *interpreter) executeSteps(ctx workflow.Context, steps []model.Step, val
 		output, err := r.executeStep(nodeCtx, executionStep, step.ID, values, trackState)
 		if err != nil {
 			r.finishNode(nodeCtx, node, nil, err)
-			r.notify(nodeCtx, "node.failed", webhooks.Event{Failure: failureType(err), Data: webhooks.Fields{"error_handled": step.ContinueOnError}})
+			r.notify(
+				nodeCtx,
+				"node.failed",
+				webhooks.Event{
+					Failure: failureType(err),
+					Data:    webhooks.Fields{"error_handled": step.ContinueOnError},
+				},
+			)
 			if step.Type == "decision" {
 				state := r.state.Steps[executionStep.ID]
 				state.Status = "failed"
@@ -494,10 +602,28 @@ func (r *interpreter) executeSteps(ctx workflow.Context, steps []model.Step, val
 			return atStep(step, err)
 		}
 		if step.OutputSchema != nil {
-			validationCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 15 * time.Second, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1}})
-			if err := workflow.ExecuteActivity(validationCtx, "runloom.internal.validate_output", map[string]any{"schema": step.OutputSchema, "output": output}).Get(validationCtx, nil); err != nil {
+			validationCtx := workflow.WithActivityOptions(
+				ctx,
+				workflow.ActivityOptions{
+					StartToCloseTimeout: 15 * time.Second,
+					RetryPolicy:         &temporal.RetryPolicy{MaximumAttempts: 1},
+				},
+			)
+			if err := workflow.ExecuteActivity(
+				validationCtx,
+				"runloom.internal.validate_output",
+				map[string]any{"schema": step.OutputSchema, "output": output},
+			).
+				Get(validationCtx, nil); err != nil {
 				r.finishNode(nodeCtx, node, nil, err)
-				r.notify(nodeCtx, "node.failed", webhooks.Event{Failure: failureType(err), Data: webhooks.Fields{"error_handled": step.ContinueOnError}})
+				r.notify(
+					nodeCtx,
+					"node.failed",
+					webhooks.Event{
+						Failure: failureType(err),
+						Data:    webhooks.Fields{"error_handled": step.ContinueOnError},
+					},
+				)
 				return atStep(step, err)
 			}
 		}
@@ -506,7 +632,9 @@ func (r *interpreter) executeSteps(ctx workflow.Context, steps []model.Step, val
 			data := webhooks.Fields{}
 			if index+1 < len(steps) && !r.ended {
 				next := steps[index+1]
-				data["next_nodes"] = []webhooks.Fields{{"id": next.ID, "name": next.Name, "type": next.Type}}
+				data["next_nodes"] = []webhooks.Fields{
+					{"id": next.ID, "name": next.Name, "type": next.Type},
+				}
 			}
 			r.notify(nodeCtx, "node.completed", webhooks.Event{Data: data, Output: output})
 		}
@@ -519,7 +647,13 @@ func (r *interpreter) executeSteps(ctx workflow.Context, steps []model.Step, val
 	return nil
 }
 
-func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID string, values *definition.Context, trackState bool) (any, error) {
+func (r *interpreter) executeStep(
+	ctx workflow.Context,
+	step model.Step,
+	nodeID string,
+	values *definition.Context,
+	trackState bool,
+) (any, error) {
 	switch step.Type {
 	case "integration":
 		if step.Integration == nil {
@@ -532,25 +666,48 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 		}
 		r.recordInput(ctx, raw)
 		in.Parameters, _ = raw.(map[string]any)
-		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 60 * time.Second, ScheduleToCloseTimeout: 2 * time.Minute, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1}})
+		activityCtx := workflow.WithActivityOptions(
+			ctx,
+			workflow.ActivityOptions{
+				StartToCloseTimeout:    60 * time.Second,
+				ScheduleToCloseTimeout: 2 * time.Minute,
+				RetryPolicy:            &temporal.RetryPolicy{MaximumAttempts: 1},
+			},
+		)
 		var output map[string]any
-		err = workflow.ExecuteActivity(activityCtx, "runloom.internal.integration", model.IntegrationInput{TeamID: r.input.TeamID, Integration: in}).Get(activityCtx, &output)
+		err = workflow.ExecuteActivity(
+			activityCtx,
+			"runloom.internal.integration",
+			model.IntegrationInput{TeamID: r.input.TeamID, Integration: in},
+		).
+			Get(activityCtx, &output)
 		return output, err
 	case "transform", "collection", "merge":
 		if err := definition.ValidateData(step.Data, step.Type); err != nil {
-			return nil, temporal.NewNonRetryableApplicationError(err.Error(), "InvalidDataOperation", nil)
+			return nil, temporal.NewNonRetryableApplicationError(
+				err.Error(),
+				"InvalidDataOperation",
+				nil,
+			)
 		}
 		source, sourceErr := definition.Resolve(step.Data.Source, values.Value())
 		if sourceErr == nil {
 			if step.Data.Other == nil {
 				r.recordInput(ctx, source)
-			} else if other, err := definition.Resolve(step.Data.Other, values.Value()); err == nil {
+			} else if other, err := definition.Resolve(
+				step.Data.Other,
+				values.Value(),
+			); err == nil {
 				r.recordInput(ctx, map[string]any{"source": source, "other": other})
 			}
 		}
 		output, err := definition.RunData(step.Data, values.Value())
 		if err != nil {
-			return nil, temporal.NewNonRetryableApplicationError(err.Error(), "InvalidDataOperation", nil)
+			return nil, temporal.NewNonRetryableApplicationError(
+				err.Error(),
+				"InvalidDataOperation",
+				nil,
+			)
 		}
 		return output, nil
 	case "guard":
@@ -593,19 +750,40 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 		if err := op.Validate(true); err != nil {
 			return nil, err
 		}
-		r.recordInput(ctx, map[string]any{"connection_id": op.ConnectionID, "operation": op.Action, "path": op.Path})
+		r.recordInput(
+			ctx,
+			map[string]any{
+				"connection_id": op.ConnectionID,
+				"operation":     op.Action,
+				"path":          op.Path,
+			},
+		)
 		logical := [2]string{op.ConnectionID, op.Path}
 		if stored := r.filePaths[[2]string{op.ConnectionID, op.SourcePath}]; stored != "" {
 			op.SourcePath = stored
 		}
 		if stored := r.filePaths[logical]; stored != "" && op.Action != "list" {
 			op.Path = stored
-		} else if op.Action == "write" && workflow.GetVersion(ctx, "uuid-file-names", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+		} else if op.Action == "write" &&
+			workflow.GetVersion(
+				ctx,
+				"uuid-file-names",
+				workflow.DefaultVersion,
+				1,
+			) != workflow.DefaultVersion {
 			op.Path = op.WritePath(workflow.GetInfo(ctx).WorkflowExecution.RunID)
 		}
-		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: time.Minute, ScheduleToCloseTimeout: 2 * time.Minute, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1}})
+		activityCtx := workflow.WithActivityOptions(
+			ctx,
+			workflow.ActivityOptions{
+				StartToCloseTimeout:    time.Minute,
+				ScheduleToCloseTimeout: 2 * time.Minute,
+				RetryPolicy:            &temporal.RetryPolicy{MaximumAttempts: 1},
+			},
+		)
 		var result map[string]any
-		err := workflow.ExecuteActivity(activityCtx, "runloom.internal.file", r.input.TeamID, op).Get(activityCtx, &result)
+		err := workflow.ExecuteActivity(activityCtx, "runloom.internal.file", r.input.TeamID, op).
+			Get(activityCtx, &result)
 		if err == nil && op.Action == "write" {
 			r.filePaths[logical] = op.Path
 			r.filePaths[[2]string{op.ConnectionID, op.Path}] = op.Path
@@ -629,15 +807,31 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 			return nil, err
 		}
 		r.recordInput(ctx, op)
-		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 25 * time.Second, ScheduleToCloseTimeout: time.Minute, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1}})
+		activityCtx := workflow.WithActivityOptions(
+			ctx,
+			workflow.ActivityOptions{
+				StartToCloseTimeout:    25 * time.Second,
+				ScheduleToCloseTimeout: time.Minute,
+				RetryPolicy:            &temporal.RetryPolicy{MaximumAttempts: 1},
+			},
+		)
 		var output any
-		err = workflow.ExecuteActivity(activityCtx, "runloom.internal.database", dbnode.Input{TeamID: r.input.TeamID, Operation: op}).Get(activityCtx, &output)
+		err = workflow.ExecuteActivity(
+			activityCtx,
+			"runloom.internal.database",
+			dbnode.Input{TeamID: r.input.TeamID, Operation: op},
+		).
+			Get(activityCtx, &output)
 		return output, err
 	case "decision":
 		return r.executeDecision(ctx, step, values)
 	case "end":
 		if !trackState && !r.handlerRoot {
-			return nil, temporal.NewNonRetryableApplicationError("End is not allowed in parallel branches", "InvalidDefinition", nil)
+			return nil, temporal.NewNonRetryableApplicationError(
+				"End is not allowed in parallel branches",
+				"InvalidDefinition",
+				nil,
+			)
 		}
 		output, err := definition.Resolve(step.With, values.Value())
 		if err != nil {
@@ -660,7 +854,12 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 			RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1},
 		})
 		var output any
-		err = workflow.ExecuteActivity(activityCtx, "runloom.internal.email", model.EmailActivityInput{TeamID: r.input.TeamID, Message: message}).Get(activityCtx, &output)
+		err = workflow.ExecuteActivity(
+			activityCtx,
+			"runloom.internal.email",
+			model.EmailActivityInput{TeamID: r.input.TeamID, Message: message},
+		).
+			Get(activityCtx, &output)
 		return output, err
 	case "code":
 		if step.Code == nil {
@@ -679,15 +878,30 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 		}
 		r.recordInput(ctx, payload)
 		attemptTimeout := 8 * time.Second
-		if workflow.GetVersion(ctx, "queued-code-activity", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+		if workflow.GetVersion(
+			ctx,
+			"queued-code-activity",
+			workflow.DefaultVersion,
+			1,
+		) != workflow.DefaultVersion {
 			attemptTimeout = 40 * time.Second
 		}
 		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
-			StartToCloseTimeout: attemptTimeout, ScheduleToCloseTimeout: 60 * time.Second,
-			RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 5, InitialInterval: time.Second, MaximumInterval: 10 * time.Second},
+			StartToCloseTimeout:    attemptTimeout,
+			ScheduleToCloseTimeout: 60 * time.Second,
+			RetryPolicy: &temporal.RetryPolicy{
+				MaximumAttempts: 5,
+				InitialInterval: time.Second,
+				MaximumInterval: 10 * time.Second,
+			},
 		})
 		var output any
-		err = workflow.ExecuteActivity(activityCtx, "runloom.internal.code", model.CodeActivityInput{TeamID: r.input.TeamID, Code: *step.Code, Input: payload}).Get(activityCtx, &output)
+		err = workflow.ExecuteActivity(
+			activityCtx,
+			"runloom.internal.code",
+			model.CodeActivityInput{TeamID: r.input.TeamID, Code: *step.Code, Input: payload},
+		).
+			Get(activityCtx, &output)
 		return output, err
 	case "http":
 		request := *step.HTTP
@@ -698,16 +912,33 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 		var ok bool
 		request.URL, ok = url.(string)
 		if !ok {
-			return nil, temporal.NewNonRetryableApplicationError("API URL must resolve to text", "InvalidDefinition", nil)
+			return nil, temporal.NewNonRetryableApplicationError(
+				"API URL must resolve to text",
+				"InvalidDefinition",
+				nil,
+			)
 		}
-		if definition.HasHeaderExpressions(request.Headers) && workflow.GetVersion(ctx, "http-header-expressions", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+		if definition.HasHeaderExpressions(request.Headers) &&
+			workflow.GetVersion(
+				ctx,
+				"http-header-expressions",
+				workflow.DefaultVersion,
+				1,
+			) != workflow.DefaultVersion {
 			request.Headers, err = definition.ResolveHeaders(request.Headers, values.Value())
 			if err != nil {
-				return nil, temporal.NewNonRetryableApplicationError(err.Error(), "InvalidDefinition", nil)
+				return nil, temporal.NewNonRetryableApplicationError(
+					err.Error(),
+					"InvalidDefinition",
+					nil,
+				)
 			}
 		}
 		if definition.HasSecretHeaderExpressions(request.SecretHeaders) {
-			request.SecretHeaders, err = definition.ResolveSecretHeaders(request.SecretHeaders, values.Value())
+			request.SecretHeaders, err = definition.ResolveSecretHeaders(
+				request.SecretHeaders,
+				values.Value(),
+			)
 			if err != nil {
 				errType := "InvalidDefinition"
 				if errors.Is(err, definition.ErrSecretNotAllowed) {
@@ -720,16 +951,44 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 		if err != nil {
 			return nil, err
 		}
-		r.recordInput(ctx, map[string]any{"method": request.Method, "url": request.URL, "body": request.Body})
+		r.recordInput(
+			ctx,
+			map[string]any{"method": request.Method, "url": request.URL, "body": request.Body},
+		)
 		retry := step.Retry
-		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: time.Duration(*step.TimeoutSeconds) * time.Second, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: int32(retry.MaximumAttempts), InitialInterval: time.Duration(retry.InitialInterval * float64(time.Second)), BackoffCoefficient: retry.BackoffCoefficient, MaximumInterval: time.Duration(retry.MaximumInterval * float64(time.Second))}})
+		activityCtx := workflow.WithActivityOptions(
+			ctx,
+			workflow.ActivityOptions{
+				StartToCloseTimeout: time.Duration(*step.TimeoutSeconds) * time.Second,
+				RetryPolicy: &temporal.RetryPolicy{
+					MaximumAttempts:    int32(retry.MaximumAttempts),
+					InitialInterval:    time.Duration(retry.InitialInterval * float64(time.Second)),
+					BackoffCoefficient: retry.BackoffCoefficient,
+					MaximumInterval:    time.Duration(retry.MaximumInterval * float64(time.Second)),
+				},
+			},
+		)
 		var output any
-		err = workflow.ExecuteActivity(activityCtx, "runloom.internal.http", model.HTTPActivityInput{TimeoutSeconds: *step.TimeoutSeconds, TeamID: r.input.TeamID, BaseVariable: definition.HTTPBaseVariable(step.HTTP.URL), Request: request}).Get(activityCtx, &output)
+		err = workflow.ExecuteActivity(
+			activityCtx,
+			"runloom.internal.http",
+			model.HTTPActivityInput{
+				TimeoutSeconds: *step.TimeoutSeconds,
+				TeamID:         r.input.TeamID,
+				BaseVariable:   definition.HTTPBaseVariable(step.HTTP.URL),
+				Request:        request,
+			},
+		).
+			Get(activityCtx, &output)
 		return output, err
 	case "subworkflow":
 		child, ok := r.input.Definitions[definition.DefinitionKey(step.DefinitionID, step.Version)]
 		if !ok {
-			return nil, fmt.Errorf("missing pinned subworkflow %s@%d", step.DefinitionID, step.Version)
+			return nil, fmt.Errorf(
+				"missing pinned subworkflow %s@%d",
+				step.DefinitionID,
+				step.Version,
+			)
 		}
 		resolved, err := definition.Resolve(step.With, values.Value())
 		if err != nil {
@@ -744,14 +1003,22 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 		}
 		r.recordInput(ctx, payload)
 		info := workflowInfo(ctx)
-		childID := fmt.Sprintf("%s-child-%s-%s", r.input.TeamID, info.WorkflowExecution.RunID, step.ID)
+		childID := fmt.Sprintf(
+			"%s-child-%s-%s",
+			r.input.TeamID,
+			info.WorkflowExecution.RunID,
+			step.ID,
+		)
 		rootWorkflowID, _ := r.run["root_workflow_id"].(string)
 		if rootWorkflowID == "" {
 			rootWorkflowID = resolvedRootWorkflowID(ctx, r.input)
 		}
 		var childMetadata *model.ExecutionMetadata
 		if r.input.Metadata != nil {
-			m, ok := r.input.ChildMetadata[definition.DefinitionKey(step.DefinitionID, step.Version)]
+			m, ok := r.input.ChildMetadata[definition.DefinitionKey(
+				step.DefinitionID,
+				step.Version,
+			)]
 			if !ok {
 				return nil, fmt.Errorf("missing child execution metadata")
 			}
@@ -764,17 +1031,26 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 		}
 		r.state.ChildWorkflows[step.ID] = childID
 		childCtx := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
-			TypedSearchAttributes: childMetadata.SearchAttributes(),
-			WorkflowID:            childID, WorkflowExecutionTimeout: time.Duration(*step.TimeoutSeconds) * time.Second,
-			ParentClosePolicy: enumspb.PARENT_CLOSE_POLICY_TERMINATE, WaitForCancellation: true,
-			RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1},
+			TypedSearchAttributes:    childMetadata.SearchAttributes(),
+			WorkflowID:               childID,
+			WorkflowExecutionTimeout: time.Duration(*step.TimeoutSeconds) * time.Second,
+			ParentClosePolicy:        enumspb.PARENT_CLOSE_POLICY_TERMINATE,
+			WaitForCancellation:      true,
+			RetryPolicy:              &temporal.RetryPolicy{MaximumAttempts: 1},
 		})
 		var result model.RunResult
 		childInput := model.RunInput{
-			Metadata: childMetadata, ChildMetadata: r.input.ChildMetadata,
-			IsTest:     r.input.IsTest,
-			Definition: child, Definitions: r.input.Definitions, Env: r.input.Env, Input: payload,
-			TeamID: r.input.TeamID, Source: "child", Actor: r.input.Actor, ParentWorkflowID: info.WorkflowExecution.ID,
+			Metadata:         childMetadata,
+			ChildMetadata:    r.input.ChildMetadata,
+			IsTest:           r.input.IsTest,
+			Definition:       child,
+			Definitions:      r.input.Definitions,
+			Env:              r.input.Env,
+			Input:            payload,
+			TeamID:           r.input.TeamID,
+			Source:           "child",
+			Actor:            r.input.Actor,
+			ParentWorkflowID: info.WorkflowExecution.ID,
 		}
 		if r.run != nil {
 			childInput.RootWorkflowID = rootWorkflowID
@@ -791,7 +1067,11 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 				}
 			}
 		}
-		childFuture := workflow.ExecuteChildWorkflow(childCtx, model.WorkflowType("RunloomWorkflow", childInput), childInput)
+		childFuture := workflow.ExecuteChildWorkflow(
+			childCtx,
+			model.WorkflowType("RunloomWorkflow", childInput),
+			childInput,
+		)
 		err = childFuture.Get(childCtx, &result)
 		if r.hooks != nil {
 			var execution workflow.Execution
@@ -807,7 +1087,22 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 					status = "terminated"
 				}
 			}
-			r.notify(ctx, event, webhooks.Event{Data: webhooks.Fields{"child": webhooks.Fields{"definition_id": child.ID, "version": child.Version, "workflow_id": childID, "run_id": execution.RunID, "status": status}}, Output: result.Output})
+			r.notify(
+				ctx,
+				event,
+				webhooks.Event{
+					Data: webhooks.Fields{
+						"child": webhooks.Fields{
+							"definition_id": child.ID,
+							"version":       child.Version,
+							"workflow_id":   childID,
+							"run_id":        execution.RunID,
+							"status":        status,
+						},
+					},
+					Output: result.Output,
+				},
+			)
 		}
 		if err != nil {
 			return nil, err
@@ -825,7 +1120,13 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 			payload = map[string]any{}
 		}
 		r.recordInput(ctx, payload)
-		if step.Activity == "runloom.llm" && workflow.GetVersion(ctx, "llm-usage-metadata-v1", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+		if step.Activity == "runloom.llm" &&
+			workflow.GetVersion(
+				ctx,
+				"llm-usage-metadata-v1",
+				workflow.DefaultVersion,
+				1,
+			) != workflow.DefaultVersion {
 			if fields, ok := payload.(map[string]any); ok {
 				fields["_runloom_step_id"] = step.ID
 			}
@@ -844,7 +1145,8 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 		if step.Activity == "runloom.llm" {
 			return r.executeBudgetedLLM(activityContext, step, payload)
 		}
-		if err := workflow.ExecuteActivity(activityContext, step.Activity, payload).Get(activityContext, &output); err != nil {
+		if err := workflow.ExecuteActivity(activityContext, step.Activity, payload).
+			Get(activityContext, &output); err != nil {
 			return nil, err
 		}
 		return output, nil
@@ -859,7 +1161,12 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 		if err != nil {
 			return nil, err
 		}
-		if workflow.GetVersion(ctx, "llm-usage-metadata-v1", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+		if workflow.GetVersion(
+			ctx,
+			"llm-usage-metadata-v1",
+			workflow.DefaultVersion,
+			1,
+		) != workflow.DefaultVersion {
 			payload.(map[string]any)["_runloom_step_id"] = step.ID
 		}
 		if err := promptPayload(step, values, payload.(map[string]any)); err != nil {
@@ -910,7 +1217,10 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 			left, leftErr := definition.Resolve(step.If.Left, values.Value())
 			right, rightErr := definition.Resolve(step.If.Right, values.Value())
 			if leftErr == nil && rightErr == nil {
-				r.recordInput(ctx, map[string]any{"left": left, "operator": step.If.Operator, "right": right})
+				r.recordInput(
+					ctx,
+					map[string]any{"left": left, "operator": step.If.Operator, "right": right},
+				)
 			}
 		}
 		matched, err := definition.Evaluate(step.If, values.Value())
@@ -935,11 +1245,21 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 		r.recordInput(ctx, map[string]any{"branches": ids})
 		return r.executeParallel(ctx, step, values)
 	default:
-		return nil, temporal.NewNonRetryableApplicationError("unsupported step type", "InvalidDefinition", nil)
+		return nil, temporal.NewNonRetryableApplicationError(
+			"unsupported step type",
+			"InvalidDefinition",
+			nil,
+		)
 	}
 }
 
-func (r *interpreter) waitForCallback(ctx workflow.Context, step model.Step, nodeID string, values *definition.Context, trackState bool) (any, error) {
+func (r *interpreter) waitForCallback(
+	ctx workflow.Context,
+	step model.Step,
+	nodeID string,
+	values *definition.Context,
+	trackState bool,
+) (any, error) {
 	prompt, err := definition.Resolve(step.Prompt, values.Value())
 	if err != nil {
 		return nil, err
@@ -962,7 +1282,13 @@ func (r *interpreter) waitForCallback(ctx workflow.Context, step model.Step, nod
 		}
 	}
 	r.state.WaitingCallbacks[step.ID] = gate
-	r.notify(ctx, "callback.waiting", webhooks.Event{Data: webhooks.Fields{"callback_id": step.ID, "attachment": gate.Upload != nil}})
+	r.notify(
+		ctx,
+		"callback.waiting",
+		webhooks.Event{
+			Data: webhooks.Fields{"callback_id": step.ID, "attachment": gate.Upload != nil},
+		},
+	)
 	if trackState {
 		r.state.Status = "waiting_callback"
 		r.state.WaitingCallback = &gate
@@ -980,10 +1306,18 @@ func (r *interpreter) waitForCallback(ctx workflow.Context, step model.Step, nod
 		err = workflow.Await(ctx, condition)
 	} else {
 		var met bool
-		met, err = workflow.AwaitWithTimeout(ctx, time.Duration(*step.TimeoutSeconds)*time.Second, condition)
+		met, err = workflow.AwaitWithTimeout(
+			ctx,
+			time.Duration(*step.TimeoutSeconds)*time.Second,
+			condition,
+		)
 		if err == nil && !met {
 			if step.OnTimeout == "fail" {
-				return nil, temporal.NewNonRetryableApplicationError("callback timed out: "+step.ID, "CallbackTimeout", nil)
+				return nil, temporal.NewNonRetryableApplicationError(
+					"callback timed out: "+step.ID,
+					"CallbackTimeout",
+					nil,
+				)
 			}
 			return map[string]any{"payload": nil, "actor": "system", "timed_out": true}, nil
 		}
@@ -1004,11 +1338,25 @@ func (r *interpreter) waitForCallback(ctx workflow.Context, step model.Step, nod
 			out["file"] = files[0]
 		}
 	}
-	r.notify(ctx, "callback.received", webhooks.Event{Data: webhooks.Fields{"callback_id": step.ID}, Payload: event.Payload, Actor: event.Actor, Files: out["files"]})
+	r.notify(
+		ctx,
+		"callback.received",
+		webhooks.Event{
+			Data:    webhooks.Fields{"callback_id": step.ID},
+			Payload: event.Payload,
+			Actor:   event.Actor,
+			Files:   out["files"],
+		},
+	)
 	return out, nil
 }
 
-func (r *interpreter) waitForResume(ctx workflow.Context, step model.Step, values *definition.Context, trackState bool) (any, error) {
+func (r *interpreter) waitForResume(
+	ctx workflow.Context,
+	step model.Step,
+	values *definition.Context,
+	trackState bool,
+) (any, error) {
 	message, err := definition.Resolve(step.Message, values.Value())
 	if err != nil {
 		return nil, err
@@ -1037,10 +1385,18 @@ func (r *interpreter) waitForResume(ctx workflow.Context, step model.Step, value
 		err = workflow.Await(ctx, condition)
 	} else {
 		var met bool
-		met, err = workflow.AwaitWithTimeout(ctx, time.Duration(*step.TimeoutSeconds)*time.Second, condition)
+		met, err = workflow.AwaitWithTimeout(
+			ctx,
+			time.Duration(*step.TimeoutSeconds)*time.Second,
+			condition,
+		)
 		if err == nil && !met {
 			if step.OnTimeout == "fail" {
-				return nil, temporal.NewNonRetryableApplicationError("pause timed out: "+step.ID, "PauseTimeout", nil)
+				return nil, temporal.NewNonRetryableApplicationError(
+					"pause timed out: "+step.ID,
+					"PauseTimeout",
+					nil,
+				)
 			}
 			return map[string]any{"payload": nil, "actor": "system", "timed_out": true}, nil
 		}
@@ -1054,7 +1410,12 @@ func (r *interpreter) waitForResume(ctx workflow.Context, step model.Step, value
 	return map[string]any{"payload": event.Payload, "actor": event.Actor}, nil
 }
 
-func (r *interpreter) waitForSignal(ctx workflow.Context, step model.Step, values *definition.Context, trackState bool) (any, error) {
+func (r *interpreter) waitForSignal(
+	ctx workflow.Context,
+	step model.Step,
+	values *definition.Context,
+	trackState bool,
+) (any, error) {
 	prompt, err := definition.Resolve(step.Prompt, values.Value())
 	if err != nil {
 		return nil, err
@@ -1063,7 +1424,12 @@ func (r *interpreter) waitForSignal(ctx workflow.Context, step model.Step, value
 	if !ok {
 		return nil, fmt.Errorf("signal prompt must resolve to text")
 	}
-	gate := model.SignalGate{StepID: step.ID, SignalName: step.SignalName, Prompt: promptText, ExternalOnly: step.ExternalOnly}
+	gate := model.SignalGate{
+		StepID:       step.ID,
+		SignalName:   step.SignalName,
+		Prompt:       promptText,
+		ExternalOnly: step.ExternalOnly,
+	}
 	events := r.signals
 	if step.ExternalOnly {
 		// Manual and early named signals cannot satisfy a protected wait.
@@ -1087,12 +1453,25 @@ func (r *interpreter) waitForSignal(ctx workflow.Context, step model.Step, value
 		err = workflow.Await(ctx, condition)
 	} else {
 		var met bool
-		met, err = workflow.AwaitWithTimeout(ctx, time.Duration(*step.TimeoutSeconds)*time.Second, condition)
+		met, err = workflow.AwaitWithTimeout(
+			ctx,
+			time.Duration(*step.TimeoutSeconds)*time.Second,
+			condition,
+		)
 		if err == nil && !met {
 			if step.OnTimeout == "fail" {
-				return nil, temporal.NewNonRetryableApplicationError("signal timed out: "+step.SignalName, "SignalTimeout", nil)
+				return nil, temporal.NewNonRetryableApplicationError(
+					"signal timed out: "+step.SignalName,
+					"SignalTimeout",
+					nil,
+				)
 			}
-			return map[string]any{"payload": nil, "actor": "system", "signal_name": step.SignalName, "timed_out": true}, nil
+			return map[string]any{
+				"payload":     nil,
+				"actor":       "system",
+				"signal_name": step.SignalName,
+				"timed_out":   true,
+			}, nil
 		}
 	}
 	if err != nil {
@@ -1100,11 +1479,29 @@ func (r *interpreter) waitForSignal(ctx workflow.Context, step model.Step, value
 	}
 	event := events[step.SignalName]
 	delete(events, step.SignalName)
-	r.notify(ctx, "signal.received", webhooks.Event{Data: webhooks.Fields{"signal_name": step.SignalName, "signal_id": event.EventID}, Signal: step.SignalName, Actor: event.Actor, Payload: event.Payload})
-	return map[string]any{"payload": event.Payload, "actor": event.Actor, "signal_name": step.SignalName}, nil
+	r.notify(
+		ctx,
+		"signal.received",
+		webhooks.Event{
+			Data:    webhooks.Fields{"signal_name": step.SignalName, "signal_id": event.EventID},
+			Signal:  step.SignalName,
+			Actor:   event.Actor,
+			Payload: event.Payload,
+		},
+	)
+	return map[string]any{
+		"payload":     event.Payload,
+		"actor":       event.Actor,
+		"signal_name": step.SignalName,
+	}, nil
 }
 
-func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, values *definition.Context, trackState bool) (any, error) {
+func (r *interpreter) waitForApproval(
+	ctx workflow.Context,
+	step model.Step,
+	values *definition.Context,
+	trackState bool,
+) (any, error) {
 	prompt, err := definition.Resolve(step.Prompt, values.Value())
 	if err != nil {
 		return nil, err
@@ -1124,7 +1521,8 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 			due := workflow.Now(ctx).Add(time.Duration(d.DueSeconds) * time.Second)
 			gate.DueAt, gate.EscalateTo = due.Format(time.RFC3339Nano), d.EscalateTo
 			if d.RemindBeforeSeconds > 0 {
-				gate.RemindAt = due.Add(-time.Duration(d.RemindBeforeSeconds) * time.Second).Format(time.RFC3339Nano)
+				gate.RemindAt = due.Add(-time.Duration(d.RemindBeforeSeconds) * time.Second).
+					Format(time.RFC3339Nano)
 				gate.RemindWho = d.RemindWho
 				if gate.RemindWho == "" {
 					gate.RemindWho = "group"
@@ -1144,7 +1542,10 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 			if field.Source != "" {
 				v, err := definition.Resolve(field.Source, values.Value())
 				if err != nil || !field.Accepts(v) {
-					return nil, fmt.Errorf("review field %s has an invalid initial value", field.Key)
+					return nil, fmt.Errorf(
+						"review field %s has an invalid initial value",
+						field.Key,
+					)
 				}
 				field.Value = v
 				field.Source = ""
@@ -1158,10 +1559,14 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 		var ok bool
 		gate.Evidence, ok = evidence.(string)
 		if !ok || len(gate.Evidence) > 8192 || len(gate.Prompt) > 8192 {
-			return nil, fmt.Errorf("review evidence and prompt must resolve to text up to 8192 bytes")
+			return nil, fmt.Errorf(
+				"review evidence and prompt must resolve to text up to 8192 bytes",
+			)
 		}
 		if step.TimeoutSeconds != nil {
-			gate.ExpiresAt = workflow.Now(ctx).Add(time.Duration(*step.TimeoutSeconds) * time.Second).Format(time.RFC3339Nano)
+			gate.ExpiresAt = workflow.Now(ctx).
+				Add(time.Duration(*step.TimeoutSeconds) * time.Second).
+				Format(time.RFC3339Nano)
 		}
 	}
 	r.recordInput(ctx, gate)
@@ -1204,12 +1609,24 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 		err = workflow.Await(ctx, condition)
 	} else {
 		var met bool
-		met, err = workflow.AwaitWithTimeout(ctx, time.Duration(*step.TimeoutSeconds)*time.Second, condition)
+		met, err = workflow.AwaitWithTimeout(
+			ctx,
+			time.Duration(*step.TimeoutSeconds)*time.Second,
+			condition,
+		)
 		if err == nil && !met {
 			if step.OnTimeout == "fail" || gate.Form != nil && gate.Form.Mode != "approval" {
-				return nil, temporal.NewNonRetryableApplicationError("approval timed out: "+step.ID, "ApprovalTimeout", nil)
+				return nil, temporal.NewNonRetryableApplicationError(
+					"approval timed out: "+step.ID,
+					"ApprovalTimeout",
+					nil,
+				)
 			}
-			out := map[string]any{"approved": false, "comment": "approval timed out", "actor": "system"}
+			out := map[string]any{
+				"approved": false,
+				"comment":  "approval timed out",
+				"actor":    "system",
+			}
 			if gate.Form != nil {
 				out["action"] = "timeout"
 			}
@@ -1220,7 +1637,11 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 		return nil, err
 	}
 	decision := r.approvals[key]
-	out := map[string]any{"approved": decision.Approved, "comment": decision.Comment, "actor": decision.Actor}
+	out := map[string]any{
+		"approved": decision.Approved,
+		"comment":  decision.Comment,
+		"actor":    decision.Actor,
+	}
 	if gate.Form != nil {
 		out["action"] = decision.Action
 		if gate.Form.Mode != "approval" {
@@ -1237,7 +1658,13 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 		} else {
 			// Expression lookup traverses maps. Keep the legacy receipt representation
 			// for replay of workflows published before connection-backed uploads.
-			out["file"] = map[string]any{"connection_id": file.ConnectionID, "path": file.Path, "name": file.Name, "size_bytes": file.Size, "sha256": file.SHA256}
+			out["file"] = map[string]any{
+				"connection_id": file.ConnectionID,
+				"path":          file.Path,
+				"name":          file.Name,
+				"size_bytes":    file.Size,
+				"sha256":        file.SHA256,
+			}
 		}
 	}
 	if gate.Group != "" && len(decision.Values) > 0 {
@@ -1246,7 +1673,11 @@ func (r *interpreter) waitForApproval(ctx workflow.Context, step model.Step, val
 	return out, nil
 }
 
-func (r *interpreter) executeParallel(ctx workflow.Context, step model.Step, values *definition.Context) (any, error) {
+func (r *interpreter) executeParallel(
+	ctx workflow.Context,
+	step model.Step,
+	values *definition.Context,
+) (any, error) {
 	branchContext, cancel := workflow.WithCancel(ctx)
 	defer cancel()
 	results := workflow.NewBufferedChannel(ctx, len(step.Branches))
@@ -1254,11 +1685,20 @@ func (r *interpreter) executeParallel(ctx workflow.Context, step model.Step, val
 		index, branch := index, branch
 		workflow.Go(branchContext, func(branchCtx workflow.Context) {
 			localSteps := make(map[string]any, len(values.Steps))
-			//workflowcheck:ignore map copy does not issue workflow commands and lookup order is irrelevant
+			//workflowcheck:ignore map copy issues no commands and lookup order is irrelevant
 			for key, value := range values.Steps {
 				localSteps[key] = value
 			}
-			local := definition.Context{Failure: values.Failure, Env: values.Env, Run: values.Run, Input: values.Input, Signal: values.Signal, Steps: localSteps, Decision: values.Decision, Loop: values.Loop}
+			local := definition.Context{
+				Failure:  values.Failure,
+				Env:      values.Env,
+				Run:      values.Run,
+				Input:    values.Input,
+				Signal:   values.Signal,
+				Steps:    localSteps,
+				Decision: values.Decision,
+				Loop:     values.Loop,
+			}
 			branchRunner := *r
 			branchRunner.handlerRoot = false
 			err := branchRunner.executeSteps(branchCtx, branch.Steps, &local, false)
@@ -1269,7 +1709,10 @@ func (r *interpreter) executeParallel(ctx workflow.Context, step model.Step, val
 					additions[key] = value
 				}
 			}
-			results.Send(ctx, branchOutcome{Index: index, ID: branch.ID, Steps: additions, Err: err})
+			results.Send(
+				ctx,
+				branchOutcome{Index: index, ID: branch.ID, Steps: additions, Err: err},
+			)
 		})
 	}
 	outcomes := make([]branchOutcome, 0, len(step.Branches))

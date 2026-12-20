@@ -2,14 +2,16 @@ package api
 
 import (
 	"encoding/json"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/prompts"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/stretchr/testify/require"
-	"net/http/httptest"
-	"strings"
-	"testing"
 )
 
 func TestValidationReturnsAllNodeIssues(t *testing.T) {
@@ -17,14 +19,28 @@ func TestValidationReturnsAllNodeIssues(t *testing.T) {
 	require.NoError(t, err)
 	s := New(b, &childTestClient{}, "test")
 	defer s.Close()
-	d := model.Definition{SchemaVersion: "1.0", ID: "diagnostics", Name: "Diagnostics", Steps: []model.Step{
-		{ID: "http", Type: "http"},
-		{ID: "ask", Type: "llm", Model: "default", PromptRef: &prompts.Reference{ID: "missing", Version: 1}},
-		{ID: "child", Type: "subworkflow", DefinitionID: "missing", Version: 1},
-		{ID: "wait", Type: "wait", Seconds: 0},
-	}}
+	d := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "diagnostics",
+		Name:          "Diagnostics",
+		Steps: []model.Step{
+			{ID: "http", Type: "http"},
+			{
+				ID:        "ask",
+				Type:      "llm",
+				Model:     "default",
+				PromptRef: &prompts.Reference{ID: "missing", Version: 1},
+			},
+			{ID: "child", Type: "subworkflow", DefinitionID: "missing", Version: 1},
+			{ID: "wait", Type: "wait", Seconds: 0},
+		},
+	}
 	raw, _ := json.Marshal(d)
-	r := httptest.NewRequest("POST", "/api/v1/studio/definitions/validate", strings.NewReader(string(raw)))
+	r := httptest.NewRequest(
+		"POST",
+		"/api/v1/studio/definitions/validate",
+		strings.NewReader(string(raw)),
+	)
 	r.Header.Set("X-Runloom-Team", "team")
 	w := httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, r)
@@ -57,21 +73,44 @@ func TestInvalidDraftSavePublishAndTest(t *testing.T) {
 		s.Handler().ServeHTTP(w, r)
 		require.Equal(t, status, w.Code, w.Body.String())
 	}
-	d := model.Definition{SchemaVersion: "1.0", ID: "unfinished", Name: "Unfinished", Steps: []model.Step{{ID: "done", Type: "end"}}}
+	d := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "unfinished",
+		Name:          "Unfinished",
+		Steps:         []model.Step{{ID: "done", Type: "end"}},
+	}
 	call("/api/v1/studio/definitions", d, 200)
 	call("/api/v1/studio/definitions/unfinished/publish", nil, 200)
 	for _, steps := range [][]model.Step{
-		{}, {{ID: "ask", Type: "llm", Model: "default"}},
+		{},
+		{{ID: "ask", Type: "llm", Model: "default"}},
 		{{ID: "child", Type: "subworkflow", DefinitionID: "not-yet-created", Version: 1}},
-		{{ID: "choose", Type: "parallel", Branches: []model.Branch{{ID: "one", Steps: []model.Step{}}}}},
-		{{ID: "ask", Type: "llm", Model: "default", PromptRef: &prompts.Reference{ID: "missing", Version: 1}}},
+		{
+			{
+				ID:       "choose",
+				Type:     "parallel",
+				Branches: []model.Branch{{ID: "one", Steps: []model.Step{}}},
+			},
+		},
+		{
+			{
+				ID:        "ask",
+				Type:      "llm",
+				Model:     "default",
+				PromptRef: &prompts.Reference{ID: "missing", Version: 1},
+			},
+		},
 		{{ID: "api", Type: "http"}},
 	} {
 		d.Steps = steps
 		call("/api/v1/studio/definitions", d, 200)
 		call("/api/v1/studio/definitions/validate", d, 422)
 		call("/api/v1/studio/definitions/unfinished/publish", nil, 422)
-		call("/api/v1/studio/definitions/unfinished/test", map[string]any{"definition": d, "input": map[string]any{}}, 422)
+		call(
+			"/api/v1/studio/definitions/unfinished/test",
+			map[string]any{"definition": d, "input": map[string]any{}},
+			422,
+		)
 		latest, err := b.Get(d.ID, nil)
 		require.NoError(t, err)
 		require.Equal(t, 1, latest.Version)
@@ -95,8 +134,22 @@ func TestPublishParentWithDraftChildren(t *testing.T) {
 		c := &childTestClient{}
 		s := New(b, c, "test")
 		defer s.Close()
-		child := model.Definition{SchemaVersion: "1.0", Kind: "child", ID: "leaf", Name: "Leaf", Steps: []model.Step{{ID: "done", Type: "end"}}}
-		parent := model.Definition{SchemaVersion: "1.0", Kind: "main", ID: "root", Name: "Root", Steps: []model.Step{{ID: "call", Type: "subworkflow", DefinitionID: child.ID, Version: pin}}}
+		child := model.Definition{
+			SchemaVersion: "1.0",
+			Kind:          "child",
+			ID:            "leaf",
+			Name:          "Leaf",
+			Steps:         []model.Step{{ID: "done", Type: "end"}},
+		}
+		parent := model.Definition{
+			SchemaVersion: "1.0",
+			Kind:          "main",
+			ID:            "root",
+			Name:          "Root",
+			Steps: []model.Step{
+				{ID: "call", Type: "subworkflow", DefinitionID: child.ID, Version: pin},
+			},
+		}
 		for _, d := range []model.Definition{child, parent} {
 			_, err = b.SaveDraft(d)
 			require.NoError(t, err)
@@ -105,7 +158,11 @@ func TestPublishParentWithDraftChildren(t *testing.T) {
 			t.Helper()
 			raw, err := json.Marshal(body)
 			require.NoError(t, err)
-			r := httptest.NewRequest("POST", "/api/v1/studio/definitions/"+path, strings.NewReader(string(raw)))
+			r := httptest.NewRequest(
+				"POST",
+				"/api/v1/studio/definitions/"+path,
+				strings.NewReader(string(raw)),
+			)
 			r.Header.Set("X-Runloom-Team", "team")
 			w := httptest.NewRecorder()
 			s.Handler().ServeHTTP(w, r)

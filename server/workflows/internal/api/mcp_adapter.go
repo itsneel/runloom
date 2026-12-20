@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/mcp"
 	"github.com/itsneel/runloom/workflows/internal/store"
@@ -47,14 +48,29 @@ type mcpCall struct {
 	ctx       context.Context
 }
 
-func (g *Gateway) callMCP(ctx context.Context, id mcp.Identity, t mcp.Tool, a mcp.Arguments) (any, error) {
+func (g *Gateway) callMCP(
+	ctx context.Context,
+	id mcp.Identity,
+	t mcp.Tool,
+	a mcp.Arguments,
+) (any, error) {
 	tenant, err := g.tenant(ctx, id.Team)
 	if err != nil {
 		return nil, errors.New("team storage unavailable")
 	}
-	c := mcpCall{requestID: uuid.NewString(), g: g, s: tenant.server, id: id, tool: t, a: a, ctx: ctx}
+	c := mcpCall{
+		requestID: uuid.NewString(),
+		g:         g,
+		s:         tenant.server,
+		id:        id,
+		tool:      t,
+		a:         a,
+		ctx:       ctx,
+	}
 	allowed := id.Allows(t)
-	if id.Role != "admin" && (id.Role != "editor" || strings.HasSuffix(t.Permission, ":delete") || strings.HasSuffix(t.Permission, ":update")) {
+	if id.Role != "admin" &&
+		(id.Role != "editor" || strings.HasSuffix(t.Permission, ":delete") ||
+			strings.HasSuffix(t.Permission, ":update")) {
 		allowed = false
 	}
 	if !allowed {
@@ -63,7 +79,10 @@ func (g *Gateway) callMCP(ctx context.Context, id mcp.Identity, t mcp.Tool, a mc
 		}
 		return nil, access.ErrForbidden
 	}
-	write := !strings.HasPrefix(t.Name, "list_") && !strings.HasPrefix(t.Name, "get_") && t.Name != "validate_draft" && t.Name != "preview_transfer" && t.Name != "export_release"
+	write := !strings.HasPrefix(t.Name, "list_") && !strings.HasPrefix(t.Name, "get_") &&
+		t.Name != "validate_draft" &&
+		t.Name != "preview_transfer" &&
+		t.Name != "export_release"
 	if write {
 		if err := c.audit("requested", nil); err != nil {
 			return nil, err
@@ -82,6 +101,7 @@ func (g *Gateway) callMCP(ctx context.Context, id mcp.Identity, t mcp.Tool, a mc
 	}
 	return v, err
 }
+
 func (c mcpCall) audit(outcome string, result any) error {
 	target := c.a.Workflow
 	if target == "" {
@@ -96,7 +116,15 @@ func (c mcpCall) audit(outcome string, result any) error {
 			target = b.ID
 		}
 	}
-	payload := map[string]string{"request_id": c.requestID, "connection": c.id.ID, "connection_name": c.id.Name, "team": c.id.Team, "action": c.tool.Name, "permission": c.tool.Permission, "outcome": outcome}
+	payload := map[string]string{
+		"request_id":      c.requestID,
+		"connection":      c.id.ID,
+		"connection_name": c.id.Name,
+		"team":            c.id.Team,
+		"action":          c.tool.Name,
+		"permission":      c.tool.Permission,
+		"outcome":         outcome,
+	}
 	if len(c.a.Revision) == 64 {
 		payload["reviewed_revision"] = c.a.Revision
 	}
@@ -123,9 +151,12 @@ func (c mcpCall) audit(outcome string, result any) error {
 		target = ""
 	}
 	payload["target"] = target
-	_, err := c.s.modules.Audits.AppendAudit(store.AuditEvent{EventType: "mcp." + outcome, Actor: c.id.Actor, Payload: payload})
+	_, err := c.s.modules.Audits.AppendAudit(
+		store.AuditEvent{EventType: "mcp." + outcome, Actor: c.id.Actor, Payload: payload},
+	)
 	return err
 }
+
 func (g *Gateway) mcpActivity(w http.ResponseWriter, r *http.Request) {
 	team, user := r.Header.Get("X-Runloom-Team"), principal(r).ID
 	role, _ := r.Context().Value(teamRoleKey{}).(string)
@@ -147,6 +178,7 @@ func (g *Gateway) mcpActivity(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, items)
 }
+
 func (c mcpCall) execute() (any, error) {
 	if strings.HasPrefix(c.tool.Permission, "webhooks:") {
 		return c.webhook()
@@ -163,11 +195,14 @@ func (c mcpCall) execute() (any, error) {
 	case "list_published", "list_runs", "start_run", "get_run", "cancel_run":
 		return c.execution()
 	}
-	if strings.HasPrefix(c.tool.Permission, "variables:") || strings.HasPrefix(c.tool.Permission, "secrets:") || strings.HasPrefix(c.tool.Permission, "connections:") {
+	if strings.HasPrefix(c.tool.Permission, "variables:") ||
+		strings.HasPrefix(c.tool.Permission, "secrets:") ||
+		strings.HasPrefix(c.tool.Permission, "connections:") {
 		return c.configuration()
 	}
 	return c.workflow()
 }
+
 func (c mcpCall) request(method, path string, body any) (*http.Request, error) {
 	data, err := json.Marshal(body)
 	if err != nil {
@@ -180,9 +215,14 @@ func (c mcpCall) request(method, path string, body any) (*http.Request, error) {
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("X-Runloom-Team", c.id.Team)
 	r.Header.Set("X-Runloom-Actor", c.id.Actor)
-	ctx := context.WithValue(context.WithValue(r.Context(), mcpIdentityKey{}, c.id), principalKey{}, access.User{ID: c.id.Actor, Name: c.id.Actor})
+	ctx := context.WithValue(
+		context.WithValue(r.Context(), mcpIdentityKey{}, c.id),
+		principalKey{},
+		access.User{ID: c.id.Actor, Name: c.id.Actor},
+	)
 	return r.WithContext(context.WithValue(ctx, teamRoleKey{}, c.id.Role)), nil
 }
+
 func mcpResponse(r *http.Request, h http.Handler) (json.RawMessage, error) {
 	w := &auditResponse{header: make(http.Header)}
 	h.ServeHTTP(w, r)
@@ -211,6 +251,7 @@ func mcpResponse(r *http.Request, h http.Handler) (json.RawMessage, error) {
 	}
 	return w.body.Bytes(), nil
 }
+
 func (c mcpCall) studio(method, path string, body any) (json.RawMessage, error) {
 	r, err := c.request(method, "/api/v1/studio/"+path, body)
 	if err != nil {
@@ -218,6 +259,7 @@ func (c mcpCall) studio(method, path string, body any) (json.RawMessage, error) 
 	}
 	return mcpResponse(r, c.s.Handler())
 }
+
 func (c mcpCall) project(name string) (string, error) {
 	cat, err := c.s.modules.Projects.ProjectCatalog(c.ctx)
 	if err != nil {
@@ -246,6 +288,7 @@ func (c mcpCall) project(name string) (string, error) {
 	}
 	return "", errors.New("project unavailable or ambiguous; use list_projects")
 }
+
 func (c mcpCall) findWorkflow(value string) (string, error) {
 	if value == "" {
 		return "", errors.New("workflow required")
@@ -274,10 +317,14 @@ func (c mcpCall) findWorkflow(value string) (string, error) {
 		return matches[0], nil
 	}
 	if len(matches) > 1 {
-		return "", fmt.Errorf("ambiguous workflow name; choose one of %s", strings.Join(matches, ", "))
+		return "", fmt.Errorf(
+			"ambiguous workflow name; choose one of %s",
+			strings.Join(matches, ", "),
+		)
 	}
 	return "", errors.New("workflow unavailable")
 }
+
 func (c mcpCall) scoped(id string) error {
 	if c.id.Project == "" {
 		return nil

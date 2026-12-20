@@ -147,3 +147,32 @@ test('Gateway formatting respects partial staging', (t) => {
   git('hook', 'run', 'pre-commit');
   assert.equal(git('show', ':' + file), 'formatted\n');
 });
+
+test('Go hooks isolate module snapshots and leave dependencies alone', (t) => {
+  const { cwd, git, write, read, run } = fixture(t);
+  const modules = ['sdk/go-auth', 'tools/database-setup', 'e2e/api'];
+  for (const dir of modules) {
+    mkdirSync(join(cwd, dir, 'vendor'), { recursive: true });
+    write(dir + '/.golangci.yml', 'version: "2"\n');
+    write(
+      dir + '/Makefile',
+      'format:\n\t@echo formatted > "$(SCOPE)/main.go"\nquality:\n\t@grep -q formatted "$(SCOPE)/main.go"\n',
+    );
+    write(dir + '/main.go', 'before');
+    write(dir + '/vendor/lib.go', 'dependency');
+  }
+  git('add', ...modules);
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'test');
+  for (const dir of modules) {
+    assert.equal(read(dir + '/main.go'), 'formatted\n');
+    assert.equal(read(dir + '/vendor/lib.go'), 'dependency');
+    write(dir + '/main.go', 'unstaged');
+  }
+  const head = git('rev-parse', 'HEAD').trim();
+  run(
+    'sh',
+    ['.git/hooks/pre-push'],
+    0,
+    'refs/heads/test ' + head + ' refs/heads/test ' + '0'.repeat(40) + '\n',
+  );
+});

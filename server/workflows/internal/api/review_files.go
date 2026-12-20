@@ -18,6 +18,7 @@ import (
 	"unicode"
 
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/model"
 )
@@ -29,9 +30,11 @@ func (s *Server) reviewMount(team string) string {
 	}
 	return filepath.Join(root, team)
 }
+
 func reviewSlot(workflow, run, task, group, actor, lease string) string {
 	return "review-" + hashValue([]string{workflow, run, task, group, actor, lease})
 }
+
 func readReviewReceipt(root, slot string) (model.ReviewFile, error) {
 	var receipt model.ReviewFile
 	raw, err := os.ReadFile(filepath.Join(root, slot, "receipt.json"))
@@ -42,11 +45,17 @@ func readReviewReceipt(root, slot string) (model.ReviewFile, error) {
 	return receipt, err
 }
 
-var errUploadSize = errors.New("file is empty or exceeds the size limit")
-var errExistingUpload = errors.New("a different file was already uploaded for this claim")
+var (
+	errUploadSize     = errors.New("file is empty or exceeds the size limit")
+	errExistingUpload = errors.New("a different file was already uploaded for this claim")
+)
 
 // Publish the bytes and receipt together. Concurrent uploads cannot replace a nonempty slot.
-func storeReviewUpload(root, slot, name, extension string, limit int64, body io.Reader) (model.ReviewFile, error) {
+func storeReviewUpload(
+	root, slot, name, extension string,
+	limit int64,
+	body io.Reader,
+) (model.ReviewFile, error) {
 	var result model.ReviewFile
 	temp, err := os.MkdirTemp(root, ".upload-")
 	if err != nil {
@@ -54,7 +63,7 @@ func storeReviewUpload(root, slot, name, extension string, limit int64, body io.
 	}
 	defer os.RemoveAll(temp)
 	basename := uuid.NewString() + extension
-	f, err := os.OpenFile(filepath.Join(temp, basename), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	f, err := os.OpenFile(filepath.Join(temp, basename), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return result, err
 	}
@@ -73,12 +82,17 @@ func storeReviewUpload(root, slot, name, extension string, limit int64, body io.
 	if size == 0 || size > limit {
 		return result, errUploadSize
 	}
-	result = model.ReviewFile{Name: name, Size: size, SHA256: hex.EncodeToString(hash.Sum(nil)), Path: slot + "/" + basename}
+	result = model.ReviewFile{
+		Name:   name,
+		Size:   size,
+		SHA256: hex.EncodeToString(hash.Sum(nil)),
+		Path:   slot + "/" + basename,
+	}
 	raw, err := json.Marshal(result)
 	if err != nil {
 		return result, err
 	}
-	if err = os.WriteFile(filepath.Join(temp, "receipt.json"), raw, 0600); err != nil {
+	if err = os.WriteFile(filepath.Join(temp, "receipt.json"), raw, 0o600); err != nil {
 		return result, err
 	}
 	if err = os.Rename(temp, filepath.Join(root, slot)); err == nil {
@@ -88,17 +102,28 @@ func storeReviewUpload(root, slot, name, extension string, limit int64, body io.
 	if readErr != nil {
 		return result, err
 	}
-	if existing.Name != result.Name || existing.Size != result.Size || existing.SHA256 != result.SHA256 {
+	if existing.Name != result.Name || existing.Size != result.Size ||
+		existing.SHA256 != result.SHA256 {
 		return result, errExistingUpload
 	}
 	return existing, nil
 }
-func (s *Server) uploadReviewFile(ctx context.Context, w http.ResponseWriter, r *http.Request, team, actor, group string) {
+
+func (s *Server) uploadReviewFile(
+	ctx context.Context,
+	w http.ResponseWriter,
+	r *http.Request,
+	team, actor, group string,
+) {
 	q := r.URL.Query()
 	id, run, task := q.Get("workflow"), q.Get("run"), q.Get("task")
 	_, params, _ := mime.ParseMediaType(r.Header.Get("Content-Disposition"))
 	name := params["filename"]
-	if name == "" || len(name) > 200 || strings.ContainsAny(name, "/\\") || strings.IndexFunc(name, unicode.IsControl) >= 0 || id == "" || run == "" || task == "" {
+	if name == "" || len(name) > 200 || strings.ContainsAny(name, "/\\") ||
+		strings.IndexFunc(name, unicode.IsControl) >= 0 ||
+		id == "" ||
+		run == "" ||
+		task == "" {
 		writeError(w, 422, fmt.Errorf("invalid file or review identity"))
 		return
 	}
@@ -121,7 +146,10 @@ func (s *Server) uploadReviewFile(ctx context.Context, w http.ResponseWriter, r 
 	until, _ := time.Parse(time.RFC3339Nano, gate.ClaimUntil)
 	expires, _ := time.Parse(time.RFC3339Nano, gate.ExpiresAt)
 	now := time.Now()
-	if !expires.IsZero() && !now.Before(expires) || gate.TaskID != task || gate.Group != group || gate.ClaimedBy != actor || !now.Before(until) || gate.Upload == nil {
+	if !expires.IsZero() && !now.Before(expires) || gate.TaskID != task || gate.Group != group ||
+		gate.ClaimedBy != actor ||
+		!now.Before(until) ||
+		gate.Upload == nil {
 		writeError(w, 409, fmt.Errorf("claim the active file review before uploading"))
 		return
 	}
@@ -158,7 +186,11 @@ func (s *Server) uploadReviewFile(ctx context.Context, w http.ResponseWriter, r 
 			writeError(w, 422, fmt.Errorf("invalid run ID"))
 			return
 		}
-		if err = os.Mkdir(filepath.Join(root, run), 0700); err != nil && !errors.Is(err, os.ErrExist) {
+		if err = os.Mkdir(
+			filepath.Join(root, run),
+			0o700,
+		); err != nil &&
+			!errors.Is(err, os.ErrExist) {
 			writeError(w, 503, fmt.Errorf("review upload storage unavailable for this team"))
 			return
 		}

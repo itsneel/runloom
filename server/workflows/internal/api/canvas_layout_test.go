@@ -6,9 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/stretchr/testify/require"
 )
 
 func TestCanvasLayoutRoundTrip(t *testing.T) {
@@ -16,9 +17,19 @@ func TestCanvasLayoutRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	s := New(b, &documentedClient{}, "test")
 	defer s.Close()
-	body := `{"schema_version":"1.0","id":"canvas","name":"Canvas","steps":[{"id":"echo","type":"activity","activity":"runloom.echo"}],"layout":{"notes":[{"id":"tip","title":"Read me","color":"amber","body":"**hello**","pin":"echo","position":{"x":0,"y":-200},"width":250,"height":140}],"sections":[{"id":"group","title":"Group","color":"mint","members":["echo"],"collapsed":true}],"positions":{"echo":{"x":-250.5,"y":425},"@trigger":{"x":0,"y":0}}}}`
+	body := `{"schema_version":"1.0","id":"canvas","name":"Canvas","steps":[{"id":"echo",` +
+		`"type":"activity","activity":"runloom.echo"}],"layout":{"notes":[{"id":"tip",` +
+		`"title":"Read me","color":"amber","body":"**hello**","pin":"echo",` +
+		`"position":{"x":0,"y":-200},"width":250,"height":140}],` +
+		`"sections":[{"id":"group","title":"Group","color":"mint","members":["echo"],` +
+		`"collapsed":true}],"positions":{"echo":{"x":-250.5,"y":425},"@trigger":{"x":0,` +
+		`"y":0}}}}`
 	w := httptest.NewRecorder()
-	s.Handler().ServeHTTP(w, httptest.NewRequest("POST", "/api/v1/studio/definitions", strings.NewReader(body)))
+	s.Handler().
+		ServeHTTP(
+			w,
+			httptest.NewRequest("POST", "/api/v1/studio/definitions", strings.NewReader(body)),
+		)
 	require.Equal(t, 200, w.Code, w.Body.String())
 	var saved model.Definition
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &saved))
@@ -51,15 +62,37 @@ func TestCanvasLayoutRoundTrip(t *testing.T) {
 	require.Empty(t, detached.Layout.Sections)
 	require.Empty(t, detached.Layout.Notes[0].Pin)
 	require.Equal(t, model.CanvasPoint{X: 300, Y: 200}, *detached.Layout.Notes[0].Position)
-	for _, invalid := range []string{strings.Replace(body, `"width":250`, `"width":0`, 1), strings.Replace(body, `["echo"]`, `["echo","echo"]`, 1), strings.Replace(body, `"amber"`, `"bad"`, 1), strings.Replace(body, "-250.5", "100001", 1), strings.Replace(body, `"@trigger"`, `"invalid/key"`, 1)} {
+	for _, invalid := range []string{
+		strings.Replace(body, `"width":250`, `"width":0`, 1),
+		strings.Replace(body, `["echo"]`, `["echo","echo"]`, 1),
+		strings.Replace(body, `"amber"`, `"bad"`, 1),
+		strings.Replace(body, "-250.5", "100001", 1),
+		strings.Replace(body, `"@trigger"`, `"invalid/key"`, 1),
+	} {
 		w := httptest.NewRecorder()
-		s.Handler().ServeHTTP(w, httptest.NewRequest("POST", "/api/v1/studio/definitions", strings.NewReader(invalid)))
+		s.Handler().
+			ServeHTTP(
+				w,
+				httptest.NewRequest(
+					"POST",
+					"/api/v1/studio/definitions",
+					strings.NewReader(invalid),
+				),
+			)
 		require.Equal(t, 422, w.Code, w.Body.String())
 	}
 	for _, point := range []string{`{"x":null,"y":1}`, `{"y":1}`, `null`, `{"x":1,"y":2,"z":3}`} {
 		invalid := strings.Replace(body, `{"x":-250.5,"y":425}`, point, 1)
 		w := httptest.NewRecorder()
-		s.Handler().ServeHTTP(w, httptest.NewRequest("POST", "/api/v1/studio/definitions", strings.NewReader(invalid)))
+		s.Handler().
+			ServeHTTP(
+				w,
+				httptest.NewRequest(
+					"POST",
+					"/api/v1/studio/definitions",
+					strings.NewReader(invalid),
+				),
+			)
 		require.Equal(t, 422, w.Code, w.Body.String())
 	}
 }

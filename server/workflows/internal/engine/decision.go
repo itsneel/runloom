@@ -6,11 +6,12 @@ import (
 	"sort"
 	"time"
 
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/workflow"
+
 	"github.com/itsneel/runloom/workflows/internal/decision"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"go.temporal.io/sdk/temporal"
-	"go.temporal.io/sdk/workflow"
 )
 
 // A stable per-invocation ID prevents old replies or child IDs being reused in
@@ -20,12 +21,21 @@ func scopedStepID(scope, id string) string {
 	return fmt.Sprintf("action-%x", sum[:20])
 }
 
-func (r *interpreter) executeDecision(ctx workflow.Context, step model.Step, values *definition.Context) (any, error) {
+func (r *interpreter) executeDecision(
+	ctx workflow.Context,
+	step model.Step,
+	values *definition.Context,
+) (any, error) {
 	c := step.Decision
 	if c == nil {
 		return nil, fmt.Errorf("decision configuration is required")
 	}
-	hitlContract := workflow.GetVersion(ctx, "decision-hitl-contract-v1", workflow.DefaultVersion, 1) != workflow.DefaultVersion
+	hitlContract := workflow.GetVersion(
+		ctx,
+		"decision-hitl-contract-v1",
+		workflow.DefaultVersion,
+		1,
+	) != workflow.DefaultVersion
 	ids, catalogue := []string{}, []any{}
 	for _, b := range step.Branches {
 		ids = append(ids, b.ID)
@@ -33,13 +43,29 @@ func (r *interpreter) executeDecision(ctx workflow.Context, step model.Step, val
 	}
 	rounds := []any{}
 	used := 0
-	result := map[string]any{"mode": c.Mode, "rounds": rounds, "actions_executed": used, "outcome": "running"}
-	checkpoint := func() { r.state.Steps[step.ID] = model.StepState{Status: "running", Output: result} }
+	result := map[string]any{
+		"mode":             c.Mode,
+		"rounds":           rounds,
+		"actions_executed": used,
+		"outcome":          "running",
+	}
+	checkpoint := func() {
+		r.state.Steps[step.ID] = model.StepState{Status: "running", Output: result}
+	}
 	for round := 1; round <= c.MaxRounds; round++ {
 		if err := workflow.Await(ctx, func() bool { return len(r.budgetPauses) == 0 }); err != nil {
 			return nil, err
 		}
-		payload, err := definition.Resolve(map[string]any{"model": step.Model, "system_prompt": step.SystemPrompt, "prompt": step.Prompt, "temperature": *step.Temperature, "max_tokens": *step.MaxTokens}, values.Value())
+		payload, err := definition.Resolve(
+			map[string]any{
+				"model":         step.Model,
+				"system_prompt": step.SystemPrompt,
+				"prompt":        step.Prompt,
+				"temperature":   *step.Temperature,
+				"max_tokens":    *step.MaxTokens,
+			},
+			values.Value(),
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -49,9 +75,28 @@ func (r *interpreter) executeDecision(ctx workflow.Context, step model.Step, val
 		}
 		r.recordInput(ctx, fields)
 		fields["_runloom_step_id"] = step.ID
-		fields["_runloom_decision"] = map[string]any{"mode": c.Mode, "remaining": c.MaxActions - used, "actions": catalogue, "history": rounds}
+		fields["_runloom_decision"] = map[string]any{
+			"mode":      c.Mode,
+			"remaining": c.MaxActions - used,
+			"actions":   catalogue,
+			"history":   rounds,
+		}
 		retry := step.Retry
-		activityCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: time.Duration(*step.TimeoutSeconds) * time.Second, ScheduleToCloseTimeout: time.Duration(*step.TimeoutSeconds*retry.MaximumAttempts+120) * time.Second, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: int32(retry.MaximumAttempts), InitialInterval: time.Duration(retry.InitialInterval * float64(time.Second)), BackoffCoefficient: retry.BackoffCoefficient, MaximumInterval: time.Duration(retry.MaximumInterval * float64(time.Second))}})
+		activityCtx := workflow.WithActivityOptions(
+			ctx,
+			workflow.ActivityOptions{
+				StartToCloseTimeout: time.Duration(*step.TimeoutSeconds) * time.Second,
+				ScheduleToCloseTimeout: time.Duration(
+					*step.TimeoutSeconds*retry.MaximumAttempts+120,
+				) * time.Second,
+				RetryPolicy: &temporal.RetryPolicy{
+					MaximumAttempts:    int32(retry.MaximumAttempts),
+					InitialInterval:    time.Duration(retry.InitialInterval * float64(time.Second)),
+					BackoffCoefficient: retry.BackoffCoefficient,
+					MaximumInterval:    time.Duration(retry.MaximumInterval * float64(time.Second)),
+				},
+			},
+		)
 		checkpoint()
 		output, err := r.executeBudgetedLLM(activityCtx, step, fields)
 		if err != nil {
@@ -67,7 +112,13 @@ func (r *interpreter) executeDecision(ctx workflow.Context, step model.Step, val
 				if required {
 					reason, _ = data["reason"].(string)
 				}
-				response["data"] = map[string]any{"outcome": data["outcome"], "actions": data["actions"], "reason": data["reason"], "hitl_required": required, "hitl_reason": reason}
+				response["data"] = map[string]any{
+					"outcome":       data["outcome"],
+					"actions":       data["actions"],
+					"reason":        data["reason"],
+					"hitl_required": required,
+					"hitl_reason":   reason,
+				}
 			}
 		}
 		choice, err := decision.FromValue(response["data"])
@@ -75,16 +126,29 @@ func (r *interpreter) executeDecision(ctx workflow.Context, step model.Step, val
 			err = decision.Validate(choice, ids, c.Mode, c.MaxActions-used)
 		}
 		if err != nil {
-			return nil, temporal.NewNonRetryableApplicationError(err.Error(), "InvalidDecisionResponse", nil)
+			return nil, temporal.NewNonRetryableApplicationError(
+				err.Error(),
+				"InvalidDecisionResponse",
+				nil,
+			)
 		}
-		record := map[string]any{"round": round, "outcome": choice.Outcome, "actions": choice.Actions, "reason": choice.Reason, "results": map[string]any{}, "model": response["model"], "usage": response["usage"]}
+		record := map[string]any{
+			"round":   round,
+			"outcome": choice.Outcome,
+			"actions": choice.Actions,
+			"reason":  choice.Reason,
+			"results": map[string]any{},
+			"model":   response["model"],
+			"usage":   response["usage"],
+		}
 		if hitlContract {
 			record["hitl_required"], record["hitl_reason"] = choice.Required, choice.Review.Reason
 			result["hitl_required"], result["hitl_reason"] = choice.Required, choice.Review.Reason
 		}
 		rounds = append(rounds, record)
 		result["rounds"] = rounds
-		result["selected_actions"], result["reason"], result["results"] = choice.Actions, choice.Reason, record["results"]
+		result["selected_actions"], result["reason"], result["results"] = choice.
+			Actions, choice.Reason, record["results"]
 		checkpoint()
 		if choice.Outcome == "finish" {
 			result["outcome"] = "finished"
@@ -99,7 +163,12 @@ func (r *interpreter) executeDecision(ctx workflow.Context, step model.Step, val
 			if hitlContract {
 				reason = choice.Review.Reason
 			}
-			_, err := r.waitForResume(ctx, model.Step{ID: step.ID, Message: "AI Decision requests human review: " + reason}, values, false)
+			_, err := r.waitForResume(
+				ctx,
+				model.Step{ID: step.ID, Message: "AI Decision requests human review: " + reason},
+				values,
+				false,
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -121,7 +190,20 @@ func (r *interpreter) executeDecision(ctx workflow.Context, step model.Step, val
 			for key, v := range values.Steps {
 				localSteps[key] = v
 			}
-			local := definition.Context{Failure: values.Failure, Env: values.Env, Run: values.Run, Input: values.Input, Signal: values.Signal, Steps: localSteps, Loop: values.Loop, Decision: map[string]any{"round": round, "reason": choice.Reason, "previous": rounds[:len(rounds)-1]}}
+			local := definition.Context{
+				Failure: values.Failure,
+				Env:     values.Env,
+				Run:     values.Run,
+				Input:   values.Input,
+				Signal:  values.Signal,
+				Steps:   localSteps,
+				Loop:    values.Loop,
+				Decision: map[string]any{
+					"round":    round,
+					"reason":   choice.Reason,
+					"previous": rounds[:len(rounds)-1],
+				},
+			}
 			actionRunner := *r
 			actionRunner.handlerRoot = false
 			base := step.ID
@@ -172,7 +254,10 @@ func (r *interpreter) executeDecision(ctx workflow.Context, step model.Step, val
 					cancel()
 				}
 			}
-			sort.Slice(outcomes, func(i, j int) bool { return outcomes[i].Index < outcomes[j].Index })
+			sort.Slice(
+				outcomes,
+				func(i, j int) bool { return outcomes[i].Index < outcomes[j].Index },
+			)
 			for _, o := range outcomes {
 				record["results"].(map[string]any)[o.ID] = o.Steps
 				if o.Err == nil {
@@ -191,5 +276,9 @@ func (r *interpreter) executeDecision(ctx workflow.Context, step model.Step, val
 			return result, nil
 		}
 	}
-	return nil, temporal.NewNonRetryableApplicationError("AI Decision reached its round limit before finishing", "DecisionLimitExceeded", nil)
+	return nil, temporal.NewNonRetryableApplicationError(
+		"AI Decision reached its round limit before finishing",
+		"DecisionLimitExceeded",
+		nil,
+	)
 }

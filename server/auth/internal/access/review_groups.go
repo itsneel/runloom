@@ -36,10 +36,17 @@ func (t Team) ReviewGroupList(includeArchived bool) []ReviewGroup {
 	return out
 }
 
-var groupName = regexp.MustCompile("^[A-Za-z0-9 -]{1,16}$")
-var slugSeparator = regexp.MustCompile("[ -]+")
+var (
+	groupName     = regexp.MustCompile("^[A-Za-z0-9 -]{1,16}$")
+	slugSeparator = regexp.MustCompile("[ -]+")
+)
 
-func ChangeReviewGroup(s *State, u User, org, team, id, name string, archived *bool) (ReviewGroup, error) {
+func ChangeReviewGroup(
+	s *State,
+	u User,
+	org, team, id, name string,
+	archived *bool,
+) (ReviewGroup, error) {
 	owner, role := TeamRole(*s, team, u.ID)
 	if org != owner || (role != "admin" && role != "editor") {
 		return ReviewGroup{}, ErrForbidden
@@ -67,7 +74,10 @@ func ChangeReviewGroup(s *State, u User, org, team, id, name string, archived *b
 	} else {
 		label := strings.Trim(name, " ")
 		if !groupName.MatchString(name) || strings.Trim(label, " -") == "" {
-			return ReviewGroup{}, invalid("use 1 to 16 letters, digits, spaces or hyphens, including at least one letter or digit")
+			return ReviewGroup{}, invalid(
+				"use 1 to 16 letters, digits, spaces or hyphens, including at least one " +
+					"letter or digit",
+			)
 		}
 		for key, other := range t.ReviewGroups {
 			if key != id && strings.EqualFold(label, other.Name) {

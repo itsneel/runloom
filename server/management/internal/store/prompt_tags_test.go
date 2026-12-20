@@ -5,10 +5,11 @@ import (
 	"os"
 	"testing"
 
-	"github.com/itsneel/runloom/management/internal/prompts"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/management/internal/prompts"
 )
 
 func TestPromptTagsPersistence(t *testing.T) {
@@ -30,7 +31,10 @@ func TestPromptTagsPersistence(t *testing.T) {
 				db, err = NewPostgresTeam(ctx, url, schema)
 				if err == nil {
 					t.Cleanup(func() {
-						_, e := db.db.ExecContext(context.Background(), "DROP SCHEMA "+pgx.Identifier{schema}.Sanitize()+" CASCADE")
+						_, e := db.db.ExecContext(
+							context.Background(),
+							"DROP SCHEMA "+pgx.Identifier{schema}.Sanitize()+" CASCADE",
+						)
 						require.NoError(t, e)
 						require.NoError(t, db.Close(context.Background()))
 					})
@@ -52,7 +56,12 @@ func TestPromptTagsPersistence(t *testing.T) {
 				b = db
 			}
 			require.NoError(t, err)
-			entry := prompts.Entry{ID: "tagged-prompt", Name: "Tagged prompt", Tags: []string{" Support ", "BILLING", "support"}, Template: prompts.Template{Text: "Hello"}}
+			entry := prompts.Entry{
+				ID:       "tagged-prompt",
+				Name:     "Tagged prompt",
+				Tags:     []string{" Support ", "BILLING", "support"},
+				Template: prompts.Template{Text: "Hello"},
+			}
 			first, err := b.SavePrompt(ctx, entry, true, "editor")
 			require.NoError(t, err)
 			require.Equal(t, []string{"support", "billing"}, first.Tags)
@@ -77,7 +86,12 @@ func TestPromptTagsPersistence(t *testing.T) {
 			require.ErrorIs(t, err, ErrInvalidPrompt)
 			current, err := b.GetPrompt(ctx, entry.ID, 0)
 			require.NoError(t, err)
-			require.Equal(t, draft.Revision, current.Revision, "Invalid tags must not write a revision")
+			require.Equal(
+				t,
+				draft.Revision,
+				current.Revision,
+				"Invalid tags must not write a revision",
+			)
 			draft.Tags = []string{}
 			cleared, err := b.SavePrompt(ctx, draft, false, "editor")
 			require.NoError(t, err)

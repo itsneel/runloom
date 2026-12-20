@@ -1,9 +1,11 @@
 package store
 
 import (
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestDatabaseSummariesUseLatestPublishedKind(t *testing.T) {

@@ -15,21 +15,29 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/worker"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/activities"
 	"github.com/itsneel/runloom/workflows/internal/engine"
 	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/stretchr/testify/require"
-	"go.temporal.io/sdk/activity"
-	"go.temporal.io/sdk/client"
-	"go.temporal.io/sdk/worker"
 )
 
 func TestReviewUploadAtomicity(t *testing.T) {
 	root := t.TempDir()
 	put := func(body string) (model.ReviewFile, error) {
-		return storeReviewUpload(root, "test-slot", "receipt.csv", ".csv", 4, bytes.NewBufferString(body))
+		return storeReviewUpload(
+			root,
+			"test-slot",
+			"receipt.csv",
+			".csv",
+			4,
+			bytes.NewBufferString(body),
+		)
 	}
 	_, err := put("12345")
 	require.ErrorIs(t, err, errUploadSize)
@@ -72,22 +80,37 @@ func testReviewRunJourney(t *testing.T, addr string, connected bool) {
 	if connected {
 		tenant.server.fileStorage.root = t.TempDir()
 		root = filepath.Join(tenant.server.fileStorage.root, f.team, "invoices")
-		require.NoError(t, os.MkdirAll(root, 0700))
+		require.NoError(t, os.MkdirAll(root, 0o700))
 		require.NoError(t, f.directory.UpdateModule(ctx, "secrets", func(s *access.State) error {
 			if s.StorageConnections == nil {
 				s.StorageConnections = map[string]access.StoredStorageConnection{}
 			}
-			s.StorageConnections[f.team+"/receipts"] = access.StoredStorageConnection{TeamID: f.team, Connection: filenode.Connection{ID: "receipts", Provider: "nfs", Container: "invoices", Writable: true}}
+			s.StorageConnections[f.team+"/receipts"] = access.StoredStorageConnection{
+				TeamID: f.team,
+				Connection: filenode.Connection{
+					ID:        "receipts",
+					Provider:  "nfs",
+					Container: "invoices",
+					Writable:  true,
+				},
+			}
 			return nil
 		}))
 	} else {
-		require.NoError(t, os.Mkdir(root, 0700))
+		require.NoError(t, os.Mkdir(root, 0o700))
 	}
 	w := worker.New(c, queue, worker.Options{})
 	w.RegisterWorkflow(engine.RunloomWorkflow)
 	if connected {
-		files := &activities.Files{MountRoot: tenant.server.fileStorage.root, Directory: f.directory.Repo, MaxBytes: filenode.DefaultMaxBytes}
-		w.RegisterActivityWithOptions(files.Execute, activity.RegisterOptions{Name: "runloom.internal.file"})
+		files := &activities.Files{
+			MountRoot: tenant.server.fileStorage.root,
+			Directory: f.directory.Repo,
+			MaxBytes:  filenode.DefaultMaxBytes,
+		}
+		w.RegisterActivityWithOptions(
+			files.Execute,
+			activity.RegisterOptions{Name: "runloom.internal.file"},
+		)
 	}
 	require.NoError(t, w.Start())
 	defer w.Stop()
@@ -95,11 +118,34 @@ func testReviewRunJourney(t *testing.T, addr string, connected bool) {
 	draft, err := tenant.backend.Get("main", nil)
 	require.NoError(t, err)
 	draft.Version = 0
-	draft.Steps = []model.Step{{ID: "verify", Type: "approval", Prompt: "Verify invoice", ReviewGroup: "finance", ReviewFields: []model.ReviewField{{Key: "contact", Label: "Contact", Type: "text", Source: "${input.name}"}}, ReviewUpload: &model.ReviewUpload{Extensions: []string{".csv"}, MaxBytes: 16}}}
+	draft.Steps = []model.Step{
+		{
+			ID:          "verify",
+			Type:        "approval",
+			Prompt:      "Verify invoice",
+			ReviewGroup: "finance",
+			ReviewFields: []model.ReviewField{
+				{Key: "contact", Label: "Contact", Type: "text", Source: "${input.name}"},
+			},
+			ReviewUpload: &model.ReviewUpload{Extensions: []string{".csv"}, MaxBytes: 16},
+		},
+	}
 	if connected {
 		draft.Steps[0].ReviewUpload.ConnectionID = "receipts"
 		draft.Steps[0].ReviewUpload.Folder = "incoming"
-		draft.Steps = append(draft.Steps, model.Step{ID: "read-receipt", Type: "file", File: &filenode.Operation{ConnectionID: "receipts", Action: "read", Path: "${steps.verify.output.file.path}", AllowedExtensions: []string{".csv"}}})
+		draft.Steps = append(
+			draft.Steps,
+			model.Step{
+				ID:   "read-receipt",
+				Type: "file",
+				File: &filenode.Operation{
+					ConnectionID:      "receipts",
+					Action:            "read",
+					Path:              "${steps.verify.output.file.path}",
+					AllowedExtensions: []string{".csv"},
+				},
+			},
+		)
 	}
 	draft.Output = "${steps.verify.output}"
 	_, err = tenant.backend.SaveDraft(draft)
@@ -121,7 +167,12 @@ func testReviewRunJourney(t *testing.T, addr string, connected bool) {
 			if team.Reviewers == nil {
 				team.Reviewers = map[string]access.ReviewMember{}
 			}
-			team.Reviewers[user.Email] = access.ReviewMember{Email: user.Email, Subject: user.ID, Group: group, Role: "reviewer"}
+			team.Reviewers[user.Email] = access.ReviewMember{
+				Email:   user.Email,
+				Subject: user.ID,
+				Group:   group,
+				Role:    "reviewer",
+			}
 			o.Teams[f.team] = team
 			s.Orgs[f.org] = o
 			return nil
@@ -149,7 +200,13 @@ func testReviewRunJourney(t *testing.T, addr string, connected bool) {
 	detail := base + "runs/" + id + "?run=" + task.Run
 	require.Equal(t, 404, f.call("GET", detail, "ops", "", nil).Code)
 	require.NotContains(t, f.call("GET", detail, "finance", "", nil).Body.String(), "password")
-	act := map[string]any{"workflow": id, "run": task.Run, "task": task.TaskID, "request_id": uuid.NewString(), "operation": "claim"}
+	act := map[string]any{
+		"workflow":   id,
+		"run":        task.Run,
+		"task":       task.TaskID,
+		"request_id": uuid.NewString(),
+		"operation":  "claim",
+	}
 	res := f.call("POST", base+"tasks", "finance", "", act)
 	require.Equal(t, 200, res.Code, res.Body.String())
 	var claim model.ReviewResult
@@ -158,7 +215,10 @@ func testReviewRunJourney(t *testing.T, addr string, connected bool) {
 		q := url.Values{"workflow": {id}, "run": {task.Run}, "task": {task.TaskID}}
 		req := httptest.NewRequest("PUT", base+"files?"+q.Encode(), bytes.NewBufferString(data))
 		req.Header.Set("Authorization", "Bearer "+group)
-		req.Header.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
+		req.Header.Set(
+			"Content-Disposition",
+			mime.FormatMediaType("attachment", map[string]string{"filename": name}),
+		)
 		res := httptest.NewRecorder()
 		f.g.ServeHTTP(res, req)
 		return res
@@ -188,9 +248,20 @@ func testReviewRunJourney(t *testing.T, addr string, connected bool) {
 	require.Equal(t, "Alex", value["values"].(map[string]any)["contact"])
 	ref := value["file"].(map[string]any)
 	require.Eventually(t, func() bool {
-		return bytes.Contains(f.call("GET", detail, "finance", "", nil).Body.Bytes(), []byte(`"status":"completed"`))
+		return bytes.Contains(
+			f.call("GET", detail, "finance", "", nil).Body.Bytes(),
+			[]byte(`"status":"completed"`),
+		)
 	}, 10*time.Second, 100*time.Millisecond)
-	require.NoError(t, tenant.server.buildReviewReport(ctx, f.team, nil, reportCutoff(time.Now().Add(24*time.Hour))))
+	require.NoError(
+		t,
+		tenant.server.buildReviewReport(
+			ctx,
+			f.team,
+			nil,
+			reportCutoff(time.Now().Add(24*time.Hour)),
+		),
+	)
 	report := f.call("GET", base+"reports?scope=mine", "finance", "", nil)
 	require.Equal(t, 200, report.Code)
 	var page struct{ Rows []reviewVisit }
@@ -200,10 +271,18 @@ func testReviewRunJourney(t *testing.T, addr string, connected bool) {
 	require.NotEmpty(t, page.Rows[0].FirstClaim)
 	require.NotEmpty(t, page.Rows[0].Ended)
 	require.NotContains(t, report.Body.String(), "Alex")
-	require.NotContains(t, f.call("GET", base+"reports?scope=mine", "ops", "", nil).Body.String(), id)
+	require.NotContains(
+		t,
+		f.call("GET", base+"reports?scope=mine", "ops", "", nil).Body.String(),
+		id,
+	)
 	archivePath := "review/" + filepath.Base(ref["path"].(string))
 	if connected {
-		require.Equal(t, base64.StdEncoding.EncodeToString([]byte("id,amount")), result.Steps["read-receipt"].Output.(map[string]any)["content_base64"])
+		require.Equal(
+			t,
+			base64.StdEncoding.EncodeToString([]byte("id,amount")),
+			result.Steps["read-receipt"].Output.(map[string]any)["content_base64"],
+		)
 		require.Equal(t, "receipts", ref["connection_id"])
 		require.Equal(t, "incoming", filepath.Dir(ref["path"].(string)))
 		archivePath = "storage/receipts/" + ref["path"].(string)

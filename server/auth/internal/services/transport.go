@@ -8,14 +8,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/itsneel/runloom/auth/internal/config"
-	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
-	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/itsneel/runloom/auth/internal/config"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
 
 	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/itsneel/runloom/auth/internal/store"
@@ -41,10 +42,27 @@ func NewClient(endpoint, role, tokenFile string) (*Client, error) {
 
 func newClient(endpoint, role string, token func() string) (*Client, error) {
 	u, err := url.Parse(endpoint)
-	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil ||
+		u.RawQuery != "" ||
+		u.Fragment != "" ||
+		(u.Path != "" && u.Path != "/") {
 		return nil, fmt.Errorf("invalid service endpoint")
 	}
-	return &Client{URL: strings.TrimRight(endpoint, "/"), Role: role, token: token, HTTP: &http.Client{Transport: observability.InternalTransport(servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME")).Transport(nil), endpoint), Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+	return &Client{
+		URL:   strings.TrimRight(endpoint, "/"),
+		Role:  role,
+		token: token,
+		HTTP: &http.Client{
+			Transport: observability.InternalTransport(
+				servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME")).Transport(nil),
+				endpoint,
+			),
+			Timeout: 10 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
+	}, nil
 }
 
 func (c *Client) call(ctx context.Context, path string, input, output any) error {
@@ -52,7 +70,12 @@ func (c *Client) call(ctx context.Context, path string, input, output any) error
 	if err != nil {
 		return err
 	}
-	r, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL+"/internal/v1/"+path, bytes.NewReader(b))
+	r, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		c.URL+"/internal/v1/"+path,
+		bytes.NewReader(b),
+	)
 	if err != nil {
 		return ErrUnavailable
 	}

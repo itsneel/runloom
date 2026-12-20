@@ -28,10 +28,20 @@ var ErrSigning = errors.New("direct uploads unavailable for this connection")
 // Only the random staging key can be delegated. The final path is never signed.
 func StagingPath(id string) string { return ".runloom-uploads/" + id + ".part" }
 
-func SignUpload(ctx context.Context, c Connection, team, secret, id, contentType string, size int64, ttl time.Duration) (UploadTarget, error) {
+func SignUpload(
+	ctx context.Context,
+	c Connection,
+	team, secret, id, contentType string,
+	size int64,
+	ttl time.Duration,
+) (UploadTarget, error) {
 	var out UploadTarget
 	uid, err := uuid.Parse(id)
-	if err != nil || uid.String() != id || !c.Writable || c.Validate() != nil || c.AuthorizeIdentity(team) != nil || size <= 0 || ttl < time.Second || ttl > time.Hour {
+	if err != nil || uid.String() != id || !c.Writable || c.Validate() != nil ||
+		c.AuthorizeIdentity(team) != nil ||
+		size <= 0 ||
+		ttl < time.Second ||
+		ttl > time.Hour {
 		return out, ErrSigning
 	}
 	key := path.Join(c.Prefix, StagingPath(id))
@@ -44,9 +54,23 @@ func SignUpload(ctx context.Context, c Connection, team, secret, id, contentType
 		}
 		signer := s3.NewPresignClient(client, func(o *s3.PresignOptions) {
 			o.Expires = ttl
-			o.ClientOptions = append(o.ClientOptions, func(opts *s3.Options) { opts.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenRequired })
+			o.ClientOptions = append(
+				o.ClientOptions,
+				func(opts *s3.Options) {
+					opts.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenRequired
+				},
+			)
 		})
-		req, err := signer.PresignPutObject(ctx, &s3.PutObjectInput{Bucket: &c.Container, Key: &key, ContentType: &contentType, ContentLength: &size, IfNoneMatch: aws.String("*")})
+		req, err := signer.PresignPutObject(
+			ctx,
+			&s3.PutObjectInput{
+				Bucket:        &c.Container,
+				Key:           &key,
+				ContentType:   &contentType,
+				ContentLength: &size,
+				IfNoneMatch:   aws.String("*"),
+			},
+		)
 		if err != nil || !strings.HasPrefix(req.URL, "https://") {
 			return UploadTarget{}, ErrSigning
 		}
@@ -58,15 +82,26 @@ func SignUpload(ctx context.Context, c Connection, team, secret, id, contentType
 		}
 	case "azure":
 		now := time.Now().UTC().Truncate(time.Second)
-		v := sas.BlobSignatureValues{Protocol: sas.ProtocolHTTPS, Permissions: "c", ExpiryTime: now.Add(ttl), ContainerName: c.Container, BlobName: key}
+		v := sas.BlobSignatureValues{
+			Protocol:      sas.ProtocolHTTPS,
+			Permissions:   "c",
+			ExpiryTime:    now.Add(ttl),
+			ContainerName: c.Container,
+			BlobName:      key,
+		}
 		var q sas.QueryParameters
 		if c.AuthMode == WorkloadIdentity {
 			client, e := azureClient(c, secret)
 			if e != nil {
 				return UploadTarget{}, ErrSigning
 			}
-			start, end := now.Add(-5*time.Minute).Format(time.RFC3339), v.ExpiryTime.Format(time.RFC3339)
-			delegation, e := client.ServiceClient().GetUserDelegationCredential(ctx, service.KeyInfo{Start: &start, Expiry: &end}, nil)
+			start, end := now.Add(-5*time.Minute).
+				Format(time.RFC3339),
+				v.ExpiryTime.Format(
+					time.RFC3339,
+				)
+			delegation, e := client.ServiceClient().
+				GetUserDelegationCredential(ctx, service.KeyInfo{Start: &start, Expiry: &end}, nil)
 			if e != nil {
 				return UploadTarget{}, ErrSigning
 			}
@@ -81,12 +116,25 @@ func SignUpload(ctx context.Context, c Connection, team, secret, id, contentType
 		if err != nil {
 			return UploadTarget{}, ErrSigning
 		}
-		endpoint := url.URL{Scheme: "https", Host: c.Account + ".blob.core.windows.net", Path: "/" + c.Container + "/" + key, RawQuery: q.Encode()}
+		endpoint := url.URL{
+			Scheme:   "https",
+			Host:     c.Account + ".blob.core.windows.net",
+			Path:     "/" + c.Container + "/" + key,
+			RawQuery: q.Encode(),
+		}
 		out.URL = endpoint.String()
 		out.Headers["x-ms-blob-type"] = "BlockBlob"
 		out.Headers["If-None-Match"] = "*"
 	case "gcs":
-		out.URL, err = googlePutURL(ctx, c, secret, key, contentType, strconv.FormatInt(size, 10), ttl)
+		out.URL, err = googlePutURL(
+			ctx,
+			c,
+			secret,
+			key,
+			contentType,
+			strconv.FormatInt(size, 10),
+			ttl,
+		)
 		if err != nil {
 			return UploadTarget{}, ErrSigning
 		}

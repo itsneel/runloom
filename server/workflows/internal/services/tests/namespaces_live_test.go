@@ -13,10 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/engine"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/protection"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	enums "go.temporal.io/api/enums/v1"
@@ -25,6 +21,11 @@ import (
 	temporalclient "go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/worker"
+
+	"github.com/itsneel/runloom/workflows/internal/engine"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/protection"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 // Runs unchanged against Compose or a port-forwarded local Helm installation.
@@ -39,13 +40,21 @@ func TestOrganizationNamespacesLive(t *testing.T) {
 	require.Contains(t, []string{"localhost", "127.0.0.1"}, u.Hostname())
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 	defer cancel()
-	t.Setenv("RUNLOOM_SECRETS_KEY_FILE", filepath.Join(os.Getenv("RUNLOOM_TEST_SERVICE_CONFIG_DIR"), "workflow-key"))
+	t.Setenv(
+		"RUNLOOM_SECRETS_KEY_FILE",
+		filepath.Join(os.Getenv("RUNLOOM_TEST_SERVICE_CONFIG_DIR"), "workflow-key"),
+	)
 	team, project := "", ""
 	call := func(method, path string, body, out any) int {
 		t.Helper()
 		raw, err := json.Marshal(body)
 		require.NoError(t, err)
-		req, err := http.NewRequestWithContext(ctx, method, base+"/api/v1/studio"+path, bytes.NewReader(raw))
+		req, err := http.NewRequestWithContext(
+			ctx,
+			method,
+			base+"/api/v1/studio"+path,
+			bytes.NewReader(raw),
+		)
 		require.NoError(t, err)
 		req.Header.Set("Authorization", os.Getenv("RUNLOOM_TEST_AUTHORIZATION"))
 		req.Header.Set("X-Runloom-Team", team)
@@ -121,23 +130,58 @@ func TestOrganizationNamespacesLive(t *testing.T) {
 	var firstID, firstNamespace string
 	for n, orgID := range []string{root, childOrg} {
 		var created struct{ ID string }
-		call("POST", "/orgs/"+orgID+"/teams", map[string]string{"name": "Namespace verification " + runKey}, &created)
+		call(
+			"POST",
+			"/orgs/"+orgID+"/teams",
+			map[string]string{"name": "Namespace verification " + runKey},
+			&created,
+		)
 		team = created.ID
 		var folder map[string]string
 		call("POST", "/projects", map[string]string{"name": "Child project"}, &folder)
 		project = folder["id"]
-		child := model.Definition{SchemaVersion: "1.0", ID: "namespace-child", Name: "Child", Kind: "child", Trigger: model.Trigger{Type: "manual"}, Steps: []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo", With: map[string]any{"value": "synthetic"}}}, Output: "${steps.echo.output}"}
+		child := model.Definition{
+			SchemaVersion: "1.0",
+			ID:            "namespace-child",
+			Name:          "Child",
+			Kind:          "child",
+			Trigger:       model.Trigger{Type: "manual"},
+			Steps: []model.Step{
+				{
+					ID:       "echo",
+					Type:     "activity",
+					Activity: "runloom.echo",
+					With:     map[string]any{"value": "synthetic"},
+				},
+			},
+			Output: "${steps.echo.output}",
+		}
 		save(child)
 		var published any
 		call("POST", "/definitions/"+child.ID+"/publish", map[string]any{}, &published)
 		project = "default"
-		parent := model.Definition{SchemaVersion: "1.0", ID: "namespace-parent", Name: "Parent", Kind: "main", Trigger: model.Trigger{Type: "manual"}, Steps: []model.Step{{ID: "child", Type: "subworkflow", DefinitionID: child.ID, Version: 2}}, Output: "${steps.child.output}"}
+		parent := model.Definition{
+			SchemaVersion: "1.0",
+			ID:            "namespace-parent",
+			Name:          "Parent",
+			Kind:          "main",
+			Trigger:       model.Trigger{Type: "manual"},
+			Steps: []model.Step{
+				{ID: "child", Type: "subworkflow", DefinitionID: child.ID, Version: 2},
+			},
+			Output: "${steps.child.output}",
+		}
 		save(parent)
 		var start struct {
 			WorkflowID string `json:"workflow_id"`
 		}
 		// Both orgs intentionally reuse definition IDs and requested execution ID.
-		call("POST", "/runs", map[string]any{"definition_id": parent.ID, "workflow_id": "isolation-" + runKey}, &start)
+		call(
+			"POST",
+			"/runs",
+			map[string]any{"definition_id": parent.ID, "workflow_id": "isolation-" + runKey},
+			&start,
+		)
 		id := start.WorkflowID
 		state := wait(id)
 		record := history(id)
@@ -171,28 +215,68 @@ func TestOrganizationNamespacesLive(t *testing.T) {
 		desc, err := c.DescribeWorkflowExecution(ctx, id, record.TemporalRunID)
 		require.NoError(t, err)
 		fields := desc.WorkflowExecutionInfo.SearchAttributes.IndexedFields
-		for key, expected := range map[string]string{"RunloomOrgId": orgID, "RunloomTeamId": team, "RunloomProjectId": "default", "RunloomDefinitionId": parent.ID, "RunloomSource": "manual", "RunloomRootExecutionId": id, "RunloomSnapshotId": m.SnapshotID} {
+		for key, expected := range map[string]string{
+			"RunloomOrgId":           orgID,
+			"RunloomTeamId":          team,
+			"RunloomProjectId":       "default",
+			"RunloomDefinitionId":    parent.ID,
+			"RunloomSource":          "manual",
+			"RunloomRootExecutionId": id,
+			"RunloomSnapshotId":      m.SnapshotID,
+		} {
 			var actual string
-			require.NoError(t, converter.GetDefaultDataConverter().FromPayload(fields[key], &actual))
+			require.NoError(
+				t,
+				converter.GetDefaultDataConverter().FromPayload(fields[key], &actual),
+			)
 			require.Equal(t, expected, actual)
 		}
 		var version int64
 		var isTest bool
-		require.NoError(t, converter.GetDefaultDataConverter().FromPayload(fields["RunloomDefinitionVersion"], &version))
+		require.NoError(
+			t,
+			converter.GetDefaultDataConverter().
+				FromPayload(fields["RunloomDefinitionVersion"], &version),
+		)
 		require.EqualValues(t, 1, version)
-		require.NoError(t, converter.GetDefaultDataConverter().FromPayload(fields["RunloomIsTest"], &isTest))
+		require.NoError(
+			t,
+			converter.GetDefaultDataConverter().FromPayload(fields["RunloomIsTest"], &isTest),
+		)
 		require.False(t, isTest)
 		require.Eventually(t, func() bool {
-			r, e := c.ListWorkflow(ctx, &workflowservice.ListWorkflowExecutionsRequest{Namespace: m.Namespace, Query: fmt.Sprintf("RunloomTeamId = '%s' AND RunloomRootExecutionId = '%s' AND RunloomDefinitionVersion = 1", team, id)})
+			r, e := c.ListWorkflow(
+				ctx,
+				&workflowservice.ListWorkflowExecutionsRequest{
+					Namespace: m.Namespace,
+					Query: fmt.Sprintf(
+						"RunloomTeamId = '%s' AND RunloomRootExecutionId = '%s' AND "+
+							"RunloomDefinitionVersion = 1",
+						team,
+						id,
+					),
+				},
+			)
 			return e == nil && len(r.Executions) == 1
 		}, 15*time.Second, 300*time.Millisecond)
 		// Replay the real encrypted, tagged parent/child history.
-		replayer, err := worker.NewWorkflowReplayerWithOptions(worker.WorkflowReplayerOptions{DataConverter: cfg.DataConverter, FailureConverter: cfg.FailureConverter})
+		replayer, err := worker.NewWorkflowReplayerWithOptions(
+			worker.WorkflowReplayerOptions{
+				DataConverter:    cfg.DataConverter,
+				FailureConverter: cfg.FailureConverter,
+			},
+		)
 		require.NoError(t, err)
 		replayer.RegisterWorkflow(engine.RunloomWorkflow)
 		for _, execution := range []string{id, childID} {
 			events := &historypb.History{}
-			it := c.GetWorkflowHistory(ctx, execution, "", false, enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+			it := c.GetWorkflowHistory(
+				ctx,
+				execution,
+				"",
+				false,
+				enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT,
+			)
 			for it.HasNext() {
 				e, err := it.Next()
 				require.NoError(t, err)
@@ -209,7 +293,12 @@ func TestOrganizationNamespacesLive(t *testing.T) {
 			require.Error(t, err)
 		}
 		var testStart map[string]any
-		call("POST", "/definitions/"+parent.ID+"/test", map[string]any{"definition": parent, "input": map[string]any{}}, &testStart)
+		call(
+			"POST",
+			"/definitions/"+parent.ID+"/test",
+			map[string]any{"definition": parent, "input": map[string]any{}},
+			&testStart,
+		)
 		draftID := testStart["workflow_id"].(string)
 		wait(draftID)
 		dm := history(draftID).Metadata
@@ -219,7 +308,18 @@ func TestOrganizationNamespacesLive(t *testing.T) {
 		require.Equal(t, "draft_test", dm.Source)
 		require.Len(t, dm.SnapshotID, 64)
 		var schedule map[string]any
-		call("POST", "/schedules", map[string]any{"name": "Namespace schedule", "definition_id": parent.ID, "version": 1, "interval_seconds": 3600, "paused": true}, &schedule)
+		call(
+			"POST",
+			"/schedules",
+			map[string]any{
+				"name":             "Namespace schedule",
+				"definition_id":    parent.ID,
+				"version":          1,
+				"interval_seconds": 3600,
+				"paused":           true,
+			},
+			&schedule,
+		)
 		scheduleID := schedule["id"].(string)
 		call("POST", "/schedules/"+scheduleID+"/trigger", map[string]any{}, &schedule)
 		handle := c.ScheduleClient().GetHandle(ctx, scheduleID)

@@ -4,35 +4,90 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
+
 	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/recordset"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"strings"
 )
 
 type Options struct {
-	EnabledByDefault                                                                                                          bool
-	Enabled                                                                                                                   bool
-	MaxDestinationsPerTeam, MaxSubscriptionsPerWorkflow, MaxPayloadBytes, MaxAttempts, MaxTimeoutSeconds, MaxDeliveryAgeHours int
-	DefaultTimeoutSeconds, DefaultMaximumAttempts, InitialRetrySeconds, MaximumRetrySeconds, DefaultDeliveryAgeHours          int
-	BackoffCoefficient                                                                                                        float64
-	Required                                                                                                                  bool
-	RotationGracePeriodHours, IntervalSeconds, DeliveryHistoryDays, PayloadDays                                               int
-	TaskQueue                                                                                                                 string
-	MaxConcurrentActivities, MaxConcurrentWorkflowTasks                                                                       int
+	EnabledByDefault            bool
+	Enabled                     bool
+	MaxDestinationsPerTeam      int
+	MaxSubscriptionsPerWorkflow int
+	MaxPayloadBytes             int
+	MaxAttempts                 int
+	MaxTimeoutSeconds           int
+	MaxDeliveryAgeHours         int
+	DefaultTimeoutSeconds       int
+	DefaultMaximumAttempts      int
+	InitialRetrySeconds         int
+	MaximumRetrySeconds         int
+	DefaultDeliveryAgeHours     int
+	BackoffCoefficient          float64
+	Required                    bool
+	RotationGracePeriodHours    int
+	IntervalSeconds             int
+	DeliveryHistoryDays         int
+	PayloadDays                 int
+	TaskQueue                   string
+	MaxConcurrentActivities     int
+	MaxConcurrentWorkflowTasks  int
 }
 
 func Settings() Options {
-	o := Options{Enabled: true, EnabledByDefault: true, MaxDestinationsPerTeam: 512, MaxSubscriptionsPerWorkflow: 20, MaxPayloadBytes: 65536, MaxAttempts: 30, MaxTimeoutSeconds: 60, MaxDeliveryAgeHours: 72, DefaultTimeoutSeconds: 15, DefaultMaximumAttempts: 3, InitialRetrySeconds: 30, MaximumRetrySeconds: 7200, DefaultDeliveryAgeHours: 24, BackoffCoefficient: 2, RotationGracePeriodHours: 24, IntervalSeconds: 60, DeliveryHistoryDays: 30, PayloadDays: 7, TaskQueue: "runloom-webhook-delivery", MaxConcurrentActivities: 50, MaxConcurrentWorkflowTasks: 100}
+	o := Options{
+		Enabled:                     true,
+		EnabledByDefault:            true,
+		MaxDestinationsPerTeam:      512,
+		MaxSubscriptionsPerWorkflow: 20,
+		MaxPayloadBytes:             65536,
+		MaxAttempts:                 30,
+		MaxTimeoutSeconds:           60,
+		MaxDeliveryAgeHours:         72,
+		DefaultTimeoutSeconds:       15,
+		DefaultMaximumAttempts:      3,
+		InitialRetrySeconds:         30,
+		MaximumRetrySeconds:         7200,
+		DefaultDeliveryAgeHours:     24,
+		BackoffCoefficient:          2,
+		RotationGracePeriodHours:    24,
+		IntervalSeconds:             60,
+		DeliveryHistoryDays:         30,
+		PayloadDays:                 7,
+		TaskQueue:                   "runloom-webhook-delivery",
+		MaxConcurrentActivities:     50,
+		MaxConcurrentWorkflowTasks:  100,
+	}
 	if raw := config.Value("RUNLOOM_WEBHOOK_OPTIONS"); raw != "" {
-		if json.Unmarshal([]byte(raw), &o) != nil || o.IntervalSeconds < 1 || o.DefaultMaximumAttempts < 1 || o.MaxPayloadBytes < 1 || o.MaxPayloadBytes > 512*1024 || o.PayloadDays < 0 || o.DeliveryHistoryDays < 1 || o.RotationGracePeriodHours < 0 || o.MaxConcurrentActivities < 1 || o.MaxConcurrentWorkflowTasks < 1 || o.MaxAttempts > 30 || o.MaxAttempts < 1 || o.MaxDeliveryAgeHours < 1 || o.MaxTimeoutSeconds < 1 || o.TaskQueue == "" || o.InitialRetrySeconds < 1 || o.BackoffCoefficient < 1 || o.MaximumRetrySeconds < o.InitialRetrySeconds || o.DefaultTimeoutSeconds < 1 || o.DefaultDeliveryAgeHours < 1 {
+		if json.Unmarshal([]byte(raw), &o) != nil || o.IntervalSeconds < 1 ||
+			o.DefaultMaximumAttempts < 1 ||
+			o.MaxPayloadBytes < 1 ||
+			o.MaxPayloadBytes > 512*1024 ||
+			o.PayloadDays < 0 ||
+			o.DeliveryHistoryDays < 1 ||
+			o.RotationGracePeriodHours < 0 ||
+			o.MaxConcurrentActivities < 1 ||
+			o.MaxConcurrentWorkflowTasks < 1 ||
+			o.MaxAttempts > 30 ||
+			o.MaxAttempts < 1 ||
+			o.MaxDeliveryAgeHours < 1 ||
+			o.MaxTimeoutSeconds < 1 ||
+			o.TaskQueue == "" ||
+			o.InitialRetrySeconds < 1 ||
+			o.BackoffCoefficient < 1 ||
+			o.MaximumRetrySeconds < o.InitialRetrySeconds ||
+			o.DefaultTimeoutSeconds < 1 ||
+			o.DefaultDeliveryAgeHours < 1 {
 			o.Enabled = false
 		}
 	}
 	return o
 }
+
 func Targets(ctx context.Context, b store.HookStorage) (map[string]Target, int64, error) {
 	rows, rev, err := b.HookRecords("targets").Read(ctx)
 	out := map[string]Target{}
@@ -48,6 +103,7 @@ func Targets(ctx context.Context, b store.HookStorage) (map[string]Target, int64
 	}
 	return out, rev, nil
 }
+
 func Save(ctx context.Context, b store.HookStorage, all map[string]Target, rev int64) error {
 	records := recordset.Records{}
 	for id, t := range all {
@@ -66,8 +122,12 @@ func Save(ctx context.Context, b store.HookStorage, all map[string]Target, rev i
 	}
 	return nil
 }
+
 func Resolve(d Destination, values map[string]any) (Message, error) {
-	m := Message{Variable: definition.HTTPBaseVariable(d.URL), TokenVariable: definition.HTTPBaseVariable(d.Auth.TokenURL)}
+	m := Message{
+		Variable:      definition.HTTPBaseVariable(d.URL),
+		TokenVariable: definition.HTTPBaseVariable(d.Auth.TokenURL),
+	}
 	resolve := func(template string) (string, error) {
 		val, err := definition.Resolve(template, map[string]any{"env": values})
 		raw, ok := val.(string)
@@ -79,7 +139,8 @@ func Resolve(d Destination, values map[string]any) (Message, error) {
 	}
 	var err error
 	m.URL, err = resolve(d.URL)
-	if err == nil && strings.HasPrefix(strings.ToLower(m.URL), "http://") && len(d.References()) != 0 {
+	if err == nil && strings.HasPrefix(strings.ToLower(m.URL), "http://") &&
+		len(d.References()) != 0 {
 		return Message{}, errors.New("webhook credentials require HTTPS")
 	}
 	if err == nil && d.Auth.Type == "oauth2" {
@@ -90,6 +151,7 @@ func Resolve(d Destination, values map[string]any) (Message, error) {
 	}
 	return m, err
 }
+
 func (t Target) Uses(kind, name string) bool {
 	if kind == "secret" {
 		if t.Auth.Username == name {
@@ -114,6 +176,7 @@ func (t Target) Uses(kind, name string) bool {
 	}
 	return false
 }
+
 func Uses(d model.Definition, id string) bool {
 	for _, h := range d.Webhooks {
 		if h.Destination == id {

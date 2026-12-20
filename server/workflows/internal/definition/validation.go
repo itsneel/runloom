@@ -7,11 +7,12 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
 	"github.com/itsneel/runloom/workflows/internal/codecontract"
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
 	"github.com/itsneel/runloom/workflows/internal/mailnode"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 const (
@@ -102,11 +103,17 @@ func NormalizeDraftSnapshot(value model.Definition) (model.Definition, error) {
 		if !idPattern.MatchString(h.ID) || seen[h.ID] {
 			return value, fmt.Errorf("signal handler id is invalid or duplicated")
 		}
-		if !activityPattern.MatchString(h.SignalName) || seenSignals[h.SignalName] || h.SignalName == "signal" || h.SignalName == "approval" || h.SignalName == "callback" || h.SignalName == "resume" {
+		if !activityPattern.MatchString(h.SignalName) || seenSignals[h.SignalName] ||
+			h.SignalName == "signal" ||
+			h.SignalName == "approval" ||
+			h.SignalName == "callback" ||
+			h.SignalName == "resume" {
 			return value, fmt.Errorf("signal handler name is invalid, reserved or duplicated")
 		}
 		if len(h.Name) > 120 || len(h.Steps) == 0 {
-			return value, fmt.Errorf("signal handlers require a nonempty path and a name of at most 120 characters")
+			return value, fmt.Errorf(
+				"signal handlers require a nonempty path and a name of at most 120 characters",
+			)
 		}
 		if h.InputSchema != nil {
 			if err := rejectRemoteReferences(h.InputSchema); err != nil {
@@ -125,7 +132,14 @@ func NormalizeDraftSnapshot(value model.Definition) (model.Definition, error) {
 	}
 	value.Steps = steps
 	for i := range value.SignalHandlers {
-		value.SignalHandlers[i].Steps, err = normalizeSteps(value.SignalHandlers[i].Steps, seen, seenSignals, &count, 1, fmt.Sprintf("signal_handlers[%d].steps", i))
+		value.SignalHandlers[i].Steps, err = normalizeSteps(
+			value.SignalHandlers[i].Steps,
+			seen,
+			seenSignals,
+			&count,
+			1,
+			fmt.Sprintf("signal_handlers[%d].steps", i),
+		)
 		if err != nil {
 			return value, err
 		}
@@ -168,8 +182,13 @@ func validateLayout(layout *model.CanvasLayout) error {
 			if key != "@trigger" && key != "@finish" && !idPattern.MatchString(id) {
 				return fmt.Errorf("layout position key is invalid")
 			}
-			if math.IsNaN(point.X) || math.IsNaN(point.Y) || math.IsInf(point.X, 0) || math.IsInf(point.Y, 0) || math.Abs(point.X) > 100000 || math.Abs(point.Y) > 100000 {
-				return fmt.Errorf("layout coordinates must be finite numbers between -100000 and 100000")
+			if math.IsNaN(point.X) || math.IsNaN(point.Y) || math.IsInf(point.X, 0) ||
+				math.IsInf(point.Y, 0) ||
+				math.Abs(point.X) > 100000 ||
+				math.Abs(point.Y) > 100000 {
+				return fmt.Errorf(
+					"layout coordinates must be finite numbers between -100000 and 100000",
+				)
 			}
 		}
 	}
@@ -200,7 +219,8 @@ func compileInputSchema(value map[string]any) (*jsonschema.Schema, error) {
 func rejectRemoteReferences(value any) error {
 	switch typed := value.(type) {
 	case map[string]any:
-		if reference, ok := typed["$ref"].(string); ok && (len(reference) == 0 || reference[0] != '#') {
+		if reference, ok := typed["$ref"].(string); ok &&
+			(len(reference) == 0 || reference[0] != '#') {
 			return fmt.Errorf("input_schema cannot contain remote $ref values")
 		}
 		for _, child := range typed {
@@ -218,7 +238,13 @@ func rejectRemoteReferences(value any) error {
 	return nil
 }
 
-func normalizeSteps(steps []model.Step, seen map[string]bool, seenSignals map[string]bool, count *int, depth int, path string) ([]model.Step, error) {
+func normalizeSteps(
+	steps []model.Step,
+	seen, seenSignals map[string]bool,
+	count *int,
+	depth int,
+	path string,
+) ([]model.Step, error) {
 	if depth > MaxDepth {
 		return nil, fmt.Errorf("%s exceeds the maximum nesting depth of %d", path, MaxDepth)
 	}
@@ -226,7 +252,18 @@ func normalizeSteps(steps []model.Step, seen map[string]bool, seenSignals map[st
 	for index, step := range steps {
 		stepPath := fmt.Sprintf("%s[%d]", path, index)
 		var err error
-		step, err = normalizeStep(step, index, len(steps), seen, seenSignals, count, depth, path, stepPath, true)
+		step, err = normalizeStep(
+			step,
+			index,
+			len(steps),
+			seen,
+			seenSignals,
+			count,
+			depth,
+			path,
+			stepPath,
+			true,
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -236,7 +273,15 @@ func normalizeSteps(steps []model.Step, seen map[string]bool, seenSignals map[st
 }
 
 // normalizeStep is shared by strict normalization and non-mutating editor diagnostics.
-func normalizeStep(step model.Step, index, length int, seen, seenSignals map[string]bool, count *int, depth int, path, stepPath string, descend bool) (model.Step, error) {
+func normalizeStep(
+	step model.Step,
+	index, length int,
+	seen, seenSignals map[string]bool,
+	count *int,
+	depth int,
+	path, stepPath string,
+	descend bool,
+) (model.Step, error) {
 	if !idPattern.MatchString(step.ID) {
 		return step, fmt.Errorf("%s.id is invalid", stepPath)
 	}
@@ -249,16 +294,28 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		return step, fmt.Errorf("definition cannot exceed %d total steps", MaxSteps)
 	}
 	if step.ExternalOnly && (step.Type != "signal" || step.OnTimeout == "continue") {
-		return step, fmt.Errorf("%s.external_only requires a signal wait that cannot continue on timeout", stepPath)
+		return step, fmt.Errorf(
+			"%s.external_only requires a signal wait that cannot continue on timeout",
+			stepPath,
+		)
 	}
 	if step.CallbackUpload != nil && (step.Type != "callback" || !step.CallbackUpload.Valid()) {
-		return step, fmt.Errorf("%s.callback_upload requires a callback, a storage connection, allowed extensions and valid limits", stepPath)
+		return step, fmt.Errorf(
+			"%s.callback_upload requires a callback, a storage connection, allowed "+
+				"extensions and valid limits",
+			stepPath,
+		)
 	}
-	if step.Type != "approval" && (step.ReviewDeadline != nil || step.ReviewForm != nil || step.ReviewUpload != nil || len(step.ReviewFields) > 0 || step.ReviewGroup != "" || step.ReviewEvidence != "") {
+	if step.Type != "approval" &&
+		(step.ReviewDeadline != nil || step.ReviewForm != nil || step.ReviewUpload != nil ||
+			len(step.ReviewFields) > 0 || step.ReviewGroup != "" || step.ReviewEvidence != "") {
 		return step, fmt.Errorf("%s review routing is supported only on approval", stepPath)
 	}
 	if step.ContinueOnError && step.Type != "parallel" && step.Type != "foreach" {
-		return step, fmt.Errorf("%s.continue_on_error is supported only on parallel and foreach", stepPath)
+		return step, fmt.Errorf(
+			"%s.continue_on_error is supported only on parallel and foreach",
+			stepPath,
+		)
 	}
 	if len(step.Name) > 120 {
 		return step, fmt.Errorf("%s.name is invalid", stepPath)
@@ -298,7 +355,8 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 	if step.Type != "decision" && step.Decision != nil {
 		return step, fmt.Errorf("%s contains decision settings on another node type", stepPath)
 	}
-	if step.Data != nil && step.Type != "transform" && step.Type != "collection" && step.Type != "merge" {
+	if step.Data != nil && step.Type != "transform" && step.Type != "collection" &&
+		step.Type != "merge" {
 		return step, fmt.Errorf("%s contains data settings on another node type", stepPath)
 	}
 	if step.Repeat != nil && step.Type != "repeat" {
@@ -309,7 +367,11 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 	}
 	if q := step.VectorSearch; q != nil {
 		if step.Type != "llm" || q.Validate() != nil {
-			return step, fmt.Errorf("%s: vector_search requires an LLM step, a connection, an embedding reference or knowledge question and limit 1–10", stepPath)
+			return step, fmt.Errorf(
+				"%s: vector_search requires an LLM step, a connection, an embedding "+
+					"reference or knowledge question and limit 1–10",
+				stepPath,
+			)
 		}
 	}
 	if step.LLMTask != nil {
@@ -321,7 +383,10 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		}
 	}
 	if step.Integration != nil && step.Type != "integration" {
-		return step, fmt.Errorf("%s: integration configuration requires an Integration node", stepPath)
+		return step, fmt.Errorf(
+			"%s: integration configuration requires an Integration node",
+			stepPath,
+		)
 	}
 	switch step.Type {
 	case "transform", "collection", "merge", "foreach", "repeat", "guard", "fail", "integration":
@@ -338,7 +403,10 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		}
 		if step.Type == "foreach" || step.Type == "repeat" || step.Type == "guard" {
 			if step.Type != "guard" && strings.Contains(path, ".foreach_body") {
-				return step, fmt.Errorf("%s: nested iteration is not supported; use a child workflow", stepPath)
+				return step, fmt.Errorf(
+					"%s: nested iteration is not supported; use a child workflow",
+					stepPath,
+				)
 			}
 			if descend {
 				prefix := stepPath
@@ -347,7 +415,14 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 				}
 				for i := range step.Branches {
 					var err error
-					step.Branches[i].Steps, err = normalizeSteps(step.Branches[i].Steps, seen, seenSignals, count, depth+1, fmt.Sprintf("%s.branches[%d].steps", prefix, i))
+					step.Branches[i].Steps, err = normalizeSteps(
+						step.Branches[i].Steps,
+						seen,
+						seenSignals,
+						count,
+						depth+1,
+						fmt.Sprintf("%s.branches[%d].steps", prefix, i),
+					)
 					if err != nil {
 						return step, err
 					}
@@ -358,8 +433,26 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		if err := dbnode.Validate(step.Database); err != nil {
 			return step, fmt.Errorf("%s: %w", stepPath, err)
 		}
-		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.HTTP != nil || step.Email != nil || step.Code != nil || step.Seconds != 0 || step.Prompt != "" || step.CallbackKey != "" || step.Message != "" || step.SignalName != "" || step.OnTimeout != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 || step.TimeoutSeconds != nil || step.Retry != nil {
-			return step, fmt.Errorf("%s: database nodes use one attempt and a fixed timeout; unrelated fields are not supported", stepPath)
+		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.HTTP != nil ||
+			step.Email != nil ||
+			step.Code != nil ||
+			step.Seconds != 0 ||
+			step.Prompt != "" ||
+			step.CallbackKey != "" ||
+			step.Message != "" ||
+			step.SignalName != "" ||
+			step.OnTimeout != "" ||
+			step.If != nil ||
+			len(step.Then) != 0 ||
+			len(step.Else) != 0 ||
+			len(step.Branches) != 0 ||
+			step.TimeoutSeconds != nil ||
+			step.Retry != nil {
+			return step, fmt.Errorf(
+				"%s: database nodes use one attempt and a fixed timeout; unrelated fields "+
+					"are not supported",
+				stepPath,
+			)
 		}
 	case "file":
 		if step.File == nil {
@@ -368,12 +461,34 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		if err := step.File.Validate(false); err != nil {
 			return step, fmt.Errorf("%s: %w", stepPath, err)
 		}
-		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.HTTP != nil || step.Email != nil || step.Code != nil || step.Seconds != 0 || step.Prompt != "" || step.CallbackKey != "" || step.Message != "" || step.SignalName != "" || step.OnTimeout != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 || step.TimeoutSeconds != nil || step.Retry != nil {
-			return step, fmt.Errorf("%s: file nodes use one attempt and a fixed timeout; unrelated fields are not supported", stepPath)
+		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.HTTP != nil ||
+			step.Email != nil ||
+			step.Code != nil ||
+			step.Seconds != 0 ||
+			step.Prompt != "" ||
+			step.CallbackKey != "" ||
+			step.Message != "" ||
+			step.SignalName != "" ||
+			step.OnTimeout != "" ||
+			step.If != nil ||
+			len(step.Then) != 0 ||
+			len(step.Else) != 0 ||
+			len(step.Branches) != 0 ||
+			step.TimeoutSeconds != nil ||
+			step.Retry != nil {
+			return step, fmt.Errorf(
+				"%s: file nodes use one attempt and a fixed timeout; unrelated fields are "+
+					"not supported",
+				stepPath,
+			)
 		}
 	case "decision":
 		if strings.Contains(path, ".decision_actions") {
-			return step, fmt.Errorf("%s: nested AI Decision nodes are not allowed; call a bounded child workflow instead", stepPath)
+			return step, fmt.Errorf(
+				"%s: nested AI Decision nodes are not allowed; call a bounded child "+
+					"workflow instead",
+				stepPath,
+			)
 		}
 		if err := normalizeDecision(&step, stepPath); err != nil {
 			return step, err
@@ -381,7 +496,14 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		for i := range step.Branches {
 			var err error
 			if descend {
-				step.Branches[i].Steps, err = normalizeSteps(step.Branches[i].Steps, seen, seenSignals, count, depth+1, fmt.Sprintf("%s.decision_actions.branches[%d].steps", stepPath, i))
+				step.Branches[i].Steps, err = normalizeSteps(
+					step.Branches[i].Steps,
+					seen,
+					seenSignals,
+					count,
+					depth+1,
+					fmt.Sprintf("%s.decision_actions.branches[%d].steps", stepPath, i),
+				)
 			}
 			if err != nil {
 				return step, err
@@ -391,24 +513,61 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		if err := mailnode.Validate(step.Email, true); err != nil {
 			return step, fmt.Errorf("%s: %w", stepPath, err)
 		}
-		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.Seconds != 0 || step.Prompt != "" || step.CallbackKey != "" || step.Message != "" || step.SignalName != "" || step.OnTimeout != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 || step.TimeoutSeconds != nil || step.Retry != nil {
-			return step, fmt.Errorf("%s contains unsupported email fields; email uses one attempt and a fixed timeout", stepPath)
+		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.Seconds != 0 ||
+			step.Prompt != "" ||
+			step.CallbackKey != "" ||
+			step.Message != "" ||
+			step.SignalName != "" ||
+			step.OnTimeout != "" ||
+			step.If != nil ||
+			len(step.Then) != 0 ||
+			len(step.Else) != 0 ||
+			len(step.Branches) != 0 ||
+			step.TimeoutSeconds != nil ||
+			step.Retry != nil {
+			return step, fmt.Errorf(
+				"%s contains unsupported email fields; email uses one attempt and a fixed timeout",
+				stepPath,
+			)
 		}
 	case "code":
 		if err := codecontract.Validate(step.Code); err != nil {
 			return step, fmt.Errorf("%s: %w", stepPath, err)
 		}
-		if step.Activity != "" || hasLLMFields(step) || step.Seconds != 0 || step.Prompt != "" || step.CallbackKey != "" || step.Message != "" || step.SignalName != "" || step.OnTimeout != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 || step.TimeoutSeconds != nil || step.Retry != nil {
-			return step, fmt.Errorf("%s contains unsupported code fields; timeout and retries are managed by the runtime", stepPath)
+		if step.Activity != "" || hasLLMFields(step) || step.Seconds != 0 || step.Prompt != "" ||
+			step.CallbackKey != "" ||
+			step.Message != "" ||
+			step.SignalName != "" ||
+			step.OnTimeout != "" ||
+			step.If != nil ||
+			len(step.Then) != 0 ||
+			len(step.Else) != 0 ||
+			len(step.Branches) != 0 ||
+			step.TimeoutSeconds != nil ||
+			step.Retry != nil {
+			return step, fmt.Errorf(
+				"%s contains unsupported code fields; timeout and retries are managed by "+
+					"the runtime",
+				stepPath,
+			)
 		}
 		if step.With == nil {
 			step.With = map[string]any{}
 		}
-		if err := codecontract.ValidateInput(model.CodeActivityInput{Code: *step.Code, Input: step.With}); err != nil {
+		if err := codecontract.ValidateInput(
+			model.CodeActivityInput{Code: *step.Code, Input: step.With},
+		); err != nil {
 			return step, fmt.Errorf("%s: %w", stepPath, err)
 		}
 	case "http", "end":
-		if step.Activity != "" || hasLLMFields(step) || step.Seconds != 0 || step.Prompt != "" || step.CallbackKey != "" || step.SignalName != "" || step.OnTimeout != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 {
+		if step.Activity != "" || hasLLMFields(step) || step.Seconds != 0 || step.Prompt != "" ||
+			step.CallbackKey != "" ||
+			step.SignalName != "" ||
+			step.OnTimeout != "" ||
+			step.If != nil ||
+			len(step.Then) != 0 ||
+			len(step.Else) != 0 ||
+			len(step.Branches) != 0 {
 			return step, fmt.Errorf("%s contains unsupported fields", stepPath)
 		}
 		if step.Type == "end" {
@@ -416,10 +575,16 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 				return step, fmt.Errorf("%s contains unsupported End fields", stepPath)
 			}
 			if strings.Contains(path, ".branches[") {
-				return step, fmt.Errorf("%s: place End after the parallel join, not inside a parallel branch", stepPath)
+				return step, fmt.Errorf(
+					"%s: place End after the parallel join, not inside a parallel branch",
+					stepPath,
+				)
 			}
 			if index != length-1 {
-				return step, fmt.Errorf("%s: steps after End are unreachable; move End to the end of this path", stepPath)
+				return step, fmt.Errorf(
+					"%s: steps after End are unreachable; move End to the end of this path",
+					stepPath,
+				)
 			}
 		} else {
 			if step.With != nil || step.Message != "" {
@@ -433,7 +598,11 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 				step.TimeoutSeconds = &timeout
 			}
 			if *step.TimeoutSeconds < 1 || *step.TimeoutSeconds > model.MaxHTTPTimeoutSeconds {
-				return step, fmt.Errorf("%s.timeout_seconds must be 1 to %d", stepPath, model.MaxHTTPTimeoutSeconds)
+				return step, fmt.Errorf(
+					"%s.timeout_seconds must be 1 to %d",
+					stepPath,
+					model.MaxHTTPTimeoutSeconds,
+				)
 			}
 			if step.Retry == nil {
 				step.Retry = &model.RetryPolicy{MaximumAttempts: 1}
@@ -447,9 +616,21 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		}
 	case "subworkflow":
 		if !idPattern.MatchString(step.DefinitionID) || step.Version < 0 {
-			return step, fmt.Errorf("%s requires definition_id and a published version >= 1", stepPath)
+			return step, fmt.Errorf(
+				"%s requires definition_id and a published version >= 1",
+				stepPath,
+			)
 		}
-		if step.Activity != "" || hasLLMFields(step) || step.Seconds != 0 || step.Prompt != "" || step.CallbackKey != "" || step.Message != "" || step.SignalName != "" || step.OnTimeout != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 || step.Retry != nil {
+		if step.Activity != "" || hasLLMFields(step) || step.Seconds != 0 || step.Prompt != "" ||
+			step.CallbackKey != "" ||
+			step.Message != "" ||
+			step.SignalName != "" ||
+			step.OnTimeout != "" ||
+			step.If != nil ||
+			len(step.Then) != 0 ||
+			len(step.Else) != 0 ||
+			len(step.Branches) != 0 ||
+			step.Retry != nil {
 			return step, fmt.Errorf("%s contains fields unsupported by subworkflow steps", stepPath)
 		}
 		if step.With == nil {
@@ -466,7 +647,14 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		if strings.HasPrefix(step.Activity, "runloom.internal.") {
 			return step, fmt.Errorf("%s cannot call internal runtime activities", stepPath)
 		}
-		if hasLLMFields(step) || step.Seconds != 0 || step.Prompt != "" || step.CallbackKey != "" || step.Message != "" || step.SignalName != "" || step.OnTimeout != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 {
+		if hasLLMFields(step) || step.Seconds != 0 || step.Prompt != "" || step.CallbackKey != "" ||
+			step.Message != "" ||
+			step.SignalName != "" ||
+			step.OnTimeout != "" ||
+			step.If != nil ||
+			len(step.Then) != 0 ||
+			len(step.Else) != 0 ||
+			len(step.Branches) != 0 {
 			return step, fmt.Errorf("%s contains fields unsupported by activity steps", stepPath)
 		}
 		if !activityPattern.MatchString(step.Activity) {
@@ -486,13 +674,21 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 			return step, err
 		}
 	case "llm":
-		if step.Activity != "" || step.With != nil || step.Seconds != 0 || step.CallbackKey != "" || step.Message != "" || step.SignalName != "" || step.OnTimeout != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 {
+		if step.Activity != "" || step.With != nil || step.Seconds != 0 || step.CallbackKey != "" ||
+			step.Message != "" ||
+			step.SignalName != "" ||
+			step.OnTimeout != "" ||
+			step.If != nil ||
+			len(step.Then) != 0 ||
+			len(step.Else) != 0 ||
+			len(step.Branches) != 0 {
 			return step, fmt.Errorf("%s contains fields unsupported by llm steps", stepPath)
 		}
 		if len(step.Model) < 1 || len(step.Model) > 200 {
 			return step, fmt.Errorf("%s.model is required", stepPath)
 		}
-		if step.PromptTemplate == nil && (len(step.SystemPrompt) > 20000 || len(step.Prompt) < 1 || len(step.Prompt) > 100000) {
+		if step.PromptTemplate == nil &&
+			(len(step.SystemPrompt) > 20000 || len(step.Prompt) < 1 || len(step.Prompt) > 100000) {
 			return step, fmt.Errorf("%s prompts are invalid", stepPath)
 		}
 		if step.Temperature == nil {
@@ -520,7 +716,18 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 			return step, err
 		}
 	case "wait":
-		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.TimeoutSeconds != nil || step.Retry != nil || step.Prompt != "" || step.CallbackKey != "" || step.Message != "" || step.SignalName != "" || step.OnTimeout != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 {
+		if step.Activity != "" || step.With != nil || hasLLMFields(step) ||
+			step.TimeoutSeconds != nil ||
+			step.Retry != nil ||
+			step.Prompt != "" ||
+			step.CallbackKey != "" ||
+			step.Message != "" ||
+			step.SignalName != "" ||
+			step.OnTimeout != "" ||
+			step.If != nil ||
+			len(step.Then) != 0 ||
+			len(step.Else) != 0 ||
+			len(step.Branches) != 0 {
 			return step, fmt.Errorf("%s contains fields unsupported by wait steps", stepPath)
 		}
 		if step.Seconds < 1 || step.Seconds > 31536000 {
@@ -528,37 +735,69 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		}
 	case "approval":
 		if step.ReviewUpload != nil && (step.ReviewGroup == "" || !step.ReviewUpload.Valid()) {
-			return step, fmt.Errorf("%s requires a group, valid file extensions and byte limit, and a valid connection ID when setting an upload folder", stepPath)
+			return step, fmt.Errorf(
+				"%s requires a group, valid file extensions and byte limit, and a valid "+
+					"connection ID when setting an upload folder",
+				stepPath,
+			)
 		}
 		if d := step.ReviewDeadline; d != nil {
-			if step.ReviewGroup == "" || d.DueSeconds < 1 || d.DueSeconds > 31536000 || step.TimeoutSeconds != nil && d.DueSeconds >= *step.TimeoutSeconds {
-				return step, fmt.Errorf("%s.review_deadline requires a review group and a due time of 1–31536000 seconds before the approval timeout", stepPath)
+			if step.ReviewGroup == "" || d.DueSeconds < 1 || d.DueSeconds > 31536000 ||
+				step.TimeoutSeconds != nil && d.DueSeconds >= *step.TimeoutSeconds {
+				return step, fmt.Errorf(
+					"%s.review_deadline requires a review group and a due time of "+
+						"1–31536000 seconds before the approval timeout",
+					stepPath,
+				)
 			}
-			if d.RemindBeforeSeconds < 0 || d.RemindBeforeSeconds >= d.DueSeconds || (d.RemindWho != "" && (d.RemindBeforeSeconds == 0 || d.RemindWho != "group" && d.RemindWho != "claimant")) {
-				return step, fmt.Errorf("%s.review_deadline has an invalid reminder interval or recipient", stepPath)
+			if d.RemindBeforeSeconds < 0 || d.RemindBeforeSeconds >= d.DueSeconds ||
+				(d.RemindWho != "" && (d.RemindBeforeSeconds == 0 || d.RemindWho != "group" &&
+					d.RemindWho != "claimant")) {
+				return step, fmt.Errorf(
+					"%s.review_deadline has an invalid reminder interval or recipient",
+					stepPath,
+				)
 			}
-			if d.EscalateTo != "" && (!idPattern.MatchString(d.EscalateTo) || d.EscalateTo == step.ReviewGroup) {
-				return step, fmt.Errorf("%s.review_deadline requires a different valid escalation group", stepPath)
+			if d.EscalateTo != "" &&
+				(!idPattern.MatchString(d.EscalateTo) || d.EscalateTo == step.ReviewGroup) {
+				return step, fmt.Errorf(
+					"%s.review_deadline requires a different valid escalation group",
+					stepPath,
+				)
 			}
 		}
 		if err := model.ValidateReviewForm(step); err != nil {
 			return step, fmt.Errorf("%s: %w", stepPath, err)
 		}
-		if step.ReviewGroup != "" && !idPattern.MatchString(step.ReviewGroup) || step.ReviewEvidence != "" && step.ReviewGroup == "" || len(step.ReviewEvidence) > 8192 {
+		if step.ReviewGroup != "" && !idPattern.MatchString(step.ReviewGroup) ||
+			step.ReviewEvidence != "" && step.ReviewGroup == "" ||
+			len(step.ReviewEvidence) > 8192 {
 			return step, fmt.Errorf("%s has invalid review group or evidence", stepPath)
 		}
-		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.Retry != nil || step.Seconds != 0 || step.CallbackKey != "" || step.Message != "" || step.SignalName != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 {
+		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.Retry != nil ||
+			step.Seconds != 0 ||
+			step.CallbackKey != "" ||
+			step.Message != "" ||
+			step.SignalName != "" ||
+			step.If != nil ||
+			len(step.Then) != 0 ||
+			len(step.Else) != 0 ||
+			len(step.Branches) != 0 {
 			return step, fmt.Errorf("%s contains fields unsupported by approval steps", stepPath)
 		}
 		if len(step.Prompt) < 1 || len(step.Prompt) > 1000 {
 			return step, fmt.Errorf("%s.prompt is required", stepPath)
 		}
-		if step.TimeoutSeconds != nil && (*step.TimeoutSeconds < 1 || *step.TimeoutSeconds > 31536000) {
+		if step.TimeoutSeconds != nil &&
+			(*step.TimeoutSeconds < 1 || *step.TimeoutSeconds > 31536000) {
 			return step, fmt.Errorf("%s.timeout_seconds is invalid", stepPath)
 		}
 		if step.ReviewForm != nil && step.ReviewForm.Mode != "approval" {
 			if step.OnTimeout == "reject" {
-				return step, fmt.Errorf("%s.on_timeout: only approval decisions can reject on timeout", stepPath)
+				return step, fmt.Errorf(
+					"%s.on_timeout: only approval decisions can reject on timeout",
+					stepPath,
+				)
 			}
 			if step.OnTimeout == "" {
 				step.OnTimeout = "fail"
@@ -570,7 +809,14 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 			return step, fmt.Errorf("%s.on_timeout is invalid", stepPath)
 		}
 	case "callback":
-		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.Retry != nil || step.Seconds != 0 || step.Message != "" || step.SignalName != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 {
+		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.Retry != nil ||
+			step.Seconds != 0 ||
+			step.Message != "" ||
+			step.SignalName != "" ||
+			step.If != nil ||
+			len(step.Then) != 0 ||
+			len(step.Else) != 0 ||
+			len(step.Branches) != 0 {
 			return step, fmt.Errorf("%s contains fields unsupported by callback steps", stepPath)
 		}
 		if !activityPattern.MatchString(step.CallbackKey) {
@@ -579,7 +825,8 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		if len(step.Prompt) < 1 || len(step.Prompt) > 1000 {
 			return step, fmt.Errorf("%s.prompt is required", stepPath)
 		}
-		if step.TimeoutSeconds != nil && (*step.TimeoutSeconds < 1 || *step.TimeoutSeconds > 31536000) {
+		if step.TimeoutSeconds != nil &&
+			(*step.TimeoutSeconds < 1 || *step.TimeoutSeconds > 31536000) {
 			return step, fmt.Errorf("%s.timeout_seconds is invalid", stepPath)
 		}
 		if step.OnTimeout == "" {
@@ -589,13 +836,22 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 			return step, fmt.Errorf("%s.on_timeout is invalid", stepPath)
 		}
 	case "pause":
-		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.Retry != nil || step.Seconds != 0 || step.Prompt != "" || step.CallbackKey != "" || step.SignalName != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 {
+		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.Retry != nil ||
+			step.Seconds != 0 ||
+			step.Prompt != "" ||
+			step.CallbackKey != "" ||
+			step.SignalName != "" ||
+			step.If != nil ||
+			len(step.Then) != 0 ||
+			len(step.Else) != 0 ||
+			len(step.Branches) != 0 {
 			return step, fmt.Errorf("%s contains fields unsupported by pause steps", stepPath)
 		}
 		if len(step.Message) < 1 || len(step.Message) > 1000 {
 			return step, fmt.Errorf("%s.message is required", stepPath)
 		}
-		if step.TimeoutSeconds != nil && (*step.TimeoutSeconds < 1 || *step.TimeoutSeconds > 31536000) {
+		if step.TimeoutSeconds != nil &&
+			(*step.TimeoutSeconds < 1 || *step.TimeoutSeconds > 31536000) {
 			return step, fmt.Errorf("%s.timeout_seconds is invalid", stepPath)
 		}
 		if step.OnTimeout == "" {
@@ -605,7 +861,14 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 			return step, fmt.Errorf("%s.on_timeout is invalid", stepPath)
 		}
 	case "signal":
-		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.Retry != nil || step.Seconds != 0 || step.CallbackKey != "" || step.Message != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 || len(step.Branches) != 0 {
+		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.Retry != nil ||
+			step.Seconds != 0 ||
+			step.CallbackKey != "" ||
+			step.Message != "" ||
+			step.If != nil ||
+			len(step.Then) != 0 ||
+			len(step.Else) != 0 ||
+			len(step.Branches) != 0 {
 			return step, fmt.Errorf("%s contains fields unsupported by signal steps", stepPath)
 		}
 		if !activityPattern.MatchString(step.SignalName) {
@@ -618,7 +881,8 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		if len(step.Prompt) < 1 || len(step.Prompt) > 1000 {
 			return step, fmt.Errorf("%s.prompt is required", stepPath)
 		}
-		if step.TimeoutSeconds != nil && (*step.TimeoutSeconds < 1 || *step.TimeoutSeconds > 31536000) {
+		if step.TimeoutSeconds != nil &&
+			(*step.TimeoutSeconds < 1 || *step.TimeoutSeconds > 31536000) {
 			return step, fmt.Errorf("%s.timeout_seconds is invalid", stepPath)
 		}
 		if step.OnTimeout == "" {
@@ -628,7 +892,16 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 			return step, fmt.Errorf("%s.on_timeout is invalid", stepPath)
 		}
 	case "condition":
-		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.TimeoutSeconds != nil || step.Retry != nil || step.Seconds != 0 || step.Prompt != "" || step.CallbackKey != "" || step.Message != "" || step.SignalName != "" || step.OnTimeout != "" || len(step.Branches) != 0 {
+		if step.Activity != "" || step.With != nil || hasLLMFields(step) ||
+			step.TimeoutSeconds != nil ||
+			step.Retry != nil ||
+			step.Seconds != 0 ||
+			step.Prompt != "" ||
+			step.CallbackKey != "" ||
+			step.Message != "" ||
+			step.SignalName != "" ||
+			step.OnTimeout != "" ||
+			len(step.Branches) != 0 {
 			return step, fmt.Errorf("%s contains fields unsupported by condition steps", stepPath)
 		}
 		if step.If == nil || !operators[step.If.Operator] {
@@ -639,19 +912,44 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		}
 		var err error
 		if descend {
-			step.Then, err = normalizeSteps(step.Then, seen, seenSignals, count, depth+1, stepPath+".then")
+			step.Then, err = normalizeSteps(
+				step.Then,
+				seen,
+				seenSignals,
+				count,
+				depth+1,
+				stepPath+".then",
+			)
 		}
 		if err != nil {
 			return step, err
 		}
 		if descend {
-			step.Else, err = normalizeSteps(step.Else, seen, seenSignals, count, depth+1, stepPath+".else")
+			step.Else, err = normalizeSteps(
+				step.Else,
+				seen,
+				seenSignals,
+				count,
+				depth+1,
+				stepPath+".else",
+			)
 		}
 		if err != nil {
 			return step, err
 		}
 	case "parallel":
-		if step.Activity != "" || step.With != nil || hasLLMFields(step) || step.TimeoutSeconds != nil || step.Retry != nil || step.Seconds != 0 || step.Prompt != "" || step.CallbackKey != "" || step.Message != "" || step.SignalName != "" || step.OnTimeout != "" || step.If != nil || len(step.Then) != 0 || len(step.Else) != 0 {
+		if step.Activity != "" || step.With != nil || hasLLMFields(step) ||
+			step.TimeoutSeconds != nil ||
+			step.Retry != nil ||
+			step.Seconds != 0 ||
+			step.Prompt != "" ||
+			step.CallbackKey != "" ||
+			step.Message != "" ||
+			step.SignalName != "" ||
+			step.OnTimeout != "" ||
+			step.If != nil ||
+			len(step.Then) != 0 ||
+			len(step.Else) != 0 {
 			return step, fmt.Errorf("%s contains fields unsupported by parallel steps", stepPath)
 		}
 		if len(step.Branches) < 2 || len(step.Branches) > 50 {
@@ -661,15 +959,30 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 		for branchIndex := range step.Branches {
 			branch := &step.Branches[branchIndex]
 			if !idPattern.MatchString(branch.ID) || branchIDs[branch.ID] {
-				return step, fmt.Errorf("%s.branches[%d].id is invalid or duplicated", stepPath, branchIndex)
+				return step, fmt.Errorf(
+					"%s.branches[%d].id is invalid or duplicated",
+					stepPath,
+					branchIndex,
+				)
 			}
 			branchIDs[branch.ID] = true
 			if len(branch.Steps) == 0 {
-				return step, fmt.Errorf("%s.branches[%d].steps must be non-empty", stepPath, branchIndex)
+				return step, fmt.Errorf(
+					"%s.branches[%d].steps must be non-empty",
+					stepPath,
+					branchIndex,
+				)
 			}
 			var err error
 			if descend {
-				branch.Steps, err = normalizeSteps(branch.Steps, seen, seenSignals, count, depth+1, fmt.Sprintf("%s.branches[%d].steps", stepPath, branchIndex))
+				branch.Steps, err = normalizeSteps(
+					branch.Steps,
+					seen,
+					seenSignals,
+					count,
+					depth+1,
+					fmt.Sprintf("%s.branches[%d].steps", stepPath, branchIndex),
+				)
 			}
 			if err != nil {
 				return step, err
@@ -682,7 +995,8 @@ func normalizeStep(step model.Step, index, length int, seen, seenSignals map[str
 }
 
 func hasLLMFields(step model.Step) bool {
-	return step.Model != "" || step.SystemPrompt != "" || step.Temperature != nil || step.MaxTokens != nil
+	return step.Model != "" || step.SystemPrompt != "" || step.Temperature != nil ||
+		step.MaxTokens != nil
 }
 
 func normalizeRetry(step *model.Step, stepPath string) error {
@@ -701,7 +1015,13 @@ func normalizeRetry(step *model.Step, stepPath string) error {
 	if step.Retry.MaximumInterval == 0 {
 		step.Retry.MaximumInterval = 60
 	}
-	if step.Retry.MaximumAttempts < 1 || step.Retry.MaximumAttempts > 100 || step.Retry.InitialInterval <= 0 || step.Retry.InitialInterval > 86400 || step.Retry.BackoffCoefficient < 1 || step.Retry.BackoffCoefficient > 100 || step.Retry.MaximumInterval <= 0 || step.Retry.MaximumInterval > 86400 {
+	if step.Retry.MaximumAttempts < 1 || step.Retry.MaximumAttempts > 100 ||
+		step.Retry.InitialInterval <= 0 ||
+		step.Retry.InitialInterval > 86400 ||
+		step.Retry.BackoffCoefficient < 1 ||
+		step.Retry.BackoffCoefficient > 100 ||
+		step.Retry.MaximumInterval <= 0 ||
+		step.Retry.MaximumInterval > 86400 {
 		return fmt.Errorf("%s.retry is invalid", stepPath)
 	}
 	return nil

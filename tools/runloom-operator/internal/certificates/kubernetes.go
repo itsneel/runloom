@@ -21,7 +21,11 @@ func Run(action string, args []string) error {
 	flags.IntVar(&p.caDays, "ca-days", 3650, "CA lifetime")
 	flags.IntVar(&p.leafDays, "cert-days", 90, "service certificate lifetime")
 	flags.IntVar(&p.renewDays, "renew-days", 30, "renewal window")
-	rotation := flags.Bool("token-rotation", false, "issue credential for the service token rotator")
+	rotation := flags.Bool(
+		"token-rotation",
+		false,
+		"issue credential for the service token rotator",
+	)
 	assistant := flags.Bool("assistant", false, "include assistant")
 	if err := flags.Parse(args); err != nil {
 		return err

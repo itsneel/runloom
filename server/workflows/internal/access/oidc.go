@@ -2,9 +2,10 @@ package access
 
 import (
 	"context"
+	"time"
+
 	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
 	"github.com/itsneel/runloom/workflows/internal/config"
-	"time"
 )
 
 type Verifier interface {
@@ -24,7 +25,14 @@ type Config struct {
 }
 
 func ConfigFromEnv() Config {
-	c := Config{Issuer: config.Value("RUNLOOM_OIDC_ISSUER"), JWKSURL: config.Value("RUNLOOM_OIDC_JWKS_URL"), ClientID: config.Value("RUNLOOM_OIDC_CLIENT_ID"), URL: config.Value("RUNLOOM_OIDC_URL"), Realm: config.Value("RUNLOOM_OIDC_REALM"), GoogleEnabled: config.Value("RUNLOOM_GOOGLE_LOGIN_ENABLED") == "true"}
+	c := Config{
+		Issuer:        config.Value("RUNLOOM_OIDC_ISSUER"),
+		JWKSURL:       config.Value("RUNLOOM_OIDC_JWKS_URL"),
+		ClientID:      config.Value("RUNLOOM_OIDC_CLIENT_ID"),
+		URL:           config.Value("RUNLOOM_OIDC_URL"),
+		Realm:         config.Value("RUNLOOM_OIDC_REALM"),
+		GoogleEnabled: config.Value("RUNLOOM_GOOGLE_LOGIN_ENABLED") == "true",
+	}
 	if c.Issuer == "" {
 		c.Issuer = "http://localhost:4200/auth/realms/runloom"
 	}
@@ -42,6 +50,7 @@ func ConfigFromEnv() Config {
 	}
 	return c
 }
+
 func NewOIDC(ctx context.Context, c Config) *OIDC {
 	var age time.Duration
 	if value := config.Value("RUNLOOM_OIDC_MAX_AUTH_AGE"); value != "" {
@@ -51,8 +60,23 @@ func NewOIDC(ctx context.Context, c Config) *OIDC {
 			age = -1
 		}
 	}
-	return &OIDC{verifier: runloomauth.New(ctx, runloomauth.Config{Issuer: c.Issuer, JWKSURL: c.JWKSURL, Audience: c.ClientID, ClientID: c.ClientID, Kind: runloomauth.Human, RequiredACR: config.Value("RUNLOOM_OIDC_REQUIRED_ACR"), MaxAuthAge: age}), ClientID: c.ClientID}
+	return &OIDC{
+		verifier: runloomauth.New(
+			ctx,
+			runloomauth.Config{
+				Issuer:      c.Issuer,
+				JWKSURL:     c.JWKSURL,
+				Audience:    c.ClientID,
+				ClientID:    c.ClientID,
+				Kind:        runloomauth.Human,
+				RequiredACR: config.Value("RUNLOOM_OIDC_REQUIRED_ACR"),
+				MaxAuthAge:  age,
+			},
+		),
+		ClientID: c.ClientID,
+	}
 }
+
 func (v *OIDC) Verify(ctx context.Context, raw string) (User, error) {
 	u, err := v.verifier.Verify(ctx, raw)
 	if err != nil {

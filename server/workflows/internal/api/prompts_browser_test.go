@@ -3,10 +3,6 @@ package api
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/access"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/stretchr/testify/require"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +12,12 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 // Opt-in loopback fixture for the actual Angular prompt editor. Authentication
@@ -27,7 +29,7 @@ func TestPromptBrowserAPI(t *testing.T) {
 	f := newConsumerFixture(t)
 	if os.Getenv("RUNLOOM_SECRETS_BROWSER") == "1" {
 		keyFile := filepath.Join(t.TempDir(), "key")
-		require.NoError(t, os.WriteFile(keyFile, []byte(strings.Repeat("k", 32)), 0600))
+		require.NoError(t, os.WriteFile(keyFile, []byte(strings.Repeat("k", 32)), 0o600))
 		var err error
 		f.g.Secrets, err = access.NewSecretVault(f.directory, keyFile)
 		require.NoError(t, err)
@@ -40,13 +42,25 @@ func TestPromptBrowserAPI(t *testing.T) {
 		viewer := access.User{ID: "viewer", Email: "viewer@example.test"}
 		_, err = f.directory.Bind(t.Context(), viewer)
 		require.NoError(t, err)
-		require.NoError(t, f.directory.SetMember(t.Context(), admin, f.org, "", viewer.Email, "member", false))
-		require.NoError(t, f.directory.SetMember(t.Context(), admin, f.org, f.team, viewer.Email, "viewer", false))
+		require.NoError(
+			t,
+			f.directory.SetMember(t.Context(), admin, f.org, "", viewer.Email, "member", false),
+		)
+		require.NoError(
+			t,
+			f.directory.SetMember(t.Context(), admin, f.org, f.team, viewer.Email, "viewer", false),
+		)
 		editor := access.User{ID: "editor", Email: "editor@example.test"}
 		_, err = f.directory.Bind(t.Context(), editor)
 		require.NoError(t, err)
-		require.NoError(t, f.directory.SetMember(t.Context(), admin, f.org, "", editor.Email, "member", false))
-		require.NoError(t, f.directory.SetMember(t.Context(), admin, f.org, f.team, editor.Email, "editor", false))
+		require.NoError(
+			t,
+			f.directory.SetMember(t.Context(), admin, f.org, "", editor.Email, "member", false),
+		)
+		require.NoError(
+			t,
+			f.directory.SetMember(t.Context(), admin, f.org, f.team, editor.Email, "editor", false),
+		)
 		f.g.Verifier = testVerifier{"admin": admin, "viewer": viewer, "editor": editor}
 		otherTeam, err = f.directory.CreateTeam(t.Context(), admin, f.org, "Other team")
 		require.NoError(t, err)
@@ -62,20 +76,54 @@ func TestPromptBrowserAPI(t *testing.T) {
 				trigger = "draft_test"
 			}
 			id := fmt.Sprintf("dashboard-run-%02d", i)
-			_, err = tenant.backend.RecordRunStart(store.RunRecord{WorkflowID: id, TemporalRunID: id, DefinitionID: fmt.Sprintf("workflow-%d", i%4), DefinitionVersion: 1, TriggerType: trigger, TemporalStatus: status, CreatedAt: started.Format(time.RFC3339Nano), CompletedAt: &ended, Input: map[string]any{"sample": "Test customer"}, Output: map[string]any{"result": "done"}})
+			_, err = tenant.backend.RecordRunStart(
+				store.RunRecord{
+					WorkflowID:        id,
+					TemporalRunID:     id,
+					DefinitionID:      fmt.Sprintf("workflow-%d", i%4),
+					DefinitionVersion: 1,
+					TriggerType:       trigger,
+					TemporalStatus:    status,
+					CreatedAt:         started.Format(time.RFC3339Nano),
+					CompletedAt:       &ended,
+					Input:             map[string]any{"sample": "Test customer"},
+					Output:            map[string]any{"result": "done"},
+				},
+			)
 			require.NoError(t, err)
-			_, err = tenant.backend.AppendAudit(store.AuditEvent{WorkflowID: id, EventType: "workflow." + status, Actor: "test-user", Payload: map[string]any{"sample": true}})
+			_, err = tenant.backend.AppendAudit(
+				store.AuditEvent{
+					WorkflowID: id,
+					EventType:  "workflow." + status,
+					Actor:      "test-user",
+					Payload:    map[string]any{"sample": true},
+				},
+			)
 			require.NoError(t, err)
 		}
 	}
-	_, err = tenant.backend.SaveDraft(model.Definition{SchemaVersion: "1.0", ID: "prompt-test", Name: "Prompt test", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"name": map[string]any{"type": "string"}}}, Steps: []model.Step{{ID: "ask", Type: "llm", Model: "default", Prompt: "Hello"}}})
+	_, err = tenant.backend.SaveDraft(
+		model.Definition{
+			SchemaVersion: "1.0",
+			ID:            "prompt-test",
+			Name:          "Prompt test",
+			InputSchema: map[string]any{
+				"type":       "object",
+				"properties": map[string]any{"name": map[string]any{"type": "string"}},
+			},
+			Steps: []model.Step{
+				{ID: "ask", Type: "llm", Model: "default", Prompt: "Hello"},
+			},
+		},
+	)
 	require.NoError(t, err)
 	done := make(chan struct{})
 	var once sync.Once
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/fixture":
-			_ = json.NewEncoder(w).Encode(map[string]string{"team": f.team, "org": f.org, "other_team": otherTeam})
+			_ = json.NewEncoder(w).
+				Encode(map[string]string{"team": f.team, "org": f.org, "other_team": otherTeam})
 		case "/done":
 			once.Do(func() { close(done) })
 			w.WriteHeader(204)

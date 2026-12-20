@@ -21,8 +21,10 @@ import (
 
 var Roles = [...]string{"auth", "management", "workflows", "worker"}
 
-type Trust map[string]string
-type Verifier interface{ Accepts(role, token string) bool }
+type (
+	Trust    map[string]string
+	Verifier interface{ Accepts(role, token string) bool }
+)
 
 func Hash(token string) string {
 	sum := sha256.Sum256([]byte(token))
@@ -45,7 +47,8 @@ func (t Trust) valid(managed bool) bool {
 			return false
 		}
 		raw, err := hex.DecodeString(hash)
-		if err != nil || len(raw) != sha256.Size || (managed && (seen[hash] || strings.ToLower(hash) != hash)) {
+		if err != nil || len(raw) != sha256.Size ||
+			(managed && (seen[hash] || strings.ToLower(hash) != hash)) {
 			return false
 		}
 		seen[hash] = true
@@ -61,7 +64,9 @@ type Bundle struct {
 }
 
 func (b Bundle) ValidFor(role string) bool {
-	if len(b.Token) < 32 || strings.ContainsAny(b.Token, " \r\n\t") || len(b.Current) != len(Roles) || !b.Current.valid(true) {
+	if len(b.Token) < 32 || strings.ContainsAny(b.Token, " \r\n\t") ||
+		len(b.Current) != len(Roles) ||
+		!b.Current.valid(true) {
 		return false
 	}
 	if b.Next != nil {
@@ -147,7 +152,9 @@ func (s *Source) refresh() bool {
 	if err != nil {
 		return false
 	}
-	if prev := s.active.Load(); prev != nil && os.SameFile(info, prev.info) && info.ModTime() == prev.info.ModTime() && info.Size() == prev.info.Size() {
+	if prev := s.active.Load(); prev != nil && os.SameFile(info, prev.info) &&
+		info.ModTime() == prev.info.ModTime() &&
+		info.Size() == prev.info.Size() {
 		return true
 	}
 	data, err := os.ReadFile(s.path)

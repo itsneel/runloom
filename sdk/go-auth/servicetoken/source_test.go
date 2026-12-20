@@ -18,7 +18,7 @@ func TestProjectedReload(t *testing.T) {
 	path := filepath.Join(dir, "credentials.json")
 	mount := func(data []byte) {
 		t.Helper()
-		if err := os.WriteFile(path+".new", data, 0600); err != nil {
+		if err := os.WriteFile(path+".new", data, 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.Rename(path+".new", path); err != nil {
@@ -53,7 +53,11 @@ func TestProjectedReload(t *testing.T) {
 	if !src.refresh() || src.active.Load() != init {
 		t.Fatal("reread unchanged file")
 	}
-	for _, bad := range [][]byte{[]byte("{"), encode(Bundle{Token: newToken + "worker", Current: oldTrust}), encode(Bundle{Token: old + "auth", Current: oldTrust})} {
+	for _, bad := range [][]byte{
+		[]byte("{"),
+		encode(Bundle{Token: newToken + "worker", Current: oldTrust}),
+		encode(Bundle{Token: old + "auth", Current: oldTrust}),
+	} {
 		mount(bad)
 		if src.refresh() || src.active.Load() != init {
 			t.Fatal("accepted invalid replacement")
@@ -61,7 +65,9 @@ func TestProjectedReload(t *testing.T) {
 	}
 	both := Bundle{Token: old + "worker", Current: oldTrust, Next: next}
 	mount(encode(both))
-	if !src.refresh() || !src.Accepts("auth", old+"auth") || !src.Accepts("auth", newToken+"auth") || src.Accepts("auth", newToken+"management") {
+	if !src.refresh() || !src.Accepts("auth", old+"auth") ||
+		!src.Accepts("auth", newToken+"auth") ||
+		src.Accepts("auth", newToken+"management") {
 		t.Fatal("bad overlap")
 	}
 	ctx, cancel := context.WithCancel(context.Background())

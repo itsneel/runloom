@@ -9,36 +9,70 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/api"
 	"github.com/itsneel/runloom/workflows/internal/authoring"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/google/uuid"
-	"github.com/stretchr/testify/require"
 )
 
 func TestWorkflowAuthoringPolicy(t *testing.T) {
-	root := model.Definition{SchemaVersion: "1.0", ID: "parent", Name: "Original", Kind: "main", Steps: []model.Step{{ID: "wait", Type: "wait", Seconds: 1}}}
+	root := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "parent",
+		Name:          "Original",
+		Kind:          "main",
+		Steps:         []model.Step{{ID: "wait", Type: "wait", Seconds: 1}},
+	}
 	updated := root
 	updated.Name = "Enhanced"
 	updated.Steps = []model.Step{{ID: "wait", Type: "wait", Seconds: 5}, {ID: "done", Type: "end"}}
-	result, err := authoring.BuildWorkflow(root, authoring.Context{RootID: "parent"}, "parent", authoring.Proposal{Operation: "update", Definition: &updated})
+	result, err := authoring.BuildWorkflow(
+		root,
+		authoring.Context{RootID: "parent"},
+		"parent",
+		authoring.Proposal{Operation: "update", Definition: &updated},
+	)
 	require.NoError(t, err)
 	require.Equal(t, 5, result.Steps[0].Seconds)
 	require.Zero(t, result.Version)
-	created, err := authoring.BuildWorkflow(model.Definition{}, authoring.Context{}, "workflow-new", authoring.Proposal{Operation: "create", Definition: &updated})
+	created, err := authoring.BuildWorkflow(
+		model.Definition{},
+		authoring.Context{},
+		"workflow-new",
+		authoring.Proposal{Operation: "create", Definition: &updated},
+	)
 	require.NoError(t, err)
 	require.Equal(t, "workflow-new", created.ID)
 	require.Equal(t, "main", created.Kind)
 	updated.ID = "unrelated"
-	_, err = authoring.BuildWorkflow(root, authoring.Context{RootID: "parent"}, "parent", authoring.Proposal{Operation: "update", Definition: &updated})
+	_, err = authoring.BuildWorkflow(
+		root,
+		authoring.Context{RootID: "parent"},
+		"parent",
+		authoring.Proposal{Operation: "update", Definition: &updated},
+	)
 	require.Error(t, err)
 	updated.ID = root.ID
 	updated.Steps = []model.Step{{ID: "bad", Type: "invented"}}
-	_, err = authoring.BuildWorkflow(root, authoring.Context{RootID: "parent"}, "parent", authoring.Proposal{Operation: "update", Definition: &updated})
+	_, err = authoring.BuildWorkflow(
+		root,
+		authoring.Context{RootID: "parent"},
+		"parent",
+		authoring.Proposal{Operation: "update", Definition: &updated},
+	)
 	require.Error(t, err)
-	updated.Steps = []model.Step{{ID: "call", Type: "subworkflow", DefinitionID: "unrelated", Version: 1}}
-	_, err = authoring.BuildWorkflow(root, authoring.Context{RootID: "parent"}, "parent", authoring.Proposal{Operation: "update", Definition: &updated})
+	updated.Steps = []model.Step{
+		{ID: "call", Type: "subworkflow", DefinitionID: "unrelated", Version: 1},
+	}
+	_, err = authoring.BuildWorkflow(
+		root,
+		authoring.Context{RootID: "parent"},
+		"parent",
+		authoring.Proposal{Operation: "update", Definition: &updated},
+	)
 	require.Error(t, err)
 }
 
@@ -49,7 +83,11 @@ func TestLiveWorkflowCreateAndUpdate(t *testing.T) {
 	if uri := os.Getenv("RUNLOOM_TEST_POSTGRES_URL"); uri != "" {
 		backend, err = store.NewPostgres(ctx, uri)
 	} else if uri := os.Getenv("RUNLOOM_TEST_MONGODB_URL"); uri != "" {
-		backend, err = store.NewMongo(ctx, uri, "lumi_test_"+strings.ReplaceAll(uuid.NewString(), "-", ""))
+		backend, err = store.NewMongo(
+			ctx,
+			uri,
+			"lumi_test_"+strings.ReplaceAll(uuid.NewString(), "-", ""),
+		)
 	} else {
 		t.Skip("disposable database required")
 	}
@@ -74,8 +112,19 @@ func TestLiveWorkflowCreateAndUpdate(t *testing.T) {
 	var scope authoring.Context
 	require.NoError(t, json.Unmarshal(get.Body.Bytes(), &scope))
 	id := uuid.NewString()
-	d := model.Definition{SchemaVersion: "1.0", ID: "model-placeholder", Name: "Created by Lumi", Kind: "main", Steps: []model.Step{{ID: "wait", Type: "wait", Seconds: 2}}}
-	request := map[string]any{"request_id": id, "revision": scope.Revision, "approved": true, "proposal": authoring.Proposal{Operation: "create", Definition: &d}}
+	d := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "model-placeholder",
+		Name:          "Created by Lumi",
+		Kind:          "main",
+		Steps:         []model.Step{{ID: "wait", Type: "wait", Seconds: 2}},
+	}
+	request := map[string]any{
+		"request_id": id,
+		"revision":   scope.Revision,
+		"approved":   true,
+		"proposal":   authoring.Proposal{Operation: "create", Definition: &d},
+	}
 	first := call("POST", path, request)
 	require.Equal(t, 200, first.Code, first.Body.String())
 	repeat := call("POST", path, request)
@@ -105,13 +154,32 @@ func TestLiveWorkflowCreateAndUpdate(t *testing.T) {
 	originalRevision := scope.Revision
 	root.Name = "Fixed workflow"
 	root.Steps[0].Seconds = 8
-	request = map[string]any{"request_id": uuid.NewString(), "revision": scope.Revision, "approved": true, "proposal": authoring.Proposal{Operation: "update", Definition: &root}}
+	request = map[string]any{
+		"request_id": uuid.NewString(),
+		"revision":   scope.Revision,
+		"approved":   true,
+		"proposal":   authoring.Proposal{Operation: "update", Definition: &root},
+	}
 	token := uuid.NewString()
-	_, e = backend.ChangeEditLock(ctx, root.ID, "another-editor", "Another editor", token, "acquire")
+	_, e = backend.ChangeEditLock(
+		ctx,
+		root.ID,
+		"another-editor",
+		"Another editor",
+		token,
+		"acquire",
+	)
 	require.NoError(t, e)
 	blocked := call("POST", scoped, request)
 	require.Equal(t, 423, blocked.Code, blocked.Body.String())
-	_, e = backend.ChangeEditLock(ctx, root.ID, "another-editor", "Another editor", token, "release")
+	_, e = backend.ChangeEditLock(
+		ctx,
+		root.ID,
+		"another-editor",
+		"Another editor",
+		token,
+		"release",
+	)
 	require.NoError(t, e)
 	first = call("POST", scoped, request)
 	require.Equal(t, 200, first.Code, first.Body.String())
@@ -135,12 +203,23 @@ func TestLiveWorkflowCreateAndUpdate(t *testing.T) {
 func TestWorkflowNamedAuthoringRemainsReadable(t *testing.T) {
 	backend, err := store.New(t.TempDir())
 	require.NoError(t, err)
-	_, err = backend.SaveDraft(model.Definition{SchemaVersion: "1.0", ID: "authoring", Name: "Existing authoring workflow", Steps: []model.Step{{ID: "done", Type: "end"}}})
+	_, err = backend.SaveDraft(
+		model.Definition{
+			SchemaVersion: "1.0",
+			ID:            "authoring",
+			Name:          "Existing authoring workflow",
+			Steps:         []model.Step{{ID: "done", Type: "end"}},
+		},
+	)
 	require.NoError(t, err)
 	server := api.New(backend, nil, "test")
 	defer server.Close()
 	w := httptest.NewRecorder()
-	server.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/studio/definitions/authoring?version=0", nil))
+	server.Handler().
+		ServeHTTP(
+			w,
+			httptest.NewRequest("GET", "/api/v1/studio/definitions/authoring?version=0", nil),
+		)
 	require.Equal(t, 200, w.Code, w.Body.String())
 	require.Contains(t, w.Body.String(), "Existing authoring workflow")
 }

@@ -43,8 +43,10 @@ type Entry struct {
 	UpdatedAt   string   `json:"updated_at"`
 }
 
-var Name = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
-var variable = regexp.MustCompile(`\$\{vars\.([a-z][a-z0-9_-]{0,63})\}`)
+var (
+	Name     = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
+	variable = regexp.MustCompile(`\$\{vars\.([a-z][a-z0-9_-]{0,63})\}`)
+)
 
 // Tags describe library entries, not rendered prompt content or its hash.
 func NormalizeTags(tags []string) ([]string, error) {
@@ -52,8 +54,11 @@ func NormalizeTags(tags []string) ([]string, error) {
 	seen := map[string]bool{}
 	for _, tag := range tags {
 		tag = strings.ToLower(strings.TrimSpace(tag))
-		if tag == "" || utf8.RuneCountInString(tag) > 40 || strings.Contains(tag, ",") || strings.IndexFunc(tag, unicode.IsControl) >= 0 {
-			return nil, fmt.Errorf("tags must contain 1–40 characters without commas or control characters")
+		if tag == "" || utf8.RuneCountInString(tag) > 40 || strings.Contains(tag, ",") ||
+			strings.IndexFunc(tag, unicode.IsControl) >= 0 {
+			return nil, fmt.Errorf(
+				"tags must contain 1–40 characters without commas or control characters",
+			)
 		}
 		if !seen[tag] {
 			seen[tag] = true
@@ -66,7 +71,13 @@ func NormalizeTags(tags []string) ([]string, error) {
 	return result, nil
 }
 
-func Hash(t Template) string { raw, _ := json.Marshal(t); return fmt.Sprintf("%x", sha256.Sum256(raw)) }
+func Hash(
+	t Template,
+) string {
+	raw, _ := json.Marshal(t)
+	return fmt.Sprintf("%x", sha256.Sum256(raw))
+}
+
 func Matches(kind string, value any) bool {
 	switch kind {
 	case "string":
@@ -90,9 +101,13 @@ func Matches(kind string, value any) bool {
 	}
 	return false
 }
+
 func Validate(t Template) error {
-	if strings.TrimSpace(t.Text) == "" || len(t.Text) > 16000 || len(t.Instructions) > 16000 || len(t.Variables) > 50 {
-		return fmt.Errorf("prompt text is required; each text field is limited to 16000 bytes and 50 variables")
+	if strings.TrimSpace(t.Text) == "" || len(t.Text) > 16000 || len(t.Instructions) > 16000 ||
+		len(t.Variables) > 50 {
+		return fmt.Errorf(
+			"prompt text is required; each text field is limited to 16000 bytes and 50 variables",
+		)
 	}
 	seen := map[string]bool{}
 	for _, v := range t.Variables {
@@ -100,7 +115,8 @@ func Validate(t Template) error {
 			return fmt.Errorf("variable names must be valid and unique")
 		}
 		seen[v.Name] = true
-		if !strings.Contains("|string|number|integer|boolean|object|array|", "|"+v.Type+"|") || v.Type == "" {
+		if !strings.Contains("|string|number|integer|boolean|object|array|", "|"+v.Type+"|") ||
+			v.Type == "" {
 			return fmt.Errorf("unsupported variable type")
 		}
 		if len(v.Description) > 1000 {
@@ -120,7 +136,10 @@ func Validate(t Template) error {
 			}
 		}
 		if strings.Contains(variable.ReplaceAllString(text, ""), "${") {
-			return fmt.Errorf("templates only support declared ${vars.name} variables; map workflow data separately")
+			return fmt.Errorf(
+				"templates only support declared ${vars.name} variables; map workflow data " +
+					"separately",
+			)
 		}
 	}
 	raw, _ := json.Marshal(t)
@@ -129,6 +148,7 @@ func Validate(t Template) error {
 	}
 	return nil
 }
+
 func Render(t Template, inputs map[string]any) (map[string]any, error) {
 	if err := Validate(t); err != nil {
 		return nil, err
@@ -169,7 +189,10 @@ func Render(t Template, inputs map[string]any) (map[string]any, error) {
 		}
 	}
 	render := func(text string) string {
-		return variable.ReplaceAllStringFunc(text, func(m string) string { return values[variable.FindStringSubmatch(m)[1]] })
+		return variable.ReplaceAllStringFunc(
+			text,
+			func(m string) string { return values[variable.FindStringSubmatch(m)[1]] },
+		)
 	}
 	system, text := render(t.Instructions), render(t.Text)
 	if len(system)+len(text) > 256*1024 {

@@ -29,8 +29,13 @@ func validateBuildingNode(step model.Step) error {
 		}
 	case "guard":
 		allowed["branches"] = true
-		if len(step.Branches) != 2 || step.Branches[0].ID != "body" || step.Branches[1].ID != "on_error" || len(step.Branches[0].Steps) == 0 || len(step.Branches[1].Steps) == 0 {
-			return fmt.Errorf("Failure handler requires nonempty body and on_error branches, in that order")
+		if len(step.Branches) != 2 || step.Branches[0].ID != "body" ||
+			step.Branches[1].ID != "on_error" ||
+			len(step.Branches[0].Steps) == 0 ||
+			len(step.Branches[1].Steps) == 0 {
+			return fmt.Errorf(
+				"Failure handler requires nonempty body and on_error branches, in that order",
+			)
 		}
 	case "repeat":
 		allowed["branches"], allowed["repeat"] = true, true
@@ -38,9 +43,13 @@ func validateBuildingNode(step model.Step) error {
 		if c == nil || c.Until == nil || !operators[c.Until.Operator] || c.Until.Left == nil ||
 			validateRepeatBound(c.MaxIterations, 1, 100, false) != nil ||
 			validateRepeatBound(c.WaitSeconds, 0, 86400, true) != nil {
-			return fmt.Errorf("Repeat until requires a condition, 1 to 100 iterations and a wait of 0 to 86400 seconds")
+			return fmt.Errorf(
+				"Repeat until requires a condition, 1 to 100 iterations and a wait of 0 to " +
+					"86400 seconds",
+			)
 		}
-		if len(step.Branches) != 1 || step.Branches[0].ID != "body" || len(step.Branches[0].Steps) == 0 {
+		if len(step.Branches) != 1 || step.Branches[0].ID != "body" ||
+			len(step.Branches[0].Steps) == 0 {
 			return fmt.Errorf("Repeat until requires one nonempty body branch")
 		}
 	case "foreach":
@@ -51,7 +60,8 @@ func validateBuildingNode(step model.Step) error {
 		if step.ForEach.Concurrency < 1 || step.ForEach.Concurrency > 10 {
 			return fmt.Errorf("For Each concurrency must be 1 to 10")
 		}
-		if len(step.Branches) != 1 || step.Branches[0].ID != "body" || len(step.Branches[0].Steps) == 0 {
+		if len(step.Branches) != 1 || step.Branches[0].ID != "body" ||
+			len(step.Branches[0].Steps) == 0 {
 			return fmt.Errorf("For Each requires one nonempty body branch named body")
 		}
 	case "fail":
@@ -97,7 +107,12 @@ func validateRepeatBound(value any, minVal, maxVal int, allowNil bool) error {
 	return nil
 }
 
-func ResolveRepeatBound(value any, context map[string]any, minVal, maxVal int, allowNil bool) (int, bool, error) {
+func ResolveRepeatBound(
+	value any,
+	context map[string]any,
+	minVal, maxVal int,
+	allowNil bool,
+) (int, bool, error) {
 	if value == nil {
 		if allowNil {
 			return 0, false, nil
@@ -108,7 +123,10 @@ func ResolveRepeatBound(value any, context map[string]any, minVal, maxVal int, a
 	resolved := value
 	if text, ok := value.(string); ok {
 		if !IsSingleReference(text) {
-			return 0, true, fmt.Errorf("%w: repeat bound expression must be a single reference", ErrRepeatBound)
+			return 0, true, fmt.Errorf(
+				"%w: repeat bound expression must be a single reference",
+				ErrRepeatBound,
+			)
 		}
 		expr = true
 		var err error
@@ -119,7 +137,12 @@ func ResolveRepeatBound(value any, context map[string]any, minVal, maxVal int, a
 	}
 	n, err := wholeInt(resolved, minVal, maxVal)
 	if err != nil {
-		return 0, expr, fmt.Errorf("%w: repeat bound must resolve to an integer from %d to %d", ErrRepeatBound, minVal, maxVal)
+		return 0, expr, fmt.Errorf(
+			"%w: repeat bound must resolve to an integer from %d to %d",
+			ErrRepeatBound,
+			minVal,
+			maxVal,
+		)
 	}
 	return n, expr, nil
 }
@@ -135,7 +158,8 @@ func wholeInt(value any, minVal, maxVal int) (int, error) {
 		}
 		n = int(v)
 	case float64:
-		if math.IsNaN(v) || math.IsInf(v, 0) || math.Trunc(v) != v || v < float64(minVal) || v > float64(maxVal) {
+		if math.IsNaN(v) || math.IsInf(v, 0) || math.Trunc(v) != v || v < float64(minVal) ||
+			v > float64(maxVal) {
 			return 0, fmt.Errorf("not a whole integer in range")
 		}
 		n = int(v)

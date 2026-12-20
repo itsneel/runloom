@@ -61,8 +61,10 @@ type Result struct {
 	Truncated bool             `json:"truncated"`
 }
 
-var ID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
-var identifier = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]{0,62}$`)
+var (
+	ID         = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
+	identifier = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]{0,62}$`)
+)
 
 func (c Connection) Public() Connection { c.Password = ""; return c }
 func (c Connection) Validate() error {
@@ -80,7 +82,9 @@ func (c Connection) Validate() error {
 			return fmt.Errorf("vector connections require verified TLS and dedicated vector access")
 		}
 		if c.Provider != "pgvector" {
-			if c.Username != "" || !regexp.MustCompile("^[a-zA-Z0-9_-]{1,128}$").MatchString(c.Database) || strings.ContainsAny(c.Password, " \r\n\t") {
+			if c.Username != "" ||
+				!regexp.MustCompile("^[a-zA-Z0-9_-]{1,128}$").MatchString(c.Database) ||
+				strings.ContainsAny(c.Password, " \r\n\t") {
 				return fmt.Errorf("enter a collection or index name and API key")
 			}
 			c.Username = "api"
@@ -88,24 +92,36 @@ func (c Connection) Validate() error {
 		c.Provider = "postgres"
 	}
 	if c.Provider == "slack" {
-		if c.Host != "" || c.Port != 0 || c.Database != "" || c.Username != "" || c.Access != "" || c.AuthSource != "" || c.SRV || c.RootCAPEM != nil {
+		if c.Host != "" || c.Port != 0 || c.Database != "" || c.Username != "" || c.Access != "" ||
+			c.AuthSource != "" ||
+			c.SRV ||
+			c.RootCAPEM != nil {
 			return fmt.Errorf("Slack connections use a bot token and a fixed Slack endpoint")
 		}
-		if c.Password != "" && (len(c.Password) > 8192 || strings.ContainsAny(c.Password, " \t\r\n\x00") || !(strings.HasPrefix(c.Password, "xoxb-") || strings.HasPrefix(c.Password, "xoxe.xoxb-"))) {
+		if c.Password != "" &&
+			(len(c.Password) > 8192 || strings.ContainsAny(c.Password, " \t\r\n\x00") ||
+				!(strings.HasPrefix(c.Password, "xoxb-") ||
+					strings.HasPrefix(c.Password, "xoxe.xoxb-"))) {
 			return fmt.Errorf("enter a Slack bot access token")
 		}
 		return nil
 	}
-	if c.Provider != "postgres" && c.Provider != "mysql" && c.Provider != "mongodb" && c.Provider != "supabase" {
+	if c.Provider != "postgres" && c.Provider != "mysql" && c.Provider != "mongodb" &&
+		c.Provider != "supabase" {
 		return fmt.Errorf("unsupported database provider")
 	}
-	if c.Host == "" || len(c.Host) > 253 || strings.ContainsAny(c.Host, " /\\@?#;\r\n\t") || strings.Contains(c.Host, "${") {
+	if c.Host == "" || len(c.Host) > 253 || strings.ContainsAny(c.Host, " /\\@?#;\r\n\t") ||
+		strings.Contains(c.Host, "${") {
 		return fmt.Errorf("use a hostname or IP address, not a connection URL")
 	}
 	if net.ParseIP(c.Host) == nil && !regexp.MustCompile(`^[a-zA-Z0-9.-]+$`).MatchString(c.Host) {
 		return fmt.Errorf("invalid database hostname")
 	}
-	if c.Port < 1 || c.Port > 65535 || c.Database == "" || len(c.Database) > 128 || c.Username == "" || len(c.Username) > 128 || len(c.Password) > 8192 || strings.ContainsAny(c.Database+c.Username+c.Password, "\x00") {
+	if c.Port < 1 || c.Port > 65535 || c.Database == "" || len(c.Database) > 128 ||
+		c.Username == "" ||
+		len(c.Username) > 128 ||
+		len(c.Password) > 8192 ||
+		strings.ContainsAny(c.Database+c.Username+c.Password, "\x00") {
 		return fmt.Errorf("invalid database, username, password or port")
 	}
 	if c.Access != "read" && c.Access != "write" && c.Access != "schema" {
@@ -113,7 +129,9 @@ func (c Connection) Validate() error {
 	}
 	if c.RootCAPEM != nil && *c.RootCAPEM != "" {
 		if !c.TLS || (c.Provider != "postgres" && c.Provider != "supabase") {
-			return fmt.Errorf("a root CA certificate requires PostgreSQL or Supabase with verified TLS")
+			return fmt.Errorf(
+				"a root CA certificate requires PostgreSQL or Supabase with verified TLS",
+			)
 		}
 		if _, err := parseRootCA(*c.RootCAPEM); err != nil {
 			return err
@@ -141,11 +159,13 @@ func Validate(o *Operation) error {
 		if strings.Contains(o.Query, ";") {
 			return fmt.Errorf("run one SQL statement per node; omit semicolons")
 		}
-		if strings.TrimSpace(o.Query) == "" || len(o.Query) > 32768 || strings.Contains(o.Query, "${") {
+		if strings.TrimSpace(o.Query) == "" || len(o.Query) > 32768 ||
+			strings.Contains(o.Query, "${") {
 			return fmt.Errorf("SQL is required; bind variables through parameters, not query text")
 		}
 	} else {
-		if !identifier.MatchString(o.Table) || (o.Schema != "" && !identifier.MatchString(o.Schema)) {
+		if !identifier.MatchString(o.Table) ||
+			(o.Schema != "" && !identifier.MatchString(o.Schema)) {
 			return fmt.Errorf("select a table/collection with a supported identifier")
 		}
 		if o.Query != "" || len(o.Parameters) > 0 {
@@ -180,7 +200,19 @@ func Validate(o *Operation) error {
 		}
 		for k := range stage {
 			switch k {
-			case "$match", "$project", "$group", "$sort", "$limit", "$skip", "$unwind", "$count", "$addFields", "$set", "$unset", "$replaceRoot", "$replaceWith":
+			case "$match",
+				"$project",
+				"$group",
+				"$sort",
+				"$limit",
+				"$skip",
+				"$unwind",
+				"$count",
+				"$addFields",
+				"$set",
+				"$unset",
+				"$replaceRoot",
+				"$replaceWith":
 			default:
 				return fmt.Errorf("unsupported or write-capable aggregation stage")
 			}

@@ -12,10 +12,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/access"
-	"github.com/itsneel/runloom/workflows/internal/consumer"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/stretchr/testify/require"
 	commonpb "go.temporal.io/api/common/v1"
 	enumspb "go.temporal.io/api/enums/v1"
@@ -27,6 +23,11 @@ import (
 	"go.temporal.io/sdk/converter"
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/types/known/durationpb"
+
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/consumer"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 type machineVerifier map[string]consumer.Identity
@@ -43,8 +44,16 @@ type fakeNamespace struct {
 	workflowservice.WorkflowServiceClient
 }
 
-func (f fakeNamespace) DescribeNamespace(context.Context, *workflowservice.DescribeNamespaceRequest, ...grpc.CallOption) (*workflowservice.DescribeNamespaceResponse, error) {
-	return &workflowservice.DescribeNamespaceResponse{Config: &namespacepb.NamespaceConfig{WorkflowExecutionRetentionTtl: durationpb.New(24 * time.Hour)}}, nil
+func (f fakeNamespace) DescribeNamespace(
+	context.Context,
+	*workflowservice.DescribeNamespaceRequest,
+	...grpc.CallOption,
+) (*workflowservice.DescribeNamespaceResponse, error) {
+	return &workflowservice.DescribeNamespaceResponse{
+		Config: &namespacepb.NamespaceConfig{
+			WorkflowExecutionRetentionTtl: durationpb.New(24 * time.Hour),
+		},
+	}, nil
 }
 
 type executionClient struct {
@@ -65,12 +74,20 @@ func (v executionValue) Get(value any) error {
 func (c *executionClient) WorkflowService() workflowservice.WorkflowServiceClient {
 	return fakeNamespace{}
 }
-func (c *executionClient) ExecuteWorkflow(_ context.Context, o client.StartWorkflowOptions, _ any, _ ...any) (client.WorkflowRun, error) {
+
+func (c *executionClient) ExecuteWorkflow(
+	_ context.Context,
+	o client.StartWorkflowOptions,
+	_ any,
+	_ ...any,
+) (client.WorkflowRun, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.options = o
 	if _, ok := c.runs[o.ID]; ok {
-		return nil, &serviceerror.WorkflowExecutionAlreadyStarted{RunId: "22222222-2222-4222-8222-222222222222"}
+		return nil, &serviceerror.WorkflowExecutionAlreadyStarted{
+			RunId: "22222222-2222-4222-8222-222222222222",
+		}
 	}
 	c.runs[o.ID] = enumspb.WORKFLOW_EXECUTION_STATUS_RUNNING
 	c.starts++
@@ -80,22 +97,49 @@ func (c *executionClient) ExecuteWorkflow(_ context.Context, o client.StartWorkf
 	}
 	return documentedRun{id: o.ID}, nil
 }
-func (c *executionClient) DescribeWorkflowExecution(_ context.Context, id, runID string) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
+
+func (c *executionClient) DescribeWorkflowExecution(
+	_ context.Context,
+	id, runID string,
+) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	status, ok := c.runs[id]
 	if !ok {
 		return nil, &serviceerror.NotFound{}
 	}
-	return &workflowservice.DescribeWorkflowExecutionResponse{WorkflowExecutionInfo: &workflowpb.WorkflowExecutionInfo{Execution: &commonpb.WorkflowExecution{WorkflowId: id, RunId: "22222222-2222-4222-8222-222222222222"}, Status: status}}, nil
+	return &workflowservice.DescribeWorkflowExecutionResponse{
+		WorkflowExecutionInfo: &workflowpb.WorkflowExecutionInfo{
+			Execution: &commonpb.WorkflowExecution{
+				WorkflowId: id,
+				RunId:      "22222222-2222-4222-8222-222222222222",
+			},
+			Status: status,
+		},
+	}, nil
 }
-func (c *executionClient) QueryWorkflow(context.Context, string, string, string, ...any) (converter.EncodedValue, error) {
-	payload, err := converter.GetDefaultDataConverter().ToPayload(model.RunState{Output: map[string]any{"public": "ok", "private": "hidden", "details": map[string]any{"api_key": "never-expose", "safe": "visible"}}})
+
+func (c *executionClient) QueryWorkflow(
+	context.Context,
+	string,
+	string,
+	string,
+	...any,
+) (converter.EncodedValue, error) {
+	payload, err := converter.GetDefaultDataConverter().
+		ToPayload(model.RunState{
+			Output: map[string]any{
+				"public":  "ok",
+				"private": "hidden",
+				"details": map[string]any{"api_key": "never-expose", "safe": "visible"},
+			},
+		})
 	if err != nil {
 		return nil, err
 	}
 	return executionValue{payload}, nil
 }
+
 func (c *executionClient) CancelWorkflow(_ context.Context, id, _ string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -109,10 +153,15 @@ type fakeProvider struct {
 	fail       bool
 }
 
-func (p *fakeProvider) Create(_ context.Context, id, generation, secret string, _ []string) (string, string, error) {
+func (p *fakeProvider) Create(
+	_ context.Context,
+	id, generation, secret string,
+	_ []string,
+) (string, string, error) {
 	p.secret, p.generation = secret, generation
 	return "provider-" + id, "subject-" + id, nil
 }
+
 func (p *fakeProvider) Rotate(_ context.Context, id, generation, secret string, _ []string) error {
 	p.secret, p.generation = secret, generation
 	if p.fail {
@@ -120,6 +169,7 @@ func (p *fakeProvider) Rotate(_ context.Context, id, generation, secret string, 
 	}
 	return nil
 }
+
 func (p *fakeProvider) Disable(context.Context, string) error {
 	if p.fail {
 		return errors.New("provider unavailable")
@@ -150,7 +200,12 @@ func TestConsumerRejectsAmbiguousAuthorization(t *testing.T) {
 	f.g.ServeHTTP(w, r)
 	require.Equal(t, 401, w.Code)
 }
-func newConsumerFixtureClient(t *testing.T, temporalClient client.Client, queue string) *consumerFixture {
+
+func newConsumerFixtureClient(
+	t *testing.T,
+	temporalClient client.Client,
+	queue string,
+) *consumerFixture {
 	ctx := context.Background()
 	dir := t.TempDir()
 	repo, err := access.Open(ctx, "file", "", "", dir)
@@ -174,9 +229,17 @@ func newConsumerFixtureClient(t *testing.T, temporalClient client.Client, queue 
 	if temporalClient == nil {
 		temporalClient = c
 	}
-	g := NewGateway(New(base, temporalClient, queue), d, testVerifier{"admin": u}, access.Config{}, func(ctx context.Context, id string) (store.Backend, error) {
-		return store.OpenTeam(ctx, "file", "", "", dir, id)
-	}, temporalClient, queue)
+	g := NewGateway(
+		New(base, temporalClient, queue),
+		d,
+		testVerifier{"admin": u},
+		access.Config{},
+		func(ctx context.Context, id string) (store.Backend, error) {
+			return store.OpenTeam(ctx, "file", "", "", dir, id)
+		},
+		temporalClient,
+		queue,
+	)
 	t.Cleanup(g.Close)
 	g.ConsumerStore, err = consumer.Open(ctx, "file", "", "", dir)
 	require.NoError(t, err)
@@ -188,14 +251,38 @@ func newConsumerFixtureClient(t *testing.T, temporalClient client.Client, queue 
 	tenant, err := g.tenant(ctx, team)
 	require.NoError(t, err)
 	for _, kind := range []string{"main", "child"} {
-		_, err = tenant.backend.SaveDraft(model.Definition{SchemaVersion: "1.0", ID: kind, Name: kind, Kind: kind, InputSchema: map[string]any{"type": "object", "required": []any{"name"}}, Steps: []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo"}}})
+		_, err = tenant.backend.SaveDraft(
+			model.Definition{
+				SchemaVersion: "1.0",
+				ID:            kind,
+				Name:          kind,
+				Kind:          kind,
+				InputSchema:   map[string]any{"type": "object", "required": []any{"name"}},
+				Steps: []model.Step{
+					{ID: "echo", Type: "activity", Activity: "runloom.echo"},
+				},
+			},
+		)
 		require.NoError(t, err)
 		_, err = tenant.backend.Publish(kind)
 		require.NoError(t, err)
 	}
-	return &consumerFixture{g: g, c: c, team: team, org: org, verifier: verifier, provider: provider, directory: d, t: t}
+	return &consumerFixture{
+		g:         g,
+		c:         c,
+		team:      team,
+		org:       org,
+		verifier:  verifier,
+		provider:  provider,
+		directory: d,
+		t:         t,
+	}
 }
-func (f *consumerFixture) call(method, path, token, key string, body any) *httptest.ResponseRecorder {
+
+func (f *consumerFixture) call(
+	method, path, token, key string,
+	body any,
+) *httptest.ResponseRecorder {
 	raw, _ := json.Marshal(body)
 	r := httptest.NewRequest(method, path, strings.NewReader(string(raw)))
 	r.Header.Set("Authorization", "Bearer "+token)
@@ -206,11 +293,21 @@ func (f *consumerFixture) call(method, path, token, key string, body any) *httpt
 	f.g.ServeHTTP(w, r)
 	return w
 }
+
 func (f *consumerFixture) adminPath() string {
 	return "/api/v1/studio/orgs/" + f.org + "/teams/" + f.team + "/service-accounts"
 }
+
 func (f *consumerFixture) account() consumer.Account {
-	policy := consumer.Policy{Name: "Integration", Scopes: consumer.Scopes, RequestsPerMinute: 1000, MaxConcurrentRuns: 2, Grants: []consumer.Grant{{DefinitionID: "main", Versions: []int{1}, OutputFields: []string{"public", "details"}}}}
+	policy := consumer.Policy{
+		Name:              "Integration",
+		Scopes:            consumer.Scopes,
+		RequestsPerMinute: 1000,
+		MaxConcurrentRuns: 2,
+		Grants: []consumer.Grant{
+			{DefinitionID: "main", Versions: []int{1}, OutputFields: []string{"public", "details"}},
+		},
+	}
 	w := f.call("POST", f.adminPath(), "admin", "", policy)
 	require.Equal(f.t, 201, w.Code, w.Body.String())
 	var response struct {
@@ -220,12 +317,24 @@ func (f *consumerFixture) account() consumer.Account {
 	require.NoError(f.t, json.Unmarshal(w.Body.Bytes(), &response))
 	require.Len(f.t, response.Secret, 43)
 	a := response.Account
-	f.verifier[a.ClientID] = consumer.Identity{ClientID: a.ClientID, Subject: a.Subject, Generation: a.Generation, Scopes: a.Scopes}
+	f.verifier[a.ClientID] = consumer.Identity{
+		ClientID:   a.ClientID,
+		Subject:    a.Subject,
+		Generation: a.Generation,
+		Scopes:     a.Scopes,
+	}
 	return a
 }
+
 func TestServiceAccountScopesImmutable(t *testing.T) {
 	f := newConsumerFixture(t)
-	policy := consumer.Policy{Name: "Integration", Scopes: []string{"workflows:read", "runs:read"}, RequestsPerMinute: 60, MaxConcurrentRuns: 2, Grants: []consumer.Grant{{DefinitionID: "main", Versions: []int{1}}}}
+	policy := consumer.Policy{
+		Name:              "Integration",
+		Scopes:            []string{"workflows:read", "runs:read"},
+		RequestsPerMinute: 60,
+		MaxConcurrentRuns: 2,
+		Grants:            []consumer.Grant{{DefinitionID: "main", Versions: []int{1}}},
+	}
 	w := f.call("POST", f.adminPath(), "admin", "", policy)
 	require.Equal(t, 201, w.Code, w.Body.String())
 	var created struct {
@@ -267,8 +376,13 @@ func TestServiceAccountScopesImmutable(t *testing.T) {
 }
 
 func startBody() map[string]any {
-	return map[string]any{"definition_id": "main", "version": 1, "input": map[string]any{"name": "Avery", "password": "hidden"}}
+	return map[string]any{
+		"definition_id": "main",
+		"version":       1,
+		"input":         map[string]any{"name": "Avery", "password": "hidden"},
+	}
 }
+
 func responseID(t *testing.T, w *httptest.ResponseRecorder) string {
 	var v struct {
 		ID string `json:"id"`
@@ -307,10 +421,25 @@ func TestConsumerExecutionIdentifiers(t *testing.T) {
 	require.Equal(t, execution, responseRunID(t, status))
 	require.Equal(t, 404, f.call("GET", path+"/"+execution, account.ClientID, "", nil).Code)
 	for _, endpoint := range []string{path, path + "/" + id} {
-		require.NotContains(t, f.call("GET", endpoint, other.ClientID, "", nil).Body.String(), execution)
+		require.NotContains(
+			t,
+			f.call("GET", endpoint, other.ClientID, "", nil).Body.String(),
+			execution,
+		)
 	}
 	// A reservation may be listed while its start is still unconfirmed.
-	_, res, err := f.g.ConsumerStore.Reserve(t.Context(), account.ClientID, consumer.Run{ID: "pending-run", DefinitionID: "main", Version: 1, Status: "pending", CreatedAt: time.Now().UTC()}, account.MaxConcurrentRuns)
+	_, res, err := f.g.ConsumerStore.Reserve(
+		t.Context(),
+		account.ClientID,
+		consumer.Run{
+			ID:           "pending-run",
+			DefinitionID: "main",
+			Version:      1,
+			Status:       "pending",
+			CreatedAt:    time.Now().UTC(),
+		},
+		account.MaxConcurrentRuns,
+	)
 	require.NoError(t, err)
 	require.Equal(t, consumer.ReservationCreated, res)
 	var list struct {
@@ -335,7 +464,15 @@ func TestConsumerAuthorizationRedactionAndSecrets(t *testing.T) {
 	listing := f.call("GET", f.adminPath(), "admin", "", nil)
 	require.NotContains(t, listing.Body.String(), f.provider.secret)
 	require.NotContains(t, listing.Body.String(), "client_secret")
-	for _, path := range []string{"/api/v1/studio/me", "/api/v1/studio/definitions", "/api/v1/studio/orgs/private/llm-analytics", "/api/v1/studio/runs/private/llm-usage", "/api/v1/studio/definitions/child/test", "/api/v1/studio/code/test", f.adminPath()} {
+	for _, path := range []string{
+		"/api/v1/studio/me",
+		"/api/v1/studio/definitions",
+		"/api/v1/studio/orgs/private/llm-analytics",
+		"/api/v1/studio/runs/private/llm-usage",
+		"/api/v1/studio/definitions/child/test",
+		"/api/v1/studio/code/test",
+		f.adminPath(),
+	} {
 		w := f.call("POST", path, a.ClientID, "", map[string]any{})
 		require.Equal(t, 401, w.Code, path)
 	}
@@ -378,6 +515,7 @@ func TestConsumerAuthorizationRedactionAndSecrets(t *testing.T) {
 	require.Contains(t, w.Body.String(), `"provider_disabled":false`)
 	require.Equal(t, 401, f.call("GET", "/api/v1/runs", a.ClientID, "", nil).Code)
 }
+
 func TestConsumerIdempotencyConcurrencyAndQuotas(t *testing.T) {
 	f := newConsumerFixture(t)
 	a := f.account()
@@ -402,29 +540,45 @@ func TestConsumerIdempotencyConcurrencyAndQuotas(t *testing.T) {
 		require.Equal(t, id, got)
 	}
 	require.Equal(t, 1, f.c.starts)
-	require.Equal(t, enumspb.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE, f.c.options.WorkflowIDReusePolicy)
+	require.Equal(
+		t,
+		enumspb.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE,
+		f.c.options.WorkflowIDReusePolicy,
+	)
 	require.True(t, f.c.options.WorkflowExecutionErrorWhenAlreadyStarted)
 	changed := startBody()
 	changed["input"] = map[string]any{"name": "Different"}
 	require.Equal(t, 409, f.call("POST", "/api/v1/runs", a.ClientID, "parallel-key", changed).Code)
-	require.Equal(t, 202, f.call("POST", "/api/v1/runs", a.ClientID, "second-key", startBody()).Code)
+	require.Equal(
+		t,
+		202,
+		f.call("POST", "/api/v1/runs", a.ClientID, "second-key", startBody()).Code,
+	)
 	require.Equal(t, 429, f.call("POST", "/api/v1/runs", a.ClientID, "third-key", startBody()).Code)
 	require.Equal(t, 202, f.call("POST", "/api/v1/runs/"+id+"/cancel", a.ClientID, "", nil).Code)
 	require.Equal(t, 202, f.call("POST", "/api/v1/runs", a.ClientID, "third-key", startBody()).Code)
 	starts := f.c.starts
-	require.Equal(t, 202, f.call("POST", "/api/v1/runs", a.ClientID, "parallel-key", startBody()).Code)
+	require.Equal(
+		t,
+		202,
+		f.call("POST", "/api/v1/runs", a.ClientID, "parallel-key", startBody()).Code,
+	)
 	require.Equal(t, starts, f.c.starts)
 	w := f.call("GET", "/api/v1/runs?limit=1", a.ClientID, "", nil)
 	require.Equal(t, 200, w.Code)
 	require.Contains(t, w.Body.String(), `"next_cursor":"1"`)
-	require.NoError(t, f.directory.UpdateModule(context.Background(), "consumers", func(s *access.State) error {
-		v := s.ServiceAccounts[a.ClientID]
-		v.RequestsPerMinute = 1
-		s.ServiceAccounts[a.ClientID] = v
-		return nil
-	}))
+	require.NoError(
+		t,
+		f.directory.UpdateModule(context.Background(), "consumers", func(s *access.State) error {
+			v := s.ServiceAccounts[a.ClientID]
+			v.RequestsPerMinute = 1
+			s.ServiceAccounts[a.ClientID] = v
+			return nil
+		}),
+	)
 	require.Equal(t, 429, f.call("GET", "/api/v1/runs", a.ClientID, "", nil).Code)
 }
+
 func TestConsumerLostResponseAndStaleStart(t *testing.T) {
 	f := newConsumerFixture(t)
 	a := f.account()
@@ -437,14 +591,23 @@ func TestConsumerLostResponseAndStaleStart(t *testing.T) {
 	require.Equal(t, 1, f.c.starts)
 	require.Equal(t, documentedRun{}.GetRunID(), responseRunID(t, w))
 	key := "stale-key"
-	id := f.team + "-consumer-" + uuid.NewSHA1(uuid.NameSpaceOID, []byte(a.ClientID+":"+hashValue(key))).String()
+	id := f.team + "-consumer-" + uuid.NewSHA1(
+		uuid.NameSpaceOID,
+		[]byte(a.ClientID+":"+hashValue(key)),
+	).
+		String()
 	request := struct {
 		DefinitionID string         `json:"definition_id"`
 		Version      int            `json:"version"`
 		Input        map[string]any `json:"input"`
 	}{"main", 1, map[string]any{"name": "Avery", "password": "hidden"}}
 	_, res, err := f.g.ConsumerStore.Reserve(context.Background(), a.ClientID, consumer.Run{
-		ID: id, Fingerprint: hashValue(request), DefinitionID: "main", Version: 1, Status: "pending", AttemptedAt: time.Now().Add(-time.Hour),
+		ID:           id,
+		Fingerprint:  hashValue(request),
+		DefinitionID: "main",
+		Version:      1,
+		Status:       "pending",
+		AttemptedAt:  time.Now().Add(-time.Hour),
 	}, a.MaxConcurrentRuns)
 	require.NoError(t, err)
 	require.Equal(t, consumer.ReservationCreated, res)
@@ -470,12 +633,30 @@ func TestConsumerScopesGrantsAndAdminRoles(t *testing.T) {
 		_, err = f.directory.Bind(ctx, u)
 		require.NoError(t, err)
 		require.Equal(t, 403, f.call("GET", f.adminPath(), role, "", nil).Code)
-		require.Equal(t, 403, f.call("POST", f.adminPath()+"/"+a.ClientID+"/rotate", role, "", map[string]any{}).Code)
+		require.Equal(
+			t,
+			403,
+			f.call("POST", f.adminPath()+"/"+a.ClientID+"/rotate", role, "", map[string]any{}).Code,
+		)
 	}
 	policy := a.Policy
 	policy.Grants = []consumer.Grant{{DefinitionID: "child", Versions: []int{1}}}
 	require.Equal(t, 422, f.call("POST", f.adminPath(), "admin", "", policy).Code)
-	require.Equal(t, 403, f.call("POST", "/api/v1/runs", a.ClientID, "child-key", map[string]any{"definition_id": "child", "version": 1, "input": map[string]any{"name": "Avery"}}).Code)
+	require.Equal(
+		t,
+		403,
+		f.call(
+			"POST",
+			"/api/v1/runs",
+			a.ClientID,
+			"child-key",
+			map[string]any{
+				"definition_id": "child",
+				"version":       1,
+				"input":         map[string]any{"name": "Avery"},
+			},
+		).Code,
+	)
 	identity := f.verifier[a.ClientID]
 	identity.Scopes = []string{"runs:read"}
 	f.verifier[a.ClientID] = identity
@@ -516,7 +697,13 @@ func TestConsumerParallelDistinctKeysCannotExceedQuota(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			responses <- f.call("POST", "/api/v1/runs", a.ClientID, uuid.NewString(), startBody()).Code
+			responses <- f.call(
+				"POST",
+				"/api/v1/runs",
+				a.ClientID,
+				uuid.NewString(),
+				startBody(),
+			).Code
 		}()
 	}
 	wg.Wait()
@@ -538,7 +725,11 @@ type faultConsumerStore struct {
 	failed bool
 }
 
-func (f *faultConsumerStore) Update(ctx context.Context, clientID, runID string, fn func(*consumer.Run) error) (consumer.Run, error) {
+func (f *faultConsumerStore) Update(
+	ctx context.Context,
+	clientID, runID string,
+	fn func(*consumer.Run) error,
+) (consumer.Run, error) {
 	return f.Repository.Update(ctx, clientID, runID, func(r *consumer.Run) error {
 		before := r.TemporalRunID
 		if err := fn(r); err != nil {
@@ -551,6 +742,7 @@ func (f *faultConsumerStore) Update(ctx context.Context, clientID, runID string,
 		return nil
 	})
 }
+
 func TestConsumerPersistenceFailureNeverCancelsOrRestarts(t *testing.T) {
 	f := newConsumerFixture(t)
 	a := f.account()
@@ -587,17 +779,24 @@ func TestConsumerCallbackRequiresOwnedRunAndWaitingStep(t *testing.T) {
 	body := map[string]any{"payload": true}
 	require.Equal(t, 404, f.call("POST", path, other.ClientID, "", body).Code)
 	require.Equal(t, 409, f.call("POST", path, owner.ClientID, "", body).Code)
-	require.Equal(t, 422, f.call("POST", path, owner.ClientID, "", map[string]any{"actor": "admin"}).Code)
+	require.Equal(
+		t,
+		422,
+		f.call("POST", path, owner.ClientID, "", map[string]any{"actor": "admin"}).Code,
+	)
 	identity := f.verifier[owner.ClientID]
 	identity.Scopes = []string{"runs:start", "runs:read"}
 	f.verifier["limited"] = identity
 	require.Equal(t, 403, f.call("POST", path, "limited", "", body).Code)
-	require.NoError(t, f.directory.UpdateModule(t.Context(), "consumers", func(s *access.State) error {
-		account := s.ServiceAccounts[owner.ClientID]
-		account.Scopes = []string{"runs:start", "runs:read"}
-		s.ServiceAccounts[owner.ClientID] = account
-		return nil
-	}))
+	require.NoError(
+		t,
+		f.directory.UpdateModule(t.Context(), "consumers", func(s *access.State) error {
+			account := s.ServiceAccounts[owner.ClientID]
+			account.Scopes = []string{"runs:start", "runs:read"}
+			s.ServiceAccounts[owner.ClientID] = account
+			return nil
+		}),
+	)
 	require.Equal(t, 403, f.call("POST", path, owner.ClientID, "", body).Code)
 }
 
@@ -628,7 +827,17 @@ func TestConsumerOpenAPI(t *testing.T) {
 	cancel := responses("/runs/{id}/cancel", "post")["409"].(map[string]any)
 	require.Contains(t, cancel["description"], "start_pending")
 	require.NotContains(t, cancel["description"], "idempotency")
-	for _, path := range []string{"/workflows", "/workflows/{id}", "/runs", "/runs/{id}", "/runs/{id}/cancel", "/runs/{id}/signals/{signal}", "/runs/{id}/callbacks/{step}", "/runs/{id}/callbacks/{step}/uploads", "/runs/{id}/callbacks/{step}/uploads/{file}"} {
+	for _, path := range []string{
+		"/workflows",
+		"/workflows/{id}",
+		"/runs",
+		"/runs/{id}",
+		"/runs/{id}/cancel",
+		"/runs/{id}/signals/{signal}",
+		"/runs/{id}/callbacks/{step}",
+		"/runs/{id}/callbacks/{step}/uploads",
+		"/runs/{id}/callbacks/{step}/uploads/{file}",
+	} {
 		require.Contains(t, paths, path)
 	}
 	f := newConsumerFixture(t)
@@ -662,7 +871,13 @@ func TestConsumerRetirementPreservesExistingRun(t *testing.T) {
 
 func TestNewWorkflowGrantReturnsFullRunData(t *testing.T) {
 	f := newConsumerFixture(t)
-	policy := consumer.Policy{Name: "Order service", Scopes: consumer.Scopes, RequestsPerMinute: 60, MaxConcurrentRuns: 2, Grants: []consumer.Grant{{DefinitionID: "main", Versions: []int{1}}}}
+	policy := consumer.Policy{
+		Name:              "Order service",
+		Scopes:            consumer.Scopes,
+		RequestsPerMinute: 60,
+		MaxConcurrentRuns: 2,
+		Grants:            []consumer.Grant{{DefinitionID: "main", Versions: []int{1}}},
+	}
 	w := f.call("POST", f.adminPath(), "admin", "", policy)
 	require.Equal(t, 201, w.Code, w.Body.String())
 	var created struct {
@@ -671,7 +886,12 @@ func TestNewWorkflowGrantReturnsFullRunData(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &created))
 	a := created.Account
 	require.True(t, a.Grants[0].FullRunData)
-	f.verifier[a.ClientID] = consumer.Identity{ClientID: a.ClientID, Subject: a.Subject, Generation: a.Generation, Scopes: a.Scopes}
+	f.verifier[a.ClientID] = consumer.Identity{
+		ClientID:   a.ClientID,
+		Subject:    a.Subject,
+		Generation: a.Generation,
+		Scopes:     a.Scopes,
+	}
 	w = f.call("POST", "/api/v1/runs", a.ClientID, "full-run-data", startBody())
 	require.Equal(t, 202, w.Code, w.Body.String())
 	id := responseID(t, w)
@@ -680,9 +900,21 @@ func TestNewWorkflowGrantReturnsFullRunData(t *testing.T) {
 	var run struct{ Input, Output map[string]any }
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &run))
 	require.Equal(t, map[string]any{"name": "Avery", "password": "[REDACTED]"}, run.Input)
-	require.Equal(t, map[string]any{"public": "ok", "private": "hidden", "details": map[string]any{"api_key": "[REDACTED]", "safe": "visible"}}, run.Output)
+	require.Equal(
+		t,
+		map[string]any{
+			"public":  "ok",
+			"private": "hidden",
+			"details": map[string]any{"api_key": "[REDACTED]", "safe": "visible"},
+		},
+		run.Output,
+	)
 	require.Equal(t, 404, f.call("GET", "/api/v1/runs/"+id, f.account().ClientID, "", nil).Code)
-	require.Equal(t, []any{"done", map[string]any{"token": "[REDACTED]"}}, runData([]any{"done", map[string]any{"token": "value"}}, true, nil))
+	require.Equal(
+		t,
+		[]any{"done", map[string]any{"token": "[REDACTED]"}},
+		runData([]any{"done", map[string]any{"token": "value"}}, true, nil),
+	)
 	require.Equal(t, "complete", runData("complete", true, nil))
 }
 
@@ -712,7 +944,12 @@ func TestAllWorkflowsReplacesGrantsAndTracksTeamPublications(t *testing.T) {
 		return f.call("GET", "/api/v1/workflows"+path, a.ClientID, "", nil)
 	}
 	require.Equal(t, 404, list("/orders").Code)
-	otherTeam, err := f.directory.CreateTeam(t.Context(), access.User{ID: "admin", Email: "admin@example.test"}, f.org, "Other team")
+	otherTeam, err := f.directory.CreateTeam(
+		t.Context(),
+		access.User{ID: "admin", Email: "admin@example.test"},
+		f.org,
+		"Other team",
+	)
 	require.NoError(t, err)
 	otherTenant, err := f.g.tenant(t.Context(), otherTeam)
 	require.NoError(t, err)
@@ -725,7 +962,11 @@ func TestAllWorkflowsReplacesGrantsAndTracksTeamPublications(t *testing.T) {
 	require.Equal(t, 404, list("/"+foreign.ID).Code)
 	foreignInput := startBody()
 	foreignInput["definition_id"] = foreign.ID
-	require.Equal(t, 404, f.call("POST", "/api/v1/runs", a.ClientID, "other-team-start", foreignInput).Code)
+	require.Equal(
+		t,
+		404,
+		f.call("POST", "/api/v1/runs", a.ClientID, "other-team-start", foreignInput).Code,
+	)
 	_, err = tenant.backend.Publish(d.ID)
 	require.NoError(t, err)
 	d.Name = "Updated orders"
@@ -747,7 +988,11 @@ func TestAllWorkflowsReplacesGrantsAndTracksTeamPublications(t *testing.T) {
 	require.Equal(t, 200, f.call("GET", runPath, a.ClientID, "", nil).Code)
 	other := f.account()
 	other.AllWorkflows = true
-	require.Equal(t, 200, f.call("PUT", f.adminPath()+"/"+other.ClientID, "admin", "", other.Policy).Code)
+	require.Equal(
+		t,
+		200,
+		f.call("PUT", f.adminPath()+"/"+other.ClientID, "admin", "", other.Policy).Code,
+	)
 	require.Equal(t, 404, f.call("GET", runPath, other.ClientID, "", nil).Code)
 	body["definition_id"] = "child"
 	body["version"] = 1
@@ -757,16 +1002,30 @@ func TestAllWorkflowsReplacesGrantsAndTracksTeamPublications(t *testing.T) {
 	require.NoError(t, tenant.backend.RetirePublished(t.Context(), d.ID, 2))
 	require.Equal(t, 404, list("/orders").Code)
 	body["definition_id"], body["version"] = "orders", 2
-	require.Equal(t, 409, f.call("POST", "/api/v1/runs", a.ClientID, "retired-orders-start", body).Code)
+	require.Equal(
+		t,
+		409,
+		f.call("POST", "/api/v1/runs", a.ClientID, "retired-orders-start", body).Code,
+	)
 	require.Equal(t, 200, f.call("GET", runPath, a.ClientID, "", nil).Code)
 	require.Equal(t, 200, f.call("PUT", accountPath, "admin", "", a.Policy).Code)
 	require.Equal(t, 404, f.call("GET", runPath, a.ClientID, "", nil).Code)
-	require.Equal(t, 403, f.call("POST", "/api/v1/runs", a.ClientID, "selected-orders-start", body).Code)
+	require.Equal(
+		t,
+		403,
+		f.call("POST", "/api/v1/runs", a.ClientID, "selected-orders-start", body).Code,
+	)
 }
 
 func TestCreateAllWorkflowsWithoutExplicitGrants(t *testing.T) {
 	f := newConsumerFixture(t)
-	policy := consumer.Policy{Name: "Read team catalog", Scopes: []string{"workflows:read"}, AllWorkflows: true, RequestsPerMinute: 60, MaxConcurrentRuns: 1}
+	policy := consumer.Policy{
+		Name:              "Read team catalog",
+		Scopes:            []string{"workflows:read"},
+		AllWorkflows:      true,
+		RequestsPerMinute: 60,
+		MaxConcurrentRuns: 1,
+	}
 	w := f.call("POST", f.adminPath(), "admin", "", policy)
 	require.Equal(t, 201, w.Code, w.Body.String())
 	var result struct {
@@ -776,16 +1035,31 @@ func TestCreateAllWorkflowsWithoutExplicitGrants(t *testing.T) {
 	a := result.Account
 	require.True(t, a.AllWorkflows)
 	require.Empty(t, a.Grants)
-	f.verifier[a.ClientID] = consumer.Identity{ClientID: a.ClientID, Subject: a.Subject, Generation: a.Generation, Scopes: a.Scopes}
+	f.verifier[a.ClientID] = consumer.Identity{
+		ClientID:   a.ClientID,
+		Subject:    a.Subject,
+		Generation: a.Generation,
+		Scopes:     a.Scopes,
+	}
 	require.Equal(t, 200, f.call("GET", "/api/v1/workflows/main", a.ClientID, "", nil).Code)
-	require.Equal(t, 403, f.call("POST", "/api/v1/runs", a.ClientID, "read-only-start", startBody()).Code)
+	require.Equal(
+		t,
+		403,
+		f.call("POST", "/api/v1/runs", a.ClientID, "read-only-start", startBody()).Code,
+	)
 }
 
 func TestConsumerCustomRunTags(t *testing.T) {
 	f := newConsumerFixture(t)
 	a := f.account()
 	body := startBody()
-	for _, tags := range [][]string{{"a", "b", "c", "d"}, {" "}, {"a", " a "}, {strings.Repeat("x", 65)}, {"a\nb"}} {
+	for _, tags := range [][]string{
+		{"a", "b", "c", "d"},
+		{" "},
+		{"a", " a "},
+		{strings.Repeat("x", 65)},
+		{"a\nb"},
+	} {
 		body["tags"] = tags
 		require.Equal(t, 422, f.call("POST", "/api/v1/runs", a.ClientID, "custom-tags", body).Code)
 	}
@@ -864,7 +1138,13 @@ func TestConsumerDraftRunAccess(t *testing.T) {
 func TestConsumerMaxConcurrentRuns10000AndMonotonicSequence(t *testing.T) {
 	require.Equal(t, 10000, consumer.MaxConcurrentRunsLimit)
 	f := newConsumerFixture(t)
-	policy := consumer.Policy{Name: "High concurrency", Scopes: consumer.Scopes, RequestsPerMinute: 1000, MaxConcurrentRuns: consumer.MaxConcurrentRunsLimit, Grants: []consumer.Grant{{DefinitionID: "main", Versions: []int{1}}}}
+	policy := consumer.Policy{
+		Name:              "High concurrency",
+		Scopes:            consumer.Scopes,
+		RequestsPerMinute: 1000,
+		MaxConcurrentRuns: consumer.MaxConcurrentRunsLimit,
+		Grants:            []consumer.Grant{{DefinitionID: "main", Versions: []int{1}}},
+	}
 	w := f.call("POST", f.adminPath(), "admin", "", policy)
 	require.Equal(t, 201, w.Code, w.Body.String())
 	var created struct {
@@ -873,7 +1153,12 @@ func TestConsumerMaxConcurrentRuns10000AndMonotonicSequence(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &created))
 	a := created.Account
 	require.Equal(t, 10000, a.MaxConcurrentRuns)
-	f.verifier[a.ClientID] = consumer.Identity{ClientID: a.ClientID, Subject: a.Subject, Generation: a.Generation, Scopes: a.Scopes}
+	f.verifier[a.ClientID] = consumer.Identity{
+		ClientID:   a.ClientID,
+		Subject:    a.Subject,
+		Generation: a.Generation,
+		Scopes:     a.Scopes,
+	}
 
 	policy.MaxConcurrentRuns = consumer.MaxConcurrentRunsLimit + 1
 	over := f.call("POST", f.adminPath(), "admin", "", policy)
@@ -902,7 +1187,11 @@ func TestConsumerReconcileThrottleAndLegacyMigration(t *testing.T) {
 	a := f.account()
 	// Seed a legacy ledger_<clientID> record before any new admission call touches this account.
 	legacyKey := "legacy-migrated-key"
-	legacyID := f.team + "-consumer-" + uuid.NewSHA1(uuid.NameSpaceOID, []byte(a.ClientID+":"+hashValue(legacyKey))).String()
+	legacyID := f.team + "-consumer-" + uuid.NewSHA1(
+		uuid.NameSpaceOID,
+		[]byte(a.ClientID+":"+hashValue(legacyKey)),
+	).
+		String()
 	request := struct {
 		DefinitionID string         `json:"definition_id"`
 		Version      int            `json:"version"`
@@ -927,7 +1216,8 @@ func TestConsumerReconcileThrottleAndLegacyMigration(t *testing.T) {
 	require.Equal(t, legacyID, responseID(t, w))
 	require.Equal(t, 0, f.c.starts)
 
-	// Next new run gets sequence 8 (strictly greater than legacy max 7) and fills quota (active == 2).
+	// Next new run gets sequence 8 (strictly greater than legacy max 7) and fills quota (active ==
+	// 2).
 	w = f.call("POST", "/api/v1/runs", a.ClientID, "post-migration-key", startBody())
 	require.Equal(t, 202, w.Code, w.Body.String())
 	id2 := responseID(t, w)
@@ -936,18 +1226,31 @@ func TestConsumerReconcileThrottleAndLegacyMigration(t *testing.T) {
 	require.True(t, found)
 	require.Equal(t, int64(8), run2.Sequence)
 
-	// Verify reconcile throttling: with a 1-hour interval, first full-quota call reconciles and claims;
+	// Verify reconcile throttling: with a 1-hour interval, first full-quota call reconciles and
+	// claims;
 	// cancelling after claim is still throttled until interval elapses.
 	f.g.ConsumerReconcileInterval = time.Hour
-	require.Equal(t, 429, f.call("POST", "/api/v1/runs", a.ClientID, "over-limit-1", startBody()).Code)
+	require.Equal(
+		t,
+		429,
+		f.call("POST", "/api/v1/runs", a.ClientID, "over-limit-1", startBody()).Code,
+	)
 	f.c.mu.Lock()
 	f.c.runs[id2] = enumspb.WORKFLOW_EXECUTION_STATUS_COMPLETED
 	f.c.mu.Unlock()
 	// Still within the 1-hour reconcile throttle, so a start does not hammer Temporal again.
-	require.Equal(t, 429, f.call("POST", "/api/v1/runs", a.ClientID, "over-limit-2", startBody()).Code)
+	require.Equal(
+		t,
+		429,
+		f.call("POST", "/api/v1/runs", a.ClientID, "over-limit-2", startBody()).Code,
+	)
 	// Clearing the throttle lets reconcile settle id2 and admit the new run.
 	f.g.ConsumerReconcileInterval = -1
-	require.Equal(t, 202, f.call("POST", "/api/v1/runs", a.ClientID, "over-limit-2", startBody()).Code)
+	require.Equal(
+		t,
+		202,
+		f.call("POST", "/api/v1/runs", a.ClientID, "over-limit-2", startBody()).Code,
+	)
 }
 
 func TestConsumerInvalidRunIDAndAbandonedNotFoundSlotRelease(t *testing.T) {
@@ -956,7 +1259,11 @@ func TestConsumerInvalidRunIDAndAbandonedNotFoundSlotRelease(t *testing.T) {
 
 	// Malformed or overlong run IDs must return 404, never 503.
 	require.Equal(t, 404, f.call("GET", "/api/v1/runs/a.b", a.ClientID, "", nil).Code)
-	require.Equal(t, 404, f.call("GET", "/api/v1/runs/"+strings.Repeat("x", 201), a.ClientID, "", nil).Code)
+	require.Equal(
+		t,
+		404,
+		f.call("GET", "/api/v1/runs/"+strings.Repeat("x", 201), a.ClientID, "", nil).Code,
+	)
 
 	request := struct {
 		DefinitionID string         `json:"definition_id"`
@@ -968,20 +1275,34 @@ func TestConsumerInvalidRunIDAndAbandonedNotFoundSlotRelease(t *testing.T) {
 	// 1. An unattempted reservation (>10m old, AttemptedAt zero — never sent to Temporal).
 	// 2. An attempted outage failure (>8m old, AttemptedAt set, TemporalRunID empty).
 	unattemptedKey := "unattempted-key-1"
-	unattemptedID := f.team + "-consumer-" + uuid.NewSHA1(uuid.NameSpaceOID, []byte(a.ClientID+":"+hashValue(unattemptedKey))).String()
+	unattemptedID := f.team + "-consumer-" + uuid.NewSHA1(
+		uuid.NameSpaceOID,
+		[]byte(a.ClientID+":"+hashValue(unattemptedKey)),
+	).
+		String()
 	_, res, err := f.g.ConsumerStore.Reserve(context.Background(), a.ClientID, consumer.Run{
 		ID: unattemptedID, Fingerprint: hashValue(request), DefinitionID: "main", Version: 1,
 		Status: "pending", CreatedAt: time.Now().UTC().Add(-20 * time.Minute),
 	}, a.MaxConcurrentRuns)
 	require.NoError(t, err)
 	require.Equal(t, consumer.ReservationCreated, res)
-	// Seed a stale payload for the unattempted orphan to prove reusing the key with a new body never runs stale input.
-	swapped, err := f.g.ConsumerStore.Swap(context.Background(), "payload_"+unattemptedID, -1, model.RunInput{Input: map[string]any{"name": "STALE", "password": "old"}})
+	// Seed a stale payload for the unattempted orphan to prove reusing the key with a new body
+	// never runs stale input.
+	swapped, err := f.g.ConsumerStore.Swap(
+		context.Background(),
+		"payload_"+unattemptedID,
+		-1,
+		model.RunInput{Input: map[string]any{"name": "STALE", "password": "old"}},
+	)
 	require.NoError(t, err)
 	require.True(t, swapped)
 
 	outageKey := "outage-attempted-key-1"
-	outageID := f.team + "-consumer-" + uuid.NewSHA1(uuid.NameSpaceOID, []byte(a.ClientID+":"+hashValue(outageKey))).String()
+	outageID := f.team + "-consumer-" + uuid.NewSHA1(
+		uuid.NameSpaceOID,
+		[]byte(a.ClientID+":"+hashValue(outageKey)),
+	).
+		String()
 	_, res, err = f.g.ConsumerStore.Reserve(context.Background(), a.ClientID, consumer.Run{
 		ID: outageID, Fingerprint: hashValue(request), DefinitionID: "main", Version: 1,
 		Status: "pending", CreatedAt: time.Now().UTC().Add(-12 * time.Minute),
@@ -990,18 +1311,30 @@ func TestConsumerInvalidRunIDAndAbandonedNotFoundSlotRelease(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, consumer.ReservationCreated, res)
 	// Verify a 7m30s attempted run (within the 8m grace margin) is not prematurely released.
-	require.Empty(t, expiredNotFoundStatus(nil, consumer.Run{AttemptedAt: time.Now().UTC().Add(-7*time.Minute - 30*time.Second)}, 24*time.Hour))
+	require.Empty(
+		t,
+		expiredNotFoundStatus(
+			nil,
+			consumer.Run{AttemptedAt: time.Now().UTC().Add(-7*time.Minute - 30*time.Second)},
+			24*time.Hour,
+		),
+	)
 
 	// Neither exists in Temporal (NotFound); reconcile releases both slots immediately
 	// (8m for outage failure, NOT retention+1h!) so a fresh start succeeds.
 	w := f.call("POST", "/api/v1/runs", a.ClientID, "fresh-after-notfound", startBody())
 	require.Equal(t, 202, w.Code, w.Body.String())
 
-	// Unattempted orphan and its payload were deleted cleanly, so reusing its key with a DIFFERENT body runs the NEW payload.
+	// Unattempted orphan and its payload were deleted cleanly, so reusing its key with a DIFFERENT
+	// body runs the NEW payload.
 	_, ok, err := f.g.ConsumerStore.Get(context.Background(), a.ClientID, unattemptedID)
 	require.NoError(t, err)
 	require.False(t, ok)
-	freshBody := map[string]any{"definition_id": "main", "version": 1, "input": map[string]any{"name": "FRESH", "password": "new"}}
+	freshBody := map[string]any{
+		"definition_id": "main",
+		"version":       1,
+		"input":         map[string]any{"name": "FRESH", "password": "new"},
+	}
 	retryUnattempted := f.call("POST", "/api/v1/runs", a.ClientID, unattemptedKey, freshBody)
 	require.Equal(t, 202, retryUnattempted.Code, retryUnattempted.Body.String())
 	var storedPayload model.RunInput
@@ -1009,7 +1342,8 @@ func TestConsumerInvalidRunIDAndAbandonedNotFoundSlotRelease(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "FRESH", storedPayload.Input["name"])
 
-	// Outage-attempted key was settled as failed and retrying it still fails closed with 409 start_uncertain.
+	// Outage-attempted key was settled as failed and retrying it still fails closed with 409
+	// start_uncertain.
 	outageRun, ok, err := f.g.ConsumerStore.Get(context.Background(), a.ClientID, outageID)
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -1023,8 +1357,11 @@ func TestConsumerConcurrentStartsAtFullQuotaWithDefaultThrottle(t *testing.T) {
 	f := newConsumerFixture(t)
 	// Use default reconcile interval (0 -> 1s) with limit 5.
 	policy := consumer.Policy{
-		Name: "Burst limit 5", Scopes: consumer.Scopes, RequestsPerMinute: 1000, MaxConcurrentRuns: 5,
-		Grants: []consumer.Grant{{DefinitionID: "main", Versions: []int{1}}},
+		Name:              "Burst limit 5",
+		Scopes:            consumer.Scopes,
+		RequestsPerMinute: 1000,
+		MaxConcurrentRuns: 5,
+		Grants:            []consumer.Grant{{DefinitionID: "main", Versions: []int{1}}},
 	}
 	w := f.call("POST", f.adminPath(), "admin", "", policy)
 	require.Equal(t, 201, w.Code, w.Body.String())
@@ -1033,7 +1370,12 @@ func TestConsumerConcurrentStartsAtFullQuotaWithDefaultThrottle(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &created))
 	a := created.Account
-	f.verifier[a.ClientID] = consumer.Identity{ClientID: a.ClientID, Subject: a.Subject, Generation: a.Generation, Scopes: a.Scopes}
+	f.verifier[a.ClientID] = consumer.Identity{
+		ClientID:   a.ClientID,
+		Subject:    a.Subject,
+		Generation: a.Generation,
+		Scopes:     a.Scopes,
+	}
 
 	// Start 5 runs and mark all 5 completed in Temporal without polling them.
 	for i := 0; i < 5; i++ {
@@ -1053,7 +1395,13 @@ func TestConsumerConcurrentStartsAtFullQuotaWithDefaultThrottle(t *testing.T) {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			r := f.call("POST", "/api/v1/runs", a.ClientID, fmt.Sprintf("burst-after-done-%d", idx), startBody())
+			r := f.call(
+				"POST",
+				"/api/v1/runs",
+				a.ClientID,
+				fmt.Sprintf("burst-after-done-%d", idx),
+				startBody(),
+			)
 			codes[idx] = r.Code
 		}(i)
 	}
@@ -1080,7 +1428,8 @@ func TestConsumerBackgroundReconcileSettlesQuietAccount(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, "completed", settled.Status)
 
-	// Idempotent retry on completed run returns 202 immediately without re-reserving or starting Temporal.
+	// Idempotent retry on completed run returns 202 immediately without re-reserving or starting
+	// Temporal.
 	retryCompleted := f.call("POST", "/api/v1/runs", a.ClientID, "bg-reconcile-key", startBody())
 	require.Equal(t, 202, retryCompleted.Code, retryCompleted.Body.String())
 	require.Equal(t, 1, f.c.starts)
@@ -1092,7 +1441,12 @@ type reserveBarrierRepo struct {
 	resume   chan struct{}
 }
 
-func (b *reserveBarrierRepo) Reserve(ctx context.Context, id string, run consumer.Run, limit int) (consumer.Run, consumer.Reservation, error) {
+func (b *reserveBarrierRepo) Reserve(
+	ctx context.Context,
+	id string,
+	run consumer.Run,
+	limit int,
+) (consumer.Run, consumer.Reservation, error) {
 	r, res, err := b.Repository.Reserve(ctx, id, run, limit)
 	if err == nil && res == consumer.ReservationCreated {
 		close(b.reserved)
@@ -1154,7 +1508,12 @@ func TestConsumerConcurrentDraftRemainsPinned(t *testing.T) {
 	require.Equal(t, 202, first.Code, first.Body.String())
 	_, err = original.Read(ctx, "payload_"+id, &after)
 	require.NoError(t, err)
-	require.Equal(t, before.Definition.Name, after.Definition.Name, "stored snapshot must remain immutable after retry started execution")
+	require.Equal(
+		t,
+		before.Definition.Name,
+		after.Definition.Name,
+		"stored snapshot must remain immutable after retry started execution",
+	)
 }
 
 type existingReserveBarrierRepo struct {
@@ -1163,7 +1522,12 @@ type existingReserveBarrierRepo struct {
 	resume   chan struct{}
 }
 
-func (b *existingReserveBarrierRepo) Reserve(ctx context.Context, id string, run consumer.Run, limit int) (consumer.Run, consumer.Reservation, error) {
+func (b *existingReserveBarrierRepo) Reserve(
+	ctx context.Context,
+	id string,
+	run consumer.Run,
+	limit int,
+) (consumer.Run, consumer.Reservation, error) {
 	r, res, err := b.Repository.Reserve(ctx, id, run, limit)
 	if err == nil && res == consumer.ReservationExisting {
 		close(b.reserved)
@@ -1183,7 +1547,11 @@ func TestConsumerReleaseRaceDoesNotLeaveOrphanPayload(t *testing.T) {
 
 	// Seed an old unattempted reservation (>10m) with no payload yet.
 	key := "release-race-key"
-	id := f.team + "-consumer-" + uuid.NewSHA1(uuid.NameSpaceOID, []byte(a.ClientID+":"+hashValue(key))).String()
+	id := f.team + "-consumer-" + uuid.NewSHA1(
+		uuid.NameSpaceOID,
+		[]byte(a.ClientID+":"+hashValue(key)),
+	).
+		String()
 	oldReq := struct {
 		DefinitionID string         `json:"definition_id"`
 		Version      int            `json:"version"`
@@ -1191,7 +1559,12 @@ func TestConsumerReleaseRaceDoesNotLeaveOrphanPayload(t *testing.T) {
 	}{"main", 1, map[string]any{"name": "OLD", "password": "old"}}
 	oldCreated := time.Now().UTC().Add(-20 * time.Minute)
 	_, res, err := f.g.ConsumerStore.Reserve(ctx, a.ClientID, consumer.Run{
-		ID: id, Fingerprint: hashValue(oldReq), DefinitionID: "main", Version: 1, Status: "pending", CreatedAt: oldCreated,
+		ID:           id,
+		Fingerprint:  hashValue(oldReq),
+		DefinitionID: "main",
+		Version:      1,
+		Status:       "pending",
+		CreatedAt:    oldCreated,
 	}, a.MaxConcurrentRuns)
 	require.NoError(t, err)
 	require.Equal(t, consumer.ReservationCreated, res)
@@ -1200,7 +1573,11 @@ func TestConsumerReleaseRaceDoesNotLeaveOrphanPayload(t *testing.T) {
 	original := f.g.ConsumerStore
 	b := &existingReserveBarrierRepo{original, make(chan struct{}), make(chan struct{})}
 	f.g.ConsumerStore = b
-	oldBody := map[string]any{"definition_id": "main", "version": 1, "input": map[string]any{"name": "OLD", "password": "old"}}
+	oldBody := map[string]any{
+		"definition_id": "main",
+		"version":       1,
+		"input":         map[string]any{"name": "OLD", "password": "old"},
+	}
 	retryDone := make(chan *httptest.ResponseRecorder, 1)
 	go func() {
 		retryDone <- f.call("POST", "/api/v1/runs", a.ClientID, key, oldBody)
@@ -1222,11 +1599,20 @@ func TestConsumerReleaseRaceDoesNotLeaveOrphanPayload(t *testing.T) {
 	require.NotEqual(t, 202, retryResp.Code)
 	var orphan model.RunInput
 	_, err = original.Read(ctx, "payload_"+id, &orphan)
-	require.ErrorIs(t, err, consumer.ErrNotFound, "failed retry must never write an orphaned payload after release")
+	require.ErrorIs(
+		t,
+		err,
+		consumer.ErrNotFound,
+		"failed retry must never write an orphaned payload after release",
+	)
 
 	// A new start reusing the key with different input must pin and execute the fresh input.
 	f.g.ConsumerStore = original
-	freshBody := map[string]any{"definition_id": "main", "version": 1, "input": map[string]any{"name": "FRESH", "password": "new"}}
+	freshBody := map[string]any{
+		"definition_id": "main",
+		"version":       1,
+		"input":         map[string]any{"name": "FRESH", "password": "new"},
+	}
 	freshResp := f.call("POST", "/api/v1/runs", a.ClientID, key, freshBody)
 	require.Equal(t, 202, freshResp.Code, freshResp.Body.String())
 	var stored model.RunInput
@@ -1240,7 +1626,12 @@ type replacingReserveStore struct {
 	afterExisting func(consumer.Run)
 }
 
-func (r replacingReserveStore) Reserve(ctx context.Context, clientID string, run consumer.Run, limit int) (consumer.Run, consumer.Reservation, error) {
+func (r replacingReserveStore) Reserve(
+	ctx context.Context,
+	clientID string,
+	run consumer.Run,
+	limit int,
+) (consumer.Run, consumer.Reservation, error) {
 	prior, result, err := r.Repository.Reserve(ctx, clientID, run, limit)
 	if err == nil && result == consumer.ReservationExisting {
 		r.afterExisting(prior)
@@ -1251,7 +1642,11 @@ func (r replacingReserveStore) Reserve(ctx context.Context, clientID string, run
 func TestConsumerStaleReservationCannotStartReplacement(t *testing.T) {
 	f := newConsumerFixture(t)
 	a, ctx, key := f.account(), t.Context(), "test-reservation-key"
-	id := a.TeamID + "-consumer-" + uuid.NewSHA1(uuid.NameSpaceOID, []byte(a.ClientID+":"+hashValue(key))).String()
+	id := a.TeamID + "-consumer-" + uuid.NewSHA1(
+		uuid.NameSpaceOID,
+		[]byte(a.ClientID+":"+hashValue(key)),
+	).
+		String()
 	body := startBody()
 	payload := struct {
 		DefinitionID string         `json:"definition_id"`
@@ -1259,7 +1654,14 @@ func TestConsumerStaleReservationCannotStartReplacement(t *testing.T) {
 		Input        map[string]any `json:"input"`
 	}{"main", 1, body["input"].(map[string]any)}
 	// 1. An old unattempted reservation exists for this key and body.
-	initial := consumer.Run{ID: id, Fingerprint: hashValue(payload), DefinitionID: "main", Version: 1, Status: "pending", CreatedAt: time.Now().Add(-20 * time.Minute)}
+	initial := consumer.Run{
+		ID:           id,
+		Fingerprint:  hashValue(payload),
+		DefinitionID: "main",
+		Version:      1,
+		Status:       "pending",
+		CreatedAt:    time.Now().Add(-20 * time.Minute),
+	}
 	repo := f.g.ConsumerStore
 	_, result, err := repo.Reserve(ctx, a.ClientID, initial, a.MaxConcurrentRuns)
 	require.NoError(t, err)
@@ -1270,7 +1672,13 @@ func TestConsumerStaleReservationCannotStartReplacement(t *testing.T) {
 		require.NoError(t, err)
 		require.True(t, released)
 		payload.Input = map[string]any{"name": "replacement"}
-		fresh := consumer.Run{ID: id, Fingerprint: hashValue(payload), DefinitionID: "main", Version: 1, Status: "pending"}
+		fresh := consumer.Run{
+			ID:           id,
+			Fingerprint:  hashValue(payload),
+			DefinitionID: "main",
+			Version:      1,
+			Status:       "pending",
+		}
 		_, result, err := repo.Reserve(ctx, a.ClientID, fresh, a.MaxConcurrentRuns)
 		require.NoError(t, err)
 		require.Equal(t, consumer.ReservationCreated, result)
@@ -1311,7 +1719,11 @@ func TestConsumerTerminalRetryRepairsStartAudit(t *testing.T) {
 	require.Equal(t, 503, start())
 	tenant.server.modules.Audits = audits
 	// 2. Reconciliation settles the run before the caller retries.
-	id := a.TeamID + "-consumer-" + uuid.NewSHA1(uuid.NameSpaceOID, []byte(a.ClientID+":"+hashValue(key))).String()
+	id := a.TeamID + "-consumer-" + uuid.NewSHA1(
+		uuid.NameSpaceOID,
+		[]byte(a.ClientID+":"+hashValue(key)),
+	).
+		String()
 	f.c.mu.Lock()
 	f.c.runs[id] = enumspb.WORKFLOW_EXECUTION_STATUS_COMPLETED
 	f.c.mu.Unlock()
@@ -1357,7 +1769,11 @@ func TestConsumerReconcileWritesCompleteRunRecordAndStartAudit(t *testing.T) {
 	startedBy := time.Now().UTC()
 	time.Sleep(20 * time.Millisecond)
 	fail = false
-	id := a.TeamID + "-consumer-" + uuid.NewSHA1(uuid.NameSpaceOID, []byte(a.ClientID+":"+hashValue(key))).String()
+	id := a.TeamID + "-consumer-" + uuid.NewSHA1(
+		uuid.NameSpaceOID,
+		[]byte(a.ClientID+":"+hashValue(key)),
+	).
+		String()
 	f.c.mu.Lock()
 	f.c.runs[id] = enumspb.WORKFLOW_EXECUTION_STATUS_COMPLETED
 	f.c.mu.Unlock()
@@ -1403,7 +1819,20 @@ func TestConsumerReconcileRotatesWhenOneDescribeUsesBudget(t *testing.T) {
 	ctx := t.Context()
 	for i := 0; i < 17; i++ {
 		id := fmt.Sprintf("%s-consumer-rotate-%03d", a.TeamID, i)
-		_, _, err := f.g.ConsumerStore.Reserve(ctx, a.ClientID, consumer.Run{ID: id, Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "running", TemporalRunID: "22222222-2222-4222-8222-222222222222", CreatedAt: time.Now().UTC()}, 17)
+		_, _, err := f.g.ConsumerStore.Reserve(
+			ctx,
+			a.ClientID,
+			consumer.Run{
+				ID:            id,
+				Fingerprint:   "fp",
+				DefinitionID:  "main",
+				Version:       1,
+				Status:        "running",
+				TemporalRunID: "22222222-2222-4222-8222-222222222222",
+				CreatedAt:     time.Now().UTC(),
+			},
+			17,
+		)
 		require.NoError(t, err)
 		fast = id
 	}
@@ -1440,7 +1869,10 @@ type slowFirstBatchDescribe struct {
 	fast *string
 }
 
-func (c slowFirstBatchDescribe) DescribeWorkflowExecution(ctx context.Context, id, runID string) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
+func (c slowFirstBatchDescribe) DescribeWorkflowExecution(
+	ctx context.Context,
+	id, runID string,
+) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
 	if id == *c.fast {
 		return c.executionClient.DescribeWorkflowExecution(ctx, id, runID)
 	}
@@ -1472,7 +1904,12 @@ func TestConsumerReconcileAdvancesPastTimedOutBatch(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		_, _ = f.g.reconcileConsumerQuota(ctx, tenant.server, a)
 		cancel()
-		if row, ok, gErr := f.g.ConsumerStore.Get(t.Context(), a.ClientID, fast); gErr == nil && ok && row.Status == "completed" {
+		if row, ok, gErr := f.g.ConsumerStore.Get(
+			t.Context(),
+			a.ClientID,
+			fast,
+		); gErr == nil && ok &&
+			row.Status == "completed" {
 			break
 		}
 	}
@@ -1485,7 +1922,11 @@ func TestConsumerReconcileAdvancesPastTimedOutBatch(t *testing.T) {
 // Keep the real admission ordering and rotation, but fill a batch with one failed repair.
 type singleRunBatchStore struct{ consumer.Repository }
 
-func (s singleRunBatchStore) Stalest(ctx context.Context, clientID string, limit int) ([]consumer.Run, error) {
+func (s singleRunBatchStore) Stalest(
+	ctx context.Context,
+	clientID string,
+	limit int,
+) ([]consumer.Run, error) {
 	return s.Repository.Stalest(ctx, clientID, min(limit, 1))
 }
 
@@ -1499,7 +1940,11 @@ func TestConsumerReconcileAdvancesPastFailedRunRepair(t *testing.T) {
 	// Temporal starts both runs, but only the second has a history record.
 	fail := true
 	tenant.server.modules.Runs = failRunStart{tenant.server.modules.Runs, &fail}
-	require.Equal(t, 503, f.call("POST", "/api/v1/runs", a.ClientID, "missing-history", startBody()).Code)
+	require.Equal(
+		t,
+		503,
+		f.call("POST", "/api/v1/runs", a.ClientID, "missing-history", startBody()).Code,
+	)
 	first := f.c.options.ID
 	fail = false
 	w := f.call("POST", "/api/v1/runs", a.ClientID, "recorded-run", startBody())
@@ -1524,7 +1969,11 @@ func TestConsumerReconcileAdvancesPastFailedRunRepair(t *testing.T) {
 	require.NoError(t, err)
 	_, err = tenant.server.modules.Runs.GetRun(first)
 	require.NoError(t, err)
-	require.Equal(t, 202, f.call("POST", "/api/v1/runs", a.ClientID, "use-freed-slot", startBody()).Code)
+	require.Equal(
+		t,
+		202,
+		f.call("POST", "/api/v1/runs", a.ClientID, "use-freed-slot", startBody()).Code,
+	)
 	full := f.call("POST", "/api/v1/runs", a.ClientID, "over-quota", startBody())
 	require.Equal(t, 429, full.Code, full.Body.String())
 	require.Contains(t, full.Body.String(), "concurrency_limit")
@@ -1542,7 +1991,11 @@ func TestConsumerReconcileRepairsRunningRunAndAudit(t *testing.T) {
 	require.NoError(t, err)
 	fail := true
 	tenant.server.modules.Runs = failRunStart{tenant.server.modules.Runs, &fail}
-	require.Equal(t, 503, f.call("POST", "/api/v1/runs", a.ClientID, "test-running-record-repair", startBody()).Code)
+	require.Equal(
+		t,
+		503,
+		f.call("POST", "/api/v1/runs", a.ClientID, "test-running-record-repair", startBody()).Code,
+	)
 	startedBy := time.Now().UTC()
 	time.Sleep(20 * time.Millisecond)
 	fail = false
@@ -1557,7 +2010,13 @@ func TestConsumerReconcileRepairsRunningRunAndAudit(t *testing.T) {
 	require.Equal(t, "running", record.TemporalStatus)
 	recAt, err := time.Parse(time.RFC3339Nano, record.CreatedAt)
 	require.NoError(t, err)
-	require.False(t, recAt.After(startedBy), "repaired record time %s is after start %s", recAt, startedBy)
+	require.False(
+		t,
+		recAt.After(startedBy),
+		"repaired record time %s is after start %s",
+		recAt,
+		startedBy,
+	)
 
 	countStarts := func() int {
 		events, listErr := tenant.server.modules.Audits.ListAudit(id, "", 50)
@@ -1586,7 +2045,8 @@ func TestConsumerRetentionPruneAndTombstoneExpiry(t *testing.T) {
 	f := newConsumerFixture(t)
 	a := f.account()
 
-	// 1. Start a run, settle it via background reconcile, prune it, and verify 409 idempotency_key_expired.
+	// 1. Start a run, settle it via background reconcile, prune it, and verify 409
+	// idempotency_key_expired.
 	w := f.call("POST", "/api/v1/runs", a.ClientID, "prunable-key-1", startBody())
 	require.Equal(t, 202, w.Code, w.Body.String())
 	id1 := responseID(t, w)
@@ -1595,7 +2055,11 @@ func TestConsumerRetentionPruneAndTombstoneExpiry(t *testing.T) {
 	f.c.mu.Unlock()
 	f.g.ReconcileActiveAccounts(context.Background())
 
-	pruned, err := f.g.ConsumerStore.Prune(context.Background(), time.Now().UTC().Add(time.Minute), 100)
+	pruned, err := f.g.ConsumerStore.Prune(
+		context.Background(),
+		time.Now().UTC().Add(time.Minute),
+		100,
+	)
 	require.NoError(t, err)
 	require.Equal(t, 1, pruned)
 
@@ -1609,16 +2073,30 @@ func TestConsumerRetentionPruneAndTombstoneExpiry(t *testing.T) {
 	require.Contains(t, retry.Body.String(), "idempotency_key_expired")
 	require.Equal(t, 1, f.c.starts)
 
-	// 2. A pruned legacy terminal run that has no team Runs record must still return 409 idempotency_key_expired via tombstone.
+	// 2. A pruned legacy terminal run that has no team Runs record must still return 409
+	// idempotency_key_expired via tombstone.
 	legacyKey := "legacy-no-run-record-key"
-	legacyID := f.team + "-consumer-" + uuid.NewSHA1(uuid.NameSpaceOID, []byte(a.ClientID+":"+hashValue(legacyKey))).String()
+	legacyID := f.team + "-consumer-" + uuid.NewSHA1(
+		uuid.NameSpaceOID,
+		[]byte(a.ClientID+":"+hashValue(legacyKey)),
+	).
+		String()
 	_, res, err := f.g.ConsumerStore.Reserve(context.Background(), a.ClientID, consumer.Run{
-		ID: legacyID, KeyHash: hashValue(legacyKey), Fingerprint: hashValue(map[string]any{"definition_id": "main", "version": 1}),
-		DefinitionID: "main", Version: 1, Status: "completed", TemporalRunID: "tr-legacy",
+		ID:            legacyID,
+		KeyHash:       hashValue(legacyKey),
+		Fingerprint:   hashValue(map[string]any{"definition_id": "main", "version": 1}),
+		DefinitionID:  "main",
+		Version:       1,
+		Status:        "completed",
+		TemporalRunID: "tr-legacy",
 	}, a.MaxConcurrentRuns)
 	require.NoError(t, err)
 	require.Equal(t, consumer.ReservationCreated, res)
-	prunedLegacy, err := f.g.ConsumerStore.Prune(context.Background(), time.Now().UTC().Add(time.Minute), 100)
+	prunedLegacy, err := f.g.ConsumerStore.Prune(
+		context.Background(),
+		time.Now().UTC().Add(time.Minute),
+		100,
+	)
 	require.NoError(t, err)
 	require.Equal(t, 1, prunedLegacy)
 
@@ -1641,7 +2119,11 @@ func TestConsumerPrunedKeyPrecedesWorkflowRetirement(t *testing.T) {
 	f.c.mu.Unlock()
 	f.g.ReconcileActiveAccounts(context.Background())
 
-	pruned, err := f.g.ConsumerStore.Prune(context.Background(), time.Now().UTC().Add(time.Minute), 100)
+	pruned, err := f.g.ConsumerStore.Prune(
+		context.Background(),
+		time.Now().UTC().Add(time.Minute),
+		100,
+	)
 	require.NoError(t, err)
 	require.Equal(t, 1, pruned)
 

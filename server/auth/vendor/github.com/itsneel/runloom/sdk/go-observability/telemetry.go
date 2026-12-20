@@ -36,7 +36,10 @@ func Start(ctx context.Context, service, endpoint string) (*Telemetry, error) {
 		return &Telemetry{gateway: service == "gateway"}, nil
 	}
 	u, err := url.Parse(endpoint)
-	if err != nil || u.Scheme != "http" || u.Host != "127.0.0.1:4318" || u.Path != "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+	if err != nil || u.Scheme != "http" || u.Host != "127.0.0.1:4318" || u.Path != "" ||
+		u.User != nil ||
+		u.RawQuery != "" ||
+		u.Fragment != "" {
 		return nil, errors.New("telemetry endpoint must be http://127.0.0.1:4318")
 	}
 	switch service {
@@ -45,24 +48,68 @@ func Start(ctx context.Context, service, endpoint string) (*Telemetry, error) {
 		return nil, errors.New("unknown telemetry service")
 	}
 	res := resource.NewSchemaless(attribute.String("service.name", service))
-	le, err := otlploghttp.New(ctx, otlploghttp.WithEndpointURL(endpoint+"/v1/logs"), otlploghttp.WithHeaders(map[string]string{}), otlploghttp.WithTimeout(time.Second), otlploghttp.WithRetry(otlploghttp.RetryConfig{Enabled: false}))
+	le, err := otlploghttp.New(
+		ctx,
+		otlploghttp.WithEndpointURL(endpoint+"/v1/logs"),
+		otlploghttp.WithHeaders(map[string]string{}),
+		otlploghttp.WithTimeout(time.Second),
+		otlploghttp.WithRetry(otlploghttp.RetryConfig{Enabled: false}),
+	)
 	if err != nil {
 		return nil, errors.New("initialize log exporter failed")
 	}
-	lp := sdklog.NewLoggerProvider(sdklog.WithResource(res), sdklog.WithProcessor(sdklog.NewBatchProcessor(le, sdklog.WithMaxQueueSize(1024), sdklog.WithExportMaxBatchSize(128), sdklog.WithExportInterval(time.Second), sdklog.WithExportTimeout(time.Second))))
-	me, err := otlpmetrichttp.New(ctx, otlpmetrichttp.WithEndpointURL(endpoint+"/v1/metrics"), otlpmetrichttp.WithHeaders(map[string]string{}), otlpmetrichttp.WithTimeout(time.Second), otlpmetrichttp.WithRetry(otlpmetrichttp.RetryConfig{Enabled: false}))
+	lp := sdklog.NewLoggerProvider(
+		sdklog.WithResource(res),
+		sdklog.WithProcessor(
+			sdklog.NewBatchProcessor(
+				le,
+				sdklog.WithMaxQueueSize(1024),
+				sdklog.WithExportMaxBatchSize(128),
+				sdklog.WithExportInterval(time.Second),
+				sdklog.WithExportTimeout(time.Second),
+			),
+		),
+	)
+	me, err := otlpmetrichttp.New(
+		ctx,
+		otlpmetrichttp.WithEndpointURL(endpoint+"/v1/metrics"),
+		otlpmetrichttp.WithHeaders(map[string]string{}),
+		otlpmetrichttp.WithTimeout(time.Second),
+		otlpmetrichttp.WithRetry(otlpmetrichttp.RetryConfig{Enabled: false}),
+	)
 	if err != nil {
 		_ = lp.Shutdown(ctx)
 		return nil, errors.New("initialize metric exporter failed")
 	}
-	mp := sdkmetric.NewMeterProvider(sdkmetric.WithResource(res), sdkmetric.WithReader(sdkmetric.NewPeriodicReader(me, sdkmetric.WithInterval(5*time.Second), sdkmetric.WithTimeout(time.Second))))
-	t := &Telemetry{gateway: service == "gateway", metrics: mp, logs: lp, logger: lp.Logger("runloom")}
+	mp := sdkmetric.NewMeterProvider(
+		sdkmetric.WithResource(res),
+		sdkmetric.WithReader(
+			sdkmetric.NewPeriodicReader(
+				me,
+				sdkmetric.WithInterval(5*time.Second),
+				sdkmetric.WithTimeout(time.Second),
+			),
+		),
+	)
+	t := &Telemetry{
+		gateway: service == "gateway",
+		metrics: mp,
+		logs:    lp,
+		logger:  lp.Logger("runloom"),
+	}
 	meter := mp.Meter("runloom")
-	t.requests, err = meter.Int64Counter("runloom.http.requests", metric.WithDescription("Completed HTTP requests"))
+	t.requests, err = meter.Int64Counter(
+		"runloom.http.requests",
+		metric.WithDescription("Completed HTTP requests"),
+	)
 	if err != nil {
 		return nil, err
 	}
-	t.duration, err = meter.Float64Histogram("http.server.request.duration", metric.WithUnit("s"), metric.WithExplicitBucketBoundaries(.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10, 30))
+	t.duration, err = meter.Float64Histogram(
+		"http.server.request.duration",
+		metric.WithUnit("s"),
+		metric.WithExplicitBucketBoundaries(.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10, 30),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -114,12 +161,14 @@ func (w *response) WriteHeader(code int) {
 		w.ResponseWriter.WriteHeader(code)
 	}
 }
+
 func (w *response) Write(b []byte) (int, error) {
 	if w.status == 0 {
 		w.WriteHeader(200)
 	}
 	return w.ResponseWriter.Write(b)
 }
+
 func (w *response) Flush() {
 	if w.status == 0 {
 		w.WriteHeader(200)
@@ -176,12 +225,17 @@ func (t *Telemetry) Wrap(next http.Handler) http.Handler {
 			}
 			elapsed := time.Since(start).Seconds()
 			path := route(r)
-			attrs := metric.WithAttributes(attribute.String("http.request.method", m), attribute.String("http.route", path), attribute.Int("http.response.status_code", status))
+			attrs := metric.WithAttributes(
+				attribute.String("http.request.method", m),
+				attribute.String("http.route", path),
+				attribute.Int("http.response.status_code", status),
+			)
 			t.requests.Add(r.Context(), 1, attrs)
 			t.duration.Record(r.Context(), elapsed, attrs)
 			t.active.Add(r.Context(), -1, active)
 			// Fixed fields only: never bodies, query strings, tokens, email or error text.
-			if path != "/healthz" && path != "/readyz" && !strings.Contains(path, "/health") && !strings.Contains(path, "/readyz") {
+			if path != "/healthz" && path != "/readyz" && !strings.Contains(path, "/health") &&
+				!strings.Contains(path, "/readyz") {
 				t.event(r.Context(), "http.request.completed",
 					attribute.String("request_id", id),
 					attribute.String("http.route", path),

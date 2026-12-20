@@ -14,7 +14,14 @@ func TestNormalizeTags(t *testing.T) {
 	require.Equal(t, []string{"support", "billing", "customer care", "客服"}, tags)
 	_, err = NormalizeTags([]string{strings.Repeat("😀", 40)})
 	require.NoError(t, err)
-	for _, value := range []string{"", " ", "bad,tag", "bad\x00tag", "bad\u0085tag", strings.Repeat("😀", 41)} {
+	for _, value := range []string{
+		"",
+		" ",
+		"bad,tag",
+		"bad\x00tag",
+		"bad\u0085tag",
+		strings.Repeat("😀", 41),
+	} {
 		_, err := NormalizeTags([]string{value})
 		require.Error(t, err)
 	}

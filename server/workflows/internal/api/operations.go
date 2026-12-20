@@ -8,37 +8,41 @@ import (
 	"strings"
 	"time"
 
+	enum "go.temporal.io/api/enums/v1"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/protection"
 	"github.com/itsneel/runloom/workflows/internal/runfailure"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	enum "go.temporal.io/api/enums/v1"
 )
 
-type operationMembersKey struct{}
-type failureItem struct {
-	CanCorrect bool          `json:"can_correct,omitempty"`
-	Changes    *inputChanges `json:"input_changes,omitempty"`
-	ID         string        `json:"workflow_id"`
-	Run        string        `json:"run_id"`
-	Definition string        `json:"definition_id"`
-	Name       string        `json:"name"`
-	Version    int           `json:"version"`
-	Step       string        `json:"step"`
-	Error      string        `json:"error"`
-	FailedAt   string        `json:"failed_at"`
-	Status     string        `json:"status"`
-	Block      string        `json:"blocked,omitempty"`
-	First      string        `json:"first,omitempty"`
-	Effects    []string      `json:"effects"`
-	RetryBlock string        `json:"retry_blocked,omitempty"`
-	Reused     []string      `json:"reused,omitempty"`
-	EmailRetry bool          `json:"email_retry,omitempty"`
-	checkpoint *model.RetryCheckpoint
-	Count      int `json:"attempt_count"`
-}
+type (
+	operationMembersKey struct{}
+	failureItem         struct {
+		CanCorrect bool          `json:"can_correct,omitempty"`
+		Changes    *inputChanges `json:"input_changes,omitempty"`
+		ID         string        `json:"workflow_id"`
+		Run        string        `json:"run_id"`
+		Definition string        `json:"definition_id"`
+		Name       string        `json:"name"`
+		Version    int           `json:"version"`
+		Step       string        `json:"step"`
+		Error      string        `json:"error"`
+		FailedAt   string        `json:"failed_at"`
+		Status     string        `json:"status"`
+		Block      string        `json:"blocked,omitempty"`
+		First      string        `json:"first,omitempty"`
+		Effects    []string      `json:"effects"`
+		RetryBlock string        `json:"retry_blocked,omitempty"`
+		Reused     []string      `json:"reused,omitempty"`
+		EmailRetry bool          `json:"email_retry,omitempty"`
+		checkpoint *model.RetryCheckpoint
+		Count      int `json:"attempt_count"`
+	}
+)
+
 type failureDetail struct {
 	failureItem
 	History    []recoveryAttempt `json:"history"`
@@ -52,16 +56,26 @@ func operationsRole(r *http.Request) string {
 	role, _ := r.Context().Value(teamRoleKey{}).(string)
 	return role
 }
+
 func operationsStaff(r *http.Request) bool {
 	return operationsRole(r) == "admin" || operationsRole(r) == "editor"
 }
+
 func operationsAccess(r *http.Request, p recoveryPolicy) bool {
-	return operationsStaff(r) || operationsRole(r) == "viewer" && slices.Contains(p.Operators, principal(r).ID)
+	return operationsStaff(r) ||
+		operationsRole(r) == "viewer" && slices.Contains(p.Operators, principal(r).ID)
 }
+
 func originalFailure(run store.RunRecord) bool {
-	return run.TemporalStatus == "failed" && run.DefinitionVersion > 0 && run.TriggerType != "recovery" && run.TriggerType != "child" && !store.RunIsTest(run) &&
-		(run.State == nil || run.State.ParentWorkflowID == "") && (run.Metadata == nil || run.Metadata.RootExecutionID == "" || run.Metadata.RootExecutionID == run.WorkflowID)
+	return run.TemporalStatus == "failed" && run.DefinitionVersion > 0 &&
+		run.TriggerType != "recovery" &&
+		run.TriggerType != "child" &&
+		!store.RunIsTest(run) &&
+		(run.State == nil || run.State.ParentWorkflowID == "") &&
+		(run.Metadata == nil || run.Metadata.RootExecutionID == "" ||
+			run.Metadata.RootExecutionID == run.WorkflowID)
 }
+
 func failureTime(run store.RunRecord) string {
 	if run.CompletedAt != nil && *run.CompletedAt != "" {
 		return *run.CompletedAt
@@ -80,7 +94,8 @@ func recoveryEffects(d model.Definition) []string {
 		reasons = append(reasons, "Signal handlers")
 	}
 	for _, step := range d.Steps {
-		if len(step.Then)+len(step.Else)+len(step.Branches) > 0 || step.ForEach != nil || step.Repeat != nil {
+		if len(step.Then)+len(step.Else)+len(step.Branches) > 0 || step.ForEach != nil ||
+			step.Repeat != nil {
 			reasons = append(reasons, step.ID+" · nested steps")
 			continue
 		}
@@ -96,8 +111,26 @@ func recoveryEffects(d model.Definition) []string {
 	}
 	return reasons
 }
-func (s *Server) failure(r *http.Request, j recoveryJournal, run store.RunRecord, retired map[string]time.Time, inspect bool) (failureItem, model.Definition) {
-	item := failureItem{ID: run.WorkflowID, Run: run.TemporalRunID, Definition: run.DefinitionID, Version: run.DefinitionVersion, Name: run.DefinitionID, FailedAt: failureTime(run), Error: runfailure.Unknown().Message, Status: "unresolved", Effects: []string{}, Count: len(j.Chains[chainKey(run)])}
+
+func (s *Server) failure(
+	r *http.Request,
+	j recoveryJournal,
+	run store.RunRecord,
+	retired map[string]time.Time,
+	inspect bool,
+) (failureItem, model.Definition) {
+	item := failureItem{
+		ID:         run.WorkflowID,
+		Run:        run.TemporalRunID,
+		Definition: run.DefinitionID,
+		Version:    run.DefinitionVersion,
+		Name:       run.DefinitionID,
+		FailedAt:   failureTime(run),
+		Error:      runfailure.Unknown().Message,
+		Status:     "unresolved",
+		Effects:    []string{},
+		Count:      len(j.Chains[chainKey(run)]),
+	}
 	if run.State != nil && run.State.CurrentStep != nil {
 		item.Step = run.State.CurrentStep.ID
 		item.Error = "The workflow step failed."
@@ -140,7 +173,8 @@ func (s *Server) failure(r *http.Request, j recoveryJournal, run store.RunRecord
 	case err != nil || d.Version != run.DefinitionVersion || d.Kind == "child" || item.First == "":
 		item.Block = "The published main workflow is unavailable."
 	case run.TriggerType != "manual":
-		item.Block = "Only Studio manual runs can be restarted. The original trigger or service grant cannot be reproduced."
+		item.Block = "Only Studio manual runs can be restarted. The original trigger or " +
+			"service grant cannot be reproduced."
 	case run.TemporalRunID == "":
 		item.Block = "The original execution ID is missing."
 	case item.Count >= p.Max:
@@ -154,7 +188,8 @@ func (s *Server) failure(r *http.Request, j recoveryJournal, run store.RunRecord
 	case inspect && (p.Enabled || p.Retry || p.Correct) && !s.verifiedHistory(r, run, d):
 		item.Block = "Original Temporal history is unavailable, changed or incompatible."
 	}
-	item.CanCorrect = inspect && operationsStaff(r) && p.Correct && item.Block == "" && len(item.Effects) == 0
+	item.CanCorrect = inspect && operationsStaff(r) && p.Correct && item.Block == "" &&
+		len(item.Effects) == 0
 	item.RetryBlock = item.Block
 	if item.Block == "" {
 		if len(item.Effects) > 0 {
@@ -171,6 +206,7 @@ func (s *Server) failure(r *http.Request, j recoveryJournal, run store.RunRecord
 	}
 	return item, d
 }
+
 func (s *Server) verifiedHistory(r *http.Request, run store.RunRecord, d model.Definition) bool {
 	if s.temporal == nil {
 		return false
@@ -182,18 +218,34 @@ func (s *Server) verifiedHistory(r *http.Request, run store.RunRecord, d model.D
 		return false
 	}
 	info := desc.GetWorkflowExecutionInfo()
-	if info.GetExecution().GetRunId() != run.TemporalRunID || info.GetStatus() != enum.WORKFLOW_EXECUTION_STATUS_FAILED {
+	if info.GetExecution().GetRunId() != run.TemporalRunID ||
+		info.GetStatus() != enum.WORKFLOW_EXECUTION_STATUS_FAILED {
 		return false
 	}
 	input, ok := s.recoveryStart(ctx, run.WorkflowID, run.TemporalRunID)
 	if !ok {
 		return false
 	}
-	return input.TeamID == r.Header.Get("X-Runloom-Team") && input.Source == "manual" && !input.IsTest && input.ParentWorkflowID == "" && len(input.InheritedHooks) == 0 && len(input.Definitions) == 0 && recoveryHash(input.Input) == recoveryHash(run.Input) && recoveryHash(input.Definition) == recoveryHash(d)
+	return input.TeamID == r.Header.Get("X-Runloom-Team") && input.Source == "manual" &&
+		!input.IsTest &&
+		input.ParentWorkflowID == "" &&
+		len(input.InheritedHooks) == 0 &&
+		len(input.Definitions) == 0 &&
+		recoveryHash(input.Input) == recoveryHash(run.Input) &&
+		recoveryHash(input.Definition) == recoveryHash(d)
 }
 
-func (s *Server) recoveryStart(ctx context.Context, workflowID, runID string) (input model.RunInput, ok bool) {
-	it := s.temporal.GetWorkflowHistory(ctx, workflowID, runID, false, enum.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+func (s *Server) recoveryStart(
+	ctx context.Context,
+	workflowID, runID string,
+) (input model.RunInput, ok bool) {
+	it := s.temporal.GetWorkflowHistory(
+		ctx,
+		workflowID,
+		runID,
+		false,
+		enum.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT,
+	)
 	if !it.HasNext() {
 		return input, false
 	}
@@ -204,7 +256,8 @@ func (s *Server) recoveryStart(ctx context.Context, workflowID, runID string) (i
 	start := event.GetWorkflowExecutionStartedEventAttributes()
 	dc, err := protection.DataConverter()
 
-	if err != nil || start.GetWorkflowType().GetName() != "RunloomWorkflow" || dc.FromPayloads(start.GetInput(), &input) != nil {
+	if err != nil || start.GetWorkflowType().GetName() != "RunloomWorkflow" ||
+		dc.FromPayloads(start.GetInput(), &input) != nil {
 		return input, false
 	}
 	return input, true
@@ -217,6 +270,7 @@ func operationsError(w http.ResponseWriter, err error) {
 	}
 	writeError(w, 503, errors.New("operations unavailable"))
 }
+
 func (s *Server) operationsList(w http.ResponseWriter, r *http.Request) {
 	j, _, err := s.readJournal(r.Context())
 	if err != nil {
@@ -271,19 +325,26 @@ func (s *Server) operationsList(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{"items": items, "next": next})
 }
-func (s *Server) original(w http.ResponseWriter, r *http.Request, j recoveryJournal) (store.RunRecord, bool) {
+
+func (s *Server) original(
+	w http.ResponseWriter,
+	r *http.Request,
+	j recoveryJournal,
+) (store.RunRecord, bool) {
 	id := r.PathValue("id")
 	linked := j.Links[id]
 	if linked != "" {
 		id = j.Actions[linked].Original
 	}
 	run, err := s.modules.Runs.GetRun(id)
-	if err != nil || !originalFailure(run) || !operationsAccess(r, j.policy(run)) || linked != "" && j.Actions[linked].OriginalRun != run.TemporalRunID {
+	if err != nil || !originalFailure(run) || !operationsAccess(r, j.policy(run)) ||
+		linked != "" && j.Actions[linked].OriginalRun != run.TemporalRunID {
 		writeError(w, 404, errors.New("failure unavailable"))
 		return run, false
 	}
 	return run, true
 }
+
 func (s *Server) operationDetail(w http.ResponseWriter, r *http.Request) {
 	j, _, err := s.readJournal(r.Context())
 	if err != nil {
@@ -312,7 +373,11 @@ func (s *Server) operationDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item, _ := s.failure(r, j, run, retired, true)
-	detail := failureDetail{failureItem: item, History: []recoveryAttempt{}, CanResolve: operationsStaff(r) && !j.latest(run).closed() && !j.latest(run).active()}
+	detail := failureDetail{
+		failureItem: item,
+		History:     []recoveryAttempt{},
+		CanResolve:  operationsStaff(r) && !j.latest(run).closed() && !j.latest(run).active(),
+	}
 	if run.State != nil {
 		detail.Children = run.State.ChildWorkflows
 	}

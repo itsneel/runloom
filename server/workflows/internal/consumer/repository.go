@@ -13,17 +13,20 @@ import (
 	"sync"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/protection"
-	"github.com/itsneel/runloom/workflows/internal/recordset"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/itsneel/runloom/workflows/internal/protection"
+	"github.com/itsneel/runloom/workflows/internal/recordset"
 )
 
-var ErrNotFound = errors.New("consumer document not found")
-var fileMu sync.Mutex // filesystem driver supports one API process only
-var keyPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,200}$`)
+var (
+	ErrNotFound = errors.New("consumer document not found")
+	fileMu      sync.Mutex // filesystem driver supports one API process only
+	keyPattern  = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,200}$`)
+)
 
 type Repository interface {
 	Read(context.Context, string, any) (int64, error)
@@ -85,7 +88,10 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 			c.Disconnect(ctx)
 			return nil, err
 		}
-		if _, err = r.collection.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}}}); err != nil {
+		if _, err = r.collection.Indexes().
+			CreateOne(ctx, mongo.IndexModel{
+				Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}},
+			}); err != nil {
 			c.Disconnect(ctx)
 			return nil, err
 		}
@@ -96,7 +102,7 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 		r.admissions = &mongoAdmissions{r}
 	case "", "file":
 		r.dir = filepath.Join(dir, "_consumers")
-		if err := os.MkdirAll(r.dir, 0700); err != nil {
+		if err := os.MkdirAll(r.dir, 0o700); err != nil {
 			return nil, err
 		}
 		r.fileCache = map[string]*fileAccount{}
@@ -118,7 +124,8 @@ func (r *repository) read(ctx context.Context, key string) (document, error) {
 	if err == nil {
 		err = json.Unmarshal(raw, &d)
 	}
-	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, mongo.ErrNoDocuments) || errors.Is(err, os.ErrNotExist) {
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, mongo.ErrNoDocuments) ||
+		errors.Is(err, os.ErrNotExist) {
 		err = ErrNotFound
 	}
 	return d, err
@@ -210,28 +217,44 @@ func (r *repository) IsPruned(ctx context.Context, clientID, runID string) (bool
 	return r.admissions.IsPruned(ctx, clientID, runID)
 }
 
-func (r *repository) Reserve(ctx context.Context, clientID string, run Run, limit int) (Run, Reservation, error) {
+func (r *repository) Reserve(
+	ctx context.Context,
+	clientID string,
+	run Run,
+	limit int,
+) (Run, Reservation, error) {
 	if err := checkKeys(ctx, clientID, run.ID); err != nil {
 		return Run{}, 0, err
 	}
 	return r.admissions.Reserve(ctx, clientID, run, limit)
 }
 
-func (r *repository) Update(ctx context.Context, clientID, runID string, fn func(*Run) error) (Run, error) {
+func (r *repository) Update(
+	ctx context.Context,
+	clientID, runID string,
+	fn func(*Run) error,
+) (Run, error) {
 	if err := checkKeys(ctx, clientID, runID); err != nil {
 		return Run{}, err
 	}
 	return r.admissions.Update(ctx, clientID, runID, fn)
 }
 
-func (r *repository) Settle(ctx context.Context, clientID, runID, status, temporalRunID string) (bool, error) {
+func (r *repository) Settle(
+	ctx context.Context,
+	clientID, runID, status, temporalRunID string,
+) (bool, error) {
 	if err := checkKeys(ctx, clientID, runID); err != nil {
 		return false, err
 	}
 	return r.admissions.Settle(ctx, clientID, runID, status, temporalRunID)
 }
 
-func (r *repository) ReleaseUnattempted(ctx context.Context, clientID, runID string, createdAt time.Time) (bool, error) {
+func (r *repository) ReleaseUnattempted(
+	ctx context.Context,
+	clientID, runID string,
+	createdAt time.Time,
+) (bool, error) {
 	if err := checkKeys(ctx, clientID, runID); err != nil {
 		return false, err
 	}
@@ -255,7 +278,12 @@ func (r *repository) Touch(ctx context.Context, clientID string, ids []string) e
 	return r.admissions.Touch(ctx, clientID, ids)
 }
 
-func (r *repository) List(ctx context.Context, clientID string, afterSeq int64, limit int) ([]Run, error) {
+func (r *repository) List(
+	ctx context.Context,
+	clientID string,
+	afterSeq int64,
+	limit int,
+) ([]Run, error) {
 	if err := checkKeys(ctx, clientID); err != nil {
 		return nil, err
 	}
@@ -269,14 +297,23 @@ func (r *repository) ActiveClients(ctx context.Context, limit int) ([]string, er
 	return r.admissions.ActiveClients(ctx, limit)
 }
 
-func (r *repository) Claim(ctx context.Context, clientID string, every time.Duration) (bool, error) {
+func (r *repository) Claim(
+	ctx context.Context,
+	clientID string,
+	every time.Duration,
+) (bool, error) {
 	if err := checkKeys(ctx, clientID); err != nil {
 		return false, err
 	}
 	return r.admissions.Claim(ctx, clientID, every)
 }
 
-func (r *repository) Hit(ctx context.Context, clientID string, minute int64, limit int) (bool, error) {
+func (r *repository) Hit(
+	ctx context.Context,
+	clientID string,
+	minute int64,
+	limit int,
+) (bool, error) {
 	if err := checkKeys(ctx, clientID); err != nil {
 		return false, err
 	}

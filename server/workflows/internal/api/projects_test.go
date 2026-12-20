@@ -6,8 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 func TestProjectAPI(t *testing.T) {
@@ -37,7 +38,9 @@ func TestProjectAPI(t *testing.T) {
 	call("POST", "/api/v1/studio/projects", `{"name":"Invalid", "unknown":true}`, "", 400)
 	call("POST", "/api/v1/studio/projects/"+project.ID+"/rename", `{"name":"Operations"}`, "", 200)
 	call("POST", "/api/v1/studio/projects/missing/rename", `{"name":"Missing"}`, "", 404)
-	definition := `{"schema_version":"1.0","id":"project-flow","name":"Project workflow","trigger":{"type":"manual"},"steps":[{"id":"echo","type":"activity","activity":"runloom.echo"}]}`
+	definition := `{"schema_version":"1.0","id":"project-flow","name":"Project workflow",` +
+		`"trigger":{"type":"manual"},"steps":[{"id":"echo","type":"activity",` +
+		`"activity":"runloom.echo"}]}`
 	call("POST", "/api/v1/studio/definitions", definition, "missing", 404)
 	call("GET", "/api/v1/studio/definitions/project-flow?version=0", "", "", 404)
 	call("POST", "/api/v1/studio/definitions", definition, project.ID, 200)
@@ -50,11 +53,35 @@ func TestProjectAPI(t *testing.T) {
 	response = call("GET", "/api/v1/studio/definitions?project_id=default", "", "", 200)
 	require.JSONEq(t, `[]`, response.Body.String())
 	call("POST", "/api/v1/studio/definitions/project-flow/publish", `{}`, "", 200)
-	before := call("GET", "/api/v1/studio/definitions/project-flow?version=1", "", "", 200).Body.String()
-	call("POST", "/api/v1/studio/definitions/project-flow/project", `{"project_id":"default"}`, "", 200)
-	call("POST", "/api/v1/studio/definitions/project-flow/project", `{"project_id":"missing"}`, "", 404)
+	before := call(
+		"GET",
+		"/api/v1/studio/definitions/project-flow?version=1",
+		"",
+		"",
+		200,
+	).Body.String()
+	call(
+		"POST",
+		"/api/v1/studio/definitions/project-flow/project",
+		`{"project_id":"default"}`,
+		"",
+		200,
+	)
+	call(
+		"POST",
+		"/api/v1/studio/definitions/project-flow/project",
+		`{"project_id":"missing"}`,
+		"",
+		404,
+	)
 	call("POST", "/api/v1/studio/definitions/missing/project", `{"project_id":"default"}`, "", 404)
-	after := call("GET", "/api/v1/studio/definitions/project-flow?version=1", "", "", 200).Body.String()
+	after := call(
+		"GET",
+		"/api/v1/studio/definitions/project-flow?version=1",
+		"",
+		"",
+		200,
+	).Body.String()
 	require.JSONEq(t, before, after)
 	response = call("GET", "/api/v1/studio/definitions?project_id=default", "", "", 200)
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &definitions))

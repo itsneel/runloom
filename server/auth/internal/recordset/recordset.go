@@ -21,11 +21,13 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/writeconcern"
 )
 
-type Records map[string]json.RawMessage
-type Repository interface {
-	Read(context.Context) (Records, int64, error)
-	Swap(context.Context, int64, Records) (bool, error)
-}
+type (
+	Records    map[string]json.RawMessage
+	Repository interface {
+		Read(context.Context) (Records, int64, error)
+		Swap(context.Context, int64, Records) (bool, error)
+	}
+)
 
 // Encode stores each map member and array element as a separate record. No
 // unbounded audit/history array is stored inside an entity document.
@@ -130,8 +132,10 @@ type postgres struct {
 
 func Postgres(db *sql.DB, scope string) Repository { return &postgres{db, scope} }
 
-const Schema = `CREATE TABLE IF NOT EXISTS runloom_entity_heads(scope TEXT PRIMARY KEY, revision BIGINT NOT NULL);
-CREATE TABLE IF NOT EXISTS runloom_entity_records(scope TEXT NOT NULL, key TEXT NOT NULL, body JSONB NOT NULL, PRIMARY KEY(scope,key));`
+const Schema = `CREATE TABLE IF NOT EXISTS runloom_entity_heads(scope TEXT PRIMARY KEY, ` +
+	`revision BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS runloom_entity_records(scope TEXT NOT NULL, key TEXT NOT NULL, body ` +
+	`JSONB NOT NULL, PRIMARY KEY(scope,key));`
 
 func (p *postgres) Read(ctx context.Context) (Records, int64, error) {
 	tx, err := p.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
@@ -140,14 +144,23 @@ func (p *postgres) Read(ctx context.Context) (Records, int64, error) {
 	}
 	defer tx.Rollback()
 	var revision int64
-	err = tx.QueryRowContext(ctx, `SELECT revision FROM runloom_entity_heads WHERE scope=$1`, p.scope).Scan(&revision)
+	err = tx.QueryRowContext(
+		ctx,
+		`SELECT revision FROM runloom_entity_heads WHERE scope=$1`,
+		p.scope,
+	).
+		Scan(&revision)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Records{}, 0, nil
 	}
 	if err != nil {
 		return nil, 0, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT key,body FROM runloom_entity_records WHERE scope=$1`, p.scope)
+	rows, err := tx.QueryContext(
+		ctx,
+		`SELECT key,body FROM runloom_entity_records WHERE scope=$1`,
+		p.scope,
+	)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -175,11 +188,20 @@ func (p *postgres) Swap(ctx context.Context, revision int64, records Records) (b
 		return false, err
 	}
 	defer tx.Rollback()
-	_, err = tx.ExecContext(ctx, `INSERT INTO runloom_entity_heads(scope,revision) VALUES($1,0) ON CONFLICT DO NOTHING`, p.scope)
+	_, err = tx.ExecContext(
+		ctx,
+		`INSERT INTO runloom_entity_heads(scope,revision) VALUES($1,0) ON CONFLICT DO NOTHING`,
+		p.scope,
+	)
 	if err != nil {
 		return false, err
 	}
-	r, err := tx.ExecContext(ctx, `UPDATE runloom_entity_heads SET revision=revision+1 WHERE scope=$1 AND revision=$2`, p.scope, revision)
+	r, err := tx.ExecContext(
+		ctx,
+		`UPDATE runloom_entity_heads SET revision=revision+1 WHERE scope=$1 AND revision=$2`,
+		p.scope,
+		revision,
+	)
 	if err != nil {
 		return false, err
 	}
@@ -187,7 +209,11 @@ func (p *postgres) Swap(ctx context.Context, revision int64, records Records) (b
 	if err != nil || n != 1 {
 		return false, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT key,body FROM runloom_entity_records WHERE scope=$1`, p.scope)
+	rows, err := tx.QueryContext(
+		ctx,
+		`SELECT key,body FROM runloom_entity_records WHERE scope=$1`,
+		p.scope,
+	)
 	if err != nil {
 		return false, err
 	}
@@ -210,13 +236,25 @@ func (p *postgres) Swap(ctx context.Context, revision int64, records Records) (b
 		if equal(previous[key], raw) {
 			continue
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO runloom_entity_records(scope,key,body) VALUES($1,$2,$3) ON CONFLICT(scope,key) DO UPDATE SET body=EXCLUDED.body`, p.scope, key, []byte(raw)); err != nil {
+		if _, err = tx.ExecContext(
+			ctx,
+			`INSERT INTO runloom_entity_records(scope,key,body) VALUES($1,$2,$3) ON `+
+				`CONFLICT(scope,key) DO UPDATE SET body=EXCLUDED.body`,
+			p.scope,
+			key,
+			[]byte(raw),
+		); err != nil {
 			return false, err
 		}
 	}
 	for key := range previous {
 		if _, ok := records[key]; !ok {
-			if _, err = tx.ExecContext(ctx, `DELETE FROM runloom_entity_records WHERE scope=$1 AND key=$2`, p.scope, key); err != nil {
+			if _, err = tx.ExecContext(
+				ctx,
+				`DELETE FROM runloom_entity_records WHERE scope=$1 AND key=$2`,
+				p.scope,
+				key,
+			); err != nil {
 				return false, err
 			}
 		}
@@ -256,14 +294,24 @@ type document struct {
 	Body     string `bson:"body"`
 }
 
-func (m *mongoRepository) transaction(ctx context.Context, fn func(context.Context) (any, error)) (any, error) {
+func (m *mongoRepository) transaction(
+	ctx context.Context,
+	fn func(context.Context) (any, error),
+) (any, error) {
 	session, err := m.client.StartSession()
 	if err != nil {
 		return nil, err
 	}
 	defer session.EndSession(ctx)
-	return session.WithTransaction(ctx, fn, options.Transaction().SetReadConcern(readconcern.Snapshot()).SetWriteConcern(writeconcern.Majority()))
+	return session.WithTransaction(
+		ctx,
+		fn,
+		options.Transaction().
+			SetReadConcern(readconcern.Snapshot()).
+			SetWriteConcern(writeconcern.Majority()),
+	)
 }
+
 func (m *mongoRepository) read(ctx context.Context) (Records, int64, error) {
 	var head document
 	err := m.collection.FindOne(ctx, bson.M{"_id": m.scope + "/head"}).Decode(&head)
@@ -288,6 +336,7 @@ func (m *mongoRepository) read(ctx context.Context) (Records, int64, error) {
 	}
 	return result, head.Revision, cursor.Err()
 }
+
 func (m *mongoRepository) Read(ctx context.Context) (Records, int64, error) {
 	var records Records
 	var revision int64
@@ -304,12 +353,21 @@ var conflict = errors.New("record revision conflict")
 func (m *mongoRepository) Swap(ctx context.Context, revision int64, records Records) (bool, error) {
 	// Head creation is independently idempotent; all entity changes commit with
 	// the revision in the transaction. MongoDB must be a replica set.
-	_, err := m.collection.UpdateOne(ctx, bson.M{"_id": m.scope + "/head"}, bson.M{"$setOnInsert": document{ID: m.scope + "/head", Scope: m.scope}}, options.UpdateOne().SetUpsert(true))
+	_, err := m.collection.UpdateOne(
+		ctx,
+		bson.M{"_id": m.scope + "/head"},
+		bson.M{"$setOnInsert": document{ID: m.scope + "/head", Scope: m.scope}},
+		options.UpdateOne().SetUpsert(true),
+	)
 	if err != nil {
 		return false, err
 	}
 	_, err = m.transaction(ctx, func(ctx context.Context) (any, error) {
-		r, err := m.collection.UpdateOne(ctx, bson.M{"_id": m.scope + "/head", "revision": revision}, bson.M{"$inc": bson.M{"revision": 1}})
+		r, err := m.collection.UpdateOne(
+			ctx,
+			bson.M{"_id": m.scope + "/head", "revision": revision},
+			bson.M{"$inc": bson.M{"revision": 1}},
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -325,14 +383,22 @@ func (m *mongoRepository) Swap(ctx context.Context, revision int64, records Reco
 				continue
 			}
 			id := m.scope + "/record/" + key
-			_, err = m.collection.ReplaceOne(ctx, bson.M{"_id": id}, document{ID: id, Scope: m.scope, Key: key, Body: string(raw)}, options.Replace().SetUpsert(true))
+			_, err = m.collection.ReplaceOne(
+				ctx,
+				bson.M{"_id": id},
+				document{ID: id, Scope: m.scope, Key: key, Body: string(raw)},
+				options.Replace().SetUpsert(true),
+			)
 			if err != nil {
 				return nil, err
 			}
 		}
 		for key := range previous {
 			if _, ok := records[key]; !ok {
-				if _, err = m.collection.DeleteOne(ctx, bson.M{"_id": m.scope + "/record/" + key}); err != nil {
+				if _, err = m.collection.DeleteOne(
+					ctx,
+					bson.M{"_id": m.scope + "/record/" + key},
+				); err != nil {
 					return nil, err
 				}
 			}

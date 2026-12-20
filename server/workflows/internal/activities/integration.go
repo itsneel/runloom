@@ -4,13 +4,17 @@ import (
 	"context"
 	"fmt"
 
+	"go.temporal.io/sdk/temporal"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"go.temporal.io/sdk/temporal"
 )
 
-func (a *HTTP) Integration(ctx context.Context, input model.IntegrationInput) (map[string]any, error) {
+func (a *HTTP) Integration(
+	ctx context.Context,
+	input model.IntegrationInput,
+) (map[string]any, error) {
 	request, err := definition.BuildIntegration(input.Integration)
 	if err != nil {
 		return nil, temporal.NewNonRetryableApplicationError(err.Error(), "InvalidIntegration", nil)
@@ -23,8 +27,15 @@ func (a *HTTP) Integration(ctx context.Context, input model.IntegrationInput) (m
 	if err != nil {
 		return nil, err
 	}
-	if err := definition.ValidateIntegrationResponse(input.Integration.Operation, output); err != nil {
-		return nil, temporal.NewNonRetryableApplicationError(err.Error(), "IntegrationRejected", nil)
+	if err := definition.ValidateIntegrationResponse(
+		input.Integration.Operation,
+		output,
+	); err != nil {
+		return nil, temporal.NewNonRetryableApplicationError(
+			err.Error(),
+			"IntegrationRejected",
+			nil,
+		)
 	}
 	return output, nil
 }
@@ -43,16 +54,24 @@ func (s SlackCredentials) Resolve(ctx context.Context, team, id string) (string,
 
 func (a *HTTP) TestSlack(ctx context.Context, team, id string) error {
 	caller := HTTP{Secrets: a.SlackConnections, client: a.client}
-	output, err := caller.Call(ctx, model.HTTPActivityInput{TeamID: team, Request: model.HTTPRequest{
-		Method: "POST", URL: "https://slack.com/api/auth.test",
-		SecretHeaders: map[string]model.SecretHeader{"Authorization": {Secret: id, Prefix: "Bearer "}},
-	}})
+	output, err := caller.Call(
+		ctx,
+		model.HTTPActivityInput{TeamID: team, Request: model.HTTPRequest{
+			Method: "POST",
+			URL:    "https://slack.com/api/auth.test",
+			SecretHeaders: map[string]model.SecretHeader{
+				"Authorization": {Secret: id, Prefix: "Bearer "},
+			},
+		}},
+	)
 	if err != nil {
 		return fmt.Errorf("could not verify the Slack connection: %w", err)
 	}
 	body, _ := output["body"].(map[string]any)
 	if body["ok"] != true {
-		return fmt.Errorf("Slack rejected the bot token; check that the app is installed and the token is active")
+		return fmt.Errorf(
+			"Slack rejected the bot token; check that the app is installed and the token is active",
+		)
 	}
 	return nil
 }

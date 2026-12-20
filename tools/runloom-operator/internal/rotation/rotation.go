@@ -72,7 +72,11 @@ func (s state) bundles() (map[string][]byte, error) {
 	}
 	result := map[string][]byte{}
 	for _, role := range servicetoken.Roles {
-		b := servicetoken.Bundle{Token: outgoing[role], Current: s.Current.trust(), Next: s.Next.trust()}
+		b := servicetoken.Bundle{
+			Token:   outgoing[role],
+			Current: s.Current.trust(),
+			Next:    s.Next.trust(),
+		}
 		if !b.ValidFor(role) {
 			return nil, errors.New("invalid credential state")
 		}
@@ -97,7 +101,10 @@ func seed(dir string) (tokens, error) {
 	for _, role := range servicetoken.Roles {
 		token, err := servicetoken.StaticToken(dir + "/" + role)
 		if err != nil || !trust.Accepts(role, token) {
-			return nil, fmt.Errorf("existing %s token missing or does not match trust registry", role)
+			return nil, fmt.Errorf(
+				"existing %s token missing or does not match trust registry",
+				role,
+			)
 		}
 		t[role] = token
 	}
@@ -231,7 +238,9 @@ func (p policy) reconcile(k store, now time.Time) (err error) {
 				return e
 			}
 			if len(v.Data) > 0 {
-				return errors.New("missing journal for existing service identities; restore from backup")
+				return errors.New(
+					"missing journal for existing service identities; restore from backup",
+				)
 			}
 		}
 		s.Phase = "stable"

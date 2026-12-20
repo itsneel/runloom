@@ -16,9 +16,13 @@ const DefaultProjectID = "default"
 
 var projectDefinitionID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
-var ErrProjectNotFound = errors.New("project not found in this team")
-var ErrProjectConflict = errors.New("a project with that name already exists")
-var ErrProjectName = errors.New("project name must contain 1 to 80 characters, without control characters")
+var (
+	ErrProjectNotFound = errors.New("project not found in this team")
+	ErrProjectConflict = errors.New("a project with that name already exists")
+	ErrProjectName     = errors.New(
+		"project name must contain 1 to 80 characters, without control characters",
+	)
+)
 
 type Project struct {
 	ID        string `json:"id" bson:"id"`
@@ -30,11 +34,15 @@ type Project struct {
 // Folder membership is team metadata, not part of an executable/versioned
 // definition. Moving a workflow never rewrites a published snapshot or run.
 type ProjectCatalog struct {
-	BudgetPolicies   map[string]budget.Policy `json:"budget_policies,omitempty" bson:"budget_policies,omitempty"`
-	BudgetChanges    []budget.Change          `json:"budget_changes,omitempty" bson:"budget_changes,omitempty"`
-	EditLocks        map[string]any           `json:"edit_locks,omitempty" bson:"edit_locks,omitempty"`
-	Projects         map[string]Project       `json:"projects" bson:"projects"`
-	WorkflowProjects map[string]string        `json:"workflow_projects" bson:"workflow_projects"`
+	//nolint:lll // Keep the JSON and BSON field names together in one struct tag.
+	BudgetPolicies map[string]budget.Policy `json:"budget_policies,omitempty" bson:"budget_policies,omitempty"`
+
+	BudgetChanges []budget.Change `json:"budget_changes,omitempty" bson:"budget_changes,omitempty"`
+
+	EditLocks map[string]any `json:"edit_locks,omitempty" bson:"edit_locks,omitempty"`
+
+	Projects         map[string]Project `json:"projects" bson:"projects"`
+	WorkflowProjects map[string]string  `json:"workflow_projects" bson:"workflow_projects"`
 }
 
 func newProjectScope(scope string) ProjectCatalog {
@@ -67,16 +75,27 @@ type projectStore struct {
 // ConfigurePolicyReferences supplies read-only workflow references to Management.
 // Policies remain locally committed; no remote service receives database access.
 
-func (s *projectStore) ConfigurePolicyReferences(get func(string, *int) (model.Definition, error), projects func(context.Context) (ProjectCatalog, error)) {
+func (s *projectStore) ConfigurePolicyReferences(
+	get func(string, *int) (model.Definition, error),
+	projects func(context.Context) (ProjectCatalog, error),
+) {
 	s.getDefinition = get
 	s.policyProjects = projects
 }
 
-func newProjectStore(read func(context.Context, string) (ProjectCatalog, int64, error), swap func(context.Context, string, int64, ProjectCatalog) (bool, error), get func(string, *int) (model.Definition, error)) *projectStore {
+func newProjectStore(
+	read func(context.Context, string) (ProjectCatalog, int64, error),
+	swap func(context.Context, string, int64, ProjectCatalog) (bool, error),
+	get func(string, *int) (model.Definition, error),
+) *projectStore {
 	return &projectStore{read: read, swap: swap, getDefinition: get}
 }
 
-func (s *projectStore) updateScope(ctx context.Context, scope string, change func(*ProjectCatalog) error) error {
+func (s *projectStore) updateScope(
+	ctx context.Context,
+	scope string,
+	change func(*ProjectCatalog) error,
+) error {
 	for attempt := 0; attempt < 32; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -103,6 +122,7 @@ func (s *projectStore) ProjectCatalog(ctx context.Context) (ProjectCatalog, erro
 	c, _, e := s.read(ctx, "policies")
 	return c, e
 }
+
 func (s *Store) readProjects(_ context.Context, scope string) (ProjectCatalog, int64, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -118,18 +138,29 @@ func (s *Store) readProjectsLocked(scope string) (ProjectCatalog, int64, error) 
 	return d.Body, d.Revision, err
 }
 
-func (s *Store) swapProjects(_ context.Context, scope string, revision int64, c ProjectCatalog) (bool, error) {
+func (s *Store) swapProjects(
+	_ context.Context,
+	scope string,
+	revision int64,
+	c ProjectCatalog,
+) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, current, err := s.readProjectsLocked(scope)
 	if err != nil || current != revision {
 		return false, err
 	}
-	err = s.writeJSON(filepath.Join(s.root, "_projects", scope+".json"), projectDocument{ID: scope, Revision: revision + 1, Body: c})
+	err = s.writeJSON(
+		filepath.Join(s.root, "_projects", scope+".json"),
+		projectDocument{ID: scope, Revision: revision + 1, Body: c},
+	)
 	return err == nil, err
 }
 
-func (s *PostgresStore) readProjects(ctx context.Context, scope string) (ProjectCatalog, int64, error) {
+func (s *PostgresStore) readProjects(
+	ctx context.Context,
+	scope string,
+) (ProjectCatalog, int64, error) {
 	c := newProjectScope(scope)
 	records, revision, err := recordset.Postgres(s.db, scope).Read(ctx)
 	if err == nil {
@@ -138,7 +169,12 @@ func (s *PostgresStore) readProjects(ctx context.Context, scope string) (Project
 	return c, revision, err
 }
 
-func (s *PostgresStore) swapProjects(ctx context.Context, scope string, revision int64, c ProjectCatalog) (bool, error) {
+func (s *PostgresStore) swapProjects(
+	ctx context.Context,
+	scope string,
+	revision int64,
+	c ProjectCatalog,
+) (bool, error) {
 	records, err := recordset.Encode(c)
 	if err != nil {
 		return false, err
@@ -146,7 +182,10 @@ func (s *PostgresStore) swapProjects(ctx context.Context, scope string, revision
 	return recordset.Postgres(s.db, scope).Swap(ctx, revision, records)
 }
 
-func (s *MongoStore) readProjects(ctx context.Context, scope string) (ProjectCatalog, int64, error) {
+func (s *MongoStore) readProjects(
+	ctx context.Context,
+	scope string,
+) (ProjectCatalog, int64, error) {
 	c := newProjectScope(scope)
 	records, revision, err := recordset.Mongo(s.client, s.projects, scope).Read(ctx)
 	if err == nil {
@@ -155,7 +194,12 @@ func (s *MongoStore) readProjects(ctx context.Context, scope string) (ProjectCat
 	return c, revision, err
 }
 
-func (s *MongoStore) swapProjects(ctx context.Context, scope string, revision int64, c ProjectCatalog) (bool, error) {
+func (s *MongoStore) swapProjects(
+	ctx context.Context,
+	scope string,
+	revision int64,
+	c ProjectCatalog,
+) (bool, error) {
 	records, err := recordset.Encode(c)
 	if err != nil {
 		return false, err

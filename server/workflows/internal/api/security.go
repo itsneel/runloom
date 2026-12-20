@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/store"
 )
@@ -46,6 +47,7 @@ func (w *auditResponse) WriteHeader(status int) {
 		w.status = status
 	}
 }
+
 func (w *auditResponse) Write(p []byte) (int, error) {
 	if w.status == 0 {
 		w.status = 200
@@ -70,7 +72,13 @@ func (s *Server) audited(mux *http.ServeMux) http.Handler {
 		s.auditRequest(w, r, route, mux)
 	})
 }
-func (s *Server) auditRequest(w http.ResponseWriter, r *http.Request, route string, next http.Handler) {
+
+func (s *Server) auditRequest(
+	w http.ResponseWriter,
+	r *http.Request,
+	route string,
+	next http.Handler,
+) {
 	if s.modules.Audits == nil {
 		writeError(w, 503, fmt.Errorf("security audit unavailable"))
 		return
@@ -78,7 +86,12 @@ func (s *Server) auditRequest(w http.ResponseWriter, r *http.Request, route stri
 	id := uuid.NewString()
 	w.Header().Set("X-Runloom-Request-ID", id)
 	actor := requestActor(r, "system")
-	event := store.AuditEvent{EventID: id, EventType: "security.request_authorized", Actor: actor, Payload: map[string]any{"request_id": id, "route": route, "method": r.Method}}
+	event := store.AuditEvent{
+		EventID:   id,
+		EventType: "security.request_authorized",
+		Actor:     actor,
+		Payload:   map[string]any{"request_id": id, "route": route, "method": r.Method},
+	}
 	if _, err := s.modules.Audits.AppendAudit(event); err != nil {
 		writeError(w, 503, fmt.Errorf("security audit unavailable"))
 		return
@@ -104,7 +117,12 @@ func (s *Server) auditRequest(w http.ResponseWriter, r *http.Request, route stri
 	}
 	event.EventID = uuid.NewString()
 	event.EventType = "security.request_completed"
-	event.Payload = map[string]any{"request_id": id, "route": route, "method": r.Method, "status": response.status}
+	event.Payload = map[string]any{
+		"request_id": id,
+		"route":      route,
+		"method":     r.Method,
+		"status":     response.status,
+	}
 	if _, err := s.modules.Audits.AppendAudit(event); err != nil {
 		log.Printf("security audit completion unavailable; request_id=%s outcome=unknown", id)
 		writeError(w, 503, fmt.Errorf("audit completion unavailable; operation may have completed"))

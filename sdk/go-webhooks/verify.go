@@ -17,7 +17,8 @@ import (
 func Verify(header http.Header, body []byte, secret string, now time.Time) bool {
 	id, stamp := header.Get("Webhook-Id"), header.Get("Webhook-Timestamp")
 	seconds, e := strconv.ParseInt(stamp, 10, 64)
-	if id == "" || e != nil || seconds < now.Unix()-300 || seconds > now.Unix()+300 || !strings.HasPrefix(secret, "whsec_") {
+	if id == "" || e != nil || seconds < now.Unix()-300 || seconds > now.Unix()+300 ||
+		!strings.HasPrefix(secret, "whsec_") {
 		return false
 	}
 	key, e := base64.StdEncoding.DecodeString(secret[6:])
@@ -47,7 +48,11 @@ func VerifyRunloom(header http.Header, body []byte, secret string, now time.Time
 	}
 	id, stamp := header.Get("Webhook-Id"), header.Get("Webhook-Timestamp")
 	seconds, err := strconv.ParseInt(stamp, 10, 64)
-	if id == "" || strings.ContainsAny(id, "., \t") || err != nil || strconv.FormatInt(seconds, 10) != stamp || seconds < now.Unix()-300 || seconds > now.Unix()+300 || !strings.HasPrefix(secret, "whsec_") {
+	if id == "" || strings.ContainsAny(id, "., \t") || err != nil ||
+		strconv.FormatInt(seconds, 10) != stamp ||
+		seconds < now.Unix()-300 ||
+		seconds > now.Unix()+300 ||
+		!strings.HasPrefix(secret, "whsec_") {
 		return false
 	}
 	key, err := base64.StdEncoding.DecodeString(secret[6:])

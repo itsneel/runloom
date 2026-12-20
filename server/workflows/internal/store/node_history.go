@@ -37,7 +37,13 @@ type NodeHistory map[string]NodeRecord
 
 // Only the node's own configuration contributes to its fingerprint. Layout,
 // sibling ordering, and changes to a nested step have independent histories.
-func nextNodeHistory(previous NodeHistory, d model.Definition, stamp NodeStamp, legacy bool, renames map[string]string) NodeHistory {
+func nextNodeHistory(
+	previous NodeHistory,
+	d model.Definition,
+	stamp NodeStamp,
+	legacy bool,
+	renames map[string]string,
+) NodeHistory {
 	next := NodeHistory{}
 	ambiguous := map[string]bool{}
 	add := func(key string, config any) {
@@ -126,7 +132,19 @@ func commitNodes(prev NodeHistory, c DefinitionCommit, meta CommitMeta) NodeHist
 	}
 	// A pre-history draft can exist without any recorded commits.
 	firstSeen := prev == nil && !meta.newDefinition
-	return nextNodeHistory(prev, *c.Body, NodeStamp{Actor: c.Actor, Name: meta.ActorName, At: c.CreatedAt, Source: meta.Source, Origin: meta.Origin}, firstSeen, meta.Renames)
+	return nextNodeHistory(
+		prev,
+		*c.Body,
+		NodeStamp{
+			Actor:  c.Actor,
+			Name:   meta.ActorName,
+			At:     c.CreatedAt,
+			Source: meta.Source,
+			Origin: meta.Origin,
+		},
+		firstSeen,
+		meta.Renames,
+	)
 }
 
 func legacyNodes(prev NodeHistory, c DefinitionCommit) NodeHistory {

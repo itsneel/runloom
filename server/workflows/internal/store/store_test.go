@@ -5,8 +5,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func exampleDefinition(t *testing.T) model.Definition {
@@ -41,11 +42,19 @@ func TestDraftAndPublishedVersionsAreIndependent(t *testing.T) {
 	require.Equal(t, "Employee onboarding", stored.Name)
 	commits, err := definitions.ListCommits(value.ID, 10)
 	require.NoError(t, err)
-	require.Equal(t, []string{"publish", "save", "publish", "save"}, []string{commits[0].Kind, commits[1].Kind, commits[2].Kind, commits[3].Kind})
+	require.Equal(
+		t,
+		[]string{"publish", "save", "publish", "save"},
+		[]string{commits[0].Kind, commits[1].Kind, commits[2].Kind, commits[3].Kind},
+	)
 	source, err := definitions.GetCommit(value.ID, commits[3].CommitID)
 	require.NoError(t, err)
 	require.NotNil(t, source.Body)
-	restored, restoreCommit, err := definitions.RestoreCommit(value.ID, source.CommitID, CommitMeta{Actor: "reviewer", Message: "Restore original"})
+	restored, restoreCommit, err := definitions.RestoreCommit(
+		value.ID,
+		source.CommitID,
+		CommitMeta{Actor: "reviewer", Message: "Restore original"},
+	)
 	require.NoError(t, err)
 	require.Equal(t, 0, restored.Version)
 	require.Equal(t, "Employee onboarding", restored.Name)
@@ -67,7 +76,15 @@ func TestRunInputsStatusOutputAndAuditHistoryArePersisted(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotEmpty(t, run.CreatedAt)
-	_, err = values.AppendAudit(AuditEvent{WorkflowID: "run-1", DefinitionID: "employee-onboarding", EventType: "workflow.started", Actor: "webhook", Payload: map[string]any{"definition_version": 2}})
+	_, err = values.AppendAudit(
+		AuditEvent{
+			WorkflowID:   "run-1",
+			DefinitionID: "employee-onboarding",
+			EventType:    "workflow.started",
+			Actor:        "webhook",
+			Payload:      map[string]any{"definition_version": 2},
+		},
+	)
 	require.NoError(t, err)
 
 	state := &model.RunState{Status: "completed", Output: map[string]any{"ok": true}}

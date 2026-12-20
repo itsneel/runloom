@@ -4,19 +4,20 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-
-	"github.com/itsneel/runloom/workflows/internal/definition"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/itsneel/runloom/workflows/internal/definition"
+
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/access"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	enum "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
+
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 type recoveryRequest struct {
@@ -54,7 +55,8 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var p recoveryPolicy
-		if decodeStrictJSON(w, r, &p) != nil || p.Max < 1 || p.Max > 10 || p.Days < 1 || p.Days > 30 {
+		if decodeStrictJSON(w, r, &p) != nil || p.Max < 1 || p.Max > 10 || p.Days < 1 ||
+			p.Days > 30 {
 			writeError(w, 422, errors.New("choose 1–10 attempts and a 1–30 day window"))
 			return
 		}
@@ -85,7 +87,15 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 			operationsError(w, err)
 			return
 		}
-		s.audit(store.AuditEvent{Actor: actor, DefinitionID: run.DefinitionID, WorkflowID: run.WorkflowID, EventType: "recovery.policy_changed", Payload: map[string]any{"version": run.DefinitionVersion, "policy": p}})
+		s.audit(
+			store.AuditEvent{
+				Actor:        actor,
+				DefinitionID: run.DefinitionID,
+				WorkflowID:   run.WorkflowID,
+				EventType:    "recovery.policy_changed",
+				Payload:      map[string]any{"version": run.DefinitionVersion, "policy": p},
+			},
+		)
 		writeJSON(w, 200, p)
 		return
 	}
@@ -94,18 +104,38 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body recoveryRequest
-	if decodeStrictJSON(w, r, &body) != nil || body.Method != "correct" && body.Method != "restart" && body.Method != "retry" && body.Method != "resolve" {
-		writeError(w, 422, errors.New("choose original restart, corrected restart, failed-node retry or manual resolution"))
+	if decodeStrictJSON(w, r, &body) != nil ||
+		body.Method != "correct" && body.Method != "restart" && body.Method != "retry" &&
+			body.Method != "resolve" {
+		writeError(
+			w,
+			422,
+			errors.New(
+				"choose original restart, corrected restart, failed-node retry or manual "+
+					"resolution",
+			),
+		)
 		return
 	}
 	if body.Batch != "" {
-		if uid, e := uuid.Parse(body.Batch); e != nil || uid.String() != body.Batch || uid == uuid.Nil || (body.Method != "retry" && body.Method != "restart") {
-			writeError(w, 422, errors.New("a batch requires a valid ID and a retry or restart method"))
+		if uid, e := uuid.Parse(
+			body.Batch,
+		); e != nil || uid.String() != body.Batch || uid == uuid.Nil ||
+			(body.Method != "retry" && body.Method != "restart") {
+			writeError(
+				w,
+				422,
+				errors.New("a batch requires a valid ID and a retry or restart method"),
+			)
 			return
 		}
 	}
 	if (body.Method == "correct") != (body.Input != nil) {
-		writeError(w, 422, errors.New("only a corrected restart accepts a replacement input object"))
+		writeError(
+			w,
+			422,
+			errors.New("only a corrected restart accepts a replacement input object"),
+		)
 		return
 	}
 	if (body.Method == "correct" || body.Method == "resolve") && !operationsStaff(r) {
@@ -119,8 +149,16 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if action == "confirm" {
-		if body.Preview == "" || !cleanReason(body.Reason) || body.Method == "resolve" && !cleanReason(body.Evidence) || body.Method != "resolve" && body.Evidence != "" {
-			writeError(w, 422, errors.New("a reason and, for manual resolution, an evidence reference are required"))
+		if body.Preview == "" || !cleanReason(body.Reason) ||
+			body.Method == "resolve" && !cleanReason(body.Evidence) ||
+			body.Method != "resolve" && body.Evidence != "" {
+			writeError(
+				w,
+				422,
+				errors.New(
+					"a reason and, for manual resolution, an evidence reference are required",
+				),
+			)
 			return
 		}
 		if replayRecovery(w, j, run, actor, body) {
@@ -129,7 +167,12 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 		if body.Method != "resolve" {
 			// Serialize admission against publication and retirement without granting
 			// the operator access to a draft or an edit-lock token.
-			release, e := s.modules.Projects.BeginDefinitionWrite(r.Context(), run.DefinitionID, actor, "")
+			release, e := s.modules.Projects.BeginDefinitionWrite(
+				r.Context(),
+				run.DefinitionID,
+				actor,
+				"",
+			)
 			if e != nil {
 				s.recoveryConflict(w, r, run, actor, body)
 				return
@@ -181,8 +224,13 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 				writeError(w, 409, errChanged)
 				return
 			}
-			if definition.ValidateInput(d.InputSchema, body.Input) != nil || recoveryHash(body.Input) == recoveryHash(run.Input) {
-				writeError(w, 422, errors.New("provide different input matching the published schema"))
+			if definition.ValidateInput(d.InputSchema, body.Input) != nil ||
+				recoveryHash(body.Input) == recoveryHash(run.Input) {
+				writeError(
+					w,
+					422,
+					errors.New("provide different input matching the published schema"),
+				)
 				return
 			}
 			replacement = body.Input
@@ -201,7 +249,9 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	fingerprint := recoveryHash([]any{item, item.checkpoint, body.Method, body.Batch, input, j.policy(run), last.ID})
+	fingerprint := recoveryHash(
+		[]any{item, item.checkpoint, body.Method, body.Batch, input, j.policy(run), last.ID},
+	)
 	if fingerprint == "" {
 		operationsError(w, errChanged)
 		return
@@ -209,21 +259,49 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 	if action == "preview" {
 		id := uuid.NewString()
 		expiry := time.Now().UTC().Add(5 * time.Minute)
-		j.Previews[id] = recoveryPreview{Actor: actor, Original: run.WorkflowID, Run: run.TemporalRunID, Method: body.Method, Fingerprint: fingerprint, Until: expiry}
+		j.Previews[id] = recoveryPreview{
+			Actor:       actor,
+			Original:    run.WorkflowID,
+			Run:         run.TemporalRunID,
+			Method:      body.Method,
+			Fingerprint: fingerprint,
+			Until:       expiry,
+		}
 		if err = s.saveJournal(r.Context(), j, rev); err != nil {
 			operationsError(w, err)
 			return
 		}
-		writeJSON(w, 200, map[string]any{"preview": id, "expires": expiry, "plan": item, "method": body.Method})
+		writeJSON(
+			w,
+			200,
+			map[string]any{"preview": id, "expires": expiry, "plan": item, "method": body.Method},
+		)
 		return
 	}
 	preview, exists := j.Previews[body.Preview]
-	if !exists || preview.Actor != actor || preview.Original != run.WorkflowID || preview.Run != run.TemporalRunID || preview.Method != body.Method || preview.Fingerprint != fingerprint || !time.Now().Before(preview.Until) {
+	if !exists || preview.Actor != actor || preview.Original != run.WorkflowID ||
+		preview.Run != run.TemporalRunID ||
+		preview.Method != body.Method ||
+		preview.Fingerprint != fingerprint ||
+		!time.Now().Before(preview.Until) {
 		operationsError(w, errChanged)
 		return
 	}
 	now := time.Now().UTC()
-	a := recoveryAttempt{Batch: body.Batch, ID: body.Preview, Original: run.WorkflowID, OriginalRun: run.TemporalRunID, Definition: run.DefinitionID, Version: run.DefinitionVersion, Actor: actor, Created: now, Reason: body.Reason, Evidence: body.Evidence, Method: body.Method, PolicyRevision: j.policy(run).Revision}
+	a := recoveryAttempt{
+		Batch:          body.Batch,
+		ID:             body.Preview,
+		Original:       run.WorkflowID,
+		OriginalRun:    run.TemporalRunID,
+		Definition:     run.DefinitionID,
+		Version:        run.DefinitionVersion,
+		Actor:          actor,
+		Created:        now,
+		Reason:         body.Reason,
+		Evidence:       body.Evidence,
+		Method:         body.Method,
+		PolicyRevision: j.policy(run).Revision,
+	}
 	if body.Method == "resolve" {
 		a.Status = "manual"
 		a.Finished = &now
@@ -262,7 +340,12 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 	// an ambiguous reply leaves a durable intent for describe-only reconciliation.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 12*time.Second)
 	defer cancel()
-	opts := client.StartWorkflowOptions{ID: a.Workflow, TaskQueue: s.taskQueue, WorkflowIDReusePolicy: enum.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE, WorkflowExecutionErrorWhenAlreadyStarted: true}
+	opts := client.StartWorkflowOptions{
+		ID:                                       a.Workflow,
+		TaskQueue:                                s.taskQueue,
+		WorkflowIDReusePolicy:                    enum.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE,
+		WorkflowExecutionErrorWhenAlreadyStarted: true,
+	}
 	if input.Metadata != nil {
 		opts.TypedSearchAttributes = input.Metadata.SearchAttributes()
 	}
@@ -282,7 +365,13 @@ func (s *Server) operationAction(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 202, a)
 }
 
-func replayRecovery(w http.ResponseWriter, j recoveryJournal, r store.RunRecord, actor string, b recoveryRequest) bool {
+func replayRecovery(
+	w http.ResponseWriter,
+	j recoveryJournal,
+	r store.RunRecord,
+	actor string,
+	b recoveryRequest,
+) bool {
 	a, ok := j.Actions[b.Preview]
 	if !ok {
 		return false
@@ -291,14 +380,25 @@ func replayRecovery(w http.ResponseWriter, j recoveryJournal, r store.RunRecord,
 		operationsError(w, errChanged)
 		return true
 	}
-	if a.Batch != b.Batch || a.Original != r.WorkflowID || a.OriginalRun != r.TemporalRunID || a.Actor != actor || a.Method != b.Method || a.Reason != b.Reason || a.Evidence != b.Evidence {
+	if a.Batch != b.Batch || a.Original != r.WorkflowID || a.OriginalRun != r.TemporalRunID ||
+		a.Actor != actor ||
+		a.Method != b.Method ||
+		a.Reason != b.Reason ||
+		a.Evidence != b.Evidence {
 		operationsError(w, errChanged)
 	} else {
 		writeJSON(w, 200, a)
 	}
 	return true
 }
-func (s *Server) recoveryConflict(w http.ResponseWriter, r *http.Request, run store.RunRecord, actor string, b recoveryRequest) {
+
+func (s *Server) recoveryConflict(
+	w http.ResponseWriter,
+	r *http.Request,
+	run store.RunRecord,
+	actor string,
+	b recoveryRequest,
+) {
 	j, _, err := s.readJournal(r.Context())
 	if err != nil {
 		operationsError(w, err)
@@ -312,9 +412,28 @@ func (s *Server) recoveryConflict(w http.ResponseWriter, r *http.Request, run st
 		operationsError(w, errChanged)
 	}
 }
+
 func (s *Server) recoveryAudit(a recoveryAttempt) {
-	s.audit(store.AuditEvent{Actor: a.Actor, WorkflowID: a.Original, DefinitionID: a.Definition, EventType: "recovery." + a.Status, Payload: map[string]any{"attempt": a.ID, "batch_id": a.Batch, "original_run_id": a.OriginalRun, "workflow_id": a.Workflow, "run_id": a.Run, "version": a.Version, "method": a.Method, "revision": a.PolicyRevision}})
+	s.audit(
+		store.AuditEvent{
+			Actor:        a.Actor,
+			WorkflowID:   a.Original,
+			DefinitionID: a.Definition,
+			EventType:    "recovery." + a.Status,
+			Payload: map[string]any{
+				"attempt":         a.ID,
+				"batch_id":        a.Batch,
+				"original_run_id": a.OriginalRun,
+				"workflow_id":     a.Workflow,
+				"run_id":          a.Run,
+				"version":         a.Version,
+				"method":          a.Method,
+				"revision":        a.PolicyRevision,
+			},
+		},
+	)
 }
+
 func (s *Server) reconcileOperations(ctx context.Context) {
 	j, _, err := s.readJournal(ctx)
 	if err != nil {
@@ -326,6 +445,7 @@ func (s *Server) reconcileOperations(ctx context.Context) {
 		}
 	}
 }
+
 func (s *Server) syncRecovery(ctx context.Context, a recoveryAttempt) {
 	if !a.active() || s.temporal == nil {
 		return
@@ -368,12 +488,28 @@ func (s *Server) syncRecovery(ctx context.Context, a recoveryAttempt) {
 						return
 					}
 					start, ok := s.recoveryStart(ctx, a.Workflow, next.Run)
-					if !ok || start.Source != "recovery" || start.Definition.ID != a.Definition || start.Definition.Version != a.Version || j.Digests[a.ID] != inputDigest(a.ID, start.Input) {
+					if !ok || start.Source != "recovery" || start.Definition.ID != a.Definition ||
+						start.Definition.Version != a.Version ||
+						j.Digests[a.ID] != inputDigest(a.ID, start.Input) {
 						return
 					}
 					source.Input = start.Input
 				}
-				err := s.recordStarted(store.RunRecord{WorkflowID: a.Workflow, TemporalRunID: next.Run, TriggerType: "recovery", DefinitionID: a.Definition, DefinitionVersion: a.Version, Tags: source.Tags, Metadata: source.Metadata, Input: source.Input, TemporalStatus: "running", CreatedAt: a.Created.Format(time.RFC3339Nano)}, a.Actor)
+				err := s.recordStarted(
+					store.RunRecord{
+						WorkflowID:        a.Workflow,
+						TemporalRunID:     next.Run,
+						TriggerType:       "recovery",
+						DefinitionID:      a.Definition,
+						DefinitionVersion: a.Version,
+						Tags:              source.Tags,
+						Metadata:          source.Metadata,
+						Input:             source.Input,
+						TemporalStatus:    "running",
+						CreatedAt:         a.Created.Format(time.RFC3339Nano),
+					},
+					a.Actor,
+				)
 				if err != nil {
 					return
 				}

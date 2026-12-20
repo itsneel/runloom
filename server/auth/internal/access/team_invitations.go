@@ -65,7 +65,14 @@ func assignTeamMember(s *State, actor, org, team, email, role string, addOnly bo
 	t.Members[email] = m
 	o.Teams[team] = t
 	if newAccess {
-		invite := TeamInvitation{ID: uuid.NewString(), Org: org, Team: team, Email: email, OrgName: o.Name, TeamName: t.Name}
+		invite := TeamInvitation{
+			ID:       uuid.NewString(),
+			Org:      org,
+			Team:     team,
+			Email:    email,
+			OrgName:  o.Name,
+			TeamName: t.Name,
+		}
 		if s.TeamInvitations == nil {
 			s.TeamInvitations = map[string]TeamInvitation{}
 		}
@@ -75,7 +82,13 @@ func assignTeamMember(s *State, actor, org, team, email, role string, addOnly bo
 	return newAccess, nil
 }
 
-func (d *Directory) AddTeamMembers(ctx context.Context, u User, org, team string, emails []string, role string) (int, error) {
+func (d *Directory) AddTeamMembers(
+	ctx context.Context,
+	u User,
+	org, team string,
+	emails []string,
+	role string,
+) (int, error) {
 	if len(emails) == 0 || len(emails) > 100 {
 		return 0, invalid("select 1 to 100 members")
 	}

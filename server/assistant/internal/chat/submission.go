@@ -26,7 +26,11 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, c Conversation, 
 		body.Mode = "send"
 	}
 	if _, err := uuid.Parse(body.ID); err != nil || body.Content == "" || len(body.Content) > 8000 {
-		respond(w, 400, map[string]string{"detail": "Message must contain 1–8000 bytes and a UUID request_id."})
+		respond(
+			w,
+			400,
+			map[string]string{"detail": "Message must contain 1–8000 bytes and a UUID request_id."},
+		)
 		return
 	}
 	if body.Mode != "send" && body.Mode != "queue" && body.Mode != "stop_and_send" {
@@ -69,7 +73,13 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, c Conversation, 
 		}
 		active := c.ActiveIndex()
 		if active >= 0 && body.Mode == "send" {
-			respond(w, 409, map[string]string{"detail": "A response is active. Queue this message or stop and send."})
+			respond(
+				w,
+				409,
+				map[string]string{
+					"detail": "A response is active. Queue this message or stop and send.",
+				},
+			)
 			return
 		}
 		total := len(body.Content)
@@ -83,31 +93,66 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, c Conversation, 
 			}
 		}
 		if len(c.Jobs) >= 40 {
-			respond(w, 409, map[string]string{"code": "conversation_limit", "detail": "Conversation limit reached: 40 submissions per chat. Move unsent messages to a new chat to continue."})
+			respond(
+				w,
+				409,
+				map[string]string{
+					"code": "conversation_limit",
+					"detail": "Conversation limit reached: 40 submissions per chat. Move " +
+						"unsent messages to a new chat to continue.",
+				},
+			)
 			return
 		}
 		if total > 120000 {
-			respond(w, 409, map[string]string{"code": "conversation_size_limit", "detail": "Conversation size limit reached: 120,000 bytes. Move unsent messages to a new chat to continue."})
+			respond(
+				w,
+				409,
+				map[string]string{
+					"code": "conversation_size_limit",
+					"detail": "Conversation size limit reached: 120,000 bytes. Move unsent " +
+						"messages to a new chat to continue.",
+				},
+			)
 			return
 		}
 		if queued >= 10 && body.Mode != "stop_and_send" {
-			respond(w, 409, map[string]string{"code": "queue_limit", "detail": "Queue is full: 10 responses are waiting. Wait for a response to finish, then retry delivery."})
+			respond(
+				w,
+				409,
+				map[string]string{
+					"code": "queue_limit",
+					"detail": "Queue is full: 10 responses are waiting. Wait for a response to " +
+						"finish, then retry delivery.",
+				},
+			)
 			return
 		}
 		now := time.Now().UTC()
-		job := Job{SaveDraft: body.SaveDraft, ID: uuid.NewString(), RequestID: body.ID, Mode: body.Mode, Kind: "planning", Status: "queued", CreatedAt: now, UpdatedAt: now}
+		job := Job{
+			SaveDraft: body.SaveDraft,
+			ID:        uuid.NewString(),
+			RequestID: body.ID,
+			Mode:      body.Mode,
+			Kind:      "planning",
+			Status:    "queued",
+			CreatedAt: now,
+			UpdatedAt: now,
+		}
 		reply := ""
 		if s.Provider == nil {
 			job.Status = "completed"
 			reply = UnconfiguredReply
 			if body.SaveDraft {
 				job.Status = "failed"
-				job.Error = "Workflow generation requires a configured model provider. Ask an administrator to configure Lumi."
+				job.Error = "Workflow generation requires a configured model provider. Ask an " +
+					"administrator to configure Lumi."
 				reply = ""
 			}
 		} else {
 			job.Model = s.Provider.Model
-			if s.Authoring != nil && (scope.Workflow != "" || r.URL.Query().Get("authoring_version") == "2") {
+			if s.Authoring != nil &&
+				(scope.Workflow != "" || r.URL.Query().Get("authoring_version") == "2") {
 				context, err := s.Authoring.Context(r.Context(), r, scope)
 				if err != nil {
 					failure(w, err)
@@ -122,7 +167,8 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, c Conversation, 
 				}
 			} else if body.SaveDraft {
 				job.Status = "failed"
-				job.Error = "Workflow authoring context is unavailable. Reload Studio and check the Assistant service configuration."
+				job.Error = "Workflow authoring context is unavailable. Reload Studio and " +
+					"check the Assistant service configuration."
 			}
 		}
 		if active >= 0 && body.Mode == "stop_and_send" {
@@ -135,7 +181,11 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, c Conversation, 
 		} else {
 			c.Jobs = append(c.Jobs, job)
 		}
-		c.Messages = append(c.Messages, Message{uuid.NewString(), "user", body.Content, job.ID, now}, Message{uuid.NewString(), "assistant", reply, job.ID, now})
+		c.Messages = append(
+			c.Messages,
+			Message{uuid.NewString(), "user", body.Content, job.ID, now},
+			Message{uuid.NewString(), "assistant", reply, job.ID, now},
+		)
 		if len(c.Jobs) == 1 {
 			title := []rune(body.Content)
 			if len(title) > 70 {

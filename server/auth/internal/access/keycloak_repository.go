@@ -26,6 +26,7 @@ type keycloakRepository struct {
 func WithKeycloakOrganizations(base Repository, provider *KeycloakDirectory) Repository {
 	return &keycloakRepository{base: base, provider: provider}
 }
+
 func (r *keycloakRepository) Module(scope string) Repository {
 	if scope == "identity" {
 		return r
@@ -42,6 +43,7 @@ func projectionRevision(s State, revision int64) int64 {
 	hash := sha256.Sum256(raw)
 	return int64(binary.LittleEndian.Uint64(hash[:8]) & 0x7fffffffffffffff)
 }
+
 func (r *keycloakRepository) acquire(ctx context.Context) (State, int64, string, error) {
 	token := uuid.NewString()
 	for {
@@ -50,7 +52,10 @@ func (r *keycloakRepository) acquire(ctx context.Context) (State, int64, string,
 			return s, 0, "", err
 		}
 		if s.IdentityLease == nil || time.Now().After(s.IdentityLease.ExpiresAt) {
-			s.IdentityLease = &IdentityLease{Owner: token, ExpiresAt: time.Now().Add(2 * time.Minute)}
+			s.IdentityLease = &IdentityLease{
+				Owner:     token,
+				ExpiresAt: time.Now().Add(2 * time.Minute),
+			}
 			ok, err := r.base.Swap(ctx, rev, s)
 			if err != nil {
 				return s, 0, "", err
@@ -67,6 +72,7 @@ func (r *keycloakRepository) acquire(ctx context.Context) (State, int64, string,
 		}
 	}
 }
+
 func (r *keycloakRepository) release(token string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -82,6 +88,7 @@ func (r *keycloakRepository) release(token string) {
 		}
 	}
 }
+
 func bindings(s State) map[string]OrganizationBinding {
 	out := map[string]OrganizationBinding{}
 	for id, o := range s.Orgs {
@@ -89,6 +96,7 @@ func bindings(s State) map[string]OrganizationBinding {
 	}
 	return out
 }
+
 func (r *keycloakRepository) migrate(ctx context.Context) error {
 	r.migration.Lock()
 	defer r.migration.Unlock()
@@ -139,6 +147,7 @@ func (r *keycloakRepository) migrate(ctx context.Context) error {
 	r.migrated = true
 	return nil
 }
+
 func (r *keycloakRepository) ReadOwned(ctx context.Context) (State, int64, error) {
 	if err := r.migrate(ctx); err != nil {
 		return State{}, 0, err
@@ -154,6 +163,7 @@ func (r *keycloakRepository) ReadOwned(ctx context.Context) (State, int64, error
 	}
 	return s, projectionRevision(s, rev), nil
 }
+
 func (r *keycloakRepository) Read(ctx context.Context) (State, int64, error) {
 	s, rev, err := r.ReadOwned(ctx)
 	if err != nil {
@@ -173,6 +183,7 @@ func (r *keycloakRepository) Read(ctx context.Context) (State, int64, error) {
 	}
 	return s, rev, nil
 }
+
 func (r *keycloakRepository) Swap(ctx context.Context, revision int64, next State) (bool, error) {
 	base, baseRev, token, err := r.acquire(ctx)
 	if err != nil {
@@ -201,7 +212,9 @@ func (r *keycloakRepository) Swap(ctx context.Context, revision int64, next Stat
 	}
 	for id := range current.Orgs {
 		if _, ok := next.Orgs[id]; !ok {
-			return false, invalid("organization deletion requires an explicit operator lifecycle process")
+			return false, invalid(
+				"organization deletion requires an explicit operator lifecycle process",
+			)
 		}
 	}
 	// No provider records are copied into durable application metadata.

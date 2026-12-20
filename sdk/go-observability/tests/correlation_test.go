@@ -46,13 +46,17 @@ func TestCorrelationIngressValidation(t *testing.T) {
 				r.Header.Add(obs.RequestIDHeader, value)
 			}
 			var id string
-			h := middleware(t, tc.service, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				id = obs.RequestID(r.Context())
-				if r.Header.Get(obs.RequestIDHeader) != id {
-					t.Error("context/header mismatch")
-				}
-				w.WriteHeader(204)
-			}))
+			h := middleware(
+				t,
+				tc.service,
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					id = obs.RequestID(r.Context())
+					if r.Header.Get(obs.RequestIDHeader) != id {
+						t.Error("context/header mismatch")
+					}
+					w.WriteHeader(204)
+				}),
+			)
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, r)
 			if len(id) != 32 || w.Header().Get(obs.RequestIDHeader) != id || w.Code != 204 {
@@ -69,12 +73,17 @@ func TestCorrelationIngressValidation(t *testing.T) {
 }
 
 func TestCorrelationAcrossConcurrentThreeHopRequests(t *testing.T) {
-	auth := httptest.NewServer(middleware(t, "auth", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, obs.RequestID(r.Context()))
-	})))
+	auth := httptest.NewServer(
+		middleware(t, "auth", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, obs.RequestID(r.Context()))
+		})),
+	)
 	defer auth.Close()
 	proxy := func(base string) http.Handler {
-		client := &http.Client{Transport: obs.InternalTransport(nil, base), Timeout: 3 * time.Second}
+		client := &http.Client{
+			Transport: obs.InternalTransport(nil, base),
+			Timeout:   3 * time.Second,
+		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			req, _ := http.NewRequestWithContext(r.Context(), "GET", base, nil)
 			res, err := client.Do(req)
@@ -85,7 +94,8 @@ func TestCorrelationAcrossConcurrentThreeHopRequests(t *testing.T) {
 			}
 			defer res.Body.Close()
 			body, _ := io.ReadAll(res.Body)
-			if string(body) != obs.RequestID(r.Context()) || res.Header.Get(obs.RequestIDHeader) != string(body) {
+			if string(body) != obs.RequestID(r.Context()) ||
+				res.Header.Get(obs.RequestIDHeader) != string(body) {
 				t.Error("lost correlation across an internal hop")
 			}
 			_, _ = w.Write(body)
@@ -127,31 +137,47 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestTransportDoesNotLeakOrMutateHeaders(t *testing.T) {
-	for _, destination := range []string{"https://workflows.test", "https://external.test", "http://workflows.test", "https://workflows.test:8443"} {
+	for _, destination := range []string{
+		"https://workflows.test",
+		"https://external.test",
+		"http://workflows.test",
+		"https://workflows.test:8443",
+	} {
 		t.Run(destination, func(t *testing.T) {
-			h := middleware(t, "assistant", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				out, _ := http.NewRequestWithContext(r.Context(), "GET", destination, nil)
-				out.Header.Set(obs.RequestIDHeader, "must-be-replaced")
-				transport := obs.InternalTransport(roundTripFunc(func(actual *http.Request) (*http.Response, error) {
-					got := actual.Header.Get(obs.RequestIDHeader)
-					if destination == "https://workflows.test" {
-						if got != callerID {
-							t.Error("internal destination did not get context ID")
-						}
-					} else if got != "" {
-						t.Error("ID leaked across origin boundary")
+			h := middleware(
+				t,
+				"assistant",
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					out, _ := http.NewRequestWithContext(r.Context(), "GET", destination, nil)
+					out.Header.Set(obs.RequestIDHeader, "must-be-replaced")
+					transport := obs.InternalTransport(
+						roundTripFunc(func(actual *http.Request) (*http.Response, error) {
+							got := actual.Header.Get(obs.RequestIDHeader)
+							if destination == "https://workflows.test" {
+								if got != callerID {
+									t.Error("internal destination did not get context ID")
+								}
+							} else if got != "" {
+								t.Error("ID leaked across origin boundary")
+							}
+							return &http.Response{
+								StatusCode: 204,
+								Body:       http.NoBody,
+								Header:     make(http.Header),
+							}, nil
+						}),
+						"https://workflows.test",
+					)
+					res, err := transport.RoundTrip(out)
+					if err != nil {
+						t.Fatal(err)
 					}
-					return &http.Response{StatusCode: 204, Body: http.NoBody, Header: make(http.Header)}, nil
-				}), "https://workflows.test")
-				res, err := transport.RoundTrip(out)
-				if err != nil {
-					t.Fatal(err)
-				}
-				res.Body.Close()
-				if out.Header.Get(obs.RequestIDHeader) != "must-be-replaced" {
-					t.Error("transport mutated caller's request")
-				}
-			}))
+					res.Body.Close()
+					if out.Header.Get(obs.RequestIDHeader) != "must-be-replaced" {
+						t.Error("transport mutated caller's request")
+					}
+				}),
+			)
 			r := httptest.NewRequest("GET", "/", nil)
 			r.Header.Set(obs.RequestIDHeader, callerID)
 			h.ServeHTTP(httptest.NewRecorder(), r)
@@ -173,7 +199,10 @@ func TestCrossOriginRedirectStripsCorrelation(t *testing.T) {
 		http.Redirect(w, r, external.URL, http.StatusFound)
 	}))
 	defer internal.Close()
-	client := &http.Client{Transport: obs.InternalTransport(nil, internal.URL), Timeout: 3 * time.Second}
+	client := &http.Client{
+		Transport: obs.InternalTransport(nil, internal.URL),
+		Timeout:   3 * time.Second,
+	}
 	res, err := client.Get(internal.URL)
 	if err != nil {
 		t.Fatal(err)
@@ -184,15 +213,17 @@ func TestCrossOriginRedirectStripsCorrelation(t *testing.T) {
 func TestCorrelationKeepsSSEStreaming(t *testing.T) {
 	release := make(chan struct{})
 	sent := make(chan struct{})
-	server := httptest.NewServer(middleware(t, "assistant", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = io.WriteString(w, "data: first\n\n")
-		if err := http.NewResponseController(w).Flush(); err != nil {
-			t.Error(err)
-		}
-		close(sent)
-		<-release
-	})))
+	server := httptest.NewServer(
+		middleware(t, "assistant", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = io.WriteString(w, "data: first\n\n")
+			if err := http.NewResponseController(w).Flush(); err != nil {
+				t.Error(err)
+			}
+			close(sent)
+			<-release
+		})),
+	)
 	defer server.Close()
 	defer close(release)
 	client := &http.Client{Timeout: 3 * time.Second}

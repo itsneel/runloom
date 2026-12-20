@@ -26,7 +26,15 @@ func exerciseDirectory(t *testing.T, r Repository) {
 	if err = d.SetMember(ctx, owner, org, "", owner.Email, "", true); err == nil {
 		t.Fatal("last owner removed")
 	}
-	if err = d.SetMember(ctx, owner, org, "", "pending-owner@example.com", "owner", false); err != nil {
+	if err = d.SetMember(
+		ctx,
+		owner,
+		org,
+		"",
+		"pending-owner@example.com",
+		"owner",
+		false,
+	); err != nil {
 		t.Fatal(err)
 	}
 	if err = d.SetMember(ctx, owner, org, "", owner.Email, "member", false); err == nil {
@@ -48,13 +56,29 @@ func exerciseDirectory(t *testing.T, r Repository) {
 	if _, role := TeamRole(s, team, invitee.ID); role != "viewer" {
 		t.Fatal("invitation not accepted")
 	}
-	if err = d.SetMember(ctx, invitee, org, team, invitee.Email, "admin", false); err != ErrForbidden {
+	if err = d.SetMember(
+		ctx,
+		invitee,
+		org,
+		team,
+		invitee.Email,
+		"admin",
+		false,
+	); err != ErrForbidden {
 		t.Fatal("viewer escalated privileges")
 	}
 	if err = d.SetMember(ctx, owner, org, team, invitee.Email, "admin", false); err != nil {
 		t.Fatal(err)
 	}
-	if err = d.SetMember(ctx, invitee, org, "", invitee.Email, "owner", false); err != ErrForbidden {
+	if err = d.SetMember(
+		ctx,
+		invitee,
+		org,
+		"",
+		invitee.Email,
+		"owner",
+		false,
+	); err != ErrForbidden {
 		t.Fatal("team admin escalated organization role")
 	}
 	if err = d.SetMember(ctx, owner, org, "", invitee.Email, "", true); err != nil {
@@ -79,6 +103,7 @@ func exerciseDirectory(t *testing.T, r Repository) {
 		t.Fatal("stale state overwrite accepted", err)
 	}
 }
+
 func TestFileDirectory(t *testing.T) {
 	r, err := Open(context.Background(), "file", "", "", t.TempDir())
 	if err != nil {
@@ -118,14 +143,24 @@ func TestInvitationBindsOnlyCurrentVerifiedEmail(t *testing.T) {
 		t.Fatal("invitation bound wrong identity", err)
 	}
 }
+
 func TestDatabaseDirectory(t *testing.T) {
-	for _, test := range []struct{ driver, variable string }{{"postgres", "RUNLOOM_TEST_POSTGRES_URL"}, {"mongodb", "RUNLOOM_TEST_MONGODB_URL"}} {
+	for _, test := range []struct{ driver, variable string }{
+		{"postgres", "RUNLOOM_TEST_POSTGRES_URL"},
+		{"mongodb", "RUNLOOM_TEST_MONGODB_URL"},
+	} {
 		t.Run(test.driver, func(t *testing.T) {
 			url := os.Getenv(test.variable)
 			if url == "" {
 				t.Skip("disposable database URL not configured")
 			}
-			r, err := Open(context.Background(), test.driver, url, "runloom_access_test", t.TempDir())
+			r, err := Open(
+				context.Background(),
+				test.driver,
+				url,
+				"runloom_access_test",
+				t.TempDir(),
+			)
 			if err != nil {
 				t.Fatal(err)
 			}

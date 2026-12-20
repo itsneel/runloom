@@ -21,18 +21,25 @@ func parseDecisionCall(raw any) (*decisionCall, error) {
 		return nil, fmt.Errorf("decision context exceeds 256 KiB")
 	}
 	var c decisionCall
-	if json.Unmarshal(data, &c) != nil || (c.Mode != "single" && c.Mode != "multiple" && c.Mode != "agent") || c.Remaining < 0 || c.Remaining > 50 || len(c.Actions) == 0 || len(c.Actions) > 20 {
+	if json.Unmarshal(data, &c) != nil ||
+		(c.Mode != "single" && c.Mode != "multiple" && c.Mode != "agent") ||
+		c.Remaining < 0 ||
+		c.Remaining > 50 ||
+		len(c.Actions) == 0 ||
+		len(c.Actions) > 20 {
 		return nil, fmt.Errorf("invalid decision configuration")
 	}
 	seen := map[string]bool{}
 	for _, a := range c.Actions {
-		if a.ID == "" || len(a.ID) > 64 || seen[a.ID] || a.Description == "" || len(a.Description) > 2000 {
+		if a.ID == "" || len(a.ID) > 64 || seen[a.ID] || a.Description == "" ||
+			len(a.Description) > 2000 {
 			return nil, fmt.Errorf("invalid decision action catalogue")
 		}
 		seen[a.ID] = true
 	}
 	return &c, nil
 }
+
 func (c *decisionCall) ids() []string {
 	ids := make([]string, len(c.Actions))
 	for i, a := range c.Actions {

@@ -7,12 +7,13 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/access"
-	"github.com/itsneel/runloom/workflows/internal/mcp"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
 	enumspb "go.temporal.io/api/enums/v1"
+
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/mcp"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 func TestMCPTeamRunReads(t *testing.T) {
@@ -30,7 +31,15 @@ func TestMCPTeamRunReads(t *testing.T) {
 	// belonging to a different author and a run in a different team.
 	seed := func(b store.Backend, run, definition, date string, version int) {
 		t.Helper()
-		rec := store.RunRecord{WorkflowID: run, DefinitionID: definition, DefinitionVersion: version, TemporalStatus: "completed", TriggerType: "manual", CreatedAt: date + "T00:00:00Z", Input: map[string]any{"value": "private-input"}}
+		rec := store.RunRecord{
+			WorkflowID:        run,
+			DefinitionID:      definition,
+			DefinitionVersion: version,
+			TemporalStatus:    "completed",
+			TriggerType:       "manual",
+			CreatedAt:         date + "T00:00:00Z",
+			Input:             map[string]any{"value": "private-input"},
+		}
 		if version == 0 {
 			rec.TemporalRunID = documentedRun{}.GetRunID()
 			rec.TriggerType = "draft_test"
@@ -46,7 +55,15 @@ func TestMCPTeamRunReads(t *testing.T) {
 	seed(team.backend, "draft", "main", "2026-01-02", 0)
 	seed(team.backend, "sandbox", "child", "2026-01-03", 1)
 	seed(other.backend, "unrelated", "main", "2026-01-04", 1)
-	editor := mcp.Identity{ID: "personal", Role: "editor", Actor: "editor", Org: f.org, Team: f.team, Project: store.DefaultProjectID, Permissions: []string{"runs:read"}}
+	editor := mcp.Identity{
+		ID:          "personal",
+		Role:        "editor",
+		Actor:       "editor",
+		Org:         f.org,
+		Team:        f.team,
+		Project:     store.DefaultProjectID,
+		Permissions: []string{"runs:read"},
+	}
 	call := func(id mcp.Identity, tool string, args mcp.Arguments) (string, error) {
 		v, err := f.g.callMCP(ctx, id, mcp.Tool{Name: tool, Permission: "runs:read"}, args)
 		if err != nil {
@@ -60,7 +77,14 @@ func TestMCPTeamRunReads(t *testing.T) {
 		srv := httptest.NewServer(f.g)
 		defer srv.Close()
 		client := sdk.NewClient(&sdk.Implementation{Name: "editor-test", Version: "1"}, nil)
-		session, err := client.Connect(ctx, &sdk.StreamableClientTransport{Endpoint: srv.URL + "/api/v1/mcp", HTTPClient: &http.Client{Transport: mcpBearer("rlmcp_editor")}}, nil)
+		session, err := client.Connect(
+			ctx,
+			&sdk.StreamableClientTransport{
+				Endpoint:   srv.URL + "/api/v1/mcp",
+				HTTPClient: &http.Client{Transport: mcpBearer("rlmcp_editor")},
+			},
+			nil,
+		)
 		require.NoError(t, err)
 		defer session.Close()
 		invoke := func(tool string, args map[string]any, denied bool) string {
@@ -99,10 +123,21 @@ func TestMCPTeamRunReads(t *testing.T) {
 	t.Run("personal history", func(t *testing.T) {
 		raw, err := call(editor, "list_runs", mcp.Arguments{Limit: 1})
 		require.NoError(t, err)
-		require.JSONEq(t, `{"items":[{"id":"draft","run_id":"22222222-2222-4222-8222-222222222222","definition_id":"main","status":"completed","version":0,"created_at":"2026-01-02T00:00:00Z"}],"next_cursor":"1"}`, raw)
+		require.JSONEq(
+			t,
+			`{"items":[{"id":"draft","run_id":"22222222-2222-4222-8222-222222222222",`+
+				`"definition_id":"main","status":"completed","version":0,`+
+				`"created_at":"2026-01-02T00:00:00Z"}],"next_cursor":"1"}`,
+			raw,
+		)
 		raw, err = call(editor, "list_runs", mcp.Arguments{After: "1", Limit: 1})
 		require.NoError(t, err)
-		require.JSONEq(t, `{"items":[{"id":"earlier","definition_id":"main","status":"completed","version":1,"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":""}`, raw)
+		require.JSONEq(
+			t,
+			`{"items":[{"id":"earlier","definition_id":"main","status":"completed",`+
+				`"version":1,"created_at":"2026-01-01T00:00:00Z"}],"next_cursor":""}`,
+			raw,
+		)
 		id := editor
 		id.Project = ""
 		raw, err = call(id, "list_runs", mcp.Arguments{})
@@ -116,7 +151,12 @@ func TestMCPTeamRunReads(t *testing.T) {
 		require.NoError(t, err)
 		require.Contains(t, raw, "sandbox")
 		require.NotContains(t, raw, "draft")
-		for _, args := range []mcp.Arguments{{After: "invalid"}, {After: "-1"}, {After: "1000001"}, {Limit: 101}} {
+		for _, args := range []mcp.Arguments{
+			{After: "invalid"},
+			{After: "-1"},
+			{After: "1000001"},
+			{Limit: 101},
+		} {
 			_, err = call(id, "list_runs", args)
 			require.Error(t, err)
 		}
@@ -135,7 +175,8 @@ func TestMCPTeamRunReads(t *testing.T) {
 		}
 		account := f.account()
 		id := editor
-		id.Client, id.Actor, id.Scopes, id.Generation = account.ClientID, "service-account:"+account.ClientID, account.Scopes, account.Generation
+		id.Client, id.Actor, id.Scopes, id.Generation = account.ClientID, "service-account:"+
+			account.ClientID, account.Scopes, account.Generation
 		raw, err := call(id, "list_runs", mcp.Arguments{})
 		require.NoError(t, err)
 		require.JSONEq(t, `{"items":[],"next_cursor":""}`, raw)

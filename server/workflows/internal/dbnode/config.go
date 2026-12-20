@@ -1,14 +1,17 @@
 package dbnode
 
 import (
-	"github.com/itsneel/runloom/workflows/internal/config"
 	"net"
 	"net/url"
 	"strings"
+
+	"github.com/itsneel/runloom/workflows/internal/config"
 )
 
 func Configured() Executor {
-	n := Network{Allowed: strings.Split(config.Value("RUNLOOM_DATABASE_NODE_ALLOWED_ADDRESSES"), ",")}
+	n := Network{
+		Allowed: strings.Split(config.Value("RUNLOOM_DATABASE_NODE_ALLOWED_ADDRESSES"), ","),
+	}
 	if u, err := url.Parse(config.Value("RUNLOOM_DATABASE_URL")); err == nil && u.Host != "" {
 		for _, host := range strings.Split(u.Host, ",") {
 			if !strings.Contains(host, ":") {

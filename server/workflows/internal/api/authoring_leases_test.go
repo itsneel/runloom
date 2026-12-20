@@ -7,9 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 // Only transaction entry is stubbed: real catalog, graph and lease checks run.
@@ -19,12 +20,23 @@ type leaseAuthoringBackend struct {
 	writes int
 }
 
-func (*leaseAuthoringBackend) AuthoringReceipt(context.Context, string) (store.AuthoringReceipt, error) {
+func (*leaseAuthoringBackend) AuthoringReceipt(
+	context.Context,
+	string,
+) (store.AuthoringReceipt, error) {
 	return store.AuthoringReceipt{}, store.ErrNotFound
 }
-func (b *leaseAuthoringBackend) CommitAuthoring(_ context.Context, batch store.AuthoringBatch) (store.AuthoringReceipt, error) {
+
+func (b *leaseAuthoringBackend) CommitAuthoring(
+	_ context.Context,
+	batch store.AuthoringBatch,
+) (store.AuthoringReceipt, error) {
 	b.writes++
-	return store.AuthoringReceipt{RequestID: batch.RequestID, ParentID: batch.Parent.ID, DraftOnly: true}, nil
+	return store.AuthoringReceipt{
+		RequestID: batch.RequestID,
+		ParentID:  batch.Parent.ID,
+		DraftOnly: true,
+	}, nil
 }
 
 func TestAuthoringUsesRootLeaseWithoutLeakingItToChildren(t *testing.T) {
@@ -42,8 +54,11 @@ func TestAuthoringUsesRootLeaseWithoutLeakingItToChildren(t *testing.T) {
 		s.Handler().ServeHTTP(w, r)
 		return w
 	}
-	child := `{"schema_version":"1.0","id":"child","name":"Child","kind":"child","steps":[{"id":"done","type":"end"}]}`
-	root := `{"schema_version":"1.0","id":"root","name":"Root","kind":"main","steps":[{"id":"call","type":"subworkflow","definition_id":"child","version":0},{"id":"done","type":"end"}]}`
+	child := `{"schema_version":"1.0","id":"child","name":"Child","kind":"child",` +
+		`"steps":[{"id":"done","type":"end"}]}`
+	root := `{"schema_version":"1.0","id":"root","name":"Root","kind":"main",` +
+		`"steps":[{"id":"call","type":"subworkflow","definition_id":"child",` +
+		`"version":0},{"id":"done","type":"end"}]}`
 	for _, d := range []string{child, root} {
 		w := call("POST", "/api/v1/studio/definitions", d, "alice", "")
 		require.Equal(t, 200, w.Code, w.Body.String())
@@ -59,9 +74,14 @@ func TestAuthoringUsesRootLeaseWithoutLeakingItToChildren(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &graph))
 	body := func() string {
-		return `{"request_id":"` + uuid.NewString() + `","approved":true,"revision":"` + graph.Revision + `","proposal":{"operation":"update","definition":` + root + `}}`
+		return `{"request_id":"` + uuid.NewString() + `","approved":true,"revision":"` +
+			graph.Revision + `","proposal":{"operation":"update","definition":` + root + `}}`
 	}
-	for _, tc := range []struct{ actor, token string }{{"alice", ""}, {"alice", uuid.NewString()}, {"bob", token}} {
+	for _, tc := range []struct{ actor, token string }{
+		{"alice", ""},
+		{"alice", uuid.NewString()},
+		{"bob", token},
+	} {
 		w = call("POST", path, body(), tc.actor, tc.token)
 		require.Equal(t, 423, w.Code, w.Body.String())
 		require.NotContains(t, w.Body.String(), token)

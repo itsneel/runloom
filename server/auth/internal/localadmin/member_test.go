@@ -8,8 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/auth/internal/access"
 )
 
 func exerciseMember(t *testing.T, d *access.Directory) {
@@ -36,8 +37,16 @@ func exerciseMember(t *testing.T, d *access.Directory) {
 	require.Equal(t, "editor", role)
 	_, role = access.TeamRole(state, teamID, admin.ID)
 	require.Equal(t, "admin", role)
-	require.ErrorIs(t, d.SetMember(ctx, member, orgID, teamID, member.Email, "admin", false), access.ErrForbidden)
-	require.ErrorIs(t, d.SetMember(ctx, member, orgID, "", member.Email, "owner", false), access.ErrForbidden)
+	require.ErrorIs(
+		t,
+		d.SetMember(ctx, member, orgID, teamID, member.Email, "admin", false),
+		access.ErrForbidden,
+	)
+	require.ErrorIs(
+		t,
+		d.SetMember(ctx, member, orgID, "", member.Email, "owner", false),
+		access.ErrForbidden,
+	)
 	_, err = d.CreateOrg(ctx, member, "Member must not create this")
 	require.ErrorIs(t, err, access.ErrForbidden)
 
@@ -73,7 +82,11 @@ func exerciseMember(t *testing.T, d *access.Directory) {
 	require.NoError(t, err)
 	_, role = access.TeamRole(state, teamID, member.ID)
 	require.Equal(t, "viewer", role, "re-running setup must preserve deliberate permission changes")
-	require.ErrorContains(t, EnsureMemberDirectory(ctx, d, access.User{ID: "other-subject", Email: MemberEmail}), "different identity")
+	require.ErrorContains(
+		t,
+		EnsureMemberDirectory(ctx, d, access.User{ID: "other-subject", Email: MemberEmail}),
+		"different identity",
+	)
 	require.Error(t, EnsureMemberDirectory(ctx, d, admin))
 }
 

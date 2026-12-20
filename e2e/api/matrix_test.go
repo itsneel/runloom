@@ -99,7 +99,20 @@ func TestMatrix(t *testing.T) {
 					tool = "get_node_definition"
 					args["type"] = tc.Path
 				}
-				response := conn.json("POST", "/api/v1/mcp", obj{"jsonrpc": "2.0", "id": i + 1, "method": "tools/call", "params": obj{"name": tool, "arguments": args}}, "MCP-Protocol-Version", "2025-11-25", "Accept", "application/json, text/event-stream")
+				response := conn.json(
+					"POST",
+					"/api/v1/mcp",
+					obj{
+						"jsonrpc": "2.0",
+						"id":      i + 1,
+						"method":  "tools/call",
+						"params":  obj{"name": tool, "arguments": args},
+					},
+					"MCP-Protocol-Version",
+					"2025-11-25",
+					"Accept",
+					"application/json, text/event-stream",
+				)
 				result, ok := response["result"].(obj)
 				require.True(t, ok)
 				require.NotEqual(t, true, result["isError"])
@@ -121,7 +134,12 @@ func TestMatrix(t *testing.T) {
 				if r.StatusCode() != tc.Status {
 					var v obj
 					_ = json.Unmarshal(r.Body(), &v)
-					t.Fatalf("expected %d got %d %.105s", tc.Status, r.StatusCode(), text(v, "detail"))
+					t.Fatalf(
+						"expected %d got %d %.105s",
+						tc.Status,
+						r.StatusCode(),
+						text(v, "detail"),
+					)
 				}
 				var response obj
 				require.NoError(t, json.Unmarshal(r.Body(), &response))
@@ -144,7 +162,15 @@ func matrixConnection(t *testing.T) client {
 	c := setup(t, "contracts")
 	path := studio + "/mcp/access/"
 	c.enableMCP()
-	res := c.post(path+"connections", obj{"name": c.id, "project": "default", "permissions": []string{"drafts:read", "connections:read"}, "days": 1})
+	res := c.post(
+		path+"connections",
+		obj{
+			"name":        c.id,
+			"project":     "default",
+			"permissions": []string{"drafts:read", "connections:read"},
+			"days":        1,
+		},
+	)
 	id := text(res["connection"].(obj), "id")
 	require.NotEmpty(t, id)
 	c.cleanupDelete("connection", id, path+"connections/"+id)
@@ -170,7 +196,11 @@ func runSnapshot(t *testing.T, c client, tc scenario) {
 	switch tc.Action {
 	case "approval":
 		c.wait(id, "waiting_approval")
-		c.ok("POST", path+"/approvals", obj{"step_id": "task", "approved": !tc.Reject, "comment": "Synthetic decision"})
+		c.ok(
+			"POST",
+			path+"/approvals",
+			obj{"step_id": "task", "approved": !tc.Reject, "comment": "Synthetic decision"},
+		)
 	case "pause":
 		c.wait(id, "paused")
 		c.ok("POST", path+"/resume", obj{"step_id": "task", "payload": obj{}})
