@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"encoding/json"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -82,6 +83,17 @@ func TestConsumer(t *testing.T) {
 	second := machine.json("POST", path, body, header, key)
 	require.Equal(t, run, second["id"])
 	require.Equal(t, first["run_id"], second["run_id"])
+	search := studio + "/spotlight?scope=runs&search=" + url.QueryEscape(run) + "&custom_tag="
+	matches, ok := c.get(search + "invoice")["items"].([]any)
+	require.True(t, ok)
+	require.Len(t, matches, 1)
+	hit, ok := matches[0].(obj)
+	require.True(t, ok)
+	require.Equal(t, "run", hit["type"])
+	require.Equal(t, run, hit["id"])
+	require.Equal(t, first["run_id"], hit["detail"])
+	require.ElementsMatch(t, []any{"invoice", "round-1"}, hit["tags"])
+	require.Equal(t, []any{}, c.get(search + "other-round")["items"])
 	body["input"] = obj{"different": true}
 	require.Equal(t, 409, machine.call("POST", path, body, header, key).StatusCode())
 	require.Equal(t, first["run_id"], machine.get(path + "/" + run)["run_id"])

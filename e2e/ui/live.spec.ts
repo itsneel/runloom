@@ -154,11 +154,144 @@ test('ReviewTeam', async ({ app: p }) => {
   await expect(team).toHaveValue(process.env.E2E_TEAM!);
   await button(p, 'Team members').click();
   await expect(p.getByRole('heading', { name: 'Review team' })).toBeVisible();
+  await p.getByRole('tab', { name: 'Groups' }).click();
+  await expect(p.getByRole('heading', { name: /^Groups/ })).toBeVisible();
+  await p.getByRole('tab', { name: 'Add members' }).click();
   await expect(p.getByRole('textbox', { name: 'Verified sign-in email' })).toHaveValue('');
-  await expect(p.getByRole('combobox', { name: 'Review role' })).toBeEnabled();
+  await expect(p.getByRole('group', { name: 'Review groups' })).toBeVisible();
   await expect(button(p, 'Choose a CSV file')).toBeVisible();
   await expect(button(p, 'Preview import')).toBeDisabled();
   await button(p, 'Tasks').click();
   await expect(p.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
   await expect(team).toHaveValue(process.env.E2E_TEAM!);
+});
+
+test('StudioAssets', async ({ app: p }) => {
+  const responses = new Map<string, number>();
+  p.on('response', (res) => responses.set(new URL(res.url()).pathname, res.status()));
+  await p.reload();
+  const list = p.getByRole('searchbox', { name: 'Search workflows' });
+  await expect(list).toBeVisible();
+  await button(p, 'Connections').click();
+  await expect(button(p, 'Add storage connection')).toBeVisible();
+  await button(p, 'Workflows').click();
+  await expect(list).toBeVisible();
+  for (const path of [
+    '/theme-init.js',
+    '/federation.manifest.json',
+    '/remotes/workflows/remoteEntry.json',
+    '/remotes/management/remoteEntry.json',
+  ]) {
+    expect([200, 304], path).toContain(responses.get(path));
+  }
+});
+
+test('SpotlightNode', async ({ app: p }) => {
+  const id = await seed(p, 'spot-node');
+  await p.keyboard.press('ControlOrMeta+k');
+  const panel = p.getByRole('dialog', { name: 'Spotlight' });
+  const query = panel.getByRole('combobox', { name: 'Search this team' });
+  await query.fill('type:node ' + id);
+  const hit = panel.getByRole('option', { name: /Echo sample/ });
+  await expect(hit).toContainText(id);
+  await query.press('ArrowDown');
+  await query.press('Space');
+  await expect(panel.getByRole('article')).toContainText('Echo sample');
+  await query.press('Escape');
+  await expect(panel.getByRole('article')).toBeHidden();
+  await query.press('Enter');
+  await expect(p).toHaveURL(
+    (url) =>
+      url.pathname === '/workflows/definitions/' + id && url.searchParams.get('node') === 'echo',
+  );
+  await expect(p.locator('[data-node-id="echo"].spotlight-target')).toBeVisible();
+  await expect(button(p, 'Edit Echo sample')).toBeVisible();
+});
+
+test('SpotlightRun', async ({ app: p }) => {
+  const id = await seed(p, 'spot-run');
+  await post(p, 'definitions/' + id + '/publish', {});
+  const { workflow_id } = await post(p, 'runs', { definition_id: id, input: {} });
+  track(id, 'run', workflow_id);
+  await button(p, 'Spotlight').click();
+  const panel = p.getByRole('dialog', { name: 'Spotlight' });
+  const input = panel.getByRole('combobox', { name: 'Search this team' });
+  await input.fill('type:run ' + workflow_id);
+  await panel.getByRole('option').filter({ hasText: workflow_id }).click();
+  await expect(p.getByRole('heading', { name: 'Run details' })).toBeVisible();
+  await expect(p).toHaveURL((url) =>
+    url.pathname.endsWith('/runs/' + encodeURIComponent(workflow_id)),
+  );
+  await button(p, 'Close details').click();
+  await expect(p).toHaveURL(
+    (url) =>
+      url.pathname === '/management/runs' &&
+      url.searchParams.get('history_team') === process.env.E2E_TEAM,
+  );
+  await expect(button(p, 'Close details')).toBeHidden();
+  await p.keyboard.press('ControlOrMeta+Shift+k');
+  await expect(p.locator('#assistant-panel')).toBeVisible();
+  await expect(panel).toBeHidden();
+  await p.keyboard.press('Escape');
+  await expect(p.locator('#assistant-panel')).toBeHidden();
+});
+
+test('RetiredReadOnly', async ({ app: p }) => {
+  const id = await seed(p, 'readonly');
+  const path = 'definitions/' + id;
+  await post(p, path + '/publish', {});
+  await post(p, path + '/retire', {
+    through_version: 1,
+    confirmation: 'retire/' + id,
+    reason: 'Verify retired workflow access',
+  });
+  await button(p, 'Spotlight').click();
+  const panel = p.getByRole('dialog', { name: 'Spotlight' });
+  await panel.getByRole('combobox', { name: 'Search this team' }).fill('type:workflow ' + id);
+  await panel.getByRole('option').filter({ hasText: id }).click();
+  await expect(
+    p.getByText('Permanently retired · Read-only', { exact: true }).first(),
+  ).toBeVisible();
+  await expect(button(p, 'Edit workflow')).toHaveCount(0);
+  await expect(button(p, 'Test workflow')).toBeDisabled();
+  await expect(button(p, 'Publish')).toHaveCount(0);
+});
+
+test('ManagementOperations', async ({ app: p }) => {
+  await button(p, 'Operations').click();
+  await expect(p).toHaveURL(/\/operations$/);
+  const area = p.locator('runloom-management');
+  await expect(area.getByRole('heading', { name: 'Operations' })).toBeVisible();
+  const tabs = area.getByRole('navigation', { name: 'Operations' });
+  const history = tabs.getByRole('button', { name: 'Recovery history' });
+  await history.click();
+  await expect(history).toHaveAttribute('aria-pressed', 'true');
+  await tabs.getByRole('button', { name: 'Failures' }).click();
+  await expect(history).toHaveAttribute('aria-pressed', 'false');
+  await expect(area.getByRole('searchbox')).toBeVisible();
+});
+
+test('CanvasAnnotations', async ({ app: p }) => {
+  await builder(p, 'annotations');
+  await button(p, 'Edit workflow').click();
+  await button(p, 'Note').click();
+  const note = p.getByRole('dialog', { name: 'Add note' });
+  await note.getByLabel('Title').fill('Test data');
+  await note.getByRole('combobox').selectOption('echo');
+  await note.getByRole('button', { name: 'Add note' }).click();
+  const pin = p.getByRole('img', { name: 'Pinned to echo' });
+  await expect(pin).toBeVisible();
+  await button(p, 'Hide annotations').click();
+  await expect(pin).toBeHidden();
+  await button(p, 'Show annotations').click();
+  await expect(pin).toBeVisible();
+  await button(p, 'Section').click();
+  const section = p.getByRole('dialog', { name: 'Add section' });
+  await section.getByLabel('Section name').fill('Sample group');
+  await section.getByRole('checkbox', { name: /Echo sample/ }).check();
+  await section.getByRole('button', { name: 'Add section' }).click();
+  await button(p, 'Collapse Sample group').click();
+  await expect(button(p, 'Edit Echo sample')).toBeHidden();
+  await button(p, 'Expand Sample group').click();
+  await expect(button(p, 'Edit Echo sample')).toBeVisible();
 });

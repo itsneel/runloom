@@ -30,16 +30,23 @@ export async function post(page: Page, route: string, data: unknown) {
       maxRedirects: 0,
     });
   let res = await send();
-  // Two workers can seed independent drafts in the same team concurrently.
-  // Retry only conflict responses for this test's deterministic seed ID.
-  if (
+  // Parallel workers can contend on the same team catalog. Only retry idempotent
+  // setup for this run's synthetic definitions. Never replay a run start.
+  const prefix = process.env.E2E_RUN + '-ui-';
+  const seedDraft =
     route === 'definitions' &&
     typeof data === 'object' &&
     data &&
     'id' in data &&
     typeof data.id === 'string' &&
-    data.id.startsWith(process.env.E2E_RUN + '-ui-')
-  ) {
+    data.id.startsWith(prefix);
+  const [resource, id, action, extra] = route.split('/');
+  const versionSetup =
+    resource === 'definitions' &&
+    id?.startsWith(prefix) &&
+    (action === 'publish' || action === 'retire') &&
+    extra === undefined;
+  if (seedDraft || versionSetup) {
     for (const delay of [150, 400, 1000]) {
       if (res.status() !== 409) break;
       await setTimeout(delay);
@@ -47,7 +54,7 @@ export async function post(page: Page, route: string, data: unknown) {
     }
   }
   expect(res.ok(), 'Fixture HTTP ' + res.status()).toBe(true);
-  return res.json();
+  return res.status() === 204 ? undefined : res.json();
 }
 
 export async function seed(page: Page, slug: string) {

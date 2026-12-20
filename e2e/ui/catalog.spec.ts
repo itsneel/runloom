@@ -114,6 +114,29 @@ async function editor(p: Page, row: Row) {
       await button(p, 'Undo').click();
       await expect(target).toBeVisible();
       break;
+    case 'Workspace': {
+      const original = await d.getByLabel('JavaScript code', { exact: true }).inputValue();
+      await d.getByRole('button', { name: /Expand editor/ }).click();
+      const workspace = p.getByRole('dialog', { name: 'Custom Code editor' });
+      const source = workspace.getByLabel('JavaScript source', { exact: true });
+      await expect(source).toContainText(original);
+      await source.press('ControlOrMeta+a');
+      await p.keyboard.insertText('return {result: 42};');
+      await source.press('ControlOrMeta+Enter');
+      await expect(workspace.getByText(/Passed ·/)).toBeVisible();
+      await expect(
+        workspace
+          .locator('section')
+          .filter({ has: p.getByRole('navigation', { name: 'Output actions' }) }),
+      ).toContainText('42');
+      await button(p, 'Close editor').click();
+      const close = p.getByRole('dialog', { name: 'Close editor' });
+      await close.getByRole('button', { name: 'Discard' }).click();
+      await expect(workspace).toBeHidden();
+      await expect(d.getByLabel('JavaScript code', { exact: true })).toHaveValue(original);
+      await button(p, 'Close node settings').click();
+      break;
+    }
     case 'Change': {
       const field = d.getByLabel(label, { exact: true });
       const check = value === 'toggle';
