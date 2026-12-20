@@ -24,7 +24,12 @@ func TestGatewayReplacesPublicIDAndPreservesDownstreamCorrelation(t *testing.T) 
 		_, _ = io.WriteString(w, downstreamID)
 	}))
 	defer downstream.Close()
-	for _, key := range []string{"RUNLOOM_AUTH_URL", "RUNLOOM_WORKFLOWS_URL", "RUNLOOM_MANAGEMENT_URL", "RUNLOOM_ASSISTANT_URL"} {
+	for _, key := range []string{
+		"RUNLOOM_AUTH_URL",
+		"RUNLOOM_WORKFLOWS_URL",
+		"RUNLOOM_MANAGEMENT_URL",
+		"RUNLOOM_ASSISTANT_URL",
+	} {
 		t.Setenv(key, downstream.URL)
 	}
 	gateway, err := services.NewGateway()
@@ -36,7 +41,12 @@ func TestGatewayReplacesPublicIDAndPreservesDownstreamCorrelation(t *testing.T) 
 		t.Fatal(err)
 	}
 	defer telemetry.Close()
-	for _, path := range []string{"/api/v1/studio/me", "/api/v1/studio/prompts", "/api/v1/runs", "/api/v1/studio/assistant/conversations"} {
+	for _, path := range []string{
+		"/api/v1/studio/me",
+		"/api/v1/studio/prompts",
+		"/api/v1/runs",
+		"/api/v1/studio/assistant/conversations",
+	} {
 		r := httptest.NewRequest("GET", path, nil)
 		r.Header.Set(obs.RequestIDHeader, strings.Repeat("a", 32))
 		r.Header.Set("X-Runloom-Service", "auth")
@@ -44,7 +54,10 @@ func TestGatewayReplacesPublicIDAndPreservesDownstreamCorrelation(t *testing.T) 
 		w := httptest.NewRecorder()
 		telemetry.Wrap(gateway).ServeHTTP(w, r)
 		id := w.Header().Get(obs.RequestIDHeader)
-		if w.Code != 200 || len(w.Header().Values(obs.RequestIDHeader)) != 1 || len(id) != 32 || id == strings.Repeat("a", 32) || id != downstreamID || id != w.Body.String() {
+		if w.Code != 200 || len(w.Header().Values(obs.RequestIDHeader)) != 1 || len(id) != 32 ||
+			id == strings.Repeat("a", 32) ||
+			id != downstreamID ||
+			id != w.Body.String() {
 			t.Fatalf("%s: correlation lost or spoofed", path)
 		}
 	}

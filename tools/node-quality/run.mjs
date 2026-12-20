@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ESLint } from 'eslint';
 import * as prettier from 'prettier';
@@ -80,6 +81,10 @@ async function check(file, revision = null) {
     if (lint.errorCount) return;
     if (lint.output) result = await prettier.format(lint.output, options);
   }
+  save(file, input, result);
+}
+
+function save(file, input, result) {
   if (result === input) return;
   if (!fix) return report(file, 'Run make format-node');
   // Never overwrite unstaged edits or stage lines that were deliberately left out.
@@ -97,6 +102,35 @@ async function check(file, revision = null) {
   console.log('Formatted ' + file);
 }
 
+// Format the index or lint the pushed tree without reading unstaged Go edits.
+function checkGateway(paths, head) {
+  const dir = 'server/gateway';
+  const changed = paths.filter(
+    (file) => file.startsWith(dir + '/') && (head || file.endsWith('.go')),
+  );
+  if (!changed.length) return;
+  const tree = (head ?? git('write-tree').trim()) + ':' + dir;
+  if (spawnSync('git', ['cat-file', '-e', tree + '/.golangci.yml']).status !== 0) return;
+  const scope = mkdtempSync(join(tmpdir(), 'gateway-'));
+  try {
+    const input = execFileSync('git', ['archive', '--format=tar.gz', tree], {
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    execFileSync('tar', ['-xzf', '-', '-C', scope], { input });
+    execFileSync('make', ['-C', dir, head ? 'quality' : 'format', 'SCOPE=' + scope], {
+      stdio: 'inherit',
+    });
+    if (head) return;
+    for (const file of changed) {
+      const path = join(scope, file.slice(dir.length + 1));
+      if (!excluded.test(file) && lstatSync(path, { throwIfNoEntry: false })?.isFile())
+        save(file, git('cat-file', 'blob', ':' + file), readFileSync(path, 'utf8'));
+    }
+  } finally {
+    rmSync(scope, { recursive: true, force: true });
+  }
+}
+
 if (mode === 'push') {
   for (const line of readFileSync(0, 'utf8').trim().split('\n')) {
     const [, head, , base] = line.split(' ');
@@ -105,11 +139,13 @@ if (mode === 'push') {
       /^0+$/.test(base) || spawnSync('git', ['cat-file', '-e', base]).status !== 0
         ? files('ls-tree', '-r', '--name-only', '-z', head)
         : files('diff', '--name-only', '-z', '--diff-filter=ACMR', base, head);
+    checkGateway(paths, head);
     for (const path of paths) await check(path, head);
   }
 } else if (mode === 'staged') {
-  for (const path of files('diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR'))
-    await check(path, '');
+  const paths = files('diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR');
+  checkGateway(paths);
+  for (const path of paths) await check(path, '');
 } else {
   for (const path of files('ls-files', '-z', '--cached', '--others', '--exclude-standard'))
     await check(path);

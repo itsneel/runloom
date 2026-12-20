@@ -2,13 +2,14 @@ package main
 
 import (
 	"context"
-	"github.com/itsneel/runloom/gateway/internal/config"
-	"github.com/itsneel/runloom/gateway/internal/healthcheck"
-	"github.com/itsneel/runloom/gateway/internal/services"
 	"log"
 	"os"
 	"os/signal"
 	"syscall"
+
+	"github.com/itsneel/runloom/gateway/internal/config"
+	"github.com/itsneel/runloom/gateway/internal/healthcheck"
+	"github.com/itsneel/runloom/gateway/internal/services"
 )
 
 func main() {

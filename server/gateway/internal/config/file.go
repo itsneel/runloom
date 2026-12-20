@@ -16,8 +16,9 @@ import (
 var mounted atomic.Pointer[map[string]string]
 
 var allowed = strings.Fields(`TEMPORAL_ADDRESS TEMPORAL_NAMESPACE RUNLOOM_TASK_QUEUE
-RUNLOOM_TELEMETRY_ENDPOINT RUNLOOM_DATA_DIR RUNLOOM_API_ADDRESS RUNLOOM_API_PORT RUNLOOM_DATABASE_DRIVER
-RUNLOOM_DATABASE_NAME RUNLOOM_DATABASE_URL_FILE RUNLOOM_WORKER_HEALTH_ADDRESS
+RUNLOOM_TELEMETRY_ENDPOINT RUNLOOM_DATA_DIR RUNLOOM_API_ADDRESS RUNLOOM_API_PORT
+RUNLOOM_DATABASE_DRIVER RUNLOOM_DATABASE_NAME RUNLOOM_DATABASE_URL_FILE
+RUNLOOM_WORKER_HEALTH_ADDRESS
 RUNLOOM_OIDC_URL RUNLOOM_OIDC_ISSUER RUNLOOM_OIDC_JWKS_URL RUNLOOM_OIDC_CLIENT_ID
 RUNLOOM_OIDC_REALM RUNLOOM_GOOGLE_LOGIN_ENABLED RUNLOOM_EXECUTION_AUDIENCE
 RUNLOOM_KEYCLOAK_ADMIN_URL RUNLOOM_KEYCLOAK_PROVISIONER_CLIENT_ID
@@ -59,11 +60,20 @@ func Initialize() error {
 		}
 		values["RUNLOOM_DATABASE_URL"] = strings.TrimSpace(string(secret))
 	}
-	if driver := values["RUNLOOM_DATABASE_DRIVER"]; driver != "" && driver != "file" && values["RUNLOOM_DATABASE_URL"] == "" {
+	if driver := values["RUNLOOM_DATABASE_DRIVER"]; driver != "" && driver != "file" &&
+		values["RUNLOOM_DATABASE_URL"] == "" {
 		return errors.New("database configuration requires RUNLOOM_DATABASE_URL_FILE")
 	}
 	mounted.Store(&values)
 	return nil
+}
+
+// Value reads the mounted snapshot or, in native mode, the environment.
+func Value(name string) string {
+	if values := mounted.Load(); values != nil {
+		return (*values)[name]
+	}
+	return os.Getenv(name)
 }
 
 func readConfig(path string, values map[string]string) error {
@@ -94,16 +104,12 @@ func readConfig(path string, values map[string]string) error {
 			}
 		}
 		if !known {
-			return errors.New("unknown or secret-valued configuration setting; use supported keys and credential file paths")
+			return errors.New(
+				"unknown or secret-valued configuration setting; " +
+					"use supported keys and credential file paths",
+			)
 		}
 		values[key] = value
 	}
 	return nil
-}
-
-func Value(name string) string {
-	if values := mounted.Load(); values != nil {
-		return (*values)[name]
-	}
-	return os.Getenv(name)
 }

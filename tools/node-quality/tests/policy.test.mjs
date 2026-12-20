@@ -85,7 +85,7 @@ function fixture(t) {
 
   const install = (status) => run('sh', ['tools/node-quality/install-hooks.sh'], status);
   install();
-  return { git, write, read, install, run };
+  return { cwd, git, write, read, install, run };
 }
 
 test('installation chains the catalog, formats the index and respects custom hooks', (t) => {
@@ -129,4 +129,21 @@ test('partial staging is preserved and a missing visibility blocks commits and p
   write('file.ts', 'const n = 1;\n');
   const input = 'refs/heads/example ' + head + ' refs/heads/example ' + '0'.repeat(40) + '\n';
   assert.match(run('sh', ['.git/hooks/pre-push'], 1, input), /explicit-member-accessibility/);
+});
+
+test('Gateway formatting respects partial staging', (t) => {
+  const { cwd, git, write, read, run } = fixture(t);
+  mkdirSync(join(cwd, 'server/gateway'), { recursive: true });
+  const file = 'server/gateway/main.go';
+  write('server/gateway/.golangci.yml', 'version: "2"\n');
+  write('server/gateway/Makefile', 'format:\n\t@echo formatted > "$(SCOPE)/main.go"\n');
+  write(file, 'original');
+  git('add', 'server/gateway');
+  write(file, 'unstaged');
+  assert.match(run('sh', ['.git/hooks/pre-commit'], 1), /Partially staged/);
+  assert.equal(read(file), 'unstaged');
+  assert.equal(git('show', ':' + file), 'original');
+  write(file, 'original');
+  git('hook', 'run', 'pre-commit');
+  assert.equal(git('show', ':' + file), 'formatted\n');
 });

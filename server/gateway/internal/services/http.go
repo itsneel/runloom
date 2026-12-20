@@ -4,31 +4,37 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"time"
+
 	"github.com/itsneel/runloom/gateway/internal/config"
 	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
 	observability "github.com/itsneel/runloom/sdk/go-observability"
-	"net/http"
-	"time"
 )
 
+// ErrUnavailable indicates a downstream service could not handle the request.
 var ErrUnavailable = errors.New("dependent service unavailable")
 
-func reply(w http.ResponseWriter, v any, e error) {
-	w.Header().Set("Content-Type", "application/json")
-	if e != nil {
-		w.WriteHeader(503)
-		v = map[string]string{"error": "dependent service unavailable"}
-	}
-	_ = json.NewEncoder(w).Encode(v)
-}
+// Serve runs the public gateway and optional private health listener until cancellation.
 func Serve(ctx context.Context, handler http.Handler) error {
-	telemetry, err := observability.Start(ctx, "gateway", config.Value("RUNLOOM_TELEMETRY_ENDPOINT"))
+	telemetry, err := observability.Start(
+		ctx,
+		"gateway",
+		config.Value("RUNLOOM_TELEMETRY_ENDPOINT"),
+	)
 	if err != nil {
 		return err
 	}
 	defer telemetry.Close()
 	handler = telemetry.Wrap(handler)
-	s := &http.Server{Addr: config.FromEnv().APIAddress, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
+	s := &http.Server{
+		Addr:              config.FromEnv().APIAddress,
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 	// The gateway's public listener remains available to ingress. Auth probes
 	// its private health endpoint with the same transport as other services.
 	identity := servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME"))
@@ -36,7 +42,12 @@ func Serve(ctx context.Context, handler http.Handler) error {
 	if identity.Name != "" {
 		health := http.NewServeMux()
 		health.Handle("GET /healthz", handler)
-		private := &http.Server{Addr: ":8443", Handler: health, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
+		private := &http.Server{
+			Addr:              ":8443",
+			Handler:           health,
+			ReadHeaderTimeout: 5 * time.Second,
+			IdleTimeout:       60 * time.Second,
+		}
 		defer private.Close()
 		go func() {
 			if err := identity.Serve(private); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -66,4 +77,13 @@ func Serve(ctx context.Context, handler http.Handler) error {
 		return nil
 	}
 	return err
+}
+
+func reply(w http.ResponseWriter, v any, e error) {
+	w.Header().Set("Content-Type", "application/json")
+	if e != nil {
+		w.WriteHeader(503)
+		v = map[string]string{"error": "dependent service unavailable"}
+	}
+	_ = json.NewEncoder(w).Encode(v) //nolint:errcheck // A failed response write cannot be retried.
 }
