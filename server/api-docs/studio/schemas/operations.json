@@ -1,0 +1,197 @@
+{
+  "RecoveryPolicy": {
+    "type": "object",
+    "properties": {
+      "enabled": {
+        "type": "boolean"
+      },
+      "retry_enabled": {
+        "type": "boolean"
+      },
+      "bulk_enabled": {
+        "type": "boolean"
+      },
+      "corrected_enabled": {
+        "type": "boolean"
+      },
+      "operators": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "description": "Team viewer user ID"
+        }
+      },
+      "revision": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "max_attempts": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10
+      },
+      "window_days": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 30
+      }
+    },
+    "required": ["enabled", "operators", "revision", "max_attempts", "window_days"],
+    "additionalProperties": false
+  },
+  "RecoveryAttempt": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "original": {
+        "type": "string"
+      },
+      "original_run_id": {
+        "type": "string"
+      },
+      "workflow_id": {
+        "type": "string"
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "definition_id": {
+        "type": "string"
+      },
+      "version": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "method": {
+        "type": "string",
+        "enum": ["restart", "retry", "resolve", "correct"]
+      },
+      "actor": {
+        "type": "string"
+      },
+      "reason": {
+        "type": "string"
+      },
+      "evidence": {
+        "type": "string"
+      },
+      "created": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "finished": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "status": {
+        "type": "string"
+      },
+      "failure": {
+        "type": "string"
+      },
+      "policy_revision": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "batch_id": {
+        "type": "string"
+      },
+      "step": {
+        "type": "string"
+      },
+      "reused": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "WorkflowFailure": {
+    "type": "object",
+    "properties": {
+      "workflow_id": {
+        "type": "string"
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "definition_id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "version": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "step": {
+        "type": "string"
+      },
+      "error": {
+        "type": "string"
+      },
+      "failed_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "status": {
+        "type": "string"
+      },
+      "blocked": {
+        "type": "string"
+      },
+      "first": {
+        "type": "string"
+      },
+      "effects": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "attempt_count": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "retry_blocked": {
+        "type": "string"
+      },
+      "reused": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "email_retry": {
+        "type": "boolean"
+      },
+      "can_correct": {
+        "type": "boolean"
+      },
+      "input_changes": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "removed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "additionalProperties": false
+  }
+}

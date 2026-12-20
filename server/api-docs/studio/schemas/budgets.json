@@ -1,0 +1,66 @@
+{
+  "BudgetPolicy": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "revision": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "soft_usd": {
+        "type": "string",
+        "description": "Decimal USD string, or empty for no soft limit."
+      },
+      "hard_usd": {
+        "type": "string",
+        "description": "Decimal USD string, or empty for no hard limit."
+      },
+      "projects": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 100,
+        "description": "Empty list applies to all current/future projects."
+      },
+      "excluded_workflows": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 500
+      },
+      "reason": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "updated_at": {
+        "type": "string"
+      }
+    },
+    "required": ["name", "reason"],
+    "additionalProperties": false,
+    "description": "At least one nonempty soft_usd or hard_usd is required. Nonnegative decimal strings with at most 12 decimals; soft must not exceed hard. Revision is 0 for creation or the last read revision for updates.",
+    "example": {
+      "name": "Monthly project budget",
+      "revision": 0,
+      "enabled": true,
+      "soft_usd": "80",
+      "hard_usd": "100",
+      "projects": [],
+      "excluded_workflows": [],
+      "reason": "Set local test budget"
+    }
+  }
+}

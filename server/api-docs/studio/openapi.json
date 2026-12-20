@@ -1,0 +1,524 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Runloom Studio API",
+    "version": "1.0.0",
+    "description": "APIs for the Angular host, workflow builder and management application. Verified human Studio access tokens only; machine tokens are rejected. Viewers read authoring resources; editors/admins author and operate workflows. Team viewers, editors and admins can inspect all runs in their team. Schedule and standalone audit reads require an authorized sensitive-data role. Organization owners/admins have effective team-admin access. Configured authentication-strength/freshness checks also apply. Workflow operations return X-Runloom-Request-ID audit receipts; a 503 may mean an operation completed but its outcome receipt could not be persisted. Project folders do not grant execution permissions. Try it out sends REAL requests. Team editors and admins can terminate an open execution. Resume targets a designed or budget pause. Studio starts/tests/webhooks have NO durable Idempotency-Key guarantee: do not blindly retry uncertain starts."
+  },
+  "servers": [
+    {
+      "url": "/api/v1/studio"
+    }
+  ],
+  "security": [
+    {
+      "studioBearer": []
+    }
+  ],
+  "paths": {
+    "/definitions/{id}/authoring": {
+      "$ref": "./paths/authoring.json#/~1definitions~1{id}~1authoring"
+    },
+    "/authoring/workflows": {
+      "$ref": "./paths/authoring.json#/~1authoring~1workflows"
+    },
+    "/prompts": {
+      "$ref": "./paths/prompts.json#/~1prompts"
+    },
+    "/prompts/{id}": {
+      "$ref": "./paths/prompts.json#/~1prompts~1{id}"
+    },
+    "/prompts/{id}/history": {
+      "$ref": "./paths/prompts.json#/~1prompts~1{id}~1history"
+    },
+    "/prompts/{id}/{action}": {
+      "$ref": "./paths/prompts.json#/~1prompts~1{id}~1{action}"
+    },
+    "/prompts/preview": {
+      "$ref": "./paths/prompts.json#/~1prompts~1preview"
+    },
+    "/prompts/test": {
+      "$ref": "./paths/prompts.json#/~1prompts~1test"
+    },
+    "/environment": {
+      "$ref": "./paths/variables.json#/~1environment"
+    },
+    "/environment/{name}/private-access": {
+      "$ref": "./paths/variables.json#/~1environment~1{name}~1private-access"
+    },
+    "/environment/{name}": {
+      "$ref": "./paths/variables.json#/~1environment~1{name}"
+    },
+    "/variables": {
+      "$ref": "./paths/variables.json#/~1variables"
+    },
+    "/catalog": {
+      "$ref": "./paths/catalog.json#/~1catalog"
+    },
+    "/definitions/validate": {
+      "$ref": "./paths/definitions.json#/~1definitions~1validate"
+    },
+    "/definitions": {
+      "$ref": "./paths/definitions.json#/~1definitions"
+    },
+    "/definitions/{id}": {
+      "$ref": "./paths/definitions.json#/~1definitions~1{id}"
+    },
+    "/definitions/{id}/node-attribution": {
+      "$ref": "./paths/definitions.json#/~1definitions~1{id}~1node-attribution"
+    },
+    "/definitions/{id}/history": {
+      "$ref": "./paths/history.json#/~1definitions~1{id}~1history"
+    },
+    "/definitions/{id}/commits/{commit}": {
+      "$ref": "./paths/history.json#/~1definitions~1{id}~1commits~1{commit}"
+    },
+    "/definitions/{id}/commits/{commit}/restore": {
+      "$ref": "./paths/history.json#/~1definitions~1{id}~1commits~1{commit}~1restore"
+    },
+    "/definitions/{id}/retire": {
+      "$ref": "./paths/publishing.json#/~1definitions~1{id}~1retire"
+    },
+    "/definitions/{id}/publish": {
+      "$ref": "./paths/publishing.json#/~1definitions~1{id}~1publish"
+    },
+    "/definitions/{id}/test": {
+      "$ref": "./paths/publishing.json#/~1definitions~1{id}~1test"
+    },
+    "/definitions/{id}/edit-lock": {
+      "$ref": "./paths/editing.json#/~1definitions~1{id}~1edit-lock"
+    },
+    "/code/test": {
+      "$ref": "./paths/code.json#/~1code~1test"
+    },
+    "/definitions/{id}/release": {
+      "$ref": "./paths/editing.json#/~1definitions~1{id}~1release"
+    },
+    "/transfers/preview": {
+      "$ref": "./paths/transfers.json#/~1transfers~1preview"
+    },
+    "/transfers/apply": {
+      "$ref": "./paths/transfers.json#/~1transfers~1apply"
+    },
+    "/mcp/access/status": {
+      "$ref": "./paths/mcp.json#/~1mcp~1access~1status"
+    },
+    "/mcp/access/enabled": {
+      "$ref": "./paths/mcp.json#/~1mcp~1access~1enabled"
+    },
+    "/mcp/access/connections": {
+      "$ref": "./paths/mcp.json#/~1mcp~1access~1connections"
+    },
+    "/mcp/access/connections/{id}": {
+      "$ref": "./paths/mcp.json#/~1mcp~1access~1connections~1{id}"
+    },
+    "/mcp/activity": {
+      "$ref": "./paths/mcp.json#/~1mcp~1activity"
+    },
+    "/projects": {
+      "$ref": "./paths/projects.json#/~1projects"
+    },
+    "/projects/{project}/rename": {
+      "$ref": "./paths/projects.json#/~1projects~1{project}~1rename"
+    },
+    "/definitions/{id}/project": {
+      "$ref": "./paths/projects.json#/~1definitions~1{id}~1project"
+    },
+    "/schedules": {
+      "$ref": "./paths/schedules.json#/~1schedules"
+    },
+    "/schedules/{schedule}": {
+      "$ref": "./paths/schedules.json#/~1schedules~1{schedule}"
+    },
+    "/schedules/{schedule}/{action}": {
+      "$ref": "./paths/schedules.json#/~1schedules~1{schedule}~1{action}"
+    },
+    "/operations": {
+      "$ref": "./paths/operations.json#/~1operations"
+    },
+    "/operations/{id}": {
+      "$ref": "./paths/operations.json#/~1operations~1{id}"
+    },
+    "/operations/{id}/{action}": {
+      "$ref": "./paths/operations.json#/~1operations~1{id}~1{action}"
+    },
+    "/runs": {
+      "$ref": "./paths/runs.json#/~1runs"
+    },
+    "/run-counts": {
+      "$ref": "./paths/runs.json#/~1run-counts"
+    },
+    "/runs/{id}": {
+      "$ref": "./paths/runs.json#/~1runs~1{id}"
+    },
+    "/runs/{id}/history": {
+      "$ref": "./paths/runs.json#/~1runs~1{id}~1history"
+    },
+    "/runs/{id}/files.zip": {
+      "$ref": "./paths/runs.json#/~1runs~1{id}~1files.zip"
+    },
+    "/runs/{id}/llm-usage": {
+      "$ref": "./paths/runs.json#/~1runs~1{id}~1llm-usage"
+    },
+    "/audit": {
+      "$ref": "./paths/runs.json#/~1audit"
+    },
+    "/runs/{id}/approvals": {
+      "$ref": "./paths/events.json#/~1runs~1{id}~1approvals"
+    },
+    "/runs/{id}/callbacks": {
+      "$ref": "./paths/events.json#/~1runs~1{id}~1callbacks"
+    },
+    "/runs/{id}/resume": {
+      "$ref": "./paths/events.json#/~1runs~1{id}~1resume"
+    },
+    "/callbacks/{id}/{step}": {
+      "$ref": "./paths/events.json#/~1callbacks~1{id}~1{step}"
+    },
+    "/runs/{id}/signals/{signal}": {
+      "$ref": "./paths/events.json#/~1runs~1{id}~1signals~1{signal}"
+    },
+    "/runs/{id}/terminate": {
+      "$ref": "./paths/events.json#/~1runs~1{id}~1terminate"
+    },
+    "/runs/{id}/cancel": {
+      "$ref": "./paths/events.json#/~1runs~1{id}~1cancel"
+    },
+    "/webhooks/{definition}/{path}": {
+      "$ref": "./paths/webhooks.json#/~1webhooks~1{definition}~1{path}"
+    },
+    "/webhook-destinations": {
+      "$ref": "./paths/webhooks.json#/~1webhook-destinations"
+    },
+    "/webhook-destinations/{id}": {
+      "$ref": "./paths/webhooks.json#/~1webhook-destinations~1{id}"
+    },
+    "/webhook-destinations/{id}/{action}": {
+      "$ref": "./paths/webhooks.json#/~1webhook-destinations~1{id}~1{action}"
+    },
+    "/webhook-deliveries": {
+      "$ref": "./paths/webhooks.json#/~1webhook-deliveries"
+    },
+    "/me": {
+      "$ref": "./paths/organizations.json#/~1me"
+    },
+    "/orgs": {
+      "$ref": "./paths/organizations.json#/~1orgs"
+    },
+    "/orgs/creation": {
+      "$ref": "./paths/organizations.json#/~1orgs~1creation"
+    },
+    "/orgs/{org}/hierarchy": {
+      "$ref": "./paths/organizations.json#/~1orgs~1{org}~1hierarchy"
+    },
+    "/orgs/{org}": {
+      "$ref": "./paths/organizations.json#/~1orgs~1{org}"
+    },
+    "/orgs/{org}/teams": {
+      "$ref": "./paths/organizations.json#/~1orgs~1{org}~1teams"
+    },
+    "/orgs/{org}/teams/{team}": {
+      "$ref": "./paths/organizations.json#/~1orgs~1{org}~1teams~1{team}"
+    },
+    "/orgs/{org}/teams/{team}/review-groups": {
+      "$ref": "./paths/review.json#/~1orgs~1{org}~1teams~1{team}~1review-groups"
+    },
+    "/review-group-usage": {
+      "$ref": "./paths/review.json#/~1review-group-usage"
+    },
+    "/orgs/{org}/teams/{team}/review-members": {
+      "$ref": "./paths/review.json#/~1orgs~1{org}~1teams~1{team}~1review-members"
+    },
+    "/orgs/{org}/teams/{team}/review-members/{operation}": {
+      "$ref": "./paths/review.json#/~1orgs~1{org}~1teams~1{team}~1review-members~1{operation}"
+    },
+    "/orgs/{org}/teams/{team}/review-members/{email}": {
+      "$ref": "./paths/review.json#/~1orgs~1{org}~1teams~1{team}~1review-members~1{email}"
+    },
+    "/orgs/{org}/teams/{team}/member-candidates": {
+      "$ref": "./paths/members.json#/~1orgs~1{org}~1teams~1{team}~1member-candidates"
+    },
+    "/orgs/{org}/teams/{team}/members/bulk": {
+      "$ref": "./paths/members.json#/~1orgs~1{org}~1teams~1{team}~1members~1bulk"
+    },
+    "/orgs/{org}/members": {
+      "$ref": "./paths/members.json#/~1orgs~1{org}~1members"
+    },
+    "/orgs/{org}/members/{email}": {
+      "$ref": "./paths/members.json#/~1orgs~1{org}~1members~1{email}"
+    },
+    "/orgs/{org}/teams/{team}/members": {
+      "$ref": "./paths/members.json#/~1orgs~1{org}~1teams~1{team}~1members"
+    },
+    "/orgs/{org}/teams/{team}/members/{email}": {
+      "$ref": "./paths/members.json#/~1orgs~1{org}~1teams~1{team}~1members~1{email}"
+    },
+    "/orgs/{org}/audit": {
+      "$ref": "./paths/members.json#/~1orgs~1{org}~1audit"
+    },
+    "/orgs/{org}/teams/{team}/service-accounts": {
+      "$ref": "./paths/service-accounts.json#/~1orgs~1{org}~1teams~1{team}~1service-accounts"
+    },
+    "/orgs/{org}/teams/{team}/service-accounts/{account}": {
+      "$ref": "./paths/service-accounts.json#/~1orgs~1{org}~1teams~1{team}~1service-accounts~1{account}"
+    },
+    "/orgs/{org}/teams/{team}/service-accounts/{account}/{action}": {
+      "$ref": "./paths/service-accounts.json#/~1orgs~1{org}~1teams~1{team}~1service-accounts~1{account}~1{action}"
+    },
+    "/orgs/{org}/teams/{team}/secrets": {
+      "$ref": "./paths/secrets.json#/~1orgs~1{org}~1teams~1{team}~1secrets"
+    },
+    "/orgs/{org}/teams/{team}/secrets/{name}": {
+      "$ref": "./paths/secrets.json#/~1orgs~1{org}~1teams~1{team}~1secrets~1{name}"
+    },
+    "/orgs/{org}/llm-analytics": {
+      "$ref": "./paths/analytics.json#/~1orgs~1{org}~1llm-analytics"
+    },
+    "/platform-storage": {
+      "$ref": "./paths/storage.json#/~1platform-storage"
+    },
+    "/platform-storage/{connection}": {
+      "$ref": "./paths/storage.json#/~1platform-storage~1{connection}"
+    },
+    "/orgs/{org}/teams/{team}/storage-connections": {
+      "$ref": "./paths/storage.json#/~1orgs~1{org}~1teams~1{team}~1storage-connections"
+    },
+    "/orgs/{org}/teams/{team}/storage-connections/{connection}": {
+      "$ref": "./paths/storage.json#/~1orgs~1{org}~1teams~1{team}~1storage-connections~1{connection}"
+    },
+    "/orgs/{org}/teams/{team}/storage-connections/{connection}/test": {
+      "$ref": "./paths/storage.json#/~1orgs~1{org}~1teams~1{team}~1storage-connections~1{connection}~1test"
+    },
+    "/orgs/{org}/teams/{team}/llm-budget-policies": {
+      "$ref": "./paths/budgets.json#/~1orgs~1{org}~1teams~1{team}~1llm-budget-policies"
+    },
+    "/orgs/{org}/teams/{team}/llm-budget-policies/{policy}": {
+      "$ref": "./paths/budgets.json#/~1orgs~1{org}~1teams~1{team}~1llm-budget-policies~1{policy}"
+    },
+    "/orgs/{org}/teams/{team}/connections": {
+      "$ref": "./paths/connections.json#/~1orgs~1{org}~1teams~1{team}~1connections"
+    },
+    "/orgs/{org}/teams/{team}/connections/{connection}": {
+      "$ref": "./paths/connections.json#/~1orgs~1{org}~1teams~1{team}~1connections~1{connection}"
+    },
+    "/orgs/{org}/teams/{team}/connections/{connection}/{action}": {
+      "$ref": "./paths/connections.json#/~1orgs~1{org}~1teams~1{team}~1connections~1{connection}~1{action}"
+    },
+    "/orgs/{org}/teams/{team}/connections/{connection}/schema": {
+      "$ref": "./paths/connections.json#/~1orgs~1{org}~1teams~1{team}~1connections~1{connection}~1schema"
+    },
+    "/projects/{project}": {
+      "$ref": "./paths/projects.json#/~1projects~1{project}"
+    }
+  },
+  "tags": [
+    {
+      "name": "Definitions"
+    },
+    {
+      "name": "Editing"
+    },
+    {
+      "name": "Projects"
+    },
+    {
+      "name": "Schedules"
+    },
+    {
+      "name": "Runs"
+    },
+    {
+      "name": "Events"
+    },
+    {
+      "name": "Identity"
+    },
+    {
+      "name": "Teams"
+    },
+    {
+      "name": "Service accounts"
+    },
+    {
+      "name": "Secrets"
+    },
+    {
+      "name": "Analytics"
+    },
+    {
+      "name": "Budgets"
+    },
+    {
+      "name": "Connections"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "studioBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Paste a verified human Studio access token, without the Bearer prefix. Never paste a password, client secret or consumer token."
+      }
+    },
+    "schemas": {
+      "WebhookSigning": {
+        "$ref": "./schemas/webhooks.json#/WebhookSigning"
+      },
+      "ExecutionMetadata": {
+        "$ref": "./schemas/execution.json#/ExecutionMetadata"
+      },
+      "DatabaseConnection": {
+        "$ref": "./schemas/connections.json#/DatabaseConnection"
+      },
+      "SlackConnection": {
+        "$ref": "./schemas/connections.json#/SlackConnection"
+      },
+      "TeamConnection": {
+        "$ref": "./schemas/connections.json#/TeamConnection"
+      },
+      "DatabaseOperation": {
+        "$ref": "./schemas/connections.json#/DatabaseOperation"
+      },
+      "PromptTemplate": {
+        "$ref": "../../../spec/workflow.schema.json#/$defs/promptTemplate"
+      },
+      "PromptEntry": {
+        "$ref": "./schemas/prompts.json#/PromptEntry"
+      },
+      "PromptPreviewRequest": {
+        "$ref": "./schemas/prompts.json#/PromptPreviewRequest"
+      },
+      "VariableHint": {
+        "$ref": "./schemas/variables.json#/VariableHint"
+      },
+      "LLMOutput": {
+        "$ref": "./schemas/ai.json#/LLMOutput"
+      },
+      "AIDecisionChoice": {
+        "$ref": "./schemas/ai.json#/AIDecisionChoice"
+      },
+      "WorkflowDefinition": {
+        "$ref": "../../../spec/workflow.schema.json",
+        "example": {
+          "schema_version": "1.0",
+          "id": "example",
+          "name": "Example workflow",
+          "kind": "main",
+          "version": 0,
+          "trigger": {
+            "type": "manual"
+          },
+          "input_schema": {
+            "type": "object"
+          },
+          "steps": [
+            {
+              "id": "echo",
+              "type": "activity",
+              "activity": "runloom.echo",
+              "with": {
+                "message": "Hello"
+              }
+            }
+          ],
+          "output": "${steps.echo.output}"
+        }
+      },
+      "DraftWorkflowDefinition": {
+        "$ref": "./schemas/definitions.json#/DraftWorkflowDefinition"
+      },
+      "ScheduleRequest": {
+        "$ref": "../../../spec/schedule.schema.json",
+        "example": {
+          "name": "Hourly example",
+          "definition_id": "example",
+          "version": 1,
+          "input": {},
+          "interval_seconds": 3600
+        }
+      },
+      "Error": {
+        "$ref": "./schemas/common.json#/Error"
+      },
+      "NameRequest": {
+        "$ref": "./schemas/common.json#/NameRequest"
+      },
+      "ProjectNameRequest": {
+        "$ref": "./schemas/common.json#/ProjectNameRequest"
+      },
+      "DefinitionSummary": {
+        "$ref": "./schemas/definitions.json#/DefinitionSummary"
+      },
+      "Commit": {
+        "$ref": "./schemas/definitions.json#/Commit"
+      },
+      "EditLock": {
+        "$ref": "./schemas/definitions.json#/EditLock"
+      },
+      "Project": {
+        "$ref": "./schemas/projects.json#/Project"
+      },
+      "StartRequest": {
+        "$ref": "./schemas/runs.json#/StartRequest"
+      },
+      "StartResponse": {
+        "$ref": "./schemas/runs.json#/StartResponse"
+      },
+      "TestRequest": {
+        "$ref": "./schemas/runs.json#/TestRequest"
+      },
+      "Event": {
+        "$ref": "./schemas/runs.json#/Event"
+      },
+      "Approval": {
+        "$ref": "./schemas/runs.json#/Approval"
+      },
+      "Payload": {
+        "$ref": "./schemas/runs.json#/Payload"
+      },
+      "RunState": {
+        "$ref": "./schemas/runs.json#/RunState"
+      },
+      "RunFailure": {
+        "$ref": "./schemas/runs.json#/RunFailure"
+      },
+      "RunStatus": {
+        "$ref": "./schemas/runs.json#/RunStatus"
+      },
+      "RunRecord": {
+        "$ref": "./schemas/runs.json#/RunRecord"
+      },
+      "Audit": {
+        "$ref": "./schemas/audit.json#/Audit"
+      },
+      "Schedule": {
+        "$ref": "./schemas/schedules.json#/Schedule"
+      },
+      "Member": {
+        "$ref": "./schemas/members.json#/Member"
+      },
+      "ServiceAccountPolicy": {
+        "$ref": "./schemas/service-accounts.json#/ServiceAccountPolicy"
+      },
+      "ServiceAccount": {
+        "$ref": "./schemas/service-accounts.json#/ServiceAccount"
+      },
+      "Credentials": {
+        "$ref": "./schemas/service-accounts.json#/Credentials"
+      },
+      "BudgetPolicy": {
+        "$ref": "./schemas/budgets.json#/BudgetPolicy"
+      },
+      "RecoveryPolicy": {
+        "$ref": "./schemas/operations.json#/RecoveryPolicy"
+      },
+      "RecoveryAttempt": {
+        "$ref": "./schemas/operations.json#/RecoveryAttempt"
+      },
+      "WorkflowFailure": {
+        "$ref": "./schemas/operations.json#/WorkflowFailure"
+      }
+    }
+  }
+}

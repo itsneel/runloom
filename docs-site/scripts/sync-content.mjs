@@ -9,8 +9,9 @@ const root = path.resolve(project, '..');
 const check = process.argv.includes('--check');
 const prepare = process.argv.includes('--prepare');
 const contractsOnly = process.argv.includes('--contracts-only');
+const studio = 'server/workflows/internal/api/studio.openapi.json';
 const contracts = new Map([
-  ['server/workflows/internal/api/studio.openapi.json', 'studio.json'],
+  [studio, 'studio.json'],
   ['server/workflows/internal/api/consumer.openapi.json', 'consumer.json'],
   ['server/auth/internal/api/platform.openapi.json', 'platform.json'],
   ['spec/workflow.schema.json', 'workflow.schema.json'],
@@ -23,7 +24,11 @@ function generated(destination) {
   return destination.startsWith('content/') && !destination.endsWith('.go');
 }
 async function copy(source, destination) {
-  const data = await fs.readFile(path.join(root, source));
+  // Standalone builds verify prepared files in syncInputs and never need the bundler.
+  const data =
+    source === studio
+      ? (await import('../../server/api-docs/bundle-studio.mjs')).prepareStudio({ write: !check })
+      : await fs.readFile(path.join(root, source));
   manifest[source] = { destination, sha256: digest(data) };
   const target = path.join(project, destination);
   if (check) {

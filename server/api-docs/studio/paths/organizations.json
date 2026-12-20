@@ -1,0 +1,506 @@
+{
+  "/me": {
+    "get": {
+      "operationId": "getProfile",
+      "tags": ["Identity"],
+      "summary": "Read profile and accessible organizations/teams",
+      "description": "Required access: verified human. ",
+      "x-required-role": "verified human",
+      "parameters": [],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "organizations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/orgs": {
+    "post": {
+      "operationId": "createOrganization",
+      "tags": ["Teams"],
+      "summary": "Create organization",
+      "description": "Required access: organization owner/admin, or verified human with no organization memberships. Creates a Keycloak-backed organization with a General team. Omit parent_id for an independent root, or specify a root organization the caller owns/administers. Only one child level is allowed. Child limits default to two per parent and can be configured by platform admins up to ten. Keycloak administrators can override Runloom constraints. Membership and org roles do not inherit. Users with only member roles receive 403.",
+      "x-required-role": "organization owner/admin, or verified human with no organization memberships",
+      "parameters": [],
+      "responses": {
+        "201": {
+          "description": "Created",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "parent_id": {
+                  "type": "string"
+                }
+              },
+              "required": ["name"],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  },
+  "/orgs/creation": {
+    "get": {
+      "operationId": "getOrganizationCreationOptions",
+      "tags": ["Teams"],
+      "summary": "Read creation permissions, permitted parents and current child limit",
+      "description": "Required access: verified human. Never lists parents from unrelated organization families, even when the caller administers them.",
+      "x-required-role": "verified human",
+      "parameters": [
+        {
+          "name": "organization_id",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Selected organization; caller must be a member. Only its family root can be returned as a parent. Without this parameter, the parent list is empty."
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/orgs/{org}/hierarchy": {
+    "get": {
+      "operationId": "getOrganizationHierarchy",
+      "tags": ["Teams"],
+      "summary": "Read parent and child organization metadata",
+      "description": "Required access: member of the requested organization. Members of a child can see parent and sibling names and IDs. Only explicit memberships permit switching or access to organization data. No member rosters, workflows or secrets are returned.",
+      "x-required-role": "member of the requested organization",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/org"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/orgs/{org}": {
+    "patch": {
+      "operationId": "renameOrganization",
+      "tags": ["Teams"],
+      "summary": "Rename an organization without changing its ID",
+      "description": "Required access: organization owner/admin. Only name is accepted. IDs, parent links, team access and Temporal namespaces remain unchanged. Renames are audited.",
+      "x-required-role": "organization owner/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/org"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "saved": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "../openapi.json#/components/schemas/NameRequest"
+            }
+          }
+        }
+      }
+    }
+  },
+  "/orgs/{org}/teams": {
+    "post": {
+      "operationId": "createTeam",
+      "tags": ["Teams"],
+      "summary": "Create team",
+      "description": "Required access: organization owner/admin. ",
+      "x-required-role": "organization owner/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/org"
+        }
+      ],
+      "responses": {
+        "201": {
+          "description": "Created",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "../openapi.json#/components/schemas/NameRequest"
+            }
+          }
+        }
+      }
+    }
+  },
+  "/orgs/{org}/teams/{team}": {
+    "patch": {
+      "operationId": "renameTeam",
+      "tags": ["Teams"],
+      "summary": "Rename a team",
+      "description": "Required access: effective team admin, including organization owners and admins. Changes the display name and records the old and new names in the organization audit log. Repeating the same name succeeds without another event.",
+      "x-required-role": "effective team admin, including organization owners and admins",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/org"
+        },
+        {
+          "$ref": "../parameters.json#/team"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "saved": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "../openapi.json#/components/schemas/NameRequest"
+            }
+          }
+        }
+      }
+    }
+  }
+}

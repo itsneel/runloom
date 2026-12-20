@@ -1,0 +1,31 @@
+{
+  "Audit": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string"
+      },
+      "workflow_id": {
+        "type": "string"
+      },
+      "definition_id": {
+        "type": "string"
+      },
+      "event_type": {
+        "type": "string"
+      },
+      "step_id": {
+        "type": "string"
+      },
+      "actor": {
+        "type": "string"
+      },
+      "payload": {},
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "additionalProperties": true
+  }
+}

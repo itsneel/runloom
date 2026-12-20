@@ -1,0 +1,450 @@
+{
+  "/prompts": {
+    "get": {
+      "operationId": "listPrompts",
+      "tags": ["Prompts"],
+      "summary": "List team prompt library",
+      "description": "Required access: team viewer/editor/admin. Bounded to 200 prompts per team. Human team access only. Entries represent editable drafts; version is the latest published version, not proof that the draft content is published.",
+      "x-required-role": "team viewer/editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "../openapi.json#/components/schemas/PromptEntry"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/prompts/{id}": {
+    "get": {
+      "operationId": "getPrompt",
+      "tags": ["Prompts"],
+      "summary": "Read draft or immutable published prompt",
+      "description": "Required access: team viewer/editor/admin. ",
+      "x-required-role": "team viewer/editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/id"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "version",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": "Omit or use 0 for draft; positive values pin a published version."
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/PromptEntry"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/prompts/{id}/history": {
+    "get": {
+      "operationId": "promptHistory",
+      "tags": ["Prompts"],
+      "summary": "Read prompt revision history",
+      "description": "Required access: team viewer/editor/admin. Newest first; actor and time are server assigned. Library retention cap is 10000 revisions per team.",
+      "x-required-role": "team viewer/editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/id"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "../openapi.json#/components/schemas/PromptEntry"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/prompts/{id}/{action}": {
+    "post": {
+      "operationId": "savePrompt",
+      "tags": ["Prompts"],
+      "summary": "Save or publish a prompt",
+      "description": "Required access: team editor/admin. Send revision 0 to create; otherwise the last read revision. Stale writes return 409. Publish creates an immutable version. History is stored atomically with the write. Actor/hash/version are server assigned. Does not update workflows.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/id"
+        },
+        {
+          "name": "action",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": ["save", "publish"]
+          },
+          "description": ""
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/PromptEntry"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "../openapi.json#/components/schemas/PromptEntry"
+            }
+          }
+        }
+      }
+    }
+  },
+  "/prompts/preview": {
+    "post": {
+      "operationId": "previewPrompt",
+      "tags": ["Prompts"],
+      "summary": "Render typed template without a model call",
+      "description": "Required access: team editor/admin. Checks required variables, types and template references. Values are inserted once; embedded expressions are not evaluated. Never use secrets as sample data.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "system_prompt": {
+                    "type": "string"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  },
+                  "prompt_hash": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "../openapi.json#/components/schemas/PromptPreviewRequest"
+            }
+          }
+        }
+      }
+    }
+  },
+  "/prompts/test": {
+    "post": {
+      "operationId": "testPrompt",
+      "tags": ["Prompts"],
+      "summary": "Run a paid prompt test",
+      "description": "Required access: team editor/admin. Requires an existing team workflow draft. Runs one LLM node under that workflow project budget, run history and usage accounting. Real model cost; not retry-safe. Does not execute decision actions.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "201": {
+          "description": "Created",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/StartResponse"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "definition_id": {
+                  "type": "string"
+                },
+                "template": {
+                  "$ref": "../openapi.json#/components/schemas/PromptTemplate"
+                },
+                "inputs": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "model": {
+                  "type": "string"
+                }
+              },
+              "required": ["definition_id", "template", "inputs"],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

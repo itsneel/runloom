@@ -1,0 +1,594 @@
+{
+  "/definitions/validate": {
+    "post": {
+      "operationId": "validateDefinition",
+      "tags": ["Definitions"],
+      "summary": "Validate workflow without execution",
+      "description": "Required access: team editor/admin. Invalid definitions return 422 with the first workflow error and node diagnostics for all checked nodes, including nested paths. Each node reports its first configuration error and any reference-resolution error. No execution or model calls. Global/decode errors may have no node issues.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "valid": {
+                    "type": "boolean"
+                  },
+                  "definition": {
+                    "$ref": "../openapi.json#/components/schemas/WorkflowDefinition"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "description": "Invalid workflow, input or event",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "detail": {
+                    "type": "string"
+                  },
+                  "issues": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "node_id": {
+                          "type": "string"
+                        },
+                        "path": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["node_id", "path", "message"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["detail"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+            }
+          }
+        }
+      }
+    }
+  },
+  "/definitions": {
+    "post": {
+      "operationId": "saveDraft",
+      "tags": ["Definitions"],
+      "summary": "Save an unfinished draft and create commit",
+      "description": "Required access: team editor/admin. Drafts may be empty or semantically invalid, including missing node configuration, child definitions and prompt references. Valid JSON with recognized field types, schema_version 1.0, a safe workflow ID, 1 MiB size limit, 500 nodes and 10 nesting levels are still required. Layout positions are metadata only. Saving neither publishes nor starts a run. Full validation is mandatory on publication and tests.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "X-Runloom-Edit-Token",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Editor session UUID. Required to write while its lease is held; never bypasses role checks."
+        },
+        {
+          "name": "X-Runloom-Commit-Message",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Optional commit description."
+        },
+        {
+          "name": "X-Runloom-Node-Renames",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Optional JSON map of new step IDs to their previous saved IDs for one-to-one renames."
+        },
+        {
+          "name": "X-Runloom-Project",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Authoring project; omit to retain assignment or use General for a new workflow."
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+            }
+          }
+        }
+      }
+    },
+    "get": {
+      "operationId": "listDefinitions",
+      "tags": ["Definitions"],
+      "summary": "List team definitions",
+      "description": "Required access: team viewer/editor/admin. ",
+      "x-required-role": "team viewer/editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "project_id",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": ""
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "../openapi.json#/components/schemas/DefinitionSummary"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/definitions/{id}": {
+    "get": {
+      "operationId": "getDefinition",
+      "tags": ["Definitions"],
+      "summary": "Get draft or published definition",
+      "description": "Required access: team viewer/editor/admin. ",
+      "x-required-role": "team viewer/editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/id"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "version",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": "0 selects draft; positive values select a published version. Omit for latest published; 404 if none exists."
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    },
+    "delete": {
+      "operationId": "deleteDraftWorkflow",
+      "tags": ["Workflows"],
+      "summary": "Delete a never-published workflow",
+      "description": "Required access: team editor/admin. Removes the saved draft and project membership only if no published version exists. A published workflow with newer draft edits is not eligible. Commit, run and audit history are retained. Active editing leases are enforced; no token is needed when there is no active editor. Returns 404 on repeat deletion. Security audit completion errors may report an unknown outcome; refresh the workflow list before retrying.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "X-Runloom-Team",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "X-Runloom-Edit-Token",
+          "in": "header",
+          "required": false,
+          "description": "Owned editing-session token when an editor holds this workflow.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "204": {
+          "description": "Draft removed; retained histories are unchanged"
+        },
+        "401": {
+          "description": "Missing or invalid Studio credentials",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/Error"
+              }
+            }
+          }
+        },
+        "403": {
+          "description": "Viewer or unauthorized team",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/Error"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Workflow not found",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/Error"
+              }
+            }
+          }
+        },
+        "409": {
+          "description": "Workflow has a published version",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/Error"
+              }
+            }
+          }
+        },
+        "422": {
+          "description": "Storage operation failed",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/Error"
+              }
+            }
+          }
+        },
+        "423": {
+          "description": "Editing lease is held by another session or expired",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/Error"
+              }
+            }
+          }
+        },
+        "503": {
+          "description": "Security audit unavailable or outcome unknown",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/Error"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "/definitions/{id}/node-attribution": {
+    "get": {
+      "operationId": "nodeAttribution",
+      "tags": ["Definitions"],
+      "summary": "Read saved authorship for editable canvas nodes",
+      "description": "Required access: team viewer/editor/admin. Team-scoped authorship keyed by step ID, @trigger, or @handler:<id>. Legacy first_seen identifies the first recorded save. An empty creation timestamp indicates unavailable history.",
+      "x-required-role": "team viewer/editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/id"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "version",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": "Zero (default) selects the draft; a positive number selects that published version."
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "created": {
+                      "type": "object",
+                      "properties": {
+                        "actor": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "origin": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["actor", "at"],
+                      "additionalProperties": false
+                    },
+                    "updated": {
+                      "type": "object",
+                      "properties": {
+                        "actor": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "at": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "origin": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["actor", "at"],
+                      "additionalProperties": false
+                    },
+                    "first_seen": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["created"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  }
+}

@@ -62,7 +62,7 @@ class ProjectRules(unittest.TestCase):
             self.check([f"server/{service}/internal/api/{name}.openapi.json"],
                        go=[f"server/{service}"], node=["docs-site", "server/api-docs"])
         self.check(["server/api-docs/build.mjs"], go=["server/auth", "server/workflows"],
-                   node=["server/api-docs"])
+                   node=["docs-site", "server/api-docs"])
         self.assertNotIn("server/assistant", select(["spec/schedule.schema.json"])[0])
         self.check(["spec/workflow.schema.json"], go=["server/assistant", "server/workflows"], node=[
             "server/api-docs", "studio/projects/workflows", "studio/projects/management", "docs-site",

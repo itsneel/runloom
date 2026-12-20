@@ -1,0 +1,67 @@
+{
+  "PromptEntry": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "tags": {
+        "type": "array",
+        "maxItems": 20,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "description": "Optional library labels. Trimmed, lowercased and deduplicated on save. Captured in each revision and published version; excluded from rendered prompt content and its hash."
+      },
+      "revision": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "version": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "published": {
+        "type": "boolean"
+      },
+      "template": {
+        "$ref": "../openapi.json#/components/schemas/PromptTemplate"
+      },
+      "hash": {
+        "type": "string"
+      },
+      "actor": {
+        "type": "string"
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "required": ["id", "name", "revision", "template"],
+    "additionalProperties": false
+  },
+  "PromptPreviewRequest": {
+    "type": "object",
+    "properties": {
+      "template": {
+        "$ref": "../openapi.json#/components/schemas/PromptTemplate"
+      },
+      "inputs": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "required": ["template", "inputs"],
+    "additionalProperties": false
+  }
+}

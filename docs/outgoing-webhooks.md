@@ -147,7 +147,7 @@ Replay sends real requests and can repeat downstream actions. Confirm the origin
 
 ## Studio API
 
-Use a [Studio bearer token and team header](studio-api.md) with `/api/v1/studio`. Consumer credentials cannot manage destinations. The [OpenAPI document](../server/workflows/internal/api/studio.openapi.json) lists the operations.
+Use a [Studio bearer token and team header](studio-api.md) with `/api/v1/studio`. Consumer credentials cannot manage destinations. The [Studio OpenAPI document](api.md#maintaining-the-studio-contract) at `/api/v1/studio/openapi.json` lists the operations.
 
 | Method and path | Operation |
 | --- | --- |

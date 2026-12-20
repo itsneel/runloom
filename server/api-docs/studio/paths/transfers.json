@@ -1,0 +1,332 @@
+{
+  "/transfers/preview": {
+    "post": {
+      "operationId": "previewWorkflowTransfer",
+      "tags": ["Definitions"],
+      "summary": "Compare a copy or release with the destination draft",
+      "description": "Required access: team editor/admin to duplicate within one team, effective admin in both teams for cross-team copies, destination admin to import. The header selects the source team for a duplicate or the destination team for an import. The body selects the destination project and team. Preview performs no writes. Apply repeats authorization and dependency checks under the destination edit reservation. A stale preview returns 409, a conflicting editor 423, and unresolved dependencies 422. For either transfer mode set destination_action to create or upgrade. Imports also accept import_action for compatibility. A create preview can omit id to generate one. Send proposed.id and expected from preview on apply. Upgrade requires an existing id in the selected project. A duplicate cannot target its source within the same team. When the action is omitted, preview requires id; duplicates create independent workflows and imports retain their legacy source-to-destination mapping. Nothing is published or executed.",
+      "x-required-role": "team editor/admin to duplicate within one team, effective admin in both teams for cross-team copies, destination admin to import",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected": {
+                    "type": "string"
+                  },
+                  "unchanged": {
+                    "type": "boolean"
+                  },
+                  "problems": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "warnings": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "current": {
+                    "anyOf": [
+                      {
+                        "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "proposed": {
+                    "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "enum": ["duplicate", "import"]
+                },
+                "destination_action": {
+                  "type": "string",
+                  "enum": ["create", "upgrade"]
+                },
+                "import_action": {
+                  "type": "string",
+                  "enum": ["create", "upgrade"]
+                },
+                "source_id": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "team": {
+                  "type": "string"
+                },
+                "project": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "release": {
+                  "type": "object",
+                  "properties": {
+                    "format": {
+                      "type": "string",
+                      "enum": ["runloom.workflow-release/v1"]
+                    },
+                    "source_team": {
+                      "type": "string"
+                    },
+                    "root": {
+                      "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+                    },
+                    "children": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+                      }
+                    },
+                    "requirements": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["format", "source_team", "root", "children", "requirements"],
+                  "additionalProperties": false
+                },
+                "candidate": {
+                  "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+                },
+                "expected": {
+                  "type": "string"
+                }
+              },
+              "required": ["mode", "source_id", "version", "team", "project", "name"],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  },
+  "/transfers/apply": {
+    "post": {
+      "operationId": "applyWorkflowTransfer",
+      "tags": ["Definitions"],
+      "summary": "Save a reviewed destination draft",
+      "description": "Required access: team editor/admin to duplicate within one team, effective admin in both teams for cross-team copies, destination admin to import. The header selects the source team for a duplicate or the destination team for an import. The body selects the destination project and team. Preview performs no writes. Apply repeats authorization and dependency checks under the destination edit reservation. A stale preview returns 409, a conflicting editor 423, and unresolved dependencies 422. For either transfer mode set destination_action to create or upgrade. Imports also accept import_action for compatibility. A create preview can omit id to generate one. Send proposed.id and expected from preview on apply. Upgrade requires an existing id in the selected project. A duplicate cannot target its source within the same team. When the action is omitted, preview requires id; duplicates create independent workflows and imports retain their legacy source-to-destination mapping. Nothing is published or executed.",
+      "x-required-role": "team editor/admin to duplicate within one team, effective admin in both teams for cross-team copies, destination admin to import",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "unchanged": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "enum": ["duplicate", "import"]
+                },
+                "destination_action": {
+                  "type": "string",
+                  "enum": ["create", "upgrade"]
+                },
+                "import_action": {
+                  "type": "string",
+                  "enum": ["create", "upgrade"]
+                },
+                "source_id": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "team": {
+                  "type": "string"
+                },
+                "project": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "release": {
+                  "type": "object",
+                  "properties": {
+                    "format": {
+                      "type": "string",
+                      "enum": ["runloom.workflow-release/v1"]
+                    },
+                    "source_team": {
+                      "type": "string"
+                    },
+                    "root": {
+                      "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+                    },
+                    "children": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+                      }
+                    },
+                    "requirements": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["format", "source_team", "root", "children", "requirements"],
+                  "additionalProperties": false
+                },
+                "candidate": {
+                  "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+                },
+                "expected": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "mode",
+                "source_id",
+                "version",
+                "team",
+                "project",
+                "name",
+                "id",
+                "expected"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "Schedule": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "$ref": "../../../../spec/schedule.schema.json#/properties/name"
+      },
+      "definition_id": {
+        "$ref": "../../../../spec/schedule.schema.json#/properties/definition_id"
+      },
+      "version": {
+        "$ref": "../../../../spec/schedule.schema.json#/properties/version"
+      },
+      "input": {
+        "$ref": "../../../../spec/schedule.schema.json#/properties/input"
+      },
+      "interval_seconds": {
+        "$ref": "../../../../spec/schedule.schema.json#/properties/interval_seconds"
+      },
+      "cron": {
+        "$ref": "../../../../spec/schedule.schema.json#/properties/cron"
+      },
+      "time_zone": {
+        "$ref": "../../../../spec/schedule.schema.json#/properties/time_zone"
+      },
+      "at": {
+        "$ref": "../../../../spec/schedule.schema.json#/properties/at"
+      },
+      "paused": {
+        "$ref": "../../../../spec/schedule.schema.json#/properties/paused"
+      },
+      "next_runs": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "recent_runs": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": ["id"],
+    "additionalProperties": true
+  }
+}

@@ -1,0 +1,289 @@
+{
+  "/definitions/{id}/retire": {
+    "post": {
+      "operationId": "retireWorkflow",
+      "tags": ["Definitions"],
+      "summary": "Retire a workflow from new execution",
+      "description": "Required access: team editor/admin. Pass the latest published version reviewed, or zero for a saved draft with no published versions. A changed version or conflicting edit returns 409. Retirement covers all versions, including later publications and draft tests. Existing runs keep their snapshots. Repeating the request reconciles schedule pauses.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/id"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "X-Runloom-Edit-Token",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Editor session UUID. Required to write while its lease is held; never bypasses role checks."
+        }
+      ],
+      "responses": {
+        "204": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "through_version": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": ["through_version"],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  },
+  "/definitions/{id}/publish": {
+    "post": {
+      "operationId": "publishDefinition",
+      "tags": ["Definitions"],
+      "summary": "Validate and publish immutable version",
+      "description": "Required access: team editor/admin. Invalid drafts return 422. Publishing first publishes referenced child drafts and pins their versions in the parent release. Publication validates nodes, schemas, mappings, child dependencies and team-local prompt references. An unchanged definition returns the latest published version without a new publish commit or event. Validation failures leave all existing versions intact. After a storage interruption, retry to reuse any already-published child versions.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/id"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "X-Runloom-Edit-Token",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Editor session UUID. Required to write while its lease is held; never bypasses role checks."
+        },
+        {
+          "name": "X-Runloom-Commit-Message",
+          "in": "header",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Optional commit description."
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/WorkflowDefinition"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": false,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "Optional publish note, up to 500 UTF-8 bytes. A nonblank value takes precedence over the commit message header."
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  },
+  "/definitions/{id}/test": {
+    "post": {
+      "operationId": "testDraft",
+      "tags": ["Definitions"],
+      "summary": "Test an unpublished main or child snapshot",
+      "description": "Required access: team editor/admin. Existing team-local draft required. Current snapshot runs as version 0 without saving/publishing. Draft references use saved team-local child snapshots. Positive pins use immutable versions, except a first pending v1 on a never-published child. Legacy version/input body tests published children only. Real side effects and costs apply; not idempotent.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/id"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "201": {
+          "description": "Created",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/StartResponse"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "../openapi.json#/components/schemas/TestRequest"
+            },
+            "example": {
+              "definition": {
+                "schema_version": "1.0",
+                "id": "example",
+                "name": "Example workflow",
+                "kind": "main",
+                "version": 0,
+                "trigger": {
+                  "type": "manual"
+                },
+                "input_schema": {
+                  "type": "object"
+                },
+                "steps": [
+                  {
+                    "id": "echo",
+                    "type": "activity",
+                    "activity": "runloom.echo",
+                    "with": {
+                      "message": "Hello"
+                    }
+                  }
+                ],
+                "output": "${steps.echo.output}"
+              },
+              "input": {}
+            }
+          }
+        }
+      }
+    }
+  }
+}

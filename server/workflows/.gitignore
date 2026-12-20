@@ -1,3 +1,5 @@
 /bin/
 *.test
 /coverage*
+/internal/api/studio.openapi.json
+/internal/api/studio.openapi.json.*

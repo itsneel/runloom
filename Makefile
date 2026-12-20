@@ -154,7 +154,9 @@ run-studio: run-ui
 docker-build-server: docker-build-go
 docker-build-studio: docker-build-ui
 .PHONY: setup-workflow-key docker-config-secrets docker-up-secrets test-ui-api-nodes test-ui-secrets test-workflow-key-config
-.PHONY: setup-api-docs build-api-docs test-api-docs
+.PHONY: setup-api-docs build-api-docs test-api-docs bundle-studio-openapi
+bundle-studio-openapi:
+	$(NODE) server/api-docs/bundle-studio.mjs
 
 setup-api-docs:
 	cd server/api-docs && npm ci --ignore-scripts
@@ -240,6 +242,7 @@ help:
 	@echo "  make test-keycloak-admin-live Verify local Keycloak admin console login and realm navigation"
 	@echo "  make test-edit-locks       Edit-lock tests and live two-member browser checks"
 	@echo "  make test-consumer         Run consumer and API package tests"
+	@echo "  make bundle-studio-openapi Prepare the Studio contract for direct Go or Docker builds"
 	@echo "  make setup-api-docs        Install pinned Swagger maintenance tools"
 	@echo "  make build-api-docs        Generate Studio OpenAPI and local Swagger assets"
 	@echo "  make test-api-docs         Validate specs, routes and auth boundaries"
@@ -297,7 +300,7 @@ help:
 setup: setup-go setup-ui
 
 .PHONY: vendor-go
-vendor-go: sync-assistant-contract
+vendor-go: sync-assistant-contract bundle-studio-openapi
 	@GO="$(GO)" sh scripts/vendor-go.sh
 
 setup-go: vendor-go
@@ -329,7 +332,7 @@ check-branding:
 	node scripts/check-branding.mjs
 
 .PHONY: sync-workflow-testdata
-sync-workflow-testdata:
+sync-workflow-testdata: bundle-studio-openapi
 	$(MAKE) -C server/workflows sync-testdata
 
 # These targets run Go directly or copy the service before testing.
@@ -364,7 +367,7 @@ vet-go:
 test-consumer:
 	cd server/workflows && go test ./internal/consumer ./internal/api
 
-check-go:
+check-go: bundle-studio-openapi
 	cd server/workflows && "$$(go env GOPATH)/bin/workflowcheck" ./...
 
 test-ui: build-ui
@@ -430,7 +433,7 @@ run-temporal:
 	mkdir -p var/runloom
 	temporal server start-dev --db-filename var/runloom/temporal.db
 
-run-go-api: build-code
+run-go-api: build-code bundle-studio-openapi
 	cd server/workflows && RUNLOOM_CODE_RUNNER="$(CURDIR)/server/workflows/bin/runloom-code" go run ./cmd/workflows
 
 run-go-worker: build-code

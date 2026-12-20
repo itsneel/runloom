@@ -1,0 +1,96 @@
+{
+  "/code/test": {
+    "post": {
+      "operationId": "testJavaScript",
+      "tags": ["Definitions"],
+      "summary": "Preview JavaScript in isolation",
+      "description": "Required access: team editor/admin. JavaScript only. Maximum source 32 KiB, input JSON 256 KiB, total request 512 KiB. Real code execution; no workflow start. Capacity failures return 429 with Retry-After: 1.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "output": {}
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "$ref": "../../../../spec/workflow.schema.json#/$defs/code/properties/code"
+                },
+                "input": {
+                  "type": ["object", "null"],
+                  "additionalProperties": true,
+                  "default": {}
+                }
+              },
+              "required": ["code"],
+              "additionalProperties": false
+            },
+            "example": {
+              "code": {
+                "runtime": "quickjs-ng-0.11.0-v1",
+                "source": "return {message: input.message};"
+              },
+              "input": {
+                "message": "Hello"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,420 @@
+{
+  "/operations": {
+    "get": {
+      "operationId": "listFailures",
+      "tags": ["Runs"],
+      "summary": "List published main workflow failures",
+      "description": "Required access: Team editor, admin or viewer granted access for the specific published version. ",
+      "x-required-role": "Team editor, admin or viewer granted access for the specific published version",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Continue with the previous next value, even after an empty page."
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "../openapi.json#/components/schemas/WorkflowFailure"
+                    }
+                  },
+                  "next": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/operations/{id}": {
+    "get": {
+      "operationId": "inspectFailure",
+      "tags": ["Runs"],
+      "summary": "Inspect a failure by original or recovery workflow ID",
+      "description": "Required access: Team editor, admin or viewer granted access for the specific published version. ",
+      "x-required-role": "Team editor, admin or viewer granted access for the specific published version",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/id"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workflow_id": {
+                    "type": "string"
+                  },
+                  "run_id": {
+                    "type": "string"
+                  },
+                  "definition_id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "step": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "type": "string"
+                  },
+                  "failed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "blocked": {
+                    "type": "string"
+                  },
+                  "first": {
+                    "type": "string"
+                  },
+                  "effects": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "attempt_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "retry_blocked": {
+                    "type": "string"
+                  },
+                  "reused": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "email_retry": {
+                    "type": "boolean"
+                  },
+                  "can_correct": {
+                    "type": "boolean"
+                  },
+                  "input_changes": {
+                    "type": "object",
+                    "properties": {
+                      "added": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "removed": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "changed": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "policy": {
+                    "$ref": "../openapi.json#/components/schemas/RecoveryPolicy"
+                  },
+                  "viewers": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "history": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "../openapi.json#/components/schemas/RecoveryAttempt"
+                    }
+                  },
+                  "children": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "can_resolve": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/operations/{id}/{action}": {
+    "post": {
+      "operationId": "recoverFailure",
+      "tags": ["Runs"],
+      "summary": "Set policy, preview or confirm recovery",
+      "description": "Required access: Team editor, admin or viewer granted access for the specific published version. Use the original workflow ID. For bulk retry or restart, send the same batch_id UUID for each independent preview and confirmation. Admins set policy per version. Only editors and admins may use correct with a complete replacement input object on preview and confirm. Preview returns a five-minute confirmation ID. Confirm with that ID and a reason. Only editors and admins can resolve, with evidence. Repeat the same confirmation after a lost response. Refresh on conflict.",
+      "x-required-role": "Team editor, admin or viewer granted access for the specific published version",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/id"
+        },
+        {
+          "name": "action",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": ["policy", "preview", "confirm"]
+          },
+          "description": ""
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "../openapi.json#/components/schemas/RecoveryPolicy"
+                  },
+                  {
+                    "$ref": "../openapi.json#/components/schemas/RecoveryAttempt"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "preview": {
+                        "type": "string"
+                      },
+                      "expires": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "method": {
+                        "type": "string",
+                        "enum": ["restart", "retry", "resolve", "correct"]
+                      },
+                      "plan": {
+                        "$ref": "../openapi.json#/components/schemas/WorkflowFailure"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "202": {
+          "description": "Recovery accepted",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/RecoveryAttempt"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "../openapi.json#/components/schemas/RecoveryPolicy"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "method": {
+                      "type": "string",
+                      "enum": ["restart", "retry", "resolve", "correct"]
+                    },
+                    "input": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "batch_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["method"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "method": {
+                      "type": "string",
+                      "enum": ["restart", "retry", "resolve", "correct"]
+                    },
+                    "input": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "batch_id": {
+                      "type": "string"
+                    },
+                    "preview": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "evidence": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    }
+                  },
+                  "required": ["method", "preview", "reason"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -37,7 +37,7 @@
   },
   "docs/outgoing-webhooks.md": {
     "destination": "content/imported/outgoing-webhooks.md",
-    "sha256": "54249b6523f5e6414f24cc17fd61ddfbf716cc3047bcb9ba95c11513a50328c1"
+    "sha256": "702ed781010ec7b5cc292fdf8a879907f91a971220941913b5a001efcd966b6a"
   },
   "docs/email-node.md": {
     "destination": "content/imported/email-node.md",
@@ -61,7 +61,7 @@
   },
   "docs/api.md": {
     "destination": "content/imported/api.md",
-    "sha256": "8ad9e0131529a358031354bbad4edb95de952050de1c6ce5c466013ed46c3109"
+    "sha256": "3c9d1a17861fc2c6b602de81bd9f59dea18f30a314d687d0a604a2f6011c9010"
   },
   "docs/mcp.md": {
     "destination": "content/imported/mcp.md",
@@ -73,7 +73,7 @@
   },
   "docs/studio-api.md": {
     "destination": "content/imported/studio-api.md",
-    "sha256": "5c4281fc5e47fe4d7676f5ac7390eafba32c3fce6f51f867ed051a142c07a007"
+    "sha256": "d21cb9376f45c87f47da901f36590c6e40cef8f8ae8d106fcd7678d1a1d9ed53"
   },
   "docs/workflow-api.md": {
     "destination": "content/imported/workflow-api.md",

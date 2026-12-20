@@ -1,0 +1,369 @@
+{
+  "StartRequest": {
+    "type": "object",
+    "properties": {
+      "definition_id": {
+        "type": "string"
+      },
+      "version": {
+        "type": ["integer", "null"],
+        "minimum": 1,
+        "description": "Omit/null selects latest published version."
+      },
+      "input": {
+        "type": ["object", "null"],
+        "additionalProperties": true,
+        "default": {}
+      },
+      "workflow_id": {
+        "type": "string",
+        "description": "Optional custom suffix. NOT a durable idempotency key; prefer generated IDs."
+      }
+    },
+    "required": ["definition_id"],
+    "additionalProperties": false
+  },
+  "StartResponse": {
+    "type": "object",
+    "properties": {
+      "workflow_id": {
+        "type": "string",
+        "description": "Use this complete team-prefixed ID in Studio run URLs."
+      },
+      "run_id": {
+        "type": "string",
+        "description": "Temporal execution ID; not the Studio URL identifier."
+      },
+      "definition_id": {
+        "type": "string"
+      },
+      "definition_version": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "is_test": {
+        "type": "boolean"
+      },
+      "accepted": {
+        "type": "boolean"
+      }
+    },
+    "required": ["workflow_id", "run_id", "definition_id", "definition_version"],
+    "additionalProperties": false
+  },
+  "TestRequest": {
+    "type": "object",
+    "properties": {
+      "definition": {
+        "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+      },
+      "version": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "input": {
+        "type": ["object", "null"],
+        "additionalProperties": true,
+        "default": {}
+      }
+    },
+    "additionalProperties": false,
+    "oneOf": [
+      {
+        "required": ["definition"],
+        "properties": {
+          "version": {
+            "const": 0
+          }
+        }
+      },
+      {
+        "required": ["version"],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "not": {
+          "required": ["definition"]
+        }
+      }
+    ]
+  },
+  "Event": {
+    "type": "object",
+    "properties": {
+      "step_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "payload": {},
+      "actor": {
+        "type": "string",
+        "description": "Ignored for attribution; authenticated human identity is used.",
+        "maxLength": 200
+      },
+      "signal_name": {
+        "type": "string"
+      }
+    },
+    "required": ["step_id"],
+    "additionalProperties": false
+  },
+  "Approval": {
+    "type": "object",
+    "properties": {
+      "step_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "approved": {
+        "type": "boolean",
+        "default": false
+      },
+      "comment": {
+        "type": "string",
+        "maxLength": 2000
+      },
+      "actor": {
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "required": ["step_id"],
+    "additionalProperties": false
+  },
+  "Payload": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Optional idempotency key for independent signal handlers. Reuse only with the same sender and payload."
+      },
+      "payload": {},
+      "actor": {
+        "type": "string",
+        "description": "Authenticated identity overrides this field.",
+        "maxLength": 200
+      }
+    },
+    "additionalProperties": false
+  },
+  "RunState": {
+    "type": "object",
+    "properties": {
+      "signal_handlers": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "signal_name": {
+              "type": "string"
+            },
+            "external_only": {
+              "type": "boolean"
+            },
+            "status": {
+              "type": "string"
+            },
+            "accepting": {
+              "type": "boolean"
+            },
+            "received": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "completed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pending": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "invocation_id": {
+              "type": "string"
+            },
+            "error": {
+              "type": "string"
+            },
+            "output": {}
+          },
+          "additionalProperties": false
+        }
+      },
+      "metadata": {
+        "$ref": "../openapi.json#/components/schemas/ExecutionMetadata"
+      },
+      "status": {
+        "type": "string",
+        "description": "Builder state, distinct from Temporal lifecycle. Pauses/waits remain open."
+      },
+      "definition_id": {
+        "type": "string"
+      },
+      "definition_version": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "current_step": {},
+      "steps": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "completed_steps": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "waiting_approval": {},
+      "waiting_callback": {},
+      "external_signals": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "waiting_signal": {},
+      "paused_step": {},
+      "waiting_approvals": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "waiting_callbacks": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "waiting_signals": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "paused_steps": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "output": {},
+      "error": {},
+      "child_workflows": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "parent_workflow_id": {
+        "type": "string"
+      },
+      "is_test": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": true
+  },
+  "RunFailure": {
+    "type": "object",
+    "properties": {
+      "step_id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,63}$"
+      },
+      "error_code": {
+        "type": "string",
+        "description": "Stable category. Handle unknown values as a generic failure."
+      },
+      "message": {
+        "type": "string",
+        "description": "Short description from the Runloom error catalog."
+      }
+    },
+    "required": ["error_code", "message"],
+    "additionalProperties": false
+  },
+  "RunStatus": {
+    "type": "object",
+    "properties": {
+      "workflow_id": {
+        "type": "string"
+      },
+      "run_id": {
+        "type": "string",
+        "description": "Temporal Run ID for this status snapshot, when available."
+      },
+      "temporal_status": {
+        "type": "string",
+        "enum": [
+          "running",
+          "completed",
+          "failed",
+          "canceled",
+          "terminated",
+          "timedout",
+          "continuedasnew"
+        ]
+      },
+      "failure": {
+        "$ref": "../openapi.json#/components/schemas/RunFailure"
+      },
+      "state": {
+        "anyOf": [
+          {
+            "$ref": "../openapi.json#/components/schemas/RunState"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": ["workflow_id", "temporal_status", "state"],
+    "additionalProperties": false
+  },
+  "RunRecord": {
+    "type": "object",
+    "properties": {
+      "metadata": {
+        "$ref": "../openapi.json#/components/schemas/ExecutionMetadata"
+      },
+      "workflow_id": {
+        "type": "string"
+      },
+      "temporal_run_id": {
+        "type": "string"
+      },
+      "definition_id": {
+        "type": "string"
+      },
+      "definition_version": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "trigger_type": {
+        "type": "string"
+      },
+      "input": {},
+      "temporal_status": {
+        "type": "string"
+      },
+      "state": {},
+      "output": {},
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "completed_at": {},
+      "llm_cost": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "additionalProperties": true
+  }
+}

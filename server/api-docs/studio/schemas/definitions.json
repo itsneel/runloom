@@ -1,0 +1,158 @@
+{
+  "DraftWorkflowDefinition": {
+    "type": "object",
+    "properties": {
+      "layout": {
+        "$ref": "../../../../spec/workflow.schema.json#/properties/layout"
+      },
+      "kind": {
+        "type": "string"
+      },
+      "schema_version": {
+        "$ref": "../../../../spec/workflow.schema.json#/properties/schema_version"
+      },
+      "id": {
+        "$ref": "../../../../spec/workflow.schema.json#/properties/id"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "version": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "trigger": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "steps": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "output": {
+        "$ref": "../../../../spec/workflow.schema.json#/properties/output"
+      },
+      "webhooks": {
+        "$ref": "../../../../spec/workflow.schema.json#/properties/webhooks"
+      },
+      "signal_handlers": {
+        "$ref": "../../../../spec/workflow.schema.json#/properties/signal_handlers"
+      }
+    },
+    "required": ["schema_version", "id"],
+    "additionalProperties": false
+  },
+  "DefinitionSummary": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "draft_kind": {
+        "type": "string"
+      },
+      "published_kind": {
+        "type": "string"
+      },
+      "latest_version": {
+        "type": ["integer", "null"],
+        "minimum": 1
+      },
+      "retired": {
+        "type": "boolean"
+      },
+      "published_versions": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "has_draft": {
+        "type": "boolean"
+      },
+      "project_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": true
+  },
+  "Commit": {
+    "type": "object",
+    "properties": {
+      "commit_id": {
+        "type": "string"
+      },
+      "definition_id": {
+        "type": "string"
+      },
+      "sequence": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "kind": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      },
+      "actor": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "published_version": {
+        "type": ["integer", "null"]
+      },
+      "body": {
+        "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+      }
+    },
+    "additionalProperties": true
+  },
+  "EditLock": {
+    "type": "object",
+    "properties": {
+      "locked": {
+        "type": "boolean"
+      },
+      "owner": {
+        "type": "string"
+      },
+      "owner_name": {
+        "type": "string"
+      },
+      "expires_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "writing": {
+        "type": "boolean"
+      },
+      "ttl_seconds": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "required": ["locked", "writing", "ttl_seconds"],
+    "additionalProperties": false
+  }
+}
