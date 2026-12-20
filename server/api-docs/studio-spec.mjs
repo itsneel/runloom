@@ -2254,9 +2254,9 @@ export function studioSpec(workflow, schedule) {
     put: {
       operationId: 'saveConnection',
       tags: ['Connections'],
-      summary: 'Create or update a database, vector or Slack connection',
+      summary: 'Create or update a database, vector, OAuth or Slack connection',
       description:
-        'Required access: team editor or admin to create connections, effective team admin to change saved settings. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.',
+        'Required access: team editor or admin to create connections. Team admin to manage OAuth or change saved settings. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.',
       'x-required-role': 'team editor or admin to create, effective team admin to replace',
       parameters: [
         { name: 'org', in: 'path', required: true, schema: { type: 'string' } },
@@ -2318,23 +2318,23 @@ export function studioSpec(workflow, schedule) {
     post: {
       operationId: 'testConnection',
       tags: ['Connections'],
-      summary: 'Test connections or manage team knowledge documents',
-      requestBody:{required:false, content:{'application/json':{schema:{type:'object',properties:{id:{type:'string'},name:{type:'string'},text:{type:'string'}}}}}},
+      summary: 'Test connections or manage OAuth and team knowledge documents',
+      requestBody:{required:false, content:{'application/json':{schema:{type:'object',properties:{id:{type:'string'},name:{type:'string'},state:{type:'string'},code:{type:'string'},text:{type:'string'}}}}}},
       description:
-        'Required access: team editor/admin for test and documents. Team admin for index (name and text) and remove-document (id). Team-scoped. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.',
+        'Required access: team editor/admin for test and documents. Team admin for authorize and complete (state and code). Team admin for index (name and text) and remove-document (id). Team-scoped. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.',
       'x-required-role': 'team editor/admin',
       parameters: [
         { name: 'org', in: 'path', required: true, schema: { type: 'string' } },
         { name: 'team', in: 'path', required: true, schema: { type: 'string' } },
         { name: 'connection', in: 'path', required: true, schema: { type: 'string' } },
-        { name: 'action', in: 'path', required: true, schema: { enum:['test','documents','index','remove-document'] } },
+        { name: 'action', in: 'path', required: true, schema: { enum:['test','documents','index','remove-document','authorize','complete'] } },
       ],
       responses: {
         200: {
           description: 'Success',
           content: {
             'application/json': {
-              schema: { type: 'object', properties: { ok: { type: 'boolean' }, items:{type:'array',items:{type:'object'}} } },
+              schema: { type: 'object', properties: { ok: { type: 'boolean' }, url:{type:'string'},items:{type:'array',items:{type:'object'}} } },
             },
           },
         },

@@ -321,6 +321,21 @@ func ValidateHTTP(h *model.HTTPRequest) error {
 	if err != nil {
 		return err
 	}
+	if h.OAuthConnection != "" {
+		if !idPattern.MatchString(h.OAuthConnection) || !strings.HasPrefix(origin, "https://") {
+			return fmt.Errorf("OAuth requires a saved connection and HTTPS")
+		}
+		for name := range h.Headers {
+			if strings.EqualFold(name, "Authorization") {
+				return fmt.Errorf("OAuth sets Authorization automatically")
+			}
+		}
+		for name := range h.SecretHeaders {
+			if strings.EqualFold(name, "Authorization") {
+				return fmt.Errorf("choose OAuth or an Authorization secret")
+			}
+		}
+	}
 	if strings.HasPrefix(origin, "http://") && len(h.SecretHeaders) != 0 {
 		return fmt.Errorf("secret headers require HTTPS")
 	}

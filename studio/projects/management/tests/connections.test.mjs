@@ -110,3 +110,17 @@ test('Studio generates stable connection references independently of display nam
   c.draft.name = 'Renamed';
   assert.equal(c.draft.id, 'legacy-id');
 });
+
+test('OAuth setup separates consent from testing and removes the secret from the form',async()=>{
+  const {c,calls}=fixture();
+  c.draft.provider='oauth2';
+  c.providerChanged();
+  c.draft.password='mock-client-secret';
+  Object.assign(c.draft.oauth,{client_id:'client',authorize_url:'https://provider.example/authorize',token_url:'https://provider.example/token',origin:'https://api.example'});
+  await c.save();
+  assert.equal(calls.length,1);
+  assert.equal(calls[0][2].oauth.grant,'authorization_code');
+  assert.equal(calls[0][2].host,undefined);
+  assert.equal(c.draft.password,'');
+  assert.match(c.message,/authorize/);
+});

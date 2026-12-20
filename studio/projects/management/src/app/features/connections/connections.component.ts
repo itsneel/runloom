@@ -19,6 +19,7 @@ import { firstValueFrom } from 'rxjs';
 import { TableAction, AuthService, Notice, UiIcon, injectDialogs } from '@runloom/studio-platform';
 
 interface Connection {
+  oauth?: {grant:string; client_id:string; scope?:string; token_url:string; origin:string; authorize_url?:string; reconnect?:boolean};
   id: string;
   name: string;
   provider: string;
@@ -137,11 +138,50 @@ export class Connections implements OnChanges, OnDestroy {
   failed = false;
   schemaFor = '';
   search = '';
+  authorizationUrl = '';
+  private channel?:BroadcastChannel;
+  private expiry?:ReturnType<typeof setTimeout>;
+  get callbackUrl(){return location.origin+'/oauth-callback.html'}
+  stopConsent(){
+    this.channel?.close();
+    this.authorizationUrl='';
+    if(this.expiry)clearTimeout(this.expiry);
+  }
+  async authorize(c:Connection){
+    if(!this.auth.teamAdmin()||this.busy)return;
+    this.stopConsent();
+    const g=this.generation;
+    const endpoint=this.endpoint+'/'+encodeURIComponent(c.id);
+    this.busy=true;this.failed=false;this.message='';
+    try{
+      const result=await firstValueFrom(this.http.post<{url:string}>(endpoint+'/authorize',{}));
+      if(g!==this.generation)return;
+      const state=new URL(result.url).searchParams.get('state');
+      if(!state)throw Error();
+      this.channel=new BroadcastChannel('runloom-oauth-'+state);
+      this.channel.onmessage=async ({data})=>{
+        if(data?.state!==state||g!==this.generation)return;
+        this.stopConsent();
+        this.busy=true;
+        try{
+          if(!data.code)throw Error();
+          await firstValueFrom(this.http.post(endpoint+'/complete',{state,code:data.code}));
+          if(g!==this.generation)return;
+          this.message='Account connected.';
+          this.failed=false;
+        }catch{if(g===this.generation){this.failed=true;this.message='Authorization failed or cancelled. Reconnect to try again.'}}
+        finally{if(g===this.generation){this.busy=false;await this.load();this.cd.markForCheck()}}
+      };
+      this.authorizationUrl=result.url;
+      this.expiry=setTimeout(()=>{this.stopConsent();this.failed=true;this.message='Authorization expired. Reconnect to try again.';this.cd.markForCheck()},600000);
+    }catch{if(g===this.generation){this.failed=true;this.message='Could not begin authorization. Check the provider and your permissions.'}}
+    finally{if(g===this.generation){this.busy=false;this.cd.markForCheck()}}
+  }
   get dirty(): boolean {
     return this.formOpen && (JSON.stringify(this.draft) !== this.baseline || this.busy);
   }
   providerName(provider: string): string {
-    return ({qdrant:'Qdrant',pgvector:'pgvector',pinecone:'Pinecone'} as Record<string,string>)[provider] ?? databaseNames.get(provider) ?? (provider === 'slack' ? 'Slack' : provider);
+    return ({oauth2:'OAuth 2.0',qdrant:'Qdrant',pgvector:'pgvector',pinecone:'Pinecone'} as Record<string,string>)[provider] ?? databaseNames.get(provider) ?? (provider === 'slack' ? 'Slack' : provider);
   }
   isVector(provider: string) { return ['qdrant','pgvector','pinecone'].includes(provider); }
   get sections() {
@@ -165,6 +205,7 @@ export class Connections implements OnChanges, OnDestroy {
     return `/api/v1/studio/orgs/${encodeURIComponent(this.orgId)}/teams/${encodeURIComponent(this.teamId)}/connections`;
   }
   ngOnChanges(): void {
+    this.stopConsent();
     this.generation++;
     this.library?.nativeElement.close();this.knowledge=undefined;this.documents=[];this.documentMessage="";
     this.editor?.nativeElement.close();
@@ -181,6 +222,7 @@ export class Connections implements OnChanges, OnDestroy {
     void this.load();
   }
   ngOnDestroy(): void {
+    this.stopConsent();
     this.generation++;
     this.draft.password = '';
   }
@@ -262,6 +304,12 @@ export class Connections implements OnChanges, OnDestroy {
   }
   providerChanged(): void {
     this.draft.password = '';
+    delete this.draft.oauth;
+    if(this.draft.provider==='oauth2'){
+      const {name,id,provider,enabled}=this.draft;
+      this.draft={...blank(),name,id,provider,enabled,oauth:{grant:'authorization_code',client_id:'',token_url:'',origin:''}};
+      return;
+    }
     if(this.isVector(this.draft.provider)){
       const {name,id,provider,enabled}=this.draft;
       this.draft={...blank(),name,id,provider,enabled,port:provider==='pgvector'?5432:443};
@@ -277,11 +325,11 @@ export class Connections implements OnChanges, OnDestroy {
     if (
       !/^[a-z][a-z0-9-]{0,63}$/.test(d.id) ||
       !d.name.trim() ||
-      (d.provider !== 'slack' && (!d.host.trim() || !d.database || (!d.username && !['pinecone','qdrant'].includes(d.provider)))) ||
+      (!d.oauth && d.provider !== 'slack' && (!d.host.trim() || !d.database || (!d.username && !['pinecone','qdrant'].includes(d.provider)))) ||
       (!this.editing && !d.password)
     ) {
       this.message =
-        d.provider === 'slack' ? 'Provide a name and bot token.' : 'Provide a name, host, database, username and password.';
+        d.oauth ? 'Provide a name and a client secret.' : d.provider === 'slack' ? 'Provide a name and bot token.' : 'Provide a name, host, database, username and password.';
       this.failed = true;
       return;
     }
@@ -289,7 +337,7 @@ export class Connections implements OnChanges, OnDestroy {
     const endpoint = `${this.endpoint}/${encodeURIComponent(d.id)}`;
     this.busy = true;
     this.message = '';
-    const body = d.provider === 'slack'
+    const body = d.oauth ? {id:d.id,name:d.name,provider:d.provider,enabled:d.enabled,password:d.password,oauth:{...d.oauth,authorize_url:d.oauth.grant==='authorization_code'?d.oauth.authorize_url:undefined}} : d.provider === 'slack'
       ? { id: d.id, name: d.name, provider: d.provider, enabled: d.enabled, password: d.password }
       : { ...d };
     if ('root_ca_pem' in body && (!d.tls || (d.provider !== 'postgres' && d.provider !== 'supabase'))) {
@@ -304,14 +352,17 @@ export class Connections implements OnChanges, OnDestroy {
       this.originalProvider = d.provider;
       this.baseline = JSON.stringify(this.draft);
       this.failed = false;
-      if (body.enabled) {
+      if(body.enabled && d.oauth?.grant==='authorization_code'){
+        this.message='Saved. Use the key action on the connection to authorize this account.';
+        dismissOnSave=true;
+      }else if (body.enabled) {
         this.testing = true;
         this.message = 'Connection saved. Testing credentials…';
         this.cd.markForCheck();
         try {
           await firstValueFrom(this.http.post(`${endpoint}/test`, {}));
           if (g !== this.generation) return;
-          this.message = this.isVector(d.provider) ? 'Vector connection saved and tested.' : d.provider === 'slack' ? 'Connection saved and Slack verified the bot token.' : 'Connection saved and connection test passed. Query permissions are checked when you discover schemas or run database nodes.';
+          this.message = d.oauth ? 'Saved. OAuth token obtained.' : this.isVector(d.provider) ? 'Vector connection saved and tested.' : d.provider === 'slack' ? 'Connection saved and Slack verified the bot token.' : 'Connection saved and connection test passed. Query permissions are checked when you discover schemas or run database nodes.';
           dismissOnSave = true;
         } catch (error) {
           if (g !== this.generation) return;
@@ -363,7 +414,7 @@ export class Connections implements OnChanges, OnDestroy {
           this.http.post(`${this.endpoint}/${encodeURIComponent(c.id)}/test`, {}),
         );
         if (g !== this.generation) return;
-        this.message = `Connected to ${c.name}.`;
+        this.message = c.oauth ? "OAuth token available. API permissions are checked when the node runs." : `Connected to ${c.name}.`;
       }
       this.failed = false;
     } catch (error) {

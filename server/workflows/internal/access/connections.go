@@ -19,6 +19,9 @@ type KnowledgeDocument struct {
 	Updated time.Time `json:"updated"`
 }
 type StoredConnection struct {
+	Session    string                       `json:"oauth_session,omitempty"`
+	Lease      string                       `json:"oauth_lease,omitempty"`
+	LeaseUntil int64                        `json:"oauth_lease_until,omitempty"`
 	Documents  map[string]KnowledgeDocument `json:"documents,omitempty"`
 	TeamID     string                       `json:"team_id"`
 	Connection dbnode.Connection            `json:"connection"`
@@ -41,6 +44,25 @@ func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team strin
 		}
 		if actual != org || (role != "admin" && (role != "editor" || exists)) {
 			return ErrForbidden
+		}
+		if c.OAuth != nil || previous.Connection.OAuth != nil {
+			if grant, ok := configaccess.Current(ctx); ok && grant.Machine {
+				return ErrForbidden
+			}
+			if role != "admin" {
+				return ErrForbidden
+			}
+			if exists {
+				if c.OAuth == nil || previous.Connection.OAuth == nil {
+					return invalid("cannot change connection type")
+				}
+				old, next := *previous.Connection.OAuth, *c.OAuth
+				old.Reconnect = false
+				next.Reconnect = false
+				if old != next {
+					return invalid("create a new connection to change OAuth endpoints, grant, client or scope")
+				}
+			}
 		}
 		if exists && (previous.Connection.Vector() || c.Vector()) {
 			old := previous.Connection
@@ -87,6 +109,11 @@ func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team strin
 			public.RootCAPEM = nil
 		}
 		public.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
+		if public.OAuth != nil {
+			cfg := *public.OAuth
+			cfg.Reconnect = cfg.Grant == "authorization_code"
+			public.OAuth = &cfg
+		}
 		s.Connections[key] = StoredConnection{Documents: previous.Documents, TeamID: team, Connection: public, Ciphertext: ciphertext}
 		s.Events = append(s.Events, Event{OrgID: org, Actor: u.ID, Action: "connection.saved", Target: key, CreatedAt: public.UpdatedAt})
 		return nil
@@ -105,6 +132,9 @@ func (v *SecretVault) ResolveConnection(ctx context.Context, team, id string) (d
 	if !ok || stored.TeamID != team {
 		return dbnode.Connection{}, fmt.Errorf("connection is unavailable for this team")
 	}
+	return v.decryptConnection(key, stored)
+}
+func (v *SecretVault) decryptConnection(key string, stored StoredConnection) (dbnode.Connection, error) {
 	raw, err := base64.StdEncoding.DecodeString(stored.Ciphertext)
 	if err != nil || len(raw) < v.cipher.NonceSize() {
 		return dbnode.Connection{}, fmt.Errorf("connection credential cannot be decrypted")

@@ -15,6 +15,9 @@
       }
     </div>
   </header>
+  @if(authorizationUrl){
+    <p role="status"><a [href]="authorizationUrl" target="_blank" rel="noopener noreferrer">Continue to provider</a> · Keep this page open while you sign in. <button type="button" (click)="stopConsent()">Cancel</button></p>
+  }
   @if (message && !formOpen) {
     <runloom-notice
       [tone]="failed ? 'error' : 'success'"
@@ -60,7 +63,7 @@
                 </td>
                 <td>
                   {{
-                    c.provider === 'slack' ? 'Send messages' : !section.database ? '—' : c.access === 'schema'
+                    c.oauth ? c.oauth.origin : c.provider === 'slack' ? 'Send messages' : !section.database ? '—' : c.access === 'schema'
                       ? 'SQL & schema changes'
                       : c.access === 'write'
                         ? 'Read & write'
@@ -68,10 +71,13 @@
                   }}
                 </td>
                 <td>
-                  <span class="status">{{ c.enabled ? 'Enabled' : 'Disabled' }}</span>
+                  <span class="status">{{ !c.enabled ? 'Disabled' : c.oauth?.reconnect ? 'Reconnect required' : 'Enabled' }}</span>
                 </td>
                 <td>
                   <div class="row-actions">
+                    @if(c.oauth?.grant==='authorization_code' && auth.teamAdmin()){
+                      <button type="button" [disabled]="busy || !c.enabled" (click)="authorize(c)" rlTableAction="key" [actionLabel]="'Authorize or reconnect '+c.name"></button>
+                    }
                     @if(isVector(c.provider) && auth.canEdit()){
                       <button type="button" [disabled]="busy" (click)="manageKnowledge(c, library)" rlTableAction="schema" [actionLabel]="'Knowledge base for '+c.name"></button>
                     }
@@ -128,7 +134,7 @@
           <label>Name<input autofocus name="name" pattern=".*\S.*" [(ngModel)]="draft.name" required maxlength="120" /></label>
           <label
             >Provider<select
-              name="provider" [disabled]="editing && (originalProvider === 'slack' || isVector(originalProvider))"
+              name="provider" [disabled]="editing && (originalProvider === 'oauth2' || originalProvider === 'slack' || isVector(originalProvider))"
               [(ngModel)]="draft.provider"
               (ngModelChange)="providerChanged()"
             >
@@ -136,13 +142,25 @@
               <option value="mysql">MySQL</option>
               <option value="mongodb">MongoDB</option>
               <option value="supabase">Supabase (PostgreSQL)</option>
+              @if(auth.teamAdmin()){<option [disabled]="editing" value="oauth2">OAuth 2.0</option>}
               <option [disabled]="editing" value="qdrant">Qdrant</option>
               <option [disabled]="editing" value="pgvector">pgvector</option>
               <option [disabled]="editing" value="pinecone">Pinecone</option>
               <option [disabled]="editing && originalProvider !== 'slack'" value="slack">Slack</option>
             </select></label
           >
-          @if (draft.provider === 'slack') {
+          @if (draft.oauth;as o){
+            <label>Grant<select name="grant" [disabled]="editing" [(ngModel)]="o.grant"><option value="authorization_code">Authorization code + PKCE</option><option value="client_credentials">Client credentials</option></select></label>
+            <label>Client ID<input required name="client" [readOnly]="editing" [(ngModel)]="o.client_id" /></label>
+            <label>Client secret<input [required]="!editing" name="clientSecret" type="password" autocomplete="new-password" [(ngModel)]="draft.password" /></label>
+            <label>Allowed API origin<input required type="url" name="origin" [readOnly]="editing" placeholder="https://api.example.com" [(ngModel)]="o.origin" /></label>
+            <label>Token URL<input required type="url" name="token" [readOnly]="editing" [(ngModel)]="o.token_url" /></label>
+            @if(o.grant==='authorization_code'){
+              <label>Authorization URL<input required type="url" name="authorize" [readOnly]="editing" [(ngModel)]="o.authorize_url" /></label>
+              <label>Register this redirect URL<input readonly [value]="callbackUrl" /></label>
+            }
+            <label>Scopes (space separated)<input name="scope" [readOnly]="editing" [(ngModel)]="o.scope" /></label>
+          } @else if (draft.provider === 'slack') {
             <label>Bot token<input name="botToken" type="password" autocomplete="new-password"
               [(ngModel)]="draft.password" [required]="!editing" /><small>{{ editing ? 'Leave blank to keep the saved token.' : 'Use the bot token from your installed Slack app.' }}</small></label>
           } @else if (isVector(draft.provider)) {
@@ -221,7 +239,9 @@
           </label>
         }
       </fieldset>
-      @if (draft.provider === 'slack') {
+      @if(draft.oauth){
+        <p>Use a confidential client with HTTP Basic token authentication. Saving clears existing tokens. Reauthorize after saving an authorization code connection. All team editors can use the account.</p>
+      } @else if (draft.provider === 'slack') {
         <p>Grant the Slack app <code>chat:write</code> and invite the bot to the destination channel. Testing verifies the token without posting a message.</p>
       } @else if(isVector(draft.provider)){
         <p>Use a dedicated index or collection with verified TLS. For Pinecone, enter the index host. For pgvector, prepare public.runloom_vectors first. All team editors can use the connection.</p>

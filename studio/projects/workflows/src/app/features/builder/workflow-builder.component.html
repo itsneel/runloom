@@ -782,12 +782,18 @@
                         [disabled]="editor.stepDataDrafts.has(step)"
                         (ngModelChange)="markChanged()"
                     /></label>
+                    <label class="field"><span>OAuth connection</span>
+                      <select [ngModel]="step.http!.oauth_connection ?? ''" [disabled]="editor.stepDataDrafts.has(step) || !!editor.apiSecretName(step)" (ngModelChange)="step.http!.oauth_connection=$event || undefined;markChanged()">
+                        <option value="">None</option>
+                        @for(c of oauthChoices();track c.id){<option [value]="c.id" [disabled]="c.oauth?.reconnect">{{c.name}} · {{c.oauth?.origin}} {{c.oauth?.reconnect ? '(reconnect required)' : ''}}</option>}
+                      </select>
+                    </label>
                     <label class="field"
                       ><span>Authorization secret name (optional)</span
                       ><input
                         aria-label="API secret name"
                         [ngModel]="editor.apiSecretName(step)"
-                        [disabled]="editor.stepDataDrafts.has(step)"
+                        [disabled]="editor.stepDataDrafts.has(step) || !!step.http?.oauth_connection"
                         (ngModelChange)="editor.setAPISecret($event)"
                         (blur)="editor.endAPISecretEdit(step)"
                         placeholder="billing-api-key"

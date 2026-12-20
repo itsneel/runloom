@@ -20014,8 +20014,8 @@
         "tags": [
           "Connections"
         ],
-        "summary": "Create or update a database, vector or Slack connection",
-        "description": "Required access: team editor or admin to create connections, effective team admin to change saved settings. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
+        "summary": "Create or update a database, vector, OAuth or Slack connection",
+        "description": "Required access: team editor or admin to create connections. Team admin to manage OAuth or change saved settings. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
         "x-required-role": "team editor or admin to create, effective team admin to replace",
         "parameters": [
           {
@@ -20160,7 +20160,7 @@
         "tags": [
           "Connections"
         ],
-        "summary": "Test connections or manage team knowledge documents",
+        "summary": "Test connections or manage OAuth and team knowledge documents",
         "requestBody": {
           "required": false,
           "content": {
@@ -20174,6 +20174,12 @@
                   "name": {
                     "type": "string"
                   },
+                  "state": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
                   "text": {
                     "type": "string"
                   }
@@ -20182,7 +20188,7 @@
             }
           }
         },
-        "description": "Required access: team editor/admin for test and documents. Team admin for index (name and text) and remove-document (id). Team-scoped. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
+        "description": "Required access: team editor/admin for test and documents. Team admin for authorize and complete (state and code). Team admin for index (name and text) and remove-document (id). Team-scoped. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
         "x-required-role": "team editor/admin",
         "parameters": [
           {
@@ -20218,7 +20224,9 @@
                 "test",
                 "documents",
                 "index",
-                "remove-document"
+                "remove-document",
+                "authorize",
+                "complete"
               ]
             }
           }
@@ -20233,6 +20241,9 @@
                   "properties": {
                     "ok": {
                       "type": "boolean"
+                    },
+                    "url": {
+                      "type": "string"
                     },
                     "items": {
                       "type": "array",
@@ -23319,6 +23330,9 @@
                       "type": "string",
                       "maxLength": 8192
                     }
+                  },
+                  "oauth_connection": {
+                    "$ref": "#/components/schemas/WorkflowDefinition/$defs/identifier"
                   },
                   "secret_headers": {
                     "type": "object",

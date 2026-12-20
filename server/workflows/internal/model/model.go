@@ -133,6 +133,7 @@ type SecretHeader struct {
 	AllowedSecrets []string `json:"allowed_secrets,omitzero"`
 }
 type HTTPRequest struct {
+	OAuthConnection string                  `json:"oauth_connection,omitempty"`
 	HandledStatuses []int                   `json:"handled_statuses,omitempty"`
 	URL             string                  `json:"url"`
 	Method          string                  `json:"method"`

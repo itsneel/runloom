@@ -10,21 +10,22 @@ import (
 )
 
 type Connection struct {
-	ID         string  `json:"id"`
-	Name       string  `json:"name"`
-	Provider   string  `json:"provider"`
-	Host       string  `json:"host"`
-	Port       int     `json:"port"`
-	Database   string  `json:"database"`
-	Username   string  `json:"username"`
-	Password   string  `json:"password,omitempty"`
-	TLS        bool    `json:"tls"`
-	RootCAPEM  *string `json:"root_ca_pem,omitempty"`
-	SRV        bool    `json:"srv,omitempty"`
-	AuthSource string  `json:"auth_source,omitempty"`
-	Access     string  `json:"access"`
-	Enabled    bool    `json:"enabled"`
-	UpdatedAt  string  `json:"updated_at,omitempty"`
+	OAuth      *OAuthConfig `json:"oauth,omitempty"`
+	ID         string       `json:"id"`
+	Name       string       `json:"name"`
+	Provider   string       `json:"provider"`
+	Host       string       `json:"host"`
+	Port       int          `json:"port"`
+	Database   string       `json:"database"`
+	Username   string       `json:"username"`
+	Password   string       `json:"password,omitempty"`
+	TLS        bool         `json:"tls"`
+	RootCAPEM  *string      `json:"root_ca_pem,omitempty"`
+	SRV        bool         `json:"srv,omitempty"`
+	AuthSource string       `json:"auth_source,omitempty"`
+	Access     string       `json:"access"`
+	Enabled    bool         `json:"enabled"`
+	UpdatedAt  string       `json:"updated_at,omitempty"`
 }
 
 type Operation struct {
@@ -67,6 +68,12 @@ func (c Connection) Public() Connection { c.Password = ""; return c }
 func (c Connection) Validate() error {
 	if !ID.MatchString(c.ID) || len(strings.TrimSpace(c.Name)) == 0 || len(c.Name) > 120 {
 		return fmt.Errorf("connection ID or name is invalid")
+	}
+	if c.Provider == "oauth2" {
+		return c.validateOAuth()
+	}
+	if c.OAuth != nil {
+		return fmt.Errorf("OAuth settings require an OAuth connection")
 	}
 	if c.Vector() {
 		if !c.TLS || c.Access != "read" || c.SRV || c.AuthSource != "" || c.RootCAPEM != nil {

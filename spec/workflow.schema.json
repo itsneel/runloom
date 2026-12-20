@@ -2223,6 +2223,9 @@
                 "maxLength": 8192
               }
             },
+            "oauth_connection": {
+              "$ref": "#/$defs/identifier"
+            },
             "secret_headers": {
               "type": "object",
               "maxProperties": 32,

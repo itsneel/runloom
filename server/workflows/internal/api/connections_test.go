@@ -57,6 +57,33 @@ func TestConnectionPermissionsEncryptionAndRotation(t *testing.T) {
 		g.ServeHTTP(w, r)
 		return w
 	}
+	t.Run("OAuth authorization requires team admin and verified callback state", func(t *testing.T) {
+		path := endpoint + "/crm"
+		settings := `{"provider":"oauth2","name":"CRM","password":"synthetic-client-secret","enabled":true,"oauth":{"client_id":"app","authorize_url":"https://identity.example/authorize","token_url":"https://identity.example/token","origin":"https://crm.example","grant":"authorization_code"}}`
+		require.Equal(t, 403, call("PUT", path, "editor", settings).Code)
+		require.Equal(t, 400, call("PUT", path, "admin", strings.Replace(settings, "https://crm", "http://crm", 1)).Code)
+		require.Equal(t, 200, call("PUT", path, "admin", settings).Code)
+		require.Equal(t, 403, call("POST", path+"/authorize", "editor", "{}").Code)
+		require.Equal(t, 400, call("POST", path+"/authorize", "admin", "{}").Code)
+		run := func(action string) *httptest.ResponseRecorder {
+			r := httptest.NewRequest("POST", path+"/"+action, strings.NewReader(`{"state":"wrong","code":"example"}`))
+			r.Header.Set("Authorization", "Bearer admin")
+			r.Header.Set("Origin", "https://studio.example")
+			w := httptest.NewRecorder()
+			g.ServeHTTP(w, r)
+			return w
+		}
+		response := run("authorize")
+		require.Equal(t, 200, response.Code)
+		require.Contains(t, response.Body.String(), "oauth-callback.html")
+		require.NotContains(t, response.Body.String(), "synthetic-client-secret")
+		require.Equal(t, 400, run("complete").Code)
+		saved := call("GET", endpoint, "editor", "")
+		require.Contains(t, saved.Body.String(), `"reconnect":true`)
+		require.NotContains(t, saved.Body.String(), "synthetic-client-secret")
+		require.Equal(t, 400, call("PUT", path, "admin", strings.Replace(settings, "https://crm", "https://other", 1)).Code)
+		require.Equal(t, 200, call("DELETE", path, "admin", "").Code)
+	})
 	t.Run("knowledge documents fail closed when embeddings are unavailable", func(t *testing.T) {
 		path := endpoint + "/search"
 		require.Equal(t, 200, call("PUT", path, "admin", `{"provider":"qdrant","database":"docs","host":"vectors.example.org","port":443,"tls":true,"access":"read","enabled":true,"password":"synthetic","name":"Search"}`).Code)
