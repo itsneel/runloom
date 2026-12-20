@@ -63,6 +63,10 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   runs: RunRecord[] = [];
   detail?: RunHistory;
   showWebhooks = false;
+  openOperations(): void {
+    void this.router.navigate(['/operations'], { queryParams: { failure: this.selectedId, team: this.teamId } });
+  }
+
   selectedId = '';
   search = '';
   workflow = '';

@@ -1,0 +1,294 @@
+<main>
+  <header>
+    <div>
+      <h1>Operations</h1>
+      <p>Investigate failed runs and track recovery for this team.</p>
+    </div>
+    <button (click)="refresh()" [disabled]="busy || submitting || !team">Refresh</button>
+  </header>
+  <nav aria-label="Operations">
+    <button [attr.aria-pressed]="!history" (click)="history = false">Failures</button>
+    <button [attr.aria-pressed]="history" (click)="history = true">Recovery history</button>
+  </nav>
+  <section class="filters" aria-label="Filter loaded failures">
+    <label
+      >Workflow, run, node or error<input
+        type="search"
+        placeholder="Search loaded failures"
+        [(ngModel)]="search"
+    /></label>
+    <label>Version<input type="number" min="1" placeholder="All" [(ngModel)]="version" /></label>
+    <label>From (UTC)<input type="date" [(ngModel)]="from" /></label>
+    <label>To (UTC)<input type="date" [(ngModel)]="until" /></label>
+    <label
+      >Restart<select [(ngModel)]="eligibility">
+        <option value="">All</option>
+        <option value="review">Ready for review</option>
+        <option value="blocked">Blocked</option>
+      </select></label
+    >
+    <button (click)="reset()">Reset</button>
+  </section>
+  @if (error) {
+    <p role="alert">{{ error }}</p>
+  }
+  <div class="layout">
+    <section class="queue" aria-label="Failed executions">
+      @if (history) {
+        <div class="summary">
+          {{ total('completed') }} recovered · {{ total('manual') }} resolved manually ·
+          {{ total('running') + total('dispatching') }} active
+        </div>
+      }
+      @for (row of filtered; track row.workflow_id) {
+        <button
+          class="row"
+          [attr.aria-pressed]="detail?.workflow_id === row.workflow_id"
+          (click)="select(row.workflow_id)"
+          [disabled]="submitting"
+        >
+          <span
+            ><strong>{{ row.name }}</strong> <small>v{{ row.version }}</small></span
+          >
+          <span class="pill" [attr.data-state]="row.status">{{
+            labels[row.status] || row.status
+          }}</span>
+          <span>{{ row.step || 'Unknown node' }} · {{ row.error }}</span>
+          <small>{{ row.failed_at | date: 'medium' }}</small>
+          <small>{{ row.workflow_id }}</small>
+          <small
+            >{{ row.attempt_count }} {{ row.attempt_count === 1 ? 'action' : 'actions' }} ·
+            {{ row.blocked ? 'Restart blocked' : 'Review restart' }}</small
+          >
+        </button>
+      } @empty {
+        @if (!busy && !error) {
+          <div class="empty">
+            <strong>{{
+              !team
+                ? 'Select a team'
+                : history
+                  ? 'No recovery actions found'
+                  : 'No open failures found'
+            }}</strong>
+            <p>
+              {{
+                next
+                  ? 'Load older runs to search further.'
+                  : rows.length
+                    ? 'Try another filter or check the other tab.'
+                    : 'Only failed published main workflows appear here.'
+              }}
+            </p>
+          </div>
+        }
+      }
+      @if (busy) {
+        <p class="empty" role="status">Loading failures…</p>
+      } @else if (next) {
+        <button class="more" (click)="list(next)">Load older runs</button>
+      }
+    </section>
+    @if (detail || inspecting || detailError) {
+      <aside aria-label="Failure details">
+        <header>
+          <strong>Failure details</strong
+          ><button (click)="select()" [disabled]="submitting" aria-label="Close details">×</button>
+        </header>
+        @if (detailError) {
+          <p role="alert">{{ detailError }}</p>
+        }
+        @if (notice) {
+          <p role="status">{{ notice }}</p>
+        }
+        @if (inspecting) {
+          <p role="status">Checking the original execution…</p>
+        } @else if (detail; as d) {
+          <h2>{{ d.name }} · v{{ d.version }}</h2>
+          <span class="pill" [attr.data-state]="d.status">{{ labels[d.status] || d.status }}</span>
+          <h3>{{ d.step || 'Unknown node' }}</h3>
+          <div>{{ d.error }}</div>
+          <p>{{ d.failed_at | date: 'medium' }} · {{ d.run_id || 'Missing execution ID' }}</p>
+          <a
+            [routerLink]="['/management/runs', d.workflow_id]"
+            [queryParams]="{ history_team: team }"
+            >Original run ↗</a
+          >
+          @for (child of d.children | keyvalue; track child.key) {
+            <a
+              [routerLink]="['/management/runs', child.value]"
+              [queryParams]="{ history_team: team }"
+              >Child · {{ child.key }} ↗</a
+            >
+          }
+          @if (d.blocked) {
+            <p class="warning">{{ d.blocked }}</p>
+          }
+          @if (d.effects.length) {
+            <h3>Requires verification</h3>
+            <p>{{ d.effects.join(', ') }}</p>
+          }
+          <div class="actions">
+            @if (!d.blocked) {
+              <button class="primary" [disabled]="submitting" (click)="review('restart')">
+                Preview restart
+              </button>
+            }
+            @if (d.can_resolve) {
+              <button [disabled]="submitting" (click)="review('resolve')">Resolve manually</button>
+            }
+          </div>
+          @if (d.policy; as policy) {
+            <details>
+              <summary>Recovery policy · v{{ d.version }}</summary>
+              <p>
+                Applies to every failed run of this published version. Safety checks always apply.
+              </p>
+              <label class="choice"
+                ><input type="checkbox" [(ngModel)]="policy.enabled" />Allow full restart with
+                original input</label
+              >
+              <div class="actions">
+                <label
+                  >Attempts per failure<input
+                    type="number"
+                    min="1"
+                    max="10"
+                    [(ngModel)]="policy.max_attempts"
+                /></label>
+                <label
+                  >Days after failure<input
+                    type="number"
+                    min="1"
+                    max="30"
+                    [(ngModel)]="policy.window_days"
+                /></label>
+              </div>
+              <h3>Viewer access</h3>
+              <p>
+                Selected viewers can inspect these failures and restart eligible runs when enabled.
+              </p>
+              @for (member of d.viewers; track member.user_id) {
+                <label class="choice"
+                  ><input
+                    type="checkbox"
+                    [checked]="policy.operators.includes(member.user_id)"
+                    (change)="toggle(policy, member.user_id)"
+                  />{{ member.email || member.user_id }}</label
+                >
+              } @empty {
+                <p>No team viewers available.</p>
+              }
+              <button
+                [disabled]="
+                  submitting ||
+                  !(
+                    policy.max_attempts >= 1 &&
+                    policy.max_attempts <= 10 &&
+                    policy.window_days >= 1 &&
+                    policy.window_days <= 30
+                  )
+                "
+                (click)="save(policy)"
+              >
+                Save policy
+              </button>
+            </details>
+          }
+          <h3>Recovery history · {{ d.history.length }}</h3>
+          @for (a of d.history; track a.id) {
+            <article>
+              <strong>{{ labels[a.status] || a.status }}</strong>
+              <p>{{ a.created | date: 'medium' }} · {{ a.actor }}</p>
+              <div>{{ a.reason }}</div>
+              @if (a.evidence) {
+                <div>Evidence · {{ a.evidence }}</div>
+              }
+              @if (a.failure) {
+                <p class="warning">{{ a.failure }}</p>
+              }
+              @if (a.run_id && a.workflow_id) {
+                <a
+                  [routerLink]="['/management/runs', a.workflow_id]"
+                  [queryParams]="{ history_team: team }"
+                  >Recovery run ↗</a
+                ><small>{{ a.run_id }}</small>
+              }
+              @if (a.finished) {
+                <p>Finished {{ a.finished | date: 'medium' }}</p>
+              }
+            </article>
+          } @empty {
+            <p>No recovery actions yet.</p>
+          }
+        }
+      </aside>
+    }
+  </div>
+</main>
+<dialog #dialog aria-labelledby="plan-title" (cancel)="$event.preventDefault(); dismiss()">
+  @if (preview; as p) {
+    @if (discard) {
+      <h2 id="plan-title">Discard your recovery notes?</h2>
+      <div class="actions">
+        <button (click)="discard = false">Keep editing</button
+        ><button (click)="dismiss(true)">Discard</button>
+      </div>
+    } @else {
+      <h2 id="plan-title">
+        {{ p.method === 'restart' ? 'Restart entire workflow?' : 'Resolve outside Runloom?' }}
+      </h2>
+      <strong>{{ p.plan.name }} · v{{ p.plan.version }}</strong>
+      <p>{{ p.plan.workflow_id }} · {{ p.plan.run_id }}</p>
+      @if (p.method === 'restart') {
+        <div class="warning">
+          Starts a new run at <strong>{{ p.plan.first }}</strong> with the original input. No
+          outputs are reused. All steps run again. No external calls were detected.
+        </div>
+      } @else {
+        <div class="warning">
+          Confirm you verified the outcome. This closes the failure without executing any steps. The
+          original run stays failed.
+        </div>
+        @if (p.plan.effects.length) {
+          <p>Verify · {{ p.plan.effects.join(', ') }}</p>
+        }
+        <label
+          >Evidence reference<input
+            [(ngModel)]="evidence"
+            maxlength="500"
+            placeholder="Incident or reconciliation reference"
+            required
+        /></label>
+      }
+      <label>Reason<input autofocus [(ngModel)]="reason" maxlength="500" required /></label>
+      <p>
+        Visible to authorized operators. Omit sensitive data. Confirm by
+        {{ p.expires | date: 'mediumTime' }}.
+      </p>
+      @if (confirmationError) {
+        <p role="alert">{{ confirmationError }}</p>
+      }
+      <div class="actions">
+        <button [disabled]="submitting" (click)="dismiss()">
+          {{ stale ? 'Close and refresh' : 'Cancel' }}
+        </button>
+        <button
+          class="primary"
+          [disabled]="
+            submitting || stale || !reason.trim() || (p.method === 'resolve' && !evidence.trim())
+          "
+          (click)="confirm(p)"
+        >
+          {{
+            submitting
+              ? 'Submitting…'
+              : p.method === 'restart'
+                ? 'Restart workflow'
+                : 'Confirm resolution'
+          }}
+        </button>
+      </div>
+    }
+  }
+</dialog>

@@ -278,7 +278,14 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 403, fmt.Errorf("select a team you belong to"))
 		return
 	}
-	if r.Method != "GET" && role == "viewer" {
+	// Only the Operations handlers may evaluate a narrowly scoped operator grant.
+	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/studio/"), "/")
+	operation := len(parts) == 3 && parts[0] == "operations" && parts[1] != "" && parts[1] != "." && parts[1] != ".."
+	if operation && role == "admin" {
+		org, _ := access.TeamRole(s, team, u.ID)
+		r = r.WithContext(context.WithValue(r.Context(), operationMembersKey{}, s.Orgs[org].Teams[team].Members))
+	}
+	if r.Method != "GET" && role == "viewer" && !(r.Method == "POST" && operation && (parts[2] == "preview" || parts[2] == "confirm")) {
 		writeError(w, 403, fmt.Errorf("viewer access is read-only"))
 		return
 	}
@@ -306,7 +313,6 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Scope checks precede every direct Temporal lookup or signal.
-	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/studio/"), "/")
 	if len(parts) >= 2 && (parts[0] == "runs" || parts[0] == "callbacks") {
 		if _, err := t.backend.GetRun(parts[1]); err != nil {
 			writeError(w, 404, fmt.Errorf("run not found in this team"))

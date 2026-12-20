@@ -37,6 +37,9 @@ Actor identity comes from verified authentication, not a caller-supplied actor f
 | List/read definitions, versions, projects, run status and history | Yes | Yes | Yes |
 | Save, publish, restore, move workflows and acquire edit leases | No | Yes | Yes |
 | Start main runs, test drafts, resume gates and cancel team runs | No | Yes | Yes |
+| Inspect Operations and restart eligible runs | Only granted versions | Yes | Yes |
+| Resolve a failure manually with evidence | No | Yes | Yes |
+| Set recovery policy for a published version | No | No | Yes |
 | Deliver approvals, callbacks and named signals | No | Yes | Yes |
 | Create/change schedules and project folders | No | Yes | Yes |
 | Manage service accounts, credentials and secret/budget writes | No | No | Yes |
@@ -130,6 +133,29 @@ Schedule bodies choose an interval, cron expression or one-time timestamp; see t
 Approvals, callbacks, signals and resumes return HTTP 200 with `{"accepted":true}` when the event is accepted. Acceptance does not mean the workflow has consumed it or completed. Despite the callback/webhook names, these routes are **not anonymous**: they require the human token, team scope and write permission. Cross-team run IDs are rejected before Temporal lookups/signals. There is no consumer event-delivery endpoint in v1. Named signals also target [independent Temporal handler paths](signal-handlers.md); an optional UUID `event_id` deduplicates handler invocations with the same sender and payload. Handler acceptance is not action completion.
 
 A hard LLM budget limit pauses a workflow rather than completing/cancelling it. Resume must identify the paused step and will recheck the applicable budget. See [events and control semantics](workflow-api.md), [JSON node contracts](json-contract.md), and [LLM usage and budgets](llm-costs.md).
+
+### Workflow recovery
+
+Open **Operations → Failures** in Runloom Studio or choose **Operations** on a failed run in Run history. The queue shows failed published main workflows after automatic retries have ended. It excludes tests, active runs, cancellations, terminations and separate child or recovery entries. Filters and counts apply to loaded rows. Use **Load older runs** to continue. Select a row for a sanitized explanation, affected children and the original run.
+
+![Example of a failed invoice run eligible for review and a payment requiring verification](images/workflow-recovery.png)
+
+1. Under **Recovery policy**, a team admin can grant team viewers access to this published version. The grant does not change other Studio permissions. Full restart is off by default. Enabling it permits eligible restarts by granted viewers, editors and admins. The defaults are three attempts per original failure within seven days. Set 1–10 attempts and 1–30 days. Save the policy separately for each version.
+2. **Preview restart** shows the exact version and first step. **Restart workflow** starts a real, separate execution from the beginning with the original input. It reuses no prior outputs. Only manual Studio runs with matching Temporal history, valid original input and a supported definition qualify. Local transforms, collections, merge, code, wait, end, fail and Runloom echo steps are supported. External effects, webhooks, approvals, nested paths, variables, unavailable history and retired workflows block restart. A grant cannot override a safety check.
+3. Enter a single-line reason. For **Resolve manually**, an editor or admin must also provide an evidence reference after verifying the business outcome. Manual resolution runs no steps. Omit credentials and sensitive information from both fields. Authorized operators can read these entries.
+4. **Recovery history** shows attempts, actors, reasons and outcomes. Open the original or recovery run for execution details. Recovery never changes the failed original. A failed attempt reopens the same item. A completed recovery and a manual resolution have separate statuses.
+
+Use the Studio bearer token and `X-Runloom-Team` for every request. Paths below are relative to `/api/v1/studio`. Use the original `workflow_id` for writes.
+
+| Method | Path | Contract |
+| --- | --- | --- |
+| GET | `/operations` | Returns `items` and `next`. Pass `next` as `cursor` until empty, including after a page with no visible rows. |
+| GET | `/operations/{id}` | Original or recovery workflow ID. Returns the failure, checks and history. Admins also receive viewer choices and the version policy. |
+| POST | `/operations/{id}/policy` | Admin only. Send `enabled`, viewer user IDs in `operators`, `max_attempts`, `window_days` and the current `revision`. Returns the saved policy. |
+| POST | `/operations/{id}/preview` | Send `{"method":"restart"}` or `{"method":"resolve"}`. Returns a plan and a five-minute confirmation ID in `preview`. |
+| POST | `/operations/{id}/confirm` | Send the same `method`, `preview` and `reason`, plus `evidence` for manual resolution. Limit each text field to 500 UTF-8 bytes. Returns the attempt with 202 for a new restart or 200 for manual resolution or an identical replay. |
+
+After a lost response, resubmit the identical confirmation. The team journal reserves a single attempt before dispatch. Reconciliation checks the reserved execution ID without dispatching again. Another active attempt blocks recovery. On 409, refresh and preview again. Check team access on 403 or 404, correct invalid fields on 422 and check service health on 503. A team admin can disable restart to stop new attempts while keeping previously submitted attempts and their history. Keep the original run records for as long as operators need access to recovery details. The journal stores policy and attempt records separately and has no automatic purge.
 
 ### Stop and resume semantics
 

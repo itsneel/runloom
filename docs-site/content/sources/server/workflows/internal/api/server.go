@@ -101,6 +101,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /{$}", s.index)
 	s.mux.HandleFunc("GET /api/v1/health", s.health)
 	s.mux.HandleFunc("GET /api/v1/studio/catalog", s.catalog)
+	s.mux.HandleFunc("GET /api/v1/studio/operations", s.operationsList)
+	s.mux.HandleFunc("GET /api/v1/studio/operations/{id}", s.operationDetail)
+	s.mux.HandleFunc("POST /api/v1/studio/operations/{id}/{action}", s.operationAction)
 	s.mux.HandleFunc("POST /api/v1/studio/code/test", s.testCode)
 	s.mux.HandleFunc("GET /api/v1/studio/schedules", s.listSchedules)
 	s.mux.HandleFunc("POST /api/v1/studio/schedules", s.createSchedule)
@@ -759,6 +762,7 @@ func (s *Server) reconcileRuns() {
 	ticker := time.NewTicker(3 * time.Second)
 	defer ticker.Stop()
 	after := ""
+	nextRecovery := time.Now().Add(30 * time.Second)
 	for {
 		select {
 		case <-s.done:
@@ -766,6 +770,12 @@ func (s *Server) reconcileRuns() {
 		case <-ticker.C:
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if time.Now().After(nextRecovery) {
+			nextRecovery = time.Now().Add(30 * time.Second)
+			s.reconcileOperations(ctx)
+			cancel()
+			ctx, cancel = context.WithTimeout(context.Background(), 5*time.Second)
+		}
 		runs, err := s.modules.Runs.PendingRuns(ctx, after, 100)
 		cancel()
 		if err != nil {
