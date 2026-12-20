@@ -54,7 +54,12 @@
             : 'No schedules yet. Publish a main workflow, then create one here.'
       }}
     </p>
-    <article class="schedule-card" *ngFor="let item of rows">
+    <article
+      class="schedule-card"
+      rlSpotlightTarget="schedule"
+      [targetId]="item.id"
+      *ngFor="let item of rows"
+    >
       <div class="panel-heading">
         <h3>{{ item.name }}</h3>
         <span class="badge" [class.warning]="item.paused" [class.success]="!item.paused">{{

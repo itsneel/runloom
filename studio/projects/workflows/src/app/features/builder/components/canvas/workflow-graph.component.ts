@@ -13,7 +13,9 @@ import {
   Output,
   ViewChild,
   inject,
+  effect,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { UiIcon, WorkflowNodeIcon, workflowNodeAccent } from '@runloom/studio-platform';
 import { WorkflowApiService } from '../../../../core/api/workflow-api.service';
 import { AnnotationEditor, annotationColors } from './annotation-editor.component';
@@ -320,11 +322,44 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
     }
   }
 
+  public highlighted = '';
+  private pendingNode = '';
+  private highlightTimer?: ReturnType<typeof setTimeout>;
+
+  public constructor() {
+    const router = inject(Router, { optional: true });
+    effect(() => {
+      if (!router?.lastSuccessfulNavigation()) return;
+      this.pendingNode = router.parseUrl(router.url).queryParamMap.get('node') || '';
+      if (this.pendingNode) this.scheduleFit();
+    });
+  }
+
+  private focusSpotlightResult(): boolean {
+    const viewport = this.viewport?.nativeElement;
+    const node = this.scene.nodes.find((n) => n.key === this.pendingNode);
+    if (!node || !viewport || this.gesture) return false;
+    this.pendingNode = '';
+    this.zoom = 1;
+    this.pan = {
+      x: (viewport.clientWidth - NODE_WIDTH) / 2 - node.x,
+      y: (viewport.clientHeight - NODE_HEIGHT) / 2 - node.y,
+    };
+    this.highlighted = node.key;
+    clearTimeout(this.highlightTimer);
+    this.highlightTimer = setTimeout(() => {
+      this.highlighted = '';
+      this.cdr.markForCheck();
+    }, 2700);
+    return true;
+  }
+
   public ngAfterViewInit(): void {
     this.scheduleFit();
   }
 
   public ngOnDestroy(): void {
+    clearTimeout(this.highlightTimer);
     this.dismissTooltip();
     cancelAnimationFrame(this.frame);
   }
@@ -332,7 +367,7 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
   private scheduleFit(): void {
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(() => {
-      this.center();
+      if (!this.focusSpotlightResult()) this.center();
       this.cdr.markForCheck();
     });
   }

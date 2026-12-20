@@ -225,7 +225,7 @@ try {
       .evaluate((el) => document.activeElement === el),
     true,
   );
-  await page.keyboard.press('Control+k');
+  await page.keyboard.press('Control+Shift+k');
   await panel.waitFor();
   await panel.evaluate((el) => {
     const animation = el.getAnimations().find((a) => a.animationName?.endsWith('assistant-expand'));
@@ -235,7 +235,7 @@ try {
     el.dispatchEvent(new Event('cancel', { cancelable: true }));
   });
   await panel.waitFor({ state: 'detached' });
-  await page.keyboard.press('Control+k');
+  await page.keyboard.press('Control+Shift+k');
   await panel.waitFor();
   assert.equal(await input.inputValue(), 'A draft worth keeping');
   await page.getByRole('button', { name: 'Plan a workflow', exact: false }).click();
@@ -336,7 +336,7 @@ try {
   );
   await page.mouse.click(10, 10);
   await panel.waitFor({ state: 'detached' });
-  await page.keyboard.press('Control+k');
+  await page.keyboard.press('Control+Shift+k');
   await panel.waitFor();
   assert.equal(await input.inputValue(), 'Next draft');
   await page.waitForFunction(

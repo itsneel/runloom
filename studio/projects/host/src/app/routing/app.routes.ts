@@ -1,4 +1,4 @@
-import { Routes } from '@angular/router';
+import { ActivatedRouteSnapshot, Routes } from '@angular/router';
 import { WorkspacePage } from '../layout/workspace-page/workspace-page.component';
 import { managementPaths } from './workspace-paths';
 import { confirmManagementTabExit, confirmWorkspaceExit } from './workspace-exit.guard';
@@ -75,6 +75,8 @@ export const routes: Routes = [
       ...Object.entries(managementPaths).map(([section, path]) => ({
         path,
         children: [],
+        runGuardsAndResolvers: (prev: ActivatedRouteSnapshot, next: ActivatedRouteSnapshot) =>
+          prev.queryParamMap.has('focus') || next.queryParamMap.has('focus'),
         data: { application: 'management', section },
       })),
       { path: '**', redirectTo: 'teams' },

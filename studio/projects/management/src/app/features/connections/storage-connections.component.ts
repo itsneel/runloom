@@ -1,3 +1,4 @@
+import { SpotlightTarget } from '../../shared/spotlight-target';
 import {
   CredentialUsage,
   CredentialUsageComponent,
@@ -37,7 +38,7 @@ const blank = (): StorageConnection => ({
 
 @Component({
   selector: 'runloom-storage-connections',
-  imports: [CredentialUsageComponent, FormsModule, TableAction],
+  imports: [SpotlightTarget, CredentialUsageComponent, FormsModule, TableAction],
   templateUrl: './storage-connections.component.html',
   styleUrls: [
     '../../shared/styles/management-forms.scss',

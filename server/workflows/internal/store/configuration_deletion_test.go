@@ -1,6 +1,7 @@
 package store
 
 import (
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -12,6 +13,10 @@ func TestConfigurationReservationsAndSnapshots(t *testing.T) {
 	b, err := New(t.TempDir())
 	require.NoError(t, err)
 	verifyConfigurationReservationsAndSnapshots(t, b, b)
+	// Simulate imported snapshots with no draft. Public deletion correctly
+	// refuses to delete definitions with published versions.
+	require.NoError(t, os.Remove(b.draftPath("orders")))
+	checkSpotlightVersion(t, b, "orders", "published two")
 }
 
 func verifyConfigurationReservationsAndSnapshots(t *testing.T, first, second Backend) {
@@ -61,4 +66,20 @@ func verifyConfigurationReservationsAndSnapshots(t *testing.T, first, second Bac
 		map[int]string{0: "current draft", 1: "published one", 2: "published two"},
 		versions,
 	)
+	checkSpotlightVersion(t, second, d.ID, "current draft")
+}
+
+func checkSpotlightVersion(t *testing.T, second Backend, id, expected string) {
+	t.Helper()
+	var names []string
+	require.NoError(
+		t,
+		second.VisitCurrentDefinitions(t.Context(), func(value model.Definition) error {
+			if value.ID == id {
+				names = append(names, value.Name)
+			}
+			return nil
+		}),
+	)
+	require.Equal(t, []string{expected}, names)
 }

@@ -1,3 +1,4 @@
+import { SpotlightTarget } from '../../shared/spotlight-target';
 import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import {
   Component,
@@ -41,7 +42,7 @@ function privateHost(value: unknown): string {
 
 @Component({
   selector: 'runloom-workflow-variables',
-  imports: [FieldValidation, TableAction, FormsModule, UiIcon],
+  imports: [SpotlightTarget, FieldValidation, TableAction, FormsModule, UiIcon],
   templateUrl: './workflow-variables.component.html',
   styleUrls: ['../../shared/styles/management-forms.scss', './workflow-variables.component.scss'],
 })

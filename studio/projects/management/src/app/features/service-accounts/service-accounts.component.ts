@@ -1,3 +1,4 @@
+import { SpotlightTarget } from '../../shared/spotlight-target';
 import { CopyValue } from '../../shared/components/copy-value/copy-value.component';
 import {
   CredentialUsage,
@@ -50,6 +51,7 @@ interface Credentials {
 @Component({
   selector: 'runloom-service-accounts',
   imports: [
+    SpotlightTarget,
     CopyValue,
     CredentialUsageComponent,
     FieldValidation,

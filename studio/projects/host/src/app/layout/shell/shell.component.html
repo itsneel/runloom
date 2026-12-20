@@ -540,6 +540,9 @@
           }
           <span class="separator" aria-hidden="true">/</span>
           <strong class="current-page" aria-current="page">{{ pageTitle }}</strong>
+          @if (auth.team()) {
+            <runloom-spotlight />
+          }
         </header>
       }
       @if (error || notice) {

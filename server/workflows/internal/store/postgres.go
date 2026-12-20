@@ -331,33 +331,15 @@ func (s *PostgresStore) VisitDefinitions(
 	ctx context.Context,
 	visit func(model.Definition) error,
 ) error {
-	rows, err := s.db.QueryContext(
-		ctx,
-		`SELECT definition_id, version, body FROM runloom_definitions ORDER BY `+
-			`definition_id, version`,
-	)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
+	return s.visitDefinitions(ctx, false, visit)
+}
 
-	for rows.Next() {
-		var value model.Definition
-		var raw []byte
-		var id string
-		var version int
-		if err := rows.Scan(&id, &version, &raw); err != nil {
-			return err
-		}
-		if err := json.Unmarshal(raw, &value); err != nil {
-			return err
-		}
-		value.ID, value.Version = id, version
-		if err := visit(value); err != nil {
-			return err
-		}
-	}
-	return rows.Err()
+// VisitCurrentDefinitions visits each draft or its latest publication when no draft exists.
+func (s *PostgresStore) VisitCurrentDefinitions(
+	ctx context.Context,
+	visit func(model.Definition) error,
+) error {
+	return s.visitDefinitions(ctx, true, visit)
 }
 
 func (s *PostgresStore) ListCommits(definitionID string, limit int) ([]DefinitionCommit, error) {
@@ -1036,4 +1018,45 @@ func nullableJSON(value []byte, present bool) any {
 		return nil
 	}
 	return value
+}
+
+func (s *PostgresStore) visitDefinitions(
+	ctx context.Context,
+	current bool,
+	visit func(model.Definition) error,
+) (resultErr error) {
+	query := `SELECT definition_id, version, body FROM runloom_definitions ` +
+		`ORDER BY definition_id, version`
+	if current {
+		query = `SELECT DISTINCT ON (definition_id) definition_id, version, body ` +
+			`FROM runloom_definitions
+			ORDER BY definition_id, (version=0) DESC, version DESC`
+	}
+	rows, err := s.db.QueryContext(ctx, query)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if closeErr := rows.Close(); resultErr == nil {
+			resultErr = closeErr
+		}
+	}()
+
+	for rows.Next() {
+		var value model.Definition
+		var raw []byte
+		var id string
+		var version int
+		if err := rows.Scan(&id, &version, &raw); err != nil {
+			return err
+		}
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return err
+		}
+		value.ID, value.Version = id, version
+		if err := visit(value); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
 }

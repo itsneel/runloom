@@ -18,7 +18,11 @@
       </thead>
       <tbody>
         @for (c of items(); track c.id) {
-          <tr>
+          <tr
+            rlSpotlightTarget="storage"
+            [targetId]="c.id"
+            (targeted)="auth.teamAdmin() && !c.platform_managed && edit(c)"
+          >
             <th scope="row">
               {{ c.name || c.id }}
               @if (c.id === defaultId()) {

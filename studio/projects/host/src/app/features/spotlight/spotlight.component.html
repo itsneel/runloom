@@ -1,0 +1,166 @@
+<button
+  type="button"
+  class="trigger"
+  aria-label="Spotlight"
+  aria-haspopup="dialog"
+  aria-keyshortcuts="Control+K Meta+K"
+  (click)="show()"
+>
+  <runloom-icon name="search" /> <span>Spotlight</span> <kbd>{{ shortcut }}</kbd>
+</button>
+<dialog
+  #panel
+  id="spotlight"
+  aria-label="Spotlight"
+  (cancel)="$event.preventDefault(); close()"
+  (click)="$event.target === panel && close()"
+>
+  <div class="surface">
+    <header>
+      <runloom-icon name="search" />
+      <div class="entry">
+        @if (tail) {
+          <div class="suggestion" aria-hidden="true">
+            <span>{{ query }}</span>{{ tail }}
+          </div>
+        }
+        <input
+          #field
+          autofocus
+          type="text"
+          maxlength="256"
+          autocomplete="off"
+          spellcheck="false"
+          role="combobox"
+          aria-autocomplete="both"
+          aria-label="Search this team"
+          [attr.aria-expanded]="!!rows.length"
+          [attr.aria-activedescendant]="rows.length ? 'hit-' + active : null"
+          aria-controls="hits"
+          placeholder="Search this team"
+          (input)="input(field.value)"
+          (keydown)="key($event)"
+        />
+      </div>
+      <button class="close" aria-label="Close Spotlight" (click)="close()">
+        <runloom-icon name="close" />
+      </button>
+    </header>
+    <div class="scroll">
+      @if (!query.trim() && (searches.length || rows.length)) {
+        <div class="recent">
+          <span>{{ searches.length ? 'Recent searches' : 'History' }}</span><button
+            (click)="clear()"
+          >
+            Clear history
+          </button>
+        </div>
+        @for (s of searches; track s) {
+          <button class="previous" (click)="input(s)"><runloom-icon name="search" />{{ s }}</button>
+        }
+      }
+      <div id="hits" role="listbox" aria-label="Results">
+        @for (row of rows; track row.item; let i = $index) {
+          @let item = row.item;
+          @if (row.group) {
+            <div class="label" role="presentation">{{ row.group }}</div>
+          }
+          <button
+            role="option"
+            tabindex="-1"
+            [id]="'hit-' + i"
+            [attr.aria-selected]="active === i"
+            class="hit"
+            [attr.data-type]="item.type"
+            (click)="open(i, $event.ctrlKey || $event.metaKey)"
+          >
+            <span class="icon">
+              @if (item.type === 'node') {
+                <runloom-workflow-node-icon [type]="item.detail" />
+              } @else {
+                <runloom-icon [name]="kinds[item.type][1]" />
+              }
+            </span>
+            <span class="title"
+              >{{ item.name || item.id }}
+              @if (item.tags?.length) {
+                <small>{{ item.tags.join(' · ') }}</small>
+              }
+            </span>
+            @if (item.status) {
+              <span class="dot" [attr.data-status]="item.status"></span>
+            }
+            <span class="hint"
+              >{{ row.group === 'Top Hit' ? item.type + (row.hint ? ' · ' : '') : ''
+              }}{{ row.hint }}</span
+            >
+            @if (active === i) {
+              <span aria-hidden="true">↵</span>
+            }
+          </button>
+          @if (row.more) {
+            <button class="previous" (click)="expand(item.type)">
+              Show more {{ kinds[item.type][0] }} ({{ row.more }})
+            </button>
+          }
+        }
+      </div>
+      @if (next && !loadingRuns && !hiddenRuns) {
+        <button class="previous" (click)="more()">More runs</button>
+      }
+      <div role="status">
+        @if (error) {
+          <p>{{ error }}</p>
+        } @else if (loading || loadingRuns || loadingSchedules) {
+          <p>Searching…</p>
+        } @else if (!rows.length && query.trim()) {
+          <p>No matches in {{ auth.team()?.name }}. Try a different name or filter.</p>
+        } @else if (!query.trim() && !searches.length && !rows.length) {
+          <p>
+            Search by name, ID or run tag. Try
+            <button (click)="input('type:run status:failed')">type:run status:failed</button>
+          </p>
+        }
+        @if (unavailable.length) {
+          <p>
+            Unavailable · {{ unavailable.join(', ') }} <button (click)="show(query)">Retry</button>
+          </p>
+        }
+      </div>
+    </div>
+    @if (preview && rows[active]) {
+      @let item = rows[active].item;
+      <article aria-live="polite">
+        <strong>{{ item.name || item.id }}</strong> · {{ item.type }}
+        @if (item.name !== item.id) {
+          <div>{{ item.id }}</div>
+        }
+        @if (item.workflow) {
+          <div>Workflow · {{ item.workflow }}</div>
+        }
+        @if (item.detail) {
+          <div>{{ item.type === 'run' ? 'Run ID · ' : '' }}{{ item.detail }}</div>
+        }
+        @if (item.tags?.length) {
+          <div>Tags · {{ item.tags.join(' · ') }}</div>
+        }
+        <div>{{ item.status }} {{ item.date }}</div>
+      </article>
+    }
+    <footer>
+      <runloom-icon name="team" />
+      <select aria-label="Spotlight team" (change)="changeTeam($any($event.target).value)">
+        @for (team of auth.organization()?.teams; track team.id) {
+          <option [selected]="team.id === auth.teamId()" [value]="team.id">{{ team.name }}</option>
+        }
+      </select>
+      <span class="guide">↑ ↓ Navigate</span>
+      @if (rows.length) {
+        <button (click)="preview = !preview; field.focus()">
+          {{ preview ? 'Hide preview' : 'Preview' }}
+        </button>
+        <button (click)="open(active)">↵ Open</button>
+      }
+    </footer>
+  </div>
+</dialog>

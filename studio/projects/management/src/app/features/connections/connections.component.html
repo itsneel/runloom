@@ -74,7 +74,11 @@
           </thead>
           <tbody>
             @for (c of section.rows; track c.id) {
-              <tr>
+              <tr
+                rlSpotlightTarget="connection"
+                [targetId]="c.id"
+                (targeted)="auth.teamAdmin() && edit(c)"
+              >
                 <td>
                   <strong>{{ c.name }}</strong>
                   <small>{{ c.id }}</small>

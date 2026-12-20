@@ -241,6 +241,10 @@ func scheduleFromMemo(
 }
 
 func (s *Server) listSchedules(w http.ResponseWriter, r *http.Request) {
+	s.scheduleList(w, r, false)
+}
+
+func (s *Server) scheduleList(w http.ResponseWriter, r *http.Request, spotlight bool) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 	it, err := s.temporal.ScheduleClient().List(ctx, client.ScheduleListOptions{PageSize: 100})
@@ -275,6 +279,27 @@ func (s *Server) listSchedules(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		values = append(values, view)
+	}
+	if spotlight {
+		items := []spotlightItem{}
+		for _, view := range values {
+			status := "active"
+			if view.Paused {
+				status = "paused"
+			}
+			items = append(
+				items,
+				spotlightItem{
+					Type:     "schedule",
+					ID:       view.ID,
+					Name:     view.Name,
+					Workflow: view.DefinitionID,
+					Status:   status,
+				},
+			)
+		}
+		writeJSON(w, 200, spotlightResult{Items: items})
+		return
 	}
 	writeJSON(w, 200, values)
 }

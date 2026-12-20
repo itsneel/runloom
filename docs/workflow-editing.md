@@ -1,5 +1,16 @@
 # Exclusive workflow editing
 
+## Search your team with Spotlight
+
+Select **Spotlight** in the breadcrumb bar or press **Ctrl+K** on Windows or Linux, or **⌘ K** on macOS. Choose a team in the footer to switch your Studio workspace. Studio checks unsaved changes before switching. Spotlight uses the permissions of the selected team. An empty query shows recent searches and resources from this tab. Use **Clear history** to remove them.
+
+1. Type a name, ID or custom run tag. Use `type:workflow invoice`, `type:node approval`, `project:"Customer care"` or `type:connection postgres` to narrow results. Other types include `project`, `run`, `variable`, `secret`, `schedule`, `service-account`, `webhook` and `prompt`.
+2. Use `type:run status:failed tag:invoice-123` to match an exact custom tag, including child runs linked to the tagged root. Plain text also matches partial tags and Temporal run IDs. Use `from:2026-01-01 to:2026-01-31` for inclusive UTC dates on runs and other results with timestamps.
+3. Press **Tab** to complete a suggestion. Use the arrow keys, then **Space** to preview metadata or **Enter** to open. **Ctrl+Enter** or **⌘ Enter** opens a new tab. **Escape** closes the preview or Spotlight. **Ctrl+Shift+K** or **⌘ Shift K** opens Lumi.
+4. Selecting a node centers it on the draft canvas, or on the latest publication if there is no draft. A run opens in **Run history**. A connection opens its configuration for admins who can edit it. Other authorized users see the matching row. Secrets and variables are searchable by name only.
+
+## Switch workflows
+
 In Runloom Studio, select **Switch workflow** beside the workflow name. Search the team’s workflows by name, project or ID. Select a result or use the arrow keys and Enter. Escape closes the list. If you have unsaved changes, choose **Keep editing** to stay or **Discard changes** to switch. The back arrow returns to the workflow list for the current project.
 
 Hover over a toolbar icon or focus it with the keyboard to see its action and any shortcut. The version badge opens version history. **Test** opens the run inputs. When editing, the header shows save status and actions for undo, redo, saving and publishing.

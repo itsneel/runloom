@@ -189,10 +189,10 @@ function component(platform = '') {
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-test('Lumi toggles with Command/Ctrl+K, not L or J, and preserves modal and team guards', () => {
+test('Lumi toggles with Command/Ctrl+Shift+K, not L or J, and preserves modal and team guards', () => {
   for (const [platform, modifier, hint] of [
-    ['MacIntel', 'metaKey', '⌘ K'],
-    ['Win32', 'ctrlKey', 'Ctrl K'],
+    ['MacIntel', 'metaKey', '⇧ ⌘ K'],
+    ['Win32', 'ctrlKey', 'Ctrl Shift K'],
   ]) {
     const c = component(platform);
     let toggles = 0,
@@ -208,7 +208,7 @@ test('Lumi toggles with Command/Ctrl+K, not L or J, and preserves modal and team
         metaKey: false,
         ctrlKey: false,
         altKey: false,
-        shiftKey: false,
+        shiftKey: true,
         [modifier]: true,
         preventDefault: () => {
           prevented++;
@@ -224,7 +224,7 @@ test('Lumi toggles with Command/Ctrl+K, not L or J, and preserves modal and team
     key({ key: 'j' });
     key({ [modifier]: false });
     key({ altKey: true });
-    key({ shiftKey: true });
+    key({ shiftKey: false });
     c.testDocument.querySelector = () => ({});
     key({});
     c.testDocument.querySelector = () => null;

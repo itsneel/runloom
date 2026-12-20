@@ -27,6 +27,8 @@ type Catalog interface {
 	Get(string, *int) (model.Definition, error)
 	List() ([]Summary, error)
 	VisitDefinitions(context.Context, func(model.Definition) error) error
+	// VisitCurrentDefinitions selects the draft, or the latest publication if no draft exists.
+	VisitCurrentDefinitions(context.Context, func(model.Definition) error) error
 	ListCommits(string, int) ([]DefinitionCommit, error)
 	GetCommit(string, string) (DefinitionCommit, error)
 	RestoreCommit(string, string, CommitMeta) (model.Definition, DefinitionCommit, error)

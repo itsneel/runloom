@@ -36,8 +36,8 @@ export class AssistantComponent {
   public readonly open = signal(false);
   public readonly closing = signal(false);
   public readonly shortcut = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '')
-    ? '⌘ K'
-    : 'Ctrl K';
+    ? '⇧ ⌘ K'
+    : 'Ctrl Shift K';
   public readonly enteringMessages = signal<Set<string>>(new Set());
   @ViewChild('messages') private messages?: ElementRef<HTMLElement>;
   @ViewChild('composer') private composer?: ElementRef<HTMLTextAreaElement>;
@@ -261,7 +261,7 @@ export class AssistantComponent {
       if (
         !(event.metaKey || event.ctrlKey) ||
         event.altKey ||
-        event.shiftKey ||
+        !event.shiftKey ||
         event.key.toLowerCase() !== 'k' ||
         !this.auth.team()
       )

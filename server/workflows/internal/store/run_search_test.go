@@ -75,6 +75,7 @@ func TestRunTagSearch(t *testing.T) {
 			_, err = b.RecordRunStart(
 				RunRecord{
 					WorkflowID:     "legacy",
+					TemporalRunID:  "execution-a1b2",
 					DefinitionID:   "legacy",
 					TemporalStatus: "completed",
 				},
@@ -86,6 +87,7 @@ func TestRunTagSearch(t *testing.T) {
 				require.NoError(t, err)
 				return rows
 			}
+			require.Len(t, find(RunFilter{Search: "EXECUTION-A1B2"}), 1)
 			require.Len(
 				t,
 				find(RunFilter{Search: "SPECIAL.%_[]"}),

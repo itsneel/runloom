@@ -50,7 +50,7 @@
         </thead>
         <tbody>
           @for (row of rows(); track row.name) {
-            <tr>
+            <tr rlSpotlightTarget="variable" [targetId]="row.name">
               <th scope="row">
                 <code>{{ row.name }}</code><span class="mobile-type">{{ row.type }}</span>
               </th>

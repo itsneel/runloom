@@ -2,6 +2,10 @@
 
 Build a workflow on the canvas. Saving keeps your draft; publishing releases a validated version.
 
+## Spotlight
+
+Select **Spotlight** in the breadcrumb bar or press **Ctrl+K** or **⌘ K** to search the selected team. Try `type:node approval` or `type:run status:failed tag:invoice-123`. Select a node to center it on the canvas or a run to open its history. **Ctrl+Shift+K** or **⌘ Shift K** opens Lumi.
+
 ## Edit a workflow
 
 1. Open it and select **Edit workflow**. Editors and admins can edit; other sessions stay read-only.

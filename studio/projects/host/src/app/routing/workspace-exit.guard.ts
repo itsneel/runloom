@@ -2,7 +2,10 @@ import { inject } from '@angular/core';
 import { CanActivateChildFn, CanDeactivateFn } from '@angular/router';
 import { WorkspaceBridge } from '@runloom/studio-platform';
 
-export const confirmWorkspaceExit: CanDeactivateFn<unknown> = async () => {
+export const confirmWorkspaceExit: CanDeactivateFn<unknown> = async (_, current, _state, next) => {
+  // Centering another node keeps the same mounted draft and edit lock.
+  const definition = current.paramMap.get('workflowId');
+  if (definition && next?.root.firstChild?.paramMap.get('workflowId') === definition) return true;
   const bridge = inject(WorkspaceBridge);
   const management = bridge.management();
   const workflow = bridge.workflow();

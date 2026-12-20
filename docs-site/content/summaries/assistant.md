@@ -4,7 +4,7 @@ Use Lumi to discuss workflows and review scoped authoring proposals.
 
 ## Start a conversation
 
-1. Select a team and open **Lumi**, or press **⌘K / Ctrl+K**.
+1. Select a team and open **Lumi**, or press **⌘ Shift K / Ctrl+Shift+K**.
 2. Type a message. Enter sends; Shift+Enter adds a line.
 3. Keep typing while replies stream. Queue another message or stop the current response.
 4. Use **New chat** when you need a fresh conversation.

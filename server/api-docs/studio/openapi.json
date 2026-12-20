@@ -52,6 +52,9 @@
     "/variables": {
       "$ref": "./paths/variables.json#/~1variables"
     },
+    "/spotlight": {
+      "$ref": "./paths/spotlight.json#/~1spotlight"
+    },
     "/catalog": {
       "$ref": "./paths/catalog.json#/~1catalog"
     },

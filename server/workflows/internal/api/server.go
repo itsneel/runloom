@@ -18,6 +18,7 @@ import (
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 
+	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/runfailure"
@@ -26,16 +27,17 @@ import (
 )
 
 type Server struct {
-	fileStorage       *runFileStorage
-	reviewUploadsRoot string
-	orgID             string
-	namespace         string
-	modules           store.Modules
-	temporal          client.Client
-	taskQueue         string
-	mux               *http.ServeMux
-	done              chan struct{}
-	closeOnce         sync.Once
+	spotlightDirectory access.Repository
+	fileStorage        *runFileStorage
+	reviewUploadsRoot  string
+	orgID              string
+	namespace          string
+	modules            store.Modules
+	temporal           client.Client
+	taskQueue          string
+	mux                *http.ServeMux
+	done               chan struct{}
+	closeOnce          sync.Once
 }
 
 type runRequest struct {
@@ -135,6 +137,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/studio/definitions/validate", s.validateDefinition)
 	s.mux.HandleFunc("POST /api/v1/studio/definitions", s.saveDefinition)
 	s.mux.HandleFunc("GET /api/v1/studio/review-group-usage", s.reviewGroupUsage)
+	s.mux.HandleFunc("GET /api/v1/studio/spotlight", s.studioSpotlight)
 	s.mux.HandleFunc("GET /api/v1/studio/definitions", s.listDefinitions)
 	s.mux.HandleFunc("GET /api/v1/studio/definitions/{id}/release", s.workflowRelease)
 	s.mux.HandleFunc("GET /api/v1/studio/definitions/{id}", s.getDefinition)
