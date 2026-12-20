@@ -16,7 +16,12 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AccountSettings } from '../../core/config/account-settings.service';
-import { AuthService, WorkspaceBridge, WorkflowPort, AuthoringDraftRequest } from '@runloom/studio-platform';
+import {
+  AuthService,
+  WorkspaceBridge,
+  WorkflowPort,
+  AuthoringDraftRequest,
+} from '@runloom/studio-platform';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { type HostedManagementSection, managementUrl } from '../../routing/workspace-paths';
 import { Notice } from '@runloom/studio-platform';
@@ -28,7 +33,6 @@ import { PlatformAccess } from '../../core/api/platform-access.service';
 import { loginLanding } from '../../routing/login-landing';
 import { DocumentationService } from '../../core/config/documentation.service';
 import { organizationOptions } from './organization-options';
-
 
 @Component({
   selector: 'app-root',
@@ -46,65 +50,83 @@ import { organizationOptions } from './organization-options';
   styleUrl: './shell.component.scss',
 })
 export class Shell implements OnInit {
-  readonly prepareAssistantDraft = async (): Promise<void> => {
+  public readonly prepareAssistantDraft = async (): Promise<void> => {
     await this.bridge.workflow()?.prepareAuthoringDraft?.();
   };
-  readonly applyAssistantDraft = async (request: AuthoringDraftRequest): Promise<void> => {
+  public readonly applyAssistantDraft = async (request: AuthoringDraftRequest): Promise<void> => {
     const port = this.bridge.workflow();
-    if (!port?.applyAuthoringDraft) throw new Error('Reload Studio to use Lumi with this workflow editor.');
+    if (!port?.applyAuthoringDraft)
+      throw new Error('Reload Studio to use Lumi with this workflow editor.');
     await port.applyAuthoringDraft(request);
   };
-  readonly documentation = inject(DocumentationService);
-  readonly startupReady = signal(false);
-  readonly initialRouteReady = signal(false);
+  public readonly documentation = inject(DocumentationService);
+  public readonly startupReady = signal(false);
+  public readonly initialRouteReady = signal(false);
   private readonly location = inject(Location);
-  readonly platformAccess = inject(PlatformAccess);
-  platformMode = false;
-  readonly bridge = inject(WorkspaceBridge);
-  private get studio(): WorkflowPort | undefined { return this.bridge.workflow(); }
+  public readonly platformAccess = inject(PlatformAccess);
+  public platformMode = false;
+  public readonly bridge = inject(WorkspaceBridge);
+
+  private get studio(): WorkflowPort | undefined {
+    return this.bridge.workflow();
+  }
   @ViewChild(RouterOutlet) private outlet?: RouterOutlet;
   @ViewChild('sidebar') private sidebar?: ElementRef<HTMLElement>;
   @ViewChild('switcherToggle') private switcherToggle?: ElementRef<HTMLButtonElement>;
   @ViewChild('organizationSelect') private organizationSelect?: ElementRef<HTMLSelectElement>;
   @ViewChild('mobileToggle') private mobileToggle?: ElementRef<HTMLButtonElement>;
-  readonly auth = inject(AuthService);
-  readonly accountSettings = inject(AccountSettings);
-  readonly theme = inject(ThemeService);
+  public readonly auth = inject(AuthService);
+  public readonly accountSettings = inject(AccountSettings);
+  public readonly theme = inject(ThemeService);
   private readonly cd = inject(ChangeDetectorRef);
   private readonly injector = inject(Injector);
   private readonly router = inject(Router);
   private navigationStarted = false;
-  railTooltip?: { label: string; left: number; top: number };
+  public railTooltip?: { label: string; left: number; top: number };
   private tooltipTimer?: ReturnType<typeof setTimeout>;
   private tooltipButton?: HTMLButtonElement;
-  error = '';
-  notice = '';
-  manage = false;
-  projectsView = false;
-  accountView = false;
-  mcpView = false;
-  managementSection: HostedManagementSection = 'teams';
-  sidebarCollapsed = false;
-  workspaceSwitcherOpen = false;
-  mobileOpen = false;
-  mobileViewport = window.innerWidth < 900;
+  public error = '';
+  public notice = '';
+  public manage = false;
+  public projectsView = false;
+  public accountView = false;
+  public mcpView = false;
+  public managementSection: HostedManagementSection = 'teams';
+  public sidebarCollapsed = false;
+  public workspaceSwitcherOpen = false;
+  public mobileOpen = false;
+  public mobileViewport = window.innerWidth < 900;
   private working = false;
-  get busy(): boolean { return this.working || !!this.bridge.management()?.busy; }
-  set busy(value: boolean) { this.working = value; }
 
-  constructor() {
+  public get busy(): boolean {
+    return this.working || !!this.bridge.management()?.busy;
+  }
+
+  public set busy(value: boolean) {
+    this.working = value;
+  }
+
+  public constructor() {
     // Capture before focused controls can stop bubbling. Cancel the browser's
     // Save Page command without blocking the workflow editor's save listener.
     document.addEventListener('keydown', this.preventBrowserSave, true);
     effect(() => {
-      if (this.startupReady() && this.auth.ready() && this.auth.signedIn() && !this.navigationStarted) {
+      if (
+        this.startupReady() &&
+        this.auth.ready() &&
+        this.auth.signedIn() &&
+        !this.navigationStarted
+      ) {
         this.navigationStarted = true;
         this.router.initialNavigation();
       }
     });
-    this.bridge.host = {selectTeam: id => this.selectTeam(id), openManagement: section => this.openManagement(section)};
+    this.bridge.host = {
+      selectTeam: (id) => this.selectTeam(id),
+      openManagement: (section) => this.openManagement(section),
+    };
     const subscription = this.bridge.toggleNavigation.subscribe(() => this.toggleSidebar());
-    const navigation = this.router.events.subscribe(event => {
+    const navigation = this.router.events.subscribe((event) => {
       if (!(event instanceof NavigationEnd)) return;
       let route = this.router.routerState.snapshot.root;
       while (route.firstChild) route = route.firstChild;
@@ -125,11 +147,14 @@ export class Shell implements OnInit {
     });
     inject(DestroyRef).onDestroy(() => {
       document.removeEventListener('keydown', this.preventBrowserSave, true);
-      this.hideRailTooltip(); subscription.unsubscribe(); navigation.unsubscribe(); this.bridge.host = undefined;
+      this.hideRailTooltip();
+      subscription.unsubscribe();
+      navigation.unsubscribe();
+      this.bridge.host = undefined;
     });
   }
 
-  get pageTitle(): string {
+  public get pageTitle(): string {
     if (this.accountView) return 'My account';
     if (this.mcpView) return 'MCP';
     if (!this.manage && this.auth.team()) return this.projectsView ? 'Projects' : 'Workflows';
@@ -148,22 +173,40 @@ export class Shell implements OnInit {
       schedules: 'Workflow schedules',
     }[this.managementSection];
   }
-  initials(value: string): string {
+
+  public initials(value: string): string {
     return value.trim().slice(0, 2).toUpperCase();
   }
   private readonly reviewMembership = signal<{ user: string; team: string } | undefined>(undefined);
-  get showPlatformResource(): boolean {
+
+  public get showPlatformResource(): boolean {
     return this.auth.orgAdmin() || !!this.platformAccess.identity().role;
   }
+
   private get reviewAdmin(): boolean {
-    return this.auth.orgAdmin() || this.auth.teamAdmin() || this.platformAccess.identity().role === 'platform_admin';
+    return (
+      this.auth.orgAdmin() ||
+      this.auth.teamAdmin() ||
+      this.platformAccess.identity().role === 'platform_admin'
+    );
   }
-  get showReviewResource(): boolean {
+
+  public get showReviewResource(): boolean {
     const membership = this.reviewMembership();
-    return this.documentation.reviewDashboardEnabled() && (this.reviewAdmin ||
-      (!!membership && membership.user === this.auth.profile()?.user.id && membership.team === this.auth.teamId()));
+    return (
+      this.documentation.reviewDashboardEnabled() &&
+      (this.reviewAdmin ||
+        (!!membership &&
+          membership.user === this.auth.profile()?.user.id &&
+          membership.team === this.auth.teamId()))
+    );
   }
-  async prepareResources(event: Event, trigger: HTMLElement, panel: HTMLElement): Promise<void> {
+
+  public async prepareResources(
+    event: Event,
+    trigger: HTMLElement,
+    panel: HTMLElement,
+  ): Promise<void> {
     if ((event as ToggleEvent).newState !== 'open') return;
     const rect = trigger.getBoundingClientRect();
     panel.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 252)) + 'px';
@@ -174,14 +217,21 @@ export class Shell implements OnInit {
     const team = this.auth.teamId();
     if (!user || !team || this.reviewAdmin || !this.documentation.reviewDashboardEnabled()) return;
     try {
-      const result = await this.auth.request<{teams: {id: string; role: string}[]}>('/api/v1/review/me');
-      if (result.teams.some(t => t.id === team && !!t.role)) this.reviewMembership.set({user, team});
+      const result = await this.auth.request<{ teams: { id: string; role: string }[] }>(
+        '/api/v1/review/me',
+      );
+      if (result.teams.some((t) => t.id === team && !!t.role))
+        this.reviewMembership.set({ user, team });
     } catch {
       // Documentation remains available when review membership cannot be loaded.
     }
   }
-  get organizationChoices(): Array<{id: string; label: string}> { return organizationOptions(this.auth.organizations(), this.auth.organizationId()); }
-  toggleSidebar(): void {
+
+  public get organizationChoices(): Array<{ id: string; label: string }> {
+    return organizationOptions(this.auth.organizations(), this.auth.organizationId());
+  }
+
+  public toggleSidebar(): void {
     this.hideRailTooltip();
     if (!this.mobileViewport) {
       this.sidebarCollapsed = !this.sidebarCollapsed;
@@ -199,28 +249,39 @@ export class Shell implements OnInit {
           ? this.sidebar?.nativeElement.querySelector<HTMLButtonElement>('button')?.focus()
           : (
               this.mobileToggle?.nativeElement ||
-              document.querySelector<HTMLButtonElement>('button[aria-label="Toggle workspace sidebar"]')
+              document.querySelector<HTMLButtonElement>(
+                'button[aria-label="Toggle workspace sidebar"]',
+              )
             )?.focus(),
       { injector: this.injector },
     );
   }
-  toggleWorkspaceSwitcher(): void {
+
+  public toggleWorkspaceSwitcher(): void {
     this.workspaceSwitcherOpen = !this.workspaceSwitcherOpen;
     if (this.workspaceSwitcherOpen) {
-      afterNextRender(() => {
-        if (this.workspaceSwitcherOpen) this.organizationSelect?.nativeElement.focus();
-      }, { injector: this.injector });
+      afterNextRender(
+        () => {
+          if (this.workspaceSwitcherOpen) this.organizationSelect?.nativeElement.focus();
+        },
+        { injector: this.injector },
+      );
     }
   }
+
   @HostListener('document:pointerdown', ['$event'])
-  dismissWorkspaceSwitcher(event: PointerEvent): void {
+  public dismissWorkspaceSwitcher(event: PointerEvent): void {
     const target = event.target;
-    if (this.workspaceSwitcherOpen && target instanceof Element &&
-        !target.closest('.workspace-switcher, .workspace-summary, runloom-dialogs')) {
+    if (
+      this.workspaceSwitcherOpen &&
+      target instanceof Element &&
+      !target.closest('.workspace-switcher, .workspace-summary, runloom-dialogs')
+    ) {
       this.workspaceSwitcherOpen = false;
     }
   }
-  showRailTooltip(event: Event): void {
+
+  public showRailTooltip(event: Event): void {
     if (!this.sidebarCollapsed || this.mobileViewport) return;
     const button = (event.target as HTMLElement).closest('button');
     if (!button || button.disabled) return;
@@ -235,10 +296,12 @@ export class Shell implements OnInit {
       top: Math.max(24, Math.min(window.innerHeight - 24, rect.top + rect.height / 2)),
     };
   }
-  keepRailTooltip(): void {
+
+  public keepRailTooltip(): void {
     clearTimeout(this.tooltipTimer);
   }
-  deferHideRailTooltip(): void {
+
+  public deferHideRailTooltip(): void {
     if (!this.railTooltip) return;
     this.keepRailTooltip();
     this.tooltipTimer = setTimeout(() => {
@@ -246,53 +309,80 @@ export class Shell implements OnInit {
       this.cd.markForCheck();
     }, 120);
   }
-  hideRailTooltip(): void {
+
+  public hideRailTooltip(): void {
     this.keepRailTooltip();
     this.railTooltip = undefined;
     this.tooltipButton = undefined;
   }
-  refreshRailTooltip(): void {
+
+  public refreshRailTooltip(): void {
     const button = this.tooltipButton;
     if (!this.railTooltip || !button) return;
     const rect = button.getBoundingClientRect();
     if (rect.bottom <= 0 || rect.top >= window.innerHeight) {
       this.hideRailTooltip();
     } else {
-      this.railTooltip = {...this.railTooltip, top: Math.max(24, Math.min(window.innerHeight - 24, rect.top + rect.height / 2))};
+      this.railTooltip = {
+        ...this.railTooltip,
+        top: Math.max(24, Math.min(window.innerHeight - 24, rect.top + rect.height / 2)),
+      };
     }
   }
-  closeMobile(): void {
-    this.sidebar?.nativeElement.querySelector<HTMLElement>('#studio-resources:popover-open')?.hidePopover();
+
+  public closeMobile(): void {
+    this.sidebar?.nativeElement
+      .querySelector<HTMLElement>('#studio-resources:popover-open')
+      ?.hidePopover();
     if (this.mobileOpen) {
       this.mobileOpen = false;
       afterNextRender(
         () =>
           (
             this.mobileToggle?.nativeElement ||
-            document.querySelector<HTMLButtonElement>('button[aria-label="Toggle workspace sidebar"]')
+            document.querySelector<HTMLButtonElement>(
+              'button[aria-label="Toggle workspace sidebar"]',
+            )
           )?.focus(),
         { injector: this.injector },
       );
     }
   }
-  @HostListener('window:resize') resize(): void {
-    this.sidebar?.nativeElement.querySelector<HTMLElement>('#studio-resources:popover-open')?.hidePopover();
+
+  @HostListener('window:resize') public resize(): void {
+    this.sidebar?.nativeElement
+      .querySelector<HTMLElement>('#studio-resources:popover-open')
+      ?.hidePopover();
     this.hideRailTooltip();
     this.mobileViewport = window.innerWidth < 900;
     if (!this.mobileViewport) this.mobileOpen = false;
   }
-  preventBrowserSave(event: KeyboardEvent): void {
-    if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 's') {
+
+  public preventBrowserSave(event: KeyboardEvent): void {
+    if (
+      (event.metaKey || event.ctrlKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === 's'
+    ) {
       event.preventDefault();
     }
   }
 
-  @HostListener('document:keydown', ['$event']) navigationKeys(event: KeyboardEvent): void {
+  @HostListener('document:keydown', ['$event']) public navigationKeys(event: KeyboardEvent): void {
     if (document.querySelector('#assistant-panel[open]')) return;
     if (event.key === 'Escape') this.hideRailTooltip();
     // Native popovers own Escape before the navigation drawer does.
-    if (event.key === 'Escape' && document.querySelector('#workspace-sidebar [popover]:popover-open')) return;
-    if (event.key === 'Escape' && this.workspaceSwitcherOpen && !document.querySelector('runloom-dialogs dialog[open]')) {
+    if (
+      event.key === 'Escape' &&
+      document.querySelector('#workspace-sidebar [popover]:popover-open')
+    )
+      return;
+    if (
+      event.key === 'Escape' &&
+      this.workspaceSwitcherOpen &&
+      !document.querySelector('runloom-dialogs dialog[open]')
+    ) {
       this.workspaceSwitcherOpen = false;
       this.switcherToggle?.nativeElement.focus();
       return;
@@ -318,7 +408,8 @@ export class Shell implements OnInit {
       first?.focus();
     }
   }
-  async ngOnInit(): Promise<void> {
+
+  public async ngOnInit(): Promise<void> {
     try {
       await this.auth.initialize();
       if (this.auth.signedIn()) {
@@ -333,7 +424,8 @@ export class Shell implements OnInit {
     this.startupReady.set(true);
     this.cd.markForCheck();
   }
-  async action(work: () => Promise<unknown>): Promise<void> {
+
+  public async action(work: () => Promise<unknown>): Promise<void> {
     this.busy = true;
     this.error = '';
     this.notice = '';
@@ -346,26 +438,39 @@ export class Shell implements OnInit {
       this.cd.markForCheck();
     }
   }
-  signIn(google = false): void {
+
+  public signIn(google = false): void {
     void this.action(() => this.auth.login(google));
   }
-  register(): void {
+
+  public register(): void {
     void this.action(() => this.auth.register());
   }
-  async logout(): Promise<void> {
-    if (this.accountView && this.outlet?.isActivated && !(await (this.outlet.component as import('../../features/account/account.component').AccountComponent).canLeaveForLogout())) return;
+
+  public async logout(): Promise<void> {
+    if (
+      this.accountView &&
+      this.outlet?.isActivated &&
+      !(await (
+        this.outlet.component as import('../../features/account/account.component').AccountComponent
+      ).canLeaveForLogout())
+    )
+      return;
     if (!(await this.confirmManagementDiscard())) return;
     const studio = this.studio;
     if (studio && !(await studio.confirmDiscardChanges())) return;
     const management = this.bridge.management();
-    const exit = () => management ? management.withConfirmedExit(() => this.auth.logout()) : this.auth.logout();
-    await this.action(() => studio ? studio.withConfirmedExit(exit) : exit());
-  }
-  private async confirmManagementDiscard(): Promise<boolean> {
-    return !this.bridge.management() || await this.bridge.management()!.confirmDiscard();
+
+    const exit = () =>
+      management ? management.withConfirmedExit(() => this.auth.logout()) : this.auth.logout();
+    await this.action(() => (studio ? studio.withConfirmedExit(exit) : exit()));
   }
 
-  async selectOrg(id: string, select?: HTMLSelectElement): Promise<void> {
+  private async confirmManagementDiscard(): Promise<boolean> {
+    return !this.bridge.management() || (await this.bridge.management()!.confirmDiscard());
+  }
+
+  public async selectOrg(id: string, select?: HTMLSelectElement): Promise<void> {
     if (id === this.auth.organizationId()) return;
     if (!(await this.confirmManagementDiscard())) {
       if (select) select.value = this.auth.organizationId();
@@ -380,7 +485,8 @@ export class Shell implements OnInit {
     this.notice = '';
     await this.loadMembers();
   }
-  async selectTeam(id: string, select?: HTMLSelectElement): Promise<void> {
+
+  public async selectTeam(id: string, select?: HTMLSelectElement): Promise<void> {
     if (id === this.auth.teamId()) return;
     if (!(await this.confirmManagementDiscard())) {
       if (select) select.value = this.auth.teamId();
@@ -395,7 +501,8 @@ export class Shell implements OnInit {
     this.notice = '';
     await this.loadMembers();
   }
-  async openWorkflowDashboard(): Promise<void> {
+
+  public async openWorkflowDashboard(): Promise<void> {
     if (this.busy || !this.auth.team()) return;
     if (this.router.url !== '/workflows') {
       if (await this.router.navigateByUrl('/workflows')) this.closeMobile();
@@ -403,14 +510,17 @@ export class Shell implements OnInit {
     }
     if (await this.studio?.showDashboard?.()) this.closeMobile();
   }
-  async openAccount(): Promise<void> {
+
+  public async openAccount(): Promise<void> {
     if (this.busy) return;
-    if (this.accountView || await this.router.navigateByUrl('/account')) this.closeMobile();
+    if (this.accountView || (await this.router.navigateByUrl('/account'))) this.closeMobile();
   }
-  async openMcp(): Promise<void> {
-    if (this.auth.canEdit() && await this.router.navigateByUrl('/mcp')) this.closeMobile();
+
+  public async openMcp(): Promise<void> {
+    if (this.auth.canEdit() && (await this.router.navigateByUrl('/mcp'))) this.closeMobile();
   }
-  async openProjects(): Promise<void> {
+
+  public async openProjects(): Promise<void> {
     if (this.busy || !this.auth.team()) return;
     if (this.projectsView) {
       if (await this.studio?.showDashboard?.()) this.closeMobile();
@@ -418,7 +528,8 @@ export class Shell implements OnInit {
     }
     if (await this.router.navigateByUrl('/workflows/projects')) this.closeMobile();
   }
-  async openManagement(section?: HostedManagementSection): Promise<void> {
+
+  public async openManagement(section?: HostedManagementSection): Promise<void> {
     if (this.busy) return;
     // Selecting Operations again clears the failure deep link and returns to the queue.
     const returnToQueue = section === 'operations' && this.router.url !== managementUrl(section);
@@ -426,11 +537,17 @@ export class Shell implements OnInit {
       this.closeMobile();
       return;
     }
-    await this.router.navigateByUrl(section ? managementUrl(section) : this.manage ? '/workflows' : managementUrl('teams'));
+    await this.router.navigateByUrl(
+      section ? managementUrl(section) : this.manage ? '/workflows' : managementUrl('teams'),
+    );
   }
-  async openPlatform(): Promise<void> {
+
+  public async openPlatform(): Promise<void> {
     if (this.busy) return;
     if (await this.router.navigateByUrl('/platform')) this.closeMobile();
   }
-  async loadMembers(): Promise<void> { await this.bridge.management()?.loadMembers(); }
+
+  public async loadMembers(): Promise<void> {
+    await this.bridge.management()?.loadMembers();
+  }
 }

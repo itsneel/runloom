@@ -18,8 +18,10 @@
     "preview": "serve dist/runloom-docs/browser -l tcp://127.0.0.1:4400",
     "test": "npm run content && node --experimental-strip-types --test tests/*.test.mjs",
     "test:e2e": "npm run build && playwright test",
-    "format": "prettier --write \"**/*.{ts,js,mjs,html,scss,css,json}\"",
-    "format:check": "prettier --check \"**/*.{ts,js,mjs,html,scss,css,json}\""
+    "format": "prettier --write \"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,html,scss,css,json}\" && eslint . --fix",
+    "format:check": "prettier --check \"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,html,scss,css,json}\"",
+    "lint": "eslint .",
+    "prebuild": "npm run lint && npm run format:check"
   },
   "dependencies": {
     "@angular/common": "22.3.3",
@@ -45,7 +47,10 @@
     "swagger-ui-dist": "5.36.0",
     "serve": "14.2.8",
     "typescript": "~6.0.2",
-    "prettier": "3.10.3"
+    "prettier": "3.10.3",
+    "@stylistic/eslint-plugin": "6.1.0",
+    "eslint": "10.17.0",
+    "typescript-eslint": "8.76.0"
   },
   "overrides": {
     "compression": "1.8.2",

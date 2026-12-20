@@ -1,15 +1,7 @@
-import {
-  Component,
-  computed,
-  input,
-  output,
-  signal,
-  OnInit,
-  OnDestroy,
-} from "@angular/core";
-import { DatePipe } from "@angular/common";
-import { ReviewSession } from "./review-session";
-import type { Task } from "./review-desk";
+import { Component, computed, input, output, signal, OnInit, OnDestroy } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { ReviewSession } from './review-session';
+import type { Task } from './review-desk';
 
 interface Summary {
   workflow: string;
@@ -31,8 +23,8 @@ interface Node {
   finished_at?: string;
 }
 interface Detail {
-  activity?: {task:string; action:string; actor?:string; at:string; claim_until?:string}[];
-  activity_truncated?:boolean;
+  activity?: { task: string; action: string; actor?: string; at: string; claim_until?: string }[];
+  activity_truncated?: boolean;
   unreached: { id: string; name?: string; type: string }[] | null;
   summary: Summary;
   nodes: Node[] | null;
@@ -49,85 +41,95 @@ interface Detail {
 }
 
 @Component({
-  selector: "rl-review-history",
+  selector: 'rl-review-history',
   imports: [DatePipe],
-  templateUrl: "./review-history.html",
-  styleUrl: "./review-history.scss",
+  templateUrl: './review-history.html',
+  styleUrl: './review-history.scss',
 })
 export class ReviewHistory implements OnInit, OnDestroy {
-  readonly session = input.required<ReviewSession>();
-  readonly team = input.required<string>();
-  readonly embedded = input(false);
-  readonly initial = input<Pick<Task, "workflow" | "run">>();
-  readonly query = signal("");
-  readonly state = signal("");
-  readonly filtered=computed(()=>{
-    const q=this.query().trim().toLowerCase();
-    return this.rows().filter(r=>(!this.state() || r.status===this.state()) &&
-      [r.definition,r.workflow,r.run,...(r.tags||[])].some(v=>v.toLowerCase().includes(q)));
+  public readonly session = input.required<ReviewSession>();
+  public readonly team = input.required<string>();
+  public readonly embedded = input(false);
+  public readonly initial = input<Pick<Task, 'workflow' | 'run'>>();
+  public readonly query = signal('');
+  public readonly state = signal('');
+  public readonly filtered = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    return this.rows().filter(
+      (r) =>
+        (!this.state() || r.status === this.state()) &&
+        [r.definition, r.workflow, r.run, ...(r.tags || [])].some((v) =>
+          v.toLowerCase().includes(q),
+        ),
+    );
   });
-  readonly statuses=computed(()=>[...new Set(this.rows().map(r=>r.status))].sort());
-  readonly related=computed(()=>{
-    const here=this.detail()?.summary;
-    if(!here?.tags?.length)return [];
-    return this.rows().filter(r=>r.run!==here.run && r.tags?.some(tag=>here.tags!.includes(tag))).slice(0,5);
+  public readonly statuses = computed(() => [...new Set(this.rows().map((r) => r.status))].sort());
+  public readonly related = computed(() => {
+    const here = this.detail()?.summary;
+    if (!here?.tags?.length) return [];
+    return this.rows()
+      .filter((r) => r.run !== here.run && r.tags?.some((tag) => here.tags!.includes(tag)))
+      .slice(0, 5);
   });
-  readonly outcome: Record<string, string> = {
-    open:"Received",claim:"Claimed","save-draft":"Draft saved",escalate:"Handed off",timeout:"Timed out",cancel:"Cancelled",
-    approve: "Approved",
-    reject: "Rejected",
-    submit: "Submitted",
-    confirm: "Confirmed",
-    submit_file: "File submitted",
+  public readonly outcome: Record<string, string> = {
+    open: 'Received',
+    claim: 'Claimed',
+    'save-draft': 'Draft saved',
+    escalate: 'Handed off',
+    timeout: 'Timed out',
+    cancel: 'Cancelled',
+    approve: 'Approved',
+    reject: 'Rejected',
+    submit: 'Submitted',
+    confirm: 'Confirmed',
+    submit_file: 'File submitted',
   };
-  readonly review = output<Task>();
-  readonly rows = signal<Summary[]>([]);
-  readonly detail = signal<Detail | undefined>(undefined);
-  readonly error = signal("");
-  readonly busy = signal(false);
-  readonly next = signal(0);
+  public readonly review = output<Task>();
+  public readonly rows = signal<Summary[]>([]);
+  public readonly detail = signal<Detail | undefined>(undefined);
+  public readonly error = signal('');
+  public readonly busy = signal(false);
+  public readonly next = signal(0);
   private destroyed = false;
   private timer?: ReturnType<typeof setInterval>;
-  private selected?: Pick<Summary, "workflow" | "run">;
+  private selected?: Pick<Summary, 'workflow' | 'run'>;
   private generation = 0;
-  async ngOnInit() {
+
+  public async ngOnInit() {
     if (!this.embedded()) await this.page(0);
     const t = this.initial();
     if (t && !this.destroyed) await this.open(t);
     if (this.destroyed) return;
     this.timer = setInterval(() => {
-      if (this.selected && !document.hidden && !this.busy())
-        void this.open(this.selected);
+      if (this.selected && !document.hidden && !this.busy()) void this.open(this.selected);
     }, 5000);
   }
-  ngOnDestroy() {
+
+  public ngOnDestroy() {
     this.destroyed = true;
     this.generation++;
     this.selected = undefined;
     clearInterval(this.timer);
   }
+
   private path() {
-    return "teams/" + encodeURIComponent(this.team()) + "/runs";
+    return 'teams/' + encodeURIComponent(this.team()) + '/runs';
   }
-  async page(offset: number) {
+
+  public async page(offset: number) {
     this.busy.set(true);
     try {
       const data = await this.session().call<{ runs: Summary[]; next: number }>(
-        this.path() + "?offset=" + offset,
+        this.path() + '?offset=' + offset,
       );
       if (this.destroyed) return;
       this.rows.update((previous) =>
         offset
-          ? [
-              ...previous,
-              ...data.runs.filter(
-                (r) => !previous.some((p) => p.run === r.run),
-              ),
-            ]
+          ? [...previous, ...data.runs.filter((r) => !previous.some((p) => p.run === r.run))]
           : data.runs,
       );
       this.next.set(data.next);
-      this.error.set("");
+      this.error.set('');
     } catch (e) {
       this.rows.set([]);
       this.detail.set(undefined);
@@ -136,25 +138,20 @@ export class ReviewHistory implements OnInit, OnDestroy {
       this.busy.set(false);
     }
   }
-  async open(s: Pick<Summary, "workflow" | "run">) {
+
+  public async open(s: Pick<Summary, 'workflow' | 'run'>) {
     const id = ++this.generation;
     if (this.selected?.run !== s.run) this.detail.set(undefined);
     this.selected = s;
     this.busy.set(true);
     try {
       const result = await this.session().call<Detail>(
-        this.path() +
-          "/" +
-          encodeURIComponent(s.workflow) +
-          "?run=" +
-          encodeURIComponent(s.run),
+        this.path() + '/' + encodeURIComponent(s.workflow) + '?run=' + encodeURIComponent(s.run),
       );
       if (id === this.generation) {
         this.detail.set(result);
-        this.error.set("");
-        this.rows.update((rows) =>
-          rows.map((row) => (row.run === s.run ? result.summary : row)),
-        );
+        this.error.set('');
+        this.rows.update((rows) => rows.map((row) => (row.run === s.run ? result.summary : row)));
       }
     } catch (e) {
       if (id === this.generation) {

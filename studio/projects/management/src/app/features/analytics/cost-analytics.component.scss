@@ -138,7 +138,9 @@ select {
 .main-kpi {
   background: var(--rl-accent-soft);
   border-color: var(--rl-accent-line);
-  box-shadow: inset 0 3px 0 var(--rl-accent), var(--rl-shadow-sm);
+  box-shadow:
+    inset 0 3px 0 var(--rl-accent),
+    var(--rl-shadow-sm);
 }
 .main-kpi strong {
   color: var(--rl-accent);

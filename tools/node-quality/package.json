@@ -1,0 +1,19 @@
+{
+  "name": "@runloom/node-quality",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "@stylistic/eslint-plugin": "6.1.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.2",
+    "typescript-eslint": "8.76.0"
+  },
+  "scripts": {
+    "format": "node run.mjs write",
+    "format:check": "node run.mjs check",
+    "lint": "eslint .",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

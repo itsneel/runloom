@@ -8,9 +8,11 @@ const source = process.argv[2];
 if (!source) throw new Error('Pass the path to a reviewed runloom-workflows checkout.');
 const catalog = JSON.parse(readFileSync(resolve(source, 'catalog.json'), 'utf8'));
 const model = new URL('../src/app/features/builder/model/', import.meta.url);
+
 function snapshot(path) {
   const item = catalog.find((entry) => entry.path === path);
   assert(item, path);
+
   function read(file, digest) {
     const bytes = readFileSync(resolve(source, path, file));
     assert.equal(createHash('sha256').update(bytes).digest('hex'), digest, path + '/' + file);
@@ -22,6 +24,7 @@ function snapshot(path) {
 }
 const invoice = snapshot('business/invoice-review-example');
 const parallel = snapshot('advanced/parallel-children');
+
 function write(name, data) {
   writeFileSync(new URL(name, model), JSON.stringify(data, null, 2) + '\n');
 }

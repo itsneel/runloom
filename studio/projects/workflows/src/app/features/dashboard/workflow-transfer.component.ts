@@ -45,40 +45,40 @@ type DestinationAction = 'create' | 'upgrade';
   styleUrl: './workflow-transfer.component.scss',
 })
 export class WorkflowTransfer {
-  @Input() projectId = 'default';
-  @Input() projects: WorkflowProject[] = [];
-  @Output() saved = new EventEmitter<void>();
-  @ViewChild('dialog') dialog!: ElementRef<HTMLDialogElement>;
-  @ViewChild('file') file?: ElementRef<HTMLInputElement>;
+  @Input() public projectId = 'default';
+  @Input() public projects: WorkflowProject[] = [];
+  @Output() public saved = new EventEmitter<void>();
+  @ViewChild('dialog') public dialog!: ElementRef<HTMLDialogElement>;
+  @ViewChild('file') public file?: ElementRef<HTMLInputElement>;
 
-  readonly auth = inject(AuthService);
+  public readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly cd = inject(ChangeDetectorRef);
   private sourceTeam = this.auth.teamId();
   private readonly base = '/api/v1/studio';
-  mode: Mode = 'duplicate';
-  item?: DefinitionSummary;
-  version = 0;
-  team = '';
-  project = '';
-  targets: WorkflowProject[] = [];
-  id = '';
-  name = '';
-  bundle?: Release;
-  entries: WorkflowDefinition[] = [];
-  entry = 0;
-  destinationAction: DestinationAction = 'create';
-  existingWorkflows: DefinitionSummary[] = [];
-  preview?: Preview;
-  differences: Array<{ path: string; before: string; after: string }> = [];
-  truncatedDiff = false;
-  overrides = '';
-  mapping = false;
-  busy = false;
-  issue = '';
-  notice = '';
+  public mode: Mode = 'duplicate';
+  public item?: DefinitionSummary;
+  public version = 0;
+  public team = '';
+  public project = '';
+  public targets: WorkflowProject[] = [];
+  public id = '';
+  public name = '';
+  public bundle?: Release;
+  public entries: WorkflowDefinition[] = [];
+  public entry = 0;
+  public destinationAction: DestinationAction = 'create';
+  public existingWorkflows: DefinitionSummary[] = [];
+  public preview?: Preview;
+  public differences: Array<{ path: string; before: string; after: string }> = [];
+  public truncatedDiff = false;
+  public overrides = '';
+  public mapping = false;
+  public busy = false;
+  public issue = '';
+  public notice = '';
 
-  get teams() {
+  public get teams() {
     return this.auth
       .organizations()
       .flatMap((org) =>
@@ -87,12 +87,14 @@ export class WorkflowTransfer {
           .map((team) => ({ id: team.id, label: org.name + ' / ' + team.name })),
       );
   }
-  get versions() {
+
+  public get versions() {
     return (
       this.item?.published_versions ?? (this.item?.latest_version ? [this.item.latest_version] : [])
     );
   }
-  open(mode: Mode, item?: DefinitionSummary) {
+
+  public open(mode: Mode, item?: DefinitionSummary) {
     this.sourceTeam = this.auth.teamId();
     this.mode = mode;
     this.selectedTemplate = undefined;
@@ -115,15 +117,18 @@ export class WorkflowTransfer {
     this.cd.markForCheck();
     this.dialog.nativeElement.showModal();
   }
-  invalidate() {
+
+  public invalidate() {
     this.preview = undefined;
     this.issue = '';
   }
-  resetMappings() {
+
+  public resetMappings() {
     this.invalidate();
     this.overrides = '';
     this.mapping = false;
   }
+
   private async action(task: () => Promise<void>) {
     if (this.busy) return;
     this.busy = true;
@@ -138,7 +143,8 @@ export class WorkflowTransfer {
       this.cd.markForCheck();
     }
   }
-  async changeTeam(id: string) {
+
+  public async changeTeam(id: string) {
     this.team = id;
     this.project = '';
     this.targets = [];
@@ -153,17 +159,17 @@ export class WorkflowTransfer {
       await this.loadDestinations();
     });
   }
-  library?: LibraryItem[];
-  selectedTemplate?: LibraryItem;
+  public library?: LibraryItem[];
+  public selectedTemplate?: LibraryItem;
 
-  async browseLibrary() {
+  public async browseLibrary() {
     await this.action(async () => {
       this.library = await loadCatalog();
       this.selectedTemplate = undefined;
     });
   }
 
-  selectTemplate(item?: LibraryItem) {
+  public selectTemplate(item?: LibraryItem) {
     this.selectedTemplate = item;
     this.bundle = undefined;
     this.entries = [];
@@ -171,7 +177,7 @@ export class WorkflowTransfer {
     this.resetMappings();
   }
 
-  async useTemplate(item: LibraryItem) {
+  public async useTemplate(item: LibraryItem) {
     await this.action(async () => {
       this.selectTemplate(item);
       const file = await downloadTemplate(item);
@@ -179,7 +185,7 @@ export class WorkflowTransfer {
     });
   }
 
-  async readFile(file?: File) {
+  public async readFile(file?: File) {
     this.selectedTemplate = undefined;
     await this.action(() => this.parseRelease(file));
   }
@@ -204,7 +210,8 @@ export class WorkflowTransfer {
     this.entries = [release.root, ...Object.values(release.children)];
     this.chooseEntry(0);
   }
-  chooseEntry(index: number) {
+
+  public chooseEntry(index: number) {
     this.resetMappings();
     this.entry = index;
     const d = this.entries[index];
@@ -213,6 +220,7 @@ export class WorkflowTransfer {
     this.name = d.name;
     this.version = d.version;
   }
+
   private resetDestination() {
     this.id = '';
     this.name =
@@ -222,6 +230,7 @@ export class WorkflowTransfer {
     this.existingWorkflows = [];
     this.resetMappings();
   }
+
   private async loadDestinations() {
     if (this.destinationAction !== 'upgrade' || !this.project) return;
     const workflows = await firstValueFrom(
@@ -235,21 +244,25 @@ export class WorkflowTransfer {
         this.mode !== 'duplicate' || this.team !== this.sourceTeam || workflow.id !== this.item?.id,
     );
   }
-  async chooseDestinationAction(action: DestinationAction) {
+
+  public async chooseDestinationAction(action: DestinationAction) {
     this.destinationAction = action;
     this.resetDestination();
     await this.action(() => this.loadDestinations());
   }
-  selectWorkflow(id: string) {
+
+  public selectWorkflow(id: string) {
     this.id = id;
     this.name = this.existingWorkflows.find((workflow) => workflow.id === id)?.name ?? '';
     this.resetMappings();
   }
-  async changeProject(project: string) {
+
+  public async changeProject(project: string) {
     this.project = project;
     await this.chooseDestinationAction(this.destinationAction);
   }
-  async download() {
+
+  public async download() {
     await this.action(async () => {
       const release = await firstValueFrom(
         this.http.get<Release>(
@@ -269,6 +282,7 @@ export class WorkflowTransfer {
       this.notice = 'Release exported.';
     });
   }
+
   private payload() {
     return {
       mode: this.mode,
@@ -283,13 +297,17 @@ export class WorkflowTransfer {
       candidate: this.mapping ? JSON.parse(this.overrides) : undefined,
     };
   }
+
   private compare(current: WorkflowDefinition | null, proposed: WorkflowDefinition) {
     this.differences = [];
     this.truncatedDiff = false;
     if (!current) return;
+
     const format = (value: unknown) => (value === undefined ? '(absent)' : JSON.stringify(value));
+
     const isRecord = (value: unknown): value is Record<string, unknown> =>
       typeof value === 'object' && value !== null;
+
     const visit = (path: string, left: unknown, right: unknown) => {
       if (Object.is(left, right) || this.truncatedDiff) return;
       if (isRecord(left) && isRecord(right) && Array.isArray(left) === Array.isArray(right)) {
@@ -303,7 +321,8 @@ export class WorkflowTransfer {
     };
     visit('', current, proposed);
   }
-  async review() {
+
+  public async review() {
     this.invalidate();
     await this.action(async () => {
       this.preview = await firstValueFrom(
@@ -315,13 +334,15 @@ export class WorkflowTransfer {
       this.compare(this.preview.current, this.preview.proposed);
     });
   }
-  editMappings() {
+
+  public editMappings() {
     if (!this.preview) return;
     this.mapping = true;
     this.overrides = JSON.stringify(this.preview.proposed, null, 2);
     this.invalidate();
   }
-  async apply() {
+
+  public async apply() {
     const preview = this.preview;
     if (!preview || preview.problems?.length) return;
     await this.action(async () => {

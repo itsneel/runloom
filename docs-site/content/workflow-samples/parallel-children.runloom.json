@@ -23,10 +23,7 @@
           "minLength": 1
         }
       },
-      "required": [
-        "customer",
-        "reviewer"
-      ]
+      "required": ["customer", "reviewer"]
     },
     "steps": [
       {
@@ -85,9 +82,7 @@
       },
       "input_schema": {
         "type": "object",
-        "required": [
-          "name"
-        ],
+        "required": ["name"],
         "properties": {
           "name": {
             "type": "string",

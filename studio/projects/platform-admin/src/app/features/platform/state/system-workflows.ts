@@ -7,14 +7,15 @@ import type {
 } from '../services/platform-api';
 
 export class SystemWorkflowsState {
-  readonly schedules = signal<SystemSchedules | undefined>(undefined);
-  readonly selected = signal<SystemSchedule | undefined>(undefined);
-  readonly history = signal<SystemHistory | undefined>(undefined);
-  readonly error = signal('');
-  readonly busy = signal(false);
-  readonly page = signal(0);
-  readonly window = signal('1h');
-  setWindow(value: string): void {
+  public readonly schedules = signal<SystemSchedules | undefined>(undefined);
+  public readonly selected = signal<SystemSchedule | undefined>(undefined);
+  public readonly history = signal<SystemHistory | undefined>(undefined);
+  public readonly error = signal('');
+  public readonly busy = signal(false);
+  public readonly page = signal(0);
+  public readonly window = signal('1h');
+
+  public setWindow(value: string): void {
     this.window.set(value);
     const current = this.selected();
     if (current) void this.show(current);
@@ -22,9 +23,9 @@ export class SystemWorkflowsState {
   private cursors: (string | undefined)[] = [undefined];
   private generation = 0;
 
-  constructor(private readonly api: Pick<PlatformApi, 'systemSchedules' | 'systemRuns'>) {}
+  public constructor(private readonly api: Pick<PlatformApi, 'systemSchedules' | 'systemRuns'>) {}
 
-  async refresh(offset = this.schedules()?.offset ?? 0): Promise<void> {
+  public async refresh(offset = this.schedules()?.offset ?? 0): Promise<void> {
     const generation = ++this.generation;
     const current = this.selected()?.id;
     this.busy.set(true);
@@ -45,7 +46,7 @@ export class SystemWorkflowsState {
     }
   }
 
-  async show(schedule: SystemSchedule, page = 0): Promise<void> {
+  public async show(schedule: SystemSchedule, page = 0): Promise<void> {
     const generation = ++this.generation;
     if (page === 0) this.cursors = [undefined];
     this.selected.set(schedule);
@@ -65,9 +66,11 @@ export class SystemWorkflowsState {
       if (generation === this.generation) this.busy.set(false);
     }
   }
-  destroy(): void {
+
+  public destroy(): void {
     this.generation++;
   }
+
   private failure(message: string) {
     this.schedules.set(undefined);
     this.selected.set(undefined);

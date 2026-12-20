@@ -24,6 +24,7 @@ function controls(base, team, authorization) {
 async function connect(base, key) {
   let sequence = 0,
     protocol = '2025-11-25';
+
   const rpc = (method, params) =>
     fetch(base + '/api/v1/mcp', {
       method: 'POST',
@@ -97,7 +98,10 @@ export async function verifyMcp(base, team, authorization) {
     do {
       status = (await client.call('get_run', { run: run.workflow_id })).temporal_status;
       if (status === 'completed') break;
-      assert.ok(['running', 'pending'].includes(status), 'Unexpected MCP draft test status: ' + status);
+      assert.ok(
+        ['running', 'pending'].includes(status),
+        'Unexpected MCP draft test status: ' + status,
+      );
       await delay(500);
     } while (Date.now() < deadline);
     assert.equal(status, 'completed', 'Edited draft did not finish');

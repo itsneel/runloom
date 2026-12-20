@@ -34,42 +34,47 @@ interface Page {
   ],
 })
 export class WebhookHistory implements OnChanges {
-  @Input({ required: true }) teamId = '';
-  @Input({ required: true }) runId = '';
-  @Input() draftRun = false;
-  names: Record<string, string> = {};
-  @ViewChild('inspect') inspect?: ElementRef<HTMLDialogElement>;
-  readonly auth = inject(AuthService);
+  @Input({ required: true }) public teamId = '';
+  @Input({ required: true }) public runId = '';
+  @Input() public draftRun = false;
+  public names: Record<string, string> = {};
+  @ViewChild('inspect') public inspect?: ElementRef<HTMLDialogElement>;
+  public readonly auth = inject(AuthService);
   private readonly dialogs = injectDialogs();
   private http = inject(HttpClient);
   private url = '/api/v1/studio/webhook-deliveries';
   private generation = 0;
-  readonly busy = signal(false);
-  readonly notice = signal('');
-  readonly page = signal<Page>({ items: [], counts: {}, total: 0 });
-  readonly detail = signal<{ delivery: Delivery; payload?: unknown } | undefined>(undefined);
-  readonly selection = new Set<string>();
-  status = '';
-  event = '';
-  target = '';
-  offset = 0;
+  public readonly busy = signal(false);
+  public readonly notice = signal('');
+  public readonly page = signal<Page>({ items: [], counts: {}, total: 0 });
+  public readonly detail = signal<{ delivery: Delivery; payload?: unknown } | undefined>(undefined);
+  public readonly selection = new Set<string>();
+  public status = '';
+  public event = '';
+  public target = '';
+  public offset = 0;
+
   private get scope() {
     return { headers: { 'X-Runloom-Team': this.teamId }, params: { run_id: this.runId } };
   }
-  ngOnChanges() {
+
+  public ngOnChanges() {
     this.names = {};
     this.status = this.event = this.target = '';
     this.inspect?.nativeElement.close();
     this.detail.set(undefined);
     this.load(0);
   }
-  active(d: Delivery) {
+
+  public active(d: Delivery) {
     return ['pending', 'retrying', 'suspended', 'delivering'].includes(d.status);
   }
-  toggle(id: string) {
+
+  public toggle(id: string) {
     if (!this.selection.delete(id)) this.selection.add(id);
   }
-  async load(offset = this.offset, notice = '') {
+
+  public async load(offset = this.offset, notice = '') {
     const generation = ++this.generation;
     this.page.set({ items: [], counts: {}, total: 0 });
     this.selection.clear();
@@ -100,7 +105,8 @@ export class WebhookHistory implements OnChanges {
       if (generation === this.generation) this.busy.set(false);
     }
   }
-  async open(id: string) {
+
+  public async open(id: string) {
     const gen = ++this.generation;
     this.busy.set(true);
     try {
@@ -120,7 +126,8 @@ export class WebhookHistory implements OnChanges {
       if (gen === this.generation) this.busy.set(false);
     }
   }
-  async act(action: string, ids = [...this.selection]) {
+
+  public async act(action: string, ids = [...this.selection]) {
     if (!ids.length || this.busy() || !this.auth.canEdit()) return;
     const generation = this.generation;
     const cancel = action === 'cancel';
@@ -131,7 +138,11 @@ export class WebhookHistory implements OnChanges {
         ? 'Runloom will stop further attempts. Requests already sent cannot be recalled.'
         : `Runloom will send ${count}. This may repeat an external action.`,
       {
-        title: cancel ? 'Cancel delivery?' : action === 'retry' ? 'Retry delivery now?' : 'Replay webhook events?',
+        title: cancel
+          ? 'Cancel delivery?'
+          : action === 'retry'
+            ? 'Retry delivery now?'
+            : 'Replay webhook events?',
         confirmText: label,
         cancelText: cancel ? 'Keep delivery' : 'Cancel',
         danger: cancel,

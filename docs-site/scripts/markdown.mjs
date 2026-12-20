@@ -8,6 +8,7 @@ export const plainText = (html) =>
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"');
+
 export const escape = (text) =>
   String(text)
     .replaceAll('&', '&amp;')

@@ -22,18 +22,19 @@ import { IconComponent } from '../../shared/icon/icon.component';
   styleUrl: './shell.component.scss',
 })
 export class ShellComponent {
-  readonly settings = inject(SettingsService);
-  readonly search = viewChild.required(SearchComponent);
-  readonly connection = viewChild.required<ElementRef<HTMLDialogElement>>('connection');
-  readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
-  readonly mobileMenu = signal(false);
-  readonly destination = signal('');
-  readonly connectionError = signal(false);
-  readonly groups = [...new Set(pages.map((page) => page.group))].map((name) => ({
+  public readonly settings = inject(SettingsService);
+  public readonly search = viewChild.required(SearchComponent);
+  public readonly connection = viewChild.required<ElementRef<HTMLDialogElement>>('connection');
+  public readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+  public readonly mobileMenu = signal(false);
+  public readonly destination = signal('');
+  public readonly connectionError = signal(false);
+  public readonly groups = [...new Set(pages.map((page) => page.group))].map((name) => ({
     name,
     pages: pages.filter((page) => page.group === name),
   }));
-  constructor() {
+
+  public constructor() {
     inject(Router)
       .events.pipe(
         filter((event) => event instanceof NavigationEnd),
@@ -46,19 +47,22 @@ export class ShellComponent {
           requestAnimationFrame(() => this.main().nativeElement.focus({ preventScroll: true }));
       });
   }
-  @HostListener('document:keydown', ['$event']) shortcut(event: KeyboardEvent): void {
+
+  @HostListener('document:keydown', ['$event']) public shortcut(event: KeyboardEvent): void {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       void this.search().open();
     }
     if (event.key === 'Escape') this.mobileMenu.set(false);
   }
-  configureStudio(): void {
+
+  public configureStudio(): void {
     this.destination.set(this.settings.studioUrl());
     this.connectionError.set(false);
     this.connection().nativeElement.showModal();
   }
-  saveDestination(): void {
+
+  public saveDestination(): void {
     this.connectionError.set(!this.settings.setStudio(this.destination()));
     if (!this.connectionError()) this.connection().nativeElement.close();
   }

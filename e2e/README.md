@@ -33,7 +33,7 @@ When adding a case, assign the next unused number in the suite's `case-ids.txt` 
 
 ## Maintain the catalog
 
-Run `make e2e-install-hook` once in a trusted clone. Git shares the hook with linked worktrees. The installer leaves an existing hook or custom hooks directory in place. In that case, call `sh e2e/catalog/pre-commit` from your existing pre-commit hook on branches that contain it.
+Run `make install-hooks` once in a trusted clone. Git shares the Node checks and catalog hook with linked worktrees. See [the contribution guide](../CONTRIBUTING.md#formatting) for custom hook setup.
 
 Stage your E2E changes and their ID mappings together. On commit the hook reads the staged files, generates the [catalog](catalog/README.md) with Node and stages the updated catalog. It leaves unrelated edits alone. If you have unstaged edits to the generated README, save them elsewhere before retrying. Edit the test sources, registries and [generator](catalog/generate.mjs) directly.
 

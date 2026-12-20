@@ -64,31 +64,35 @@ interface Report {
   styleUrls: ['../../shared/styles/management-forms.scss', './budget-policies.component.scss'],
 })
 export class BudgetPolicies implements OnChanges, OnDestroy {
-  @Input() teamId = '';
-  @Input() orgId = '';
-  readonly auth = inject(AuthService);
+  @Input() public teamId = '';
+  @Input() public orgId = '';
+  public readonly auth = inject(AuthService);
   private readonly cd = inject(ChangeDetectorRef);
   private readonly dialogs = injectDialogs();
   private generation = 0;
   private baseline = '';
   private confirmedExit?: () => boolean;
-  data?: Report;
-  draft?: Policy;
-  busy = false;
-  error = '';
-  notice = '';
-  allProjects = true;
-  sort: 'name' | 'spend' = 'spend';
-  ascending = false;
-  get endpoint(): string {
+  public data?: Report;
+  public draft?: Policy;
+  public busy = false;
+  public error = '';
+  public notice = '';
+  public allProjects = true;
+  public sort: 'name' | 'spend' = 'spend';
+  public ascending = false;
+
+  public get endpoint(): string {
     return `/api/v1/studio/orgs/${encodeURIComponent(this.orgId)}/teams/${encodeURIComponent(this.teamId)}/llm-budget-policies`;
   }
-  get dirty(): boolean {
+
+  public get dirty(): boolean {
     return !!this.draft && (this.busy || this.snapshot() !== this.baseline);
   }
+
   private snapshot(): string {
     return JSON.stringify([this.draft, this.allProjects]);
   }
+
   private unchanged(): () => boolean {
     const generation = this.generation,
       snapshot = this.snapshot(),
@@ -96,7 +100,8 @@ export class BudgetPolicies implements OnChanges, OnDestroy {
     return () =>
       this.generation === generation && this.snapshot() === snapshot && this.busy === busy;
   }
-  async confirmDiscard(): Promise<boolean> {
+
+  public async confirmDiscard(): Promise<boolean> {
     if (!this.dirty) return true;
     const same = this.unchanged();
     return (
@@ -108,7 +113,8 @@ export class BudgetPolicies implements OnChanges, OnDestroy {
       })) && same()
     );
   }
-  async withConfirmedExit(work: () => Promise<void>): Promise<void> {
+
+  public async withConfirmedExit(work: () => Promise<void>): Promise<void> {
     this.confirmedExit = this.unchanged();
     try {
       await work();
@@ -116,7 +122,10 @@ export class BudgetPolicies implements OnChanges, OnDestroy {
       this.confirmedExit = undefined;
     }
   }
-  @HostListener('window:beforeunload', ['$event']) beforeUnload(event: BeforeUnloadEvent): void {
+
+  @HostListener('window:beforeunload', ['$event']) public beforeUnload(
+    event: BeforeUnloadEvent,
+  ): void {
     const confirmed = this.confirmedExit;
     this.confirmedExit = undefined;
     if (confirmed?.()) return;
@@ -125,7 +134,8 @@ export class BudgetPolicies implements OnChanges, OnDestroy {
       event.returnValue = '';
     }
   }
-  ngOnChanges(): void {
+
+  public ngOnChanges(): void {
     this.generation++;
     this.draft = undefined;
     this.data = undefined;
@@ -134,10 +144,12 @@ export class BudgetPolicies implements OnChanges, OnDestroy {
     this.busy = false;
     void this.load();
   }
-  ngOnDestroy(): void {
+
+  public ngOnDestroy(): void {
     this.generation++;
   }
-  async load(): Promise<void> {
+
+  public async load(): Promise<void> {
     if (!this.teamId || !this.orgId || this.busy) return;
     const generation = this.generation;
     this.busy = true;
@@ -155,7 +167,8 @@ export class BudgetPolicies implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
-  async edit(policy?: Policy): Promise<void> {
+
+  public async edit(policy?: Policy): Promise<void> {
     const generation = this.generation;
     if (this.busy || !this.auth.teamAdmin() || !(await this.confirmDiscard())) return;
     if (generation !== this.generation || !this.auth.teamAdmin()) return;
@@ -181,19 +194,22 @@ export class BudgetPolicies implements OnChanges, OnDestroy {
     this.error = '';
     this.cd.markForCheck();
   }
-  async cancel(): Promise<void> {
+
+  public async cancel(): Promise<void> {
     if (await this.confirmDiscard()) {
       this.draft = undefined;
       this.cd.markForCheck();
     }
   }
-  toggle(field: 'projects' | 'excluded_workflows', id: string, checked: boolean): void {
+
+  public toggle(field: 'projects' | 'excluded_workflows', id: string, checked: boolean): void {
     if (!this.draft) return;
     this.draft[field] = checked
       ? [...new Set([...this.draft[field], id])]
       : this.draft[field].filter((v) => v !== id);
   }
-  limitError(policy: Policy): string | null {
+
+  public limitError(policy: Policy): string | null {
     if (!policy.soft_usd && !policy.hard_usd) return 'Set a soft limit, a hard limit, or both.';
     const decimal = /^[0-9]{1,9}(\.[0-9]{1,12})?$/;
     if (decimal.test(policy.soft_usd) && decimal.test(policy.hard_usd)) {
@@ -201,11 +217,13 @@ export class BudgetPolicies implements OnChanges, OnDestroy {
         const [whole, fraction = ''] = value.split('.');
         return BigInt(whole + fraction.padEnd(12, '0'));
       };
-      if (units(policy.soft_usd) > units(policy.hard_usd)) return 'Must be at or below the hard limit.';
+      if (units(policy.soft_usd) > units(policy.hard_usd))
+        return 'Must be at or below the hard limit.';
     }
     return null;
   }
-  async save(): Promise<void> {
+
+  public async save(): Promise<void> {
     if (!this.draft || this.busy || !this.auth.teamAdmin()) return;
     if (!this.allProjects && !this.draft.projects.length) {
       this.error = 'Select at least one project, or apply to all projects.';
@@ -229,7 +247,8 @@ export class BudgetPolicies implements OnChanges, OnDestroy {
     }
     if (generation === this.generation && !this.draft) await this.load();
   }
-  get rows() {
+
+  public get rows() {
     return [...(this.data?.spend || [])].sort((a, b) => {
       const delta =
         this.sort === 'name'
@@ -238,11 +257,13 @@ export class BudgetPolicies implements OnChanges, OnDestroy {
       return (this.ascending ? 1 : -1) * delta;
     });
   }
-  order(field: 'name' | 'spend'): void {
+
+  public order(field: 'name' | 'spend'): void {
     this.ascending = this.sort === field ? !this.ascending : field === 'name';
     this.sort = field;
   }
-  state(project: string): string {
+
+  public state(project: string): string {
     if (
       !this.data?.items.some(
         (p) => p.enabled && (!p.projects?.length || p.projects.includes(project)),
@@ -256,14 +277,16 @@ export class BudgetPolicies implements OnChanges, OnDestroy {
         ? 'Soft limit reached'
         : 'Below configured limits';
   }
-  projectNames(policy: Policy): string {
+
+  public projectNames(policy: Policy): string {
     return !policy.projects?.length
       ? 'All current and future projects'
       : policy.projects
           .map((id) => this.data?.projects.find((p) => p.id === id)?.name || id)
           .join(', ');
   }
-  money(value: string): string {
+
+  public money(value: string): string {
     const [whole, fraction = ''] = value.split('.');
     const decimals = fraction.replace(/0+$/, '');
     return '$' + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (decimals ? '.' + decimals : '');

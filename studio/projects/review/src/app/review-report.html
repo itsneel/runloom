@@ -1,11 +1,7 @@
 <div class="tools">
   <label
     >Period
-    <select
-      #period
-      [value]="days()"
-      (change)="days.set(+period.value); page.set(0)"
-    >
+    <select #period [value]="days()" (change)="days.set(+period.value); page.set(0)">
       <option value="1">Report day</option>
       <option value="7">Last 7 days</option>
       <option value="30">Last 30 days</option>
@@ -13,22 +9,19 @@
   >
   <label
     >Workflow
-    <select
-      #wf
-      [value]="workflow()"
-      (change)="workflow.set(wf.value); page.set(0)"
-    >
+    <select #wf [value]="workflow()" (change)="workflow.set(wf.value); page.set(0)">
       <option value="">All workflows</option>
       @for (name of workflows(); track name) {
         <option [value]="name">{{ name }}</option>
       }
     </select></label
   >
-  @if (scope() === "team") {
+  @if (scope() === 'team') {
     <label
       >Group
       <select
-        #groupFilter aria-label="Group"
+        #groupFilter
+        aria-label="Group"
         [value]="filterGroup()"
         (change)="filterGroup.set(groupFilter.value); page.set(0)"
       >
@@ -40,11 +33,7 @@
     >
     <label
       >Reviewer
-      <select
-        #person
-        [value]="reviewer()"
-        (change)="reviewer.set(person.value); page.set(0)"
-      >
+      <select #person [value]="reviewer()" (change)="reviewer.set(person.value); page.set(0)">
         <option value="">All reviewers</option>
         @for (name of reviewers(); track name) {
           <option [value]="name">{{ name }}</option>
@@ -68,17 +57,12 @@
     Include tests</label
   >
   <button class="push" [disabled]="busy()" (click)="load()">Refresh</button>
-  <button
-    class="primary"
-    [disabled]="!rows().length || busy()"
-    (click)="export()"
-  >
+  <button class="primary" [disabled]="!rows().length || busy()" (click)="export()">
     Export CSV
   </button>
 </div>
 <p class="caption">
-  Performance is calculated daily through the previous day (IST). Refresh reads
-  the saved report.
+  Performance is calculated daily through the previous day (IST). Refresh reads the saved report.
 </p>
 @if (error()) {
   <p role="alert">{{ error() }}</p>
@@ -87,10 +71,7 @@
 } @else if (!generated()) {
   <article class="empty">
     <h2>First report pending</h2>
-    <p>
-      Reports appear after the scheduled calculation. Open Tasks to see
-      current reviews.
-    </p>
+    <p>Reports appear after the scheduled calculation. Open Tasks to see current reviews.</p>
   </article>
 } @else {
   @if (stale()) {
@@ -111,25 +92,20 @@
     </div>
   }
   <p class="caption">
-    Through {{ now() | date: "MMM d, y" : "+0530" }} · Calculated
-    {{ generated() | date: "MMM d, y, HH:mm" : "+0530" }} IST
+    Through {{ now() | date: 'MMM d, y' : '+0530' }} · Calculated
+    {{ generated() | date: 'MMM d, y, HH:mm' : '+0530' }} IST
   </p>
   @if (!rows().length) {
     <article class="empty">
       <h2>No reviews in this selection</h2>
-      <p>
-        Reports begin with new workflow runs. Change the filters or include test
-        runs.
-      </p>
+      <p>Reports begin with new workflow runs. Change the filters or include test runs.</p>
     </article>
   } @else {
     @let s = stats();
     <div class="metrics">
       <article>
         <span>Open reviews</span><strong>{{ s.open }}</strong
-        ><small [class.danger]="s.overdue"
-          >{{ s.overdue }} overdue · {{ s.drafts }} drafts</small
-        >
+        ><small [class.danger]="s.overdue">{{ s.overdue }} overdue · {{ s.drafts }} drafts</small>
       </article>
       <article>
         <span>Completed</span><strong>{{ s.completed }}</strong
@@ -141,9 +117,7 @@
       </article>
       <article>
         <span>On time</span><strong>{{ s.sla }}</strong
-        ><small
-          >{{ s.onTime }} of {{ s.deadlines }} decisions with deadlines</small
-        >
+        ><small>{{ s.onTime }} of {{ s.deadlines }} decisions with deadlines</small>
       </article>
     </div>
     <div class="panels">
@@ -151,17 +125,10 @@
         <h2>Completed reviews</h2>
         <div class="chart">
           @for (day of daily(); track day.at) {
-            <div
-              class="bar"
-              [title]="
-                (day.at | date: 'mediumDate' : '+0530') + ' · ' + day.count
-              "
-            >
+            <div class="bar" [title]="(day.at | date: 'mediumDate' : '+0530') + ' · ' + day.count">
               <b>{{ day.count }}</b>
               <i [style.height.%]="day.percent"></i>
-              <span>{{
-                day.at | date: (days() > 7 ? "d" : "EEE") : "+0530"
-              }}</span>
+              <span>{{ day.at | date: (days() > 7 ? 'd' : 'EEE') : '+0530' }}</span>
             </div>
           }
         </div>
@@ -170,25 +137,20 @@
         <h2>Outcomes</h2>
         @for (item of breakdown(); track item[0]) {
           <div class="outcome">
-            <span>{{ outcomes[item[0]] || item[0] }}</span
-            ><b>{{ item[1] }}</b>
+            <span>{{ outcomes[item[0]] || item[0] }}</span><b>{{ item[1] }}</b>
           </div>
         } @empty {
           <p>No outcomes in this period.</p>
         }
       </article>
     </div>
-    @if (scope() === "team") {
+    @if (scope() === 'team') {
       <article>
         <div class="tools">
           <h2>Team workload</h2>
           <label class="push"
             >Group by
-            <select
-              #by
-              [value]="dimension()"
-              (change)="dimension.set($any(by.value))"
-            >
+            <select #by [value]="dimension()" (change)="dimension.set($any(by.value))">
               <option value="reviewer">Reviewer</option>
               <option value="group">Review group</option>
               <option value="definition">Workflow</option>
@@ -240,7 +202,7 @@
           <thead>
             <tr>
               <th>Workflow and task</th>
-              @if (scope() === "team") {
+              @if (scope() === 'team') {
                 <th>Group and reviewer</th>
               }
               <th>Received</th>
@@ -251,7 +213,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (r of recent(); track r.run + ":" + r.task + ":" + r.group) {
+            @for (r of recent(); track r.run + ':' + r.task + ':' + r.group) {
               <tr>
                 <td>
                   {{ r.definition }}
@@ -260,26 +222,26 @@
                   }
                   <small>{{ r.task }}</small>
                 </td>
-                @if (scope() === "team") {
+                @if (scope() === 'team') {
                   <td>
-                    {{ r.group }}<small>{{ r.reviewer || "Unassigned" }}</small>
+                    {{ r.group }}<small>{{ r.reviewer || 'Unassigned' }}</small>
                   </td>
                 }
-                <td>{{ r.opened | date: "MMM d, HH:mm" : "+0530" }}</td>
+                <td>{{ r.opened | date: 'MMM d, HH:mm' : '+0530' }}</td>
                 <td>
                   {{
                     r.outcome
                       ? outcomes[r.outcome]
                       : r.draft
-                        ? "Draft"
+                        ? 'Draft'
                         : r.reviewer
-                          ? "Claimed"
-                          : "Available"
+                          ? 'Claimed'
+                          : 'Available'
                   }}
                 </td>
                 <td>{{ elapsed(r) }}</td>
                 <td>
-                  {{ r.due ? (r.due | date: "MMM d, HH:mm" : "+0530") : "—" }}
+                  {{ r.due ? (r.due | date: 'MMM d, HH:mm' : '+0530') : '—' }}
                 </td>
                 <td>
                   @if (r.group === group()) {
@@ -302,25 +264,18 @@
       @if (rows().length > 10) {
         <div class="tools">
           <span>Page {{ page() + 1 }}</span
-          ><button
-            class="push"
-            [disabled]="!page()"
-            (click)="page.set(page() - 1)"
-          >
+          ><button class="push" [disabled]="!page()" (click)="page.set(page() - 1)">
             Previous
           </button>
-          <button
-            [disabled]="(page() + 1) * 10 >= rows().length"
-            (click)="page.set(page() + 1)"
-          >
+          <button [disabled]="(page() + 1) * 10 >= rows().length" (click)="page.set(page() + 1)">
             Next
           </button>
         </div>
       }
     </article>
     <p class="caption">
-      Resolution measures elapsed time from the group receiving a task to a
-      decision. This includes time in the queue.
+      Resolution measures elapsed time from the group receiving a task to a decision. This includes
+      time in the queue.
     </p>
   }
 }

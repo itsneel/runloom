@@ -22,24 +22,27 @@ import { OrganizationLimitEditor } from '../../state/organization-limit-editor';
   styleUrl: './organization-limit.component.scss',
 })
 export class OrganizationLimit implements OnChanges, OnDestroy {
-  @Input({ required: true }) organization!: OrganizationMetadata;
-  @Input() canConfigure = false;
-  @Input() disabled = false;
-  @Output() saved = new EventEmitter<void>();
+  @Input({ required: true }) public organization!: OrganizationMetadata;
+  @Input() public canConfigure = false;
+  @Input() public disabled = false;
+  @Output() public saved = new EventEmitter<void>();
   private readonly api = inject(PlatformApi);
   private readonly cd = inject(ChangeDetectorRef);
-  readonly state = new OrganizationLimitEditor({
+  public readonly state = new OrganizationLimitEditor({
     canEdit: () => this.canConfigure && !this.disabled,
     save: (id, limit) => this.api.organizationLimit(id, limit),
     saved: () => this.saved.emit(),
   });
-  ngOnChanges(changes: SimpleChanges): void {
+
+  public ngOnChanges(changes: SimpleChanges): void {
     if (changes['organization']) this.state.load(this.organization);
   }
-  ngOnDestroy(): void {
+
+  public ngOnDestroy(): void {
     this.state.destroy();
   }
-  async save(): Promise<void> {
+
+  public async save(): Promise<void> {
     await this.state.save();
     this.cd.markForCheck();
   }

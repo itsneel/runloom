@@ -12,6 +12,7 @@ let identity;
 try {
   identity = await organizationIdentity(base);
   const errors = [];
+
   async function login(email, password, path, selectedOrg) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
     const page = await context.newPage();
@@ -53,6 +54,7 @@ try {
   await page.reload();
   await page.goto(base + '/management/organization');
   const component = page.locator('runloom-organizations');
+
   async function create(name, parent = '') {
     await component.getByLabel('New organization name', { exact: true }).fill(name);
     await component.getByLabel('Parent organization', { exact: true }).selectOption(parent);

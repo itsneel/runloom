@@ -18,32 +18,63 @@
     </select></label
   >
   <label>Relative path<input [(ngModel)]="file.path" (ngModelChange)="changed.emit()" /></label>
-  @if (existingFiles) {<small>Paths start at this read-only connection’s base path.</small>} @else {<small>Paths start inside this workflow run’s folder under the connection base path. A write keeps the folder and extension and returns the UUID filename in output.path.</small>}
-  <label>Allowed extensions (required)
-    <input required [attr.aria-invalid]="!file.allowed_extensions?.length"
-      [attr.aria-describedby]="file.allowed_extensions?.length ? null : 'file-extensions-error'" [ngModel]="extensionText ?? file.allowed_extensions?.join(', ')"
-      (ngModelChange)="updateExtensions(file, $event)" (blur)="extensionText = undefined"
-      placeholder=".csv, .pdf, .tar.gz" />
+  @if (existingFiles) {
+    <small>Paths start at this read-only connection’s base path.</small>
+  } @else {
+    <small
+      >Paths start inside this workflow run’s folder under the connection base path. A write keeps
+      the folder and extension and returns the UUID filename in output.path.</small
+    >
+  }
+  <label
+    >Allowed extensions (required)
+    <input
+      required
+      [attr.aria-invalid]="!file.allowed_extensions?.length"
+      [attr.aria-describedby]="file.allowed_extensions?.length ? null : 'file-extensions-error'"
+      [ngModel]="extensionText ?? file.allowed_extensions?.join(', ')"
+      (ngModelChange)="updateExtensions(file, $event)"
+      (blur)="extensionText = undefined"
+      placeholder=".csv, .pdf, .tar.gz"
+    />
   </label>
   @if (!file.allowed_extensions?.length) {
     <small id="file-extensions-error">Enter at least one file extension, such as .csv.</small>
   }
   @if (file.operation === 'read' || file.operation === 'write') {
-    <label>Maximum file size (MB)
-      <input type="number" min="0.000001" step="0.000001"
+    <label
+      >Maximum file size (MB)
+      <input
+        type="number"
+        min="0.000001"
+        step="0.000001"
         [ngModel]="file.max_size_bytes == null ? null : file.max_size_bytes / 1000000"
-        (ngModelChange)="file.max_size_bytes = sizeInBytes($event); changed.emit()" placeholder="Deployment limit" />
+        (ngModelChange)="file.max_size_bytes = sizeInBytes($event); changed.emit()"
+        placeholder="Deployment limit"
+      />
     </label>
     <small>The deployment limit also applies.</small>
   }
   @if (file.operation === 'write') {
-    <label>Source file path (optional)
-      <input [ngModel]="file.source_path" [disabled]="!!file.content"
-        (ngModelChange)="file.source_path = $event || undefined; changed.emit()" placeholder="incoming/report.csv" />
+    <label
+      >Source file path (optional)
+      <input
+        [ngModel]="file.source_path"
+        [disabled]="!!file.content"
+        (ngModelChange)="file.source_path = $event || undefined; changed.emit()"
+        placeholder="incoming/report.csv"
+      />
     </label>
-    <small>Copy a file from this connection, or supply up to 64 KiB of decoded content below.</small>
-    <label>Base64 content or expression
-      <textarea [(ngModel)]="file.content" [disabled]="!!file.source_path" (ngModelChange)="changed.emit()"></textarea>
+    <small
+      >Copy a file from this connection, or supply up to 64 KiB of decoded content below.</small
+    >
+    <label
+      >Base64 content or expression
+      <textarea
+        [(ngModel)]="file.content"
+        [disabled]="!!file.source_path"
+        (ngModelChange)="changed.emit()"
+      ></textarea>
     </label>
   }
 }

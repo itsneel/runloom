@@ -44,7 +44,9 @@
       }
     </nav>
     @if (error()) {
-      <p class="feedback error" role="alert">{{ error() }} <button (click)="refresh()">Retry</button></p>
+      <p class="feedback error" role="alert">
+        {{ error() }} <button (click)="refresh()">Retry</button>
+      </p>
     }
     @if (busy()) {
       <p role="status">Loading…</p>
@@ -53,14 +55,15 @@
       <section class="token" aria-label="New personal token">
         <details>
           <summary>Show personal token</summary>
-          <label>Copy this token before dismissing it<input
-            readonly
-            type="text"
-            autocomplete="off"
-            spellcheck="false"
-            [value]="token()"
-            (focus)="$any($event.target).select()"
-        /></label>
+          <label
+            >Copy this token before dismissing it<input
+              readonly
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              [value]="token()"
+              (focus)="$any($event.target).select()"
+          /></label>
         </details>
         <button (click)="token.set('')">Dismiss token</button>
       </section>
@@ -96,8 +99,9 @@
                   <td>
                     {{ e.connection }}
                     @if (e.commit_id && e.target) {
-                      <a [routerLink]="['/workflows/definitions', e.target]">{{ e.target }}</a
-                      ><small>Commit {{ e.commit_id }}</small>
+                      <a [routerLink]="['/workflows/definitions', e.target]">{{
+                        e.target
+                      }}</a><small>Commit {{ e.commit_id }}</small>
                     } @else {
                       {{ e.target }}
                     }
@@ -115,15 +119,28 @@
       } @else {
         @if (tab() === 'My connections') {
           <div class="access-row">
-            <div><h2>Personal access</h2><p>{{ p.enabled ? 'Enabled' : 'Disabled' }} for your account in this team</p></div>
-            <button class="action" [class.primary]="!p.enabled" [disabled]="busy()" (click)="toggle()">
+            <div>
+              <h2>Personal access</h2>
+              <p>{{ p.enabled ? 'Enabled' : 'Disabled' }} for your account in this team</p>
+            </div>
+            <button
+              class="action"
+              [class.primary]="!p.enabled"
+              [disabled]="busy()"
+              (click)="toggle()"
+            >
               {{ p.enabled ? 'Disable access' : 'Enable for me' }}
             </button>
           </div>
         }
         @if (tab() === 'Service accounts') {
           <div class="row">
-            <a class="action" routerLink="/management/service-accounts" [queryParams]="{ purpose: 'mcp' }">Create MCP service account</a>
+            <a
+              class="action"
+              routerLink="/management/service-accounts"
+              [queryParams]="{ purpose: 'mcp' }"
+              >Create MCP service account</a
+            >
             @if (!accounts().length) {
               <p>Create a service account before connecting a client.</p>
             }
@@ -131,7 +148,11 @@
         }
         @if (tab() === 'My connections' || accounts().length) {
           <form (ngSubmit)="create()">
-            <fieldset class="connection" [disabled]="busy() || (tab() === 'My connections' && !p.enabled)" aria-labelledby="connection-title">
+            <fieldset
+              class="connection"
+              [disabled]="busy() || (tab() === 'My connections' && !p.enabled)"
+              aria-labelledby="connection-title"
+            >
               <h2 id="connection-title">New connection</h2>
               @if (tab() === 'My connections' && !p.enabled) {
                 <p>Enable personal access above to create a connection.</p>
@@ -174,19 +195,30 @@
               </div>
               <fieldset class="permissions">
                 <legend>Permissions</legend>
-                <label class="select-all"><input type="checkbox"
-                  [checked]="p.permissions.length > 0 && selected.size === p.permissions.length"
-                  [indeterminate]="selected.size > 0 && selected.size < p.permissions.length"
-                  (change)="selectAll(p.permissions, $any($event.target).checked)" />Select all permissions</label>
+                <label class="select-all"
+                  ><input
+                    type="checkbox"
+                    [checked]="p.permissions.length > 0 && selected.size === p.permissions.length"
+                    [indeterminate]="selected.size > 0 && selected.size < p.permissions.length"
+                    (change)="selectAll(p.permissions, $any($event.target).checked)"
+                  />Select all permissions</label
+                >
                 <div class="scope-grid">
                   @for (group of permissionGroups(); track group.resource) {
                     <div class="scope-group" role="group" [attr.aria-label]="group.resource">
                       <h3>{{ group.resource }}</h3>
                       @for (permission of group.permissions; track permission.scope) {
                         <label [title]="permission.scope">
-                          <input type="checkbox" [attr.aria-label]="permission.scope"
+                          <input
+                            type="checkbox"
+                            [attr.aria-label]="permission.scope"
                             [checked]="selected.has(permission.scope)"
-                            (change)="$any($event.target).checked ? selected.add(permission.scope) : selected.delete(permission.scope)" />
+                            (change)="
+                              $any($event.target).checked
+                                ? selected.add(permission.scope)
+                                : selected.delete(permission.scope)
+                            "
+                          />
                           {{ permission.action }}
                         </label>
                       }
@@ -232,7 +264,16 @@
                   <td>{{ projectName(c.project) }}</td>
                   <td>{{ c.permissions?.join(', ') || 'Node catalog' }}</td>
                   <td>{{ c.expires | date: 'mediumDate' }}</td>
-                  <td><button type="button" [disabled]="busy()" (click)="revoke(c)" rlTableAction="revoke" [actionLabel]="'Revoke ' + c.name" class="danger"></button></td>
+                  <td>
+                    <button
+                      type="button"
+                      [disabled]="busy()"
+                      (click)="revoke(c)"
+                      rlTableAction="revoke"
+                      [actionLabel]="'Revoke ' + c.name"
+                      class="danger"
+                    ></button>
+                  </td>
                 </tr>
               } @empty {
                 <tr>

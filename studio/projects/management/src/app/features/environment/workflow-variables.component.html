@@ -28,24 +28,31 @@
           <col class="name-col" />
           <col />
           <col class="type-col" />
-          @if (supportsPrivateAccess()) { <col class="private-col" /> }
-          @if (auth.teamAdmin()) { <col class="action-col" /> }
+          @if (supportsPrivateAccess()) {
+            <col class="private-col" />
+          }
+          @if (auth.teamAdmin()) {
+            <col class="action-col" />
+          }
         </colgroup>
         <thead>
           <tr>
             <th scope="col">Name</th>
             <th scope="col">Value</th>
             <th scope="col" class="type-cell">Type</th>
-            @if (supportsPrivateAccess()) { <th scope="col">Private access</th> }
-            @if (auth.teamAdmin()) { <th scope="col"><span class="sr-only">Actions</span></th> }
+            @if (supportsPrivateAccess()) {
+              <th scope="col">Private access</th>
+            }
+            @if (auth.teamAdmin()) {
+              <th scope="col"><span class="sr-only">Actions</span></th>
+            }
           </tr>
         </thead>
         <tbody>
           @for (row of rows(); track row.name) {
             <tr>
               <th scope="row">
-                <code>{{ row.name }}</code
-                ><span class="mobile-type">{{ row.type }}</span>
+                <code>{{ row.name }}</code><span class="mobile-type">{{ row.type }}</span>
               </th>
               <td>
                 <pre>{{ row.display }}</pre>
@@ -54,16 +61,28 @@
               @if (supportsPrivateAccess()) {
                 <td>
                   @if (row.host) {
-                    <input type="checkbox" [checked]="privateHosts()[row.name] === row.host"
-                      [attr.aria-label]="'Private access for ' + row.name" [disabled]="busy() || !auth.teamAdmin()"
-                      (click)="$event.preventDefault(); togglePrivate(row.name, row.host)" />
-                  } @else { <span aria-label="Not applicable">—</span> }
+                    <input
+                      type="checkbox"
+                      [checked]="privateHosts()[row.name] === row.host"
+                      [attr.aria-label]="'Private access for ' + row.name"
+                      [disabled]="busy() || !auth.teamAdmin()"
+                      (click)="$event.preventDefault(); togglePrivate(row.name, row.host)"
+                    />
+                  } @else {
+                    <span aria-label="Not applicable">—</span>
+                  }
                 </td>
               }
               @if (auth.teamAdmin()) {
-              <td class="row-action">
-                <button type="button" [disabled]="busy()" (click)="openEditor(row.name)" rlTableAction="edit" [actionLabel]="'Edit ' + row.name"></button>
-              </td>
+                <td class="row-action">
+                  <button
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="openEditor(row.name)"
+                    rlTableAction="edit"
+                    [actionLabel]="'Edit ' + row.name"
+                  ></button>
+                </td>
               }
             </tr>
           }
@@ -83,7 +102,8 @@
 <dialog
   #editor
   aria-labelledby="variable-editor-title"
-  (close)="fields.clear()" (cancel)="busy() ? $event.preventDefault() : message.set('')"
+  (close)="fields.clear()"
+  (cancel)="busy() ? $event.preventDefault() : message.set('')"
 >
   <form rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && save()">
     <fieldset [disabled]="busy()">
@@ -91,7 +111,8 @@
       <label
         >Name
         <input
-          name="key" pattern="[A-Za-z_][A-Za-z0-9_]{0,63}"
+          name="key"
+          pattern="[A-Za-z_][A-Za-z0-9_]{0,63}"
           [attr.data-field-error]="duplicateName ? 'This name already exists.' : null"
           [(ngModel)]="name"
           [readOnly]="!!selected"
@@ -107,7 +128,14 @@
         </select></label
       >
       <label
-        >Value <textarea aria-label="Value" rows="4" name="value" [attr.data-field-error]="jsonError" [(ngModel)]="value"></textarea>
+        >Value
+        <textarea
+          aria-label="Value"
+          rows="4"
+          name="value"
+          [attr.data-field-error]="jsonError"
+          [(ngModel)]="value"
+        ></textarea>
       </label>
       <p role="status" class="feedback">{{ editor.open ? message() : '' }}</p>
       <footer>

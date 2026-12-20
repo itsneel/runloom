@@ -28,13 +28,14 @@ import { parsePromptTags, promptTagsError } from './models/prompt-tags';
   styleUrls: ['../../shared/styles/dashboard.scss', './prompt-library.component.scss'],
 })
 export class PromptLibrary implements OnChanges, OnDestroy {
-  @Input() teamId = '';
-  readonly auth = inject(AuthService);
+  @Input() public teamId = '';
+  public readonly auth = inject(AuthService);
   private readonly api = inject(DashboardApi);
   private readonly cd = inject(ChangeDetectorRef);
   private readonly dialogs = injectDialogs();
   private readonly injector = inject(Injector);
   @ViewChild('editorPanel') private editorPanel?: ElementRef<HTMLElement>;
+
   private revealEditor(): void {
     const generation = this.generation;
     afterNextRender(
@@ -49,80 +50,100 @@ export class PromptLibrary implements OnChanges, OnDestroy {
   private generation = 0;
   private baseline = '';
   private confirmedExit = '';
-  entries: PromptEntry[] = [];
-  history: PromptEntry[] = [];
-  draft?: PromptEntry;
-  defaults: string[] = [];
-  defaultEnabled: boolean[] = [];
-  busy = false;
-  loading = false;
-  error = '';
-  notice = '';
-  search = '';
-  tag = '';
-  tagsInput = '';
-  status = 'all';
-  sort: 'name' | 'updated' = 'updated';
-  ascending = false;
-  page = 0;
-  samples = '{}';
-  preview = '';
-  historyError = '';
-  validationAttempted = false;
+  public entries: PromptEntry[] = [];
+  public history: PromptEntry[] = [];
+  public draft?: PromptEntry;
+  public defaults: string[] = [];
+  public defaultEnabled: boolean[] = [];
+  public busy = false;
+  public loading = false;
+  public error = '';
+  public notice = '';
+  public search = '';
+  public tag = '';
+  public tagsInput = '';
+  public status = 'all';
+  public sort: 'name' | 'updated' = 'updated';
+  public ascending = false;
+  public page = 0;
+  public samples = '{}';
+  public preview = '';
+  public historyError = '';
+  public validationAttempted = false;
   private automaticID = false;
   private idSuffix = '';
-  get fieldErrors(): Record<string, string> {
+
+  public get fieldErrors(): Record<string, string> {
     if (!this.validationAttempted || !this.draft) return {};
     const errors = promptFieldErrors(this.draft);
     const tagsError = promptTagsError(parsePromptTags(this.tagsInput));
     if (tagsError) errors['tags'] = tagsError;
     this.draft.template.variables.forEach((v, i) => {
-      if (!/^[a-z][a-z0-9_-]{0,63}$/.test(v.name) || this.draft!.template.variables.some((other, j) => i !== j && other.name === v.name)) {
+      if (
+        !/^[a-z][a-z0-9_-]{0,63}$/.test(v.name) ||
+        this.draft!.template.variables.some((other, j) => i !== j && other.name === v.name)
+      ) {
         errors['variable' + i] = 'Use a unique lowercase input name.';
       }
-      if (!v.required && !this.defaultEnabled[i]) errors['enabled' + i] = 'Provide a default for an optional input.';
+      if (!v.required && !this.defaultEnabled[i])
+        errors['enabled' + i] = 'Provide a default for an optional input.';
       if (this.defaultEnabled[i] && v.type !== 'string') {
         try {
           const value = JSON.parse(this.defaults[i]);
-          const matches = v.type === 'array' ? Array.isArray(value) :
-            v.type === 'integer' ? Number.isInteger(value) :
-            value !== null && !Array.isArray(value) && typeof value === v.type;
+          const matches =
+            v.type === 'array'
+              ? Array.isArray(value)
+              : v.type === 'integer'
+                ? Number.isInteger(value)
+                : value !== null && !Array.isArray(value) && typeof value === v.type;
           if (!matches) errors['default' + i] = 'Use a value of type ' + v.type + '.';
-        } catch { errors['default' + i] = 'Enter valid JSON.'; }
+        } catch {
+          errors['default' + i] = 'Enter valid JSON.';
+        }
       }
     });
     return errors;
   }
-  renamePrompt(name: string): void {
+
+  public renamePrompt(name: string): void {
     if (!this.draft || this.busy || !this.auth.canEdit()) return;
     this.draft.name = name;
     if (this.automaticID && !this.draft.revision)
       this.draft.id = suggestedPromptID(name, this.idSuffix);
   }
-  editID(id: string): void {
+
+  public editID(id: string): void {
     if (!this.draft || this.draft.revision || this.busy || !this.auth.canEdit()) return;
     this.automaticID = false;
     this.draft.id = id;
   }
-  readonly types = ['string', 'number', 'integer', 'boolean', 'object', 'array'];
-  get snapshot(): string {
+  public readonly types = ['string', 'number', 'integer', 'boolean', 'object', 'array'];
+
+  public get snapshot(): string {
     return JSON.stringify([this.draft, this.defaults, this.defaultEnabled, this.tagsInput]);
   }
-  get dirty(): boolean {
+
+  public get dirty(): boolean {
     return !!this.draft && (this.busy || this.snapshot !== this.baseline);
   }
-  get publishedCount(): number {
+
+  public get publishedCount(): number {
     return this.entries.filter((e) => e.version > 0).length;
   }
-  get draftCount(): number {
+
+  public get draftCount(): number {
     return this.entries.filter((e) => !e.published).length;
   }
-  get filtered(): PromptEntry[] {
+
+  public get filtered(): PromptEntry[] {
     const q = this.search.toLowerCase().trim();
     return sorted(
       this.entries.filter(
         (e) =>
-          (!q || [e.name, e.id, e.description, ...(e.tags || [])].some((v) => v.toLowerCase().includes(q))) &&
+          (!q ||
+            [e.name, e.id, e.description, ...(e.tags || [])].some((v) =>
+              v.toLowerCase().includes(q),
+            )) &&
           (!this.tag || (e.tags || []).includes(this.tag)) &&
           (this.status === 'all' || (this.status === 'published' ? e.published : !e.published)),
       ),
@@ -130,21 +151,28 @@ export class PromptLibrary implements OnChanges, OnDestroy {
       this.ascending,
     );
   }
-  get availableTags(): string[] {
-    return [...new Set(this.entries.flatMap(entry => entry.tags || []))].sort((a, b) => a.localeCompare(b));
+
+  public get availableTags(): string[] {
+    return [...new Set(this.entries.flatMap((entry) => entry.tags || []))].sort((a, b) =>
+      a.localeCompare(b),
+    );
   }
-  get pages(): number {
+
+  public get pages(): number {
     return Math.max(1, Math.ceil(this.filtered.length / 15));
   }
-  get rows(): PromptEntry[] {
+
+  public get rows(): PromptEntry[] {
     return this.filtered.slice(this.page * 15, this.page * 15 + 15);
   }
-  setSort(sort: 'name' | 'updated'): void {
+
+  public setSort(sort: 'name' | 'updated'): void {
     this.ascending = this.sort === sort ? !this.ascending : sort === 'name';
     this.sort = sort;
     this.page = 0;
   }
-  ngOnChanges(): void {
+
+  public ngOnChanges(): void {
     this.generation++;
     this.entries = [];
     this.draft = undefined;
@@ -160,10 +188,12 @@ export class PromptLibrary implements OnChanges, OnDestroy {
     this.page = 0;
     void this.load();
   }
-  ngOnDestroy(): void {
+
+  public ngOnDestroy(): void {
     this.generation++;
   }
-  async load(): Promise<void> {
+
+  public async load(): Promise<void> {
     if (!this.teamId || this.loading) return;
     const generation = this.generation;
     this.loading = true;
@@ -181,7 +211,8 @@ export class PromptLibrary implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
-  async confirmDiscard(): Promise<boolean> {
+
+  public async confirmDiscard(): Promise<boolean> {
     if (this.busy) return false;
     if (!this.dirty) return true;
     const snapshot = this.snapshot,
@@ -198,7 +229,8 @@ export class PromptLibrary implements OnChanges, OnDestroy {
       generation === this.generation
     );
   }
-  async withConfirmedExit(work: () => Promise<void>): Promise<void> {
+
+  public async withConfirmedExit(work: () => Promise<void>): Promise<void> {
     this.confirmedExit = this.snapshot;
     try {
       await work();
@@ -206,12 +238,16 @@ export class PromptLibrary implements OnChanges, OnDestroy {
       this.confirmedExit = '';
     }
   }
-  @HostListener('window:beforeunload', ['$event']) beforeUnload(event: BeforeUnloadEvent): void {
+
+  @HostListener('window:beforeunload', ['$event']) public beforeUnload(
+    event: BeforeUnloadEvent,
+  ): void {
     if (this.dirty && this.confirmedExit !== this.snapshot) {
       event.preventDefault();
       event.returnValue = '';
     }
   }
+
   private use(entry: PromptEntry): void {
     this.validationAttempted = false;
     this.automaticID = false;
@@ -231,7 +267,8 @@ export class PromptLibrary implements OnChanges, OnDestroy {
     this.historyError = '';
     this.notice = '';
   }
-  async create(): Promise<void> {
+
+  public async create(): Promise<void> {
     if (!this.auth.canEdit() || !(await this.confirmDiscard())) return;
     this.generation++;
     this.loading = false;
@@ -252,7 +289,8 @@ export class PromptLibrary implements OnChanges, OnDestroy {
     this.baseline = '';
     this.revealEditor();
   }
-  async open(id: string): Promise<void> {
+
+  public async open(id: string): Promise<void> {
     if (!(await this.confirmDiscard())) return;
     const generation = ++this.generation;
     this.loading = false;
@@ -276,7 +314,8 @@ export class PromptLibrary implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
-  async close(): Promise<void> {
+
+  public async close(): Promise<void> {
     if (await this.confirmDiscard()) {
       this.generation++;
       this.loading = false;
@@ -285,6 +324,7 @@ export class PromptLibrary implements OnChanges, OnDestroy {
       this.preview = '';
     }
   }
+
   private async loadHistory(id: string, generation: number): Promise<void> {
     try {
       const history = await this.api.get<PromptEntry[]>(
@@ -296,7 +336,8 @@ export class PromptLibrary implements OnChanges, OnDestroy {
       if (generation === this.generation) this.historyError = errorMessage(e);
     }
   }
-  addVariable(): void {
+
+  public addVariable(): void {
     if (
       !this.draft ||
       !this.auth.canEdit() ||
@@ -310,14 +351,16 @@ export class PromptLibrary implements OnChanges, OnDestroy {
     this.defaults.push('');
     this.defaultEnabled.push(false);
   }
-  removeVariable(index: number): void {
+
+  public removeVariable(index: number): void {
     if (!this.busy && this.auth.canEdit()) {
       this.draft?.template.variables.splice(index, 1);
       this.defaults.splice(index, 1);
       this.defaultEnabled.splice(index, 1);
     }
   }
-  rename(variable: PromptVariable, name: string): void {
+
+  public rename(variable: PromptVariable, name: string): void {
     if (!this.draft || this.busy || !this.auth.canEdit()) return;
     for (const field of ['text', 'instructions'] as const)
       this.draft.template[field] = this.draft.template[field]
@@ -325,7 +368,8 @@ export class PromptLibrary implements OnChanges, OnDestroy {
         .join('${vars.' + name + '}');
     variable.name = name;
   }
-  insertVariable(variable: PromptVariable, editor: HTMLTextAreaElement): void {
+
+  public insertVariable(variable: PromptVariable, editor: HTMLTextAreaElement): void {
     if (!this.draft || this.busy || !this.auth.canEdit()) return;
     const token = '${vars.' + variable.name + '}';
     const at = editor.selectionStart,
@@ -334,6 +378,7 @@ export class PromptLibrary implements OnChanges, OnDestroy {
       this.draft.template.text.slice(0, at) + token + this.draft.template.text.slice(end);
     editor.focus();
   }
+
   private prepared(): PromptEntry {
     const entry = structuredClone(this.draft!);
     entry.tags = parsePromptTags(this.tagsInput);
@@ -344,7 +389,8 @@ export class PromptLibrary implements OnChanges, OnDestroy {
     });
     return entry;
   }
-  async save(publish: boolean): Promise<void> {
+
+  public async save(publish: boolean): Promise<void> {
     if (!this.draft || this.busy || !this.auth.canEdit()) return;
     this.validationAttempted = true;
     this.error = '';
@@ -380,7 +426,8 @@ export class PromptLibrary implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
-  async copyRevision(entry: PromptEntry): Promise<void> {
+
+  public async copyRevision(entry: PromptEntry): Promise<void> {
     if (!this.draft || !this.auth.canEdit() || !(await this.confirmDiscard())) return;
     // Keep the current draft's revision for optimistic concurrency, never restore
     // an old revision number or mutate an immutable published snapshot.
@@ -397,7 +444,8 @@ export class PromptLibrary implements OnChanges, OnDestroy {
     this.preview = '';
     this.notice = 'Revision copied into the editor. Save or publish to keep it.';
   }
-  async render(fields: FieldValidation): Promise<void> {
+
+  public async render(fields: FieldValidation): Promise<void> {
     if (!this.draft || this.busy || !this.auth.canEdit()) return;
     const generation = this.generation;
     this.busy = true;

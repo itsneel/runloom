@@ -47,40 +47,47 @@ function authorizationHeaderKey(
 
 // Owns canvas selection and unfinished node fields, never a second workflow copy.
 export class WorkflowEditor {
-  constructor(private readonly context: WorkflowEditorContext) {}
+  public constructor(private readonly context: WorkflowEditorContext) {}
 
-  nodeInsertIndex = 0;
-  nodeInsertSteps?: WorkflowStep[];
-  selectedContainer?: WorkflowStep[];
-  get selectedSteps(): WorkflowStep[] {
+  public nodeInsertIndex = 0;
+  public nodeInsertSteps?: WorkflowStep[];
+  public selectedContainer?: WorkflowStep[];
+
+  public get selectedSteps(): WorkflowStep[] {
     return this.selectedContainer ?? this.context.definition.steps;
   }
-  get rootSteps(): WorkflowStep[] {
+
+  public get rootSteps(): WorkflowStep[] {
     return rootPaths(this.context.definition).flat();
   }
-  get nodeCount(): number {
+
+  public get nodeCount(): number {
     return allSteps(this.rootSteps).length + (this.context.definition.signal_handlers?.length || 0);
   }
-  readonly emptyPositions = {};
-  updateCanvasLayout(positions: Record<string, { x: number; y: number }>): void {
+  public readonly emptyPositions = {};
+
+  public updateCanvasLayout(positions: Record<string, { x: number; y: number }>): void {
     this.updateAnnotations({ ...this.context.definition.layout, positions });
   }
-  updateAnnotations(layout: CanvasLayout): void {
+
+  public updateAnnotations(layout: CanvasLayout): void {
     if (!this.context.canEditWorkflow || this.context.saving) return;
     if (Object.keys(layout.positions).length || layout.notes?.length || layout.sections?.length)
       this.context.definition.layout = layout;
     else delete this.context.definition.layout;
     this.context.markChanged();
   }
-  readonly stepDataDrafts = new Map<WorkflowStep, string>();
-  readonly schemaDrafts = new Map<WorkflowStep | WorkflowDefinition, string>();
-  schemaText(target: WorkflowStep | WorkflowDefinition): string {
+  public readonly stepDataDrafts = new Map<WorkflowStep, string>();
+  public readonly schemaDrafts = new Map<WorkflowStep | WorkflowDefinition, string>();
+
+  public schemaText(target: WorkflowStep | WorkflowDefinition): string {
     return (
       this.schemaDrafts.get(target) ??
       this.objectText('steps' in target ? target.input_schema : target.output_schema)
     );
   }
-  setSchema(target: WorkflowStep | WorkflowDefinition, raw: string): void {
+
+  public setSchema(target: WorkflowStep | WorkflowDefinition, raw: string): void {
     if (!this.context.canEditWorkflow || this.context.saving) return;
     try {
       const value: unknown = JSON.parse(raw);
@@ -99,7 +106,7 @@ export class WorkflowEditor {
       );
     }
   }
-  readonly emailRecipientDrafts = new WeakMap<
+  public readonly emailRecipientDrafts = new WeakMap<
     WorkflowStep,
     Partial<Record<'to' | 'cc' | 'bcc', string>>
   >();
@@ -109,13 +116,13 @@ export class WorkflowEditor {
     WorkflowStep,
     { existed: boolean; key?: string; prefix?: string; allowed_secrets?: string[] }
   >();
-  selectedIndex = -1;
-  inspectorOpen = false;
+  public selectedIndex = -1;
+  public inspectorOpen = false;
   private inspectorBaseline?: { generation: number; snapshot: string };
-  nodePickerOpen = false;
-  nodeSearch = '';
+  public nodePickerOpen = false;
+  public nodeSearch = '';
 
-  get selectedStep(): WorkflowStep | undefined {
+  public get selectedStep(): WorkflowStep | undefined {
     return this.selectedSteps[this.selectedIndex];
   }
 
@@ -123,36 +130,51 @@ export class WorkflowEditor {
     const steps = allSteps(this.rootSteps);
     return JSON.stringify({
       definition: { ...this.context.definition, version: 0 },
-      data: steps.map(step => this.stepDataDrafts.get(step) ?? null),
-      schemas: steps.map(step => this.schemaDrafts.get(step) ?? null),
+      data: steps.map((step) => this.stepDataDrafts.get(step) ?? null),
+      schemas: steps.map((step) => this.schemaDrafts.get(step) ?? null),
       inputSchema: this.schemaDrafts.get(this.context.definition) ?? null,
-      recipients: steps.map(step => this.emailRecipientDrafts.get(step) ?? null),
+      recipients: steps.map((step) => this.emailRecipientDrafts.get(step) ?? null),
     });
   }
 
   private beginInspector(): void {
     if (!this.inspectorOpen || !this.inspectorBaseline) {
-      this.inspectorBaseline = {generation: this.context.documentGeneration, snapshot: this.inspectorSnapshot()};
+      this.inspectorBaseline = {
+        generation: this.context.documentGeneration,
+        snapshot: this.inspectorSnapshot(),
+      };
     }
     this.inspectorOpen = true;
   }
 
-  get inspectorChanged(): boolean {
-    return !!this.inspectorBaseline && this.inspectorBaseline.generation === this.context.documentGeneration &&
-      this.inspectorBaseline.snapshot !== this.inspectorSnapshot();
+  public get inspectorChanged(): boolean {
+    return (
+      !!this.inspectorBaseline &&
+      this.inspectorBaseline.generation === this.context.documentGeneration &&
+      this.inspectorBaseline.snapshot !== this.inspectorSnapshot()
+    );
   }
 
-  closeInspector(): void {
+  public closeInspector(): void {
     this.inspectorOpen = false;
     this.inspectorBaseline = undefined;
   }
 
-  discardInspector(): boolean {
+  public discardInspector(): boolean {
     const baseline = this.inspectorBaseline;
-    if (!baseline || baseline.generation !== this.context.documentGeneration || !this.context.canEditWorkflow || this.context.saving) return false;
+    if (
+      !baseline ||
+      baseline.generation !== this.context.documentGeneration ||
+      !this.context.canEditWorkflow ||
+      this.context.saving
+    )
+      return false;
     const saved = JSON.parse(baseline.snapshot) as {
-      definition: WorkflowDefinition; data: (string | null)[]; schemas: (string | null)[];
-      inputSchema: string | null; recipients: (Partial<Record<'to' | 'cc' | 'bcc', string>> | null)[];
+      definition: WorkflowDefinition;
+      data: (string | null)[];
+      schemas: (string | null)[];
+      inputSchema: string | null;
+      recipients: (Partial<Record<'to' | 'cc' | 'bcc', string>> | null)[];
     };
     this.context.restoreInspectorDefinition(saved.definition);
     this.selectedContainer = undefined;
@@ -166,13 +188,14 @@ export class WorkflowEditor {
       if (saved.schemas[index] !== null) this.schemaDrafts.set(step, saved.schemas[index]);
       if (saved.recipients[index]) this.emailRecipientDrafts.set(step, saved.recipients[index]!);
     });
-    if (saved.inputSchema !== null) this.schemaDrafts.set(this.context.definition, saved.inputSchema);
+    if (saved.inputSchema !== null)
+      this.schemaDrafts.set(this.context.definition, saved.inputSchema);
     this.closeInspector();
     this.context.markChanged();
     return true;
   }
 
-  get filteredPalette(): PaletteItem[] {
+  public get filteredPalette(): PaletteItem[] {
     const query = this.nodeSearch.trim().toLowerCase();
     if (!query) return workflowPalette;
     return workflowPalette.filter((item) =>
@@ -180,7 +203,7 @@ export class WorkflowEditor {
     );
   }
 
-  addStep(type: StepType, operation?: PaletteItem['operation']): void {
+  public addStep(type: StepType, operation?: PaletteItem['operation']): void {
     if (!this.context.canEditWorkflow) return;
     const steps = this.nodeInsertSteps ?? this.context.definition.steps;
     if (
@@ -233,15 +256,19 @@ export class WorkflowEditor {
       step.name = 'Return from handler';
       step.message = 'Return from signal handler';
     }
-    if (step.file && this.context.defaultStorageID) step.file.connection_id = this.context.defaultStorageID;
+    if (step.file && this.context.defaultStorageID)
+      step.file.connection_id = this.context.defaultStorageID;
     if (operation === 'slack-send') {
       step.name = 'Send Slack message';
       step.integration = { operation, connection_id: '', parameters: { channel: '', text: '' } };
     }
-    const before = steps[this.nodeInsertIndex - 1]?.id ?? (steps === this.context.definition.steps ? '@trigger' : '');
+    const before =
+      steps[this.nodeInsertIndex - 1]?.id ??
+      (steps === this.context.definition.steps ? '@trigger' : '');
     const after = steps[this.nodeInsertIndex]?.id;
-    const section = this.context.definition.layout?.sections?.find(s =>
-      !s.collapsed && s.members.includes(before) && after && s.members.includes(after));
+    const section = this.context.definition.layout?.sections?.find(
+      (s) => !s.collapsed && s.members.includes(before) && after && s.members.includes(after),
+    );
     section?.members.push(step.id);
     steps.splice(this.nodeInsertIndex, 0, step);
     this.selectedContainer = steps;
@@ -252,7 +279,7 @@ export class WorkflowEditor {
     this.context.markChanged();
   }
 
-  openNodePicker(
+  public openNodePicker(
     insertIndex = this.context.definition.steps.length,
     steps = this.context.definition.steps,
   ): void {
@@ -263,20 +290,21 @@ export class WorkflowEditor {
     this.inspectorOpen = false;
   }
 
-  selectHandler(): void {
+  public selectHandler(): void {
     this.selectedContainer = undefined;
     this.selectedIndex = -1;
     this.inspectorOpen = false;
     this.nodePickerOpen = false;
   }
-  selectTrigger(): void {
+
+  public selectTrigger(): void {
     this.selectedContainer = undefined;
     this.selectedIndex = -1;
     this.beginInspector();
     this.nodePickerOpen = false;
   }
 
-  setTriggerType(type: 'manual' | 'webhook'): void {
+  public setTriggerType(type: 'manual' | 'webhook'): void {
     if (this.context.definition.kind === 'child') return;
     this.context.definition.trigger =
       type === 'manual'
@@ -289,20 +317,20 @@ export class WorkflowEditor {
     this.context.markChanged();
   }
 
-  async copyWebhookUrl(): Promise<void> {
+  public async copyWebhookUrl(): Promise<void> {
     if (!this.context.webhookUrl) return;
     await navigator.clipboard.writeText(this.context.webhookUrl);
     this.context.notify('Webhook URL copied.');
   }
 
-  selectStep(index: number, steps = this.context.definition.steps): void {
+  public selectStep(index: number, steps = this.context.definition.steps): void {
     this.selectedContainer = steps;
     this.selectedIndex = index;
     this.beginInspector();
     this.nodePickerOpen = false;
   }
 
-  duplicateStep(index: number, steps = this.context.definition.steps): void {
+  public duplicateStep(index: number, steps = this.context.definition.steps): void {
     if (!this.context.canEditWorkflow) return;
     if (['end', 'fail'].includes(steps[index].type)) {
       this.context.notify('A path can only end once.', true);
@@ -315,7 +343,7 @@ export class WorkflowEditor {
     this.context.markChanged();
   }
 
-  removeStep(index: number, steps = this.context.definition.steps): void {
+  public removeStep(index: number, steps = this.context.definition.steps): void {
     if (!this.context.canEditWorkflow) return;
     for (const child of allSteps([steps[index]])) {
       this.stepDataDrafts.delete(child);
@@ -328,7 +356,7 @@ export class WorkflowEditor {
     this.context.markChanged();
   }
 
-  moveStep(index: number, offset: number): void {
+  public moveStep(index: number, offset: number): void {
     const steps = this.selectedSteps;
     if (index + offset < 0 || index + offset >= steps.length) return;
     this.moveGraphNode({
@@ -337,7 +365,7 @@ export class WorkflowEditor {
     });
   }
 
-  moveGraphNode({ from, to }: { from: StepLocation; to: StepLocation }): void {
+  public moveGraphNode({ from, to }: { from: StepLocation; to: StepLocation }): void {
     if (!this.context.canEditWorkflow) return;
     const step = from.steps[from.index];
     if (!step || containsPath(step, to.steps)) {
@@ -374,7 +402,7 @@ export class WorkflowEditor {
     this.context.markChanged();
   }
 
-  addParallelBranch(step: WorkflowStep): void {
+  public addParallelBranch(step: WorkflowStep): void {
     if (
       !this.context.canEditWorkflow ||
       !['parallel', 'decision'].includes(step.type) ||
@@ -389,14 +417,14 @@ export class WorkflowEditor {
     this.context.markChanged();
   }
 
-  setContinueOnError(step: WorkflowStep, enabled: boolean): void {
+  public setContinueOnError(step: WorkflowStep, enabled: boolean): void {
     if (!this.context.canEditWorkflow) return;
     if (enabled) step.continue_on_error = true;
     else delete step.continue_on_error;
     this.context.markChanged();
   }
 
-  renameBranch(step: WorkflowStep, index: number, value: string): void {
+  public renameBranch(step: WorkflowStep, index: number, value: string): void {
     if (!this.context.canEditWorkflow || !step.branches) return;
     step.branches[index].id = availableID(
       slug(value),
@@ -405,7 +433,7 @@ export class WorkflowEditor {
     this.context.markChanged();
   }
 
-  async removeBranch(step: WorkflowStep, index: number): Promise<void> {
+  public async removeBranch(step: WorkflowStep, index: number): Promise<void> {
     if (
       !this.context.canEditWorkflow ||
       !step.branches ||
@@ -437,10 +465,11 @@ export class WorkflowEditor {
     this.context.markChanged();
   }
 
-  conditionText(value: unknown): string {
+  public conditionText(value: unknown): string {
     return typeof value === 'string' ? value : (JSON.stringify(value) ?? '');
   }
-  setDecisionMode(step: WorkflowStep, mode: 'single' | 'multiple' | 'agent'): void {
+
+  public setDecisionMode(step: WorkflowStep, mode: 'single' | 'multiple' | 'agent'): void {
     if (!this.context.canEditWorkflow) return;
     step.decision = {
       mode,
@@ -450,7 +479,8 @@ export class WorkflowEditor {
     };
     this.context.markChanged();
   }
-  setConditionValue(step: WorkflowStep, field: 'left' | 'right', raw: string): void {
+
+  public setConditionValue(step: WorkflowStep, field: 'left' | 'right', raw: string): void {
     if (!this.context.canEditWorkflow) return;
     step.if ??= { left: '', operator: 'equals', right: '' };
     try {
@@ -460,19 +490,20 @@ export class WorkflowEditor {
     }
     this.context.markChanged();
   }
-  setConditionOperator(step: WorkflowStep, operator: string): void {
+
+  public setConditionOperator(step: WorkflowStep, operator: string): void {
     if (!this.context.canEditWorkflow) return;
     step.if ??= { left: '', operator: 'equals', right: '' };
     step.if.operator = operator;
     this.context.markChanged();
   }
 
-  updateMetadata(): void {
+  public updateMetadata(): void {
     this.context.definition.id = slug(this.context.definition.id);
     this.context.markChanged();
   }
 
-  updateStep(value?: string): void {
+  public updateStep(value?: string): void {
     if (!this.selectedStep) return;
     const previous = this.selectedStep.id;
     const id = this.uniqueId(slug(value ?? previous), this.selectedStep);
@@ -487,18 +518,18 @@ export class WorkflowEditor {
       }
       for (const note of layout.notes ?? []) if (note.pin === previous) note.pin = id;
       for (const section of layout.sections ?? [])
-        section.members = section.members.map(member => member === previous ? id : member);
+        section.members = section.members.map((member) => (member === previous ? id : member));
     }
     this.context.markChanged();
   }
 
-  setOptionalNumber(field: 'timeout_seconds', raw: string): void {
+  public setOptionalNumber(field: 'timeout_seconds', raw: string): void {
     if (!this.selectedStep) return;
     this.selectedStep[field] = raw === '' ? undefined : Number(raw);
     this.context.markChanged();
   }
 
-  setObjectField(field: 'with', raw: string): void {
+  public setObjectField(field: 'with', raw: string): void {
     if (!this.selectedStep) return;
     try {
       const value = JSON.parse(raw);
@@ -515,7 +546,7 @@ export class WorkflowEditor {
     }
   }
 
-  setHTTPData(raw: string): void {
+  public setHTTPData(raw: string): void {
     const step = this.selectedStep;
     if (!step) return;
     try {
@@ -538,21 +569,21 @@ export class WorkflowEditor {
     }
   }
 
-  httpDataText(step: WorkflowStep): string {
+  public httpDataText(step: WorkflowStep): string {
     return this.stepDataDrafts.get(step) ?? this.objectText(step.http);
   }
 
-  databaseDraft(step: WorkflowStep): string | null {
+  public databaseDraft(step: WorkflowStep): string | null {
     return this.stepDataDrafts.get(step) ?? null;
   }
 
-  setDatabaseDraft(step: WorkflowStep, raw: string | null): void {
+  public setDatabaseDraft(step: WorkflowStep, raw: string | null): void {
     if (raw !== null) this.stepDataDrafts.set(step, raw);
     else this.stepDataDrafts.delete(step);
     this.context.markForCheck();
   }
 
-  setAPISecret(name: string): void {
+  public setAPISecret(name: string): void {
     const step = this.selectedStep;
     const h = step?.http;
     if (!this.context.canEditWorkflow || !step || !h) return;
@@ -579,7 +610,9 @@ export class WorkflowEditor {
     }
     this.apiSecretEdits.set(step, kept);
     if (name) {
-      const next: { secret: string; prefix?: string; allowed_secrets?: string[] } = { secret: name };
+      const next: { secret: string; prefix?: string; allowed_secrets?: string[] } = {
+        secret: name,
+      };
       // An existing header keeps its prefix, including none. Only a new header defaults to Bearer.
       const prefix = kept.existed ? kept.prefix : 'Bearer ';
       if (prefix !== undefined) next.prefix = prefix;
@@ -593,7 +626,7 @@ export class WorkflowEditor {
     this.context.markChanged();
   }
 
-  apiSecretName(step: WorkflowStep): string {
+  public apiSecretName(step: WorkflowStep): string {
     const headers = step.http?.secret_headers;
     return (headers && headers[authorizationHeaderKey(headers)]?.secret) || '';
   }
@@ -601,7 +634,7 @@ export class WorkflowEditor {
   // The hint under the Authorization secret field. It shows the value sent: the header's prefix,
   // the prefix kept while the field is cleared during an edit, or Bearer for a new header.
   // The template shows it as text, so <secret> is not markup.
-  apiSecretHint(step: WorkflowStep): string {
+  public apiSecretHint(step: WorkflowStep): string {
     const headers = step.http?.secret_headers;
     const header = headers && headers[authorizationHeaderKey(headers)];
     const kept = this.apiSecretEdits.get(step);
@@ -610,12 +643,12 @@ export class WorkflowEditor {
   }
 
   // Leaving the Authorization secret field commits the edit. Switching to another window (to copy a name) does not.
-  endAPISecretEdit(step: WorkflowStep): void {
+  public endAPISecretEdit(step: WorkflowStep): void {
     if (typeof document !== 'undefined' && !document.hasFocus()) return;
     this.apiSecretEdits.delete(step);
   }
 
-  setEmailRecipients(field: 'to' | 'cc' | 'bcc', value: string): void {
+  public setEmailRecipients(field: 'to' | 'cc' | 'bcc', value: string): void {
     if (!this.context.canEditWorkflow || !this.selectedStep?.email) return;
     const drafts = this.emailRecipientDrafts.get(this.selectedStep) || {};
     drafts[field] = value;
@@ -627,28 +660,30 @@ export class WorkflowEditor {
     this.context.markChanged();
   }
 
-  emailRecipientsText(step: WorkflowStep, field: 'to' | 'cc' | 'bcc'): string {
+  public emailRecipientsText(step: WorkflowStep, field: 'to' | 'cc' | 'bcc'): string {
     return this.emailRecipientDrafts.get(step)?.[field] ?? (step.email?.[field] || []).join('\n');
   }
 
-  stepDataText(step: WorkflowStep): string {
+  public stepDataText(step: WorkflowStep): string {
     return this.stepDataDrafts.get(step) ?? this.objectText(step.with);
   }
 
-  objectText(value: unknown): string {
+  public objectText(value: unknown): string {
     return JSON.stringify(value ?? {}, null, 2);
   }
 
-  setRetryAttempts(step: WorkflowStep, attempts: number): void {
+  public setRetryAttempts(step: WorkflowStep, attempts: number): void {
     if (!this.context.canEditWorkflow) return;
     step.retry = { ...step.retry, maximum_attempts: attempts };
     this.context.markChanged();
   }
-  nodeConfigurationReady(step: WorkflowStep): boolean {
+
+  public nodeConfigurationReady(step: WorkflowStep): boolean {
     switch (step.type) {
       case 'http':
         return !!step.http;
-      case 'file': return !!step.file;
+      case 'file':
+        return !!step.file;
       case 'database':
         return !!step.database;
       case 'integration':
@@ -668,9 +703,16 @@ export class WorkflowEditor {
       case 'merge':
         return !!step.data && typeof step.data === 'object';
       case 'guard':
-        return step.branches?.length === 2 && step.branches.every(branch => Array.isArray(branch?.steps));
+        return (
+          step.branches?.length === 2 &&
+          step.branches.every((branch) => Array.isArray(branch?.steps))
+        );
       case 'repeat':
-        return !!step.repeat?.until && step.branches?.length === 1 && Array.isArray(step.branches[0]?.steps);
+        return (
+          !!step.repeat?.until &&
+          step.branches?.length === 1 &&
+          Array.isArray(step.branches[0]?.steps)
+        );
       case 'foreach':
         return (
           !!step.foreach &&
@@ -704,13 +746,13 @@ export class WorkflowEditor {
     }
   }
 
-  setWorkflowKind(kind: 'main' | 'child'): void {
+  public setWorkflowKind(kind: 'main' | 'child'): void {
     this.context.definition.kind = kind;
     if (kind === 'child') this.context.definition.trigger = { type: 'manual' };
     this.context.markChanged();
   }
 
-  selectSubworkflow(id: string): void {
+  public selectSubworkflow(id: string): void {
     if (!this.selectedStep) return;
     this.selectedStep.definition_id = id;
     this.selectedStep.version =
@@ -718,7 +760,7 @@ export class WorkflowEditor {
     this.context.markChanged();
   }
 
-  uniqueId(candidate: string, ignore?: WorkflowStep): string {
+  public uniqueId(candidate: string, ignore?: WorkflowStep): string {
     return availableID(
       candidate,
       new Set([

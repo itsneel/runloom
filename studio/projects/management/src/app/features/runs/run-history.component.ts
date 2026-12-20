@@ -23,25 +23,44 @@ import { FormsModule } from '@angular/forms';
 import { TableAction, Notice, WorkspaceBridge } from '@runloom/studio-platform';
 import { DashboardApi } from '../../core/api/dashboard-api.service';
 import { errorMessage, sorted } from '../../shared/utils/dashboard-data';
-import { duration, durationLabel, runTone, isTest, runStatus, runStatuses, runTagFields, runTags } from './utils/run-history.utils';
+import {
+  duration,
+  durationLabel,
+  runTone,
+  isTest,
+  runStatus,
+  runStatuses,
+  runTagFields,
+  runTags,
+} from './utils/run-history.utils';
 import type { RunCounts, RunHistory, RunRecord } from './models/run.models';
 
 @Component({
   selector: 'runloom-run-history',
-  imports: [CopyValue, RunTree, RelatedRuns, WebhookHistory, TableAction, CommonModule, FormsModule, Notice, ExecutionTimelineComponent],
+  imports: [
+    CopyValue,
+    RunTree,
+    RelatedRuns,
+    WebhookHistory,
+    TableAction,
+    CommonModule,
+    FormsModule,
+    Notice,
+    ExecutionTimelineComponent,
+  ],
   templateUrl: './run-history.component.html',
   styleUrls: ['../../shared/styles/dashboard.scss', './run-history.component.scss'],
 })
 export class RunHistoryDashboard implements OnChanges, OnDestroy {
-  @Input() teamId = '';
-  @Input() canTerminate = false;
+  @Input() public teamId = '';
+  @Input() public canTerminate = false;
   private readonly api = inject(DashboardApi);
   private readonly cd = inject(ChangeDetectorRef);
   private readonly detailsDialog = viewChild<ElementRef<HTMLDialogElement>>('detailsDialog');
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly route = inject(ActivatedRoute);
-  readonly bridge = inject(WorkspaceBridge);
+  public readonly bridge = inject(WorkspaceBridge);
   private generation = 0;
   private detailGeneration = 0;
   private requestGeneration = 0;
@@ -52,67 +71,74 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   private cursors = [''];
   // The server's cursor for the page after the one shown; empty on the last page.
   private nextCursor = '';
-  customTag = '';
-  listLink = '';
-  runLink = '';
-  wrongTeam = false;
-  tagKey = '';
-  tagValue = '';
-  readonly tagFields = runTagFields;
-  readonly tagsOf = runTags;
-  runs: RunRecord[] = [];
-  detail?: RunHistory;
-  showWebhooks = false;
-  openOperations(): void {
-    void this.router.navigate(['/operations'], { queryParams: { failure: this.selectedId, team: this.teamId } });
+  public customTag = '';
+  public listLink = '';
+  public runLink = '';
+  public wrongTeam = false;
+  public tagKey = '';
+  public tagValue = '';
+  public readonly tagFields = runTagFields;
+  public readonly tagsOf = runTags;
+  public runs: RunRecord[] = [];
+  public detail?: RunHistory;
+  public showWebhooks = false;
+
+  public openOperations(): void {
+    void this.router.navigate(['/operations'], {
+      queryParams: { failure: this.selectedId, team: this.teamId },
+    });
   }
 
-  selectedId = '';
-  search = '';
-  workflow = '';
-  status = '';
-  classification = '';
-  from = '';
-  to = '';
-  busy = false;
-  detailBusy = false;
-  downloading = false;
-  downloadMessage = '';
-  terminationOpen = false;
-  terminationBusy = false;
-  terminationReason = '';
-  terminationMessage = '';
+  public selectedId = '';
+  public search = '';
+  public workflow = '';
+  public status = '';
+  public classification = '';
+  public from = '';
+  public to = '';
+  public busy = false;
+  public detailBusy = false;
+  public downloading = false;
+  public downloadMessage = '';
+  public terminationOpen = false;
+  public terminationBusy = false;
+  public terminationReason = '';
+  public terminationMessage = '';
   private terminationGeneration = 0;
   private downloadGeneration = 0;
-  error = '';
-  detailError = '';
-  refreshed = '';
-  sort: 'started' | 'workflow' | 'status' | 'duration' = 'started';
-  ascending = false;
-  readonly pageSize = 10;
-  tree = true;
-  get switchingRun(): boolean {
+  public error = '';
+  public detailError = '';
+  public refreshed = '';
+  public sort: 'started' | 'workflow' | 'status' | 'duration' = 'started';
+  public ascending = false;
+  public readonly pageSize = 10;
+  public tree = true;
+
+  public get switchingRun(): boolean {
     return !!this.detail && this.detail.run.workflow_id !== this.selectedId;
   }
-  setView(tree: boolean): void {
+
+  public setView(tree: boolean): void {
     if (this.tree === tree) return;
     this.tree = tree;
     this.resetPages();
     void this.load();
   }
-  page = 0;
+  public page = 0;
   // Totals for every run matching the filters, from the server; null until loaded.
-  counts: RunCounts | null = null;
+  public counts: RunCounts | null = null;
   // State of the latest Next or Previous fetch, shown beside the page buttons where the user clicked.
-  pageLoad: '' | 'loading' | 'failed' = '';
-  readonly statuses = runStatuses;
-  readonly statusOf = runStatus;
-  readonly testRun = isTest;
+  public pageLoad: '' | 'loading' | 'failed' = '';
+  public readonly statuses = runStatuses;
+  public readonly statusOf = runStatus;
+  public readonly testRun = isTest;
   private definitions: string[] = [];
-  get workflows(): string[] {
+
+  public get workflows(): string[] {
     return [...new Set([...this.definitions, ...this.runs.map((r) => r.definition_id)])].sort();
   }
-  get rows(): RunRecord[] {
+
+  public get rows(): RunRecord[] {
     return sorted(
       this.runs,
       (r) =>
@@ -126,50 +152,62 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       this.ascending,
     );
   }
-  get hasNext(): boolean {
+
+  public get hasNext(): boolean {
     return Boolean(this.nextCursor);
   }
-  get pageLabel(): string {
-    const pages = this.counts && !this.counts.capped ? Math.ceil(this.counts.total / this.pageSize) : 0;
+
+  public get pageLabel(): string {
+    const pages =
+      this.counts && !this.counts.capped ? Math.ceil(this.counts.total / this.pageSize) : 0;
     return pages > this.page ? `Page ${this.page + 1} of ${pages}` : `Page ${this.page + 1}`;
   }
-  get pageLoadMessage(): string {
+
+  public get pageLoadMessage(): string {
     return this.pageLoad === 'loading'
       ? 'Loading runs…'
       : this.pageLoad === 'failed'
         ? 'Couldn’t load this page. Select Next runs or Previous runs to try again.'
         : '';
   }
-  total(value: number | undefined): string {
+
+  public total(value: number | undefined): string {
     return value === undefined ? '—' : value + (this.counts?.capped ? '+' : '');
   }
-  nextPage(): void {
+
+  public nextPage(): void {
     if (this.nextCursor) void this.load(this.page + 1);
   }
-  previousPage(): void {
+
+  public previousPage(): void {
     // The filters are unchanged, so the totals are too: don't rerun the costly count.
     if (this.page) void this.load(this.page - 1, false);
   }
-  setSort(sort: typeof this.sort): void {
+
+  public setSort(sort: typeof this.sort): void {
     this.ascending = this.sort === sort ? !this.ascending : ['workflow', 'status'].includes(sort);
     this.sort = sort;
   }
-  ariaSort(sort: typeof this.sort): string {
+
+  public ariaSort(sort: typeof this.sort): string {
     return this.sort === sort ? (this.ascending ? 'ascending' : 'descending') : 'none';
   }
-  resetFilters(reload = true): void {
+
+  public resetFilters(reload = true): void {
     Object.assign(this, readRunFilters(new URLSearchParams()));
     this.wrongTeam = false;
     if (reload) this.searchChanged();
   }
+
   // Every filter is applied by the server, so a change reloads page 1 (typing is debounced).
-  searchChanged(): void {
+  public searchChanged(): void {
     clearTimeout(this.searchTimer);
     this.requestGeneration++;
     this.resetPages();
     this.busy = true;
     this.searchTimer = setTimeout(() => void this.load(), 300);
   }
+
   // Drops the rows, totals and cursors of the previous filters or team, so none of them reaches the next request.
   private resetPages(): void {
     this.countsGeneration++;
@@ -180,12 +218,14 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.nextCursor = '';
     this.pageLoad = '';
   }
-  filterTag(key: string, value: string): void {
+
+  public filterTag(key: string, value: string): void {
     this.tagKey = key;
     this.tagValue = value;
     this.searchChanged();
   }
-  filterCustomTag(tag: string): void {
+
+  public filterCustomTag(tag: string): void {
     if (this.selectedId) this.close();
     this.customTag = tag;
     this.searchChanged();
@@ -195,7 +235,11 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
   private historyUrl(filters: URLSearchParams, runId = '') {
     return this.router.createUrlTree(runId ? ['runs', runId] : ['runs'], {
       relativeTo: this.route,
-      queryParams: { ...Object.fromEntries(filters), history_team: this.teamId, view: this.tree ? 'tree' : 'list' },
+      queryParams: {
+        ...Object.fromEntries(filters),
+        history_team: this.teamId,
+        view: this.tree ? 'tree' : 'list',
+      },
     });
   }
 
@@ -204,7 +248,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     return new URL(this.location.prepareExternalUrl(url), window.location.href).href;
   }
 
-  constructor() {
+  public constructor() {
     // The dialog is rendered only after the team loads. A linked run need not be on this page.
     effect(() => {
       // The host keeps Management mounted as its child route changes.
@@ -215,7 +259,8 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       if (!id && this.selectedId) this.dismiss();
     });
   }
-  ngOnChanges(changes: SimpleChanges): void {
+
+  public ngOnChanges(changes: SimpleChanges): void {
     if (!changes['teamId']) return;
     this.dismiss();
     if (changes['teamId'].previousValue && this.route.snapshot.firstChild?.paramMap.has('runId')) {
@@ -241,7 +286,8 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     if (!this.wrongTeam) void this.load();
     void this.loadDefinitions();
   }
-  ngOnDestroy(): void {
+
+  public ngOnDestroy(): void {
     this.resetDownload();
     clearTimeout(this.detailTimer);
     clearTimeout(this.searchTimer);
@@ -249,6 +295,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.generation++;
     this.detailGeneration++;
   }
+
   // The Workflow filter lists every team workflow, not only those on the current page.
   private async loadDefinitions(): Promise<void> {
     const generation = this.generation;
@@ -260,8 +307,9 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     }
     this.cd.markForCheck();
   }
+
   // Loads one page from the server. Page 1 (and Refresh) also reloads the totals.
-  async load(page = 0, counts = page === 0): Promise<void> {
+  public async load(page = 0, counts = page === 0): Promise<void> {
     if (!this.teamId) return;
     clearTimeout(this.searchTimer);
     const generation = this.generation;
@@ -275,8 +323,11 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       this.listLink = this.shareLink(filters);
       // Keep a pasted link accurate when it is edited or cleared.
       const route = this.route.snapshot;
-      if (!this.selectedId && !route.firstChild?.paramMap.has('runId') &&
-          (!this.tree || route.queryParamMap.has('history_team'))) {
+      if (
+        !this.selectedId &&
+        !route.firstChild?.paramMap.has('runId') &&
+        (!this.tree || route.queryParamMap.has('history_team'))
+      ) {
         const target = this.historyUrl(filters);
         if (this.router.serializeUrl(target) !== this.router.url)
           void this.router.navigateByUrl(target, { replaceUrl: true });
@@ -289,7 +340,8 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       const result = await this.api.page<RunRecord[]>(this.teamId, `runs?${query}`);
       if (generation !== this.generation || request !== this.requestGeneration) return;
       // Its runs left the filter since it was paged (a status changed, say): show the last page with runs.
-      if (!this.tree && page > 0 && !result.body.length && !result.next) return await this.load(page - 1, false);
+      if (!this.tree && page > 0 && !result.body.length && !result.next)
+        return await this.load(page - 1, false);
       // Tree pages accumulate so a later parent joins its existing children.
       this.runs = this.tree ? mergeTreePage(page ? this.runs : [], result.body) : result.body;
       this.page = page;
@@ -308,6 +360,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
+
   // Only a successful count for this refresh can supply totals and a page count.
   private async loadCounts(filters: URLSearchParams): Promise<void> {
     const generation = this.generation;
@@ -321,7 +374,8 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     }
     this.cd.markForCheck();
   }
-  open(id: string, related = false): void {
+
+  public open(id: string, related = false): void {
     // Related runs replace the dialog entry, preserving the original list or
     // the absence of a list entry for a pasted detail link.
     const state = this.location.getState() as { runListTeam?: string } | null;
@@ -333,6 +387,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       state: { runListTeam: related ? state?.runListTeam : this.teamId },
     });
   }
+
   private clearRunUrl() {
     return this.router.navigate(['runs'], {
       relativeTo: this.route,
@@ -341,7 +396,8 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       replaceUrl: true,
     });
   }
-  async loadDetails(id: string): Promise<void> {
+
+  public async loadDetails(id: string): Promise<void> {
     clearTimeout(this.detailTimer);
     const generation = this.generation,
       detailGeneration = ++this.detailGeneration;
@@ -379,19 +435,24 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
+
   private resetDownload(): void {
     this.downloadGeneration++;
     this.downloading = false;
     this.downloadMessage = '';
   }
-  async downloadFiles(): Promise<void> {
+
+  public async downloadFiles(): Promise<void> {
     if (this.switchingRun || this.downloading || !this.detail) return;
     const run = this.detail.run;
     const generation = ++this.downloadGeneration;
     this.downloading = true;
     this.downloadMessage = '';
     try {
-      const data = await this.api.download(this.teamId, `runs/${encodeURIComponent(run.workflow_id)}/files.zip`);
+      const data = await this.api.download(
+        this.teamId,
+        `runs/${encodeURIComponent(run.workflow_id)}/files.zip`,
+      );
       if (generation !== this.downloadGeneration) return;
       const url = URL.createObjectURL(data);
       const link = document.createElement('a');
@@ -403,7 +464,11 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       const failure = error as { error?: Blob };
       let message = 'Could not download the run files. Try again.';
       if (failure.error instanceof Blob) {
-        try { message = JSON.parse(await failure.error.text()).detail || message; } catch { /* Keep the fallback for network errors. */ }
+        try {
+          message = JSON.parse(await failure.error.text()).detail || message;
+        } catch {
+          /* Keep the fallback for network errors. */
+        }
       }
       if (generation === this.downloadGeneration) this.downloadMessage = message;
     } finally {
@@ -411,6 +476,7 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
+
   private resetTermination(): void {
     this.terminationGeneration++;
     this.terminationOpen = false;
@@ -418,17 +484,27 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.terminationReason = '';
     this.terminationMessage = '';
   }
-  async terminate(): Promise<void> {
+
+  public async terminate(): Promise<void> {
     const run = this.detail?.run;
     const reason = this.terminationReason.trim();
-    if (this.switchingRun || !this.canTerminate || !this.terminationOpen || this.terminationBusy || !reason ||
-        !run?.temporal_run_id || run.temporal_status !== 'running') return;
+    if (
+      this.switchingRun ||
+      !this.canTerminate ||
+      !this.terminationOpen ||
+      this.terminationBusy ||
+      !reason ||
+      !run?.temporal_run_id ||
+      run.temporal_status !== 'running'
+    )
+      return;
     const generation = ++this.terminationGeneration;
     this.terminationBusy = true;
     this.terminationMessage = '';
     try {
       await this.api.post(this.teamId, `runs/${encodeURIComponent(run.workflow_id)}/terminate`, {
-        temporal_run_id: run.temporal_run_id, reason,
+        temporal_run_id: run.temporal_run_id,
+        reason,
       });
       if (generation !== this.terminationGeneration) return;
       this.terminationOpen = false;
@@ -444,13 +520,15 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
-  close(): void {
+
+  public close(): void {
     if (!this.selectedId) return;
     // Only pop entries opened from this list. A pasted link may have an unrelated previous page.
     const state = this.location.getState() as { runListTeam?: string } | null;
     if (state?.runListTeam === this.teamId) this.location.back();
     else void this.clearRunUrl();
   }
+
   private dismiss(): void {
     this.resetTermination();
     this.resetDownload();
@@ -464,6 +542,6 @@ export class RunHistoryDashboard implements OnChanges, OnDestroy {
     this.detailError = '';
     this.detailBusy = false;
   }
-  readonly durationLabel = durationLabel;
-  readonly tone = runTone;
+  public readonly durationLabel = durationLabel;
+  public readonly tone = runTone;
 }

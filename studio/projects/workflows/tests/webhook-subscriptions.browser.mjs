@@ -19,7 +19,14 @@ let definition = {
   input_schema: { type: 'object' },
   steps: [
     { id: 'wait', type: 'wait', seconds: 1 },
-    { id: 'payment', name: 'Wait for Signal', type: 'signal', prompt: 'Await payment', signal_name: 'payment.received', on_timeout: 'continue' },
+    {
+      id: 'payment',
+      name: 'Wait for Signal',
+      type: 'signal',
+      prompt: 'Await payment',
+      signal_name: 'payment.received',
+      on_timeout: 'continue',
+    },
   ],
 };
 let locked = true,
@@ -32,6 +39,7 @@ let sends = 0;
 try {
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname;
+
     const reply = (json) => route.fulfill({ json });
     if (path.endsWith('/auth/config')) return route.fulfill({ status: 503, json: {} });
     if (path.endsWith('/webhook-destinations/wh_test/test')) {
@@ -47,11 +55,26 @@ try {
             status: 'active',
             authentication: { type: 'none' },
           },
-          { id: 'wh_other', name: 'Other receiver', status: 'active', authentication: { type: 'none' } },
-          { id: 'wh_unknown', name: 'Unknown settings', status: 'active', authentication: { type: 'none' } },
+          {
+            id: 'wh_other',
+            name: 'Other receiver',
+            status: 'active',
+            authentication: { type: 'none' },
+          },
+          {
+            id: 'wh_unknown',
+            name: 'Unknown settings',
+            status: 'active',
+            authentication: { type: 'none' },
+          },
         ],
         effective_delivery: {
-          wh_test: { maximum_attempts: 7, timeout_seconds: 22, max_age_hours: 36, retry_conflict: true },
+          wh_test: {
+            maximum_attempts: 7,
+            timeout_seconds: 22,
+            max_age_hours: 36,
+            retry_conflict: true,
+          },
           wh_other: { maximum_attempts: 1, timeout_seconds: 1, max_age_hours: 1 },
         },
         events: ['run.started', 'node.started', 'node.completed', 'run.completed'],
@@ -155,9 +178,12 @@ try {
   await values.filter({ hasText: '22 seconds' }).waitFor();
   assert.deepEqual(await values.allInnerTexts(), ['7', '22 seconds', '36 hours', 'Enabled']);
   if (process.env.RUNLOOM_SCREENSHOT_DIR) {
-    await panel.locator('details').filter({ hasText: 'Delivery and retries' }).screenshot({
-      path: process.env.RUNLOOM_SCREENSHOT_DIR + '/inherited-webhook-delivery.png',
-    });
+    await panel
+      .locator('details')
+      .filter({ hasText: 'Delivery and retries' })
+      .screenshot({
+        path: process.env.RUNLOOM_SCREENSHOT_DIR + '/inherited-webhook-delivery.png',
+      });
   }
   const destination = panel.getByRole('combobox', { name: 'Destination', exact: true });
   await destination.selectOption('wh_other');
@@ -189,7 +215,10 @@ try {
   await panel.getByRole('button', { name: 'Save', exact: true }).click();
   await panel.getByText(/4 events · Published \+ draft/).waitFor();
   await panel.getByRole('button', { name: 'Remove subscription' }).click();
-  await page.getByRole('dialog', { name: 'Remove subscription?' }).getByRole('button', { name: 'Cancel' }).click();
+  await page
+    .getByRole('dialog', { name: 'Remove subscription?' })
+    .getByRole('button', { name: 'Cancel' })
+    .click();
   await panel.getByText(/4 events · Published \+ draft/).waitFor();
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
   await page.waitForFunction(
@@ -203,14 +232,19 @@ try {
   await button('Edit Wait for Signal').click();
   const external = page.getByRole('checkbox', { name: 'External only', exact: true });
   await external.check();
-  await page.locator('button.test-button').filter({hasText:/^Save$/}).click();
-  await page.waitForFunction(() => document.querySelector('.unsaved-indicator')?.textContent.trim() === 'Saved');
+  await page
+    .locator('button.test-button')
+    .filter({ hasText: /^Save$/ })
+    .click();
+  await page.waitForFunction(
+    () => document.querySelector('.unsaved-indicator')?.textContent.trim() === 'Saved',
+  );
   assert.equal(definition.steps[1].external_only, true);
   assert.equal(definition.steps[1].on_timeout, 'fail');
   await page.keyboard.press('Escape');
   await button('On Signal (0)').click();
   const signals = page.getByRole('dialog', { name: 'On Signal' });
-  await signals.getByRole('checkbox', {name: 'External only', exact: true}).check();
+  await signals.getByRole('checkbox', { name: 'External only', exact: true }).check();
   await signals.getByLabel('New signal handler event').fill('order.updated');
   await signals.getByRole('button', { name: 'Add signal handler' }).click();
   await signals.getByLabel(/^Signal handler event /).waitFor();

@@ -221,7 +221,11 @@
                 (ngModelChange)="draft.private = false"
                 placeholder="https://example.org/events"
               />
-              <runloom-copy-value [value]="draft.url" label="Copy destination URL" [iconOnly]="true" />
+              <runloom-copy-value
+                [value]="draft.url"
+                label="Copy destination URL"
+                [iconOnly]="true"
+              />
             </div>
           </div>
           <div class="wide guidance">
@@ -239,8 +243,7 @@
             } @else {
               <small
                 >Use an HTTPS endpoint or a team URL variable such as
-                <code>{{ variableExample }}</code
-                >.</small
+                <code>{{ variableExample }}</code>.</small
               >
               @if (auth.teamAdmin()) {
                 <label class="check"

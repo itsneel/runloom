@@ -4,24 +4,38 @@ import { loadTypeScript } from './helpers/load-typescript.mjs';
 
 function loader(entry, initRemoteEntry) {
   const runtime = { initRemoteEntry };
-  const { RemoteLoader } = loadTypeScript(new URL('../src/app/core/federation/remote-loader.service.ts', import.meta.url), {
-    modules: {
-      '@angular/core': { inject: () => runtime, Injectable: () => target => target, InjectionToken: class {} },
+  const { RemoteLoader } = loadTypeScript(
+    new URL('../src/app/core/federation/remote-loader.service.ts', import.meta.url),
+    {
+      modules: {
+        '@angular/core': {
+          inject: () => runtime,
+          Injectable: () => (target) => target,
+          InjectionToken: class {},
+        },
+      },
+      globals: {
+        window: { location: { origin: 'https://studio.example.test' } },
+        URL,
+        AbortSignal,
+        fetch: async () => ({ ok: true, json: async () => ({ workflows: entry }) }),
+      },
     },
-    globals: {
-      window: { location: { origin: 'https://studio.example.test' } }, URL, AbortSignal,
-      fetch: async () => ({ ok: true, json: async () => ({ workflows: entry }) }),
-    },
-  });
+  );
   return new RemoteLoader();
 }
 
 test('only the selected same-origin application can be registered', async () => {
-  for (const entry of ['https://other.example.test/remotes/workflows/remoteEntry.json',
-    '/remotes/management/remoteEntry.json', '/remotes/workflows/../host/remoteEntry.json',
-    'https://user@studio.example.test/remotes/workflows/remoteEntry.json']) {
-    await assert.rejects(loader(entry, () => assert.fail('unexpected registration')).load('workflows'),
-      /Untrusted application location/);
+  for (const entry of [
+    'https://other.example.test/remotes/workflows/remoteEntry.json',
+    '/remotes/management/remoteEntry.json',
+    '/remotes/workflows/../host/remoteEntry.json',
+    'https://user@studio.example.test/remotes/workflows/remoteEntry.json',
+  ]) {
+    await assert.rejects(
+      loader(entry, () => assert.fail('unexpected registration')).load('workflows'),
+      /Untrusted application location/,
+    );
   }
 });
 
@@ -31,11 +45,13 @@ test('coalesce concurrent loads, reject incompatible applications and retry with
   const service = loader('/remotes/workflows/remoteEntry.json', async (url, kind) => {
     urls.push(url);
     assert.equal(kind, 'workflows');
-    return { loadRemoteModule: async (name, exposed) => {
-      assert.equal(name, kind);
-      assert.equal(exposed, './Application');
-      return { Application, contractVersion: urls.length === 1 ? 2 : 1 };
-    }};
+    return {
+      loadRemoteModule: async (name, exposed) => {
+        assert.equal(name, kind);
+        assert.equal(exposed, './Application');
+        return { Application, contractVersion: urls.length === 1 ? 2 : 1 };
+      },
+    };
   });
   const first = service.load('workflows');
   assert.equal(first, service.load('workflows'));

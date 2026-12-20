@@ -20,20 +20,24 @@
     </div>
     <span class="badge">{{ org.role }}</span>
   </div>
-  <form class="toolbar rename-form" *ngIf="auth.orgAdmin()" rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && state.saveName()">
+  <form
+    class="toolbar rename-form"
+    *ngIf="auth.orgAdmin()"
+    rlValidate
+    #fields="rlValidate"
+    (ngSubmit)="fields.validate() && state.saveName()"
+  >
     <label class="search"
       >Display name<input
         aria-label="Organization display name"
         name="rename"
         [(ngModel)]="state.rename"
         [disabled]="state.busy || state.loading"
-        maxlength="120" pattern=".*\S.*"
+        maxlength="120"
+        pattern=".*\S.*"
         required
     /></label>
-    <button
-      type="submit"
-      [disabled]="state.busy || state.loading || state.rename === org.name"
-    >
+    <button type="submit" [disabled]="state.busy || state.loading || state.rename === org.name">
       Save name
     </button>
   </form>
@@ -57,8 +61,9 @@
     <article class="org-row parent" [class.current]="tree.root.id === orgId">
       <span class="org-mark">P</span>
       <div>
-        <strong>{{ tree.root.name }}</strong
-        ><small>Parent organization{{ tree.root.id === orgId ? ' · Current' : '' }}</small>
+        <strong>{{ tree.root.name }}</strong><small
+          >Parent organization{{ tree.root.id === orgId ? ' · Current' : '' }}</small
+        >
       </div>
       <button
         *ngIf="tree.root.id !== orgId"
@@ -77,8 +82,9 @@
       >
         <span class="org-mark">C</span>
         <div>
-          <strong>{{ child.name }}</strong
-          ><small>Child organization{{ child.id === orgId ? ' · Current' : '' }}</small>
+          <strong>{{ child.name }}</strong><small
+            >Child organization{{ child.id === orgId ? ' · Current' : '' }}</small
+          >
         </div>
         <button
           *ngIf="child.id !== orgId"
@@ -109,24 +115,33 @@
     Each account belongs to one organization family. Create your first organization or add a child
     beneath your parent organization. You become its owner with a General team.
   </p>
-  <form rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && state.create()" class="stack">
+  <form
+    rlValidate
+    #fields="rlValidate"
+    (ngSubmit)="fields.validate() && state.create()"
+    class="stack"
+  >
     <label
       >Organization name<input
         aria-label="New organization name"
         name="organizationName"
         [(ngModel)]="state.name"
         [disabled]="state.busy"
-        maxlength="120" pattern=".*\S.*"
+        maxlength="120"
+        pattern=".*\S.*"
         required
     /></label>
     <label
       >Parent organization<select
         aria-label="Parent organization"
-        name="parentOrganization" [required]="!state.options?.can_create_root"
+        name="parentOrganization"
+        [required]="!state.options?.can_create_root"
         [(ngModel)]="state.parent"
         [disabled]="state.busy"
       >
-        <option *ngIf="state.options?.can_create_root" value="">Independent organization (no parent)</option>
+        <option *ngIf="state.options?.can_create_root" value="">
+          Independent organization (no parent)
+        </option>
         <option *ngFor="let parent of state.options?.parents" [value]="parent.id">
           {{ parent.name }}
         </option>

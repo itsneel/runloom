@@ -4,6 +4,7 @@ export interface StepLocation {
   steps: WorkflowStep[];
   index: number;
 }
+
 export function childPaths(step: WorkflowStep): WorkflowStep[][] {
   return [
     ...(step.then ? [step.then] : []),
@@ -11,14 +12,17 @@ export function childPaths(step: WorkflowStep): WorkflowStep[][] {
     ...(step.branches ?? []).map((branch) => branch.steps),
   ];
 }
+
 export function allSteps(steps: WorkflowStep[]): WorkflowStep[] {
   return steps.flatMap((step) => [step, ...childPaths(step).flatMap(allSteps)]);
 }
+
 export function containsPath(step: WorkflowStep, target: WorkflowStep[]): boolean {
   return childPaths(step).some(
     (path) => path === target || path.some((child) => containsPath(child, target)),
   );
 }
+
 export function parallelPath(
   root: WorkflowStep[],
   target: WorkflowStep[],
@@ -30,11 +34,17 @@ export function parallelPath(
       parallelPath(
         path,
         target,
-        inside || step.type === 'parallel' || step.type === 'decision' || step.type === 'foreach' || step.type === 'guard' || step.type === 'repeat',
+        inside ||
+          step.type === 'parallel' ||
+          step.type === 'decision' ||
+          step.type === 'foreach' ||
+          step.type === 'guard' ||
+          step.type === 'repeat',
       ),
     ),
   );
 }
+
 export function decisionPath(
   root: WorkflowStep[],
   target: WorkflowStep[],
@@ -45,6 +55,7 @@ export function decisionPath(
     childPaths(step).some((path) => decisionPath(path, target, inside || step.type === 'decision')),
   );
 }
+
 export function availableID(candidate: string, ids: Set<string>): string {
   const base = candidate.slice(0, 58) || 'node';
   let id = base,
@@ -53,6 +64,7 @@ export function availableID(candidate: string, ids: Set<string>): string {
   ids.add(id);
   return id;
 }
+
 export function duplicateTree(
   step: WorkflowStep,
   root: WorkflowStep[],
@@ -90,6 +102,7 @@ export function duplicateTree(
 export function rootPaths(definition: WorkflowDefinition): WorkflowStep[][] {
   return [definition.steps, ...(definition.signal_handlers ?? []).map((handler) => handler.steps)];
 }
+
 export function allDefinitionSteps(definition: WorkflowDefinition): WorkflowStep[] {
   return rootPaths(definition).flatMap(allSteps);
 }

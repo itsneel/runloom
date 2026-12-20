@@ -9,6 +9,7 @@ export function sorted<T>(items: T[], key: (item: T) => string | number, ascendi
     return ascending ? result : -result;
   });
 }
+
 export function errorMessage(error: unknown): string {
   const e = error as { error?: { detail?: string }; message?: string };
   return e?.error?.detail || e?.message || 'Unable to complete the request. Please try again.';

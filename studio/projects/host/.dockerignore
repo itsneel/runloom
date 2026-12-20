@@ -1,6 +1,9 @@
 # Allow only build inputs; local caches, screenshots and app configuration stay out.
 **
 !package.json
+!.prettierrc
+!.prettierignore
+!eslint.config.mjs
 !package-lock.json
 !vendor/
 !vendor/*.tgz

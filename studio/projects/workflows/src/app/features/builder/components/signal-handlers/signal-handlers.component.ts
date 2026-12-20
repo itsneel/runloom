@@ -1,4 +1,14 @@
-import { Component, ElementRef, EventEmitter, Input, Output, ViewChild, OnChanges, SimpleChanges, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  EventEmitter,
+  Input,
+  Output,
+  ViewChild,
+  OnChanges,
+  SimpleChanges,
+  signal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { injectDialogs } from '@runloom/studio-platform';
@@ -16,18 +26,19 @@ import { slug } from '../../model/workflow-defaults';
   styleUrl: './signal-handlers.component.scss',
 })
 export class SignalHandlers implements OnChanges {
-  @Input({ required: true }) definition!: WorkflowDefinition;
-  @Input() editable = false;
-  @Input() saving = false;
-  @Output() changed = new EventEmitter<void>();
-  @Input() beginEdit?: () => Promise<WorkflowDefinition | undefined>;
-  @ViewChild('panel') panel?: ElementRef<HTMLDialogElement>;
-  readonly acquiring = signal(false);
-  readonly dialogs = injectDialogs();
-  eventName = '';
-  externalOnly = false;
-  error = '';
-  ngOnChanges(changes: SimpleChanges): void {
+  @Input({ required: true }) public definition!: WorkflowDefinition;
+  @Input() public editable = false;
+  @Input() public saving = false;
+  @Output() public changed = new EventEmitter<void>();
+  @Input() public beginEdit?: () => Promise<WorkflowDefinition | undefined>;
+  @ViewChild('panel') public panel?: ElementRef<HTMLDialogElement>;
+  public readonly acquiring = signal(false);
+  public readonly dialogs = injectDialogs();
+  public eventName = '';
+  public externalOnly = false;
+  public error = '';
+
+  public ngOnChanges(changes: SimpleChanges): void {
     const previous = changes['definition']?.previousValue;
     if (previous && previous.id !== this.definition.id) {
       this.panel?.nativeElement.close();
@@ -37,11 +48,11 @@ export class SignalHandlers implements OnChanges {
     }
   }
 
-  open(): void {
+  public open(): void {
     this.panel?.nativeElement.showModal();
   }
 
-  async startEditing(): Promise<void> {
+  public async startEditing(): Promise<void> {
     if (!this.beginEdit || this.acquiring() || this.saving) return;
     this.acquiring.set(true);
     this.error = '';
@@ -66,7 +77,8 @@ export class SignalHandlers implements OnChanges {
       return 'This signal name already belongs to another handler or wait node.';
     return '';
   }
-  add(): void {
+
+  public add(): void {
     if (!this.editable || this.saving) return;
     const name = this.eventName.trim();
     this.error = this.issue(name);
@@ -93,11 +105,13 @@ export class SignalHandlers implements OnChanges {
     this.changed.emit();
     this.focusHandler(id);
   }
-  edit(handler: WorkflowSignalHandler): void {
+
+  public edit(handler: WorkflowSignalHandler): void {
     this.error = this.issue(handler.signal_name, handler);
     this.changed.emit();
   }
-  async remove(handler: WorkflowSignalHandler): Promise<void> {
+
+  public async remove(handler: WorkflowSignalHandler): Promise<void> {
     if (!this.editable || this.saving) return;
     const definition = this.definition;
     if (
@@ -113,7 +127,8 @@ export class SignalHandlers implements OnChanges {
     );
     this.changed.emit();
   }
-  focusHandler(id: string): void {
+
+  public focusHandler(id: string): void {
     const panel = this.panel?.nativeElement;
     if (!panel) return;
     if (!panel.open) panel.showModal();

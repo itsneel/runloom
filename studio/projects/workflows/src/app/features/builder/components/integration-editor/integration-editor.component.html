@@ -1,36 +1,97 @@
 <p *ngIf="loading" role="status">Loading integrations…</p>
-<div *ngIf="error" role="alert">{{error}} <button type="button" (click)="load()">Retry</button></div>
+<div *ngIf="error" role="alert">
+  {{ error }} <button type="button" (click)="load()">Retry</button>
+</div>
 <fieldset [disabled]="!editable || loading">
-  <label>Operation<select aria-label="Integration operation" [ngModel]="config.operation" (ngModelChange)="select($event)">
-    <option value="">Choose an operation</option>
-    <option *ngIf="config.operation && !selected" [value]="config.operation">{{config.operation}} · unavailable</option>
-    <option *ngFor="let op of operations" [value]="op.id">{{op.provider}} · {{op.name}}</option>
-  </select></label>
+  <label
+    >Operation<select
+      aria-label="Integration operation"
+      [ngModel]="config.operation"
+      (ngModelChange)="select($event)"
+    >
+      <option value="">Choose an operation</option>
+      <option *ngIf="config.operation && !selected" [value]="config.operation">
+        {{ config.operation }} · unavailable
+      </option>
+      <option *ngFor="let op of operations" [value]="op.id">
+        {{ op.provider }} · {{ op.name }}
+      </option>
+    </select></label
+  >
   @if (config.operation === 'slack-send') {
-    <label>Slack connection<select aria-label="Slack connection" [ngModel]="config.connection_id || ''" (ngModelChange)="useConnection($event)">
-      <option value="">{{ config.secret ? 'Using team secret: ' + config.secret : 'Choose a Slack connection' }}</option>
-      <option *ngIf="missingConnection" [value]="config.connection_id">{{config.connection_id}} · unavailable</option>
-      <option *ngFor="let c of connections" [value]="c.id">{{c.name}}</option>
-    </select></label>
+    <label
+      >Slack connection<select
+        aria-label="Slack connection"
+        [ngModel]="config.connection_id || ''"
+        (ngModelChange)="useConnection($event)"
+      >
+        <option value="">
+          {{ config.secret ? 'Using team secret: ' + config.secret : 'Choose a Slack connection' }}
+        </option>
+        <option *ngIf="missingConnection" [value]="config.connection_id">
+          {{ config.connection_id }} · unavailable
+        </option>
+        <option *ngFor="let c of connections" [value]="c.id">{{ c.name }}</option>
+      </select></label
+    >
     @if (config.secret !== undefined && config.connection_id === undefined) {
-      <label>Existing team secret<input aria-label="Existing Slack secret" [(ngModel)]="config.secret" (ngModelChange)="changed.emit()" /></label>
+      <label
+        >Existing team secret<input
+          aria-label="Existing Slack secret"
+          [(ngModel)]="config.secret"
+          (ngModelChange)="changed.emit()"
+      /></label>
     }
     <p>Create a Slack connection in Management → Connections, then refresh the list.</p>
-    <p *ngIf="connectionError" role="alert">{{connectionError}}</p>
+    <p *ngIf="connectionError" role="alert">{{ connectionError }}</p>
     <button type="button" (click)="loadConnections()">Refresh connections</button>
   } @else {
-  <label>Team secret name<input aria-label="Integration secret" [(ngModel)]="config.secret" (ngModelChange)="changed.emit()" placeholder="provider-access-token" /></label>
-  <p>Store the provider access token in Management → Secrets and variables and enter its name here. Never paste tokens into node fields. OAuth sign-in and automatic token refresh are not included; expired tokens must be replaced in the vault.</p>
+    <label
+      >Team secret name<input
+        aria-label="Integration secret"
+        [(ngModel)]="config.secret"
+        (ngModelChange)="changed.emit()"
+        placeholder="provider-access-token"
+    /></label>
+    <p>
+      Store the provider access token in Management → Secrets and variables and enter its name here.
+      Never paste tokens into node fields. OAuth sign-in and automatic token refresh are not
+      included; expired tokens must be replaced in the vault.
+    </p>
   }
   <ng-container *ngIf="selected as op">
-    <p>{{op.description}}</p>
-    <label *ngFor="let parameter of op.parameters">{{parameter.label}}
-      <textarea *ngIf="parameter.type === 'array'; else textParameter" [attr.aria-label]="parameter.label" rows="5" [ngModel]="display(config.parameters[parameter.name])" (ngModelChange)="set(parameter.name, parameter.type, $event)"></textarea>
-      <ng-template #textParameter><input [attr.aria-label]="parameter.label" [ngModel]="display(config.parameters[parameter.name])" (ngModelChange)="set(parameter.name, parameter.type, $event)" /></ng-template>
+    <p>{{ op.description }}</p>
+    <label *ngFor="let parameter of op.parameters"
+      >{{ parameter.label }}
+      <textarea
+        *ngIf="parameter.type === 'array'; else textParameter"
+        [attr.aria-label]="parameter.label"
+        rows="5"
+        [ngModel]="display(config.parameters[parameter.name])"
+        (ngModelChange)="set(parameter.name, parameter.type, $event)"
+      ></textarea>
+      <ng-template #textParameter
+        ><input
+          [attr.aria-label]="parameter.label"
+          [ngModel]="display(config.parameters[parameter.name])"
+          (ngModelChange)="set(parameter.name, parameter.type, $event)"
+      /></ng-template>
     </label>
-    <p *ngIf="op.mutates" class="warning">This operation changes an external system, including during workflow tests. It runs once without automatic retry. A timeout does not prove the action was not applied.</p>
-    <p *ngIf="!op.mutates">List operations return one page only. The provider's next-page token remains in the response; pages are not fetched automatically.</p>
-    <a [href]="op.documentation" target="_blank" rel="noopener noreferrer">Provider documentation</a>
+    <p *ngIf="op.mutates" class="warning">
+      This operation changes an external system, including during workflow tests. It runs once
+      without automatic retry. A timeout does not prove the action was not applied.
+    </p>
+    <p *ngIf="!op.mutates">
+      List operations return one page only. The provider's next-page token remains in the response;
+      pages are not fetched automatically.
+    </p>
+    <a [href]="op.documentation" target="_blank" rel="noopener noreferrer"
+      >Provider documentation</a
+    >
   </ng-container>
-  <p>Read <code>status_code</code> and <code>body</code> from the node output. Requests use fixed public HTTPS endpoints, a 60-second timeout and the existing team-secret and response-redaction controls.</p>
+  <p>
+    Read <code>status_code</code> and <code>body</code> from the node output. Requests use fixed
+    public HTTPS endpoints, a 60-second timeout and the existing team-secret and response-redaction
+    controls.
+  </p>
 </fieldset>

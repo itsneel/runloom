@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loadTypeScript} from './helpers/load-typescript.mjs';
+import { loadTypeScript } from './helpers/load-typescript.mjs';
 
-const {loginLanding} = loadTypeScript(new URL('../src/app/routing/login-landing.ts', import.meta.url));
+const { loginLanding } = loadTypeScript(
+  new URL('../src/app/routing/login-landing.ts', import.meta.url),
+);
 
 test('platform staff and administrators land in the console from generic entry URLs', () => {
   for (const role of ['platform_staff', 'platform_admin']) {
@@ -13,8 +15,15 @@ test('platform staff and administrators land in the console from generic entry U
 });
 
 test('tenant roles and explicit deep links are not redirected', () => {
-  for (const role of ['', 'member', 'admin', 'owner']) assert.equal(loginLanding('/', role), undefined);
-  for (const path of ['/platform/staff', '/platform/organizations', '/management/teams', '/workflows/definitions/abc', '/workflows/projects/abc']) {
+  for (const role of ['', 'member', 'admin', 'owner'])
+    assert.equal(loginLanding('/', role), undefined);
+  for (const path of [
+    '/platform/staff',
+    '/platform/organizations',
+    '/management/teams',
+    '/workflows/definitions/abc',
+    '/workflows/projects/abc',
+  ]) {
     assert.equal(loginLanding(path, 'platform_staff'), undefined);
   }
 });

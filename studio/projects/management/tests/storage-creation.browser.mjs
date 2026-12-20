@@ -8,22 +8,38 @@ const browser = await chromium.launch({
 try {
   for (const role of ['admin', 'editor']) {
     const page = await browser.newPage();
-    await page.route('**/api/**', route => {
+    await page.route('**/api/**', (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path.endsWith('/auth/config')) return route.fulfill({ status: 503, json: {} });
-      if (path.endsWith('/storage-connections')) return route.fulfill({
-        json: { items: [{ id: 'archive', name: 'Archive', provider: 'nfs', container: 'files' }] },
-      });
+      if (path.endsWith('/storage-connections'))
+        return route.fulfill({
+          json: {
+            items: [{ id: 'archive', name: 'Archive', provider: 'nfs', container: 'files' }],
+          },
+        });
       return route.fulfill({ json: { items: [] } });
     });
-    await page.goto(new URL('/management/connections', process.env.RUNLOOM_UI_URL || 'http://localhost:44200').href);
-    await page.waitForFunction(() => window.ng?.getComponent(document.querySelector('app-root'))?.auth.ready());
-    await page.evaluate(role => {
+    await page.goto(
+      new URL('/management/connections', process.env.RUNLOOM_UI_URL || 'http://localhost:44200')
+        .href,
+    );
+    await page.waitForFunction(() =>
+      window.ng?.getComponent(document.querySelector('app-root'))?.auth.ready(),
+    );
+    await page.evaluate((role) => {
       const { auth } = window.ng.getComponent(document.querySelector('app-root'));
       auth.bearer = async () => 'synthetic';
-      auth.profile.set({ user: { id: 'user', email: 'user@example.test' }, organizations: [
-        { id: 'org', name: 'Example', role: 'member', teams: [{ id: 'team', name: 'Team', role }] },
-      ] });
+      auth.profile.set({
+        user: { id: 'user', email: 'user@example.test' },
+        organizations: [
+          {
+            id: 'org',
+            name: 'Example',
+            role: 'member',
+            teams: [{ id: 'team', name: 'Team', role }],
+          },
+        ],
+      });
       auth.organizationId.set('org');
       auth.teamId.set('team');
       auth.signedIn.set(true);
@@ -44,7 +60,9 @@ try {
     }
     await page.close();
   }
-  console.log('PASS storage heading, toolbar placement, permissions and existing connection editing');
+  console.log(
+    'PASS storage heading, toolbar placement, permissions and existing connection editing',
+  );
 } finally {
   await browser.close();
 }

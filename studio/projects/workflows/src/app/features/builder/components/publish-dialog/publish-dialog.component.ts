@@ -10,17 +10,19 @@ export class PublishDialog implements OnDestroy {
   @ViewChild('message') private message!: ElementRef<HTMLInputElement>;
   private resolve?: (value: string | null) => void;
 
-  ask(initial: string): Promise<string | null> {
+  public ask(initial: string): Promise<string | null> {
     if (this.resolve) return Promise.resolve(null);
     const field = this.message.nativeElement;
     field.value = initial;
     field.setCustomValidity('');
     this.dialog.nativeElement.showModal();
     field.select();
-    return new Promise(resolve => { this.resolve = resolve; });
+    return new Promise((resolve) => {
+      this.resolve = resolve;
+    });
   }
 
-  submit(event: Event): void {
+  public submit(event: Event): void {
     event.preventDefault();
     const field = this.message.nativeElement;
     const value = field.value.trim();
@@ -32,11 +34,13 @@ export class PublishDialog implements OnDestroy {
     this.finish(value);
   }
 
-  finish(value: string | null): void {
+  public finish(value: string | null): void {
     this.dialog.nativeElement.close();
     this.resolve?.(value);
     this.resolve = undefined;
   }
 
-  ngOnDestroy(): void { this.resolve?.(null); }
+  public ngOnDestroy(): void {
+    this.resolve?.(null);
+  }
 }

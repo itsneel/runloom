@@ -3,6 +3,7 @@ interface OrganizationChoice {
   name: string;
   parent_id?: string;
 }
+
 export function organizationOptions(
   organizations: OrganizationChoice[],
   selectedID: string,
@@ -11,6 +12,7 @@ export function organizationOptions(
   if (!selected) return [];
   const familyID = selected.parent_id || selected.id;
   const byID = new Map(organizations.map((org) => [org.id, org]));
+
   const rootName = (org: OrganizationChoice) => byID.get(org.parent_id || '')?.name || org.name;
   return [...organizations]
     .filter((org) => org.id === familyID || org.parent_id === familyID)

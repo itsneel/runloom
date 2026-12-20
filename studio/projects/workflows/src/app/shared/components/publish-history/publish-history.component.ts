@@ -9,18 +9,23 @@ import type { DefinitionCommit, DefinitionHistory } from '../../../core/models/w
   styleUrl: './publish-history.component.scss',
 })
 export class PublishHistoryComponent implements OnChanges {
-  @Input({ required: true }) history!: DefinitionHistory;
-  @Input() inDialog = false;
-  @Output() inspectVersion = new EventEmitter<number>();
-  releases: { version: number; retired: boolean; commit?: DefinitionCommit }[] = [];
+  @Input({ required: true }) public history!: DefinitionHistory;
+  @Input() public inDialog = false;
+  @Output() public inspectVersion = new EventEmitter<number>();
+  public releases: { version: number; retired: boolean; commit?: DefinitionCommit }[] = [];
 
-  ngOnChanges(): void {
+  public ngOnChanges(): void {
     const commits = new Map<number, DefinitionCommit>();
     for (const commit of [...(this.history.commits ?? []), ...(this.history.publishes ?? [])]) {
-      if (commit.kind === 'publish' && commit.published_version) commits.set(commit.published_version, commit);
-    };
+      if (commit.kind === 'publish' && commit.published_version)
+        commits.set(commit.published_version, commit);
+    }
     this.releases = [...(this.history.published_versions ?? [])]
       .sort((a, b) => b - a)
-      .map(version => ({ version, retired: !!this.history.retired, commit: commits.get(version) }));
+      .map((version) => ({
+        version,
+        retired: !!this.history.retired,
+        commit: commits.get(version),
+      }));
   }
 }

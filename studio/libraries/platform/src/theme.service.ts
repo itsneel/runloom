@@ -2,20 +2,25 @@ import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 const storageKey = 'runloom.theme';
+
 const normalize = (value: string | null): ThemePreference =>
   value === 'light' || value === 'dark' ? value : 'system';
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
   private readonly media = window.matchMedia('(prefers-color-scheme: dark)');
-  readonly preference = signal<ThemePreference>('system');
-  readonly resolved = signal<'light' | 'dark'>('light');
+  public readonly preference = signal<ThemePreference>('system');
+  public readonly resolved = signal<'light' | 'dark'>('light');
   private frame = 0;
 
-  constructor() {
-    try { this.preference.set(normalize(localStorage.getItem(storageKey))); } catch {}
+  public constructor() {
+    try {
+      this.preference.set(normalize(localStorage.getItem(storageKey)));
+    } catch {}
     this.apply();
+
     const systemChanged = () => this.apply();
+
     const storageChanged = (event: StorageEvent) => {
       if (event.key === storageKey || event.key === null) {
         this.preference.set(normalize(event.newValue));
@@ -32,15 +37,21 @@ export class ThemeService {
     });
   }
 
-  setPreference(value: ThemePreference): void {
+  public setPreference(value: ThemePreference): void {
     this.preference.set(normalize(value));
-    try { localStorage.setItem(storageKey, this.preference()); } catch {}
+    try {
+      localStorage.setItem(storageKey, this.preference());
+    } catch {}
     this.apply();
   }
 
   private apply(): void {
-    const theme = this.preference() === 'system'
-      ? (this.media.matches ? 'dark' : 'light') : this.preference() as 'light' | 'dark';
+    const theme =
+      this.preference() === 'system'
+        ? this.media.matches
+          ? 'dark'
+          : 'light'
+        : (this.preference() as 'light' | 'dark');
     this.resolved.set(theme);
     const root = document.documentElement;
     if (root.dataset['theme'] !== theme) {

@@ -24,26 +24,30 @@ interface OrganizationContext {
   markForCheck(): void;
 }
 export class OrganizationWorkspace {
-  options?: CreationOptions;
-  hierarchy?: Hierarchy;
-  name = '';
-  parent = '';
-  rename = '';
+  public options?: CreationOptions;
+  public hierarchy?: Hierarchy;
+  public name = '';
+  public parent = '';
+  public rename = '';
   private baseline = '';
   private generation = 0;
-  busy = false;
-  loading = false;
-  error = '';
-  notice = '';
-  confirmedExit = false;
-  constructor(private readonly context: OrganizationContext) {}
-  get dirty(): boolean {
+  public busy = false;
+  public loading = false;
+  public error = '';
+  public notice = '';
+  public confirmedExit = false;
+
+  public constructor(private readonly context: OrganizationContext) {}
+
+  public get dirty(): boolean {
     return this.busy || !!this.name.trim() || this.rename !== this.baseline;
   }
-  get current(): OrganizationSummary | undefined {
+
+  public get current(): OrganizationSummary | undefined {
     return this.context.organization();
   }
-  async load(): Promise<void> {
+
+  public async load(): Promise<void> {
     const generation = ++this.generation;
     this.busy = false;
     this.name = '';
@@ -75,10 +79,12 @@ export class OrganizationWorkspace {
       this.context.markForCheck();
     }
   }
-  destroy(): void {
+
+  public destroy(): void {
     this.generation++;
   }
-  async confirmDiscard(): Promise<boolean> {
+
+  public async confirmDiscard(): Promise<boolean> {
     if (this.busy) return false;
     if (!this.dirty) return true;
     const generation = this.generation,
@@ -90,13 +96,15 @@ export class OrganizationWorkspace {
       snapshot === JSON.stringify([this.name, this.rename])
     );
   }
-  async switchTo(org: OrganizationSummary): Promise<void> {
+
+  public async switchTo(org: OrganizationSummary): Promise<void> {
     if (!org.role || !(await this.confirmDiscard())) return;
     this.name = '';
     this.rename = this.baseline;
     await this.context.selectOrganization(org.id);
   }
-  async create(): Promise<void> {
+
+  public async create(): Promise<void> {
     if (this.busy || !this.options?.can_create) return;
     if (!this.parent && !this.options.can_create_root) {
       this.error = 'You can only create a child within your organization family.';
@@ -133,7 +141,8 @@ export class OrganizationWorkspace {
       this.context.markForCheck();
     }
   }
-  async saveName(): Promise<void> {
+
+  public async saveName(): Promise<void> {
     if (this.busy || !this.current || !['owner', 'admin'].includes(this.current.role || '')) return;
     const generation = this.generation,
       id = this.current.id;
@@ -160,6 +169,7 @@ export class OrganizationWorkspace {
       this.context.markForCheck();
     }
   }
+
   private async loadHierarchy(): Promise<void> {
     const generation = this.generation,
       id = this.current?.id;

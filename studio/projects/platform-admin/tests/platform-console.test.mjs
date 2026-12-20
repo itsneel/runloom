@@ -5,12 +5,14 @@ import { loadTypeScript } from './helpers/load-typescript.mjs';
 
 const signal = (initial) => {
   let value = initial;
+
   const read = () => value;
   read.set = (next) => {
     value = next;
   };
   return read;
 };
+
 const load = () =>
   loadTypeScript(
     new URL('../src/app/features/platform/state/platform-console.ts', import.meta.url),

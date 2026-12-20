@@ -9,6 +9,7 @@ import { renderMarkdown } from '../scripts/markdown.mjs';
 import { safeStudioUrl } from '../src/app/core/settings/destination.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
 const read = (file) => fs.readFile(path.join(root, file), 'utf8');
 const pages = JSON.parse(await read('content/pages.json'));
 

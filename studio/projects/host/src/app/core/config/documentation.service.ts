@@ -21,9 +21,10 @@ export function documentationOrigin(value: unknown): string | undefined {
 
 @Injectable({ providedIn: 'root' })
 export class DocumentationService {
-  readonly url = signal('http://localhost:4400');
-  readonly reviewDashboardEnabled = signal(false);
-  constructor() {
+  public readonly url = signal('http://localhost:4400');
+  public readonly reviewDashboardEnabled = signal(false);
+
+  public constructor() {
     void fetch('/documentation.json', { cache: 'no-store', credentials: 'omit' })
       .then((response) => (response.ok ? response.json() : undefined))
       .then((config) => {

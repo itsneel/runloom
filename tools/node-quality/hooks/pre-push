@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+if test -f tools/node-quality/run.mjs; then
+  if ! test -x tools/node-quality/node_modules/.bin/eslint; then
+    echo "Run make setup-node-quality in this worktree before committing or pushing." >&2
+    exit 1
+  fi
+  exec node tools/node-quality/run.mjs push
+fi

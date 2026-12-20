@@ -16,35 +16,39 @@ export class ArticleComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly meta = inject(Meta);
-  readonly page = signal<PageMeta>(inject(ActivatedRoute).snapshot.data['page']);
-  readonly article = signal<Article>(inject(ActivatedRoute).snapshot.data['article']);
+  public readonly page = signal<PageMeta>(inject(ActivatedRoute).snapshot.data['page']);
+  public readonly article = signal<Article>(inject(ActivatedRoute).snapshot.data['article']);
   private readonly sanitizer = inject(DomSanitizer);
   // Only build-generated HTML, sanitized by scripts/markdown.mjs, enters this binding.
   // Angular's generic sanitizer otherwise strips the generated heading IDs and buttons.
   // Never use this binding with live API responses, URL inputs or unsanitized Markdown.
-  readonly rendered = computed(() => this.sanitizer.bypassSecurityTrustHtml(this.article().html));
-  readonly renderedReference = computed(() =>
+  public readonly rendered = computed(() =>
+    this.sanitizer.bypassSecurityTrustHtml(this.article().html),
+  );
+  public readonly renderedReference = computed(() =>
     this.sanitizer.bypassSecurityTrustHtml(this.article().reference?.html || ''),
   );
-  readonly referenceOpen = signal(false);
-  readonly headings = computed(() => [
+  public readonly referenceOpen = signal(false);
+  public readonly headings = computed(() => [
     ...this.article().headings,
     ...(this.referenceOpen() ? this.article().reference?.headings || [] : []),
   ]);
-  readonly copied = signal('');
-  readonly activeHeading = signal('');
-  readonly browser = signal(false);
+  public readonly copied = signal('');
+  public readonly activeHeading = signal('');
+  public readonly browser = signal(false);
   private observer?: IntersectionObserver;
   private frame?: number;
   private copyTimer?: ReturnType<typeof setTimeout>;
-  get previous(): PageMeta | undefined {
+
+  public get previous(): PageMeta | undefined {
     return pages[pages.findIndex((p) => p.slug === this.page().slug) - 1];
   }
-  get next(): PageMeta | undefined {
+
+  public get next(): PageMeta | undefined {
     return pages[pages.findIndex((p) => p.slug === this.page().slug) + 1];
   }
 
-  constructor() {
+  public constructor() {
     const destroy = inject(DestroyRef);
     inject(ActivatedRoute)
       .data.pipe(takeUntilDestroyed(destroy))
@@ -81,10 +85,12 @@ export class ArticleComponent {
       if (this.frame) cancelAnimationFrame(this.frame);
     });
   }
-  toggleReference(event: Event): void {
+
+  public toggleReference(event: Event): void {
     this.referenceOpen.set((event.target as HTMLDetailsElement).open);
     if (this.browser()) this.observeHeadings();
   }
+
   private observeHeadings(): void {
     this.observer?.disconnect();
     this.activeHeading.set(this.article().headings[0]?.id || '');
@@ -99,7 +105,8 @@ export class ArticleComponent {
       .querySelectorAll('.prose h2, .prose h3')
       .forEach((heading) => this.observer?.observe(heading));
   }
-  async interact(event: MouseEvent): Promise<void> {
+
+  public async interact(event: MouseEvent): Promise<void> {
     const target = event.target as HTMLElement;
     const button = target.closest<HTMLButtonElement>('button[data-copy]');
     if (button) {

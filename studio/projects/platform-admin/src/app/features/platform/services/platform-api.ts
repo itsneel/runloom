@@ -84,13 +84,16 @@ export interface SystemHistory {
 @Injectable({ providedIn: 'root' })
 export class PlatformApi {
   private readonly auth = inject(AuthService);
-  list<T>(kind: string, offset: number): Promise<Page<T>> {
+
+  public list<T>(kind: string, offset: number): Promise<Page<T>> {
     return this.auth.request('/api/v1/platform/' + kind + '?limit=25&offset=' + offset);
   }
-  systemSchedules(offset: number): Promise<SystemSchedules> {
+
+  public systemSchedules(offset: number): Promise<SystemSchedules> {
     return this.auth.request('/api/v1/platform/system-workflows?offset=' + offset);
   }
-  systemRuns(team: string, window: string, before?: string): Promise<SystemHistory> {
+
+  public systemRuns(team: string, window: string, before?: string): Promise<SystemHistory> {
     const query =
       '?window=' +
       encodeURIComponent(window) +
@@ -99,24 +102,30 @@ export class PlatformApi {
       '/api/v1/platform/system-workflows/' + encodeURIComponent(team) + '/runs' + query,
     );
   }
-  health(): Promise<Health> {
+
+  public health(): Promise<Health> {
     return this.auth.request('/api/v1/platform/health');
   }
-  organizationSettings(maxChildren?: number): Promise<{ max_children: number; maximum: number }> {
+
+  public organizationSettings(
+    maxChildren?: number,
+  ): Promise<{ max_children: number; maximum: number }> {
     return this.auth.request(
       '/api/v1/platform/organization-settings',
       maxChildren === undefined ? undefined : { max_children: maxChildren },
       maxChildren === undefined ? 'GET' : 'PUT',
     );
   }
-  organizationLimit(id: string, maxChildren?: number): Promise<OrganizationChildPolicy> {
+
+  public organizationLimit(id: string, maxChildren?: number): Promise<OrganizationChildPolicy> {
     return this.auth.request(
       '/api/v1/platform/organizations/' + encodeURIComponent(id) + '/child-limit',
       maxChildren === undefined ? undefined : { max_children: maxChildren },
       maxChildren === undefined ? 'DELETE' : 'PUT',
     );
   }
-  assign(email: string, role: string, reason: string): Promise<unknown> {
+
+  public assign(email: string, role: string, reason: string): Promise<unknown> {
     return this.auth.request('/api/v1/platform/staff', { email, role, reason }, 'PUT');
   }
 }

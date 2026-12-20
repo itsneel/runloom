@@ -5,8 +5,10 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+
 const inside = (path) =>
   !relative(root, path).startsWith('..') && !isAbsolute(relative(root, path));
+
 function walk(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory() ? walk(resolve(dir, entry.name)) : [resolve(dir, entry.name)],
@@ -46,6 +48,7 @@ for (const entry of readdirSync(sourceRoot, { withFileTypes: true })) {
 }
 for (const file of walk(resolve(root, 'src')).filter((file) => file.endsWith('.ts'))) {
   const ast = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+
   function visit(node) {
     const moduleSpecifier =
       ts.isImportDeclaration(node) || ts.isExportDeclaration(node)

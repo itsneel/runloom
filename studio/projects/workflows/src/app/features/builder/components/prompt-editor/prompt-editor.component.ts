@@ -14,7 +14,11 @@ import { FormsModule } from '@angular/forms';
 import { WorkspaceBridge, injectDialogs } from '@runloom/studio-platform';
 import { WorkflowApiService } from '../../../../core/api/workflow-api.service';
 import { VariableEditor } from '../../../../shared/components/variable-editor/variable-editor.component';
-import type { PromptEntry, PromptVariable, VariableHint } from '../../../../core/models/prompt.types';
+import type {
+  PromptEntry,
+  PromptVariable,
+  VariableHint,
+} from '../../../../core/models/prompt.types';
 import type { WorkflowDefinition, WorkflowStep } from '../../../../core/models/workflow.types';
 
 @Component({
@@ -24,28 +28,29 @@ import type { WorkflowDefinition, WorkflowStep } from '../../../../core/models/w
   styleUrl: './prompt-editor.component.scss',
 })
 export class PromptEditor implements OnChanges, OnDestroy {
-  @Input({ required: true }) step!: WorkflowStep;
-  @Input({ required: true }) definition!: WorkflowDefinition;
-  @Input() editable = false;
-  @Output() changed = new EventEmitter<void>();
-  @Output() runCreated = new EventEmitter<string>();
+  @Input({ required: true }) public step!: WorkflowStep;
+  @Input({ required: true }) public definition!: WorkflowDefinition;
+  @Input() public editable = false;
+  @Output() public changed = new EventEmitter<void>();
+  @Output() public runCreated = new EventEmitter<string>();
   private readonly api = inject(WorkflowApiService);
   private readonly dialogs = injectDialogs();
   private readonly cdr = inject(ChangeDetectorRef);
   private generation = 0;
-  hints: VariableHint[] = [];
-  entries: PromptEntry[] = [];
-  history: PromptEntry[] = [];
-  selected = '';
-  entry?: PromptEntry;
-  libraryOpen = false;
-  busy = false;
-  samples = '{}';
-  preview = '';
-  error = '';
-  status = '';
-  types = ['string', 'number', 'integer', 'boolean', 'object', 'array'];
-  ngOnChanges(changes: SimpleChanges): void {
+  public hints: VariableHint[] = [];
+  public entries: PromptEntry[] = [];
+  public history: PromptEntry[] = [];
+  public selected = '';
+  public entry?: PromptEntry;
+  public libraryOpen = false;
+  public busy = false;
+  public samples = '{}';
+  public preview = '';
+  public error = '';
+  public status = '';
+  public types = ['string', 'number', 'integer', 'boolean', 'object', 'array'];
+
+  public ngOnChanges(changes: SimpleChanges): void {
     if (!changes['step'] && !changes['definition']) return;
     this.generation++;
     this.error = '';
@@ -55,13 +60,16 @@ export class PromptEditor implements OnChanges, OnDestroy {
     this.history = [];
     void this.refreshHints();
   }
-  ngOnDestroy(): void {
+
+  public ngOnDestroy(): void {
     this.generation++;
   }
-  get locked(): boolean {
+
+  public get locked(): boolean {
     return !this.editable || !!this.step.prompt_ref;
   }
-  get templateHints(): VariableHint[] {
+
+  public get templateHints(): VariableHint[] {
     return (this.step.prompt_template?.variables || []).map((v) => ({
       path: 'vars.' + v.name,
       type: v.type,
@@ -69,7 +77,8 @@ export class PromptEditor implements OnChanges, OnDestroy {
       description: v.description || '',
     }));
   }
-  async refreshHints(): Promise<void> {
+
+  public async refreshHints(): Promise<void> {
     const generation = this.generation;
     try {
       const hints = await this.api.variables(this.definition, this.step.id);
@@ -80,25 +89,30 @@ export class PromptEditor implements OnChanges, OnDestroy {
       this.cdr.markForCheck();
     }
   }
-  change(): void {
+
+  public change(): void {
     this.preview = '';
     this.changed.emit();
   }
-  legacy(field: 'prompt' | 'system_prompt', value: string): void {
+
+  public legacy(field: 'prompt' | 'system_prompt', value: string): void {
     if (!this.editable) return;
     this.step[field] = value;
     this.change();
   }
-  text(field: 'text' | 'instructions', value: string): void {
+
+  public text(field: 'text' | 'instructions', value: string): void {
     if (this.locked) return;
     this.step.prompt_template![field] = value;
     this.change();
   }
-  convert(): void {
+
+  public convert(): void {
     if (!this.editable) return;
     const variables: PromptVariable[] = [],
       mappings: Record<string, unknown> = {},
       names = new Map<string, string>();
+
     const convert = (text: string) =>
       text.replace(/\$\{([a-zA-Z0-9_.-]+)\}/g, (token, path: string) => {
         let name = names.get(path);
@@ -125,12 +139,14 @@ export class PromptEditor implements OnChanges, OnDestroy {
     delete this.step.system_prompt;
     this.change();
   }
-  detach(): void {
+
+  public detach(): void {
     if (!this.editable) return;
     delete this.step.prompt_ref;
     this.change();
   }
-  addVariable(): void {
+
+  public addVariable(): void {
     if (this.locked) return;
     const vars = this.step.prompt_template!.variables;
     let n = vars.length + 1;
@@ -138,7 +154,8 @@ export class PromptEditor implements OnChanges, OnDestroy {
     vars.push({ name: 'value' + n, type: 'string', required: true });
     this.change();
   }
-  removeVariable(v: PromptVariable): void {
+
+  public removeVariable(v: PromptVariable): void {
     if (this.locked) return;
     this.step.prompt_template!.variables = this.step.prompt_template!.variables.filter(
       (x) => x !== v,
@@ -146,7 +163,8 @@ export class PromptEditor implements OnChanges, OnDestroy {
     delete this.step.prompt_inputs?.[v.name];
     this.change();
   }
-  rename(v: PromptVariable, name: string): void {
+
+  public rename(v: PromptVariable, name: string): void {
     if (this.locked) return;
     const old = v.name;
     v.name = name;
@@ -160,11 +178,13 @@ export class PromptEditor implements OnChanges, OnDestroy {
     }
     this.change();
   }
-  mapping(v: PromptVariable): string {
+
+  public mapping(v: PromptVariable): string {
     const value = this.step.prompt_inputs?.[v.name];
     return value === undefined ? '' : typeof value === 'string' ? value : JSON.stringify(value);
   }
-  setMapping(v: PromptVariable, text: string): void {
+
+  public setMapping(v: PromptVariable, text: string): void {
     if (!this.editable) return;
     this.error = '';
     const inputs = (this.step.prompt_inputs ||= {});
@@ -184,14 +204,16 @@ export class PromptEditor implements OnChanges, OnDestroy {
         'Use JSON for non-string literal values, or insert a complete variable reference.';
     }
   }
-  defaultText(v: PromptVariable): string {
+
+  public defaultText(v: PromptVariable): string {
     return v.default === undefined
       ? ''
       : typeof v.default === 'string'
         ? v.default
         : JSON.stringify(v.default);
   }
-  setDefault(v: PromptVariable, text: string): void {
+
+  public setDefault(v: PromptVariable, text: string): void {
     if (this.locked) return;
     try {
       if (!text && v.type !== 'string') delete v.default;
@@ -204,7 +226,8 @@ export class PromptEditor implements OnChanges, OnDestroy {
       this.error = 'Non-string defaults must be valid JSON matching the input type.';
     }
   }
-  async task(work: () => Promise<void>): Promise<void> {
+
+  public async task(work: () => Promise<void>): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     this.error = '';
@@ -223,14 +246,16 @@ export class PromptEditor implements OnChanges, OnDestroy {
       this.cdr.markForCheck();
     }
   }
-  async openLibrary(): Promise<void> {
+
+  public async openLibrary(): Promise<void> {
     this.libraryOpen = !this.libraryOpen;
     if (this.libraryOpen)
       await this.task(async () => {
         this.entries = await this.api.prompts();
       });
   }
-  async selectLibrary(id: string): Promise<void> {
+
+  public async selectLibrary(id: string): Promise<void> {
     this.selected = id;
     this.entry = undefined;
     this.history = [];
@@ -244,7 +269,8 @@ export class PromptEditor implements OnChanges, OnDestroy {
       this.history = await this.api.promptHistory(id);
     });
   }
-  async useVersion(version: number): Promise<void> {
+
+  public async useVersion(version: number): Promise<void> {
     if (!this.editable || !this.selected || version < 1) return;
     const step = this.step,
       generation = this.generation,
@@ -264,7 +290,8 @@ export class PromptEditor implements OnChanges, OnDestroy {
       this.status = `Pinned ${e.name} v${e.version}. Map its inputs below.`;
     });
   }
-  async copyDraft(e: PromptEntry): Promise<void> {
+
+  public async copyDraft(e: PromptEntry): Promise<void> {
     const generation = this.generation;
     if (
       !this.editable ||
@@ -286,8 +313,12 @@ export class PromptEditor implements OnChanges, OnDestroy {
     this.change();
   }
   private readonly bridge = inject(WorkspaceBridge);
-  async manageLibrary(): Promise<void> { await this.bridge.host?.openManagement('prompts'); }
-  async render(test: boolean): Promise<void> {
+
+  public async manageLibrary(): Promise<void> {
+    await this.bridge.host?.openManagement('prompts');
+  }
+
+  public async render(test: boolean): Promise<void> {
     if (!this.editable || !this.step.prompt_template) return;
     const generation = this.generation;
     if (

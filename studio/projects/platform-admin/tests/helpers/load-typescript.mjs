@@ -7,6 +7,7 @@ import ts from 'typescript';
 // Project-local loader: real feature modules, explicit infrastructure substitutes.
 export function loadTypeScript(entry, { modules = {}, globals = {} } = {}) {
   const cache = new Map();
+
   function load(file) {
     if (cache.has(file)) return cache.get(file);
     const exports = {};

@@ -15,66 +15,81 @@ type Section = 'Overview' | 'Security' | 'Sessions' | 'My access';
   styleUrl: './account.component.scss',
 })
 export class AccountComponent {
-  readonly auth = inject(AuthService);
-  readonly accountSettings = inject(AccountSettings);
-  readonly provider = inject(AccountProvider);
+  public readonly auth = inject(AuthService);
+  public readonly accountSettings = inject(AccountSettings);
+  public readonly provider = inject(AccountProvider);
   private readonly dialogs = injectDialogs();
-  readonly sections: Section[] = ['Overview', 'Security', 'Sessions', 'My access'];
-  readonly section = signal<Section>('Overview');
-  readonly account = signal<AccountDetails | null>(null);
-  readonly devices = signal<AccountDevice[]>([]);
-  readonly sessions = computed(() => this.devices().flatMap(device =>
-    device.sessions.map(session => ({ ...session, os: device.os }))));
-  readonly currentSession = computed(() => this.sessions().find(s => s.current));
-  readonly hasOtherSessions = computed(() => this.sessions().some(s => !s.current));
-  async recover(): Promise<void> {
-    if (await this.canLeave()) { this.resetFields(); this.auth.forgotPassword(); }
-  }
-  readonly loadingProfile = signal(true);
-  readonly loadingSessions = signal(false);
-  readonly busy = signal(false);
-  readonly profileError = signal('');
-  readonly sessionError = signal('');
-  readonly notice = signal('');
-  readonly password = signal<{ local: boolean; created?: number } | undefined>(undefined);
-  firstName = '';
-  lastName = '';
+  public readonly sections: Section[] = ['Overview', 'Security', 'Sessions', 'My access'];
+  public readonly section = signal<Section>('Overview');
+  public readonly account = signal<AccountDetails | null>(null);
+  public readonly devices = signal<AccountDevice[]>([]);
+  public readonly sessions = computed(() =>
+    this.devices().flatMap((device) =>
+      device.sessions.map((session) => ({ ...session, os: device.os })),
+    ),
+  );
+  public readonly currentSession = computed(() => this.sessions().find((s) => s.current));
+  public readonly hasOtherSessions = computed(() => this.sessions().some((s) => !s.current));
 
-  constructor() {
+  public async recover(): Promise<void> {
+    if (await this.canLeave()) {
+      this.resetFields();
+      this.auth.forgotPassword();
+    }
+  }
+  public readonly loadingProfile = signal(true);
+  public readonly loadingSessions = signal(false);
+  public readonly busy = signal(false);
+  public readonly profileError = signal('');
+  public readonly sessionError = signal('');
+  public readonly notice = signal('');
+  public readonly password = signal<{ local: boolean; created?: number } | undefined>(undefined);
+  public firstName = '';
+  public lastName = '';
+
+  public constructor() {
     void this.loadProfile();
     void this.loadSessions();
-    void this.provider.passwordInfo().then(p => this.password.set(p)).catch(() => {});
+    void this.provider
+      .passwordInfo()
+      .then((p) => this.password.set(p))
+      .catch(() => {});
   }
 
-  get changed(): boolean {
+  public get changed(): boolean {
     const a = this.account();
     return !!a && ((a.firstName ?? '') !== this.firstName || (a.lastName ?? '') !== this.lastName);
   }
 
-  attribute(name: string) {
-    return this.account()?.userProfileMetadata?.attributes.find(a => a.name === name);
+  public attribute(name: string) {
+    return this.account()?.userProfileMetadata?.attributes.find((a) => a.name === name);
   }
 
   @HostListener('window:beforeunload', ['$event'])
-  beforeUnload(event: BeforeUnloadEvent): void {
-    if (this.changed) { event.preventDefault(); event.returnValue = ''; }
+  public beforeUnload(event: BeforeUnloadEvent): void {
+    if (this.changed) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 
-  async canLeave(): Promise<boolean> {
+  public async canLeave(): Promise<boolean> {
     if (this.busy()) return false;
     if (!this.changed) return true;
     return this.dialogs.confirm('Leave without saving your name changes?', {
-      title: 'Discard account changes?', confirmText: 'Discard changes', cancelText: 'Keep editing',
+      title: 'Discard account changes?',
+      confirmText: 'Discard changes',
+      cancelText: 'Keep editing',
     });
   }
 
-  async canLeaveForLogout(): Promise<boolean> {
+  public async canLeaveForLogout(): Promise<boolean> {
     if (!(await this.canLeave())) return false;
     this.resetFields();
     return true;
   }
 
-  async select(section: Section): Promise<void> {
+  public async select(section: Section): Promise<void> {
     if (section === this.section() || !(await this.canLeave())) return;
     this.resetFields();
     this.notice.set('');
@@ -87,18 +102,22 @@ export class AccountComponent {
     this.lastName = this.account()?.lastName ?? '';
   }
 
-  async loadProfile(): Promise<void> {
+  public async loadProfile(): Promise<void> {
     this.loadingProfile.set(true);
     this.profileError.set('');
     try {
       this.account.set(await this.provider.details());
       this.resetFields();
     } catch {
-      this.profileError.set('Studio could not load your provider profile. You can open it directly.');
-    } finally { this.loadingProfile.set(false); }
+      this.profileError.set(
+        'Studio could not load your provider profile. You can open it directly.',
+      );
+    } finally {
+      this.loadingProfile.set(false);
+    }
   }
 
-  async save(): Promise<void> {
+  public async save(): Promise<void> {
     const a = this.account();
     if (!a || !this.changed || this.busy()) return;
     this.busy.set(true);
@@ -108,40 +127,66 @@ export class AccountComponent {
       await this.provider.saveName(a, this.firstName, this.lastName);
       this.account.set({ ...a, firstName: this.firstName, lastName: this.lastName });
       const name = [this.firstName, this.lastName].filter(Boolean).join(' ');
-      this.auth.profile.update(profile => profile ? { ...profile, user: { ...profile.user, name } } : profile);
+      this.auth.profile.update((profile) =>
+        profile ? { ...profile, user: { ...profile.user, name } } : profile,
+      );
       this.notice.set('Name saved.');
     } catch {
-      this.profileError.set('Your name could not be saved. Check the fields or edit your profile at your sign-in provider.');
-    } finally { this.busy.set(false); }
+      this.profileError.set(
+        'Your name could not be saved. Check the fields or edit your profile at your sign-in provider.',
+      );
+    } finally {
+      this.busy.set(false);
+    }
   }
 
-  async loadSessions(): Promise<void> {
+  public async loadSessions(): Promise<void> {
     if (this.loadingSessions()) return;
     this.loadingSessions.set(true);
     this.sessionError.set('');
-    try { this.devices.set(await this.provider.devices()); }
-    catch {
+    try {
+      this.devices.set(await this.provider.devices());
+    } catch {
       this.devices.set([]);
-      this.sessionError.set('Studio could not load your sessions. You can manage them at your sign-in provider.');
-    } finally { this.loadingSessions.set(false); }
+      this.sessionError.set(
+        'Studio could not load your sessions. You can manage them at your sign-in provider.',
+      );
+    } finally {
+      this.loadingSessions.set(false);
+    }
   }
 
-  async signOut(id?: string): Promise<void> {
+  public async signOut(id?: string): Promise<void> {
     if (this.busy() || this.loadingSessions()) return;
-    const session = this.sessions().find(s => s.id === id);
+    const session = this.sessions().find((s) => s.id === id);
     if (id && !session) return;
-    if (!await this.dialogs.confirm(id ? 'End this sign-in session?' : 'Sign out every other device and keep this session open?', {
-      title: id ? 'Sign out this session?' : 'Sign out other sessions?', confirmText: 'Sign out',
-    })) return;
+    if (
+      !(await this.dialogs.confirm(
+        id
+          ? 'End this sign-in session?'
+          : 'Sign out every other device and keep this session open?',
+        {
+          title: id ? 'Sign out this session?' : 'Sign out other sessions?',
+          confirmText: 'Sign out',
+        },
+      ))
+    )
+      return;
     this.busy.set(true);
     this.notice.set('');
     this.sessionError.set('');
     try {
-      if (session?.current) { await this.auth.logout(); return; }
+      if (session?.current) {
+        await this.auth.logout();
+        return;
+      }
       await this.provider.signOutOtherSessions(id);
       await this.loadSessions();
       this.notice.set(id ? 'Session signed out.' : 'Other sessions signed out.');
-    } catch { this.sessionError.set('Sign-out failed. Refresh sessions and try again.'); }
-    finally { this.busy.set(false); }
+    } catch {
+      this.sessionError.set('Sign-out failed. Refresh sessions and try again.');
+    } finally {
+      this.busy.set(false);
+    }
   }
 }

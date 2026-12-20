@@ -12,39 +12,54 @@ import { PlatformNavigation } from './components/platform-navigation/platform-na
 
 @Component({
   selector: 'runloom-platform-console',
-  imports: [CommonModule, FormsModule, Notice, OrganizationLimit, PlatformNavigation, WorkflowStorage, SystemWorkflows],
+  imports: [
+    CommonModule,
+    FormsModule,
+    Notice,
+    OrganizationLimit,
+    PlatformNavigation,
+    WorkflowStorage,
+    SystemWorkflows,
+  ],
   templateUrl: './platform-console.component.html',
   styleUrl: './platform-console.component.scss',
 })
 export class PlatformConsole {
-  readonly access = inject(PlatformAccess);
-  readonly auth = inject(AuthService);
+  public readonly access = inject(PlatformAccess);
+  public readonly auth = inject(AuthService);
   private readonly api = inject(PlatformApi);
-  readonly state = new PlatformConsoleState(this.api);
-  readonly section = signal('health');
-  @ViewChild('content') content?: ElementRef<HTMLElement>;
-  navigationOpen = false;
-  get pageTitle(): string {
+  public readonly state = new PlatformConsoleState(this.api);
+  public readonly section = signal('health');
+  @ViewChild('content') public content?: ElementRef<HTMLElement>;
+  public navigationOpen = false;
+
+  public get pageTitle(): string {
     return (
       this.sections.find((section) => section.id === this.section())?.label || 'Platform console'
     );
   }
-  @Input() set platformSection(value: string) {
+
+  @Input() public set platformSection(value: string) {
     this.section.set(value || 'health');
     this.state.clear();
     this.content?.nativeElement.scrollTo(0, 0);
     void this.refresh();
   }
-  readonly loadingAccess = signal(true);
-  readonly saving = signal(false);
-  email = '';
-  role = 'platform_staff';
-  reason = '';
-  maxChildren = 2;
+  public readonly loadingAccess = signal(true);
+  public readonly saving = signal(false);
+  public email = '';
+  public role = 'platform_staff';
+  public reason = '';
+  public maxChildren = 2;
   private generation = 0;
-  readonly sections = [
+  public readonly sections = [
     { id: 'health', label: 'System health', permission: 'platform.health.read', icon: 'monitor' },
-    { id: 'system-workflows', label: 'System workflows', permission: 'platform.system-workflows.read', icon: 'calendar' },
+    {
+      id: 'system-workflows',
+      label: 'System workflows',
+      permission: 'platform.system-workflows.read',
+      icon: 'calendar',
+    },
     {
       id: 'organizations',
       label: 'Organizations',
@@ -52,10 +67,16 @@ export class PlatformConsole {
       icon: 'building',
     },
     { id: 'staff', label: 'Staff & access', permission: 'platform.staff.manage', icon: 'team' },
-    { id: 'storage', label: 'Workflow storage', permission: 'platform.storage.manage', icon: 'database' },
+    {
+      id: 'storage',
+      label: 'Workflow storage',
+      permission: 'platform.storage.manage',
+      icon: 'database',
+    },
     { id: 'audit', label: 'Platform audit', permission: 'platform.audit.read', icon: 'shield' },
   ];
-  constructor() {
+
+  public constructor() {
     const timer = setInterval(() => {
       if (this.section() === 'health' && !document.hidden && !this.state.busy())
         void this.refresh();
@@ -66,10 +87,12 @@ export class PlatformConsole {
       clearInterval(timer);
     });
   }
-  allowed(): boolean {
+
+  public allowed(): boolean {
     return this.sections.some((s) => s.id === this.section() && this.access.can(s.permission));
   }
-  async refresh(offset = 0): Promise<void> {
+
+  public async refresh(offset = 0): Promise<void> {
     const generation = ++this.generation;
     try {
       await this.access.refresh();
@@ -93,7 +116,8 @@ export class PlatformConsole {
       if (generation === this.generation) this.loadingAccess.set(false);
     }
   }
-  async save(): Promise<void> {
+
+  public async save(): Promise<void> {
     if (this.saving()) return;
     this.saving.set(true);
     this.state.error.set('');
@@ -110,7 +134,8 @@ export class PlatformConsole {
       this.saving.set(false);
     }
   }
-  async saveOrganizationSettings(): Promise<void> {
+
+  public async saveOrganizationSettings(): Promise<void> {
     if (this.saving() || !this.access.can('platform.organizations.configure')) return;
     this.saving.set(true);
     this.state.error.set('');
@@ -128,7 +153,8 @@ export class PlatformConsole {
       this.saving.set(false);
     }
   }
-  async organizationLimitSaved(): Promise<void> {
+
+  public async organizationLimitSaved(): Promise<void> {
     this.state.notice.set('Organization child limit saved. Existing children are preserved.');
     await this.refresh(this.state.offset());
   }

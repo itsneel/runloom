@@ -41,8 +41,9 @@
   @if (op.operation !== 'sql') {
     <div class="schema-actions">
       <button type="button" [disabled]="busy || !op.connection_id" (click)="discover()">
-        {{ busy ? 'Discovering…' : 'Discover schema' }}</button
-      ><span class="hint">{{ tables.length }} tables / collections</span>
+        {{ busy ? 'Discovering…' : 'Discover schema' }}</button><span class="hint"
+        >{{ tables.length }} tables / collections</span
+      >
     </div>
     @if (tables.length) {
       <label
@@ -53,7 +54,9 @@
         >
           <option value="">Choose a table</option>
           @for (t of tables; track t.schema + '.' + t.name) {
-            <option [value]="t.schema + '.' + t.name">{{ t.schema ? t.schema + '.' : '' }}{{ t.name }}</option>
+            <option [value]="t.schema + '.' + t.name">
+              {{ t.schema ? t.schema + '.' : '' }}{{ t.name }}
+            </option>
           }
         </select></label
       >
@@ -86,8 +89,7 @@
       </p>
       @for (c of selectedTable?.columns || []; track c.name) {
         <label
-          >{{ c.name }} <small>{{ c.type }}</small
-          ><input
+          >{{ c.name }} <small>{{ c.type }}</small><input
             [attr.aria-label]="'Map ' + c.name"
             [ngModel]="fieldValue(c.name)"
             (ngModelChange)="setField(c.name, $event)"

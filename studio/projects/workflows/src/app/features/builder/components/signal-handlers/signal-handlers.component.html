@@ -3,14 +3,27 @@
     <h2 id="signals-title">On Signal</h2>
     <button type="button" (click)="panel.close()">Close</button>
     @if (!editable && beginEdit) {
-      <button type="button" class="primary" (click)="startEditing()" [disabled]="saving || acquiring()">
+      <button
+        type="button"
+        class="primary"
+        (click)="startEditing()"
+        [disabled]="saving || acquiring()"
+      >
         {{ acquiring() ? 'Opening editor…' : 'Edit workflow' }}
       </button>
     }
   </header>
-  <p>Each signal starts its own path below the main flow. The main flow continues while the handler runs.</p>
-  <p>{{ definition.kind === 'child' ? 'External only requires a main workflow.' :
-    'External only blocks manual events. The service account that started the run needs runs:signal to send this event.' }}</p>
+  <p>
+    Each signal starts its own path below the main flow. The main flow continues while the handler
+    runs.
+  </p>
+  <p>
+    {{
+      definition.kind === 'child'
+        ? 'External only requires a main workflow.'
+        : 'External only blocks manual events. The service account that started the run needs runs:signal to send this event.'
+    }}
+  </p>
   @if (!editable && !beginEdit) {
     <p>View only. Editing access is required to change signals.</p>
   }
@@ -35,12 +48,18 @@
         (ngModelChange)="changed.emit()"
     /></label>
     <label class="signal-mode">
-      <input type="checkbox" [attr.aria-label]="'External only for ' + handler.signal_name"
+      <input
+        type="checkbox"
+        [attr.aria-label]="'External only for ' + handler.signal_name"
         [disabled]="!editable || saving || (definition.kind === 'child' && !handler.external_only)"
-        [(ngModel)]="handler.external_only" (ngModelChange)="changed.emit()" />
+        [(ngModel)]="handler.external_only"
+        (ngModelChange)="changed.emit()"
+      />
       External only
     </label>
-    <button *ngIf="editable" class="remove"
+    <button
+      *ngIf="editable"
+      class="remove"
       type="button"
       [disabled]="!editable || saving"
       [attr.aria-label]="'Remove signal handler ' + handler.signal_name"
@@ -56,13 +75,22 @@
         placeholder="customer.updated"
         [disabled]="!editable || saving"
         [(ngModel)]="eventName"
-        (keydown.enter)="$event.preventDefault(); add()" /></label
-    >
+        (keydown.enter)="$event.preventDefault(); add()"
+    /></label>
     <label class="signal-mode">
-      <input type="checkbox" [disabled]="!editable || saving || definition.kind === 'child'" [(ngModel)]="externalOnly" />
+      <input
+        type="checkbox"
+        [disabled]="!editable || saving || definition.kind === 'child'"
+        [(ngModel)]="externalOnly"
+      />
       External only
     </label>
-    <button type="button" class="primary" [disabled]="!editable || saving || !eventName.trim()" (click)="add()">
+    <button
+      type="button"
+      class="primary"
+      [disabled]="!editable || saving || !eventName.trim()"
+      (click)="add()"
+    >
       Add signal handler
     </button>
   </div>

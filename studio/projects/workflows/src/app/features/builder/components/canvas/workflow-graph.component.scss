@@ -82,7 +82,9 @@ marker path {
   background: var(--rl-node-accent);
   pointer-events: none;
 }
-.workflow-node { overflow: hidden; }
+.workflow-node {
+  overflow: hidden;
+}
 .workflow-node:hover,
 .workflow-node.selected {
   border-color: var(--rl-accent);
@@ -97,7 +99,9 @@ marker path {
 .workflow-node.node-invalid.selected {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--rl-danger) 22%, transparent);
 }
-.node-invalid { --rl-node-chip-size: 24px; }
+.node-invalid {
+  --rl-node-chip-size: 24px;
+}
 .node-invalid .node-select {
   padding-bottom: 26px;
   gap: 2px;
@@ -312,12 +316,34 @@ runloom-icon {
   border-radius: 12px;
   font-size: 14px;
   color: var(--rl-ink);
-  header, .section-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  header { padding: 8px 10px; pointer-events: auto; }
-  .draggable { cursor: grab; }
-  .draggable:active { cursor: grabbing; }
-  strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
-  small { color: var(--rl-secondary); white-space: nowrap; font-size: 12px; }
+  header,
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  header {
+    padding: 8px 10px;
+    pointer-events: auto;
+  }
+  .draggable {
+    cursor: grab;
+  }
+  .draggable:active {
+    cursor: grabbing;
+  }
+  strong {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 650;
+  }
+  small {
+    color: var(--rl-secondary);
+    white-space: nowrap;
+    font-size: 12px;
+  }
   button {
     flex: none;
     width: 28px;
@@ -328,21 +354,48 @@ runloom-icon {
     border-radius: 6px;
     display: grid;
     place-items: center;
-    &:hover { background: color-mix(in srgb, var(--tone) 18%, transparent); }
+    &:hover {
+      background: color-mix(in srgb, var(--tone) 18%, transparent);
+    }
   }
-  .options { margin-left: auto; letter-spacing: 1px; font-size: 11px; }
-  svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+  .options {
+    margin-left: auto;
+    letter-spacing: 1px;
+    font-size: 11px;
+  }
+  svg {
+    width: 17px;
+    height: 17px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
 }
 .section {
   background: color-mix(in srgb, var(--tone) 10%, transparent);
   pointer-events: none;
-  header { height: 46px; }
+  header {
+    height: 46px;
+  }
   &.collapsed {
     z-index: 1;
     background: color-mix(in srgb, var(--tone) 16%, var(--rl-surface));
-    header { height: 100%; gap: 4px; padding: 6px; }
-    .section-title { flex-direction: column; gap: 4px; align-items: stretch; }
-    svg { transform: rotate(-90deg); }
+    header {
+      height: 100%;
+      gap: 4px;
+      padding: 6px;
+    }
+    .section-title {
+      flex-direction: column;
+      gap: 4px;
+      align-items: stretch;
+    }
+    svg {
+      transform: rotate(-90deg);
+    }
   }
 }
 .note {
@@ -353,8 +406,19 @@ runloom-icon {
   background: color-mix(in srgb, var(--tone) 15%, var(--rl-surface));
   box-shadow: 0 3px 8px #1118270a;
   cursor: auto;
-  header { padding: 7px 8px 4px 15px; min-height: 39px; }
-  .resize { position: absolute; bottom: 0; right: 0; padding: 4px; cursor: nwse-resize; color: var(--rl-muted); display: flex; }
+  header {
+    padding: 7px 8px 4px 15px;
+    min-height: 39px;
+  }
+  .resize {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    padding: 4px;
+    cursor: nwse-resize;
+    color: var(--rl-muted);
+    display: flex;
+  }
 }
 .note-body {
   padding: 0 15px;
@@ -364,10 +428,22 @@ runloom-icon {
   overflow-wrap: anywhere;
   line-height: 1.45;
   ::ng-deep {
-    > * { margin: 0 0 6px; }
-    ul, ol { padding-inline-start: 20px; }
-    a { text-decoration: underline; color: inherit; }
-    pre { white-space: pre-wrap; }
-    img { display: none; }
+    > * {
+      margin: 0 0 6px;
+    }
+    ul,
+    ol {
+      padding-inline-start: 20px;
+    }
+    a {
+      text-decoration: underline;
+      color: inherit;
+    }
+    pre {
+      white-space: pre-wrap;
+    }
+    img {
+      display: none;
+    }
   }
 }

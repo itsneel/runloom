@@ -20,12 +20,12 @@ import { OrganizationWorkspace } from './state/organization-workspace';
   styleUrls: ['../../shared/styles/dashboard.scss', './organizations.component.scss'],
 })
 export class Organizations implements OnChanges, OnDestroy {
-  @Input() orgId = '';
-  readonly auth = inject(AuthService);
+  @Input() public orgId = '';
+  public readonly auth = inject(AuthService);
   private readonly bridge = inject(WorkspaceBridge);
   private readonly cd = inject(ChangeDetectorRef);
   private readonly dialogs = injectDialogs();
-  readonly state = new OrganizationWorkspace({
+  public readonly state = new OrganizationWorkspace({
     organization: () => this.auth.organization(),
     request: (path, body, method) => this.auth.request(path, body, method),
     refreshProfile: () => this.auth.refresh(),
@@ -42,16 +42,20 @@ export class Organizations implements OnChanges, OnDestroy {
       }),
     markForCheck: () => this.cd.markForCheck(),
   });
-  ngOnChanges(): void {
+
+  public ngOnChanges(): void {
     void this.state.load();
   }
-  ngOnDestroy(): void {
+
+  public ngOnDestroy(): void {
     this.state.destroy();
   }
-  confirmDiscard(): Promise<boolean> {
+
+  public confirmDiscard(): Promise<boolean> {
     return this.state.confirmDiscard();
   }
-  async withConfirmedExit(action: () => Promise<void>): Promise<void> {
+
+  public async withConfirmedExit(action: () => Promise<void>): Promise<void> {
     this.state.confirmedExit = true;
     try {
       await action();
@@ -59,7 +63,10 @@ export class Organizations implements OnChanges, OnDestroy {
       this.state.confirmedExit = false;
     }
   }
-  @HostListener('window:beforeunload', ['$event']) beforeUnload(event: BeforeUnloadEvent): void {
+
+  @HostListener('window:beforeunload', ['$event']) public beforeUnload(
+    event: BeforeUnloadEvent,
+  ): void {
     if (this.state.dirty && !this.state.confirmedExit) {
       event.preventDefault();
       event.returnValue = '';

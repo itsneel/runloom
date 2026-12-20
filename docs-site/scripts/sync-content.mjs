@@ -18,11 +18,14 @@ const contracts = new Map([
 ]);
 const snapshotPath = path.join(project, 'content/snapshot.json');
 const manifest = {};
+
 const digest = (data) => createHash('sha256').update(data).digest('hex');
+
 // Go snippets and the license stay tracked. Everything else in the manifest is generated.
 function generated(destination) {
   return destination.startsWith('content/') && !destination.endsWith('.go');
 }
+
 async function copy(source, destination) {
   // Standalone builds verify prepared files in syncInputs and never need the bundler.
   const data =
@@ -42,6 +45,7 @@ async function copy(source, destination) {
   }
   return data.toString('utf8');
 }
+
 async function fileExists(file) {
   return (await fs.stat(file, { throwIfNoEntry: false })) !== undefined;
 }

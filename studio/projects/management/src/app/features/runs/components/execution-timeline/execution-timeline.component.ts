@@ -11,11 +11,12 @@ import { executionTimeline } from '../../utils/execution-timeline';
   styleUrl: './execution-timeline.component.scss',
 })
 export class ExecutionTimelineComponent implements OnChanges {
-  @Input({ required: true }) history!: RunHistory;
-  timeline!: ReturnType<typeof executionTimeline>;
-  selected = 0;
+  @Input({ required: true }) public history!: RunHistory;
+  public timeline!: ReturnType<typeof executionTimeline>;
+  public selected = 0;
   private runId = '';
-  ngOnChanges(): void {
+
+  public ngOnChanges(): void {
     this.timeline = executionTimeline(this.history);
     if (
       this.runId !== this.history.run.temporal_run_id ||
@@ -27,10 +28,12 @@ export class ExecutionTimelineComponent implements OnChanges {
     }
     this.runId = this.history.run.temporal_run_id;
   }
-  get node() {
+
+  public get node() {
     return this.timeline.rows.find((n) => n.sequence === this.selected);
   }
-  get parent() {
+
+  public get parent() {
     const parent = this.node?.parent;
     return parent ? this.timeline.rows.find((n) => n.sequence === parent) : undefined;
   }

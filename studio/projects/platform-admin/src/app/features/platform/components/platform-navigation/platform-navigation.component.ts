@@ -31,27 +31,29 @@ export interface PlatformSection {
   host: { '[class.collapsed]': 'collapsed && !mobile', '[class.mobile]': 'mobile' },
 })
 export class PlatformNavigation implements OnDestroy {
-  @Input() section = 'health';
-  @Input() sections: PlatformSection[] = [];
-  @Output() openChange = new EventEmitter<boolean>();
-  @ViewChild('navigationToggle') toggleButton?: ElementRef<HTMLButtonElement>;
-  @ViewChild('mobileToggle') mobileButton?: ElementRef<HTMLButtonElement>;
-  readonly access = inject(PlatformAccess);
-  readonly auth = inject(AuthService);
+  @Input() public section = 'health';
+  @Input() public sections: PlatformSection[] = [];
+  @Output() public openChange = new EventEmitter<boolean>();
+  @ViewChild('navigationToggle') public toggleButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('mobileToggle') public mobileButton?: ElementRef<HTMLButtonElement>;
+  public readonly access = inject(PlatformAccess);
+  public readonly auth = inject(AuthService);
   private readonly injector = inject(Injector);
   private readonly cd = inject(ChangeDetectorRef);
-  railTooltip?: { label: string; left: number; top: number };
+  public railTooltip?: { label: string; left: number; top: number };
   private tooltipTimer?: ReturnType<typeof setTimeout>;
-  collapsed = this.readCollapsed();
-  mobile = window.matchMedia('(max-width: 899px)').matches;
-  open = false;
-  get roleLabel(): string {
+  public collapsed = this.readCollapsed();
+  public mobile = window.matchMedia('(max-width: 899px)').matches;
+  public open = false;
+
+  public get roleLabel(): string {
     return this.access.identity().role === 'platform_admin'
       ? 'Platform administrator'
       : this.access.identity().role === 'platform_staff'
         ? 'Restricted staff'
         : 'Platform access';
   }
+
   private readCollapsed(): boolean {
     try {
       return localStorage.getItem('runloom-platform-navigation-collapsed') === 'true';
@@ -59,7 +61,8 @@ export class PlatformNavigation implements OnDestroy {
       return false;
     }
   }
-  toggle(): void {
+
+  public toggle(): void {
     this.hideRailTooltip();
     if (this.mobile) {
       this.open = !this.open;
@@ -75,14 +78,16 @@ export class PlatformNavigation implements OnDestroy {
       } catch {}
     }
   }
-  close(restoreFocus = false): void {
+
+  public close(restoreFocus = false): void {
     this.hideRailTooltip();
     this.open = false;
     this.openChange.emit(false);
     if (restoreFocus)
       afterNextRender(() => this.mobileButton?.nativeElement.focus(), { injector: this.injector });
   }
-  @HostListener('window:resize') resized(): void {
+
+  @HostListener('window:resize') public resized(): void {
     this.hideRailTooltip();
     const mobile = window.matchMedia('(max-width: 899px)').matches;
     if (mobile !== this.mobile) {
@@ -90,12 +95,14 @@ export class PlatformNavigation implements OnDestroy {
       this.close();
     }
   }
-  @HostListener('window:keydown.escape') escape(): void {
+
+  @HostListener('window:keydown.escape') public escape(): void {
     this.hideRailTooltip();
     if (document.querySelector('runloom-theme-picker [popover]:popover-open')) return;
     if (this.mobile && this.open) this.close(true);
   }
-  showRailTooltip(event: Event): void {
+
+  public showRailTooltip(event: Event): void {
     if (!this.collapsed || this.mobile || !(event.target instanceof Element)) return;
     const target = event.target.closest<HTMLElement>(
       'a[aria-label], button[aria-label], [data-tooltip]',
@@ -111,24 +118,29 @@ export class PlatformNavigation implements OnDestroy {
       top: Math.max(24, Math.min(window.innerHeight - 24, rect.top + rect.height / 2)),
     };
   }
-  keepRailTooltip(): void {
+
+  public keepRailTooltip(): void {
     clearTimeout(this.tooltipTimer);
   }
-  deferHideRailTooltip(): void {
+
+  public deferHideRailTooltip(): void {
     this.keepRailTooltip();
     this.tooltipTimer = setTimeout(() => {
       this.hideRailTooltip();
       this.cd.markForCheck();
     }, 120);
   }
-  hideRailTooltip(): void {
+
+  public hideRailTooltip(): void {
     this.keepRailTooltip();
     this.railTooltip = undefined;
   }
-  ngOnDestroy(): void {
+
+  public ngOnDestroy(): void {
     this.hideRailTooltip();
   }
-  @HostListener('keydown', ['$event']) trapFocus(event: KeyboardEvent): void {
+
+  @HostListener('keydown', ['$event']) public trapFocus(event: KeyboardEvent): void {
     if (!this.mobile || !this.open || event.key !== 'Tab') return;
     const sidebar = this.toggleButton?.nativeElement.closest('aside');
     const controls = [

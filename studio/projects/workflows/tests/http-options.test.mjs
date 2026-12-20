@@ -5,7 +5,9 @@ import { loadTypeScript } from './helpers/load-typescript.mjs';
 const { httpLists, updateList } = loadTypeScript(
   new URL('../src/app/features/builder/model/http-options.ts', import.meta.url),
 );
+
 const error = (key, names) => httpLists({ [key]: names }).find((list) => list.key === key).error;
+
 const secretErrors = (allowed_secrets) =>
   httpLists({ secret_headers: { Authorization: { secret: '${input.auth}', allowed_secrets } } })[0]
     .error;

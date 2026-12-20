@@ -15,8 +15,14 @@
       }
     </div>
   </header>
-  @if(authorizationUrl){
-    <p role="status"><a [href]="authorizationUrl" target="_blank" rel="noopener noreferrer">Continue to provider</a> · Keep this page open while you sign in. <button type="button" (click)="stopConsent()">Cancel</button></p>
+  @if (authorizationUrl) {
+    <p role="status">
+      <a [href]="authorizationUrl" target="_blank" rel="noopener noreferrer"
+        >Continue to provider</a
+      >
+      · Keep this page open while you sign in.
+      <button type="button" (click)="stopConsent()">Cancel</button>
+    </p>
   }
   @if (message && !formOpen) {
     <runloom-notice
@@ -38,7 +44,23 @@
   /></label>
   @for (section of sections; track section.title) {
     <section class="connection-group">
-      <h3>{{ section.title }} <runloom-credential-usage [usage]="section.database || section.title === 'Vector databases' ? usage?.databases : usage?.slack" [label]="section.title === 'Vector databases' ? 'Shared with databases · ' : section.database ? '' : 'Slack · '" /></h3>
+      <h3>
+        {{ section.title }}
+        <runloom-credential-usage
+          [usage]="
+            section.database || section.title === 'Vector databases'
+              ? usage?.databases
+              : usage?.slack
+          "
+          [label]="
+            section.title === 'Vector databases'
+              ? 'Shared with databases · '
+              : section.database
+                ? ''
+                : 'Slack · '
+          "
+        />
+      </h3>
       <div class="table-scroll">
         <table [attr.aria-label]="section.title">
           <thead>
@@ -58,32 +80,82 @@
                   <small>{{ c.id }}</small>
                 </td>
                 <td>
-                  <span>{{ providerName(c.provider) }}</span
-                  ><small *ngIf="section.database || isVector(c.provider)">{{ c.host }} · {{ c.database }}</small>
+                  <span>{{ providerName(c.provider) }}</span><small
+                    *ngIf="section.database || isVector(c.provider)"
+                    >{{ c.host }} · {{ c.database }}</small
+                  >
                 </td>
                 <td>
                   {{
-                    c.oauth ? c.oauth.origin : c.provider === 'slack' ? 'Send messages' : !section.database ? '—' : c.access === 'schema'
-                      ? 'SQL & schema changes'
-                      : c.access === 'write'
-                        ? 'Read & write'
-                        : 'Read only'
+                    c.oauth
+                      ? c.oauth.origin
+                      : c.provider === 'slack'
+                        ? 'Send messages'
+                        : !section.database
+                          ? '—'
+                          : c.access === 'schema'
+                            ? 'SQL & schema changes'
+                            : c.access === 'write'
+                              ? 'Read & write'
+                              : 'Read only'
                   }}
                 </td>
                 <td>
-                  <span class="status">{{ !c.enabled ? 'Disabled' : c.oauth?.reconnect ? 'Reconnect required' : 'Enabled' }}</span>
+                  <span class="status">{{
+                    !c.enabled ? 'Disabled' : c.oauth?.reconnect ? 'Reconnect required' : 'Enabled'
+                  }}</span>
                 </td>
                 <td>
                   <div class="row-actions">
-                    @if(c.oauth?.grant==='authorization_code' && auth.teamAdmin()){
-                      <button type="button" [disabled]="busy || !c.enabled" (click)="authorize(c)" rlTableAction="key" [actionLabel]="'Authorize or reconnect '+c.name"></button>
+                    @if (c.oauth?.grant === 'authorization_code' && auth.teamAdmin()) {
+                      <button
+                        type="button"
+                        [disabled]="busy || !c.enabled"
+                        (click)="authorize(c)"
+                        rlTableAction="key"
+                        [actionLabel]="'Authorize or reconnect ' + c.name"
+                      ></button>
                     }
-                    @if(isVector(c.provider) && auth.canEdit()){
-                      <button type="button" [disabled]="busy" (click)="manageKnowledge(c, library)" rlTableAction="schema" [actionLabel]="'Knowledge base for '+c.name"></button>
+                    @if (isVector(c.provider) && auth.canEdit()) {
+                      <button
+                        type="button"
+                        [disabled]="busy"
+                        (click)="manageKnowledge(c, library)"
+                        rlTableAction="schema"
+                        [actionLabel]="'Knowledge base for ' + c.name"
+                      ></button>
                     }
-                    <button type="button" [disabled]="busy || !c.enabled || !auth.canEdit()" (click)="test(c)" rlTableAction="plug" [actionLabel]="'Test connection ' + c.name"></button><button *ngIf="section.database" type="button" [disabled]="busy || !c.enabled || !auth.canEdit()" (click)="test(c, true)" rlTableAction="schema" [actionLabel]="'View schema for ' + c.name"></button>
+                    <button
+                      type="button"
+                      [disabled]="busy || !c.enabled || !auth.canEdit()"
+                      (click)="test(c)"
+                      rlTableAction="plug"
+                      [actionLabel]="'Test connection ' + c.name"
+                    ></button
+                    ><button
+                      *ngIf="section.database"
+                      type="button"
+                      [disabled]="busy || !c.enabled || !auth.canEdit()"
+                      (click)="test(c, true)"
+                      rlTableAction="schema"
+                      [actionLabel]="'View schema for ' + c.name"
+                    ></button>
                     @if (auth.teamAdmin()) {
-                      <button type="button" [disabled]="busy" (click)="edit(c)" rlTableAction="edit" [actionLabel]="'Edit connection ' + c.name"></button><button type="button" class="danger" [disabled]="busy" (click)="remove(c)" rlTableAction="trash" [actionLabel]="'Delete connection ' + c.name"></button>
+                      <button
+                        type="button"
+                        [disabled]="busy"
+                        (click)="edit(c)"
+                        rlTableAction="edit"
+                        [actionLabel]="'Edit connection ' + c.name"
+                      ></button
+                      ><button
+                        type="button"
+                        class="danger"
+                        [disabled]="busy"
+                        (click)="remove(c)"
+                        rlTableAction="trash"
+                        [actionLabel]="'Delete connection ' + c.name"
+                      ></button>
                     }
                   </div>
                 </td>
@@ -101,172 +173,396 @@
     </section>
   }
   <runloom-storage-connections #storage [orgId]="orgId" [teamId]="teamId" />
-  <dialog #library class="credential-dialog" aria-labelledby="library-title" (cancel)="busy && $event.preventDefault()" (close)="knowledge=undefined">
+  <dialog
+    #library
+    class="credential-dialog"
+    aria-labelledby="library-title"
+    (cancel)="busy && $event.preventDefault()"
+    (close)="knowledge = undefined"
+  >
     <div class="connection-form">
-      <header><h2 id="library-title">Knowledge base · {{knowledge?.name}}</h2></header>
-      <p>All team workflows can search these documents. Indexing sends text to OpenAI and stores passages in the vector database. Charges may apply. Configure the <code>knowledge-openai</code> team secret first.</p>
-      @if(auth.teamAdmin()){
-        <label>Text or Markdown (64,000 bytes maximum)
+      <header>
+        <h2 id="library-title">Knowledge base · {{ knowledge?.name }}</h2>
+      </header>
+      <p>
+        All team workflows can search these documents. Indexing sends text to OpenAI and stores
+        passages in the vector database. Charges may apply. Configure the
+        <code>knowledge-openai</code> team secret first.
+      </p>
+      @if (auth.teamAdmin()) {
+        <label
+          >Text or Markdown (64,000 bytes maximum)
           <input #document type="file" accept=".txt,.md" [disabled]="busy || !knowledge?.enabled" />
         </label>
-        <button type="button" [disabled]="busy || !knowledge?.enabled" (click)="upload(document.files?.[0]);document.value=''">Index document</button>
+        <button
+          type="button"
+          [disabled]="busy || !knowledge?.enabled"
+          (click)="upload(document.files?.[0]); document.value = ''"
+        >
+          Index document
+        </button>
       }
-      @if(documentMessage){<p role="alert">{{documentMessage}}</p>}
-      @if(busy){<p role="status">Updating knowledge base…</p>}
-      <div class="table-scroll"><table aria-label="Knowledge documents">
-        <thead><tr><th>Document</th><th>Passages</th><th>State</th><th>Actions</th></tr></thead>
-        <tbody>@for(doc of documents; track doc.id){
-          <tr><td>{{doc.name}}</td><td>{{doc.chunks}}</td><td>{{doc.state}}</td>
-            <td>@if(auth.teamAdmin()){<button type="button" rlTableAction="delete" [actionLabel]="'Remove '+doc.name" [disabled]="busy" (click)="purge(doc.id)"></button>}</td></tr>
-        } @empty {<tr><td colspan="4">No documents indexed.</td></tr>}</tbody>
-      </table></div>
-      <footer><button type="button" [disabled]="busy" (click)="library.close()">Close</button></footer>
+      @if (documentMessage) {
+        <p role="alert">{{ documentMessage }}</p>
+      }
+      @if (busy) {
+        <p role="status">Updating knowledge base…</p>
+      }
+      <div class="table-scroll">
+        <table aria-label="Knowledge documents">
+          <thead>
+            <tr>
+              <th>Document</th>
+              <th>Passages</th>
+              <th>State</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (doc of documents; track doc.id) {
+              <tr>
+                <td>{{ doc.name }}</td>
+                <td>{{ doc.chunks }}</td>
+                <td>{{ doc.state }}</td>
+                <td>
+                  @if (auth.teamAdmin()) {
+                    <button
+                      type="button"
+                      rlTableAction="delete"
+                      [actionLabel]="'Remove ' + doc.name"
+                      [disabled]="busy"
+                      (click)="purge(doc.id)"
+                    ></button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4">No documents indexed.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer>
+        <button type="button" [disabled]="busy" (click)="library.close()">Close</button>
+      </footer>
     </div>
   </dialog>
-  <dialog #editor class="credential-dialog" aria-labelledby="connection-heading" (cancel)="$event.preventDefault(); close()">
+  <dialog
+    #editor
+    class="credential-dialog"
+    aria-labelledby="connection-heading"
+    (cancel)="$event.preventDefault(); close()"
+  >
     @if (formOpen) {
-    <form class="connection-form" rlValidate #fields="rlValidate" (ngSubmit)="fields.validate() && save()">
-      <header>
-        <h2 id="connection-heading">{{ editing ? 'Edit connection' : 'New connection' }}</h2>
-      </header>
-      <fieldset [disabled]="busy">
-        <div class="form-grid">
-          <label>Name<input autofocus name="name" pattern=".*\S.*" [(ngModel)]="draft.name" required maxlength="120" /></label>
-          <label
-            >Provider<select
-              name="provider" [disabled]="editing && (originalProvider === 'oauth2' || originalProvider === 'slack' || isVector(originalProvider))"
-              [(ngModel)]="draft.provider"
-              (ngModelChange)="providerChanged()"
-            >
-              <option value="postgres">PostgreSQL</option>
-              <option value="mysql">MySQL</option>
-              <option value="mongodb">MongoDB</option>
-              <option value="supabase">Supabase (PostgreSQL)</option>
-              @if(auth.teamAdmin()){<option [disabled]="editing" value="oauth2">OAuth 2.0</option>}
-              <option [disabled]="editing" value="qdrant">Qdrant</option>
-              <option [disabled]="editing" value="pgvector">pgvector</option>
-              <option [disabled]="editing" value="pinecone">Pinecone</option>
-              <option [disabled]="editing && originalProvider !== 'slack'" value="slack">Slack</option>
-            </select></label
-          >
-          @if (draft.oauth;as o){
-            <label>Grant<select name="grant" [disabled]="editing" [(ngModel)]="o.grant"><option value="authorization_code">Authorization code + PKCE</option><option value="client_credentials">Client credentials</option></select></label>
-            <label>Client ID<input required name="client" [readOnly]="editing" [(ngModel)]="o.client_id" /></label>
-            <label>Client secret<input [required]="!editing" name="clientSecret" type="password" autocomplete="new-password" [(ngModel)]="draft.password" /></label>
-            <label>Allowed API origin<input required type="url" name="origin" [readOnly]="editing" placeholder="https://api.example.com" [(ngModel)]="o.origin" /></label>
-            <label>Token URL<input required type="url" name="token" [readOnly]="editing" [(ngModel)]="o.token_url" /></label>
-            @if(o.grant==='authorization_code'){
-              <label>Authorization URL<input required type="url" name="authorize" [readOnly]="editing" [(ngModel)]="o.authorize_url" /></label>
-              <label>Register this redirect URL<input readonly [value]="callbackUrl" /></label>
-            }
-            <label>Scopes (space separated)<input name="scope" [readOnly]="editing" [(ngModel)]="o.scope" /></label>
-          } @else if (draft.provider === 'slack') {
-            <label>Bot token<input name="botToken" type="password" autocomplete="new-password"
-              [(ngModel)]="draft.password" [required]="!editing" /><small>{{ editing ? 'Leave blank to keep the saved token.' : 'Use the bot token from your installed Slack app.' }}</small></label>
-          } @else if (isVector(draft.provider)) {
-            <label>Host<input name="vectorHost" required [readOnly]="editing" [(ngModel)]="draft.host" placeholder="Hostname without https://" /></label>
-            <label>Port<input type="number" name="vectorPort" required min="1" max="65535" [readOnly]="editing" [(ngModel)]="draft.port" /></label>
-            <label>{{draft.provider === 'qdrant' ? 'Collection' : draft.provider === 'pinecone' ? 'Index name' : 'Database'}}<input name="vectorIndex" required [readOnly]="editing" [(ngModel)]="draft.database" /></label>
-            @if(draft.provider === 'pgvector'){
-              <label>Username<input name="vectorUser" required [readOnly]="editing" [(ngModel)]="draft.username" /></label>
-            }
-            <label>{{draft.provider === 'pgvector' ? 'Password' : 'API key'}}<input type="password" name="vectorSecret" autocomplete="new-password" [required]="!editing" [(ngModel)]="draft.password" /><small>{{editing ? 'Leave blank to keep the saved credential.' : 'Encrypted on save.'}}</small></label>
-          } @else {
-          <label
-            >Permissions<select name="access" [(ngModel)]="draft.access">
-              <option value="read">Read only</option>
-              <option value="write">Read and mapped writes</option>
-              <option value="schema">Advanced SQL and schema changes</option>
-            </select></label
-          >
-          <label
-            >Host<input name="host" pattern=".*\S.*" [(ngModel)]="draft.host" required placeholder="db.example.com"
-          /></label>
-          <label
-            >Port<input
-              name="port"
-              type="number"
-              min="1"
-              max="65535"
-              [(ngModel)]="draft.port"
-              required
-          /></label>
-          <label>Database<input name="database" [(ngModel)]="draft.database" required /></label>
-          <label
-            >Username<input
-              name="username"
-              [(ngModel)]="draft.username"
-              autocomplete="off"
-              required
-          /></label>
-          <label
-            >Password<input
-              name="password"
-              type="password"
-              [(ngModel)]="draft.password"
-              autocomplete="new-password"
-              [required]="!editing"
-            /><small>{{
-              editing
-                ? 'Leave blank to keep the saved password.'
-                : 'Encrypted on save; never returned to the browser.'
-            }}</small></label
-          >
-          @if (draft.provider === 'mongodb') {
+      <form
+        class="connection-form"
+        rlValidate
+        #fields="rlValidate"
+        (ngSubmit)="fields.validate() && save()"
+      >
+        <header>
+          <h2 id="connection-heading">{{ editing ? 'Edit connection' : 'New connection' }}</h2>
+        </header>
+        <fieldset [disabled]="busy">
+          <div class="form-grid">
             <label
-              >Authentication database<input
-                name="auth-source"
-                [(ngModel)]="draft.auth_source"
-                placeholder="admin" /><small>Use the database where the user was created. Blank uses admin, not the Database field above.</small></label
-            ><label class="check"
-              ><input name="srv" type="checkbox" [(ngModel)]="draft.srv" /> Use SRV discovery
-              (Atlas)</label
+              >Name<input
+                autofocus
+                name="name"
+                pattern=".*\S.*"
+                [(ngModel)]="draft.name"
+                required
+                maxlength="120"
+            /></label>
+            <label
+              >Provider<select
+                name="provider"
+                [disabled]="
+                  editing &&
+                  (originalProvider === 'oauth2' ||
+                    originalProvider === 'slack' ||
+                    isVector(originalProvider))
+                "
+                [(ngModel)]="draft.provider"
+                (ngModelChange)="providerChanged()"
+              >
+                <option value="postgres">PostgreSQL</option>
+                <option value="mysql">MySQL</option>
+                <option value="mongodb">MongoDB</option>
+                <option value="supabase">Supabase (PostgreSQL)</option>
+                @if (auth.teamAdmin()) {
+                  <option [disabled]="editing" value="oauth2">OAuth 2.0</option>
+                }
+                <option [disabled]="editing" value="qdrant">Qdrant</option>
+                <option [disabled]="editing" value="pgvector">pgvector</option>
+                <option [disabled]="editing" value="pinecone">Pinecone</option>
+                <option [disabled]="editing && originalProvider !== 'slack'" value="slack">
+                  Slack
+                </option>
+              </select></label
             >
+            @if (draft.oauth; as o) {
+              <label
+                >Grant<select name="grant" [disabled]="editing" [(ngModel)]="o.grant">
+                  <option value="authorization_code">Authorization code + PKCE</option>
+                  <option value="client_credentials">Client credentials</option>
+                </select></label
+              >
+              <label
+                >Client ID<input
+                  required
+                  name="client"
+                  [readOnly]="editing"
+                  [(ngModel)]="o.client_id"
+              /></label>
+              <label
+                >Client secret<input
+                  [required]="!editing"
+                  name="clientSecret"
+                  type="password"
+                  autocomplete="new-password"
+                  [(ngModel)]="draft.password"
+              /></label>
+              <label
+                >Allowed API origin<input
+                  required
+                  type="url"
+                  name="origin"
+                  [readOnly]="editing"
+                  placeholder="https://api.example.com"
+                  [(ngModel)]="o.origin"
+              /></label>
+              <label
+                >Token URL<input
+                  required
+                  type="url"
+                  name="token"
+                  [readOnly]="editing"
+                  [(ngModel)]="o.token_url"
+              /></label>
+              @if (o.grant === 'authorization_code') {
+                <label
+                  >Authorization URL<input
+                    required
+                    type="url"
+                    name="authorize"
+                    [readOnly]="editing"
+                    [(ngModel)]="o.authorize_url"
+                /></label>
+                <label>Register this redirect URL<input readonly [value]="callbackUrl" /></label>
+              }
+              <label
+                >Scopes (space separated)<input
+                  name="scope"
+                  [readOnly]="editing"
+                  [(ngModel)]="o.scope"
+              /></label>
+            } @else if (draft.provider === 'slack') {
+              <label
+                >Bot token<input
+                  name="botToken"
+                  type="password"
+                  autocomplete="new-password"
+                  [(ngModel)]="draft.password"
+                  [required]="!editing"
+                /><small>{{
+                  editing
+                    ? 'Leave blank to keep the saved token.'
+                    : 'Use the bot token from your installed Slack app.'
+                }}</small></label
+              >
+            } @else if (isVector(draft.provider)) {
+              <label
+                >Host<input
+                  name="vectorHost"
+                  required
+                  [readOnly]="editing"
+                  [(ngModel)]="draft.host"
+                  placeholder="Hostname without https://"
+              /></label>
+              <label
+                >Port<input
+                  type="number"
+                  name="vectorPort"
+                  required
+                  min="1"
+                  max="65535"
+                  [readOnly]="editing"
+                  [(ngModel)]="draft.port"
+              /></label>
+              <label
+                >{{
+                  draft.provider === 'qdrant'
+                    ? 'Collection'
+                    : draft.provider === 'pinecone'
+                      ? 'Index name'
+                      : 'Database'
+                }}<input
+                  name="vectorIndex"
+                  required
+                  [readOnly]="editing"
+                  [(ngModel)]="draft.database"
+              /></label>
+              @if (draft.provider === 'pgvector') {
+                <label
+                  >Username<input
+                    name="vectorUser"
+                    required
+                    [readOnly]="editing"
+                    [(ngModel)]="draft.username"
+                /></label>
+              }
+              <label
+                >{{ draft.provider === 'pgvector' ? 'Password' : 'API key'
+                }}<input
+                  type="password"
+                  name="vectorSecret"
+                  autocomplete="new-password"
+                  [required]="!editing"
+                  [(ngModel)]="draft.password"
+                /><small>{{
+                  editing ? 'Leave blank to keep the saved credential.' : 'Encrypted on save.'
+                }}</small></label
+              >
+            } @else {
+              <label
+                >Permissions<select name="access" [(ngModel)]="draft.access">
+                  <option value="read">Read only</option>
+                  <option value="write">Read and mapped writes</option>
+                  <option value="schema">Advanced SQL and schema changes</option>
+                </select></label
+              >
+              <label
+                >Host<input
+                  name="host"
+                  pattern=".*\S.*"
+                  [(ngModel)]="draft.host"
+                  required
+                  placeholder="db.example.com"
+              /></label>
+              <label
+                >Port<input
+                  name="port"
+                  type="number"
+                  min="1"
+                  max="65535"
+                  [(ngModel)]="draft.port"
+                  required
+              /></label>
+              <label>Database<input name="database" [(ngModel)]="draft.database" required /></label>
+              <label
+                >Username<input
+                  name="username"
+                  [(ngModel)]="draft.username"
+                  autocomplete="off"
+                  required
+              /></label>
+              <label
+                >Password<input
+                  name="password"
+                  type="password"
+                  [(ngModel)]="draft.password"
+                  autocomplete="new-password"
+                  [required]="!editing"
+                /><small>{{
+                  editing
+                    ? 'Leave blank to keep the saved password.'
+                    : 'Encrypted on save; never returned to the browser.'
+                }}</small></label
+              >
+              @if (draft.provider === 'mongodb') {
+                <label
+                  >Authentication database<input
+                    name="auth-source"
+                    [(ngModel)]="draft.auth_source"
+                    placeholder="admin"
+                  /><small
+                    >Use the database where the user was created. Blank uses admin, not the Database
+                    field above.</small
+                  ></label
+                ><label class="check"
+                  ><input name="srv" type="checkbox" [(ngModel)]="draft.srv" /> Use SRV discovery
+                  (Atlas)</label
+                >
+              }
+              <label class="check"
+                ><input name="tls" type="checkbox" [(ngModel)]="draft.tls" /> Verify TLS
+                certificate</label
+              >
+            }
+            <label class="check"
+              ><input name="enabled" type="checkbox" [(ngModel)]="draft.enabled" /> Enabled</label
+            >
+          </div>
+          @if (draft.tls && (draft.provider === 'supabase' || draft.provider === 'postgres')) {
+            <label class="root-ca"
+              >Root CA certificate (optional)
+              <textarea
+                name="rootCA"
+                aria-describedby="root-ca-help"
+                [(ngModel)]="draft.root_ca_pem"
+                maxlength="16384"
+                rows="4"
+                spellcheck="false"
+                placeholder="-----BEGIN CERTIFICATE-----"
+              ></textarea>
+              <small id="root-ca-help"
+                >Leave blank for hosted Supabase or a publicly trusted database. For a private CA,
+                paste its public PEM certificate.</small
+              >
+            </label>
           }
-          <label class="check"
-            ><input name="tls" type="checkbox" [(ngModel)]="draft.tls" /> Verify TLS
-            certificate</label>
-          }
-          <label class="check"
-            ><input name="enabled" type="checkbox" [(ngModel)]="draft.enabled" /> Enabled</label
-          >
-        </div>
-        @if (draft.tls && (draft.provider === 'supabase' || draft.provider === 'postgres')) {
-          <label class="root-ca">Root CA certificate (optional)
-            <textarea name="rootCA" aria-describedby="root-ca-help" [(ngModel)]="draft.root_ca_pem" maxlength="16384" rows="4"
-              spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
-            <small id="root-ca-help">Leave blank for hosted Supabase or a publicly trusted database. For a private CA, paste its public PEM certificate.</small>
-          </label>
+        </fieldset>
+        @if (draft.oauth) {
+          <p>
+            Use a confidential client with HTTP Basic token authentication. Saving clears existing
+            tokens. Reauthorize after saving an authorization code connection. All team editors can
+            use the account.
+          </p>
+        } @else if (draft.provider === 'slack') {
+          <p>
+            Grant the Slack app <code>chat:write</code> and invite the bot to the destination
+            channel. Testing verifies the token without posting a message.
+          </p>
+        } @else if (isVector(draft.provider)) {
+          <p>
+            Use a dedicated index or collection with verified TLS. For Pinecone, enter the index
+            host. For pgvector, prepare public.runloom_vectors first. All team editors can use the
+            connection.
+          </p>
+        } @else {
+          <p class="warning">
+            Use a dedicated, least-privilege database user. All trusted editors in this team can use
+            this connection. Database permissions remain authoritative. Private addresses require
+            operator configuration.
+          </p>
         }
-      </fieldset>
-      @if(draft.oauth){
-        <p>Use a confidential client with HTTP Basic token authentication. Saving clears existing tokens. Reauthorize after saving an authorization code connection. All team editors can use the account.</p>
-      } @else if (draft.provider === 'slack') {
-        <p>Grant the Slack app <code>chat:write</code> and invite the bot to the destination channel. Testing verifies the token without posting a message.</p>
-      } @else if(isVector(draft.provider)){
-        <p>Use a dedicated index or collection with verified TLS. For Pinecone, enter the index host. For pgvector, prepare public.runloom_vectors first. All team editors can use the connection.</p>
-      } @else {
-      <p class="warning">
-        Use a dedicated, least-privilege database user. All trusted editors in this team can use
-        this connection. Database permissions remain authoritative. Private addresses require
-        operator configuration.
-      </p>
-      }
-      @if (draft.provider === 'supabase') {
+        @if (draft.provider === 'supabase') {
+          <p>
+            Use the PostgreSQL connection details from Supabase's Connect panel, not an API key.
+            Direct or session-pooler connections are supported.
+          </p>
+        }
+        @if (message) {
+          <runloom-notice
+            [tone]="failed ? 'error' : 'success'"
+            [message]="message"
+            (dismissed)="message = ''"
+          />
+        }
         <p>
-          Use the PostgreSQL connection details from Supabase's Connect panel, not an API key.
-          Direct or session-pooler connections are supported.
+          Saving an enabled connection automatically tests the credentials. A failed test leaves the
+          settings saved for a team admin to correct.
         </p>
-      }
-      @if (message) {
-        <runloom-notice [tone]="failed ? 'error' : 'success'" [message]="message" (dismissed)="message = ''" />
-      }
-      <p>Saving an enabled connection automatically tests the credentials. A failed test leaves the settings saved for a team admin to correct.</p>
-      <footer>
-        <button type="button" [disabled]="busy" (click)="close()">Close</button>
-        <button type="submit" [disabled]="busy">{{ testing ? 'Testing connection…' : busy ? 'Saving…' : 'Save connection' }}</button>
-      </footer>
-    </form>
+        <footer>
+          <button type="button" [disabled]="busy" (click)="close()">Close</button>
+          <button type="submit" [disabled]="busy">
+            {{ testing ? 'Testing connection…' : busy ? 'Saving…' : 'Save connection' }}
+          </button>
+        </footer>
+      </form>
     }
   </dialog>
   @if (tables.length) {

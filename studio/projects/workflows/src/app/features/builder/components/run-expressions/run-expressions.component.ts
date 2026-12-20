@@ -6,7 +6,7 @@ import { Component, signal } from '@angular/core';
   styleUrl: './run-expressions.component.scss',
 })
 export class RunExpressions {
-  readonly expressions = [
+  public readonly expressions = [
     { value: '${run.workflow_id}', description: 'Workflow ID of the current workflow.' },
     {
       value: '${run.root_workflow_id}',
@@ -17,9 +17,9 @@ export class RunExpressions {
       description: 'Temporal Run ID of this execution. Each child has its own.',
     },
   ];
-  readonly feedback = signal('');
+  public readonly feedback = signal('');
 
-  async copy(value: string): Promise<void> {
+  public async copy(value: string): Promise<void> {
     this.feedback.set('');
     try {
       await navigator.clipboard.writeText(value);

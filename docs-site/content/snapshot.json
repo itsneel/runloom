@@ -209,7 +209,7 @@
   },
   "sdk/node-webhooks/verify.mjs": {
     "destination": "content/sources/sdk/node-webhooks/verify.mjs",
-    "sha256": "fd00cc1f251fa1a86b58793bdd15c851650f63e3d46897d608d49764c0646d8e"
+    "sha256": "3c8e0c298187af4a8abcd9a79b54ceba2e79f162b8bb120409f060a2e221b4e6"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
@@ -237,7 +237,7 @@
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
-    "sha256": "bed8e55edd53bf4567d402fd535534007dc82f7bef878884d9c7e40913223dbe"
+    "sha256": "420c67d2b602dc41f5686bea31027ace748e6c7cc2f71a2fd4041884dda5c8be"
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
@@ -313,7 +313,7 @@
   },
   "scripts/services-smoke.mjs": {
     "destination": "content/sources/scripts/services-smoke.mjs",
-    "sha256": "f379d170d6563aa85956b5ff6ded3bc3f054c31606b9b42fff3fb37125dc93d2"
+    "sha256": "b024fee28cb16422dc6fda17e99afda6469efdb0445d9068743736251b379e55"
   },
   "server/workflows/internal/services/tests/llm_live_test.go": {
     "destination": "content/sources/server/workflows/internal/services/tests/llm_live_test.go",

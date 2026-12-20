@@ -5,6 +5,13 @@ build/
 .angular/
 coverage/
 releases/
+test-results/
+playwright-report/
+.results/
 package-lock.json
 npm-shrinkwrap.json
 *.generated.*
+*.min.js
+*.min.css
+*.bundle.js
+**/generated/

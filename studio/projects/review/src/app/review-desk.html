@@ -7,7 +7,9 @@
         type="button"
         class="sidebar-toggle"
         aria-controls="review-sidebar"
-        [attr.aria-label]="mobile() ? 'Close sidebar' : compact() ? 'Expand sidebar' : 'Collapse sidebar'"
+        [attr.aria-label]="
+          mobile() ? 'Close sidebar' : compact() ? 'Expand sidebar' : 'Collapse sidebar'
+        "
         [attr.aria-expanded]="!compact()"
         (click)="toggleSidebar()"
       >
@@ -15,93 +17,97 @@
       </button>
     </div>
     <nav aria-label="Review navigation">
-      @if(team(); as team) {
-      <button
-        [attr.aria-current]="!roster() && !report()?'page':null"
-        [disabled]="busy()"
-        (click)="showRoster(false)"
-      >
-        <runloom-icon name="check" /><span>Tasks</span>
-      </button>
-      @if(team.role) {
-        <button [attr.aria-current]="report()==='mine'?'page':null" [disabled]="busy()" (click)="showReport('mine')">
-          <runloom-icon name="target" /><span>My performance</span>
+      @if (team(); as team) {
+        <button
+          [attr.aria-current]="!roster() && !report() ? 'page' : null"
+          [disabled]="busy()"
+          (click)="showRoster(false)"
+        >
+          <runloom-icon name="check" /><span>Tasks</span>
         </button>
+        @if (team.role) {
+          <button
+            [attr.aria-current]="report() === 'mine' ? 'page' : null"
+            [disabled]="busy()"
+            (click)="showReport('mine')"
+          >
+            <runloom-icon name="target" /><span>My performance</span>
+          </button>
+        }
+        @if (team.role === 'review_manager') {
+          <button
+            [attr.aria-current]="report() === 'team' ? 'page' : null"
+            [disabled]="busy()"
+            (click)="showReport('team')"
+          >
+            <runloom-icon name="analytics" /><span>Team performance</span>
+          </button>
+        }
+        @if (team.manage) {
+          <button
+            [attr.aria-current]="roster() ? 'page' : null"
+            [disabled]="busy()"
+            (click)="showRoster(true)"
+          >
+            <runloom-icon name="team" /><span>Team members</span>
+          </button>
+        }
       }
-      @if(team.role==='review_manager') {
-        <button [attr.aria-current]="report()==='team'?'page':null" [disabled]="busy()" (click)="showReport('team')">
-          <runloom-icon name="analytics" /><span>Team performance</span>
-        </button>
-      }
-      @if(team.manage) {
-      <button
-        [attr.aria-current]="roster()?'page':null"
-        [disabled]="busy()"
-        (click)="showRoster(true)"
-      >
-        <runloom-icon name="team" /><span>Team members</span>
-      </button>
-      } }
     </nav>
     <div class="sidebar-foot">
       <runloom-theme-picker [compact]="compact()" />
-      @if(signedIn()) {
-      <div class="account-row">
-        <button
-          type="button"
-          class="profile-button"
-          aria-label="My account"
-          [attr.title]="compact() ? null : 'My account'"
-          (click)="profile.showModal()"
-        >
-          <span class="avatar" aria-hidden="true">{{ initials }}</span>
-          <span class="profile-name">
-            <strong>{{ accountName }}</strong>
-            <small>{{ user().email }}</small>
-          </span>
-        </button>
-        <button
-          type="button"
-          class="signout"
-          aria-label="Sign out"
-          [attr.title]="compact() ? null : 'Sign out'"
-          (click)="session.signOut()"
-        >
-          <runloom-icon name="logout" />
-        </button>
-      </div>
-      <dialog
-        #profile
-        class="profile-dialog"
-        aria-labelledby="review-profile-title"
-      >
-        <header>
-          <h2 id="review-profile-title">My account</h2>
-          <form method="dialog">
-            <button type="submit" aria-label="Close profile" autofocus>
-              Close
-            </button>
-          </form>
-        </header>
-        <dl>
-          <dt>Name</dt>
-          <dd>{{ accountName }}</dd>
-          <dt>Email</dt>
-          <dd>{{ user().email || 'Unavailable' }}</dd>
-          @if (team(); as t) {
-          <dt>Team</dt>
-          <dd>{{ t.name }}</dd>
-          <dt>Review access</dt>
-          <dd>{{ roleLabel(t) }}</dd>
-          @if (t.group) {
-          <dt>Review group</dt>
-          <dd>{{ (t.groups ?? [t.group]).join(', ') }}</dd>
-          } }
-        </dl>
-        @if (session.accountUrl; as url) {
-        <a [href]="url">Manage sign-in settings</a>
-        }
-      </dialog>
+      @if (signedIn()) {
+        <div class="account-row">
+          <button
+            type="button"
+            class="profile-button"
+            aria-label="My account"
+            [attr.title]="compact() ? null : 'My account'"
+            (click)="profile.showModal()"
+          >
+            <span class="avatar" aria-hidden="true">{{ initials }}</span>
+            <span class="profile-name">
+              <strong>{{ accountName }}</strong>
+              <small>{{ user().email }}</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            class="signout"
+            aria-label="Sign out"
+            [attr.title]="compact() ? null : 'Sign out'"
+            (click)="session.signOut()"
+          >
+            <runloom-icon name="logout" />
+          </button>
+        </div>
+        <dialog #profile class="profile-dialog" aria-labelledby="review-profile-title">
+          <header>
+            <h2 id="review-profile-title">My account</h2>
+            <form method="dialog">
+              <button type="submit" aria-label="Close profile" autofocus>Close</button>
+            </form>
+          </header>
+          <dl>
+            <dt>Name</dt>
+            <dd>{{ accountName }}</dd>
+            <dt>Email</dt>
+            <dd>{{ user().email || 'Unavailable' }}</dd>
+            @if (team(); as t) {
+              <dt>Team</dt>
+              <dd>{{ t.name }}</dd>
+              <dt>Review access</dt>
+              <dd>{{ roleLabel(t) }}</dd>
+              @if (t.group) {
+                <dt>Review group</dt>
+                <dd>{{ (t.groups ?? [t.group]).join(', ') }}</dd>
+              }
+            }
+          </dl>
+          @if (session.accountUrl; as url) {
+            <a [href]="url">Manage sign-in settings</a>
+          }
+        </dialog>
       }
     </div>
   </ng-template>
@@ -143,93 +149,163 @@
             <runloom-icon name="sidebar" />
           </button>
         }
-        <runloom-icon name="shield" /> Review desk @if(team()){<span
-          aria-hidden="true"
-          >/</span
-        ><strong
-          >{{roster()?'Team members':report()?'Reports':'Tasks'}}</strong
-        >}
+        <runloom-icon name="shield" /> Review desk
+        @if (team()) {
+          <span aria-hidden="true">/</span
+          ><strong>{{ roster() ? 'Team members' : report() ? 'Reports' : 'Tasks' }}</strong>
+        }
       </div>
-      @if(team();as current){
-      @if(!roster() && report()!=='team' && (current.groups?.length ?? 0) > 1){
-      <label class="team-select">Review group
-        <select #groupSelect [value]="session.reviewGroup" [disabled]="busy()" (change)="selectGroup(groupSelect.value);groupSelect.value=session.reviewGroup">
-          @for(group of current.groups;track group){<option [value]="group">{{group}}</option>}
-        </select>
-      </label>
-      }
-      <label class="team-select"
-        >Team
-        <select
-          #select
-          [value]="current.id"
-          (change)="selectTeam(select.value)"
-          [disabled]="busy()"
-        >
-          @for(t of teams();track t.id){
-          <option [value]="t.id">{{t.name}}</option>
-          }
-        </select>
-      </label>
+      @if (team(); as current) {
+        @if (!roster() && report() !== 'team' && (current.groups?.length ?? 0) > 1) {
+          <label class="team-select"
+            >Review group
+            <select
+              #groupSelect
+              [value]="session.reviewGroup"
+              [disabled]="busy()"
+              (change)="selectGroup(groupSelect.value); groupSelect.value = session.reviewGroup"
+            >
+              @for (group of current.groups; track group) {
+                <option [value]="group">{{ group }}</option>
+              }
+            </select>
+          </label>
+        }
+        <label class="team-select"
+          >Team
+          <select
+            #select
+            [value]="current.id"
+            (change)="selectTeam(select.value)"
+            [disabled]="busy()"
+          >
+            @for (t of teams(); track t.id) {
+              <option [value]="t.id">{{ t.name }}</option>
+            }
+          </select>
+        </label>
       }
     </header>
     <main>
-      @if(team();as current){
-      <div class="heading">
-        <div>
-          <h1>
-            {{roster()?'Review team':report()==='team'?'Team performance':report()?'My performance':'Tasks'}}
-          </h1>
-          <p>{{roster() || report()==='team' || !current.role ? current.name : session.reviewGroup}}</p>
+      @if (team(); as current) {
+        <div class="heading">
+          <div>
+            <h1>
+              {{
+                roster()
+                  ? 'Review team'
+                  : report() === 'team'
+                    ? 'Team performance'
+                    : report()
+                      ? 'My performance'
+                      : 'Tasks'
+              }}
+            </h1>
+            <p>
+              {{
+                roster() || report() === 'team' || !current.role
+                  ? current.name
+                  : session.reviewGroup
+              }}
+            </p>
+          </div>
+          @if (!history() && !report()) {
+            <button (click)="refresh()" [disabled]="busy()">Refresh</button>
+          }
         </div>
-        @if(!history() && !report()){<button (click)="refresh()" [disabled]="busy()">
-          Refresh</button
-        >}
-      </div>
-      } @if(busy() && !quietRefresh()){
-      <div class="notice" role="status">Loading…</div>
-      } @if(error()){
-      <div class="notice error" role="alert">{{error()}}</div>
-      } @if(notice()){
-      <div class="notice success" role="status">{{notice()}}</div>
-      } @if(signedIn() && !team()){
-      <section class="card block">
-        <h1>No review access</h1>
-        <p>
-          Ask a Studio editor, team admin or review manager to add your verified email
-          to the review team.
-        </p>
-      </section>
       }
-      @if(report();as scope){
+      @if (busy() && !quietRefresh()) {
+        <div class="notice" role="status">Loading…</div>
+      }
+      @if (error()) {
+        <div class="notice error" role="alert">{{ error() }}</div>
+      }
+      @if (notice()) {
+        <div class="notice success" role="status">{{ notice() }}</div>
+      }
+      @if (signedIn() && !team()) {
+        <section class="card block">
+          <h1>No review access</h1>
+          <p>
+            Ask a Studio editor, team admin or review manager to add your verified email to the
+            review team.
+          </p>
+        </section>
+      }
+      @if (report(); as scope) {
         @defer (on immediate) {
-          <rl-review-report [scope]="scope" [team]="team()!.id" [session]="session" [group]="session.reviewGroup" (inspect)="showHistory($event)" />
-        } @loading { <p role="status">Loading report…</p> }
-          @error { <p role="alert">Could not load the report. Refresh the page to try again.</p> }
+          <rl-review-report
+            [scope]="scope"
+            [team]="team()!.id"
+            [session]="session"
+            [group]="session.reviewGroup"
+            (inspect)="showHistory($event)"
+          />
+        } @loading {
+          <p role="status">Loading report…</p>
+        } @error {
+          <p role="alert">Could not load the report. Refresh the page to try again.</p>
+        }
       }
-      @if(!roster() && !report() && team()?.role){
+      @if (!roster() && !report() && team()?.role) {
         <nav aria-label="Task views" class="queue-tabs">
-          <button data-queue="Board" title="Kanban board" [attr.aria-pressed]="!history() && view()==='Board'"
-            [disabled]="busy()" (click)="changeView('Board')">
-            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
-              <rect x="1.5" y="2.5" width="3" height="10" rx="1"/>
-              <rect x="7.5" y="2.5" width="3" height="13" rx="1"/>
-              <rect x="13.5" y="2.5" width="3" height="7" rx="1"/>
+          <button
+            data-queue="Board"
+            title="Kanban board"
+            [attr.aria-pressed]="!history() && view() === 'Board'"
+            [disabled]="busy()"
+            (click)="changeView('Board')"
+          >
+            <svg
+              aria-hidden="true"
+              width="17"
+              height="17"
+              viewBox="0 0 18 18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            >
+              <rect x="1.5" y="2.5" width="3" height="10" rx="1" />
+              <rect x="7.5" y="2.5" width="3" height="13" rx="1" />
+              <rect x="13.5" y="2.5" width="3" height="7" rx="1" />
             </svg>
             Board
           </button>
-          @for(tab of tabs;track tab){
-            <button [attr.data-queue]="tab" [attr.aria-pressed]="!history() && view()===tab" [disabled]="busy()" (click)="changeView(tab)">{{tab}}</button>
+          @for (tab of tabs; track tab) {
+            <button
+              [attr.data-queue]="tab"
+              [attr.aria-pressed]="!history() && view() === tab"
+              [disabled]="busy()"
+              (click)="changeView(tab)"
+            >
+              {{ tab }}
+            </button>
           }
-          <button data-queue="History" [attr.aria-pressed]="history()" [disabled]="busy()" (click)="showHistory()">Workflow runs</button>
+          <button
+            data-queue="History"
+            [attr.aria-pressed]="history()"
+            [disabled]="busy()"
+            (click)="showHistory()"
+          >
+            Workflow runs
+          </button>
         </nav>
-        @if(team()?.role==='review_manager'){
+        @if (team()?.role === 'review_manager') {
           <nav aria-label="Team deadline queues" class="queue-tabs manager-queues">
-            @for(tab of managerTabs;track tab){<button [attr.data-queue]="tab" [attr.aria-pressed]="!history() && view()===tab" [disabled]="busy()" (click)="changeView(tab)">{{tab}}</button>}
+            @for (tab of managerTabs; track tab) {
+              <button
+                [attr.data-queue]="tab"
+                [attr.aria-pressed]="!history() && view() === tab"
+                [disabled]="busy()"
+                (click)="changeView(tab)"
+              >
+                {{ tab }}
+              </button>
+            }
           </nav>
         }
       }
-      @if(history() && team();as current){
+      @if (history() && team(); as current) {
         @defer (on immediate) {
           <rl-review-history
             [team]="current.id"
@@ -237,403 +313,627 @@
             [initial]="initialRun()"
             (review)="pick($event)"
           />
-        } @loading { <p role="status">Loading run history…</p> }
-        @error { <p role="alert">Could not load run history. Reload the page to try again.</p> }
-      } @if(team() && !roster() && (!history() || chosen()) && !report()){ @if (!team()?.role) {
-      <section class="card block">
-        <h2>Join a review group to receive tasks</h2>
-        <p>
-          In Team members, add your sign-in email to the group used by the Approval node.
-          Create missing groups in Runloom Studio under Teams &amp; members → Review groups.
-          Open Tasks to see your queue.
-        </p>
-        <button (click)="showRoster(true)" [disabled]="busy()">
-          Manage team members
-        </button>
-      </section>
-      } @else {
-      <div [class.columns]="!history() && view() !== 'Board'">
-        @if(!history()){
-        @if(view() === 'Board'){
-          <rl-review-board
-            [items]="boardItems()" [decisions]="completed()" [next]="next()"
-            [busy]="busy()" [outcome]="outcome" [group]="session.reviewGroup"
-            (openTask)="pick($event)" (openHistory)="showHistory($event)"
-            (dragging)="boardDragging.set($event)" (claim)="act($event,'claim')"
-            (more)="perform(loadCompleted.bind(this,next()))"
-          />
-        } @else {
-        <section class="card queue">
-          <div class="card-head">
-            <h2>Review queue</h2>
-            <span class="count"
-              >{{managerFilter()?summaries().length:view()==='Completed'?completed().length:visibleTasks().length}}</span
-            >
-          </div>
-          @if(managerFilter()){
-            <p class="empty">{{view()==='Due soon'?'Due within 24 hours across this team.':'Across this team.'}}</p>
-            @for(row of summaries();track row.workflow+':'+row.task){
-              <article class="task"><strong>{{row.workflow}}</strong><span>{{row.task}} · {{row.group}} · {{row.assigned?'Claimed':'Unassigned'}}</span>
-              @if(row.due_at){<small>Due {{row.due_at|date:'medium'}}</small>}
-              @if(row.escalated_from){<small>Handed off from {{row.escalated_from}}</small>}</article>
-            } @empty {<p class="empty">No matching tasks.</p>}
-          } @else if(view()==='Completed'){ @for(t of completed();track
-          t.run+':'+t.task){<button class="task" (click)="showHistory(t)">
-            <strong>{{t.definition}}</strong>
-            @if(t.draft_run){<small class="draft-chip">Draft workflow</small>}
-            <span>{{outcome[t.operation]}} · {{t.actor}}</span
-            ><small>{{t.at|date:'medium'}} · {{t.status}}</small
-            >@if(t.tags?.length){<small>{{t.tags.join(' · ')}}</small>}</button
-          >}@empty{
-          <p class="empty">No completed reviews on this page.</p>
-          } @if(next()){<button
-            [disabled]="busy()"
-            (click)="perform(loadCompleted.bind(this,next()))"
-          >
-            Load more</button
-          >} }@else{ @for(t of visibleTasks();track t.run + ':' + t.task_id){
-          <button
-            class="task"
-            [attr.aria-pressed]="chosen()?.run===t.run && chosen()?.task_id===t.task_id"
-            (click)="pick(t)"
-            [disabled]="busy()"
-          >
-            <span class="task-definition"
-              ><runloom-icon name="workflow" />{{t.definition}}</span
-            >
-            <strong>{{t.prompt}}</strong>
-            @if(t.draft_run){<small class="draft-chip">Draft workflow</small>}
-            @if(t.has_draft && mine(t)){<small class="draft-chip">Saved draft</small>}
-            @if(t.due_at){<small>Due {{t.due_at|date:'medium'}}</small>}
-            @if(reminded(t)){<small>Review reminder</small>}
-            @if(t.escalated_from){<small>Overdue · handed off from {{t.escalated_from}}</small>}
-            @if(t.tags?.length){<span class="custom-tags"
-              >@for(tag of t.tags;track tag){<span>{{tag}}</span>}</span
-            >}
-            <span class="status" [class.claimed]="claimed(t)"
-              >{{mine(t)?'Assigned to
-              you':claimed(t)?'Claimed':'Available'}}</span
-            >
-          </button>
-          }@empty{
-          <p class="empty">No reviews in this queue.</p>
-          }}
-        </section>
+        } @loading {
+          <p role="status">Loading run history…</p>
+        } @error {
+          <p role="alert">Could not load run history. Reload the page to try again.</p>
         }
-        }
-        @if(chosen();as t){
-        <ng-template #reviewDetail>
-        <section class="card detail">
-          <div class="detail-heading">
-            <div class="task-definition">
-              <runloom-icon name="workflow" />{{t.definition}}
-            </div>
-            <h2>{{t.prompt}}</h2>
-            @if(t.draft_run){<small class="draft-chip">Draft workflow</small>}
-            @if(t.has_draft && mine(t)){<small class="draft-chip">Saved draft</small>}
-            <details #timeline (toggle)="timelineOpen.set(timeline.open)">
-              <summary>View run progress</summary>
-              @if(timelineOpen()){@for(item of [t];track item.workflow+item.run){
-                @defer (on immediate) {
-                  <rl-review-history
-                    [team]="team()!.id"
-                    [session]="session"
-                    [embedded]="true"
-                    [initial]="item"
-                  />
-                } @loading { <p role="status">Loading run progress…</p> }
-                @error { <p role="alert">Could not load run progress. Reload the page to try again.</p> }
-              }}
-            </details>
-            @if(t.due_at){<small>Review due {{t.due_at|date:'medium'}}</small>}
-            @if(t.expires_at){<small>Approval expires {{t.expires_at|date:'medium'}}</small>}
-          </div>
-          @if(t.evidence){
-          <div class="detail-section">
-            <h3>Evidence</h3>
-            <pre>{{t.evidence}}</pre>
-          </div>
-          }
-          <div class="detail-section">
-            @if(mine(t)){
-            <rl-review-fields
-              [fields]="t.fields||[]"
-              [sections]="t.form?.sections||[]"
-              [values]="entries()"
-              [errors]="submitted()"
-              (valuesChange)="entries.set($event);editAnswer()"
-            />
-            @if(needsFile(t) && t.upload;as upload){<label
-              >Supporting file ({{upload.extensions.join(', ')}})<input
-                type="file"
-                #file
-                [accept]="upload.extensions.join(',')"
-                (change)="attachment.set(file.files?.[0]);editAnswer()" /></label
-            >}
-            <label
-              >Decision reason<textarea
-                #note
-                rows="3"
-                maxlength="2000"
-                [value]="reason()"
-                (input)="reason.set(note.value);editAnswer()"
-              ></textarea>
-            </label>
-            <div class="actions">
-              <button
-                class="primary"
-                [disabled]="busy()"
-                (click)="act(t,action(t))"
-              >
-                <runloom-icon name="check" />{{actionLabels[action(t)]}}
-              </button>
-              @if(!t.form || t.form.mode==='approval'){<button
-                class="reject"
-                [disabled]="busy()"
-                (click)="act(t,'reject')"
-              >
-                Reject</button
-              >} @if(t.form){<button
-                [disabled]="busy()"
-                (click)="act(t,'save-draft')"
-              >
-                Save draft</button
-              >}
-            </div>
-            }@else{
-            <button
-              class="primary"
-              (click)="act(t,'claim')"
-              [disabled]="busy()||claimed(t)"
-            >
-              {{claimed(t)?'Claimed by another reviewer':'Claim review'}}
-            </button>
-            }
-          </div>
-        </section>
-        </ng-template>
-        @if(history() || view() === 'Board'){
-          <dialog #taskDialog class="task-dialog" aria-label="Review task"
-            (cancel)="$event.preventDefault();closeTask()">
-            <header class="card-head">
-              <h2>Review task</h2>
-              <button type="button" aria-label="Close review" (click)="closeTask()" [disabled]="busy()">Close</button>
-            </header>
-            @if(error()){<div class="notice error" role="alert">{{error()}}</div>}
-            @if(notice()){<div class="notice success" role="status">{{notice()}}</div>}
-            <ng-container [ngTemplateOutlet]="reviewDetail" />
-          </dialog>
-        } @else {
-          <ng-container [ngTemplateOutlet]="reviewDetail" />
-        }
-        }@else if(view()!=='Board' && view()!=='Completed' && visibleTasks().length){
-        <section class="card pick">
-          <runloom-icon name="shield" />
-          <h2>Select a review</h2>
-          <p>Choose a task from the queue to see its evidence.</p>
-        </section>
-        }
-      </div>
-      } } @if(team() && roster()){
-      <div role="tablist" aria-label="Review team" class="roster-tabs" (keydown)="rosterTabKey($event)">
-        @for(tab of rosterTabs; track tab){
-          <button type="button" role="tab" [id]="'roster-'+tab" aria-controls="roster-content"
-            [attr.aria-selected]="rosterTab()===tab" [tabIndex]="rosterTab()===tab?0:-1"
-            [disabled]="busy()" (click)="selectRosterTab(tab)">
-            {{tab==='members'?'Members':tab==='groups'?'Groups':editing()?'Edit reviewer':'Add members'}}
-          </button>
-        }
-      </div>
-      <div id="roster-content" role="tabpanel" [attr.aria-labelledby]="'roster-'+rosterTab()">
-      @if(rosterTab()==='members'){
-      <section class="card roster">
-        <div class="card-head roster-filters">
-          <div>
-            <h2>Members <span class="count">{{visibleMembers().length}}</span></h2>
-            @let reviewers = members().length - managerCount();
-            <small>Team totals · {{groupOptions().length}} active group{{groupOptions().length===1?'':'s'}} · {{reviewers}} reviewer{{reviewers===1?'':'s'}} · {{managerCount()}} manager{{managerCount()===1?'':'s'}}</small>
-          </div>
-          <select aria-label="Filter by review group" (change)="selectRosterGroup($any($event.target).value)" [disabled]="busy()">
-            <option value="" [selected]="!rosterGroup()">All groups</option>
-            @for(group of groupRows(); track group.id){
-              <option [value]="group.id" [selected]="rosterGroup()===group.id">{{group.name}} ({{group.reviewers + group.managers}})</option>
-            }
-          </select>
-          <input type="search" placeholder="Search by email" aria-label="Search review members" [value]="memberSearch()" (input)="memberSearch.set($any($event.target).value)" />
-        </div>
-        <div class="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Group IDs</th>
-                <th><span class="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for(m of visibleMembers();track m.email){
-              <tr>
-                <td>{{m.email}}</td>
-                <td>
-                  <span class="role" [class.manager]="m.role==='review_manager'"
-                    >{{m.role==='review_manager'?'Review
-                    manager':'Reviewer'}}</span
-                  >
-                </td>
-                <td class="group-ids">{{ [m.group].concat(m.additional_groups ?? []).join(', ') }}
-                 @if(m.routing?.available){<small> · Auto · Capacity {{m.routing?.capacity}}</small>}</td>
-                <td>
-                  @if(m.role==='reviewer'){
-                  <button class="icon-button" [disabled]="busy()" [attr.aria-label]="'Edit '+m.email"
-                    [attr.title]="'Edit '+m.email" (click)="editReviewer(m)">
-                    <runloom-icon name="edit" />
-                  </button>
-                  <button
-                    class="icon-button"
-                    (click)="removing.set(m); removal.showModal()"
-                    [disabled]="busy()"
-                    [attr.title]="'Remove '+m.email"
-                    [attr.aria-label]="'Remove '+m.email"
-                  >
-                    <runloom-icon name="trash" />
-                  </button>
-                  }
-                </td>
-              </tr>
-              }@empty{
-              <tr>
-                <td colspan="4">{{memberSearch() || rosterGroup() ? 'No members match these filters.' : 'No review members yet.'}}</td>
-              </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <dialog #removal class="card" aria-label="Remove reviewer">
-        @if(removing();as person){
-          <p>Remove {{person.email}} from all review groups on this team?</p>
-          <button (click)="removal.close()">Cancel</button>
-          <button class="primary" (click)="removal.close();remove(person)">Remove reviewer</button>
-        }
-      </dialog>
-      } @else if(rosterTab()==='groups'){
-        <section class="card">
-          <div class="card-head">
-            <div>
-              <h2>Groups <span class="count">{{groupRows().length}}</span></h2>
-              <small>Select a group to see its members. Studio editors and admins manage groups.</small>
-            </div>
-          </div>
-          @defer (on immediate) {
-            <rl-review-group-table [groups]="groupRows()" [team]="team()!.id" [session]="session"
-              [busy]="busy()" (selected)="showGroupMembers($event)" />
-          } @loading { <p class="block" role="status">Loading groups…</p> }
-          @error { <p class="block" role="alert">Could not load groups. Reload the page to try again.</p> }
-        </section>
-      } @else {
-        <div class="member-intake" [class.editing]="!!editing()">
-        <section class="card intake">
-          <div class="card-head"><h2>{{editing()?'Edit reviewer':'Add a reviewer'}}</h2></div>
-          <form class="block single-member" (submit)="$event.preventDefault(); saveReviewer(email.value)">
-            <label>
-              Verified sign-in email
-              <input #email name="email" type="email" required autocomplete="off"
-                [readOnly]="!!editing()" [value]="editing()?.email ?? newEmail()" (input)="newEmail.set(email.value)" />
-            </label>
-            <label><span><input type="checkbox" #auto [checked]="available()" (change)="available.set(auto.checked)" /> Available for automatic assignment</span></label>
-            @if(available()){
-              <label>Preferred active tasks<input type="number" #limit required min="1" max="100" [value]="capacity()" (input)="capacity.set(limit.valueAsNumber)" /></label>
-              <label>Skills (optional)<input #tags placeholder="invoices, billing" [value]="skills()" (input)="skills.set(tags.value)" /></label>
-              <small>Match run tags, separated by commas. When everyone is busy or no skill matches, tasks go to another available reviewer in the same group, even above capacity.</small>
-            }
-            <fieldset class="group-checks" [disabled]="busy()">
-              <legend>Review groups</legend>
-              @for(id of retainedGroups();track id){
-                <small>{{id}} is archived. Its existing assignment will be kept.</small>
-              }
-              @for(g of groupOptions();track g.id){
-                <label><input type="checkbox" [checked]="picked().includes(g.id)" (change)="pickGroup(g.id)" />
-                {{g.name}} <small>{{g.id}}</small></label>
-              }@empty{<small>No active groups available.</small>}
-            </fieldset>
-            <small>Only Studio editors and admins can create groups or assign review managers.</small>
-            <div>
-              <button type="submit" class="primary" [disabled]="busy() || !picked().length || !(editing()?.email || newEmail().trim())">{{editing()?'Save assignments':'Add reviewer'}}</button>
-              <button type="button" [disabled]="busy()" (click)="cancelAssignment()">Cancel</button>
-            </div>
-          </form>
-        </section>
-        @if(!editing()){
-        <section class="card intake import">
-          <div class="card-head"><h2>Bulk import</h2></div>
-          <div class="block">
+      }
+      @if (team() && !roster() && (!history() || chosen()) && !report()) {
+        @if (!team()?.role) {
+          <section class="card block">
+            <h2>Join a review group to receive tasks</h2>
             <p>
-              Use a CSV with the columns <code>email,role,group</code>. Use
-              <code>reviewer</code> and an existing group ID. Changing a primary group by CSV replaces previous assignments.
+              In Team members, add your sign-in email to the group used by the Approval node. Create
+              missing groups in Runloom Studio under Teams &amp; members → Review groups. Open Tasks
+              to see your queue.
             </p>
-            <details>
-              <summary>Available group IDs ({{groupOptions().length}})</summary>
-              @for(group of groupOptions();track group.id){
-                <p>{{group.name}} · <code>{{group.id}}</code></p>
-              }@empty{<p>Ask a Studio editor or admin to create a group.</p>}
-            </details>
-            <input
-              #file
-              type="file"
-              hidden
-              accept=".csv,text/csv"
-              (change)="upload(file.files); file.value = ''"
-            />
+            <button (click)="showRoster(true)" [disabled]="busy()">Manage team members</button>
+          </section>
+        } @else {
+          <div [class.columns]="!history() && view() !== 'Board'">
+            @if (!history()) {
+              @if (view() === 'Board') {
+                <rl-review-board
+                  [items]="boardItems()"
+                  [decisions]="completed()"
+                  [next]="next()"
+                  [busy]="busy()"
+                  [outcome]="outcome"
+                  [group]="session.reviewGroup"
+                  (openTask)="pick($event)"
+                  (openHistory)="showHistory($event)"
+                  (dragging)="boardDragging.set($event)"
+                  (claim)="act($event, 'claim')"
+                  (more)="perform(loadCompleted.bind(this, next()))"
+                />
+              } @else {
+                <section class="card queue">
+                  <div class="card-head">
+                    <h2>Review queue</h2>
+                    <span class="count">{{
+                      managerFilter()
+                        ? summaries().length
+                        : view() === 'Completed'
+                          ? completed().length
+                          : visibleTasks().length
+                    }}</span>
+                  </div>
+                  @if (managerFilter()) {
+                    <p class="empty">
+                      {{
+                        view() === 'Due soon'
+                          ? 'Due within 24 hours across this team.'
+                          : 'Across this team.'
+                      }}
+                    </p>
+                    @for (row of summaries(); track row.workflow + ':' + row.task) {
+                      <article class="task">
+                        <strong>{{ row.workflow }}</strong><span
+                          >{{ row.task }} · {{ row.group }} ·
+                          {{ row.assigned ? 'Claimed' : 'Unassigned' }}</span
+                        >
+                        @if (row.due_at) {
+                          <small>Due {{ row.due_at | date: 'medium' }}</small>
+                        }
+                        @if (row.escalated_from) {
+                          <small>Handed off from {{ row.escalated_from }}</small>
+                        }
+                      </article>
+                    } @empty {
+                      <p class="empty">No matching tasks.</p>
+                    }
+                  } @else if (view() === 'Completed') {
+                    @for (t of completed(); track t.run + ':' + t.task) {
+                      <button class="task" (click)="showHistory(t)">
+                        <strong>{{ t.definition }}</strong>
+                        @if (t.draft_run) {
+                          <small class="draft-chip">Draft workflow</small>
+                        }
+                        <span>{{ outcome[t.operation] }} · {{ t.actor }}</span
+                        ><small>{{ t.at | date: 'medium' }} · {{ t.status }}</small>
+                        @if (t.tags?.length) {
+                          <small>{{ t.tags.join(' · ') }}</small>
+                        }
+                      </button>
+                    } @empty {
+                      <p class="empty">No completed reviews on this page.</p>
+                    }
+                    @if (next()) {
+                      <button
+                        [disabled]="busy()"
+                        (click)="perform(loadCompleted.bind(this, next()))"
+                      >
+                        Load more
+                      </button>
+                    }
+                  } @else {
+                    @for (t of visibleTasks(); track t.run + ':' + t.task_id) {
+                      <button
+                        class="task"
+                        [attr.aria-pressed]="
+                          chosen()?.run === t.run && chosen()?.task_id === t.task_id
+                        "
+                        (click)="pick(t)"
+                        [disabled]="busy()"
+                      >
+                        <span class="task-definition"
+                          ><runloom-icon name="workflow" />{{ t.definition }}</span
+                        >
+                        <strong>{{ t.prompt }}</strong>
+                        @if (t.draft_run) {
+                          <small class="draft-chip">Draft workflow</small>
+                        }
+                        @if (t.has_draft && mine(t)) {
+                          <small class="draft-chip">Saved draft</small>
+                        }
+                        @if (t.due_at) {
+                          <small>Due {{ t.due_at | date: 'medium' }}</small>
+                        }
+                        @if (reminded(t)) {
+                          <small>Review reminder</small>
+                        }
+                        @if (t.escalated_from) {
+                          <small>Overdue · handed off from {{ t.escalated_from }}</small>
+                        }
+                        @if (t.tags?.length) {
+                          <span class="custom-tags">
+                            @for (tag of t.tags; track tag) {
+                              <span>{{ tag }}</span>
+                            }
+                          </span>
+                        }
+                        <span class="status" [class.claimed]="claimed(t)">{{
+                          mine(t)
+                            ? 'Assigned to
+              you'
+                            : claimed(t)
+                              ? 'Claimed'
+                              : 'Available'
+                        }}</span>
+                      </button>
+                    } @empty {
+                      <p class="empty">No reviews in this queue.</p>
+                    }
+                  }
+                </section>
+              }
+            }
+            @if (chosen(); as t) {
+              <ng-template #reviewDetail>
+                <section class="card detail">
+                  <div class="detail-heading">
+                    <div class="task-definition">
+                      <runloom-icon name="workflow" />{{ t.definition }}
+                    </div>
+                    <h2>{{ t.prompt }}</h2>
+                    @if (t.draft_run) {
+                      <small class="draft-chip">Draft workflow</small>
+                    }
+                    @if (t.has_draft && mine(t)) {
+                      <small class="draft-chip">Saved draft</small>
+                    }
+                    <details #timeline (toggle)="timelineOpen.set(timeline.open)">
+                      <summary>View run progress</summary>
+                      @if (timelineOpen()) {
+                        @for (item of [t]; track item.workflow + item.run) {
+                          @defer (on immediate) {
+                            <rl-review-history
+                              [team]="team()!.id"
+                              [session]="session"
+                              [embedded]="true"
+                              [initial]="item"
+                            />
+                          } @loading {
+                            <p role="status">Loading run progress…</p>
+                          } @error {
+                            <p role="alert">
+                              Could not load run progress. Reload the page to try again.
+                            </p>
+                          }
+                        }
+                      }
+                    </details>
+                    @if (t.due_at) {
+                      <small>Review due {{ t.due_at | date: 'medium' }}</small>
+                    }
+                    @if (t.expires_at) {
+                      <small>Approval expires {{ t.expires_at | date: 'medium' }}</small>
+                    }
+                  </div>
+                  @if (t.evidence) {
+                    <div class="detail-section">
+                      <h3>Evidence</h3>
+                      <pre>{{ t.evidence }}</pre>
+                    </div>
+                  }
+                  <div class="detail-section">
+                    @if (mine(t)) {
+                      <rl-review-fields
+                        [fields]="t.fields || []"
+                        [sections]="t.form?.sections || []"
+                        [values]="entries()"
+                        [errors]="submitted()"
+                        (valuesChange)="entries.set($event); editAnswer()"
+                      />
+                      @if (needsFile(t) && t.upload; as upload) {
+                        <label
+                          >Supporting file ({{ upload.extensions.join(', ') }})<input
+                            type="file"
+                            #file
+                            [accept]="upload.extensions.join(',')"
+                            (change)="attachment.set(file.files?.[0]); editAnswer()"
+                        /></label>
+                      }
+                      <label
+                        >Decision reason<textarea
+                          #note
+                          rows="3"
+                          maxlength="2000"
+                          [value]="reason()"
+                          (input)="reason.set(note.value); editAnswer()"
+                        ></textarea>
+                      </label>
+                      <div class="actions">
+                        <button class="primary" [disabled]="busy()" (click)="act(t, action(t))">
+                          <runloom-icon name="check" />{{ actionLabels[action(t)] }}
+                        </button>
+                        @if (!t.form || t.form.mode === 'approval') {
+                          <button class="reject" [disabled]="busy()" (click)="act(t, 'reject')">
+                            Reject
+                          </button>
+                        }
+                        @if (t.form) {
+                          <button [disabled]="busy()" (click)="act(t, 'save-draft')">
+                            Save draft
+                          </button>
+                        }
+                      </div>
+                    } @else {
+                      <button
+                        class="primary"
+                        (click)="act(t, 'claim')"
+                        [disabled]="busy() || claimed(t)"
+                      >
+                        {{ claimed(t) ? 'Claimed by another reviewer' : 'Claim review' }}
+                      </button>
+                    }
+                  </div>
+                </section>
+              </ng-template>
+              @if (history() || view() === 'Board') {
+                <dialog
+                  #taskDialog
+                  class="task-dialog"
+                  aria-label="Review task"
+                  (cancel)="$event.preventDefault(); closeTask()"
+                >
+                  <header class="card-head">
+                    <h2>Review task</h2>
+                    <button
+                      type="button"
+                      aria-label="Close review"
+                      (click)="closeTask()"
+                      [disabled]="busy()"
+                    >
+                      Close
+                    </button>
+                  </header>
+                  @if (error()) {
+                    <div class="notice error" role="alert">{{ error() }}</div>
+                  }
+                  @if (notice()) {
+                    <div class="notice success" role="status">{{ notice() }}</div>
+                  }
+                  <ng-container [ngTemplateOutlet]="reviewDetail" />
+                </dialog>
+              } @else {
+                <ng-container [ngTemplateOutlet]="reviewDetail" />
+              }
+            } @else if (view() !== 'Board' && view() !== 'Completed' && visibleTasks().length) {
+              <section class="card pick">
+                <runloom-icon name="shield" />
+                <h2>Select a review</h2>
+                <p>Choose a task from the queue to see its evidence.</p>
+              </section>
+            }
+          </div>
+        }
+      }
+      @if (team() && roster()) {
+        <div
+          role="tablist"
+          aria-label="Review team"
+          class="roster-tabs"
+          (keydown)="rosterTabKey($event)"
+        >
+          @for (tab of rosterTabs; track tab) {
             <button
               type="button"
-              class="csv-drop"
-              [class.dragging]="dragging()"
+              role="tab"
+              [id]="'roster-' + tab"
+              aria-controls="roster-content"
+              [attr.aria-selected]="rosterTab() === tab"
+              [tabIndex]="rosterTab() === tab ? 0 : -1"
               [disabled]="busy()"
-              (click)="file.click()"
-              (dragover)="dragOver($event)"
-              (dragleave)="dragging.set(false)"
-              (drop)="dropFile($event)"
-              aria-label="Choose a CSV file"
-              aria-describedby="csv-limit"
+              (click)="selectRosterTab(tab)"
             >
-              <runloom-icon name="folder" />
-              <span
-                >Drop a CSV here or
-                <span class="browse">choose a file</span></span
-              >
-              <small id="csv-limit">One .csv file, up to 256 KiB</small>
+              {{
+                tab === 'members'
+                  ? 'Members'
+                  : tab === 'groups'
+                    ? 'Groups'
+                    : editing()
+                      ? 'Edit reviewer'
+                      : 'Add members'
+              }}
             </button>
-            <div class="selected-file" role="status">
-              @if(fileName()){Selected file: {{fileName()}}}
-            </div>
-            <button
-              (click)="importMembers(false)"
-              [disabled]="busy()||!csv().trim()"
-            >
-              Preview import
-            </button>
-            @if(preview().length){
-            <div class="preview">
-              <h3>Preview</h3>
-              @for(change of preview();track change.email){
-              <div>{{change.email}} · {{change.action}}</div>
+          }
+        </div>
+        <div id="roster-content" role="tabpanel" [attr.aria-labelledby]="'roster-' + rosterTab()">
+          @if (rosterTab() === 'members') {
+            <section class="card roster">
+              <div class="card-head roster-filters">
+                <div>
+                  <h2>
+                    Members <span class="count">{{ visibleMembers().length }}</span>
+                  </h2>
+                  @let reviewers = members().length - managerCount();
+                  <small
+                    >Team totals · {{ groupOptions().length }} active group{{
+                      groupOptions().length === 1 ? '' : 's'
+                    }}
+                    · {{ reviewers }} reviewer{{ reviewers === 1 ? '' : 's' }} ·
+                    {{ managerCount() }} manager{{ managerCount() === 1 ? '' : 's' }}</small
+                  >
+                </div>
+                <select
+                  aria-label="Filter by review group"
+                  (change)="selectRosterGroup($any($event.target).value)"
+                  [disabled]="busy()"
+                >
+                  <option value="" [selected]="!rosterGroup()">All groups</option>
+                  @for (group of groupRows(); track group.id) {
+                    <option [value]="group.id" [selected]="rosterGroup() === group.id">
+                      {{ group.name }} ({{ group.reviewers + group.managers }})
+                    </option>
+                  }
+                </select>
+                <input
+                  type="search"
+                  placeholder="Search by email"
+                  aria-label="Search review members"
+                  [value]="memberSearch()"
+                  (input)="memberSearch.set($any($event.target).value)"
+                />
+              </div>
+              <div class="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Email</th>
+                      <th>Role</th>
+                      <th>Group IDs</th>
+                      <th><span class="sr-only">Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (m of visibleMembers(); track m.email) {
+                      <tr>
+                        <td>{{ m.email }}</td>
+                        <td>
+                          <span class="role" [class.manager]="m.role === 'review_manager'">{{
+                            m.role === 'review_manager'
+                              ? 'Review
+                    manager'
+                              : 'Reviewer'
+                          }}</span>
+                        </td>
+                        <td class="group-ids">
+                          {{ [m.group].concat(m.additional_groups ?? []).join(', ') }}
+                          @if (m.routing?.available) {
+                            <small> · Auto · Capacity {{ m.routing?.capacity }}</small>
+                          }
+                        </td>
+                        <td>
+                          @if (m.role === 'reviewer') {
+                            <button
+                              class="icon-button"
+                              [disabled]="busy()"
+                              [attr.aria-label]="'Edit ' + m.email"
+                              [attr.title]="'Edit ' + m.email"
+                              (click)="editReviewer(m)"
+                            >
+                              <runloom-icon name="edit" />
+                            </button>
+                            <button
+                              class="icon-button"
+                              (click)="removing.set(m); removal.showModal()"
+                              [disabled]="busy()"
+                              [attr.title]="'Remove ' + m.email"
+                              [attr.aria-label]="'Remove ' + m.email"
+                            >
+                              <runloom-icon name="trash" />
+                            </button>
+                          }
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="4">
+                          {{
+                            memberSearch() || rosterGroup()
+                              ? 'No members match these filters.'
+                              : 'No review members yet.'
+                          }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <dialog #removal class="card" aria-label="Remove reviewer">
+              @if (removing(); as person) {
+                <p>Remove {{ person.email }} from all review groups on this team?</p>
+                <button (click)="removal.close()">Cancel</button>
+                <button class="primary" (click)="removal.close(); remove(person)">
+                  Remove reviewer
+                </button>
+              }
+            </dialog>
+          } @else if (rosterTab() === 'groups') {
+            <section class="card">
+              <div class="card-head">
+                <div>
+                  <h2>
+                    Groups <span class="count">{{ groupRows().length }}</span>
+                  </h2>
+                  <small
+                    >Select a group to see its members. Studio editors and admins manage
+                    groups.</small
+                  >
+                </div>
+              </div>
+              @defer (on immediate) {
+                <rl-review-group-table
+                  [groups]="groupRows()"
+                  [team]="team()!.id"
+                  [session]="session"
+                  [busy]="busy()"
+                  (selected)="showGroupMembers($event)"
+                />
+              } @loading {
+                <p class="block" role="status">Loading groups…</p>
+              } @error {
+                <p class="block" role="alert">
+                  Could not load groups. Reload the page to try again.
+                </p>
+              }
+            </section>
+          } @else {
+            <div class="member-intake" [class.editing]="!!editing()">
+              <section class="card intake">
+                <div class="card-head">
+                  <h2>{{ editing() ? 'Edit reviewer' : 'Add a reviewer' }}</h2>
+                </div>
+                <form
+                  class="block single-member"
+                  (submit)="$event.preventDefault(); saveReviewer(email.value)"
+                >
+                  <label>
+                    Verified sign-in email
+                    <input
+                      #email
+                      name="email"
+                      type="email"
+                      required
+                      autocomplete="off"
+                      [readOnly]="!!editing()"
+                      [value]="editing()?.email ?? newEmail()"
+                      (input)="newEmail.set(email.value)"
+                    />
+                  </label>
+                  <label
+                    ><span
+                      ><input
+                        type="checkbox"
+                        #auto
+                        [checked]="available()"
+                        (change)="available.set(auto.checked)"
+                      />
+                      Available for automatic assignment</span
+                    ></label
+                  >
+                  @if (available()) {
+                    <label
+                      >Preferred active tasks<input
+                        type="number"
+                        #limit
+                        required
+                        min="1"
+                        max="100"
+                        [value]="capacity()"
+                        (input)="capacity.set(limit.valueAsNumber)"
+                    /></label>
+                    <label
+                      >Skills (optional)<input
+                        #tags
+                        placeholder="invoices, billing"
+                        [value]="skills()"
+                        (input)="skills.set(tags.value)"
+                    /></label>
+                    <small
+                      >Match run tags, separated by commas. When everyone is busy or no skill
+                      matches, tasks go to another available reviewer in the same group, even above
+                      capacity.</small
+                    >
+                  }
+                  <fieldset class="group-checks" [disabled]="busy()">
+                    <legend>Review groups</legend>
+                    @for (id of retainedGroups(); track id) {
+                      <small>{{ id }} is archived. Its existing assignment will be kept.</small>
+                    }
+                    @for (g of groupOptions(); track g.id) {
+                      <label
+                        ><input
+                          type="checkbox"
+                          [checked]="picked().includes(g.id)"
+                          (change)="pickGroup(g.id)"
+                        />
+                        {{ g.name }} <small>{{ g.id }}</small></label
+                      >
+                    } @empty {
+                      <small>No active groups available.</small>
+                    }
+                  </fieldset>
+                  <small
+                    >Only Studio editors and admins can create groups or assign review
+                    managers.</small
+                  >
+                  <div>
+                    <button
+                      type="submit"
+                      class="primary"
+                      [disabled]="
+                        busy() || !picked().length || !(editing()?.email || newEmail().trim())
+                      "
+                    >
+                      {{ editing() ? 'Save assignments' : 'Add reviewer' }}
+                    </button>
+                    <button type="button" [disabled]="busy()" (click)="cancelAssignment()">
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </section>
+              @if (!editing()) {
+                <section class="card intake import">
+                  <div class="card-head"><h2>Bulk import</h2></div>
+                  <div class="block">
+                    <p>
+                      Use a CSV with the columns <code>email,role,group</code>. Use
+                      <code>reviewer</code> and an existing group ID. Changing a primary group by
+                      CSV replaces previous assignments.
+                    </p>
+                    <details>
+                      <summary>Available group IDs ({{ groupOptions().length }})</summary>
+                      @for (group of groupOptions(); track group.id) {
+                        <p>
+                          {{ group.name }} · <code>{{ group.id }}</code>
+                        </p>
+                      } @empty {
+                        <p>Ask a Studio editor or admin to create a group.</p>
+                      }
+                    </details>
+                    <input
+                      #file
+                      type="file"
+                      hidden
+                      accept=".csv,text/csv"
+                      (change)="upload(file.files); file.value = ''"
+                    />
+                    <button
+                      type="button"
+                      class="csv-drop"
+                      [class.dragging]="dragging()"
+                      [disabled]="busy()"
+                      (click)="file.click()"
+                      (dragover)="dragOver($event)"
+                      (dragleave)="dragging.set(false)"
+                      (drop)="dropFile($event)"
+                      aria-label="Choose a CSV file"
+                      aria-describedby="csv-limit"
+                    >
+                      <runloom-icon name="folder" />
+                      <span>Drop a CSV here or <span class="browse">choose a file</span></span>
+                      <small id="csv-limit">One .csv file, up to 256 KiB</small>
+                    </button>
+                    <div class="selected-file" role="status">
+                      @if (fileName()) {
+                        Selected file: {{ fileName() }}
+                      }
+                    </div>
+                    <button (click)="importMembers(false)" [disabled]="busy() || !csv().trim()">
+                      Preview import
+                    </button>
+                    @if (preview().length) {
+                      <div class="preview">
+                        <h3>Preview</h3>
+                        @for (change of preview(); track change.email) {
+                          <div>{{ change.email }} · {{ change.action }}</div>
+                        }
+                      </div>
+                      <button class="primary" (click)="importMembers(true)" [disabled]="busy()">
+                        Apply import
+                      </button>
+                    }
+                  </div>
+                </section>
               }
             </div>
-            <button
-              class="primary"
-              (click)="importMembers(true)"
-              [disabled]="busy()"
-            >
-              Apply import
-            </button>
-            }
-          </div>
-        </section>
-        }
+          }
         </div>
-      }
-      </div>
       }
     </main>
   </div>

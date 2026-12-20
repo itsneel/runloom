@@ -17,15 +17,26 @@ test('one-time request uses a future instant, pinned version and paused default'
 });
 
 test('invalid delays fail without emitting a request', () => {
-  for (const delay of [0, -1, 1.5, 1441, NaN, Infinity]) assert.throws(() => oneTimeGreeting(delay));
-  const result = spawnSync(process.execPath, [fileURLToPath(new URL('./one-time-greeting.mjs', import.meta.url)), 'bad'], { encoding: 'utf8' });
+  for (const delay of [0, -1, 1.5, 1441, NaN, Infinity])
+    assert.throws(() => oneTimeGreeting(delay));
+  const result = spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL('./one-time-greeting.mjs', import.meta.url)), 'bad'],
+    { encoding: 'utf8' },
+  );
   assert.equal(result.status, 1);
   assert.equal(result.stdout, '');
 });
 
 test('CLI works outside the repository and emits JSON only', () => {
   const before = Date.now();
-  const value = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('./one-time-greeting.mjs', import.meta.url))], { cwd: tmpdir(), encoding: 'utf8' }));
+  const value = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [fileURLToPath(new URL('./one-time-greeting.mjs', import.meta.url))],
+      { cwd: tmpdir(), encoding: 'utf8' },
+    ),
+  );
   assert.ok(Date.parse(value.at) >= before + 5 * 60000);
   assert.ok(Date.parse(value.at) <= Date.now() + 5 * 60000);
 });

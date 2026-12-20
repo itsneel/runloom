@@ -12,6 +12,7 @@ const compiled = ts.transpileModule(source, {
 }).outputText;
 const exports = {};
 runInNewContext(compiled, { exports });
+
 function fixture({ allowed = true, role = 'owner', request } = {}) {
   const calls = [],
     org = { id: 'root', name: 'Root', role };

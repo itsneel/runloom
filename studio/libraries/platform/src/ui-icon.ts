@@ -6,8 +6,8 @@ import { Component, Input } from '@angular/core';
   styleUrl: './ui-icon.scss',
 })
 export class UiIcon {
-  @Input() name = 'workflow';
-  readonly paths: Record<string, string> = {
+  @Input() public name = 'workflow';
+  public readonly paths: Record<string, string> = {
     'chevron-down': 'm6 9 6 6 6-6',
     'chevron-up': 'm6 15 6-6 6 6',
     minus: 'M5 12h14',

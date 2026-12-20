@@ -83,13 +83,9 @@
                 "output": "/"
               }
             ],
-            "styles": [
-              "node_modules/@runloom/studio-platform/styles.scss"
-            ],
+            "styles": ["node_modules/@runloom/studio-platform/styles.scss"],
             "browser": "src/main.ts",
-            "polyfills": [
-              "es-module-shims"
-            ]
+            "polyfills": ["es-module-shims"]
           },
           "configurations": {
             "production": {

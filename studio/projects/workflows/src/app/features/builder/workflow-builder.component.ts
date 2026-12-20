@@ -1,5 +1,5 @@
 import { WorkflowSwitcher } from './components/workflow-switcher/workflow-switcher.component';
-import {ReviewFormEditor} from './review-form-editor.component';
+import { ReviewFormEditor } from './review-form-editor.component';
 import { injectOAuthChoices, injectTeamStorage } from './state/team-storage';
 import { PublishDialog } from './components/publish-dialog/publish-dialog.component';
 import { PublishHistoryComponent } from '../../shared/components/publish-history/publish-history.component';
@@ -17,11 +17,7 @@ import { LibraryDeletion } from './state/library-deletion';
 import type { WorkflowExample } from '../dashboard/workflow-library';
 import { emptyDefinition } from './model/workflow-defaults';
 import { WorkflowExamples } from './state/workflow-examples';
-import {
-  workflowPalette,
-  stepLabel,
-  stepSummary,
-} from './model/node-presentation';
+import { workflowPalette, stepLabel, stepSummary } from './model/node-presentation';
 import { WorkspaceBridge, injectDialogs } from '@runloom/studio-platform';
 import { CommonModule } from '@angular/common';
 import {
@@ -53,7 +49,14 @@ import { PromptEditor } from './components/prompt-editor/prompt-editor.component
 import { WorkflowDashboard } from '../dashboard/workflow-dashboard.component';
 import { ProjectsDashboard } from '../projects/projects-dashboard.component';
 import { WorkflowGraph } from './components/canvas/workflow-graph.component';
-import { allSteps, allDefinitionSteps, rootPaths, childPaths, containsPath, type StepLocation } from './model/workflow-tree';
+import {
+  allSteps,
+  allDefinitionSteps,
+  rootPaths,
+  childPaths,
+  containsPath,
+  type StepLocation,
+} from './model/workflow-tree';
 import { RunCosts } from '../runs/components/run-costs/run-costs.component';
 import { Notice } from '@runloom/studio-platform';
 import { UiIcon, WorkflowNodeIcon } from '@runloom/studio-platform';
@@ -66,10 +69,13 @@ import {
 } from '../../core/models/workflow.types';
 
 @Component({
-  imports: [ReviewFormEditor,
+  imports: [
+    ReviewFormEditor,
     PublishDialog,
     PublishHistoryComponent,
-    SignalHandlers, WebhookSubscriptions, WorkflowSwitcher,
+    SignalHandlers,
+    WebhookSubscriptions,
+    WorkflowSwitcher,
     CommonModule,
     FormsModule,
     CodeEditor,
@@ -91,16 +97,26 @@ import {
   ],
   providers: [WorkflowApiService],
   selector: 'runloom-studio',
-  styleUrls: ['./workflow-builder.component.scss', './node-settings-panel.scss', './editor-header.scss'],
+  styleUrls: [
+    './workflow-builder.component.scss',
+    './node-settings-panel.scss',
+    './editor-header.scss',
+  ],
   templateUrl: './workflow-builder.component.html',
 })
 export class App implements OnInit, OnDestroy {
-  readonly shortcutModifier = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '') ? '⌘' : 'Ctrl';
+  public readonly shortcutModifier = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '')
+    ? '⌘'
+    : 'Ctrl';
   private nodeReturnFocus?: HTMLElement;
-  nodeSaveError = '';
-  @ViewChild('nodeSettings') set nodeSettings(ref: ElementRef<HTMLDialogElement> | undefined) {
+  public nodeSaveError = '';
+
+  @ViewChild('nodeSettings') public set nodeSettings(
+    ref: ElementRef<HTMLDialogElement> | undefined,
+  ) {
     if (ref) {
-      this.nodeReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+      this.nodeReturnFocus =
+        document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
       this.nodeSaveError = '';
       ref.nativeElement.showModal();
     } else {
@@ -110,10 +126,21 @@ export class App implements OnInit, OnDestroy {
   }
 
   private async draftForNodeDetails(): Promise<WorkflowDefinition | undefined> {
-    if (!this.builderOpen || this.openingDefinitionId || this.edit.acquiringEdit ||
-        this.versions.saving || this.projectBusy) return;
+    if (
+      !this.builderOpen ||
+      this.openingDefinitionId ||
+      this.edit.acquiringEdit ||
+      this.versions.saving ||
+      this.projectBusy
+    )
+      return;
     const preview = this.definition;
-    if (this.edit.canEditWorkflow || !this.auth.canEdit() || this.edit.editingInterrupted || this.lockedByAnother)
+    if (
+      this.edit.canEditWorkflow ||
+      !this.auth.canEdit() ||
+      this.edit.editingInterrupted ||
+      this.lockedByAnother
+    )
       return preview;
 
     const latest = await this.edit.editWorkflow();
@@ -123,40 +150,56 @@ export class App implements OnInit, OnDestroy {
     return undefined;
   }
 
-  get lockedByAnother(): boolean {
-    return !!this.edit.editLock?.locked && !this.edit.ownsEdit && !this.edit.editingInterrupted && !this.edit.acquiringEdit;
+  public get lockedByAnother(): boolean {
+    return (
+      !!this.edit.editLock?.locked &&
+      !this.edit.ownsEdit &&
+      !this.edit.editingInterrupted &&
+      !this.edit.acquiringEdit
+    );
   }
 
   @ViewChild(WorkflowGraph) private graph?: WorkflowGraph;
-  annotationsHidden = false;
-  async addAnnotation(kind: 'note' | 'section'): Promise<void> {
+  public annotationsHidden = false;
+
+  public async addAnnotation(kind: 'note' | 'section'): Promise<void> {
     if (!this.edit.canEditWorkflow && !(await this.beginPanelEdit())) return;
     this.annotationsHidden = false;
     this.changeDetector.detectChanges();
     this.graph?.openAnnotation(kind);
   }
 
-  get canBeginPanelEdit(): boolean {
+  public get canBeginPanelEdit(): boolean {
     return this.auth.canEdit() && !this.edit.editingInterrupted && !this.lockedByAnother;
   }
 
-  get saveFailed(): boolean {
-    return !this.versions.saving && (this.autosave.failed || this.versions.saveFailed) && (this.isNewWorkflow || this.hasUnsavedChanges);
+  public get saveFailed(): boolean {
+    return (
+      !this.versions.saving &&
+      (this.autosave.failed || this.versions.saveFailed) &&
+      (this.isNewWorkflow || this.hasUnsavedChanges)
+    );
   }
 
-  readonly beginPanelEdit = async (): Promise<WorkflowDefinition | undefined> => {
+  public readonly beginPanelEdit = async (): Promise<WorkflowDefinition | undefined> => {
     const id = this.definition.id;
     const draft = await this.draftForNodeDetails();
-    if (!this.destroyed && this.builderOpen && draft === this.definition &&
-        draft.id === id && this.edit.canEditWorkflow) return draft;
+    if (
+      !this.destroyed &&
+      this.builderOpen &&
+      draft === this.definition &&
+      draft.id === id &&
+      this.edit.canEditWorkflow
+    )
+      return draft;
     return undefined;
   };
 
-  get draftWebhookCount(): number {
-    return this.definition.webhooks?.filter(h => h.enabled && h.include_draft_runs).length ?? 0;
+  public get draftWebhookCount(): number {
+    return this.definition.webhooks?.filter((h) => h.enabled && h.include_draft_runs).length ?? 0;
   }
 
-  async openNodeSettings(location?: StepLocation): Promise<void> {
+  public async openNodeSettings(location?: StepLocation): Promise<void> {
     const preview = this.definition;
     const id = location?.steps[location.index]?.id;
     const draft = await this.draftForNodeDetails();
@@ -167,9 +210,13 @@ export class App implements OnInit, OnDestroy {
       this.editor.selectStep(location.index, location.steps);
     } else {
       // Acquiring the lease replaces every step array. The node may also have moved.
-      const paths = rootPaths(draft).flatMap(root => [root, ...allSteps(root).flatMap(childPaths)]);
-      const matches = paths.flatMap(steps => steps.flatMap((step, index) =>
-        step.id === id ? [{ steps, index }] : []));
+      const paths = rootPaths(draft).flatMap((root) => [
+        root,
+        ...allSteps(root).flatMap(childPaths),
+      ]);
+      const matches = paths.flatMap((steps) =>
+        steps.flatMap((step, index) => (step.id === id ? [{ steps, index }] : [])),
+      );
       if (matches.length !== 1) {
         this.notify('The latest draft changed. Select the node again on the canvas.', true);
         return;
@@ -179,10 +226,10 @@ export class App implements OnInit, OnDestroy {
     this.changeDetector.markForCheck();
   }
 
-  async openHandlerDetails(id: string, list: SignalHandlers): Promise<void> {
+  public async openHandlerDetails(id: string, list: SignalHandlers): Promise<void> {
     const draft = await this.draftForNodeDetails();
     if (!draft || this.destroyed || !this.builderOpen || draft !== this.definition) return;
-    if (!draft.signal_handlers?.some(handler => handler.id === id)) {
+    if (!draft.signal_handlers?.some((handler) => handler.id === id)) {
       this.notify('This signal handler is no longer in the latest draft.', true);
       return;
     }
@@ -191,7 +238,7 @@ export class App implements OnInit, OnDestroy {
     this.changeDetector.markForCheck();
   }
 
-  requestNodeClose(confirmation: HTMLDialogElement, event?: Event): void {
+  public requestNodeClose(confirmation: HTMLDialogElement, event?: Event): void {
     event?.preventDefault();
     if (confirmation.open || this.versions.saving) return;
     event?.stopPropagation();
@@ -199,64 +246,78 @@ export class App implements OnInit, OnDestroy {
     else this.keepNodeInputs();
   }
 
-  keepNodeInputs(confirmation?: HTMLDialogElement): void {
+  public keepNodeInputs(confirmation?: HTMLDialogElement): void {
     confirmation?.close();
     this.editor.closeInspector();
     this.autosave.changed();
   }
 
-  async saveNodeInputs(): Promise<void> {
+  public async saveNodeInputs(): Promise<void> {
     if (!this.editor.inspectorOpen || this.versions.saving || !this.edit.canEditWorkflow) return;
     const generation = this.documentGeneration;
     this.nodeSaveError = '';
     const saved = await this.versions.save(false, true);
-    if (this.destroyed || generation !== this.documentGeneration || !this.editor.inspectorOpen) return;
+    if (this.destroyed || generation !== this.documentGeneration || !this.editor.inspectorOpen)
+      return;
     if (saved) this.keepNodeInputs();
     else this.nodeSaveError = this.message || 'Could not save the workflow draft.';
     this.changeDetector.markForCheck();
   }
 
-  discardNodeInputs(confirmation: HTMLDialogElement): void {
+  public discardNodeInputs(confirmation: HTMLDialogElement): void {
     if (!this.editor.discardInspector()) {
-      this.notify('Editing access changed. Your inputs have been kept; close the editor to review your editing session.', true);
+      this.notify(
+        'Editing access changed. Your inputs have been kept; close the editor to review your editing session.',
+        true,
+      );
       return;
     }
     confirmation.close();
     this.autosave.changed();
   }
 
-  openNodeJson(): void {
+  public openNodeJson(): void {
     this.keepNodeInputs();
     this.openJson();
   }
   @ViewChild(PublishDialog) private publishDialog!: PublishDialog;
-  @ViewChild('workflowNavigation', { static: true }) workflowNavigation!: TemplateRef<unknown>;
-  @Output() toggleNavigation = new EventEmitter<void>();
-  @Input() navigationExpanded = true;
-  @Input() showNavigationToggle = false;
-  @Input() projectsView = false;
-  @Input() routeProjectId = '';
-  @Input() routeDefinitionId = '';
+  @ViewChild('workflowNavigation', { static: true })
+  public workflowNavigation!: TemplateRef<unknown>;
+  @Output() public toggleNavigation = new EventEmitter<void>();
+  @Input() public navigationExpanded = true;
+  @Input() public showNavigationToggle = false;
+  @Input() public projectsView = false;
+  @Input() public routeProjectId = '';
+  @Input() public routeDefinitionId = '';
   private readonly router = inject(Router, { optional: true });
-  routeLoading = false;
-  routeError = '';
-  projectOpened = false;
-  projectsLoading = true;
-  projectsError = '';
+  public routeLoading = false;
+  public routeError = '';
+  public projectOpened = false;
+  public projectsLoading = true;
+  public projectsError = '';
   private readonly dialogs = injectDialogs();
-  readonly auth = inject(AuthService);
-  readonly oauthChoices = injectOAuthChoices();
-  readonly storageCatalog = injectTeamStorage();
-  hasWritableUploadDestination(id: string) {
-    return this.storageCatalog()?.items.some(connection => connection.id === id && connection.writable);
-  }
-  clearUnusedUploadCondition(step:WorkflowStep){ if(!step.review_upload && step.review_form) delete step.review_form.upload_when; }
-  get requiresExternalSignals(): boolean {
-    return !!this.definition.signal_handlers?.some(h => h.external_only) ||
-      allDefinitionSteps(this.definition).some(s => s.type === 'signal' && s.external_only);
+  public readonly auth = inject(AuthService);
+  public readonly oauthChoices = injectOAuthChoices();
+  public readonly storageCatalog = injectTeamStorage();
+
+  public hasWritableUploadDestination(id: string) {
+    return this.storageCatalog()?.items.some(
+      (connection) => connection.id === id && connection.writable,
+    );
   }
 
-  setExternalSignal(step: WorkflowStep, enabled: boolean) {
+  public clearUnusedUploadCondition(step: WorkflowStep) {
+    if (!step.review_upload && step.review_form) delete step.review_form.upload_when;
+  }
+
+  public get requiresExternalSignals(): boolean {
+    return (
+      !!this.definition.signal_handlers?.some((h) => h.external_only) ||
+      allDefinitionSteps(this.definition).some((s) => s.type === 'signal' && s.external_only)
+    );
+  }
+
+  public setExternalSignal(step: WorkflowStep, enabled: boolean) {
     if (enabled) {
       step.external_only = true;
       step.on_timeout = 'fail';
@@ -266,39 +327,46 @@ export class App implements OnInit, OnDestroy {
     this.markChanged();
   }
 
-  setCallbackUploads(step: WorkflowStep, enabled: boolean) {
+  public setCallbackUploads(step: WorkflowStep, enabled: boolean) {
     if (enabled) {
       step.callback_upload = {
         connection_id: this.newReviewUpload().connection_id ?? '',
-        extensions: ['.pdf'], mode: 'auto', required: false, max_files: 10, expires_seconds: 900,
+        extensions: ['.pdf'],
+        mode: 'auto',
+        required: false,
+        max_files: 10,
+        expires_seconds: 900,
       };
     } else {
       delete step.callback_upload;
     }
     this.markChanged();
   }
-  newReviewUpload() {
+
+  public newReviewUpload() {
     const catalog = this.storageCatalog();
-    const connection = catalog?.items.find(item => item.id === catalog.default_id && item.writable);
+    const connection = catalog?.items.find(
+      (item) => item.id === catalog.default_id && item.writable,
+    );
     return { extensions: [], connection_id: connection?.id };
   }
   private readonly api = inject(WorkflowApiService);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private destroyed = false;
 
-  get isNewWorkflow(): boolean {
+  public get isNewWorkflow(): boolean {
     return !this.currentWorkflow;
   }
 
   @HostListener('window:focus')
-  refreshEditingOnFocus(): void {
+  public refreshEditingOnFocus(): void {
     void this.edit.refreshEditLock();
   }
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   @HostListener('document:keydown', ['$event'])
-  onBuilderKeydown(event: KeyboardEvent): void {
+  public onBuilderKeydown(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey) {
       this.saveShortcut(event);
       this.historyShortcut(event);
@@ -307,11 +375,16 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
-  async canvasShortcut(event: KeyboardEvent): Promise<void> {
+  public async canvasShortcut(event: KeyboardEvent): Promise<void> {
     if (!this.builderOpen || this.editor.inspectorOpen) return;
     const target = event.composedPath?.()[0] ?? event.target;
-    if (target instanceof Node && target !== document.body && target !== document.documentElement &&
-        !this.host.nativeElement.contains(target)) return;
+    if (
+      target instanceof Node &&
+      target !== document.body &&
+      target !== document.documentElement &&
+      !this.host.nativeElement.contains(target)
+    )
+      return;
     if (
       event.defaultPrevented ||
       event.ctrlKey ||
@@ -373,7 +446,7 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
-  saveShortcut(event: KeyboardEvent): void {
+  public saveShortcut(event: KeyboardEvent): void {
     if (
       !(event.metaKey || event.ctrlKey) ||
       event.altKey ||
@@ -397,7 +470,7 @@ export class App implements OnInit, OnDestroy {
     else void this.versions.save();
   }
 
-  historyShortcut(event: KeyboardEvent): void {
+  public historyShortcut(event: KeyboardEvent): void {
     if (
       event.defaultPrevented ||
       !(event.metaKey || event.ctrlKey) ||
@@ -414,7 +487,7 @@ export class App implements OnInit, OnDestroy {
     this.restoreHistory(event.shiftKey);
   }
 
-  get canUseHistory(): boolean {
+  public get canUseHistory(): boolean {
     return (
       this.builderOpen &&
       this.edit.canEditWorkflow &&
@@ -429,7 +502,8 @@ export class App implements OnInit, OnDestroy {
       !this.editor.schemaDrafts.size
     );
   }
-  restoreHistory(redo = false): void {
+
+  public restoreHistory(redo = false): void {
     if (!this.canUseHistory) return;
     const snapshot = redo ? this.history.redo() : this.history.undo();
     if (!snapshot) return;
@@ -445,7 +519,7 @@ export class App implements OnInit, OnDestroy {
     this.changeDetector.markForCheck();
   }
 
-  get saveStatus(): string {
+  public get saveStatus(): string {
     if (this.versions.saving) return 'Saving…';
     if (!this.edit.canEditWorkflow)
       return this.hasUnsavedChanges ? 'Unsaved changes · editing paused' : 'Read-only';
@@ -457,24 +531,26 @@ export class App implements OnInit, OnDestroy {
     return 'Unsaved changes';
   }
 
-  definition: WorkflowDefinition = emptyDefinition();
-  attributionRevision = 0;
-  attributionVersion = 0;
+  public definition: WorkflowDefinition = emptyDefinition();
+  public attributionRevision = 0;
+  public attributionVersion = 0;
   private savedNodeIDs = new WeakMap<WorkflowStep, string>();
+
   private rememberNodeIDs(definition: WorkflowDefinition): void {
-    this.savedNodeIDs = new WeakMap(allDefinitionSteps(definition).map(step => [step, step.id]));
+    this.savedNodeIDs = new WeakMap(allDefinitionSteps(definition).map((step) => [step, step.id]));
     this.attributionVersion = definition.version;
     this.attributionRevision++;
   }
   private savedSnapshot = this.definitionSnapshot();
-  readonly history = new WorkflowHistory(this.savedSnapshot);
-  readonly autosave: WorkflowAutosave;
+  public readonly history = new WorkflowHistory(this.savedSnapshot);
+  public readonly autosave: WorkflowAutosave;
   private documentGeneration = 0;
   private jsonEditorSnapshot = '';
   private confirmedExitSnapshot?: string;
-  definitions: DefinitionSummary[] = [];
-  builderOpen = false;
-  get assistantContext():
+  public definitions: DefinitionSummary[] = [];
+  public builderOpen = false;
+
+  public get assistantContext():
     { workflowId: string; name: string; saved: boolean; canApply: boolean } | undefined {
     return this.builderOpen
       ? {
@@ -492,7 +568,8 @@ export class App implements OnInit, OnDestroy {
         }
       : undefined;
   }
-  async prepareAuthoringDraft(): Promise<void> {
+
+  public async prepareAuthoringDraft(): Promise<void> {
     const id = this.definition.id,
       generation = this.documentGeneration;
     if (!this.builderOpen || this.isNewWorkflow)
@@ -531,7 +608,8 @@ export class App implements OnInit, OnDestroy {
         'The workflow changed while preparing Lumi. Retry from the selected saved draft.',
       );
   }
-  async applyAuthoringDraft(request: AuthoringDraftRequest): Promise<void> {
+
+  public async applyAuthoringDraft(request: AuthoringDraftRequest): Promise<void> {
     if (
       request.workflowId !== this.definition.id ||
       request.orgId !== this.auth.organizationId() ||
@@ -543,7 +621,8 @@ export class App implements OnInit, OnDestroy {
       );
     await this.api.applyAuthoringDraft(request);
   }
-  async refreshAuthoringDraft(workflowId: string): Promise<void> {
+
+  public async refreshAuthoringDraft(workflowId: string): Promise<void> {
     if (!this.builderOpen) {
       await this.loadDefinitions();
       return;
@@ -563,25 +642,25 @@ export class App implements OnInit, OnDestroy {
         await this.edit.editWorkflow();
     }
   }
-  definitionsLoading = true;
-  definitionsError = '';
-  openingDefinitionId = '';
-  projects: WorkflowProject[] = [];
-  activeProjectId = 'default';
-  workflowProjectId = 'default';
+  public definitionsLoading = true;
+  public definitionsError = '';
+  public openingDefinitionId = '';
+  public projects: WorkflowProject[] = [];
+  public activeProjectId = 'default';
+  public workflowProjectId = 'default';
   private savedProjectId = 'default';
-  projectBusy = false;
-  workflowSearch = '';
-  rulesOpen = false;
-  jsonOpen = false;
-  connected = false;
-  message = '';
-  messageError = false;
-  messageRevision = 0;
-  databaseDriver = 'file';
-  jsonDraft = '';
+  public projectBusy = false;
+  public workflowSearch = '';
+  public rulesOpen = false;
+  public jsonOpen = false;
+  public connected = false;
+  public message = '';
+  public messageError = false;
+  public messageRevision = 0;
+  public databaseDriver = 'file';
+  public jsonDraft = '';
 
-  async ngOnInit(): Promise<void> {
+  public async ngOnInit(): Promise<void> {
     const reload = this.edit.takeReload();
     this.routeLoading = !!(this.routeProjectId || this.routeDefinitionId || reload);
     this.edit.start();
@@ -590,12 +669,16 @@ export class App implements OnInit, OnDestroy {
     if (this.destroyed) return;
     if (this.routeLoading) {
       // A newly saved workflow may still be displayed on its project route.
-      const id = this.routeDefinitionId || this.definitions.find(item => item.id === reload?.id)?.id;
+      const id =
+        this.routeDefinitionId || this.definitions.find((item) => item.id === reload?.id)?.id;
       if (this.projectsError || this.definitionsError)
         this.routeError = this.projectsError || this.definitionsError;
       else if (id)
         await this.openDefinition(id, true, true, reload?.id === id ? reload.token : undefined);
-      else if (this.routeProjectId && !this.projects.some((project) => project.id === this.routeProjectId))
+      else if (
+        this.routeProjectId &&
+        !this.projects.some((project) => project.id === this.routeProjectId)
+      )
         this.routeError = 'This project does not exist or is not available in the selected team.';
       else if (this.routeProjectId) await this.selectProject(this.routeProjectId, true);
     }
@@ -615,7 +698,7 @@ export class App implements OnInit, OnDestroy {
     this.changeDetector.markForCheck();
   }
 
-  ngOnDestroy(): void {
+  public ngOnDestroy(): void {
     this.destroyed = true;
     clearTimeout(this.validationTimer);
     this.autosave.dispose();
@@ -623,7 +706,7 @@ export class App implements OnInit, OnDestroy {
     this.testRun.stopPolling();
   }
 
-  get hasUnsavedChanges(): boolean {
+  public get hasUnsavedChanges(): boolean {
     return (
       this.workflowProjectId !== this.savedProjectId ||
       this.definitionSnapshot() !== this.savedSnapshot ||
@@ -637,7 +720,7 @@ export class App implements OnInit, OnDestroy {
     return this.jsonOpen && this.jsonDraft !== this.jsonEditorSnapshot;
   }
 
-  async confirmDiscardChanges(): Promise<boolean> {
+  public async confirmDiscardChanges(): Promise<boolean> {
     if (this.projectBusy || this.versions.saving || this.edit.acquiringEdit) return false;
     if (!this.hasUnsavedChanges) return true;
     const snapshot = this.editSnapshot();
@@ -660,12 +743,12 @@ export class App implements OnInit, OnDestroy {
   }
 
   @HostListener('window:pagehide', ['$event'])
-  prepareReload(event: PageTransitionEvent): void {
+  public prepareReload(event: PageTransitionEvent): void {
     if (!event.persisted) this.edit.prepareReload();
   }
 
   @HostListener('window:beforeunload', ['$event'])
-  beforeUnload(event: BeforeUnloadEvent): void {
+  public beforeUnload(event: BeforeUnloadEvent): void {
     if (this.confirmedExitSnapshot === this.editSnapshot()) {
       this.confirmedExitSnapshot = undefined;
       return;
@@ -675,7 +758,7 @@ export class App implements OnInit, OnDestroy {
     event.returnValue = '';
   }
 
-  async withConfirmedExit(work: () => Promise<void>): Promise<void> {
+  public async withConfirmedExit(work: () => Promise<void>): Promise<void> {
     // Sign-out has already been confirmed. Avoid a second native dialog, but
     // protect any edits made after that confirmation and re-arm on failure.
     this.confirmedExitSnapshot = this.editSnapshot();
@@ -747,25 +830,26 @@ export class App implements OnInit, OnDestroy {
     return false;
   }
 
-  get currentWorkflow(): DefinitionSummary | undefined {
-    return this.definitions.find(item => item.id === this.definition.id);
+  public get currentWorkflow(): DefinitionSummary | undefined {
+    return this.definitions.find((item) => item.id === this.definition.id);
   }
 
-  get workflowRetired(): boolean {
+  public get workflowRetired(): boolean {
     return !!this.currentWorkflow?.retired;
   }
 
-  get publishLabel(): string {
-    if (this.workflowRetired) return this.definition.version ? `Retired v${this.definition.version}` : 'Retired · Draft';
+  public get publishLabel(): string {
+    if (this.workflowRetired)
+      return this.definition.version ? `Retired v${this.definition.version}` : 'Retired · Draft';
     return this.definition.version > 0 ? `Published v${this.definition.version}` : 'Draft';
   }
 
-  get webhookUrl(): string {
+  public get webhookUrl(): string {
     if (this.definition.trigger.type !== 'webhook') return '';
     return `${window.location.origin}/api/v1/studio/webhooks/${this.definition.id}/${this.definition.trigger.path}`;
   }
 
-  async newDefinition(): Promise<void> {
+  public async newDefinition(): Promise<void> {
     if (
       !this.auth.canEdit() ||
       this.projectBusy ||
@@ -789,17 +873,29 @@ export class App implements OnInit, OnDestroy {
     this.notify('Started a clean workflow draft.');
   }
 
-  async createInvoiceExample(options:{group:string,matched:boolean}){
-    if(this.projectBusy || !this.auth.canEdit() || this.projectName(this.activeProjectId).toLowerCase()==='shared' || !(await this.confirmDiscardChanges()))return;
-    await this.examples.createInvoice(options.group,options.matched);
+  public async createInvoiceExample(options: { group: string; matched: boolean }) {
+    if (
+      this.projectBusy ||
+      !this.auth.canEdit() ||
+      this.projectName(this.activeProjectId).toLowerCase() === 'shared' ||
+      !(await this.confirmDiscardChanges())
+    )
+      return;
+    await this.examples.createInvoice(options.group, options.matched);
   }
-  async loadExample(sample: WorkflowExample): Promise<void> {
+
+  public async loadExample(sample: WorkflowExample): Promise<void> {
     const project = this.activeProjectId;
     const generation = this.documentGeneration;
+
     const canOpen = () =>
-      !this.destroyed && generation === this.documentGeneration &&
-      project === this.activeProjectId && !this.projectBusy && !this.versions.saving &&
-      !this.openingDefinitionId && this.auth.canEdit();
+      !this.destroyed &&
+      generation === this.documentGeneration &&
+      project === this.activeProjectId &&
+      !this.projectBusy &&
+      !this.versions.saving &&
+      !this.openingDefinitionId &&
+      this.auth.canEdit();
     if (!canOpen() || !(await this.confirmDiscardChanges()) || !canOpen()) return;
     if (sample === 'parallel-subworkflows') {
       await this.examples.createParallel();
@@ -818,7 +914,12 @@ export class App implements OnInit, OnDestroy {
     this.notify('Example loaded with test input. Review the steps before saving or testing.');
   }
 
-  async openDefinition(id: string, discardConfirmed = false, fromRoute = false, resumeToken?: string): Promise<void> {
+  public async openDefinition(
+    id: string,
+    discardConfirmed = false,
+    fromRoute = false,
+    resumeToken?: string,
+  ): Promise<void> {
     if (this.projectBusy || this.versions.saving || this.openingDefinitionId) return;
     if (!fromRoute && this.router && this.routeDefinitionId !== id) {
       await this.router.navigateByUrl(definitionUrl(id));
@@ -846,7 +947,8 @@ export class App implements OnInit, OnDestroy {
       this.builderOpen = true;
       this.syncJson();
       this.message = '';
-      if (!resumeToken || !(await this.edit.editWorkflow(resumeToken))) await this.edit.refreshEditLock();
+      if (!resumeToken || !(await this.edit.editWorkflow(resumeToken)))
+        await this.edit.refreshEditLock();
     } catch (error) {
       if (fromRoute) this.routeError = this.errorText(error);
       this.handleError(error);
@@ -865,7 +967,7 @@ export class App implements OnInit, OnDestroy {
     this.editor.nodePickerOpen = false;
   }
 
-  async showDashboard(resetProjects = true): Promise<boolean> {
+  public async showDashboard(resetProjects = true): Promise<boolean> {
     if (this.router && this.routeDefinitionId)
       return this.router.navigateByUrl(projectUrl(this.activeProjectId));
     if (
@@ -890,8 +992,9 @@ export class App implements OnInit, OnDestroy {
     return true;
   }
 
-  deadlineGroups: string[] = [];
-  async loadDeadlineGroups() {
+  public deadlineGroups: string[] = [];
+
+  public async loadDeadlineGroups() {
     const team = this.auth.teamId();
     this.deadlineGroups = [];
     try {
@@ -904,7 +1007,7 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
-  setReviewGroup(step: WorkflowStep, group: string): void {
+  public setReviewGroup(step: WorkflowStep, group: string): void {
     step.review_group = group || undefined;
     if (!group) {
       delete step.review_deadline;
@@ -916,7 +1019,7 @@ export class App implements OnInit, OnDestroy {
     this.markChanged();
   }
 
-  markChanged(): void {
+  public markChanged(): void {
     this.draftValidationError = '';
     this.definition.version = 0;
     this.syncJson();
@@ -928,11 +1031,12 @@ export class App implements OnInit, OnDestroy {
     this.autosave.changed();
   }
 
-  draftValidationError = '';
+  public draftValidationError = '';
   private nodeValidationErrors: Record<string, string> = Object.create(null);
   private validationTimer?: ReturnType<typeof setTimeout>;
   private validationRequest = 0;
-  get nodeErrors(): Record<string, string> {
+
+  public get nodeErrors(): Record<string, string> {
     const errors: Record<string, string> = Object.assign(
       Object.create(null),
       this.nodeValidationErrors,
@@ -943,6 +1047,7 @@ export class App implements OnInit, OnDestroy {
       if (!('steps' in target)) errors[target.id] = 'Output schema must be a valid JSON object.';
     return errors;
   }
+
   private recordNodeErrors(error?: unknown): void {
     if (error && (error as { status?: number }).status !== 422) return;
     const issues = (error as { error?: { issues?: { node_id: string; message: string }[] } })?.error
@@ -955,6 +1060,7 @@ export class App implements OnInit, OnDestroy {
         : issue.message;
     }
   }
+
   private scheduleValidation(): void {
     clearTimeout(this.validationTimer);
     if (this.destroyed || !this.builderOpen || !this.auth.canEdit()) return;
@@ -974,10 +1080,12 @@ export class App implements OnInit, OnDestroy {
       });
     }, 400);
   }
+
   private async checkDraftValidation(value: WorkflowDefinition): Promise<string> {
     const request = ++this.validationRequest,
       generation = this.documentGeneration;
     const snapshot = this.definitionSnapshot(value);
+
     const current = () =>
       !this.destroyed &&
       request === this.validationRequest &&
@@ -993,7 +1101,7 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
-  async validate(): Promise<boolean> {
+  public async validate(): Promise<boolean> {
     if (!this.edit.canEditWorkflow) return false;
     if (!this.canSaveEditors()) return false;
     const generation = this.documentGeneration;
@@ -1023,14 +1131,14 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
-  openJson(): void {
+  public openJson(): void {
     if (this.jsonOpen) return;
     this.syncJson();
     this.jsonEditorSnapshot = this.jsonDraft;
     this.jsonOpen = true;
   }
 
-  async closeJson(): Promise<void> {
+  public async closeJson(): Promise<void> {
     if (
       this.hasUnappliedJson &&
       !(await this.dialogs.confirm('Discard your unapplied JSON changes?', {
@@ -1052,13 +1160,19 @@ export class App implements OnInit, OnDestroy {
       this.notify('Keep or discard your node edits before saving or testing the workflow.', true);
       return false;
     }
-    const missingExtensions = allDefinitionSteps(this.definition).find(step => {
+    const missingExtensions = allDefinitionSteps(this.definition).find((step) => {
       if (step.type !== 'file') return false;
       const extensions = step.file?.allowed_extensions;
-      return !Array.isArray(extensions) || !extensions.some(ext => typeof ext === 'string' && ext.trim());
+      return (
+        !Array.isArray(extensions) ||
+        !extensions.some((ext) => typeof ext === 'string' && ext.trim())
+      );
     });
     if (missingExtensions) {
-      this.notify(`Enter at least one allowed extension for File operation "${missingExtensions.name || missingExtensions.id}".`, true);
+      this.notify(
+        `Enter at least one allowed extension for File operation "${missingExtensions.name || missingExtensions.id}".`,
+        true,
+      );
       return false;
     }
     if (
@@ -1074,7 +1188,7 @@ export class App implements OnInit, OnDestroy {
     return false;
   }
 
-  async applyJson(): Promise<void> {
+  public async applyJson(): Promise<void> {
     if (!this.edit.canEditWorkflow) return;
     try {
       const definition = JSON.parse(this.jsonDraft) as WorkflowDefinition;
@@ -1104,16 +1218,35 @@ export class App implements OnInit, OnDestroy {
         );
       }
       const layout = definition.layout;
-      if (layout !== undefined && (
-        !layout?.positions || typeof layout.positions !== 'object' || Array.isArray(layout.positions) ||
-        (layout.notes !== undefined && (!Array.isArray(layout.notes) || layout.notes.some(note =>
-          !note?.id || typeof note.title !== 'string' || (note.body !== undefined && typeof note.body !== 'string') ||
-          !Number.isFinite(note.position?.x) || !Number.isFinite(note.position?.y) ||
-          !Number.isInteger(note.width) || !Number.isInteger(note.height)))) ||
-        (layout.sections !== undefined && (!Array.isArray(layout.sections) || layout.sections.some(section =>
-          !section?.id || typeof section.title !== 'string' || !Array.isArray(section.members))))
-      )) {
-        throw new Error('Check layout.positions, notes and section members before applying the layout.');
+      if (
+        layout !== undefined &&
+        (!layout?.positions ||
+          typeof layout.positions !== 'object' ||
+          Array.isArray(layout.positions) ||
+          (layout.notes !== undefined &&
+            (!Array.isArray(layout.notes) ||
+              layout.notes.some(
+                (note) =>
+                  !note?.id ||
+                  typeof note.title !== 'string' ||
+                  (note.body !== undefined && typeof note.body !== 'string') ||
+                  !Number.isFinite(note.position?.x) ||
+                  !Number.isFinite(note.position?.y) ||
+                  !Number.isInteger(note.width) ||
+                  !Number.isInteger(note.height),
+              ))) ||
+          (layout.sections !== undefined &&
+            (!Array.isArray(layout.sections) ||
+              layout.sections.some(
+                (section) =>
+                  !section?.id ||
+                  typeof section.title !== 'string' ||
+                  !Array.isArray(section.members),
+              ))))
+      ) {
+        throw new Error(
+          'Check layout.positions, notes and section members before applying the layout.',
+        );
       }
       if ((!this.isNewWorkflow || this.edit.editingToken) && definition.id !== this.definition.id) {
         throw new Error(
@@ -1140,7 +1273,8 @@ export class App implements OnInit, OnDestroy {
   }
 
   private readonly bridge = inject(WorkspaceBridge);
-  async openRunDashboard(): Promise<void> {
+
+  public async openRunDashboard(): Promise<void> {
     await this.bridge.host?.openManagement('runs');
   }
 
@@ -1156,7 +1290,7 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
-  async loadDefinitions(): Promise<void> {
+  public async loadDefinitions(): Promise<void> {
     this.definitionsLoading = true;
     this.definitionsError = '';
     try {
@@ -1170,7 +1304,7 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
-  get visibleDefinitions(): DefinitionSummary[] {
+  public get visibleDefinitions(): DefinitionSummary[] {
     const query = this.workflowSearch.trim().toLowerCase();
     return this.definitions.filter(
       (item) =>
@@ -1179,11 +1313,11 @@ export class App implements OnInit, OnDestroy {
     );
   }
 
-  projectName(id: string): string {
+  public projectName(id: string): string {
     return this.projects.find((p) => p.id === id)?.name ?? 'General';
   }
 
-  async openProject(id: string): Promise<void> {
+  public async openProject(id: string): Promise<void> {
     if (this.router) {
       if (!this.projectBusy) await this.router.navigateByUrl(projectUrl(id));
       return;
@@ -1192,7 +1326,7 @@ export class App implements OnInit, OnDestroy {
     this.changeDetector.markForCheck();
   }
 
-  async selectProject(id: string, fromRoute = false): Promise<boolean> {
+  public async selectProject(id: string, fromRoute = false): Promise<boolean> {
     if (
       this.projectBusy ||
       this.versions.saving ||
@@ -1220,23 +1354,30 @@ export class App implements OnInit, OnDestroy {
     return true;
   }
 
-  async openSharedProject(): Promise<void> {
+  public async openSharedProject(): Promise<void> {
     if (this.projectBusy) return;
     this.projectBusy = true;
-    let project = this.projects.find(p => p.name.toLowerCase() === 'shared');
+    let project = this.projects.find((p) => p.name.toLowerCase() === 'shared');
     try {
       if (!project && this.auth.canEdit()) {
-        try { project = await this.api.createProject('Shared'); }
-        catch (e) { if ((e as { status?: number }).status !== 409) throw e; }
+        try {
+          project = await this.api.createProject('Shared');
+        } catch (e) {
+          if ((e as { status?: number }).status !== 409) throw e;
+        }
         await this.loadProjects();
-        project = this.projects.find(p => p.name.toLowerCase() === 'shared');
+        project = this.projects.find((p) => p.name.toLowerCase() === 'shared');
       }
-    } catch (error) { this.handleError(error); }
-    finally { this.projectBusy = false; this.changeDetector.markForCheck(); }
+    } catch (error) {
+      this.handleError(error);
+    } finally {
+      this.projectBusy = false;
+      this.changeDetector.markForCheck();
+    }
     if (project && !this.destroyed) await this.openProject(project.id);
   }
 
-  async createProject(): Promise<void> {
+  public async createProject(): Promise<void> {
     if (this.projectBusy || !this.auth.canEdit()) return;
     const name = await this.dialogs.prompt('Choose a name to organize your workflows.', {
       title: 'New project',
@@ -1259,7 +1400,7 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
-  async renameProject(id = this.activeProjectId): Promise<void> {
+  public async renameProject(id = this.activeProjectId): Promise<void> {
     if (this.projectBusy || !this.auth.canEdit()) return;
     const name = await this.dialogs.prompt('Update the name of this project folder.', {
       title: 'Rename project',
@@ -1281,7 +1422,7 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
-  async moveWorkflowProject(id: string, select?: HTMLSelectElement): Promise<void> {
+  public async moveWorkflowProject(id: string, select?: HTMLSelectElement): Promise<void> {
     const previous = this.workflowProjectId;
     if (!this.edit.canEditWorkflow || this.versions.saving || this.projectBusy || id === previous) {
       if (select) select.value = previous;
@@ -1314,7 +1455,7 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
-  async reloadProjects(): Promise<void> {
+  public async reloadProjects(): Promise<void> {
     await Promise.all([this.loadProjects(), this.loadDefinitions()]);
   }
 
@@ -1332,19 +1473,24 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
-  get publishedDefinitions(): DefinitionSummary[] {
+  public get publishedDefinitions(): DefinitionSummary[] {
     return this.definitions.filter((item) => item.latest_version > 0);
   }
 
-  childVersions(id?: string): number[] {
-    return this.definitions.find(item => item.id === id)?.published_versions ?? [];
+  public childVersions(id?: string): number[] {
+    return this.definitions.find((item) => item.id === id)?.published_versions ?? [];
   }
 
-  get publishedChildren(): DefinitionSummary[] {
-    return this.definitions.filter((item) => item.id !== this.definition.id && !item.retired && (item.published_kind === 'child' || (item.has_draft && item.draft_kind === 'child')));
+  public get publishedChildren(): DefinitionSummary[] {
+    return this.definitions.filter(
+      (item) =>
+        item.id !== this.definition.id &&
+        !item.retired &&
+        (item.published_kind === 'child' || (item.has_draft && item.draft_kind === 'child')),
+    );
   }
 
-  async openSchedules(): Promise<void> {
+  public async openSchedules(): Promise<void> {
     await this.bridge.host?.openManagement('schedules');
   }
 
@@ -1363,17 +1509,20 @@ export class App implements OnInit, OnDestroy {
       const layout = this.definition.layout;
       for (const note of layout.notes ?? []) {
         if (!note.pin || keys.has(note.pin)) continue;
-        const origin = layout.positions[note.pin] ?? this.graph?.scene.nodes.find(node => node.key === note.pin);
+        const origin =
+          layout.positions[note.pin] ??
+          this.graph?.scene.nodes.find((node) => node.key === note.pin);
         if (origin) {
           note.position.x = Math.max(-100000, Math.min(100000, note.position.x + origin.x));
           note.position.y = Math.max(-100000, Math.min(100000, note.position.y + origin.y));
         }
         delete note.pin;
       }
-      if (layout.sections) layout.sections = layout.sections.filter(section => {
-        section.members = section.members.filter(id => keys.has(id));
-        return section.members.length > 0;
-      });
+      if (layout.sections)
+        layout.sections = layout.sections.filter((section) => {
+          section.members = section.members.filter((id) => keys.has(id));
+          return section.members.length > 0;
+        });
       for (const key of Object.keys(this.definition.layout.positions))
         if (!keys.has(key)) delete this.definition.layout.positions[key];
     }
@@ -1425,20 +1574,21 @@ export class App implements OnInit, OnDestroy {
     }
     return error instanceof Error ? error.message : 'Something went wrong.';
   }
-  readonly stepLabel = stepLabel;
-  readonly palette = workflowPalette;
-  get triggerIconType(): string {
+  public readonly stepLabel = stepLabel;
+  public readonly palette = workflowPalette;
+
+  public get triggerIconType(): string {
     return this.definition.kind === 'child' ? 'child' : this.definition.trigger.type;
   }
-  readonly stepSummary = stepSummary;
-  readonly versions: WorkflowVersions;
-  readonly editor: WorkflowEditor;
-  readonly edit: WorkflowEditLock;
-  readonly testRun: WorkflowTestRun;
-  readonly deletion: LibraryDeletion;
-  readonly examples: WorkflowExamples;
+  public readonly stepSummary = stepSummary;
+  public readonly versions: WorkflowVersions;
+  public readonly editor: WorkflowEditor;
+  public readonly edit: WorkflowEditLock;
+  public readonly testRun: WorkflowTestRun;
+  public readonly deletion: LibraryDeletion;
+  public readonly examples: WorkflowExamples;
 
-  constructor() {
+  public constructor() {
     const app = this;
     const feedback = {
       notify: (message: string, error = false) => app.notify(message, error),
@@ -1587,7 +1737,7 @@ export class App implements OnInit, OnDestroy {
         return app.destroyed;
       },
       get hasSavedDraft() {
-        return app.definitions.some(d => d.id === app.definition.id && d.has_draft);
+        return app.definitions.some((d) => d.id === app.definition.id && d.has_draft);
       },
       get hasUnsavedChanges() {
         return app.hasUnsavedChanges;
@@ -1598,7 +1748,7 @@ export class App implements OnInit, OnDestroy {
       set draftValidationError(value: string) {
         app.draftValidationError = value;
       },
-      canSaveEditors: allowOpenInspector => app.canSaveEditors(allowOpenInspector),
+      canSaveEditors: (allowOpenInspector) => app.canSaveEditors(allowOpenInspector),
       editSnapshot: () => app.editSnapshot(),
       ensureNewDraftLock: () => app.edit.ensureNewDraftLock(),
       saveSettled: () => {
@@ -1606,7 +1756,9 @@ export class App implements OnInit, OnDestroy {
       },
       nodeRenames: () => {
         const renames: Record<string, string> = Object.create(null);
-        const submitted = allDefinitionSteps(app.definition).map(step => [step, step.id] as const);
+        const submitted = allDefinitionSteps(app.definition).map(
+          (step) => [step, step.id] as const,
+        );
         for (const [step] of submitted) {
           const old = app.savedNodeIDs.get(step);
           if (old && old !== step.id) renames[step.id] = old;
@@ -1640,7 +1792,7 @@ export class App implements OnInit, OnDestroy {
       checkDraftValidation: (definition) => app.checkDraftValidation(definition),
       confirmDiscardChanges: () => app.confirmDiscardChanges(),
       confirm: (message, options) => app.dialogs.confirm(message, options),
-      promptPublish: initial => app.publishDialog.ask(initial),
+      promptPublish: (initial) => app.publishDialog.ask(initial),
       advanceGeneration: () => ++app.documentGeneration,
       canApplyResponse: (generation, snapshot) => app.canApplyResponse(generation, snapshot),
       replaceDefinition: (definition) => app.replaceDefinition(definition),
@@ -1666,7 +1818,9 @@ export class App implements OnInit, OnDestroy {
       get definitions() {
         return app.definitions;
       },
-      get defaultStorageID() { return app.storageCatalog()?.default_id; },
+      get defaultStorageID() {
+        return app.storageCatalog()?.default_id;
+      },
       get publishedChildren() {
         return app.publishedChildren;
       },
@@ -1674,7 +1828,9 @@ export class App implements OnInit, OnDestroy {
         return app.webhookUrl;
       },
       markChanged: () => app.markChanged(),
-      restoreInspectorDefinition: (definition) => { app.definition = definition; },
+      restoreInspectorDefinition: (definition) => {
+        app.definition = definition;
+      },
       confirm: (message, options) => app.dialogs.confirm(message, options),
     });
     this.edit = new WorkflowEditLock(this.api, {
@@ -1702,7 +1858,9 @@ export class App implements OnInit, OnDestroy {
       },
       canEdit: () => app.auth.canEdit(),
       editorScope: () => {
-        const user = app.auth.profile()?.user.id, org = app.auth.organizationId(), team = app.auth.teamId();
+        const user = app.auth.profile()?.user.id,
+          org = app.auth.organizationId(),
+          team = app.auth.teamId();
         return user && org && team ? JSON.stringify([user, org, team]) : '';
       },
       confirmDiscardChanges: () => app.confirmDiscardChanges(),

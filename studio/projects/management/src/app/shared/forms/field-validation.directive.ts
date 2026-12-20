@@ -1,4 +1,11 @@
-import { afterEveryRender, Directive, ElementRef, inject, OnDestroy, Renderer2 } from '@angular/core';
+import {
+  afterEveryRender,
+  Directive,
+  ElementRef,
+  inject,
+  OnDestroy,
+  Renderer2,
+} from '@angular/core';
 
 let nextHintID = 0;
 
@@ -8,16 +15,18 @@ export class FieldValidation implements OnDestroy {
   private readonly renderer = inject(Renderer2);
   private readonly hints = new Map<HTMLElement, HTMLElement>();
 
-  constructor() {
+  public constructor() {
     // Recheck marked fields after Angular has applied input and cross-field changes.
     afterEveryRender(() => {
       for (const field of this.hints.keys()) this.mark(field, this.message(field));
     });
   }
 
-  validate(): boolean {
+  public validate(): boolean {
     let first: HTMLElement | undefined;
-    for (const field of this.root.querySelectorAll<HTMLElement>('input, select, textarea, [data-field-error]')) {
+    for (const field of this.root.querySelectorAll<HTMLElement>(
+      'input, select, textarea, [data-field-error]',
+    )) {
       const message = this.message(field);
       this.mark(field, message);
       if (message) first ??= field;
@@ -31,8 +40,10 @@ export class FieldValidation implements OnDestroy {
   }
 
   // A feature validator can identify the control when it detects a domain error.
-  reject(name: string, message: string): void {
-    const field = this.root.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(`[name="${CSS.escape(name)}"]`);
+  public reject(name: string, message: string): void {
+    const field = this.root.querySelector<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >(`[name="${CSS.escape(name)}"]`);
     if (!field) return;
     this.rejected = { field, value: field.value, message };
     this.mark(field, message);
@@ -41,19 +52,23 @@ export class FieldValidation implements OnDestroy {
 
   private rejected?: { field: HTMLElement; value: string; message: string };
 
-  clear(): void {
+  public clear(): void {
     this.rejected = undefined;
     for (const field of this.hints.keys()) this.mark(field, '');
   }
 
-  ngOnDestroy(): void {
+  public ngOnDestroy(): void {
     this.clear();
   }
 
   private message(field: HTMLElement): string {
     if (!this.root.contains(field) || field.matches(':disabled, [readonly]')) return '';
     if (field.dataset['fieldError']) return field.dataset['fieldError'];
-    if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement) {
+    if (
+      field instanceof HTMLInputElement ||
+      field instanceof HTMLSelectElement ||
+      field instanceof HTMLTextAreaElement
+    ) {
       if (field === this.rejected?.field) {
         if (field.value === this.rejected.value) return this.rejected.message;
         this.rejected = undefined;
@@ -69,7 +84,9 @@ export class FieldValidation implements OnDestroy {
     if (!message) {
       if (!hint) return;
       const hintID = hint.id;
-      const descriptions = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== hintID);
+      const descriptions = (field.getAttribute('aria-describedby') || '')
+        .split(/\s+/)
+        .filter((id) => id && id !== hintID);
       if (descriptions.length) field.setAttribute('aria-describedby', descriptions.join(' '));
       else field.removeAttribute('aria-describedby');
       field.removeAttribute('aria-invalid');
@@ -90,7 +107,10 @@ export class FieldValidation implements OnDestroy {
         field.after(hint);
       }
       field.setAttribute('aria-invalid', 'true');
-      field.setAttribute('aria-describedby', [field.getAttribute('aria-describedby'), hint.id].filter(Boolean).join(' '));
+      field.setAttribute(
+        'aria-describedby',
+        [field.getAttribute('aria-describedby'), hint.id].filter(Boolean).join(' '),
+      );
       this.hints.set(field, hint);
     }
     if (hint.textContent !== message) hint.textContent = message;

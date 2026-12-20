@@ -22,11 +22,21 @@ function privateHost(value: unknown): string {
     const url = new URL(value);
     const authority = value.slice(8).split(/[/?]/, 1)[0].toLowerCase();
     if (authority !== url.hostname && authority !== url.hostname + ':443') return '';
-    if (url.username || url.password || url.port || url.hostname.length > 253 ||
-        /^\d+\.\d+\.\d+\.\d+$/.test(url.hostname) ||
-        !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(url.hostname)) return '';
+    if (
+      url.username ||
+      url.password ||
+      url.port ||
+      url.hostname.length > 253 ||
+      /^\d+\.\d+\.\d+\.\d+$/.test(url.hostname) ||
+      !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(
+        url.hostname,
+      )
+    )
+      return '';
     return url.hostname;
-  } catch { return ''; }
+  } catch {
+    return '';
+  }
 }
 
 @Component({
@@ -36,16 +46,16 @@ function privateHost(value: unknown): string {
   styleUrls: ['../../shared/styles/management-forms.scss', './workflow-variables.component.scss'],
 })
 export class WorkflowVariables implements OnChanges, OnDestroy {
-  @Input() teamId = '';
-  readonly auth = inject(AuthService);
+  @Input() public teamId = '';
+  public readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly dialogs = injectDialogs();
   private readonly endpoint = '/api/v1/studio/environment';
   private generation = 0;
-  readonly variables = signal<Record<string, unknown>>({});
-  readonly privateHosts = signal<Record<string, string>>({});
-  readonly supportsPrivateAccess = signal(false);
-  readonly rows = computed(() => {
+  public readonly variables = signal<Record<string, unknown>>({});
+  public readonly privateHosts = signal<Record<string, string>>({});
+  public readonly supportsPrivateAccess = signal(false);
+  public readonly rows = computed(() => {
     const variables = this.variables();
     return Object.keys(variables)
       .sort()
@@ -61,15 +71,15 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
       });
   });
   @ViewChild('editor') private editor?: ElementRef<HTMLDialogElement>;
-  readonly busy = signal(false);
-  readonly loaded = signal(false);
-  readonly message = signal('');
-  selected = '';
-  name = '';
-  format: 'text' | 'json' = 'text';
-  value = '';
+  public readonly busy = signal(false);
+  public readonly loaded = signal(false);
+  public readonly message = signal('');
+  public selected = '';
+  public name = '';
+  public format: 'text' | 'json' = 'text';
+  public value = '';
 
-  ngOnChanges(): void {
+  public ngOnChanges(): void {
     this.generation++;
     this.variables.set({});
     this.privateHosts.set({});
@@ -79,24 +89,37 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
     this.loaded.set(false);
     if (this.teamId) void this.load();
   }
-  ngOnDestroy(): void {
+
+  public ngOnDestroy(): void {
     this.generation++;
   }
+
   private get options() {
     return { headers: { 'X-Runloom-Team': this.teamId } };
   }
+
   private async load(): Promise<void> {
     const generation = this.generation;
     this.busy.set(true);
     this.message.set('');
     try {
       const data = await firstValueFrom(
-        this.http.get<Record<string, unknown>>(this.endpoint + '?include_private_access=true', this.options),
+        this.http.get<Record<string, unknown>>(
+          this.endpoint + '?include_private_access=true',
+          this.options,
+        ),
       );
       if (generation === this.generation) {
-        const settings = data as { values?: Record<string, unknown>; private_http_hosts?: Record<string, string> };
-        const supported = data['$version'] === 1 && settings.values != null && typeof settings.values === 'object' &&
-          settings.private_http_hosts != null && typeof settings.private_http_hosts === 'object';
+        const settings = data as {
+          values?: Record<string, unknown>;
+          private_http_hosts?: Record<string, string>;
+        };
+        const supported =
+          data['$version'] === 1 &&
+          settings.values != null &&
+          typeof settings.values === 'object' &&
+          settings.private_http_hosts != null &&
+          typeof settings.private_http_hosts === 'object';
         this.supportsPrivateAccess.set(supported);
         this.variables.set(supported ? settings.values! : data);
         this.privateHosts.set(supported ? settings.private_http_hosts! : {});
@@ -108,21 +131,29 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
       if (generation === this.generation) this.busy.set(false);
     }
   }
-  async togglePrivate(name: string, host: string): Promise<void> {
+
+  public async togglePrivate(name: string, host: string): Promise<void> {
     if (!this.auth.teamAdmin() || this.busy() || !host || !this.supportsPrivateAccess()) return;
     const generation = this.generation;
     const enabled = this.privateHosts()[name] !== host;
     this.busy.set(true);
     this.message.set('');
     try {
-      await firstValueFrom(this.http.put(this.endpoint + '/' + encodeURIComponent(name) + '/private-access',
-        { host, enabled }, this.options));
+      await firstValueFrom(
+        this.http.put(
+          this.endpoint + '/' + encodeURIComponent(name) + '/private-access',
+          { host, enabled },
+          this.options,
+        ),
+      );
       if (generation === this.generation) {
         const next = { ...this.privateHosts() };
         if (enabled) next[name] = host;
         else delete next[name];
         this.privateHosts.set(next);
-        this.message.set('Private access ' + (enabled ? 'enabled' : 'disabled') + ' for ' + name + '.');
+        this.message.set(
+          'Private access ' + (enabled ? 'enabled' : 'disabled') + ' for ' + name + '.',
+        );
       }
     } catch (error) {
       if (generation === this.generation) {
@@ -133,10 +164,12 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
       if (generation === this.generation) this.busy.set(false);
     }
   }
-  retry(): void {
+
+  public retry(): void {
     void this.load();
   }
-  openEditor(name: string): void {
+
+  public openEditor(name: string): void {
     if (!this.auth.canEdit() || (name && !this.auth.teamAdmin())) return;
     this.selected = name;
     this.name = name;
@@ -146,16 +179,29 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
     this.message.set('');
     this.editor?.nativeElement.showModal();
   }
-  get duplicateName(): boolean {
+
+  public get duplicateName(): boolean {
     return !this.selected && Object.prototype.hasOwnProperty.call(this.variables(), this.name);
   }
-  get jsonError(): string | null {
+
+  public get jsonError(): string | null {
     if (this.format !== 'json') return null;
-    try { JSON.parse(this.value); return null; }
-    catch { return 'Enter valid JSON.'; }
+    try {
+      JSON.parse(this.value);
+      return null;
+    } catch {
+      return 'Enter valid JSON.';
+    }
   }
-  async save(): Promise<void> {
-    if (this.busy() || !this.loaded() || !this.auth.canEdit() || (this.selected && !this.auth.teamAdmin())) return;
+
+  public async save(): Promise<void> {
+    if (
+      this.busy() ||
+      !this.loaded() ||
+      !this.auth.canEdit() ||
+      (this.selected && !this.auth.teamAdmin())
+    )
+      return;
     if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(this.name)) {
       this.message.set(
         'Enter a name of 1–64 letters, digits or underscores, starting with a letter or underscore.',
@@ -177,7 +223,8 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
     }
     await this.change(this.name, { value });
   }
-  async remove(): Promise<void> {
+
+  public async remove(): Promise<void> {
     const generation = this.generation,
       name = this.selected;
     if (!name || this.busy() || !this.auth.teamAdmin()) return;
@@ -191,6 +238,7 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
     if (generation === this.generation && this.selected === name && !this.busy())
       await this.change(name);
   }
+
   private async change(name: string, body?: { value: unknown }): Promise<void> {
     const generation = this.generation,
       url = this.endpoint + '/' + encodeURIComponent(name);
@@ -216,6 +264,7 @@ export class WorkflowVariables implements OnChanges, OnDestroy {
       if (generation === this.generation) this.busy.set(false);
     }
   }
+
   private errorMessage(error: unknown): string {
     return error instanceof HttpErrorResponse && typeof error.error?.detail === 'string'
       ? error.error.detail

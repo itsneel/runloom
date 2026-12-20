@@ -13,8 +13,5 @@
     "LICENSE",
     "LICENSE-lucide"
   ],
-  "allowedNonPeerDependencies": [
-    "keycloak-js",
-    "tslib"
-  ]
+  "allowedNonPeerDependencies": ["keycloak-js", "tslib"]
 }

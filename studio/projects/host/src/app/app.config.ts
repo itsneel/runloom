@@ -9,6 +9,10 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(withInterceptors([authInterceptor])),
     // Process the OIDC callback before redirects can rewrite its URL/query string.
-    provideRouter(routes, withDisabledInitialNavigation(), withRouterConfig({ canceledNavigationResolution: 'computed' }))
-  ]
+    provideRouter(
+      routes,
+      withDisabledInitialNavigation(),
+      withRouterConfig({ canceledNavigationResolution: 'computed' }),
+    ),
+  ],
 };

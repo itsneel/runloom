@@ -9,8 +9,9 @@ export interface PlatformIdentity {
 @Injectable({ providedIn: 'root' })
 export class PlatformAccess {
   private readonly auth = inject(AuthService);
-  readonly identity = signal<PlatformIdentity>({ role: '', permissions: [] });
-  async refresh(): Promise<PlatformIdentity> {
+  public readonly identity = signal<PlatformIdentity>({ role: '', permissions: [] });
+
+  public async refresh(): Promise<PlatformIdentity> {
     try {
       const identity = await this.auth.request<PlatformIdentity>('/api/v1/platform/me');
       this.identity.set(identity);
@@ -20,7 +21,8 @@ export class PlatformAccess {
       throw error;
     }
   }
-  can(permission: string): boolean {
+
+  public can(permission: string): boolean {
     return this.identity().permissions.includes(permission);
   }
 }

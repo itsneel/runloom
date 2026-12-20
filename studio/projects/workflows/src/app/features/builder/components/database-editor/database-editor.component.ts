@@ -36,35 +36,41 @@ interface Table {
   styleUrl: './database-editor.component.scss',
 })
 export class DatabaseEditor implements OnChanges, OnDestroy {
-  @Input({ required: true }) step!: WorkflowStep;
-  @Input() editable = false;
-  @Input() draft: string | null = null;
-  @Output() changed = new EventEmitter<void>();
-  @Output() invalid = new EventEmitter<string | null>();
+  @Input({ required: true }) public step!: WorkflowStep;
+  @Input() public editable = false;
+  @Input() public draft: string | null = null;
+  @Output() public changed = new EventEmitter<void>();
+  @Output() public invalid = new EventEmitter<string | null>();
   private readonly http = inject(HttpClient);
-  readonly auth = inject(AuthService);
+  public readonly auth = inject(AuthService);
   private readonly cd = inject(ChangeDetectorRef);
   private generation = 0;
-  connections: Connection[] = [];
-  tables: Table[] = [];
-  busy = false;
-  error = '';
-  get op(): DatabaseOperation {
+  public connections: Connection[] = [];
+  public tables: Table[] = [];
+  public busy = false;
+  public error = '';
+
+  public get op(): DatabaseOperation {
     return this.step.database!;
   }
-  get connection(): Connection | undefined {
+
+  public get connection(): Connection | undefined {
     return this.connections.find((c) => c.id === this.op.connection_id);
   }
-  get tableKey(): string {
+
+  public get tableKey(): string {
     return `${this.op.schema || ''}.${this.op.table || ''}`;
   }
-  get selectedTable(): Table | undefined {
+
+  public get selectedTable(): Table | undefined {
     return this.tables.find((t) => `${t.schema}.${t.name}` === this.tableKey);
   }
-  get endpoint(): string {
+
+  public get endpoint(): string {
     return `/api/v1/studio/orgs/${encodeURIComponent(this.auth.organizationId())}/teams/${encodeURIComponent(this.auth.teamId())}/connections`;
   }
-  get json(): string {
+
+  public get json(): string {
     return (
       this.draft ??
       JSON.stringify(
@@ -79,7 +85,8 @@ export class DatabaseEditor implements OnChanges, OnDestroy {
       )
     );
   }
-  ngOnChanges(changes: SimpleChanges): void {
+
+  public ngOnChanges(changes: SimpleChanges): void {
     if (!changes['step']) return;
     const g = ++this.generation;
     this.tables = [];
@@ -87,14 +94,18 @@ export class DatabaseEditor implements OnChanges, OnDestroy {
     this.busy = false;
     void this.load(g);
   }
-  ngOnDestroy(): void {
+
+  public ngOnDestroy(): void {
     this.generation++;
   }
+
   private async load(g: number): Promise<void> {
     try {
       const r = await firstValueFrom(this.http.get<{ items: Connection[] }>(this.endpoint));
       if (g === this.generation) {
-        this.connections = r.items.filter(c => ['postgres','mysql','mongodb','supabase'].includes(c.provider));
+        this.connections = r.items.filter((c) =>
+          ['postgres', 'mysql', 'mongodb', 'supabase'].includes(c.provider),
+        );
       }
     } catch {
       if (g === this.generation)
@@ -103,7 +114,8 @@ export class DatabaseEditor implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
-  connectionChanged(): void {
+
+  public connectionChanged(): void {
     this.tables = [];
     this.op.schema = '';
     this.op.table = '';
@@ -116,7 +128,8 @@ export class DatabaseEditor implements OnChanges, OnDestroy {
     this.invalid.emit(null);
     this.changed.emit();
   }
-  operationChanged(): void {
+
+  public operationChanged(): void {
     delete this.op.query;
     this.op.parameters = [];
     this.op.values = {};
@@ -126,7 +139,8 @@ export class DatabaseEditor implements OnChanges, OnDestroy {
     this.invalid.emit(null);
     this.changed.emit();
   }
-  async discover(): Promise<void> {
+
+  public async discover(): Promise<void> {
     if (!this.op.connection_id || this.busy) return;
     const g = this.generation,
       id = this.op.connection_id;
@@ -146,7 +160,8 @@ export class DatabaseEditor implements OnChanges, OnDestroy {
       this.cd.markForCheck();
     }
   }
-  tableChanged(key: string): void {
+
+  public tableChanged(key: string): void {
     const t = this.tables.find((t) => `${t.schema}.${t.name}` === key);
     if (!t) return;
     this.op.table = t.name;
@@ -156,11 +171,13 @@ export class DatabaseEditor implements OnChanges, OnDestroy {
     this.invalid.emit(null);
     this.changed.emit();
   }
-  fieldValue(name: string): string {
+
+  public fieldValue(name: string): string {
     const v = this.op.values?.[name];
     return v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v);
   }
-  setField(name: string, value: string): void {
+
+  public setField(name: string, value: string): void {
     this.op.values ??= {};
     if (value === '') {
       delete this.op.values[name];
@@ -174,7 +191,8 @@ export class DatabaseEditor implements OnChanges, OnDestroy {
     this.invalid.emit(null);
     this.changed.emit();
   }
-  setJSON(raw: string): void {
+
+  public setJSON(raw: string): void {
     try {
       const v = JSON.parse(raw);
       if (

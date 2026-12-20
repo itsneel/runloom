@@ -3,12 +3,15 @@ import test from 'node:test';
 import { loadTypeScript } from './helpers/load-typescript.mjs';
 
 const feature = '../src/app/features/builder/';
+
 const load = (name) => loadTypeScript(new URL(feature + name, import.meta.url));
 const { WorkflowEditor } = load('state/workflow-editor.ts');
 const { WorkflowEditLock } = load('state/workflow-edit-lock.ts');
 const { WorkflowTestRun } = load('state/workflow-test-run.ts');
 const { emptyDefinition } = load('model/workflow-defaults.ts');
+
 const json = (value) => JSON.parse(JSON.stringify(value));
+
 const deferred = () => {
   let resolve, reject;
   const promise = new Promise((yes, no) => {
@@ -17,6 +20,7 @@ const deferred = () => {
   });
   return { promise, resolve, reject };
 };
+
 function context(overrides = {}) {
   const notices = [];
   return {
@@ -37,7 +41,9 @@ function context(overrides = {}) {
     markChanged() {
       this.changes++;
     },
-    restoreInspectorDefinition(definition) { this.definition = definition; },
+    restoreInspectorDefinition(definition) {
+      this.definition = definition;
+    },
     markForCheck() {},
     notify: (...args) => notices.push(args),
     handleError: (error) => notices.push([error.message, true]),
@@ -166,16 +172,21 @@ test('reload transfers a live lease once, only to the same editor, team and path
   const storage = new Map();
   const location = { pathname: '/workflows/definitions/demo' };
   const navigation = { type: 'reload' };
-  const { WorkflowEditLock } = loadTypeScript(new URL(feature + 'state/workflow-edit-lock.ts', import.meta.url), {
-    globals: {
-      location, URL, performance: { getEntriesByType: () => [navigation] },
-      sessionStorage: {
-        setItem: (key, value) => storage.set(key, value),
-        getItem: key => storage.get(key),
-        removeItem: key => storage.delete(key),
+  const { WorkflowEditLock } = loadTypeScript(
+    new URL(feature + 'state/workflow-edit-lock.ts', import.meta.url),
+    {
+      globals: {
+        location,
+        URL,
+        performance: { getEntriesByType: () => [navigation] },
+        sessionStorage: {
+          setItem: (key, value) => storage.set(key, value),
+          getItem: (key) => storage.get(key),
+          removeItem: (key) => storage.delete(key),
+        },
       },
     },
-  });
+  );
   const ctx = context({ isNewWorkflow: false, editorScope: () => 'alice/team' });
   const lease = new WorkflowEditLock({}, ctx);
   lease.editingId = ctx.definition.id = 'demo';
@@ -184,9 +195,13 @@ test('reload transfers a live lease once, only to the same editor, team and path
   lease.prepareReload();
   assert.equal(lease.takeReload().token, lease.editingToken);
   assert.equal(lease.takeReload(), undefined);
-  for (const change of [{editorScope: () => 'bob/team'}, {editorScope: () => 'alice/other'}, {canEdit: () => false}]) {
+  for (const change of [
+    { editorScope: () => 'bob/team' },
+    { editorScope: () => 'alice/other' },
+    { canEdit: () => false },
+  ]) {
     lease.prepareReload();
-    assert.equal(new WorkflowEditLock({}, {...ctx, ...change}).takeReload(), undefined);
+    assert.equal(new WorkflowEditLock({}, { ...ctx, ...change }).takeReload(), undefined);
     assert.equal(storage.size, 0);
   }
   lease.prepareReload();
@@ -206,16 +221,18 @@ test('reload transfers a live lease once, only to the same editor, team and path
 });
 
 test('reload waits for an in-flight autosave before loading the latest draft', async () => {
-  const ctx = context({isNewWorkflow: false}), calls = [], token = crypto.randomUUID();
+  const ctx = context({ isNewWorkflow: false }),
+    calls = [],
+    token = crypto.randomUUID();
   const api = {
     editLock: async (_, method, sent) => {
       assert.equal(sent, token);
       calls.push(method);
-      return {locked: true, ttl_seconds: 90, writing: calls.length === 1};
+      return { locked: true, ttl_seconds: 90, writing: calls.length === 1 };
     },
     getDefinition: async () => {
       calls.push('draft');
-      return {...ctx.definition, name: 'Autosaved'};
+      return { ...ctx.definition, name: 'Autosaved' };
     },
     setEditToken: (_, saved) => assert.equal(saved, token),
   };
@@ -227,12 +244,13 @@ test('reload waits for an in-flight autosave before loading the latest draft', a
 });
 
 test('a rejected reload cannot take over or release an expired or replaced lock', async () => {
-  const calls = [], ctx = context({isNewWorkflow: false});
+  const calls = [],
+    ctx = context({ isNewWorkflow: false });
   const api = {
     editLock: async (_, method) => {
       calls.push(method);
-      if (method === 'GET') return {locked: true, owner_name: 'Another editor'};
-      throw {status: 423};
+      if (method === 'GET') return { locked: true, owner_name: 'Another editor' };
+      throw { status: 423 };
     },
   };
   const lease = new WorkflowEditLock(api, ctx);
@@ -363,10 +381,11 @@ test('handler event retries retain their id after a delivery failure and new suc
 });
 
 test('node modal preserves edits on close and discards only the current editing session', () => {
-  const ctx = context(), editor = new WorkflowEditor(ctx);
+  const ctx = context(),
+    editor = new WorkflowEditor(ctx);
   assert.equal(editor.inspectorOpen, false);
   ctx.definition.name = 'Earlier unsaved workflow change';
-  ctx.definition.steps = [{id: 'wait', type: 'wait', seconds: 1}];
+  ctx.definition.steps = [{ id: 'wait', type: 'wait', seconds: 1 }];
   editor.selectStep(0);
   assert.equal(editor.inspectorChanged, false);
   editor.selectedStep.seconds = 20;
@@ -384,8 +403,16 @@ test('node modal preserves edits on close and discards only the current editing 
 });
 
 test('node modal rollback restores nested unfinished fields and trigger schema', () => {
-  const ctx = context(), editor = new WorkflowEditor(ctx);
-  ctx.definition.steps = [{id: 'choice', type: 'condition', then: [{id: 'api', type: 'http', http: {url: 'https://example.test', method: 'GET'}}], else: []}];
+  const ctx = context(),
+    editor = new WorkflowEditor(ctx);
+  ctx.definition.steps = [
+    {
+      id: 'choice',
+      type: 'condition',
+      then: [{ id: 'api', type: 'http', http: { url: 'https://example.test', method: 'GET' } }],
+      else: [],
+    },
+  ];
   const nested = ctx.definition.steps[0].then[0];
   editor.stepDataDrafts.set(nested, '{unfinished before opening');
   editor.schemaDrafts.set(ctx.definition, '{schema before opening');
@@ -405,8 +432,13 @@ test('node modal rollback restores nested unfinished fields and trigger schema',
 });
 
 test('stale or read-only node modal cannot discard into another editing session', () => {
-  for (const change of [ctx => ctx.documentGeneration++, ctx => ctx.canEditWorkflow = false, ctx => ctx.saving = true]) {
-    const ctx = context(), editor = new WorkflowEditor(ctx);
+  for (const change of [
+    (ctx) => ctx.documentGeneration++,
+    (ctx) => (ctx.canEditWorkflow = false),
+    (ctx) => (ctx.saving = true),
+  ]) {
+    const ctx = context(),
+      editor = new WorkflowEditor(ctx);
     editor.selectTrigger();
     ctx.definition.name = 'Keep this change';
     change(ctx);
@@ -419,9 +451,14 @@ test('stale or read-only node modal cannot discard into another editing session'
 
 test('labeled test fields validate and preserve typed values and extra JSON keys', () => {
   const ctx = context();
-  ctx.definition.input_schema = {type: 'object', required: ['count'], properties: {
-    count: {type: 'integer', minimum: 0}, active: {type: 'boolean'},
-  }};
+  ctx.definition.input_schema = {
+    type: 'object',
+    required: ['count'],
+    properties: {
+      count: { type: 'integer', minimum: 0 },
+      active: { type: 'boolean' },
+    },
+  };
   const run = new WorkflowTestRun({}, ctx);
   run.runInput = '{"extra":"keep"}';
   const [count, active] = run.fields;
@@ -431,34 +468,37 @@ test('labeled test fields validate and preserve typed values and extra JSON keys
   run.updateField(count, '0');
   run.updateField(active, 'false');
   assert.equal(run.invalidFields, false);
-  assert.deepEqual(JSON.parse(run.runInput), {extra:'keep', count:0, active:false});
+  assert.deepEqual(JSON.parse(run.runInput), { extra: 'keep', count: 0, active: false });
   run.updateField(active, '');
   run.toggleInputMode();
-  assert.deepEqual(JSON.parse(run.runInput), {extra:'keep', count:0});
+  assert.deepEqual(JSON.parse(run.runInput), { extra: 'keep', count: 0 });
   run.runInput = '{';
   assert.equal(run.inputObject, null);
-  ctx.definition.input_schema.properties.items = {type:'array'};
+  ctx.definition.input_schema.properties.items = { type: 'array' };
   assert.equal(run.fields.length, 0);
 });
 
 test('new File nodes pin the team default and allow a different connection', () => {
-  const ctx = context({defaultStorageID:'uploads'});
+  const ctx = context({ defaultStorageID: 'uploads' });
   const editor = new WorkflowEditor(ctx);
   editor.openNodePicker();
   editor.addStep('file');
   const first = editor.selectedStep;
-  assert.equal(first.file.connection_id,'uploads');
-  first.file.connection_id='archive';
-  ctx.defaultStorageID='reports';
+  assert.equal(first.file.connection_id, 'uploads');
+  first.file.connection_id = 'archive';
+  ctx.defaultStorageID = 'reports';
   editor.openNodePicker();
   editor.addStep('file');
-  assert.equal(editor.selectedStep.file.connection_id,'reports');
-  assert.equal(first.file.connection_id,'archive');
+  assert.equal(editor.selectedStep.file.connection_id, 'reports');
+  assert.equal(first.file.connection_id, 'archive');
 });
 
 test('inserting between section members expands membership and read-only changes are ignored', () => {
   const ctx = context();
-  ctx.definition.steps = [{ id: 'first', type: 'wait' }, { id: 'last', type: 'wait' }];
+  ctx.definition.steps = [
+    { id: 'first', type: 'wait' },
+    { id: 'last', type: 'wait' },
+  ];
   const group = { id: 'group', title: 'Checks', color: 'mint', members: ['first', 'last'] };
   ctx.definition.layout = { positions: {}, sections: [group] };
   const editor = new WorkflowEditor(ctx);
@@ -467,6 +507,6 @@ test('inserting between section members expands membership and read-only changes
   assert.equal(ctx.definition.steps.length, 3);
   assert.ok(group.members.includes(ctx.definition.steps[1].id));
   ctx.canEditWorkflow = false;
-  editor.updateAnnotations({positions:{}});
+  editor.updateAnnotations({ positions: {} });
   assert.equal(ctx.definition.layout.sections[0], group);
 });

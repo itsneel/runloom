@@ -8,19 +8,19 @@ import { HTTPConfig, HTTPList, httpLists, listLimit, updateList } from '../../mo
   styleUrl: './http-options.component.scss',
 })
 export class HttpOptions implements OnChanges {
-  @Input({ required: true }) http!: HTTPConfig;
-  @Input({ required: true }) stepId!: string;
-  @Input() editable = false;
-  @Output() httpChange = new EventEmitter<HTTPConfig>();
+  @Input({ required: true }) public http!: HTTPConfig;
+  @Input({ required: true }) public stepId!: string;
+  @Input() public editable = false;
+  @Output() public httpChange = new EventEmitter<HTTPConfig>();
 
   private readonly api = inject(WorkflowApiService);
-  readonly limit = listLimit;
-  readonly secrets = signal<string[]>([]);
-  readonly unavailable = signal(false);
+  public readonly limit = listLimit;
+  public readonly secrets = signal<string[]>([]);
+  public readonly unavailable = signal(false);
   private requested = false;
-  lists: HTTPList[] = [];
+  public lists: HTTPList[] = [];
 
-  ngOnChanges(): void {
+  public ngOnChanges(): void {
     this.lists = httpLists(this.http);
     if (
       this.editable &&
@@ -35,7 +35,7 @@ export class HttpOptions implements OnChanges {
     }
   }
 
-  edit(list: HTTPList, index: number, value: string | null): void {
+  public edit(list: HTTPList, index: number, value: string | null): void {
     if (!this.editable || list.malformed) return;
     this.httpChange.emit(updateList(this.http, list, index, value));
   }

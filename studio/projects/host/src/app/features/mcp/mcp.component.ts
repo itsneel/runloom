@@ -56,15 +56,15 @@ const base = '/api/v1/studio/mcp/access/';
   styleUrl: './mcp.component.scss',
 })
 export class McpComponent {
-  readonly auth = inject(AuthService);
+  public readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly dialogs = injectDialogs();
   private generation = 0;
   private copyTimer?: ReturnType<typeof setTimeout>;
-  readonly copyStatus = signal<'copied' | 'manual' | ''>('');
-  readonly endpoint = new URL('/api/v1/mcp', location.origin).href;
-  readonly policy = signal<Policy | null>(null);
-  readonly permissionGroups = computed(() => {
+  public readonly copyStatus = signal<'copied' | 'manual' | ''>('');
+  public readonly endpoint = new URL('/api/v1/mcp', location.origin).href;
+  public readonly policy = signal<Policy | null>(null);
+  public readonly permissionGroups = computed(() => {
     const groups = new Map<string, { scope: string; action: string }[]>();
     for (const scope of this.policy()?.permissions ?? []) {
       const [resource, action] = scope.split(':', 2);
@@ -74,22 +74,22 @@ export class McpComponent {
     }
     return Array.from(groups, ([resource, permissions]) => ({ resource, permissions }));
   });
-  readonly activity = signal<EventRow[]>([]);
-  readonly projects = signal<{ id: string; name: string }[]>([]);
-  readonly accounts = signal<Account[]>([]);
-  readonly busy = signal(false);
-  readonly error = signal('');
-  readonly token = signal('');
-  readonly tab = signal<Tab>('My connections');
-  name = '';
-  days = 30;
-  project = '';
-  client = '';
-  selected = new Set<string>();
-  filter = '';
-  day = '';
+  public readonly activity = signal<EventRow[]>([]);
+  public readonly projects = signal<{ id: string; name: string }[]>([]);
+  public readonly accounts = signal<Account[]>([]);
+  public readonly busy = signal(false);
+  public readonly error = signal('');
+  public readonly token = signal('');
+  public readonly tab = signal<Tab>('My connections');
+  public name = '';
+  public days = 30;
+  public project = '';
+  public client = '';
+  public selected = new Set<string>();
+  public filter = '';
+  public day = '';
 
-  constructor() {
+  public constructor() {
     effect(() => {
       const team = this.auth.teamId(),
         org = this.auth.organization()?.id;
@@ -115,7 +115,7 @@ export class McpComponent {
     });
   }
 
-  async copyEndpoint(): Promise<void> {
+  public async copyEndpoint(): Promise<void> {
     clearTimeout(this.copyTimer);
     try {
       await navigator.clipboard.writeText(this.endpoint);
@@ -126,13 +126,13 @@ export class McpComponent {
     }
   }
 
-  switchTab(tab: Tab) {
+  public switchTab(tab: Tab) {
     this.tab.set(tab);
     this.name = this.project = this.client = '';
     this.selected = new Set();
   }
 
-  selectAll(permissions: string[], checked: boolean) {
+  public selectAll(permissions: string[], checked: boolean) {
     this.selected = new Set(checked ? permissions : []);
   }
 
@@ -142,7 +142,7 @@ export class McpComponent {
     );
   }
 
-  async refresh(
+  public async refresh(
     team = this.auth.teamId(),
     org = this.auth.organization()?.id,
     admin = this.auth.teamAdmin(),
@@ -217,7 +217,7 @@ export class McpComponent {
     }
   }
 
-  async toggle() {
+  public async toggle() {
     const enabled = !this.policy()?.enabled,
       generation = this.generation;
     if (
@@ -233,7 +233,8 @@ export class McpComponent {
     this.token.set('');
     await this.change('PUT', 'enabled', { enabled });
   }
-  create() {
+
+  public create() {
     return this.change('POST', 'connections', {
       name: this.name.trim(),
       days: this.days,
@@ -242,7 +243,8 @@ export class McpComponent {
       permissions: [...this.selected],
     });
   }
-  async revoke(c: Connection) {
+
+  public async revoke(c: Connection) {
     const generation = this.generation;
     if (
       !(await this.dialogs.confirm('Clients using this connection will lose access.', {
@@ -256,7 +258,8 @@ export class McpComponent {
     this.token.set('');
     await this.change('DELETE', 'connections/' + encodeURIComponent(c.id));
   }
-  visibleConnections() {
+
+  public visibleConnections() {
     return (
       this.policy()?.connections.filter(
         (c) => !!c.client === (this.tab() === 'Service accounts'),
@@ -264,11 +267,11 @@ export class McpComponent {
     );
   }
 
-  projectName(id?: string) {
+  public projectName(id?: string) {
     return id ? this.projects().find((p) => p.id === id)?.name || id : 'All team projects';
   }
 
-  shownEvents() {
+  public shownEvents() {
     const text = this.filter.trim().toLowerCase();
     return this.activity().filter(
       (e) =>

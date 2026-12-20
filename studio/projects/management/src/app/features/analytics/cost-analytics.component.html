@@ -126,7 +126,7 @@
           <h2>Spend over time</h2>
           <p>Estimated cost per {{ report.window.bucket }} · UTC</p>
         </div>
-      <span class="legend">Bars: priced spend · Dot: incomplete usage</span>
+        <span class="legend">Bars: priced spend · Dot: incomplete usage</span>
       </div>
       <div class="chart-scroll">
         <div
@@ -227,23 +227,72 @@
           <thead>
             <tr>
               <th [attr.aria-sort]="sortState('name')">
-                {{ group === 'runs' ? 'Workflow / run' : group === 'teams' ? 'Team' : 'Provider / model' }} <button type="button" rlTableAction="sort" [actionLabel]="'Sort by ' + (group === 'runs' ? 'workflow / run' : group === 'teams' ? 'team' : 'provider / model')" (click)="order('name')"></button>
+                {{
+                  group === 'runs'
+                    ? 'Workflow / run'
+                    : group === 'teams'
+                      ? 'Team'
+                      : 'Provider / model'
+                }}
+                <button
+                  type="button"
+                  rlTableAction="sort"
+                  [actionLabel]="
+                    'Sort by ' +
+                    (group === 'runs'
+                      ? 'workflow / run'
+                      : group === 'teams'
+                        ? 'team'
+                        : 'provider / model')
+                  "
+                  (click)="order('name')"
+                ></button>
               </th>
               <th [attr.aria-sort]="sortState('cost')">
-                Estimated spend <button type="button" rlTableAction="sort" actionLabel="Sort by estimated spend" (click)="order('cost')"></button>
+                Estimated spend
+                <button
+                  type="button"
+                  rlTableAction="sort"
+                  actionLabel="Sort by estimated spend"
+                  (click)="order('cost')"
+                ></button>
               </th>
               <th [attr.aria-sort]="sortState('requests')">
-                Requests <button type="button" rlTableAction="sort" actionLabel="Sort by requests" (click)="order('requests')"></button>
+                Requests
+                <button
+                  type="button"
+                  rlTableAction="sort"
+                  actionLabel="Sort by requests"
+                  (click)="order('requests')"
+                ></button>
               </th>
               <th [attr.aria-sort]="sortState('tokens')">
-                Tokens <button type="button" rlTableAction="sort" actionLabel="Sort by tokens" (click)="order('tokens')"></button>
+                Tokens
+                <button
+                  type="button"
+                  rlTableAction="sort"
+                  actionLabel="Sort by tokens"
+                  (click)="order('tokens')"
+                ></button>
               </th>
               <th [attr.aria-sort]="sortState('runs')">
-                Runs <button type="button" rlTableAction="sort" actionLabel="Sort by runs" (click)="order('runs')"></button>
+                Runs
+                <button
+                  type="button"
+                  rlTableAction="sort"
+                  actionLabel="Sort by runs"
+                  (click)="order('runs')"
+                ></button>
               </th>
               <th>Coverage</th>
               <th [attr.aria-sort]="sortState('latest')">
-                Last request <button type="button" rlTableAction="sort" actionLabel="Sort by last request" (click)="order('latest')"></button>
+                Last request
+                <button
+                  type="button"
+                  rlTableAction="sort"
+                  actionLabel="Sort by last request"
+                  (click)="order('latest')"
+                ></button>
               </th>
             </tr>
           </thead>
@@ -256,8 +305,7 @@
                     <small>{{ row.team_name }} · v{{ row.definition_version }}</small>
                     <details>
                       <summary>Run identifiers</summary>
-                      <code>{{ row.workflow_id }}</code
-                      ><code>{{ row.temporal_run_id }}</code>
+                      <code>{{ row.workflow_id }}</code><code>{{ row.temporal_run_id }}</code>
                     </details>
                   }
                 </td>

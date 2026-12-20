@@ -21,9 +21,7 @@
           "minLength": 1
         }
       },
-      "required": [
-        "job"
-      ]
+      "required": ["job"]
     },
     "steps": [
       {
