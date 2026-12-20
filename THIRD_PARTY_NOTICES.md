@@ -51,6 +51,7 @@ Website accessibility tests use `@axe-core/playwright` and `axe-core`, whose ins
 | @softarc/native-federation-orchestrator | MIT | [Orchestrator](https://github.com/native-federation/orchestrator) |
 | es-module-shims | MIT | [ES Module Shims](https://github.com/guybedford/es-module-shims) |
 | ng-packagr (platform library build) | MIT | [ng-packagr](https://github.com/ng-packagr/ng-packagr) |
+| CodeMirror and Lezer packages | MIT | [Workflows dependency licenses](studio/projects/workflows/package-lock.json) |
 | Prettier | MIT | [Prettier](https://github.com/prettier/prettier) |
 
 The installed packages contain their respective license texts. Production UI builds explicitly extract `3rdpartylicenses.txt` next to the browser bundles. Preserve that generated file and `LICENSE` when distributing or serving the UI. The Docker UI image copies both with the application assets.

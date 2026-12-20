@@ -73,6 +73,16 @@
             "inlineStyleLanguage": "scss",
             "assets": [
               {
+                "glob": "{@codemirror/*,@lezer/*,@marijn/find-cluster-break,crelt,style-mod,w3c-keyname,prettier}/LICENSE",
+                "input": "node_modules",
+                "output": "/licenses/"
+              },
+              {
+                "glob": "THIRD-PARTY-NOTICES.md",
+                "input": "node_modules/prettier",
+                "output": "/licenses/prettier/"
+              },
+              {
                 "glob": "LICENSE-lucide",
                 "input": "node_modules/@runloom/studio-platform",
                 "output": "/"

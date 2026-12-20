@@ -2,6 +2,16 @@
 
 Add **Custom Code** in Studio's node picker. Map workflow data into **Mapped workflow input**, write JavaScript, then use **Test JavaScript** with a sample JSON object. Tests run server-side using the same isolated runner as workflow execution, without saving or publishing. Edit locks and unsaved-change warnings apply to source and mappings. Sample input is temporary; results disappear when the tested source or sample changes.
 
+## Edit and test on the canvas
+
+1. Choose **Beautify code** to format the JavaScript in the node panel. **Undo format** restores the previous text. Choose **Expand editor** for syntax checks, completion, search and replace. Drag either divider to resize the panes or focus it and use the arrow keys.
+2. Enter a JSON object in **Sample input**. Alternatively, choose **Load output**, select a recent run of this workflow and inspect a completed node's output. **Replace sample** copies the displayed object into the temporary input. Check field names against your mappings. Studio skips omitted outputs, arrays and scalar values. The picker only reads run history.
+3. Choose **Test code** (Ctrl+Enter or Command+Enter). It sends the displayed source and sample directly to the sandbox. Review the result and elapsed time in **Output**. After a failure, correct the source or sample and choose **Retry test**.
+4. Optionally choose **Lumi** to generate, explain or fix code. Each request creates a private conversation and sends instructions and input field names to the configured model. Explain and Fix also send the source. Check the text for sensitive information first. Model usage can incur charges. Review the preview before choosing **Apply suggestion**. You can undo the change and test it yourself.
+5. **Save** (Ctrl+S or Command+S) commits the workflow draft, including pending node changes. The sample and result are temporary. Escape closes suggestions or search first. Closing with changes lets you save, discard the overlay changes or keep editing. If the edit lock expires, copy your changes before closing and reacquire editing access.
+
+Use Shift+Alt+F to format, Ctrl+F or Command+F to find and replace, and Ctrl+Z or Command+Z to undo. Add Shift to redo. Readers can inspect code without running or changing it.
+
 ## Contract
 
 ```json

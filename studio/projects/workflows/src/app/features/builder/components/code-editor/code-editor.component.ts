@@ -1,3 +1,5 @@
+import { CodeWorkspace } from './code-workspace.component';
+import { beautify, objectInput } from '../../model/code-tools';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
@@ -6,6 +8,7 @@ import {
   Input,
   OnChanges,
   OnDestroy,
+  ViewChild,
   Output,
   inject,
 } from '@angular/core';
@@ -15,7 +18,7 @@ import { WorkflowApiService } from '../../../../core/api/workflow-api.service';
 
 @Component({
   selector: 'runloom-code-editor',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, CodeWorkspace],
   styleUrl: './code-editor.component.scss',
   templateUrl: './code-editor.component.html',
 })
@@ -30,11 +33,70 @@ export class CodeEditor implements OnChanges, OnDestroy {
   public busy = false;
   public result?: { signature: string; text: string; error: boolean };
 
+  @Input({ required: true }) public definitionId!: string;
+  @Input({ required: true }) public saveDraft!: (
+    step: WorkflowStep,
+    source: string,
+  ) => Promise<void>;
+  @ViewChild('workspace') private workspace?: CodeWorkspace;
+  public expanded = false;
+
+  public requestClose() {
+    if (this.workspace) this.workspace.close();
+    else this.expanded = false;
+  }
+
+  public formatting = false;
+  public formatError = '';
+  public original?: string;
+
+  public undoFormat(event: KeyboardEvent) {
+    if (
+      this.editable &&
+      this.original !== undefined &&
+      (event.ctrlKey || event.metaKey) &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === 'z'
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.setSource(this.original);
+    }
+  }
+
+  public async format() {
+    if (!this.editable || this.formatting) return;
+    const source = this.step.code?.source ?? '',
+      token = this.generation;
+    this.formatting = true;
+    this.formatError = '';
+    try {
+      const formatted = await beautify(source);
+      if (
+        this.editable &&
+        token === this.generation &&
+        source === this.step.code?.source &&
+        source !== formatted
+      ) {
+        this.setSource(formatted);
+        this.original = source;
+      }
+    } catch (error) {
+      if (token === this.generation)
+        this.formatError = error instanceof Error ? error.message : 'Unable to format code.';
+    } finally {
+      this.formatting = false;
+      this.detector.markForCheck();
+    }
+  }
+
   public get signature(): string {
     return JSON.stringify([this.step.id, this.step.code, this.sample]);
   }
 
   public ngOnChanges(): void {
+    this.original = undefined;
+    this.formatError = '';
     this.generation++;
     this.busy = false;
     this.result = undefined;
@@ -46,6 +108,8 @@ export class CodeEditor implements OnChanges, OnDestroy {
 
   public setSource(source: string): void {
     if (!this.editable) return;
+    this.original = undefined;
+    this.formatError = '';
     this.step.code = { runtime: 'quickjs-ng-0.11.0-v1', source };
     this.result = undefined;
     this.changed.emit();
@@ -58,9 +122,7 @@ export class CodeEditor implements OnChanges, OnDestroy {
     this.busy = true;
     this.result = undefined;
     try {
-      const input: unknown = JSON.parse(this.sample);
-      if (!input || typeof input !== 'object' || Array.isArray(input))
-        throw new Error('Sample input must be a JSON object.');
+      const input = objectInput(this.sample);
       const response = await this.api.testCode(
         { ...this.step.code },
         input as Record<string, unknown>,

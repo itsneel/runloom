@@ -10,6 +10,12 @@ Dashboard regression checks live in `tests/workflow-dashboard.test.mjs` and `tes
 
 Independent Angular application for workflow authoring, versions, schedules and run inspection. This directory is a complete repository boundary: it owns its dependencies, lockfile, tests, Angular/TypeScript/Webpack configuration, Dockerfile and output directory. It imports no host or management source.
 
+## Custom Code editor
+
+Use **Expand editor** on a Custom Code node to work with JavaScript, test a temporary input and inspect the output together. See [the editor guide](../../../docs/custom-code.md#edit-and-test-on-the-canvas) for shortcuts, run samples, Lumi and draft saving.
+
+![Expanded Custom Code editor over the workflow canvas](docs/images/custom-code-editor.png)
+
 ## Try a workflow example
 
 Open a project where you can create workflows. Choose an **Example**, check **Setup and sample data** and select **Try a new workflow**. Standalone examples open as new, unsaved drafts with test input filled in. Review the steps and save before testing. A test can call external services and incur model charges.

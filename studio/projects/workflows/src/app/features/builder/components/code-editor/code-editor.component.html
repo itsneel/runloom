@@ -2,10 +2,50 @@
   JavaScript only. Read <code>input</code> and <code>return</code> a JSON value. Source is literal;
   JavaScript template strings are not workflow expressions.
 </p>
+<div class="code-actions">
+  <button type="button" class="quiet" [disabled]="!editable || formatting" (click)="format()">
+    Beautify code
+  </button>
+  @if (original !== undefined) {
+    <button type="button" class="quiet" [disabled]="!editable" (click)="setSource(original)">
+      Undo format
+    </button>
+  }
+  <button
+    #expand
+    type="button"
+    aria-haspopup="dialog"
+    [disabled]="formatting || busy"
+    (click)="expanded = true"
+  >
+    Expand editor ↗
+  </button>
+</div>
+@if (formatError) {
+  <pre class="error" role="alert">{{ formatError }}</pre>
+}
+@if (expanded) {
+  @defer (on immediate) {
+    <runloom-code-workspace
+      #workspace
+      [step]="step"
+      [definitionId]="definitionId"
+      [editable]="editable"
+      [initialSample]="sample"
+      [saveDraft]="saveDraft"
+      (dismiss)="expanded = false; expand.focus()"
+    />
+  } @loading {
+    <p role="status">Loading editor…</p>
+  } @error {
+    <p role="alert">Editor unavailable. Continue here or reload Studio.</p>
+  }
+}
 <label
   ><span>JavaScript code</span
   ><textarea
     aria-label="JavaScript code"
+    (keydown)="undoFormat($event)"
     spellcheck="false"
     rows="12"
     [disabled]="!editable"

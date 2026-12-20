@@ -1,5 +1,6 @@
 // Real federated Angular components with synthetic APIs. No external side effects.
 import assert from 'node:assert/strict';
+import { exerciseCodeEditor } from './helpers/code-editor.mjs';
 const { chromium } = await import(process.env.RUNLOOM_PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.RUNLOOM_UI_URL || 'http://127.0.0.1:4300';
 assert(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
@@ -80,6 +81,17 @@ let definition = {
         id,
         steps: [{ id: 'wait-' + id, type: 'wait', seconds: 1 }],
       })),
+    },
+    {
+      id: 'route-invoice',
+      name: 'Route invoice',
+      type: 'code',
+      with: { amount: 1 },
+      code: {
+        runtime: 'quickjs-ng-0.11.0-v1',
+        source:
+          '// Route invoices above the review limit.\nconst limit=10000; const amount=Number(input.amount); if(!Number.isFinite(amount)){throw new Error("Invalid invoice amount");} const route=amount>limit?"manual":"automatic"; return {invoice:input.invoice,amount,route};',
+      },
     },
   ],
 };
@@ -192,6 +204,7 @@ try {
     await panel.getByRole('button', { name: 'Save', exact: true }).click();
     await panel.waitFor({ state: 'detached' });
   };
+  await exerciseCodeEditor(page, select, () => definition);
   await select('Map fields');
   assert(await page.getByLabel('Mapping name 1', { exact: true }).isEnabled());
   await page.getByLabel('Mapping name 1', { exact: true }).fill('customer');
@@ -361,9 +374,23 @@ try {
   assert.equal(secretRequests, before);
   await disclosure.press('Enter');
   assert(await panel.getByRole('button', { name: 'Copy ${run.run_id}' }).isEnabled());
+  await panel.getByRole('button', { name: 'Close node settings' }).click();
+  await select('Route invoice');
+  await page.getByText('Expand editor', { exact: false }).first().click();
+  const reader = page.locator('.code-workspace');
+  await reader.getByText('Read-only', { exact: true }).waitFor();
+  assert.equal(
+    await reader.getByLabel('JavaScript source', { exact: true }).getAttribute('contenteditable'),
+    'false',
+  );
+  for (const name of ['Test code', 'Save', 'Load output', 'Beautify code', 'Lumi']) {
+    assert(await reader.getByRole('button', { name }).isDisabled());
+  }
+  await reader.getByRole('button', { name: 'Close editor' }).click();
+  await reader.waitFor({ state: 'detached' });
   assert.deepEqual(errors, []);
   console.log(
-    'PASS building controls: edit on open, mapping, loop body, typed LLM, catalog retry, integration configuration, run identities and HTTP settings. APIs mocked.',
+    'PASS building controls: Custom Code editing, save recovery, read-only access, edit on open, mapping, loop body, typed LLM, catalog retry, integration configuration, run identities and HTTP settings. APIs mocked.',
   );
 } finally {
   await browser.close();

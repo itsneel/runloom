@@ -133,8 +133,13 @@ export class WorkflowApiService {
     get: <T>(url: string) => this.client.get<T>(url, { headers: { 'X-Runloom-Team': this.team } }),
     delete: <T>(url: string, options?: { headers?: Record<string, string> }) =>
       this.client.delete<T>(url, { headers: { ...options?.headers, 'X-Runloom-Team': this.team } }),
-    post: <T>(url: string, body: unknown, options?: { headers?: Record<string, string> }) =>
+    post: <T>(
+      url: string,
+      body: unknown,
+      options?: { headers?: Record<string, string>; timeout?: number },
+    ) =>
       this.client.post<T>(url, body, {
+        ...options,
         headers: { ...options?.headers, 'X-Runloom-Team': this.team },
       }),
   };
@@ -164,7 +169,12 @@ export class WorkflowApiService {
     input: Record<string, unknown>,
   ): Promise<{ output: unknown }> {
     return firstValueFrom(
-      this.http.post<{ output: unknown }>('/api/v1/studio/code/test', { code, input }),
+      // Allow for a 30s runner queue and the 6s process deadline, plus transport.
+      this.http.post<{ output: unknown }>(
+        '/api/v1/studio/code/test',
+        { code, input },
+        { timeout: 45000 },
+      ),
     );
   }
 
@@ -389,6 +399,11 @@ export class WorkflowApiService {
     return firstValueFrom(
       this.http.get<RunStatus>(`/api/v1/studio/runs/${encodeURIComponent(workflowId)}`),
     );
+  }
+
+  public recentCodeSamples(definitionId: string): Promise<WorkflowRunRecord[]> {
+    const query = new URLSearchParams({ definition_id: definitionId, limit: '25' });
+    return firstValueFrom(this.http.get<WorkflowRunRecord[]>('/api/v1/studio/runs?' + query));
   }
 
   public listRuns(limit = 20): Promise<WorkflowRunRecord[]> {
