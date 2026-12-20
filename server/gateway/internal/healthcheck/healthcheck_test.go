@@ -16,7 +16,8 @@ func TestArguments(t *testing.T) {
 		handled bool
 		code    int
 	}{
-		{nil, false, 0}, {[]string{"serve"}, false, 0},
+		{nil, false, 0},
+		{[]string{"serve"}, false, 0},
 		{[]string{"healthcheck"}, true, 2},
 		{[]string{"healthcheck", "http://unused", "extra"}, true, 2},
 		{[]string{"healthcheck", "://invalid"}, true, 1},
@@ -56,13 +57,19 @@ func TestHTTPResponses(t *testing.T) {
 }
 
 func TestConnectionFailure(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	var lc net.ListenConfig
+	listener, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	address := listener.Addr().String()
-	listener.Close()
-	if handled, code := healthcheck.Handle([]string{"healthcheck", "http://" + address}); !handled || code != 1 {
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if handled, code := healthcheck.Handle(
+		[]string{"healthcheck", "http://" + address},
+	); !handled ||
+		code != 1 {
 		t.Fatal("unreachable endpoint must fail")
 	}
 }
@@ -76,14 +83,24 @@ func TestTimeout(t *testing.T) {
 	handled, code := healthcheck.Handle([]string{"healthcheck", server.URL})
 	elapsed := time.Since(start)
 	if !handled || code != 1 || elapsed < 3500*time.Millisecond || elapsed > 7*time.Second {
-		t.Fatalf("expected four-second failure, got handled=%v code=%d duration=%v", handled, code, elapsed)
+		t.Fatalf(
+			"expected four-second failure, got handled=%v code=%d duration=%v",
+			handled,
+			code,
+			elapsed,
+		)
 	}
 }
 
 func TestTLSVerification(t *testing.T) {
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	server := httptest.NewTLSServer(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}),
+	)
 	defer server.Close()
-	if handled, code := healthcheck.Handle([]string{"healthcheck", server.URL}); !handled || code != 1 {
+	if handled, code := healthcheck.Handle(
+		[]string{"healthcheck", server.URL},
+	); !handled ||
+		code != 1 {
 		t.Fatal("untrusted TLS certificate must fail")
 	}
 }

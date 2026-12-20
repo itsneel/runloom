@@ -53,27 +53,35 @@ func Initialize() error {
 		}
 	}
 	if file := values["RUNLOOM_DATABASE_URL_FILE"]; file != "" {
-		secret, err := os.ReadFile(file)
+		secret, err := os.ReadFile(file) //nolint:gosec // G304: operator-mounted credential path.
 		if err != nil || len(secret) > 65536 || len(bytes.TrimSpace(secret)) == 0 {
 			return errors.New("cannot read database credential file; content omitted")
 		}
 		values["RUNLOOM_DATABASE_URL"] = strings.TrimSpace(string(secret))
 	}
-	if driver := values["RUNLOOM_DATABASE_DRIVER"]; driver != "" && driver != "file" && values["RUNLOOM_DATABASE_URL"] == "" {
+	if driver := values["RUNLOOM_DATABASE_DRIVER"]; driver != "" && driver != "file" &&
+		values["RUNLOOM_DATABASE_URL"] == "" {
 		return errors.New("database configuration requires RUNLOOM_DATABASE_URL_FILE")
 	}
 	mounted.Store(&values)
 	return nil
 }
 
+// Value reads the mounted snapshot or, in native mode, the environment.
+func Value(name string) string {
+	if values := mounted.Load(); values != nil {
+		return (*values)[name]
+	}
+	return os.Getenv(name)
+}
+
 func readConfig(path string, values map[string]string) error {
-	file, err := os.Open(path)
+	file, err := os.Open(path) //nolint:gosec // G304: startup paths come from the operator.
 	if err != nil {
 		return errors.New("cannot open mounted application configuration")
 	}
-	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, 1048577))
-	if err != nil || len(data) > 1048576 {
+	if closeErr := file.Close(); err != nil || closeErr != nil || len(data) > 1048576 {
 		return errors.New("cannot read application configuration or file exceeds 1 MiB")
 	}
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
@@ -82,7 +90,7 @@ func readConfig(path string, values map[string]string) error {
 		return errors.New("invalid application YAML configuration; content omitted")
 	}
 	var extra any
-	if decoder.Decode(&extra) != io.EOF {
+	if !errors.Is(decoder.Decode(&extra), io.EOF) {
 		return errors.New("application configuration must contain one YAML document")
 	}
 	for key, value := range entries {
@@ -94,16 +102,11 @@ func readConfig(path string, values map[string]string) error {
 			}
 		}
 		if !known {
-			return errors.New("unknown or secret-valued configuration setting; use supported keys and credential file paths")
+			return errors.New(
+				"unknown or secret-valued configuration setting; use supported keys and credential file paths",
+			)
 		}
 		values[key] = value
 	}
 	return nil
-}
-
-func Value(name string) string {
-	if values := mounted.Load(); values != nil {
-		return (*values)[name]
-	}
-	return os.Getenv(name)
 }

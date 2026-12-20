@@ -130,3 +130,43 @@ test('partial staging is preserved and a missing visibility blocks commits and p
   const input = 'refs/heads/example ' + head + ' refs/heads/example ' + '0'.repeat(40) + '\n';
   assert.match(run('sh', ['.git/hooks/pre-push'], 1, input), /explicit-member-accessibility/);
 });
+
+test('Gateway hooks format only staged Go and lint the pushed snapshot', (t) => {
+  const { git, write, read, run } = fixture(t);
+  const root = git('rev-parse', '--show-toplevel').trim();
+  mkdirSync(join(root, 'server/gateway'), { recursive: true });
+  const path = 'server/gateway/main.go';
+  write('server/gateway/.golangci.yml', 'version: "2"\n');
+  // Exercise Git snapshot handling independently from the Go toolchain.
+  write(
+    'server/gateway/Makefile',
+    'format:\n\t@echo formatted > "$(SCOPE)/main.go"\nquality:\n\t@grep -q formatted "$(SCOPE)/main.go"\n',
+  );
+  write(path, 'original\n');
+  git('add', 'server/gateway');
+  write(path, 'unstaged\n');
+  assert.match(run('sh', ['.git/hooks/pre-commit'], 1), /Partially staged/);
+  assert.equal(read(path), 'unstaged\n');
+  assert.equal(git('show', ':' + path), 'original\n');
+  write(path, 'original\n');
+  git('hook', 'run', 'pre-commit');
+  assert.equal(git('show', ':' + path), 'formatted\n');
+  const head = git(
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@example.test',
+    'commit-tree',
+    git('write-tree').trim(),
+    '-m',
+    'snapshot',
+  ).trim();
+  write(path, 'working copy\n');
+  run(
+    'sh',
+    ['.git/hooks/pre-push'],
+    0,
+    'refs/heads/topic ' + head + ' refs/heads/topic ' + '0'.repeat(40) + '\n',
+  );
+  assert.equal(read(path), 'working copy\n');
+});

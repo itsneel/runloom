@@ -104,6 +104,13 @@ jobs:
       - name: Verify Go SDK tags and consumer checksums in local Git repositories
         if: strategy.job-index == 0
         run: python3 scripts/tests/release-go-sdks.py
+      - name: Check Gateway formatting, lint rules and complexity report
+        if: matrix.module == 'server/gateway'
+        working-directory: server/gateway
+        run: |
+          sh quality/lint.sh config verify
+          make quality
+          make lint-report
       - name: Run Go tests
         working-directory: ${{ matrix.module }}
         run: make test

@@ -3,6 +3,7 @@ import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ESLint } from 'eslint';
 import * as prettier from 'prettier';
+import { checkGateway } from './gateway.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 process.chdir(root);
@@ -105,11 +106,13 @@ if (mode === 'push') {
       /^0+$/.test(base) || spawnSync('git', ['cat-file', '-e', base]).status !== 0
         ? files('ls-tree', '-r', '--name-only', '-z', head)
         : files('diff', '--name-only', '-z', '--diff-filter=ACMR', base, head);
+    checkGateway(paths, head);
     for (const path of paths) await check(path, head);
   }
 } else if (mode === 'staged') {
-  for (const path of files('diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR'))
-    await check(path, '');
+  const paths = files('diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR');
+  checkGateway(paths);
+  for (const path of paths) await check(path, '');
 } else {
   for (const path of files('ls-files', '-z', '--cached', '--others', '--exclude-standard'))
     await check(path);
