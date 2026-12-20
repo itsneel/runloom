@@ -1,0 +1,48 @@
+@use '../publish-dialog/publish-dialog.component';
+dialog {
+  width: min(33rem, calc(100vw - 2rem));
+  max-height: 90dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  backdrop-filter: blur(3px);
+}
+.warning {
+  color: var(--rl-ink);
+  border-left: 3px solid var(--rl-danger);
+  padding: 12px;
+  background: color-mix(in srgb, var(--rl-danger) 9%, transparent);
+}
+p,
+li {
+  font-size: 14px;
+  line-height: 1.5;
+}
+small {
+  display: block;
+  color: var(--rl-secondary);
+  margin: 5px 0;
+}
+small[role='alert'],
+small[role='status'] {
+  color: var(--rl-danger);
+}
+label {
+  margin-top: 16px;
+}
+code {
+  user-select: all;
+  white-space: pre-wrap;
+  background: var(--rl-soft);
+  padding: 2px 4px;
+}
+button[type='submit'] {
+  background: var(--rl-danger);
+  border-color: var(--rl-danger);
+  color: var(--rl-surface);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -70,6 +70,9 @@ test('RUN-LIF-03 journal skips finished resources and cleans dependencies before
     await cleanup(file, auth, async (url, options) => {
       assert.equal(options.headers['X-Runloom-Team'], 'team');
       calls.push(options.method + ' ' + url.split('/studio/')[1]);
+      if (options.method === 'GET') return Response.json({ id: owner, name: 'Sample' });
+      if (options.method === 'POST')
+        assert.equal(JSON.parse(options.body).confirmation, 'retire/Sample');
       return new Response(null, { status: url.endsWith(owner) ? 409 : 200 });
     }),
     3,
@@ -77,6 +80,7 @@ test('RUN-LIF-03 journal skips finished resources and cleans dependencies before
   assert.deepEqual(calls, [
     'DELETE schedules/calendar',
     'DELETE definitions/' + owner,
+    'GET definitions/' + owner + '?version=0',
     'POST definitions/' + owner + '/retire',
     'DELETE environment/E2E_ABCDEF01_2345_UI_EXAMPLE',
   ]);

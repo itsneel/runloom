@@ -159,6 +159,12 @@ func TestMCPClientAuthoring(t *testing.T) {
 	require.Contains(t, started, `"run_id":"`+documentedRun{}.GetRunID()+`"`)
 	require.JSONEq(t, started, call("start_run", start, false))
 	require.Equal(t, before+1, f.c.starts)
+	require.NoError(t, tenant.backend.RetirePublished(t.Context(), id, 1))
+	edits["workflow"] = id
+	edits["revision"] = draft.Revision
+	call("save_draft", edits, true)
+	call("publish_draft", args, true)
+	call("get_draft", map[string]any{"workflow": id}, false)
 	v := map[string]any{"name": "ORDERS", "value": map[string]any{"url": "https://example.test"}}
 	call("create_variable", v, false)
 	call("create_variable", v, true)

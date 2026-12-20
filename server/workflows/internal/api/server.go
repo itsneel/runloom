@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"slices"
 	"strconv"
@@ -48,6 +49,12 @@ type payloadRequest struct {
 	EventID string `json:"event_id,omitempty"`
 	Payload any    `json:"payload"`
 	Actor   string `json:"actor"`
+}
+
+type retirementRequest struct {
+	Through      *int   `json:"through_version"`
+	Confirmation string `json:"confirmation"`
+	Reason       string `json:"reason"`
 }
 
 type restoreCommitRequest struct {
@@ -668,26 +675,29 @@ func (s *Server) listAudit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) retireDefinition(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Through *int `json:"through_version"`
-	}
-	if err := decodeJSON(w, r, &body); err != nil || body.Through == nil || *body.Through < 0 {
-		writeError(w, 400, fmt.Errorf("nonnegative through_version required"))
+	var body retirementRequest
+	if err := decodeStrictJSON(
+		w,
+		r,
+		&body,
+	); err != nil || body.Through == nil ||
+		*body.Through < 0 {
+		writeError(
+			w,
+			400,
+			fmt.Errorf("valid retirement request with nonnegative through_version required"),
+		)
 		return
 	}
 	id := r.PathValue("id")
-	finish, ok := s.guardDefinitionWrite(w, r, id)
-	if !ok {
-		return
-	}
-	defer finish()
-	err := s.modules.Catalog.RetirePublished(r.Context(), id, *body.Through)
-	if errors.Is(err, store.ErrReleaseChanged) {
-		writeError(w, 409, err)
-		return
-	}
+	retired, err := s.modules.Catalog.Retirements(r.Context())
 	if err != nil {
 		writeStoreError(w, err)
+		return
+	}
+	// Retry schedule reconciliation without reacquiring a retired workflow's
+	// edit lock or rewriting its original reason, actor or timestamp.
+	if _, done := retired[id]; !done && !s.confirmRetirement(w, r, id, body) {
 		return
 	}
 	if err := s.pauseRetiredSchedules(r.Context(), r.Header.Get("X-Runloom-Team"), id); err != nil {
@@ -698,15 +708,86 @@ func (s *Server) retireDefinition(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, err)
 		return
 	}
-	s.audit(
-		store.AuditEvent{
-			DefinitionID: id,
-			EventType:    "definition.retired",
-			Actor:        requestActor(r, "api-user"),
-			Payload:      map[string]any{"through_version": *body.Through},
-		},
-	)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) confirmRetirement(
+	w http.ResponseWriter,
+	r *http.Request,
+	id string,
+	body retirementRequest,
+) bool {
+	actor := requestActor(r, "api-user")
+	finish, err := s.modules.Projects.BeginRetirement(
+		r.Context(),
+		id,
+		actor,
+		r.Header.Get(editTokenHeader),
+	)
+	if err != nil {
+		s.editLockError(w, r, id, err)
+		return false
+	}
+	defer func() {
+		if err := finish(); err != nil {
+			log.Print("workflow retirement reservation cleanup failed")
+		}
+	}()
+	zero := 0
+	d, err := s.modules.Catalog.Get(id, &zero)
+	if errors.Is(err, store.ErrNotFound) {
+		d, err = s.modules.Catalog.Get(id, nil)
+	}
+	if err != nil {
+		writeStoreError(w, err)
+		return false
+	}
+	if body.Confirmation != "retire/"+d.Name {
+		writeError(
+			w,
+			422,
+			errors.New(
+				"type retire/ followed by the exact saved workflow name",
+			),
+		)
+		return false
+	}
+	if !cleanReason(body.Reason) {
+		writeError(
+			w,
+			422,
+			errors.New("enter a single-line retirement reason of 1–500 UTF-8 bytes"),
+		)
+		return false
+	}
+	err = s.modules.Catalog.RetirePublished(r.Context(), id, *body.Through)
+	var refs *store.ParentReferences
+	if errors.As(err, &refs) {
+		writeJSON(
+			w,
+			409,
+			map[string]any{"error": refs.Error(), "detail": refs.Error(), "parents": refs.Parents},
+		)
+		return false
+	}
+	if errors.Is(err, store.ErrReleaseChanged) {
+		writeError(w, 409, err)
+		return false
+	}
+	if err != nil {
+		writeStoreError(w, err)
+		return false
+	}
+	s.audit(store.AuditEvent{
+		DefinitionID: id,
+		EventType:    "definition.retired",
+		Actor:        actor,
+		Payload: map[string]any{
+			"through_version": *body.Through,
+			"reason":          strings.TrimSpace(body.Reason),
+		},
+	})
+	return true
 }
 
 func (s *Server) publishDefinition(w http.ResponseWriter, r *http.Request) {

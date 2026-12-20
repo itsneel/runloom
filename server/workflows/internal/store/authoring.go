@@ -149,6 +149,9 @@ func (s *PostgresStore) CommitAuthoring(
 	ctx context.Context,
 	b AuthoringBatch,
 ) (AuthoringReceipt, error) {
+	if err := s.requireActive(ctx, b.Parent.ID, b.Child.ID); err != nil {
+		return AuthoringReceipt{}, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return AuthoringReceipt{}, err
@@ -322,6 +325,9 @@ func (s *MongoStore) CommitAuthoring(
 	ctx context.Context,
 	b AuthoringBatch,
 ) (AuthoringReceipt, error) {
+	if err := s.requireActive(ctx, b.Parent.ID, b.Child.ID); err != nil {
+		return AuthoringReceipt{}, err
+	}
 	session, err := s.client.StartSession()
 	if err != nil {
 		return AuthoringReceipt{}, err

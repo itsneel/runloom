@@ -299,7 +299,16 @@ Each implementation rejects definitions larger than 1 MiB, more than 500 total s
 
 Open a saved workflow in Runloom Studio and select the version badge in the builder header. Publishing an unchanged draft returns the latest published version. A change to the definition, including its canvas layout, creates a new version. The publish graph lists immutable versions newest first. Select a version to inspect its snapshot. Publish records show the author, time, message and commit identifier when available. Draft saves and restores appear in the separate commit history.
 
-In Runloom Studio, open **Workflows → Details** for a saved workflow. As a team editor or admin, select **Edit workflow**, then the **Retire workflow** archive icon in the header and confirm. You can also open **History** and choose **Edit to retire workflow** while in preview. Retirement belongs to the team’s workflow ID. It blocks new runs of all versions, including draft tests and versions published later. Schedules that use the workflow directly or as a pinned child are paused. An existing Temporal run keeps its pinned definitions and can receive signals, complete approvals and finish. Viewers, editors and admins can open **Run history** for their team and inspect runs started by another member.
+### Permanently retire a workflow
+
+**Retirement cannot be undone, even by an administrator.** It makes the saved draft and all versions read-only. You can still inspect history, export a published release and duplicate the workflow into a new draft with its own ID. You cannot edit, restore, move, overwrite, delete, publish, test or start a new run of the retired workflow.
+
+1. In Runloom Studio, select **Workflows → Active** and open **Details**. A team editor or admin must select **Edit workflow** and save or discard pending changes first.
+2. Select **Retire workflow** in the toolbar or history. Enter a brief reason for the audit log without including sensitive data. Type `retire/` followed by the exact saved name, including spaces and capitalization. For example, type `retire/Invoice review`. Select **Retire permanently**.
+3. If another active workflow references this workflow as a child, Studio lists the blocking parents. Version 0 denotes a saved draft. Remove draft references and save. Published versions are immutable. If even an older published version references the child, the parent must be retired first or the child must stay active. Retiring a parent leaves its children available to other workflows.
+4. Find retired workflows under **Workflows → Retired**. Schedules using the retired workflow directly or as a pinned child are paused. If pausing fails, retirement still applies. Open **History** and choose **Retry schedule pause**. Existing Temporal runs keep their pinned definitions and can receive signals, complete approvals and finish. Viewers, editors and admins can inspect team run history.
+
+## File operations and review deadlines
 
 A [File operation](file-operations.md) reads, writes, lists or deletes files through a team storage connection. Every File operation requires a nonempty `allowed_extensions` list. Use `max_size_bytes` to lower the per-file transfer limit.
 

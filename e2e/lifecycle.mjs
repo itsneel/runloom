@@ -70,10 +70,19 @@ async function remove(entry, auth, request) {
   if (kind === 'definition') {
     const path = '/definitions/' + id;
     const deleted = await send(path);
+    if (gone(deleted)) return true;
+    if (deleted.status !== 409) return false;
+    const draft = await send(path + '?version=0', 'GET');
+    if (!draft.ok) return false;
+    const saved = await draft.json();
+    if (saved.id !== id || !saved.name) return false;
     return (
-      gone(deleted) ||
-      (deleted.status === 409 && (await send(path + '/retire', 'POST', { through_version: 1 })).ok)
-    );
+      await send(path + '/retire', 'POST', {
+        through_version: 1,
+        confirmation: 'retire/' + saved.name,
+        reason: 'Clean up a published E2E fixture',
+      })
+    ).ok;
   }
   if (kind === 'run') {
     const path = '/runs/' + id;

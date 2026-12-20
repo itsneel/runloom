@@ -1,5 +1,7 @@
 import type { WorkflowApiService } from '../../../core/api/workflow-api.service';
 import type {
+  RetirementConsent,
+  ParentReference,
   DefinitionCommit,
   DefinitionHistory,
   WorkflowDefinition,
@@ -7,6 +9,10 @@ import type {
 import type { BuilderFeedback } from './builder-context';
 
 interface WorkflowVersionsContext extends BuilderFeedback {
+  readonly retired: boolean;
+  promptRetirement(name: string): Promise<RetirementConsent | null>;
+  showParents(parents: ParentReference[]): void;
+  acknowledgeRetirement(id: string): Promise<void>;
   readonly definition: WorkflowDefinition;
   readonly projectBusy: boolean;
   readonly canEditWorkflow: boolean;
@@ -183,36 +189,70 @@ export class WorkflowVersions {
     }
   }
 
-  public async retire(id: string, version: number): Promise<void> {
-    const generation = this.context.documentGeneration;
-    if (this.saving || !this.context.canEditWorkflow || this.context.definition.id !== id) return;
-    if (
-      !(await this.context.confirm(
-        `Retire this workflow? No new runs or draft tests can start, even if another version is published. Existing runs can finish.`,
-        { title: 'Retire this workflow?', confirmText: 'Retire workflow', danger: true },
-      ))
-    )
-      return;
-    if (
-      this.context.destroyed ||
-      generation !== this.context.documentGeneration ||
-      this.saving ||
-      !this.context.canEditWorkflow
-    )
-      return;
+  public async retire(id: string, version: number, retryPause = false): Promise<void> {
+    const ctx = this.context;
+    const generation = ctx.documentGeneration;
+
+    const ready = () =>
+      !ctx.destroyed &&
+      !this.saving &&
+      !ctx.projectBusy &&
+      generation === ctx.documentGeneration &&
+      ctx.definition.id === id;
+    if (!ready()) return;
+    let consent: RetirementConsent | null = null;
+    if (retryPause) {
+      if (
+        !this.definitionHistory?.retired ||
+        this.definitionHistory.definition_id !== id ||
+        !this.definitionHistory.schedule_pause_pending
+      )
+        return;
+    } else {
+      if (!ctx.canEditWorkflow || ctx.retired) return;
+      if (ctx.hasUnsavedChanges) {
+        ctx.notify('Save or discard your changes before permanently retiring this workflow.', true);
+        return;
+      }
+      const snapshot = ctx.editSnapshot();
+      consent = await ctx.promptRetirement(ctx.definition.name);
+      if (
+        !consent ||
+        !ready() ||
+        ctx.retired ||
+        !ctx.canEditWorkflow ||
+        ctx.hasUnsavedChanges ||
+        snapshot !== ctx.editSnapshot()
+      )
+        return;
+    }
     this.saving = true;
     try {
-      await this.api.retire(id, version);
-      if (this.context.destroyed || generation !== this.context.documentGeneration) return;
-      await Promise.all([this.context.loadDefinitions(), this.loadDefinitionHistory()]);
-      this.context.notify(`Workflow retired. Existing runs can finish.`);
+      await this.api.retire(id, version, consent ?? undefined);
+      if (ctx.destroyed || generation !== ctx.documentGeneration) return;
+      await ctx.acknowledgeRetirement(id);
+      await Promise.all([ctx.loadDefinitions(), this.loadDefinitionHistory()]);
+      ctx.notify(
+        retryPause
+          ? 'Schedule pauses complete.'
+          : 'Workflow permanently retired. Existing runs can finish.',
+      );
     } catch (error) {
-      if (this.context.destroyed || generation !== this.context.documentGeneration) return;
-      await Promise.all([this.context.loadDefinitions(), this.loadDefinitionHistory()]);
-      this.context.handleError(error);
+      if (ctx.destroyed || generation !== ctx.documentGeneration) return;
+      const parents = (error as { error?: { parents?: ParentReference[] } })?.error?.parents;
+      if (Array.isArray(parents) && parents.length) {
+        ctx.showParents(parents);
+        return;
+      }
+      // Schedule reconciliation can fail after retirement has committed.
+      await Promise.all([ctx.loadDefinitions(), this.loadDefinitionHistory()]);
+      if (ctx.retired) {
+        await ctx.acknowledgeRetirement(id);
+        ctx.notify('Permanently retired. Check History for any pending schedule pauses.', true);
+      } else ctx.handleError(error);
     } finally {
       this.saving = false;
-      this.context.markForCheck();
+      ctx.markForCheck();
     }
   }
 
@@ -264,7 +304,11 @@ export class WorkflowVersions {
       this.context.selectFirstStep();
       this.context.syncJson();
       this.versionOpen = false;
-      this.context.notify(`Published version ${version} opened. Editing it creates a new draft.`);
+      this.context.notify(
+        this.context.retired
+          ? `Retired version ${version} opened read-only.`
+          : `Published version ${version} opened. Editing it creates a new draft.`,
+      );
     } catch (error) {
       this.context.handleError(error);
     } finally {
@@ -282,8 +326,10 @@ export class WorkflowVersions {
     try {
       const id = this.context.definition.id;
       const history = await this.api.definitionHistory(id);
-      if (!this.context.destroyed && this.context.definition.id === id)
+      if (!this.context.destroyed && this.context.definition.id === id) {
         this.definitionHistory = history;
+        if (history.retired) await this.context.acknowledgeRetirement(id);
+      }
     } catch (error) {
       this.definitionHistory = undefined;
       this.context.handleError(error);

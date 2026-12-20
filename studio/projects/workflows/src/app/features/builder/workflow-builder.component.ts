@@ -1,6 +1,7 @@
 import { WorkflowSwitcher } from './components/workflow-switcher/workflow-switcher.component';
 import { ReviewFormEditor } from './review-form-editor.component';
 import { injectOAuthChoices, injectTeamStorage } from './state/team-storage';
+import { RetireDialog } from './components/retire-dialog/retire-dialog.component';
 import { PublishDialog } from './components/publish-dialog/publish-dialog.component';
 import { PublishHistoryComponent } from '../../shared/components/publish-history/publish-history.component';
 import type { WorkflowStep } from '../../core/models/workflow.types';
@@ -72,6 +73,7 @@ import {
   imports: [
     ReviewFormEditor,
     PublishDialog,
+    RetireDialog,
     PublishHistoryComponent,
     SignalHandlers,
     WebhookSubscriptions,
@@ -136,6 +138,7 @@ export class App implements OnInit, OnDestroy {
       return;
     const preview = this.definition;
     if (
+      this.workflowRetired ||
       this.edit.canEditWorkflow ||
       !this.auth.canEdit() ||
       this.edit.editingInterrupted ||
@@ -171,7 +174,12 @@ export class App implements OnInit, OnDestroy {
   }
 
   public get canBeginPanelEdit(): boolean {
-    return this.auth.canEdit() && !this.edit.editingInterrupted && !this.lockedByAnother;
+    return (
+      !this.workflowRetired &&
+      this.auth.canEdit() &&
+      !this.edit.editingInterrupted &&
+      !this.lockedByAnother
+    );
   }
 
   public get saveFailed(): boolean {
@@ -302,6 +310,7 @@ export class App implements OnInit, OnDestroy {
     this.keepNodeInputs();
     this.openJson();
   }
+  @ViewChild(RetireDialog) private retireDialog!: RetireDialog;
   @ViewChild(PublishDialog) private publishDialog!: PublishDialog;
   @ViewChild('workflowNavigation', { static: true })
   public workflowNavigation!: TemplateRef<unknown>;
@@ -860,8 +869,10 @@ export class App implements OnInit, OnDestroy {
     return this.definitions.find((item) => item.id === this.definition.id);
   }
 
+  private readonly knownRetirements = new Set<string>();
+
   public get workflowRetired(): boolean {
-    return !!this.currentWorkflow?.retired;
+    return this.knownRetirements.has(this.definition.id) || !!this.currentWorkflow?.retired;
   }
 
   public get publishLabel(): string {
@@ -1819,6 +1830,24 @@ export class App implements OnInit, OnDestroy {
       confirmDiscardChanges: () => app.confirmDiscardChanges(),
       confirm: (message, options) => app.dialogs.confirm(message, options),
       promptPublish: (initial) => app.publishDialog.ask(initial),
+      promptRetirement: (name) => app.retireDialog.ask(name),
+      showParents: (refs) => app.retireDialog.blocked(refs),
+      get retired() {
+        return app.workflowRetired;
+      },
+      acknowledgeRetirement: async (id) => {
+        app.knownRetirements.add(id);
+        const item = app.definitions.find((entry) => entry.id === id);
+        if (item) item.retired = true;
+        if (app.edit.editingId === id) {
+          await app.edit.releaseEditing();
+          if (app.definition.id === id) {
+            app.edit.editLock = undefined;
+            app.edit.editLost = false;
+          }
+        }
+        app.changeDetector.markForCheck();
+      },
       advanceGeneration: () => ++app.documentGeneration,
       canApplyResponse: (generation, snapshot) => app.canApplyResponse(generation, snapshot),
       replaceDefinition: (definition) => app.replaceDefinition(definition),
@@ -1882,7 +1911,7 @@ export class App implements OnInit, OnDestroy {
       get builderOpen() {
         return app.builderOpen;
       },
-      canEdit: () => app.auth.canEdit(),
+      canEdit: () => app.auth.canEdit() && !app.workflowRetired,
       editorScope: () => {
         const user = app.auth.profile()?.user.id,
           org = app.auth.organizationId(),
@@ -1907,7 +1936,7 @@ export class App implements OnInit, OnDestroy {
       get destroyed() {
         return app.destroyed;
       },
-      canEdit: () => app.auth.canEdit(),
+      canEdit: () => app.auth.canEdit() && !app.workflowRetired,
       canSaveEditors: () => app.canSaveEditors(),
     });
   }

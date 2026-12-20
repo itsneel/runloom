@@ -54,6 +54,7 @@ type Projects interface {
 	EditLock(context.Context, string) (EditLockStatus, error)
 	ChangeEditLock(context.Context, string, string, string, string, string) (EditLockStatus, error)
 	BeginConfigurationDelete(context.Context) (func() error, error)
+	BeginRetirement(context.Context, string, string, string) (func() error, error)
 	BeginDefinitionWrite(context.Context, string, string, string) (func() error, error)
 }
 

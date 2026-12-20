@@ -18,6 +18,9 @@ var ErrPublishedWorkflow = errors.New(
 // DeleteDraft removes the current definition and project membership, not commit,
 // audit or run history. The API also reserves the existing editing lease.
 func (s *Store) DeleteDraft(ctx context.Context, id string) error {
+	if err := s.requireActive(ctx, id); err != nil {
+		return err
+	}
 	if !projectDefinitionID.MatchString(id) {
 		return ErrNotFound
 	}
@@ -53,6 +56,9 @@ func (s *Store) DeleteDraft(ctx context.Context, id string) error {
 }
 
 func (s *PostgresStore) DeleteDraft(ctx context.Context, id string) error {
+	if err := s.requireActive(ctx, id); err != nil {
+		return err
+	}
 	if !projectDefinitionID.MatchString(id) {
 		return ErrNotFound
 	}
@@ -115,6 +121,9 @@ func touchPostgresProjects(ctx context.Context, tx *sql.Tx) error {
 }
 
 func (s *MongoStore) DeleteDraft(ctx context.Context, id string) error {
+	if err := s.requireActive(ctx, id); err != nil {
+		return err
+	}
 	if !projectDefinitionID.MatchString(id) {
 		return ErrNotFound
 	}

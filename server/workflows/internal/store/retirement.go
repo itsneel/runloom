@@ -3,13 +3,29 @@ package store
 import (
 	"context"
 	"errors"
+	"sort"
 	"time"
+
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 var (
 	ErrRetired        = errors.New("workflow is retired")
 	ErrReleaseChanged = errors.New("refresh publish history before retiring the current releases")
 )
+
+// ParentReference identifies a saved draft (version zero) or published parent.
+type ParentReference struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Version int    `json:"version"`
+}
+
+// ParentReferences reports active workflows preventing child retirement.
+type ParentReferences struct {
+	Parents []ParentReference
+}
 
 // Retirement belongs to the workflow identity, independently of its snapshots.
 func (s *projectStore) RetirePublished(ctx context.Context, id string, through int) error {
@@ -32,6 +48,37 @@ func (s *projectStore) RetirePublished(ctx context.Context, id string, through i
 	}
 	if latest.Version != through {
 		return ErrReleaseChanged
+	}
+	parents := &ParentReferences{}
+	err = s.visitDefinitions(ctx, func(d model.Definition) error {
+		if _, inactive := retired[d.ID]; inactive || d.ID == id {
+			return nil
+		}
+		found := false
+		err := definition.VisitChildReferences(d, func(step *model.Step) error {
+			found = found || step.DefinitionID == id
+			return nil
+		})
+		if found {
+			parents.Parents = append(
+				parents.Parents,
+				ParentReference{ID: d.ID, Name: d.Name, Version: d.Version},
+			)
+		}
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if len(parents.Parents) > 0 {
+		sort.Slice(parents.Parents, func(i, j int) bool {
+			a, b := parents.Parents[i], parents.Parents[j]
+			if a.ID == b.ID {
+				return a.Version < b.Version
+			}
+			return a.ID < b.ID
+		})
+		return parents
 	}
 	return s.updateScope(ctx, "retirements", func(c *ProjectCatalog) error {
 		if c.Retirements == nil {
@@ -71,4 +118,24 @@ func (s *projectStore) markRetired(items []Summary) ([]Summary, error) {
 		items[i].SchedulePausePending = c.PendingSchedulePauses[items[i].ID]
 	}
 	return items, nil
+}
+
+// Definition writers reserve the workflow before this read. Retirement takes
+// the same reservation, so a stale session cannot write after retirement.
+func (s *projectStore) requireActive(ctx context.Context, ids ...string) error {
+	retired, err := s.Retirements(ctx)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if _, found := retired[id]; found {
+			return ErrRetired
+		}
+	}
+	return nil
+}
+
+func (*ParentReferences) Error() string {
+	return "Active workflows still reference this workflow. " +
+		"Remove draft references or retire the affected parents first."
 }

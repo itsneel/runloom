@@ -123,7 +123,11 @@ func TestRetireWhilePaused(t *testing.T) {
 	c.publish()
 	id := c.start()
 	c.wait(id, "paused")
-	c.ok("POST", defs+"/"+c.id+"/retire", obj{"through_version": 1})
+	c.ok("POST", defs+"/"+c.id+"/retire", obj{
+		"through_version": 1,
+		"reason":          "Verify that ongoing runs can complete",
+		"confirmation":    "retire/" + c.id,
+	})
 	require.Contains(
 		t,
 		[]int{404, 409, 422},

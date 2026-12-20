@@ -1,0 +1,65 @@
+<dialog #dialog aria-labelledby="retirement-title" (cancel)="$event.preventDefault(); finish()">
+  @if (parents.length) {
+    <h2 id="retirement-title">Cannot retire this workflow</h2>
+    <p>
+      These active parent workflows still use it. Remove the reference from each draft and save.
+      Published versions cannot change, so their parents must be retired first.
+    </p>
+    <ol>
+      @for (parent of parents; track $index) {
+        <li>
+          <strong>{{ parent.name }}</strong> ·
+          {{ parent.version ? 'Published v' + parent.version : 'Saved draft' }}
+          <small>{{ parent.id }}</small>
+        </li>
+      }
+    </ol>
+    <footer><button type="button" (click)="finish()">Close</button></footer>
+  } @else {
+    <form (ngSubmit)="finish(true)">
+      <h2 id="retirement-title">Permanently retire this workflow?</h2>
+      <p class="warning">
+        <strong>This action cannot be undone.</strong> The draft and all published versions will be
+        permanently read-only. Nobody can edit, restore, publish, test or start new runs.
+      </p>
+      <p>
+        Schedules will pause. Existing runs can finish. Child workflows stay active. You can still
+        view history, export published releases and duplicate the workflow under a new ID.
+      </p>
+      <label for="retire-reason">Reason for retirement</label>
+      <input
+        id="retire-reason"
+        name="reason"
+        required
+        autofocus
+        [(ngModel)]="reason"
+        aria-describedby="retire-reason-hint"
+      />
+      <small id="retire-reason-hint">Recorded in the audit log. Omit sensitive information.</small>
+      @if (reason.trim() && !validReason) {
+        <small role="alert">Use at most 500 UTF-8 bytes.</small>
+      }
+      <label for="retire-confirm"
+        >Type <code>{{ phrase }}</code> to confirm</label
+      >
+      <input
+        id="retire-confirm"
+        name="confirmation"
+        required
+        spellcheck="false"
+        autocomplete="off"
+        autocapitalize="off"
+        [(ngModel)]="confirmation"
+      />
+      @if (confirmation && confirmation !== phrase) {
+        <small role="status">Match the name, spaces and capitalization exactly.</small>
+      }
+      <footer>
+        <button type="button" (click)="finish()">Cancel</button
+        ><button type="submit" [disabled]="!validReason || confirmation !== phrase">
+          Retire permanently
+        </button>
+      </footer>
+    </form>
+  }
+</dialog>
