@@ -193,7 +193,7 @@
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
-    "sha256": "aa559e96ba27c57fdf7cfead65d39f82b328a1e78aa63c4a612974beef007939"
+    "sha256": "867c13190065074573b3fae69135a28e6652599356ad90d8d0d4619c8a994c0d"
   },
   "examples/outgoing-webhook.json": {
     "destination": "content/sources/examples/outgoing-webhook.json",

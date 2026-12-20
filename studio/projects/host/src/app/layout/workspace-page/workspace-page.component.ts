@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, DestroyRef, inject, Signal } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, ROUTER_OUTLET_DATA, Router } from '@angular/router';
-import { AuthService, ManagementSection } from '@runloom/studio-platform';
+import { AuthService } from '@runloom/studio-platform';
+import type { HostedManagementSection } from '../../routing/workspace-paths';
 import { RemoteOutlet } from '../remote-outlet/remote-outlet.component';
 
 @Component({
@@ -19,7 +20,10 @@ export class WorkspacePage {
   readonly projectsView = this.route.snapshot.data['view'] === 'projects';
   get projectId(): string { return this.route.snapshot.paramMap.get('projectId') ?? ''; }
   get workflowId(): string { return this.route.snapshot.paramMap.get('workflowId') ?? ''; }
-  get section(): ManagementSection { return this.route.snapshot.firstChild?.data['section'] || 'teams'; }
+  get section(): HostedManagementSection {
+    const route = this.route.snapshot;
+    return (route.firstChild ?? route).data['section'] ?? 'teams';
+  }
 
   constructor() {
     const cd = inject(ChangeDetectorRef);

@@ -1,5 +1,4 @@
 import { Routes } from '@angular/router';
-import { ManagementSection } from '@runloom/studio-platform';
 import { WorkspacePage } from '../layout/workspace-page/workspace-page.component';
 import { managementPaths } from './workspace-paths';
 import { confirmManagementTabExit, confirmWorkspaceExit } from './workspace-exit.guard';
@@ -7,7 +6,10 @@ import { confirmManagementTabExit, confirmWorkspaceExit } from './workspace-exit
 export const routes: Routes = [
   { path: 'account', data: { application: 'account' }, loadComponent: () => import('../features/account/account.component').then(m => m.AccountComponent),
     canDeactivate: [(component: import('../features/account/account.component').AccountComponent) => component.canLeave()] },
-  { path: 'operations', data: { application: 'operations' }, loadComponent: () => import('../features/operations/operations.component').then(m => m.OperationsComponent) },
+  {
+    path: 'operations', component: WorkspacePage,
+    data: { application: 'management', section: 'operations' }, canDeactivate: [confirmWorkspaceExit],
+  },
   { path: 'mcp', data: { application: 'mcp' }, loadComponent: () => import('../features/mcp/mcp.component').then(m => m.McpComponent) },
   { path: 'platform', pathMatch: 'full', redirectTo: 'platform/health' },
   { path: 'platform/:section', component: WorkspacePage, data: { application: 'platform' }, canDeactivate: [confirmWorkspaceExit] },
@@ -35,7 +37,7 @@ export const routes: Routes = [
       { path: managementPaths.runs + '/:runId', children: [], data: { application: 'management', section: 'runs' } },
       ...Object.entries(managementPaths).map(([section, path]) => ({
         path, children: [],
-        data: { application: 'management', section: section as ManagementSection },
+        data: { application: 'management', section },
       })),
       { path: '**', redirectTo: 'teams' },
     ],

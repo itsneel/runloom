@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, ComponentRef, inject, Input, OnChanges, OnDestroy, ViewChild, ViewContainerRef } from '@angular/core';
-import { ApplicationKind, ManagementPort, ManagementSection, Notice, WorkflowPort, WorkspaceBridge } from '@runloom/studio-platform';
+import { ApplicationKind, ManagementPort, Notice, WorkflowPort, WorkspaceBridge } from '@runloom/studio-platform';
+import type { HostedManagementSection } from '../../routing/workspace-paths';
 import { HostedApplication, RemoteLoader } from '../../core/federation/remote-loader.service';
 
 @Component({selector:'runloom-remote-outlet',imports:[Notice],templateUrl:'./remote-outlet.component.html',styleUrl:'./remote-outlet.component.scss'})
@@ -8,7 +9,7 @@ export class RemoteOutlet implements OnChanges, OnDestroy {
   @Input() platformSection = 'health';
   @Input() teamId = '';
   @Input() orgId = '';
-  @Input() section: ManagementSection = 'teams';
+  @Input() section: HostedManagementSection = 'teams';
   @Input() projectsView = false;
   @Input() projectId = '';
   @Input() workflowId = '';

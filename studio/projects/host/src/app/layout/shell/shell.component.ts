@@ -16,9 +16,9 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AccountSettings } from '../../core/config/account-settings.service';
-import { AuthService, ManagementSection, WorkspaceBridge, WorkflowPort, AuthoringDraftRequest } from '@runloom/studio-platform';
+import { AuthService, WorkspaceBridge, WorkflowPort, AuthoringDraftRequest } from '@runloom/studio-platform';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
-import { managementUrl } from '../../routing/workspace-paths';
+import { type HostedManagementSection, managementUrl } from '../../routing/workspace-paths';
 import { Notice } from '@runloom/studio-platform';
 import { UiIcon } from '@runloom/studio-platform';
 import { ThemePicker } from '@runloom/studio-platform';
@@ -82,9 +82,8 @@ export class Shell implements OnInit {
   manage = false;
   projectsView = false;
   accountView = false;
-  operationsView = false;
   mcpView = false;
-  managementSection: ManagementSection | 'webhooks' = 'teams';
+  managementSection: HostedManagementSection = 'teams';
   sidebarCollapsed = false;
   workspaceSwitcherOpen = false;
   mobileOpen = false;
@@ -110,7 +109,6 @@ export class Shell implements OnInit {
       let route = this.router.routerState.snapshot.root;
       while (route.firstChild) route = route.firstChild;
       this.accountView = route.data['application'] === 'account';
-      this.operationsView = route.data['application'] === 'operations';
       this.mcpView = route.data['application'] === 'mcp';
       this.manage = route.data['application'] === 'management';
       const wasPlatform = this.platformMode;
@@ -133,7 +131,6 @@ export class Shell implements OnInit {
 
   get pageTitle(): string {
     if (this.accountView) return 'My account';
-    if (this.operationsView) return 'Operations';
     if (this.mcpView) return 'MCP';
     if (!this.manage && this.auth.team()) return this.projectsView ? 'Projects' : 'Workflows';
     return {
@@ -146,6 +143,7 @@ export class Shell implements OnInit {
       analytics: 'Cost analytics',
       budgets: 'Soft and Hard Limit Policies',
       prompts: 'Prompt library',
+      operations: 'Operations',
       runs: 'Workflow run history',
       schedules: 'Workflow schedules',
     }[this.managementSection];
@@ -409,10 +407,6 @@ export class Shell implements OnInit {
     if (this.busy) return;
     if (this.accountView || await this.router.navigateByUrl('/account')) this.closeMobile();
   }
-  async openOperations(): Promise<void> {
-    if (this.auth.team() && await this.router.navigateByUrl('/operations')) this.closeMobile();
-  }
-
   async openMcp(): Promise<void> {
     if (this.auth.canEdit() && await this.router.navigateByUrl('/mcp')) this.closeMobile();
   }
@@ -424,9 +418,11 @@ export class Shell implements OnInit {
     }
     if (await this.router.navigateByUrl('/workflows/projects')) this.closeMobile();
   }
-  async openManagement(section?: ManagementSection | 'webhooks'): Promise<void> {
+  async openManagement(section?: HostedManagementSection): Promise<void> {
     if (this.busy) return;
-    if (section && this.manage && this.managementSection === section) {
+    // Selecting Operations again clears the failure deep link and returns to the queue.
+    const returnToQueue = section === 'operations' && this.router.url !== managementUrl(section);
+    if (section && this.manage && this.managementSection === section && !returnToQueue) {
       this.closeMobile();
       return;
     }

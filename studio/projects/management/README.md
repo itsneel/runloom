@@ -1,6 +1,6 @@
 # Runloom management application
 
-Independent Angular application for organizations, teams, members, schedules, service accounts, workflow secrets, prompt library, workflow run history, LLM analytics and budgets. This directory can become a separate repository without the host or workflows source. It owns its package/lockfile, dependencies, compiler configuration, tests, Dockerfile and output.
+Independent Angular application for organizations, teams, members, schedules, service accounts, workflow secrets, prompt library, workflow recovery, workflow run history, LLM analytics and budgets. This directory can become a separate repository without the host or workflows source. It owns its package/lockfile, dependencies, compiler configuration, tests, Dockerfile and output.
 
 ## Source hierarchy
 
@@ -15,6 +15,7 @@ src/
     features/
       analytics/
       budgets/
+      operations/
       prompts/models/
       runs/models/, utils/
       schedules/models/, utils/
@@ -29,6 +30,8 @@ Each feature contains its own `.component.ts`, `.component.html` and `.component
 `app/federation/entry.ts` is the stable `./Application` export. The host still owns navigation. This reorganization preserves standalone components and current behavior: it does not add NgModules, feature lazy loading or a competing remote router. Keep core/shared independent of feature and shell implementations, and keep features independent of shells. `npm test` enforces these source boundaries and local import resolution. Each project retains its own root-level `tests/` directory.
 
 ## Prompt and run dashboards
+
+**Operations** loads on demand at `/operations`. Select a failed run in **Run history** and choose **Operations** to inspect its recovery options. The failure link keeps the team and workflow ID. If a different team is active, switch to the original team before inspecting the failure. The workflow service checks recovery permissions for each request.
 
 **Prompt library** provides team-scoped search, status filters, sorting, paged results, template/typed-input editing, rendering previews and immutable version history. Viewers can browse; editors can save or publish. Revision conflicts leave the edited content intact. Prompt editors participate in host navigation, workspace switching, logout and browser-close guards. Real model tests remain in workflow nodes so their project budget applies.
 

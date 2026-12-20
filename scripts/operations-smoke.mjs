@@ -122,8 +122,9 @@ await page.route('**/api/**', (route) => {
   }
   return reply([]);
 });
-try {
-  await page.goto(process.env.RUNLOOM_UI_URL || 'http://localhost:4200');
+const origin = new URL(process.env.RUNLOOM_UI_URL || 'http://localhost:4200').origin;
+async function openStudio(path) {
+  await page.goto(origin + path);
   await page.waitForFunction(() => window.ng?.getComponent(document.querySelector('app-root'))?.auth.ready());
   await page.evaluate(() => {
     const auth = window.ng.getComponent(document.querySelector('app-root')).auth;
@@ -146,7 +147,18 @@ try {
     auth.teamId.set('team');
     auth.signedIn.set(true);
   });
+}
+try {
   const button = (name) => page.getByRole('button', { name });
+  const operations = page.locator('runloom-management runloom-operations');
+  const sidebar = page.getByRole('button', { name: 'Operations', exact: true });
+  await openStudio('/operations?failure=run-2201&team=other');
+  await operations.getByText('Select the original team to open this failure.').waitFor();
+  assert.equal(await operations.getByText('Original run ↗').count(), 0);
+  assert.equal(await sidebar.getAttribute('aria-current'), 'page');
+  await sidebar.click();
+  await page.waitForURL(origin + '/operations');
+  await operations.getByRole('alert').waitFor({ state: 'hidden' });
   await page.getByLabel('Select run-2201').check();
   await page.getByLabel('Select run-2200').check();
   await button('Preview node retries').click();
@@ -166,8 +178,16 @@ try {
     await page.screenshot({
       path: process.env.RUNLOOM_CAPTURE.replace('.png', '-queue.png'),
     });
-  await page.getByText('Original run ↗').click();
+  const failureURL = new URL(page.url());
+  assert.equal(failureURL.pathname, '/operations');
+  assert.equal(failureURL.searchParams.get('failure'), sample.workflow_id);
+  assert.equal(failureURL.searchParams.get('team'), 'team');
+  await openStudio(failureURL.pathname + failureURL.search);
+  await operations.getByText('Original run ↗').click();
+  await page.waitForURL((url) => url.pathname === '/management/runs/run-2201');
   await page.getByRole('dialog').getByText('Operations', { exact: true }).click();
+  await page.waitForURL(failureURL.href);
+  await operations.waitFor();
   if (corrected) {
     await button('Restart with corrected input').click();
     const field = page.getByLabel('Replacement input');
