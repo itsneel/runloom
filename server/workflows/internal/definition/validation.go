@@ -142,11 +142,18 @@ func NormalizeDraftSnapshot(value model.Definition) (model.Definition, error) {
 	if err := ValidatePromptMappings(value); err != nil {
 		return value, err
 	}
-	return value, validateLayout(value.Layout)
+	if err := validateLayout(value.Layout); err != nil {
+		return value, err
+	}
+	reconcileAnnotations(&value)
+	return value, nil
 }
 
 func validateLayout(layout *model.CanvasLayout) error {
 	if layout != nil {
+		if err := validateAnnotations(layout); err != nil {
+			return err
+		}
 		if layout.Positions == nil || len(layout.Positions) > 1002 {
 			return fmt.Errorf("layout.positions must be an object with at most 1002 entries")
 		}

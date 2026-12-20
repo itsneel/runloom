@@ -181,10 +181,37 @@ export interface WorkflowSignalHandler {
   steps: WorkflowStep[];
 }
 
+export type AnnotationColor = 'amber' | 'mint' | 'blue' | 'violet' | 'rose' | 'slate';
+
+interface Annotation {
+  id: string;
+  title: string;
+  color: AnnotationColor;
+}
+
+export interface CanvasNote extends Annotation {
+  body?: string;
+  pin?: string;
+  position: { x: number; y: number };
+  width: number;
+  height: number;
+}
+
+export interface CanvasSection extends Annotation {
+  members: string[];
+  collapsed?: boolean;
+}
+
+export interface CanvasLayout {
+  positions: Record<string, { x: number; y: number }>;
+  notes?: CanvasNote[];
+  sections?: CanvasSection[];
+}
+
 export interface WorkflowDefinition {
   webhooks?: WebhookSubscription[];
   signal_handlers?: WorkflowSignalHandler[];
-  layout?: { positions: Record<string, { x: number; y: number }> };
+  layout?: CanvasLayout;
   kind?: 'main' | 'child';
   schema_version: '1.0';
   id: string;

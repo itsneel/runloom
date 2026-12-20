@@ -27,6 +27,8 @@ type Definition struct {
 
 // Canvas coordinates are authoring metadata only; the interpreter ignores them.
 type CanvasLayout struct {
+	Notes     []CanvasNote           `json:"notes,omitempty"`
+	Sections  []CanvasSection        `json:"sections,omitempty"`
 	Positions map[string]CanvasPoint `json:"positions"`
 }
 type CanvasPoint struct {

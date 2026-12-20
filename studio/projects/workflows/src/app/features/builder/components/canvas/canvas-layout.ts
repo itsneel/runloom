@@ -1,4 +1,10 @@
-import type { WorkflowStep, WorkflowSignalHandler } from '../../../../core/models/workflow.types';
+import type {
+  CanvasLayout,
+  CanvasNote,
+  CanvasSection,
+  WorkflowStep,
+  WorkflowSignalHandler,
+} from '../../../../core/models/workflow.types';
 import type { StepLocation } from '../../model/workflow-tree';
 export interface Point {
   x: number;
@@ -37,9 +43,22 @@ export function buildCanvas(
   const nodes: CanvasNode[] = [{ key: '@trigger', kind: 'trigger', x: 0, y: 0 }],
     edges: CanvasEdge[] = [];
   const branches = (step: WorkflowStep) =>
-    step.type === 'parallel' || step.type === 'decision' || step.type === 'foreach' || step.type === 'guard' || step.type === 'repeat'
+    step.type === 'parallel' ||
+    step.type === 'decision' ||
+    step.type === 'foreach' ||
+    step.type === 'guard' ||
+    step.type === 'repeat'
       ? (step.branches ?? []).map((b) => ({
-          label: step.type === 'foreach' ? 'For each item' : step.type === 'repeat' ? 'Attempt' : step.type === 'guard' ? (b.id === 'body' ? 'Protected steps' : 'On failure') : b.id,
+          label:
+            step.type === 'foreach'
+              ? 'For each item'
+              : step.type === 'repeat'
+                ? 'Attempt'
+                : step.type === 'guard'
+                  ? b.id === 'body'
+                    ? 'Protected steps'
+                    : 'On failure'
+                  : b.id,
           steps: b.steps,
         }))
       : step.type === 'condition'
@@ -100,15 +119,19 @@ export function buildCanvas(
           y,
           step,
           label:
-            step.type === 'repeat' ? 'Continue when condition is met' : step.type === 'guard' ? 'Continue on success' : step.type === 'foreach'
-              ? 'Collect · all items'
-              : step.type === 'parallel'
-                ? 'Join · wait for all paths'
-                : step.type === 'decision'
-                  ? step.decision?.mode === 'agent'
-                    ? 'Decide again · until finished'
-                    : 'Join · selected actions'
-                  : 'Continue · selected route',
+            step.type === 'repeat'
+              ? 'Continue when condition is met'
+              : step.type === 'guard'
+                ? 'Continue on success'
+                : step.type === 'foreach'
+                  ? 'Collect · all items'
+                  : step.type === 'parallel'
+                    ? 'Join · wait for all paths'
+                    : step.type === 'decision'
+                      ? step.decision?.mode === 'agent'
+                        ? 'Decide again · until finished'
+                        : 'Join · selected actions'
+                      : 'Continue · selected route',
         });
         for (const { branch, result } of ends)
           if (!result.ended && !(step.type === 'guard' && branch.label === 'On failure'))
@@ -203,4 +226,107 @@ export function zoomAt(pan: Point, current: number, next: number, anchor: Point)
     x: anchor.x - ((anchor.x - pan.x) * next) / current,
     y: anchor.y - ((anchor.y - pan.y) * next) / current,
   };
+}
+
+export interface SectionBox extends Point {
+  section: CanvasSection;
+  width: number;
+  height: number;
+  nodes: CanvasNode[];
+}
+
+export interface NoteBox extends Point {
+  note: CanvasNote;
+  width: number;
+  height: number;
+  pin?: Point;
+}
+
+export function layoutPositions(scene: CanvasScene): Record<string, Point> {
+  return Object.fromEntries(scene.nodes.map(({ key, x, y }) => [key, { x, y }]));
+}
+
+// Only the projection changes. Keep the full scene for edits, auto-layout and
+// the original insertion targets when a section is expanded again.
+export function projectCanvas(
+  scene: CanvasScene,
+  layout?: CanvasLayout,
+  overrides = new Map<string, boolean>(),
+) {
+  const anchors = new Map<string, Point>(scene.nodes.map((node) => [node.key, node]));
+  const proxy = new Map<string, string>();
+  const sections: SectionBox[] = [];
+  for (const original of layout?.sections ?? []) {
+    const section = overrides.has(original.id)
+      ? { ...original, collapsed: overrides.get(original.id) }
+      : original;
+    const members = new Set(section.members);
+    const nodes = scene.nodes.filter((node) =>
+      members.has(node.kind === 'join' ? node.key.slice('@join:'.length) : node.key),
+    );
+    if (!nodes.length) continue;
+    const left = Math.min(...nodes.map((n) => n.x));
+    const top = Math.min(...nodes.map((n) => n.y));
+    const right = Math.max(...nodes.map((n) => n.x)) + NODE_WIDTH;
+    const bottom = Math.max(...nodes.map((n) => n.y)) + NODE_HEIGHT;
+    if (section.collapsed) {
+      const key = '@section:' + section.id;
+      const x = (left + right - NODE_WIDTH) / 2;
+      const y = (top + bottom) / 2;
+      anchors.set(key, { x, y: y - NODE_HEIGHT / 2 });
+      for (const node of nodes) proxy.set(node.key, key);
+      sections.push({ section, nodes, x, y: y - 36, width: NODE_WIDTH, height: 72 });
+    } else {
+      sections.push({
+        section,
+        nodes,
+        x: left - 20,
+        y: top - 50,
+        width: right - left + 40,
+        height: bottom - top + 70,
+      });
+    }
+  }
+  const notes: NoteBox[] = [];
+  for (const note of layout?.notes ?? []) {
+    if (note.pin && proxy.has(note.pin)) continue;
+    const anchor = note.pin ? anchors.get(note.pin) : undefined;
+    notes.push({
+      note,
+      x: note.position.x + (anchor?.x ?? 0),
+      y: note.position.y + (anchor?.y ?? 0),
+      width: note.width,
+      height: note.height,
+      pin: anchor && { x: anchor.x + NODE_WIDTH / 2, y: anchor.y + NODE_HEIGHT / 2 },
+    });
+  }
+  const nodes = scene.nodes.filter((n) => !proxy.has(n.key));
+  const edges: CanvasEdge[] = [];
+  for (const edge of scene.edges) {
+    const from = proxy.get(edge.from) ?? edge.from;
+    const to = proxy.get(edge.to) ?? edge.to;
+    if (from === to) continue;
+    edges.push(
+      from === edge.from && to === edge.to ? edge : { ...edge, from, to, insert: undefined },
+    );
+  }
+  return { anchors, sections, notes, nodes, edges };
+}
+
+export function droppedInSection(
+  node: CanvasNode,
+  sections: SectionBox[],
+): CanvasSection | undefined {
+  if (
+    node.kind === 'join' ||
+    node.kind === 'finish' ||
+    sections.some((s) => s.nodes.includes(node))
+  )
+    return;
+  const cx = node.x + NODE_WIDTH / 2,
+    cy = node.y + NODE_HEIGHT / 2;
+  return sections.find(
+    (s) =>
+      !s.section.collapsed && cx >= s.x && cx <= s.x + s.width && cy >= s.y && cy <= s.y + s.height,
+  )?.section;
 }

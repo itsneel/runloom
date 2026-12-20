@@ -242,7 +242,7 @@ func geminiDraftParameters() map[string]any {
 	properties["id"] = defs["identifier"]
 	properties["trigger"] = map[string]any{"type": "object", "properties": map[string]any{"type": map[string]any{"type": "string", "enum": []string{"manual", "webhook"}}, "path": map[string]string{"type": "string"}, "method": map[string]string{"type": "string"}}, "required": []string{"type"}}
 	properties["signal_handlers"] = map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"id": defs["identifier"], "name": map[string]string{"type": "string"}, "signal_name": map[string]string{"type": "string"}, "external_only": map[string]string{"type": "boolean"}, "input_schema": map[string]string{"type": "object"}, "steps": steps}, "required": []string{"id", "signal_name", "steps"}}}
-	properties["layout"] = map[string]string{"type": "object"}
+	properties["layout"] = map[string]string{"type": "object", "description": "Visual metadata with positions (required object, default {}), notes and sections. Use the annotation format in the instructions."}
 	return map[string]any{"type": "object", "properties": map[string]any{"operation": map[string]any{"type": "string", "enum": []string{"create", "update"}}, "workflow_json": map[string]any{"type": "object", "properties": properties, "required": []string{"schema_version", "id", "name", "kind", "trigger", "steps"}}}, "required": []string{"operation", "workflow_json"}}
 }
 
@@ -281,29 +281,39 @@ func normalizeGeneratedLayout(p *Proposal, authoring *AuthoringContext) {
 	if p.Operation == "update" && json.Unmarshal(selectedDefinition(authoring), &saved) == nil && len(saved["steps"]) > 0 {
 		rearrange = workflowTopology(saved["steps"]) != workflowTopology(definition["steps"]) || handlerTopology(saved["signal_handlers"]) != handlerTopology(definition["signal_handlers"])
 	}
-	if rearrange {
+	read := func(raw json.RawMessage) map[string]json.RawMessage {
+		var parsed any
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(raw, &parsed) == nil && proposalLayoutSchema.Validate(parsed) == nil {
+			_ = json.Unmarshal(raw, &fields)
+		}
+		return fields
+	}
+	generated := read(definition["layout"])
+	prior := read(saved["layout"])
+	if generated == nil {
+		generated = prior
+	}
+	if generated != nil {
+		for _, field := range []string{"notes", "sections"} {
+			if _, ok := generated[field]; !ok && prior[field] != nil {
+				generated[field] = prior[field]
+			}
+		}
+	}
+	if rearrange && generated != nil {
+		if generated["notes"] == nil && generated["sections"] == nil {
+			generated = nil
+		} else {
+			generated["positions"] = json.RawMessage("{}")
+		}
+	}
+	if generated == nil {
 		delete(definition, "layout")
-		if normalized, err := json.Marshal(definition); err == nil {
-			p.Definition = normalized
-		}
-		return
+	} else {
+		definition["layout"], _ = json.Marshal(generated)
 	}
-	raw, exists := definition["layout"]
-	if !exists && p.Operation != "update" {
-		return
-	}
-	var layout any
-	if exists && json.Unmarshal(raw, &layout) == nil && proposalLayoutSchema.Validate(layout) == nil {
-		return
-	}
-	delete(definition, "layout")
-	if original, ok := saved["layout"]; ok {
-		var valid any
-		if json.Unmarshal(original, &valid) == nil && proposalLayoutSchema.Validate(valid) == nil {
-			definition["layout"] = original
-		}
-	}
-	if normalized, err := json.Marshal(definition); err == nil && len(normalized) <= 48000 {
+	if normalized, err := json.Marshal(definition); err == nil {
 		p.Definition = normalized
 	}
 }

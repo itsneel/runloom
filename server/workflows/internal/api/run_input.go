@@ -46,7 +46,11 @@ func (s *Server) runSnapshots(r *http.Request, value model.Definition, input map
 	if err != nil {
 		return model.RunInput{}, err
 	}
-	for _, child := range dependencies {
+	// Layout belongs to the saved definition, never the executable snapshot.
+	value.Layout = nil
+	for key, child := range dependencies {
+		child.Layout = nil
+		dependencies[key] = child
 		if _, ok := retired[child.ID]; ok {
 			return model.RunInput{}, fmt.Errorf("%w: pinned child %s", store.ErrRetired, child.ID)
 		}

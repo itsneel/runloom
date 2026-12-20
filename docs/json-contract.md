@@ -6,6 +6,33 @@ The authoritative structural contract is `spec/workflow.schema.json`.
 
 An optional `layout.positions` object stores Studio coordinates, for example `{"layout":{"positions":{"prepare":{"x":300,"y":-120}}}}`. Keys are node IDs, `@trigger`, `@finish`, or `@join:<node-id>`. There are at most 1,002 entries; coordinates are finite numbers from -100,000 to 100,000. This metadata is preserved in draft saves, commits and published snapshots by the existing file, PostgreSQL and MongoDB definition stores. It has no effect on execution: `steps`, `then`, `else` and `branches` still determine order. Older definitions do not need this field. Pan and zoom are not stored in workflow JSON.
 
+The optional `layout.notes` and `layout.sections` arrays describe [canvas annotations](workflow-editing.md#notes-and-sections). Include `positions` even when it is empty. This example assumes nodes named `lookup` and `prepare`.
+
+```json
+{
+  "layout": {
+    "positions": {},
+    "notes": [
+      {
+        "id": "test-data", "title": "Test data", "color": "amber",
+        "body": "Use a **sandbox** customer ID.", "pin": "lookup",
+        "position": { "x": -35, "y": -230 }, "width": 260, "height": 120
+      }
+    ],
+    "sections": [
+      {
+        "id": "customers", "title": "Customer data", "color": "violet",
+        "members": ["lookup", "prepare"], "collapsed": false
+      }
+    ]
+  }
+}
+```
+
+1. A layout allows 100 notes and 50 sections. Give each a unique lowercase workflow-style identifier, a nonblank title of up to 100 characters and a color from `amber`, `mint`, `blue`, `violet`, `rose` or `slate`.
+2. Note bodies support up to 4,000 characters of Markdown. Width is 180–720 and height is 96–640 in canvas pixels. Position is absolute unless `pin` names a node, in which case it is an offset from its top left. Removing the node detaches the note.
+3. Pins and section members accept step IDs, `@trigger` and `@handler:<handler-id>`. A member can appear in only one section. Removing the last member removes the section. Collapsing affects only display. The API derives authorship from save history and excludes layout from execution input.
+
 ## Value references
 
 Strings can refer to run data with `${...}` placeholders. A string containing only one placeholder preserves the referenced JSON type. A placeholder embedded in other text is converted to text.

@@ -419,6 +419,9 @@ test('applied workflow JSON is one reversible change and invalid raw JSON is ret
   app.openJson(); app.jsonDraft = '{';
   await app.applyJson(); assert.equal(app.jsonDraft, '{');
   assert.equal(app.history.canUndo, false);
+  app.jsonDraft = JSON.stringify({...app.definition, name: 'Broken', layout: {positions:{}, notes:[{}]}});
+  await app.applyJson(); assert.equal(app.definition.name, before);
+  assert.equal(app.history.canUndo, false);
   app.jsonDraft = JSON.stringify({...app.definition, name: 'Imported'});
   await app.applyJson(); assert.equal(app.definition.name, 'Imported');
   app.restoreHistory(); assert.equal(app.definition.name, before);
@@ -517,4 +520,30 @@ test('reopening the same public release creates independent drafts', async () =>
   await app.loadExample(sample());
   assert.notEqual(app.definition.id, id);
   assert.equal(app.definition.steps.length, 1);
+});
+
+test('annotation edits use document history and survive positioning, renames and node deletion', () => {
+  const {app} = builder();
+  app.builderOpen = true;
+  app.definition.steps.push({id:'annotated',type:'wait',seconds:3});
+  app.markChanged();
+  app.editor.updateAnnotations({positions:{}, notes:[{
+    id:'tip',title:'Check',pin:'annotated',position:{x:0,y:-160},width:250,height:128,color:'amber',
+  }], sections:[{id:'group',title:'Checks',color:'blue',members:['annotated']}]});
+  app.restoreHistory();
+  assert.equal(app.definition.layout, undefined);
+  app.restoreHistory(true);
+  app.editor.updateCanvasLayout({annotated:{x:150,y:400}});
+  assert.equal(app.definition.layout.notes[0].pin, 'annotated');
+  const i = app.definition.steps.length - 1;
+  app.editor.selectStep(i, app.definition.steps);
+  app.editor.updateStep('renamed');
+  assert.equal(app.definition.layout.notes[0].pin,'renamed');
+  assert.deepEqual([...app.definition.layout.sections[0].members], ['renamed']);
+  app.editor.removeStep(i);
+  assert.equal(app.definition.layout.sections.length,0);
+  assert.equal(app.definition.layout.notes[0].pin,undefined);
+  assert.equal(app.definition.layout.notes[0].position.y,240);
+  app.restoreHistory();
+  assert.equal(app.definition.layout.notes[0].pin,'renamed');
 });

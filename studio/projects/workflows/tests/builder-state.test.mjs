@@ -455,3 +455,18 @@ test('new File nodes pin the team default and allow a different connection', () 
   assert.equal(editor.selectedStep.file.connection_id,'reports');
   assert.equal(first.file.connection_id,'archive');
 });
+
+test('inserting between section members expands membership and read-only changes are ignored', () => {
+  const ctx = context();
+  ctx.definition.steps = [{ id: 'first', type: 'wait' }, { id: 'last', type: 'wait' }];
+  const group = { id: 'group', title: 'Checks', color: 'mint', members: ['first', 'last'] };
+  ctx.definition.layout = { positions: {}, sections: [group] };
+  const editor = new WorkflowEditor(ctx);
+  editor.openNodePicker(1);
+  editor.addStep('wait');
+  assert.equal(ctx.definition.steps.length, 3);
+  assert.ok(group.members.includes(ctx.definition.steps[1].id));
+  ctx.canEditWorkflow = false;
+  editor.updateAnnotations({positions:{}});
+  assert.equal(ctx.definition.layout.sections[0], group);
+});

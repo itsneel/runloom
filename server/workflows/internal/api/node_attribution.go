@@ -66,6 +66,14 @@ func (s *Server) nodeAttribution(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	ensureSaved("@trigger")
+	if d.Layout != nil {
+		for _, note := range d.Layout.Notes {
+			ensureSaved("@note:" + note.ID)
+		}
+		for _, section := range d.Layout.Sections {
+			ensureSaved("@section:" + section.ID)
+		}
+	}
 	for _, h := range d.SignalHandlers {
 		ensureSaved("@handler:" + h.ID)
 	}

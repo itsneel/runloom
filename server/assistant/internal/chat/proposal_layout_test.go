@@ -88,3 +88,23 @@ func TestContractStructureChangesRearrangeWholeCanvas(t *testing.T) {
 		t.Fatal("new contracts must use Studio arrangement")
 	}
 }
+
+func TestLumiCanvasAnnotationsSurviveReflow(t *testing.T) {
+	const raw = `{"schema_version":"1.0","id":"root","name":"Root","steps":[{"id":"done","type":"end"}],"layout":{"positions":{},"notes":[{"id":"note","color":"mint","title":"Info","position":{"x":10,"y":20},"width":240,"height":120,"pin":"done"}],"sections":[{"id":"flow","color":"blue","title":"Flow","members":["done"]}]}}`
+	p := &Proposal{Operation: "create", Definition: json.RawMessage(raw)}
+	normalizeGeneratedLayout(p, nil)
+	if !strings.Contains(string(p.Definition), `"notes"`) || validateProposal(p) != nil {
+		t.Fatal(string(p.Definition))
+	}
+	saved := &AuthoringContext{RootID: "root", Workflows: json.RawMessage(`[{"id":"root","definition":` + raw + `}]`)}
+	p = &Proposal{Operation: "update", Definition: json.RawMessage(`{"schema_version":"1.0","id":"root","name":"Root","steps":[{"id":"pause","type":"wait","seconds":1},{"id":"done","type":"end"}]}`)}
+	normalizeGeneratedLayout(p, saved)
+	if !strings.Contains(string(p.Definition), `"sections"`) || !strings.Contains(string(p.Definition), `"notes"`) {
+		t.Fatal(string(p.Definition))
+	}
+	p.Definition = json.RawMessage(strings.Replace(raw, "Info", "Edited", 1))
+	normalizeGeneratedLayout(p, saved)
+	if !strings.Contains(string(p.Definition), "Edited") {
+		t.Fatal(string(p.Definition))
+	}
+}

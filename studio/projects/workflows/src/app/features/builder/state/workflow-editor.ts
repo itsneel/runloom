@@ -1,4 +1,5 @@
 import type {
+  CanvasLayout,
   DefinitionSummary,
   StepType,
   WorkflowDefinition,
@@ -62,8 +63,12 @@ export class WorkflowEditor {
   }
   readonly emptyPositions = {};
   updateCanvasLayout(positions: Record<string, { x: number; y: number }>): void {
+    this.updateAnnotations({ ...this.context.definition.layout, positions });
+  }
+  updateAnnotations(layout: CanvasLayout): void {
     if (!this.context.canEditWorkflow || this.context.saving) return;
-    if (Object.keys(positions).length) this.context.definition.layout = { positions };
+    if (Object.keys(layout.positions).length || layout.notes?.length || layout.sections?.length)
+      this.context.definition.layout = layout;
     else delete this.context.definition.layout;
     this.context.markChanged();
   }
@@ -233,6 +238,11 @@ export class WorkflowEditor {
       step.name = 'Send Slack message';
       step.integration = { operation, connection_id: '', parameters: { channel: '', text: '' } };
     }
+    const before = steps[this.nodeInsertIndex - 1]?.id ?? (steps === this.context.definition.steps ? '@trigger' : '');
+    const after = steps[this.nodeInsertIndex]?.id;
+    const section = this.context.definition.layout?.sections?.find(s =>
+      !s.collapsed && s.members.includes(before) && after && s.members.includes(after));
+    section?.members.push(step.id);
     steps.splice(this.nodeInsertIndex, 0, step);
     this.selectedContainer = steps;
     this.selectedIndex = this.nodeInsertIndex;
@@ -462,9 +472,23 @@ export class WorkflowEditor {
     this.context.markChanged();
   }
 
-  updateStep(): void {
+  updateStep(value?: string): void {
     if (!this.selectedStep) return;
-    this.selectedStep.id = this.uniqueId(slug(this.selectedStep.id), this.selectedStep);
+    const previous = this.selectedStep.id;
+    const id = this.uniqueId(slug(value ?? previous), this.selectedStep);
+    this.selectedStep.id = id;
+    const layout = this.context.definition.layout;
+    if (layout && previous !== id) {
+      for (const prefix of ['', '@join:']) {
+        if (Object.hasOwn(layout.positions, prefix + previous)) {
+          layout.positions[prefix + id] = layout.positions[prefix + previous];
+          delete layout.positions[prefix + previous];
+        }
+      }
+      for (const note of layout.notes ?? []) if (note.pin === previous) note.pin = id;
+      for (const section of layout.sections ?? [])
+        section.members = section.members.map(member => member === previous ? id : member);
+    }
     this.context.markChanged();
   }
 

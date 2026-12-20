@@ -55,9 +55,16 @@ func TestMCPClientAuthoring(t *testing.T) {
 	require.Contains(t, call("get_node_definition", map[string]any{"type": "approval"}, false), "prompt")
 	require.Contains(t, call("list_node_types", nil, false), "subworkflow")
 	body := map[string]any{"schema_version": "1.0", "name": "Approval draft", "kind": "main", "steps": []any{map[string]any{"id": "finish", "type": "end"}}}
+	note := map[string]any{"id": "tip", "title": "Review", "color": "mint", "pin": "finish", "position": map[string]int{"x": 0, "y": -170}, "width": 250, "height": 120}
+	body["layout"] = map[string]any{"positions": map[string]any{}, "notes": []any{note},
+		"sections": []any{map[string]any{"id": "group", "title": "Done", "members": []string{"finish"}, "color": "blue"}}}
 	args := map[string]any{"project": "default", "definition": body}
 	var draft reviewedDraft
 	require.NoError(t, json.Unmarshal([]byte(call("create_draft", args, false)), &draft))
+	require.NotNil(t, draft.Definition.Layout)
+	require.Equal(t, "Review", draft.Definition.Layout.Notes[0].Title)
+	require.Equal(t, []string{"finish"}, draft.Definition.Layout.Sections[0].Members)
+	note["title"] = "Review updated"
 	id, rev := draft.Definition.ID, draft.Revision
 	require.NotEmpty(t, id)
 	require.NotEmpty(t, rev)
@@ -73,6 +80,7 @@ func TestMCPClientAuthoring(t *testing.T) {
 	body["name"] = "Edited"
 	require.NoError(t, json.Unmarshal([]byte(call("save_draft", edits, false)), &draft))
 	require.NotEqual(t, rev, draft.Revision)
+	require.Equal(t, "Review updated", draft.Definition.Layout.Notes[0].Title)
 	args = map[string]any{"workflow": id, "revision": rev}
 	require.Contains(t, call("publish_draft", args, true), "revision")
 	args["revision"] = draft.Revision
