@@ -1381,7 +1381,7 @@ export function studioSpec(workflow, schedule) {
   });
   const operatorRole = 'Team editor, admin or viewer granted access for the specific published version';
   const policyFields = {
-    enabled: bool, retry_enabled: bool, operators: array(str('Team viewer user ID')), revision: integer(),
+    enabled: bool, retry_enabled: bool, bulk_enabled: bool, operators: array(str('Team viewer user ID')), revision: integer(),
     max_attempts: integer(1, 10), window_days: integer(1, 30),
   };
   schemas.RecoveryPolicy = obj(policyFields, ['enabled','operators','revision','max_attempts','window_days']);
@@ -1389,7 +1389,7 @@ export function studioSpec(workflow, schedule) {
   schemas.RecoveryAttempt = obj({
     id: str(), original: str(), original_run_id: str(), workflow_id: str(), run_id: str(),
     definition_id: str(), version: integer(1), method, actor: str(), reason: str(), evidence: str(),
-    created: date, finished: date, status: str(), failure: str(), policy_revision: integer(), step: str(), reused: array(str()),
+    created: date, finished: date, status: str(), failure: str(), policy_revision: integer(), batch_id: str(), step: str(), reused: array(str()),
   });
   const failureFields = {
     workflow_id: str(), run_id: str(), definition_id: str(), name: str(), version: integer(1),
@@ -1410,9 +1410,9 @@ export function studioSpec(workflow, schedule) {
   const recoveryReason = {type: 'string', minLength: 1, maxLength: 500};
   add('post', '/operations/{id}/{action}', 'recoverFailure', 'Runs', 'Set policy, preview or confirm recovery', {
     role: operatorRole,
-    description: 'Use the original workflow ID. Admins set policy per version. Preview returns a five-minute confirmation ID. Confirm with that ID and a reason. Only editors and admins can resolve, with evidence. Repeat the same confirmation after a lost response. Refresh on conflict.',
-    body: {oneOf: [ref('RecoveryPolicy'), obj({method}, ['method']),
-      obj({method, preview: str(), reason: recoveryReason, evidence: recoveryReason}, ['method','preview','reason'])]},
+    description: 'Use the original workflow ID. For bulk retry or restart, send the same batch_id UUID for each independent preview and confirmation. Admins set policy per version. Preview returns a five-minute confirmation ID. Confirm with that ID and a reason. Only editors and admins can resolve, with evidence. Repeat the same confirmation after a lost response. Refresh on conflict.',
+    body: {oneOf: [ref('RecoveryPolicy'), obj({method, batch_id: str()}, ['method']),
+      obj({method, batch_id: str(), preview: str(), reason: recoveryReason, evidence: recoveryReason}, ['method','preview','reason'])]},
     result: {anyOf: [ref('RecoveryPolicy'), ref('RecoveryAttempt'),
       obj({preview: str(), expires: date, method, plan: ref('WorkflowFailure')})]},
   });

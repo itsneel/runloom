@@ -32,6 +32,20 @@
   @if (error) {
     <p role="alert">{{ error }}</p>
   }
+  @if (!history && rows.length) {
+    <div class="actions bulk">
+      <strong>{{ chosen.length }} of 20 selected</strong>
+      <button [disabled]="!chosen.length || submitting" (click)="previewBatch('retry')">
+        Preview node retries
+      </button>
+      <button [disabled]="!chosen.length || submitting" (click)="previewBatch('restart')">
+        Preview restarts
+      </button>
+      @if (selected.size) {
+        <button (click)="selected.clear()">Clear selection</button>
+      }
+    </div>
+  }
   <div class="layout">
     <section class="queue" aria-label="Failed executions">
       @if (history) {
@@ -41,26 +55,37 @@
         </div>
       }
       @for (row of filtered; track row.workflow_id) {
-        <button
-          class="row"
-          [attr.aria-pressed]="detail?.workflow_id === row.workflow_id"
-          (click)="select(row.workflow_id)"
-          [disabled]="submitting"
-        >
-          <span
-            ><strong>{{ row.name }}</strong> <small>v{{ row.version }}</small></span
+        <div class="select-row">
+          @if (!history) {
+            <input
+              type="checkbox"
+              [attr.aria-label]="'Select ' + row.workflow_id"
+              [checked]="selected.has(row.workflow_id)"
+              [disabled]="selected.size >= 20 && !selected.has(row.workflow_id)"
+              (change)="toggleRow(row.workflow_id)"
+            />
+          }
+          <button
+            class="row"
+            [attr.aria-pressed]="detail?.workflow_id === row.workflow_id"
+            (click)="select(row.workflow_id)"
+            [disabled]="submitting"
           >
-          <span class="pill" [attr.data-state]="row.status">{{
-            labels[row.status] || row.status
-          }}</span>
-          <span>{{ row.step || 'Unknown node' }} · {{ row.error }}</span>
-          <small>{{ row.failed_at | date: 'medium' }}</small>
-          <small>{{ row.workflow_id }}</small>
-          <small
-            >{{ row.attempt_count }} {{ row.attempt_count === 1 ? 'action' : 'actions' }} ·
-            {{ row.blocked ? 'Restart blocked' : 'Review restart' }}</small
-          >
-        </button>
+            <span
+              ><strong>{{ row.name }}</strong> <small>v{{ row.version }}</small></span
+            >
+            <span class="pill" [attr.data-state]="row.status">{{
+              labels[row.status] || row.status
+            }}</span>
+            <span>{{ row.step || 'Unknown node' }} · {{ row.error }}</span>
+            <small>{{ row.failed_at | date: 'medium' }}</small>
+            <small>{{ row.workflow_id }}</small>
+            <small
+              >{{ row.attempt_count }} {{ row.attempt_count === 1 ? 'action' : 'actions' }} ·
+              {{ row.blocked ? 'Restart blocked' : 'Review restart' }}</small
+            >
+          </button>
+        </div>
       } @empty {
         @if (!busy && !error) {
           <div class="empty">
@@ -153,6 +178,10 @@
                 Applies to every failed run of this published version. Safety checks always apply.
               </p>
               <label class="choice"
+                ><input type="checkbox" [(ngModel)]="policy.bulk_enabled" />Allow enabled retries
+                and restarts in bulk</label
+              >
+              <label class="choice"
                 ><input type="checkbox" [(ngModel)]="policy.retry_enabled" />Allow retry from a
                 verified failed node</label
               >
@@ -218,6 +247,9 @@
                   Node retry · {{ a.step }} · Reused
                   {{ a.reused?.join(', ') || 'no earlier outputs' }}
                 </p>
+              }
+              @if (a.batch_id) {
+                <small>Batch · {{ a.batch_id }}</small>
               }
               <div>{{ a.reason }}</div>
               @if (a.evidence) {
@@ -326,5 +358,71 @@
         </button>
       </div>
     }
+  }
+</dialog>
+
+<dialog
+  #batchDialog
+  class="batch"
+  aria-labelledby="batch-title"
+  (cancel)="$event.preventDefault(); closeBatch()"
+>
+  @if (batchDiscard) {
+    <h2 id="batch-title">Discard your reason?</h2>
+    <div class="actions">
+      <button (click)="batchDiscard = false">Keep editing</button
+      ><button (click)="closeBatch(true)">Discard</button>
+    </div>
+  } @else {
+    <h2 id="batch-title">
+      {{
+        batchSent
+          ? 'Recovery results'
+          : batchMethod === 'retry'
+            ? 'Retry failed nodes?'
+            : 'Restart entire workflows?'
+      }}
+    </h2>
+    <p>
+      {{
+        batchSent
+          ? 'Each recorded attempt has its own execution status in Recovery history.'
+          : 'Only ready items will run. Each uses the original version and input. Blocked items will be skipped.'
+      }}
+    </p>
+    @for (entry of batch; track entry.row.workflow_id) {
+      <article>
+        <strong>{{ entry.row.name }} · v{{ entry.row.version }}</strong>
+        <small> · {{ entry.row.workflow_id }}</small>
+        <div role="status">{{ entry.message }}</div>
+        @if (entry.plan; as p) {
+          Start at {{ p.plan.first }} · Reuse
+          {{ batchMethod === 'retry' ? p.plan.reused?.join(', ') || 'nothing' : 'nothing' }}
+          @if (batchMethod === 'retry' && p.plan.email_retry) {
+            <strong> · Sends an email</strong>
+          }
+        }
+      </article>
+    }
+    @if (remaining && !batchSent) {
+      <label
+        >Reason for all ready items<input required maxlength="500" [(ngModel)]="batchReason"
+      /></label>
+      <p>Omit sensitive information.</p>
+    }
+    <div class="actions">
+      <button [disabled]="batchBusy" (click)="closeBatch()">
+        {{ batchSent ? 'Done' : 'Cancel' }}
+      </button>
+      @if (remaining) {
+        <button
+          class="primary"
+          [disabled]="batchBusy || !batchReason.trim()"
+          (click)="processBatch(true)"
+        >
+          {{ batchSent ? 'Retry unknown confirmations' : 'Confirm recovery' }} ({{ remaining }})
+        </button>
+      }
+    </div>
   }
 </dialog>

@@ -34,6 +34,7 @@ interface Failure {
   attempt_count: number;
 }
 interface Policy {
+  bulk_enabled?: boolean;
   retry_enabled?: boolean;
   enabled: boolean;
   operators: string[];
@@ -42,6 +43,7 @@ interface Policy {
   revision: number;
 }
 interface Attempt {
+  batch_id?: string;
   method: Method;
   step?: string;
   reused?: string[];
@@ -71,6 +73,12 @@ interface Preview {
   expires: string;
 }
 
+interface BatchRow {
+  row: Failure;
+  state: 'checking' | 'ready' | 'blocked' | 'sending' | 'accepted' | 'unknown';
+  message: string;
+  plan?: Preview;
+}
 @Component({
   selector: 'runloom-operations',
   imports: [CommonModule, FormsModule, RouterLink],
@@ -154,9 +162,121 @@ export class OperationsComponent {
       this.clearDetail();
     });
   }
+  @ViewChild('batchDialog') batchDialog!: ElementRef<HTMLDialogElement>;
+  readonly selected = new Set<string>();
+  batch: BatchRow[] = [];
+  batchId = '';
+  batchReason = '';
+  batchMethod: 'retry' | 'restart' = 'retry';
+  batchSent = false;
+  batchDiscard = false;
+  batchBusy = false;
+  toggleRow(id: string) {
+    if (this.selected.has(id)) this.selected.delete(id);
+    else if (this.selected.size < 20) this.selected.add(id);
+  }
+  get chosen() {
+    return this.filtered.filter((row) => this.selected.has(row.workflow_id));
+  }
+  get remaining() {
+    return this.batch.filter((entry) => entry.state === 'ready' || entry.state === 'unknown')
+      .length;
+  }
+  private resetBatch() {
+    this.batchDialog?.nativeElement.close();
+    this.batch = [];
+    this.batchReason = '';
+    this.batchBusy = this.batchSent = this.batchDiscard = false;
+    this.selected.clear();
+  }
+  closeBatch(force = false) {
+    if (this.batchBusy) return;
+    if (!force && !this.batchSent && this.batchReason.trim()) {
+      this.batchDiscard = true;
+      return;
+    }
+    const changed = this.batchSent;
+    this.resetBatch();
+    if (changed) this.refresh();
+  }
+  async previewBatch(method: 'retry' | 'restart') {
+    if (this.batchBusy || !this.chosen.length) return;
+    this.batchMethod = method;
+    // getRandomValues is also available on development HTTP origins.
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    this.batchId = Array.from(
+      bytes,
+      (v, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + v.toString(16).padStart(2, '0'),
+    ).join('');
+    this.batch = this.chosen.map((row) => ({ row, state: 'checking', message: 'Checking…' }));
+    this.batchDialog.nativeElement.showModal();
+    await this.processBatch(false);
+  }
+  async processBatch(confirm: boolean) {
+    if (this.batchBusy || (confirm && (!this.remaining || !this.batchReason.trim()))) return;
+    this.batchBusy = true;
+    if (confirm) this.batchSent = true;
+    const batch = this.batch;
+    // Serialize requests so each row rechecks authorization and consumes its
+    // own reservation. A lost reply retries only that row with the same ID.
+    for (const entry of batch) {
+      if (this.batch !== batch) return;
+      if (confirm && (!entry.plan || !['ready', 'unknown'].includes(entry.state))) continue;
+      const path = '/' + encodeURIComponent(entry.row.workflow_id);
+      const body = { method: this.batchMethod, batch_id: this.batchId };
+      try {
+        if (!confirm) {
+          const plan = await this.request<Preview>(path + '/preview', body);
+          entry.plan = plan;
+          entry.state = 'ready';
+          entry.message = 'Ready';
+        } else {
+          entry.state = 'sending';
+          entry.message = 'Submitting…';
+          this.cd.markForCheck();
+          const attempt = await this.request<Attempt>(path + '/confirm', {
+            ...body,
+            preview: entry.plan!.preview,
+            reason: this.batchReason.trim(),
+          });
+          entry.state = 'accepted';
+          entry.message = 'Recorded · ' + (this.labels[attempt.status] || attempt.status);
+        }
+      } catch (error) {
+        const status = error instanceof HttpErrorResponse ? error.status : 0;
+        if (confirm && (!status || status >= 500 || status === 408)) {
+          entry.state = 'unknown';
+          entry.message = 'Response unknown. Retry this confirmation or check history.';
+        } else {
+          entry.state = 'blocked';
+          entry.message =
+            status === 403 ? 'Bulk access is disabled or access changed.' : this.message(error);
+          if (!confirm && status === 409 && this.batch === batch) {
+            try {
+              const detail = await this.request<Detail>(path);
+              entry.message = ['dispatching', 'running'].includes(detail.status)
+                ? 'Already active'
+                : (this.batchMethod === 'retry' ? detail.retry_blocked : detail.blocked) ||
+                  entry.message;
+            } catch {
+              /* retain the original safe response */
+            }
+          }
+        }
+      }
+      if (this.batch === batch) this.cd.markForCheck();
+    }
+    if (this.batch === batch) {
+      this.batchBusy = false;
+      this.cd.markForCheck();
+    }
+  }
   private scope = '';
 
   private clearDetail() {
+    this.resetBatch();
     clearTimeout(this.poll);
     this.selection++;
     this.dialog?.nativeElement.close();

@@ -8955,7 +8955,7 @@
           "Runs"
         ],
         "summary": "Set policy, preview or confirm recovery",
-        "description": "Required access: Team editor, admin or viewer granted access for the specific published version. Use the original workflow ID. Admins set policy per version. Preview returns a five-minute confirmation ID. Confirm with that ID and a reason. Only editors and admins can resolve, with evidence. Repeat the same confirmation after a lost response. Refresh on conflict.",
+        "description": "Required access: Team editor, admin or viewer granted access for the specific published version. Use the original workflow ID. For bulk retry or restart, send the same batch_id UUID for each independent preview and confirmation. Admins set policy per version. Preview returns a five-minute confirmation ID. Confirm with that ID and a reason. Only editors and admins can resolve, with evidence. Repeat the same confirmation after a lost response. Refresh on conflict.",
         "x-required-role": "Team editor, admin or viewer granted access for the specific published version",
         "parameters": [
           {
@@ -9173,6 +9173,9 @@
                           "retry",
                           "resolve"
                         ]
+                      },
+                      "batch_id": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -9190,6 +9193,9 @@
                           "retry",
                           "resolve"
                         ]
+                      },
+                      "batch_id": {
+                        "type": "string"
                       },
                       "preview": {
                         "type": "string"
@@ -26296,6 +26302,9 @@
           "retry_enabled": {
             "type": "boolean"
           },
+          "bulk_enabled": {
+            "type": "boolean"
+          },
           "operators": {
             "type": "array",
             "items": {
@@ -26386,6 +26395,9 @@
           "policy_revision": {
             "type": "integer",
             "minimum": 0
+          },
+          "batch_id": {
+            "type": "string"
           },
           "step": {
             "type": "string"

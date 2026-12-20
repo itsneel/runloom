@@ -146,6 +146,8 @@ Open **Operations → Failures** in Runloom Studio or choose **Operations** on a
 4. Enter a single-line reason. For **Resolve manually**, an editor or admin must also provide an evidence reference after verifying the business outcome. Manual resolution runs no steps. Omit credentials and sensitive information from both fields. Authorized operators can read these entries.
 5. **Recovery history** shows attempts, actors, reasons and outcomes. Open the original or recovery run for execution details. Recovery never changes the failed original. A failed attempt reopens the same item. A completed recovery and a manual resolution have separate statuses.
 
+For **bulk recovery**, an admin must also enable `bulk_enabled` on each relevant version. Select up to 20 visible failures and choose **Preview node retries** or **Preview restarts**. The dialog distinguishes ready, blocked and active runs. Confirm with a shared reason. Studio processes the ready rows one at a time and rechecks each permission, policy and plan. Keep this tab open until it finishes. A closed tab stops pending submissions. Previously accepted attempts continue. Retry unknown confirmations with their original IDs or check **Recovery history** before making a new selection. Each preview and confirmation in a batch carries the same `batch_id` UUID and a separate per-row preview ID.
+
 Use the Studio bearer token and `X-Runloom-Team` for every request. Paths below are relative to `/api/v1/studio`. Use the original `workflow_id` for writes.
 
 | Method | Path | Contract |

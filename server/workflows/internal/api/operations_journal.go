@@ -15,6 +15,7 @@ import (
 // The reservation is itself the durable audit intent. It must exist before
 // Temporal is called, even if exporting a secondary audit event fails.
 type recoveryPolicy struct {
+	Bulk      bool     `json:"bulk_enabled"`
 	Retry     bool     `json:"retry_enabled"`
 	Enabled   bool     `json:"enabled"`
 	Operators []string `json:"operators"`
@@ -23,6 +24,7 @@ type recoveryPolicy struct {
 	Revision  int      `json:"revision"`
 }
 type recoveryAttempt struct {
+	Batch          string     `json:"batch_id,omitempty"`
 	ID             string     `json:"id"`
 	Original       string     `json:"original"`
 	OriginalRun    string     `json:"original_run_id"`
