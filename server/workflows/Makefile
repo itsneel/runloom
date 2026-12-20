@@ -4,6 +4,15 @@ IMAGE ?= runloom-workflows:local
 WORKER_IMAGE ?= runloom-worker:local
 export GOWORK := off
 .PHONY: build test race vet run docker-build docker-build-api docker-build-worker
+build test race vet run docker-build-api docker-build-worker: prepare-studio
+.PHONY: prepare-studio
+prepare-studio:
+ifneq ($(wildcard ../api-docs),)
+	$(MAKE) -C ../.. bundle-studio-openapi
+else
+	@test -s internal/api/studio.openapi.json || { echo "Run make bundle-studio-openapi before copying server/workflows." >&2; exit 1; }
+endif
+
 build:
 	@mkdir -p bin
 	$(GO) build -mod=vendor -o bin/runloom-workflows ./cmd/workflows

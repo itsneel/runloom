@@ -30,6 +30,10 @@ function checkout(t) {
   assert.equal(new Set(files).size, files.length);
   assert.ok(files.includes(workflowSchema), 'the workflow schema must come from the repository spec');
   for (const path of files) write(join(repo, path), path);
+  mkdirSync(join(module, 'internal/api'), { recursive: true });
+  write(join(repo, 'server/api-docs/studio/openapi.json'), '{}');
+  const bundler = 'server/api-docs/bundle-studio.mjs';
+  copyFileSync(new URL(bundler, root), join(repo, bundler));
   return { dir, repo, module, data };
 }
 
@@ -61,6 +65,16 @@ test('test and race refresh all ignored inputs before invoking Go and preserve l
   make(module, 'test', /Missing or empty workflow test input/);
 });
 
+test('Workflows prepares a fresh bundle before Go and Docker commands', t => {
+  const { module } = checkout(t);
+  write(join(module, 'probe.sh'), 'test "$(cat internal/api/studio.openapi.json)" = "{}"');
+  for (const target of ['build', 'run', 'test', 'vet', 'race', 'docker-build-api', 'docker-build-worker']) {
+    write(join(module, 'internal/api/studio.openapi.json'), 'stale');
+    const result = spawnSync('make', [target, 'GO=sh probe.sh', 'DOCKER=sh probe.sh'], { cwd: module, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  }
+});
+
 test('the root sync target prepares an offline service and incomplete copies fail clearly', t => {
   const { dir, repo, module } = checkout(t);
   make(repo, 'sync-workflow-testdata');
@@ -68,6 +82,9 @@ test('the root sync target prepares an offline service and incomplete copies fai
   mkdirSync(dirname(isolated));
   renameSync(module, isolated);
   make(isolated, 'sync-testdata');
+  make(isolated, 'prepare-studio');
+  rmSync(join(isolated, 'internal/api/studio.openapi.json'));
+  make(isolated, 'prepare-studio', /Run make bundle-studio-openapi/);
   rmSync(join(isolated, 'testdata', workflowSchema));
   make(isolated, 'sync-testdata', /Run make sync-workflow-testdata/);
 });
@@ -78,6 +95,7 @@ test('the root authoring target prepares both services before starting Node', t 
   mkdirSync(join(repo, 'server/assistant/internal/chat'), { recursive: true });
   write(join(repo, 'probe.sh'), [
     'set -e',
+    'if [ "$1" = server/api-docs/bundle-studio.mjs ]; then exec node "$@"; fi',
     'cmp spec/workflow.schema.json server/assistant/internal/chat/workflow.schema.json',
     'cmp spec/workflow.schema.json server/workflows/testdata/spec/workflow.schema.json',
     'cmp examples/order-signals.json server/workflows/testdata/examples/order-signals.json',

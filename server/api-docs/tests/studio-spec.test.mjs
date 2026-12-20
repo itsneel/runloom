@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { studioSpec } from '../studio-spec.mjs';
+import { bundleStudio } from '../bundle-studio.mjs';
 
 const workflow = JSON.parse(
   await readFile(new URL('../../../spec/workflow.schema.json', import.meta.url), 'utf8'),
@@ -9,7 +9,7 @@ const workflow = JSON.parse(
 const schedule = JSON.parse(
   await readFile(new URL('../../../spec/schedule.schema.json', import.meta.url), 'utf8'),
 );
-const spec = studioSpec(workflow, schedule);
+const spec = bundleStudio();
 
 test('destination creation and updates share the optional webhook signing contract', () => {
   for (const operation of [
@@ -80,7 +80,22 @@ test('integration catalog includes action metadata and typed parameter mapping',
 });
 
 test('current workflow node schemas are carried into the generated Studio contract', () => {
-  assert.deepEqual(spec.components.schemas.WorkflowDefinition.$defs, workflow.$defs);
+  const schemas = spec.components.schemas;
+  const canonical = JSON.parse(
+    JSON.stringify(workflow).replaceAll(
+      '#/$defs/',
+      '#/components/schemas/WorkflowDefinition/$defs/',
+    ),
+  );
+  assert.deepEqual(schemas.WorkflowDefinition.$defs, canonical.$defs);
+  assert.deepEqual(
+    Object.keys(schemas.DraftWorkflowDefinition.properties),
+    Object.keys(workflow.properties),
+  );
+  assert.deepEqual(schemas.ScheduleRequest.properties, schedule.properties);
+  for (const [name, property] of Object.entries(schedule.properties)) {
+    assert.deepEqual(schemas.Schedule.properties[name], property);
+  }
   for (const type of ['integration', 'transform', 'collection', 'merge', 'foreach', 'fail']) {
     assert(
       Object.values(workflow.$defs).some(

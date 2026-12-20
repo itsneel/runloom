@@ -1,0 +1,206 @@
+{
+  "/orgs/{org}/teams/{team}/llm-budget-policies": {
+    "get": {
+      "operationId": "getBudgetPolicies",
+      "tags": ["Budgets"],
+      "summary": "Read policies and monthly project spend",
+      "description": "Required access: team viewer/editor/admin. ",
+      "x-required-role": "team viewer/editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/org"
+        },
+        {
+          "$ref": "../parameters.json#/team"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "../openapi.json#/components/schemas/BudgetPolicy"
+                    }
+                  },
+                  "projects": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "../openapi.json#/components/schemas/Project"
+                    }
+                  },
+                  "workflows": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "../openapi.json#/components/schemas/DefinitionSummary"
+                    }
+                  },
+                  "spend": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "alerts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "../openapi.json#/components/schemas/Audit"
+                    }
+                  },
+                  "changes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "month": {
+                    "type": "string"
+                  },
+                  "resets_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "currency": {
+                    "const": "USD"
+                  },
+                  "timezone": {
+                    "const": "UTC"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/orgs/{org}/teams/{team}/llm-budget-policies/{policy}": {
+    "put": {
+      "operationId": "saveBudgetPolicy",
+      "tags": ["Budgets"],
+      "summary": "Save reusable soft and hard limits",
+      "description": "Required access: effective team admin. Optimistic revision check; 409 requires refreshing. Separate monthly UTC allowance per project. Soft limit logs; hard limit pauses, never cancels/completes. Excluded workflows bypass policy.",
+      "x-required-role": "effective team admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/org"
+        },
+        {
+          "$ref": "../parameters.json#/team"
+        },
+        {
+          "name": "policy",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": ""
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/BudgetPolicy"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "../openapi.json#/components/schemas/BudgetPolicy"
+            }
+          }
+        }
+      }
+    }
+  }
+}

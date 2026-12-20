@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import MiniSearch from 'minisearch';
@@ -108,6 +109,11 @@ test('source URLs and downloads share each generated contract', async () => {
     assert.equal(snapshot[source].destination, `content/contracts/${name}`);
     await assert.rejects(fs.access(path.join(root, 'content/sources', source)), { code: 'ENOENT' });
     const contract = await read(snapshot[source].destination);
+    assert.equal(
+      createHash('sha256').update(contract).digest('hex'),
+      snapshot[source].sha256,
+      'Run make sync-docs to refresh the digest for ' + source,
+    );
     assert.equal(await read(`public/generated/contracts/${name}`), contract);
     assert.equal(await read(`public/generated/sources/${source}`), contract);
   }

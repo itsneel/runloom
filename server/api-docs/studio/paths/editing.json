@@ -1,0 +1,369 @@
+{
+  "/definitions/{id}/edit-lock": {
+    "get": {
+      "operationId": "readEditLock",
+      "tags": ["Editing"],
+      "summary": "Read editing lease",
+      "description": "Required access: team viewer/editor/admin. Only one editing session. Acquire then reload the latest draft. 90-second lease; renew before expiry.",
+      "x-required-role": "team viewer/editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/id"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/EditLock"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    },
+    "post": {
+      "operationId": "acquireEditLock",
+      "tags": ["Editing"],
+      "summary": "Acquire editing lease",
+      "description": "Required access: team editor/admin. Only one editing session. Acquire then reload the latest draft. 90-second lease; renew before expiry.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/id"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "X-Runloom-Edit-Token",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Session UUID used for this lease and subsequent writes."
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/EditLock"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    },
+    "put": {
+      "operationId": "renewEditLock",
+      "tags": ["Editing"],
+      "summary": "Renew editing lease",
+      "description": "Required access: team editor/admin. Only one editing session. Acquire then reload the latest draft. 90-second lease; renew before expiry.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/id"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "X-Runloom-Edit-Token",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Session UUID used for this lease and subsequent writes."
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/EditLock"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    },
+    "delete": {
+      "operationId": "releaseEditLock",
+      "tags": ["Editing"],
+      "summary": "Release editing lease",
+      "description": "Required access: team editor/admin. Only one editing session. Acquire then reload the latest draft. 90-second lease; renew before expiry.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/id"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "X-Runloom-Edit-Token",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "Session UUID used for this lease and subsequent writes."
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "../openapi.json#/components/schemas/EditLock"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/definitions/{id}/release": {
+    "get": {
+      "operationId": "exportWorkflowRelease",
+      "tags": ["Definitions"],
+      "summary": "Export a published workflow and its exact child versions",
+      "description": "Required access: team viewer/editor/admin. Returns portable workflow JSON with configuration reference names. Secret values, database passwords, team variable values, schedules, and run history are excluded.",
+      "x-required-role": "team viewer/editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/id"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "version",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": ""
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "format": {
+                    "type": "string",
+                    "enum": ["runloom.workflow-release/v1"]
+                  },
+                  "source_team": {
+                    "type": "string"
+                  },
+                  "root": {
+                    "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+                  },
+                  "children": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "../openapi.json#/components/schemas/DraftWorkflowDefinition"
+                    }
+                  },
+                  "requirements": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": ["format", "source_team", "root", "children", "requirements"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  }
+}

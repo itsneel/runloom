@@ -1,0 +1,148 @@
+{
+  "/orgs/{org}/llm-analytics": {
+    "get": {
+      "operationId": "getAnalytics",
+      "tags": ["Analytics"],
+      "summary": "Read authorized spend KPIs, trends and sortable rows",
+      "description": "Required access: organization member; results limited to authorized teams. Currency USD; reported/estimated usage is not a provider invoice. Aggregates only authorized teams; unbounded organization access is not implied.",
+      "x-required-role": "organization member; results limited to authorized teams",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/org"
+        },
+        {
+          "name": "period",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": ["1d", "1w", "1m", "mtd", "ytd", "6m", "1y"],
+            "default": "1m"
+          },
+          "description": ""
+        },
+        {
+          "name": "as_of",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": "Within past 24 hours; stable pagination snapshot."
+        },
+        {
+          "name": "team",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          },
+          "description": ""
+        },
+        {
+          "name": "mode",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": ["all", "test", "production"],
+            "default": "all"
+          },
+          "description": ""
+        },
+        {
+          "name": "sort",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": ["cost", "name", "tokens", "requests", "runs", "latest"],
+            "default": "cost"
+          },
+          "description": ""
+        },
+        {
+          "name": "direction",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": ["asc", "desc"],
+            "default": "desc"
+          },
+          "description": ""
+        },
+        {
+          "name": "group",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": ["runs", "teams", "models"],
+            "default": "runs"
+          },
+          "description": ""
+        },
+        {
+          "name": "page",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "default": 0
+          },
+          "description": ""
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  }
+}

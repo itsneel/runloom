@@ -1,0 +1,42 @@
+{
+  "Error": {
+    "type": "object",
+    "properties": {
+      "detail": {
+        "type": "string"
+      },
+      "error": {
+        "type": "string"
+      },
+      "lock": {
+        "$ref": "../openapi.json#/components/schemas/EditLock"
+      }
+    },
+    "required": ["detail"],
+    "additionalProperties": true
+  },
+  "NameRequest": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      }
+    },
+    "required": ["name"],
+    "additionalProperties": false
+  },
+  "ProjectNameRequest": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      }
+    },
+    "required": ["name"],
+    "additionalProperties": false
+  }
+}

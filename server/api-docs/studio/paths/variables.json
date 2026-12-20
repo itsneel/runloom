@@ -1,0 +1,390 @@
+{
+  "/environment": {
+    "get": {
+      "operationId": "listEnvironment",
+      "tags": ["Definitions"],
+      "summary": "Read team workflow variables",
+      "description": "Required access: team viewer/editor/admin. The default response is a map of variable values. With include_private_access=true the response contains $version (1), values, and private_http_hosts. The latter two fields are maps keyed by variable name.",
+      "x-required-role": "team viewer/editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "include_private_access",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          },
+          "description": "Include saved private HTTPS hostname approvals for the Variables table."
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/environment/{name}/private-access": {
+    "put": {
+      "operationId": "setVariablePrivateAccess",
+      "tags": ["Definitions"],
+      "summary": "Set private HTTPS access for a team URL variable",
+      "description": "Required access: effective team admin. The hostname must match the saved HTTPS URL. Team admins control approval for this variable directly in Studio. A stale hostname returns 409.",
+      "x-required-role": "effective team admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/name"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "host": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["host", "enabled"],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  },
+  "/environment/{name}": {
+    "put": {
+      "operationId": "setEnvironmentVariable",
+      "tags": ["Definitions"],
+      "summary": "Create or replace a team workflow variable",
+      "description": "Required access: team editor or admin to create, effective team admin to replace. Accepts ordinary JSON values. Up to 1,000 keys per team.",
+      "x-required-role": "team editor or admin to create, effective team admin to replace",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/name"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "value": {}
+              },
+              "required": ["value"],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    "delete": {
+      "operationId": "deleteEnvironmentVariable",
+      "tags": ["Definitions"],
+      "summary": "Delete a team workflow variable",
+      "description": "Required access: team admin. Returns 409 with workflow_id and version (0 for a draft) if a current draft or any published version uses this variable. A whole-environment reference uses every key.",
+      "x-required-role": "team admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/name"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/variables": {
+    "post": {
+      "operationId": "variableHints",
+      "tags": ["Definitions"],
+      "summary": "List execution-aware typed variables",
+      "description": "Required access: team editor/admin. Includes team environment, run input and earlier reachable node outputs. Conditional outputs are optional. Parallel siblings are unavailable before join; decision action outputs remain local. Unknown schemas are not type guarantees. Maximum 500 nodes, 20 nesting levels.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "../openapi.json#/components/schemas/VariableHint"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "definition": {
+                  "$ref": "../openapi.json#/components/schemas/WorkflowDefinition"
+                },
+                "step_id": {
+                  "type": "string"
+                }
+              },
+              "required": ["definition", "step_id"],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

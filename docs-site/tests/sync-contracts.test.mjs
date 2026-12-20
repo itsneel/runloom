@@ -6,9 +6,26 @@ import fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+const studio = 'server/workflows/internal/api/studio.openapi.json';
+async function setupStudio(root) {
+  const dir = path.join(root, 'server/api-docs');
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(
+    path.join(dir, 'bundle-studio.mjs'),
+    `import { writeFileSync } from 'node:fs';
+     export function prepareStudio({ write }) {
+       const data = Buffer.from(${JSON.stringify(studioData)});
+       if (write) writeFileSync(new URL('../workflows/internal/api/studio.openapi.json', import.meta.url), data);
+       return data;
+     }`,
+  );
+}
+const studioData = '{}\n';
+
 test('contract preparation refreshes repository inputs and checks standalone copies', async (t) => {
   const root = await fs.mkdtemp(path.join(tmpdir(), 'runloom-docs-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await setupStudio(root);
   const project = path.join(root, 'docs-site');
   const script = path.join(project, 'scripts/sync-content.mjs');
   await fs.mkdir(path.dirname(script), { recursive: true });
@@ -25,20 +42,20 @@ test('contract preparation refreshes repository inputs and checks standalone cop
   );
   assert.equal(contracts.length, 4);
   for (const [source, entry] of contracts) {
-    const contents = JSON.stringify({ source });
+    const contents = source === studio ? studioData : JSON.stringify({ source });
     await fs.mkdir(path.dirname(path.join(root, source)), { recursive: true });
     await fs.writeFile(path.join(root, source), contents);
     entry.sha256 = createHash('sha256').update(contents).digest('hex');
   }
-  // A clean build needs no Markdown guides or backend tooling.
+  await fs.unlink(path.join(root, studio));
   prepare();
   for (const [source, entry] of contracts) {
     assert.equal(
       await fs.readFile(path.join(project, entry.destination), 'utf8'),
-      JSON.stringify({ source }),
+      source === studio ? studioData : JSON.stringify({ source }),
     );
   }
-  const [source, entry] = contracts[0];
+  const [source, entry] = contracts.find(([name]) => name !== studio);
   const original = path.join(root, source);
   const output = path.join(project, entry.destination);
   await fs.writeFile(original, '{}');
@@ -62,6 +79,7 @@ test('contract preparation refreshes repository inputs and checks standalone cop
 test('docs preparation restores generated inputs without npm and validates an isolated copy', async (t) => {
   const root = await fs.mkdtemp(path.join(tmpdir(), 'runloom-docs-inputs-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await setupStudio(path.join(root, 'repo'));
   const project = path.join(root, 'repo/docs-site');
   const manifest = JSON.parse(
     await fs.readFile(new URL('../content/snapshot.json', import.meta.url)),
@@ -79,7 +97,9 @@ test('docs preparation restores generated inputs without npm and validates an is
   );
   for (const [source, entry] of generated) {
     await write(path.join(root, 'repo', source), source);
-    entry.sha256 = createHash('sha256').update(source).digest('hex');
+    entry.sha256 = createHash('sha256')
+      .update(source === studio ? studioData : source)
+      .digest('hex');
   }
   const tracked = 'content/sources/sdk/go-webhooks/verify.go';
   await write(path.join(project, tracked), 'tracked');
@@ -94,7 +114,10 @@ test('docs preparation restores generated inputs without npm and validates an is
   }
   prepare(project);
   for (const [source, { destination }] of generated)
-    assert.equal(await fs.readFile(path.join(project, destination), 'utf8'), source);
+    assert.equal(
+      await fs.readFile(path.join(project, destination), 'utf8'),
+      source === studio ? studioData : source,
+    );
   assert.equal(await fs.readFile(path.join(project, tracked), 'utf8'), 'tracked');
   assert.equal(await fs.readFile(path.join(project, 'content/snapshot.json'), 'utf8'), snapshot);
 
@@ -124,6 +147,7 @@ test('docs preparation restores generated inputs without npm and validates an is
 test('checking a clean checkout follows links without writing generated files', async (t) => {
   const root = await fs.mkdtemp(path.join(tmpdir(), 'runloom-check-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await setupStudio(root);
   const project = path.join(root, 'docs-site');
   const script = path.join(project, 'scripts/sync-content.mjs');
   await fs.mkdir(path.dirname(script), { recursive: true });
@@ -159,7 +183,9 @@ test('checking a clean checkout follows links without writing generated files', 
   assert.equal(initial.status, 0, initial.stderr);
   for (const name of ['imported', 'sources', 'contracts'])
     await fs.rm(path.join(project, 'content', name), { recursive: true });
+  await fs.unlink(path.join(root, studio));
   const check = sync('--check');
+  await assert.rejects(fs.access(path.join(root, studio)), { code: 'ENOENT' });
   assert.equal(check.status, 0, check.stderr);
   assert.deepEqual((await fs.readdir(path.join(project, 'content'))).sort(), [
     'pages.json',

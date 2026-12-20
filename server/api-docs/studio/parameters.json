@@ -1,0 +1,83 @@
+{
+  "teamHeader": {
+    "name": "X-Runloom-Team",
+    "in": "header",
+    "required": true,
+    "schema": {
+      "type": "string"
+    },
+    "description": "Select an authorized team; cross-team run IDs are rejected before engine access."
+  },
+  "id": {
+    "name": "id",
+    "in": "path",
+    "required": true,
+    "schema": {
+      "type": "string"
+    },
+    "description": ""
+  },
+  "name": {
+    "name": "name",
+    "in": "path",
+    "required": true,
+    "schema": {
+      "type": "string"
+    },
+    "description": ""
+  },
+  "schedule": {
+    "name": "schedule",
+    "in": "path",
+    "required": true,
+    "schema": {
+      "type": "string"
+    },
+    "description": ""
+  },
+  "workflowId": {
+    "name": "id",
+    "in": "path",
+    "required": true,
+    "schema": {
+      "type": "string"
+    },
+    "description": "Full workflow_id from the Studio start response, not the Temporal run_id."
+  },
+  "org": {
+    "name": "org",
+    "in": "path",
+    "required": true,
+    "schema": {
+      "type": "string"
+    },
+    "description": ""
+  },
+  "team": {
+    "name": "team",
+    "in": "path",
+    "required": true,
+    "schema": {
+      "type": "string"
+    },
+    "description": ""
+  },
+  "email": {
+    "name": "email",
+    "in": "path",
+    "required": true,
+    "schema": {
+      "type": "string"
+    },
+    "description": ""
+  },
+  "connection": {
+    "name": "connection",
+    "in": "path",
+    "required": true,
+    "schema": {
+      "type": "string"
+    },
+    "description": ""
+  }
+}

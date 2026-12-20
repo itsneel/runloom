@@ -1,0 +1,24 @@
+{
+  "Member": {
+    "type": "object",
+    "properties": {
+      "email": {
+        "type": "string"
+      },
+      "role": {
+        "type": "string"
+      },
+      "user_id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "inherited": {
+        "type": "boolean",
+        "description": "Team roster only: true for effective admin access inherited from an organization owner/admin. These rows are read-only in the team UI; change organization membership instead."
+      }
+    },
+    "additionalProperties": true
+  }
+}

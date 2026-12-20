@@ -11,7 +11,7 @@ Verified against repository routes on 2026-10-02. Deployment availability depend
 | Studio and management | `/api/v1/studio` | Verified human access token for Studio | Author, publish, test, operate runs and manage authorized organizations/teams |
 | Public startup | `/api/v1/health`, `/api/v1/auth/config` | None | Dependency health and browser login configuration |
 
-Use Swagger UI at `/api/docs/studio/` on the running API/Studio origin. The machine-readable [Studio OpenAPI JSON](../server/workflows/internal/api/studio.openapi.json) is served at `/api/v1/studio/openapi.json`; this prose guide supplements it. Documentation is public, but Try it out requires appropriate human credentials. Keycloak's `/auth` endpoints belong to the identity provider, not Runloom. Infrastructure probes `/healthz` and worker `/readyz` are intentionally unversioned.
+Use Swagger UI at `/api/docs/studio/` on the running API/Studio origin. The machine-readable [Studio OpenAPI document](api.md#maintaining-the-studio-contract) is served at `/api/v1/studio/openapi.json`; this prose guide supplements it. Documentation is public, but Try it out requires appropriate human credentials. Keycloak's `/auth` endpoints belong to the identity provider, not Runloom. Infrastructure probes `/healthz` and worker `/readyz` are intentionally unversioned.
 
 Use the same origin as Studio, normally `http://localhost:4200` for a forwarded local Kubernetes installation. Compose/custom installations may use another port. The Studio proxy forwards `/api` to the Go backend. Use HTTPS outside local development. See [deployment](deployment.md#development-cluster) and [API version policy](workflow-api.md#api-versions).
 

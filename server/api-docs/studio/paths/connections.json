@@ -1,0 +1,455 @@
+{
+  "/orgs/{org}/teams/{team}/connections": {
+    "get": {
+      "operationId": "listConnections",
+      "tags": ["Connections"],
+      "summary": "List connection metadata",
+      "description": "Required access: team viewer/editor/admin. Team-scoped. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
+      "x-required-role": "team viewer/editor/admin",
+      "parameters": [
+        {
+          "name": "org",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "team",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "configured": {
+                    "type": "boolean"
+                  },
+                  "usage": {
+                    "type": "object",
+                    "properties": {
+                      "databases": {
+                        "type": "object",
+                        "properties": {
+                          "used": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "required": ["used", "limit"],
+                        "additionalProperties": false
+                      },
+                      "slack": {
+                        "type": "object",
+                        "properties": {
+                          "used": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "limit": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "required": ["used", "limit"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["databases", "slack"],
+                    "additionalProperties": false
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "../openapi.json#/components/schemas/TeamConnection"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid settings or sanitized database failure"
+        },
+        "401": {
+          "description": "Human Studio login required"
+        },
+        "403": {
+          "description": "Insufficient team access; consumer credentials rejected"
+        },
+        "404": {
+          "description": "Connection not available in this team"
+        },
+        "503": {
+          "description": "Vault or service unavailable"
+        }
+      }
+    }
+  },
+  "/orgs/{org}/teams/{team}/connections/{connection}": {
+    "put": {
+      "operationId": "saveConnection",
+      "tags": ["Connections"],
+      "summary": "Create or update a database, vector, OAuth or Slack connection",
+      "description": "Required access: team editor or admin to create connections. Team admin to manage OAuth or change saved settings. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
+      "x-required-role": "team editor or admin to create, effective team admin to replace",
+      "parameters": [
+        {
+          "name": "org",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "team",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "connection",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid settings or sanitized database failure"
+        },
+        "401": {
+          "description": "Human Studio login required"
+        },
+        "403": {
+          "description": "Insufficient team access; consumer credentials rejected"
+        },
+        "404": {
+          "description": "Connection not available in this team"
+        },
+        "503": {
+          "description": "Vault or service unavailable"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "../openapi.json#/components/schemas/TeamConnection"
+            }
+          }
+        }
+      }
+    },
+    "delete": {
+      "operationId": "deleteConnection",
+      "tags": ["Connections"],
+      "summary": "Delete connection and encrypted credential",
+      "description": "Required access: effective team admin to delete connections. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
+      "x-required-role": "team admin",
+      "parameters": [
+        {
+          "name": "org",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "team",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "connection",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid settings or sanitized database failure"
+        },
+        "401": {
+          "description": "Human Studio login required"
+        },
+        "403": {
+          "description": "Insufficient team access; consumer credentials rejected"
+        },
+        "404": {
+          "description": "Connection not available in this team"
+        },
+        "503": {
+          "description": "Vault or service unavailable"
+        }
+      }
+    }
+  },
+  "/orgs/{org}/teams/{team}/connections/{connection}/{action}": {
+    "post": {
+      "operationId": "testConnection",
+      "tags": ["Connections"],
+      "summary": "Test connections or manage OAuth and team knowledge documents",
+      "requestBody": {
+        "required": false,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "description": "Required access: team editor/admin for test and documents. Team admin for authorize and complete (state and code). Team admin for index (name and text) and remove-document (id). Team-scoped. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "name": "org",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "team",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "connection",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "action",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "enum": ["test", "documents", "index", "remove-document", "authorize", "complete"]
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid settings or sanitized database failure"
+        },
+        "401": {
+          "description": "Human Studio login required"
+        },
+        "403": {
+          "description": "Insufficient team access; consumer credentials rejected"
+        },
+        "404": {
+          "description": "Connection not available in this team"
+        },
+        "503": {
+          "description": "Vault or service unavailable"
+        }
+      }
+    }
+  },
+  "/orgs/{org}/teams/{team}/connections/{connection}/schema": {
+    "get": {
+      "operationId": "discoverConnectionSchema",
+      "tags": ["Connections"],
+      "summary": "Discover tables and columns or sampled MongoDB fields",
+      "description": "Required access: team editor/admin. Team-scoped. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
+      "x-required-role": "team editor/admin",
+      "parameters": [
+        {
+          "name": "org",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "team",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "connection",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tables": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "schema": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "inferred": {
+                          "type": "boolean"
+                        },
+                        "columns": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              },
+                              "nullable": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid settings or sanitized database failure"
+        },
+        "401": {
+          "description": "Human Studio login required"
+        },
+        "403": {
+          "description": "Insufficient team access; consumer credentials rejected"
+        },
+        "404": {
+          "description": "Connection not available in this team"
+        },
+        "503": {
+          "description": "Vault or service unavailable"
+        }
+      }
+    }
+  }
+}

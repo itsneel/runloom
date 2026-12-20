@@ -1,0 +1,681 @@
+{
+  "/platform-storage": {
+    "get": {
+      "operationId": "listPlatformStorage",
+      "tags": ["Connections"],
+      "summary": "List platform-managed cloud storage locations and destination teams",
+      "description": "Required access: platform admin. ",
+      "x-required-role": "platform admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "team_id": {
+                          "type": "string",
+                          "description": "Empty for the instance default; otherwise the target team ID"
+                        },
+                        "default": {
+                          "type": "boolean"
+                        },
+                        "disabled": {
+                          "type": "boolean"
+                        },
+                        "existing_files": {
+                          "type": "boolean"
+                        },
+                        "platform_managed": {
+                          "type": "boolean"
+                        },
+                        "connection": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "provider": {
+                              "enum": ["s3", "azure", "gcs", "nfs"]
+                            },
+                            "container": {
+                              "type": "string"
+                            },
+                            "prefix": {
+                              "type": "string",
+                              "description": "Storage base path. An empty value or / selects the storage root. File nodes run underneath the execution ID directory."
+                            },
+                            "region": {
+                              "type": "string"
+                            },
+                            "account": {
+                              "type": "string"
+                            },
+                            "auth_mode": {
+                              "enum": ["secret", "workload_identity"],
+                              "description": "Cloud authentication. Defaults to team secret. Workload identity requires an operator grant for the team and location."
+                            },
+                            "secret": {
+                              "type": "string",
+                              "description": "Team credential secret name for secret authentication only"
+                            },
+                            "writable": {
+                              "type": "boolean",
+                              "default": false
+                            }
+                          },
+                          "required": ["provider", "container"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["team_id", "connection"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "teams": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/platform-storage/{connection}": {
+    "put": {
+      "operationId": "savePlatformStorage",
+      "tags": ["Connections"],
+      "summary": "Configure a team or instance workflow storage location",
+      "description": "Required access: platform admin. ",
+      "x-required-role": "platform admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/connection"
+        },
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "team_id": {
+                  "type": "string",
+                  "description": "Empty for the instance default; otherwise the target team ID"
+                },
+                "default": {
+                  "type": "boolean"
+                },
+                "disabled": {
+                  "type": "boolean"
+                },
+                "existing_files": {
+                  "type": "boolean"
+                },
+                "platform_managed": {
+                  "type": "boolean"
+                },
+                "connection": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 120
+                    },
+                    "provider": {
+                      "enum": ["s3", "azure", "gcs", "nfs"]
+                    },
+                    "container": {
+                      "type": "string"
+                    },
+                    "prefix": {
+                      "type": "string",
+                      "description": "Storage base path. An empty value or / selects the storage root. File nodes run underneath the execution ID directory."
+                    },
+                    "region": {
+                      "type": "string"
+                    },
+                    "account": {
+                      "type": "string"
+                    },
+                    "auth_mode": {
+                      "enum": ["secret", "workload_identity"],
+                      "description": "Cloud authentication. Defaults to team secret. Workload identity requires an operator grant for the team and location."
+                    },
+                    "secret": {
+                      "type": "string",
+                      "description": "Team credential secret name for secret authentication only"
+                    },
+                    "writable": {
+                      "type": "boolean",
+                      "default": false
+                    }
+                  },
+                  "required": ["provider", "container"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["team_id", "connection"],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  },
+  "/orgs/{org}/teams/{team}/storage-connections": {
+    "get": {
+      "operationId": "listStorageConnections",
+      "tags": ["Connections"],
+      "summary": "List team storage connections",
+      "description": "Required access: team viewer/editor/admin. ",
+      "x-required-role": "team viewer/editor/admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/org"
+        },
+        {
+          "$ref": "../parameters.json#/team"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 120
+                        },
+                        "provider": {
+                          "enum": ["s3", "azure", "gcs", "nfs"]
+                        },
+                        "container": {
+                          "type": "string"
+                        },
+                        "prefix": {
+                          "type": "string",
+                          "description": "Storage base path. An empty value or / selects the storage root. File nodes run underneath the execution ID directory."
+                        },
+                        "region": {
+                          "type": "string"
+                        },
+                        "account": {
+                          "type": "string"
+                        },
+                        "auth_mode": {
+                          "enum": ["secret", "workload_identity"],
+                          "description": "Cloud authentication. Defaults to team secret. Workload identity requires an operator grant for the team and location."
+                        },
+                        "secret": {
+                          "type": "string",
+                          "description": "Team credential secret name for secret authentication only"
+                        },
+                        "writable": {
+                          "type": "boolean",
+                          "default": false
+                        },
+                        "platform_managed": {
+                          "type": "boolean"
+                        },
+                        "existing_files": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["provider", "container"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "default_id": {
+                    "type": "string"
+                  },
+                  "usage": {
+                    "type": "object",
+                    "properties": {
+                      "used": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "limit": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    },
+                    "required": ["used", "limit"],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/orgs/{org}/teams/{team}/storage-connections/{connection}": {
+    "put": {
+      "operationId": "saveStorageConnection",
+      "tags": ["Connections"],
+      "summary": "Save storage connection settings",
+      "description": "Required access: team admin. ",
+      "x-required-role": "team admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/org"
+        },
+        {
+          "$ref": "../parameters.json#/team"
+        },
+        {
+          "$ref": "../parameters.json#/connection"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "provider": {
+                  "enum": ["s3", "azure", "gcs", "nfs"]
+                },
+                "container": {
+                  "type": "string"
+                },
+                "prefix": {
+                  "type": "string",
+                  "description": "Storage base path. An empty value or / selects the storage root. File nodes run underneath the execution ID directory."
+                },
+                "region": {
+                  "type": "string"
+                },
+                "account": {
+                  "type": "string"
+                },
+                "auth_mode": {
+                  "enum": ["secret", "workload_identity"],
+                  "description": "Cloud authentication. Defaults to team secret. Workload identity requires an operator grant for the team and location."
+                },
+                "secret": {
+                  "type": "string",
+                  "description": "Team credential secret name for secret authentication only"
+                },
+                "writable": {
+                  "type": "boolean",
+                  "default": false
+                }
+              },
+              "required": ["provider", "container"],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    "delete": {
+      "operationId": "deleteStorageConnection",
+      "tags": ["Connections"],
+      "summary": "Delete an unused storage connection",
+      "description": "Required access: team admin. ",
+      "x-required-role": "team admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/org"
+        },
+        {
+          "$ref": "../parameters.json#/team"
+        },
+        {
+          "$ref": "../parameters.json#/connection"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/orgs/{org}/teams/{team}/storage-connections/{connection}/test": {
+    "post": {
+      "operationId": "testStorageConnection",
+      "tags": ["Connections"],
+      "summary": "Test listing the saved storage base path",
+      "description": "Required access: team admin. ",
+      "x-required-role": "team admin",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/org"
+        },
+        {
+          "$ref": "../parameters.json#/team"
+        },
+        {
+          "$ref": "../parameters.json#/connection"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "../responses.json#/400"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "404": {
+          "$ref": "../responses.json#/404"
+        },
+        "409": {
+          "$ref": "../responses.json#/409"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "423": {
+          "$ref": "../responses.json#/423"
+        },
+        "429": {
+          "$ref": "../responses.json#/429"
+        },
+        "500": {
+          "$ref": "../responses.json#/500"
+        },
+        "502": {
+          "$ref": "../responses.json#/502"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "VariableHint": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string"
+      },
+      "type": {
+        "type": "string"
+      },
+      "optional": {
+        "type": "boolean"
+      },
+      "description": {
+        "type": "string"
+      },
+      "dynamic": {
+        "type": "boolean"
+      }
+    },
+    "required": ["path", "type", "optional"],
+    "additionalProperties": false
+  }
+}

@@ -1,0 +1,241 @@
+{
+  "DatabaseConnection": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "name",
+      "provider",
+      "host",
+      "port",
+      "database",
+      "username",
+      "tls",
+      "access",
+      "enabled"
+    ],
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "provider": {
+        "enum": ["mongodb", "postgres", "mysql", "supabase"]
+      },
+      "host": {
+        "type": "string"
+      },
+      "port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535
+      },
+      "database": {
+        "type": "string"
+      },
+      "username": {
+        "type": "string"
+      },
+      "password": {
+        "type": "string",
+        "writeOnly": true,
+        "description": "Required on create. Blank or omitted on update preserves the encrypted password; never returned."
+      },
+      "tls": {
+        "type": "boolean"
+      },
+      "root_ca_pem": {
+        "type": "string",
+        "maxLength": 16384,
+        "description": "Optional public PEM CA certificate for verified PostgreSQL or Supabase TLS. Omission on update preserves it for these providers. An empty string restores default trust, including the bundled database CA for hosted Supabase endpoints."
+      },
+      "srv": {
+        "type": "boolean"
+      },
+      "auth_source": {
+        "type": "string"
+      },
+      "access": {
+        "enum": ["read", "write", "schema"]
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "updated_at": {
+        "type": "string",
+        "readOnly": true
+      }
+    }
+  },
+  "SlackConnection": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "provider": {
+        "const": "slack"
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "password": {
+        "type": "string",
+        "writeOnly": true,
+        "description": "Slack bot token. Required on create; omit on update to retain the encrypted token."
+      },
+      "updated_at": {
+        "type": "string",
+        "readOnly": true
+      },
+      "host": {
+        "const": ""
+      },
+      "port": {
+        "const": 0
+      },
+      "database": {
+        "const": ""
+      },
+      "username": {
+        "const": ""
+      },
+      "tls": {
+        "type": "boolean"
+      },
+      "access": {
+        "const": ""
+      }
+    },
+    "required": ["name", "provider", "enabled"],
+    "additionalProperties": false
+  },
+  "TeamConnection": {
+    "oneOf": [
+      {
+        "$ref": "../openapi.json#/components/schemas/DatabaseConnection"
+      },
+      {
+        "$ref": "../openapi.json#/components/schemas/SlackConnection"
+      }
+    ]
+  },
+  "DatabaseOperation": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["connection_id", "operation"],
+    "properties": {
+      "connection_id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,63}$"
+      },
+      "operation": {
+        "enum": ["select", "insert", "update", "delete", "sql", "aggregate"]
+      },
+      "schema": {
+        "type": "string"
+      },
+      "table": {
+        "type": "string"
+      },
+      "query": {
+        "type": "string",
+        "maxLength": 32768
+      },
+      "parameters": {
+        "type": "array"
+      },
+      "values": {
+        "type": "object"
+      },
+      "filter": {
+        "type": "object"
+      },
+      "pipeline": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000
+      }
+    },
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "operation": {
+              "const": "sql"
+            }
+          }
+        },
+        "then": {
+          "required": ["query"]
+        },
+        "else": {
+          "required": ["table"]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "operation": {
+              "enum": ["insert", "update"]
+            }
+          }
+        },
+        "then": {
+          "required": ["values"],
+          "properties": {
+            "values": {
+              "minProperties": 1
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "operation": {
+              "enum": ["update", "delete"]
+            }
+          }
+        },
+        "then": {
+          "required": ["filter"],
+          "properties": {
+            "filter": {
+              "minProperties": 1
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "operation": {
+              "const": "aggregate"
+            }
+          }
+        },
+        "then": {
+          "required": ["pipeline"],
+          "properties": {
+            "pipeline": {
+              "minItems": 1
+            }
+          }
+        }
+      }
+    ]
+  }
+}

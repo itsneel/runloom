@@ -1,0 +1,45 @@
+{
+  "ExecutionMetadata": {
+    "type": "object",
+    "readOnly": true,
+    "description": "Immutable server-assigned execution identity. Indexed Temporal attributes are plaintext identifiers, never inputs, prompts or secrets. Clients cannot choose namespace or tags.",
+    "properties": {
+      "namespace": {
+        "type": "string"
+      },
+      "org_id": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "team_id": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "project_id": {
+        "type": "string"
+      },
+      "definition_id": {
+        "type": "string"
+      },
+      "definition_version": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "is_test": {
+        "type": "boolean"
+      },
+      "source": {
+        "type": "string",
+        "enum": ["manual", "consumer", "webhook", "schedule", "child", "draft_test", "child_test"]
+      },
+      "root_execution_id": {
+        "type": "string",
+        "description": "Root Temporal Workflow ID, not Temporal Run ID."
+      },
+      "snapshot_id": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    }
+  }
+}

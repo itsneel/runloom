@@ -21,7 +21,7 @@ DEPENDENTS = {
     # The OpenAPI generator checks both services' committed contracts and routes.
     "server/auth": ("server/api-docs",),
     "server/workflows": ("server/api-docs",),
-    "server/api-docs": ("server/auth", "server/workflows"),
+    "server/api-docs": ("server/auth", "server/workflows", "docs-site"),
 }
 PROJECTS = {p: (p, *DEPENDENTS.get(p, ())) for p in GO + NODE}
 PROJECTS.update({

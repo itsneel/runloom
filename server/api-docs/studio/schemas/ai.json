@@ -1,0 +1,58 @@
+{
+  "LLMOutput": {
+    "type": "object",
+    "properties": {
+      "content": {
+        "type": "string",
+        "description": "Unwrapped model answer; existing content references are preserved."
+      },
+      "hitl_required": {
+        "type": "boolean"
+      },
+      "hitl_reason": {
+        "type": "string",
+        "description": "Required review explanation when true; empty when false. Maximum 2000 UTF-8 bytes."
+      },
+      "model": {
+        "type": "string"
+      },
+      "usage": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "usage_recorded": {
+        "type": "boolean"
+      }
+    },
+    "required": ["content", "hitl_required", "hitl_reason", "model", "usage"],
+    "additionalProperties": true,
+    "description": "Output of new built-in LLM calls, including Action calls to runloom.llm. Route hitl_required through Condition/Approval when needed. A flag is not permission. Historical recorded results may predate these fields."
+  },
+  "AIDecisionChoice": {
+    "type": "object",
+    "properties": {
+      "outcome": {
+        "type": "string",
+        "enum": ["actions", "finish", "handoff"]
+      },
+      "actions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "reason": {
+        "type": "string"
+      },
+      "hitl_required": {
+        "type": "boolean"
+      },
+      "hitl_reason": {
+        "type": "string"
+      }
+    },
+    "required": ["outcome", "actions", "reason", "hitl_required", "hitl_reason"],
+    "additionalProperties": false,
+    "description": "Every AI Decision round requires this structured choice. Handoff requires hitl_required true, nonempty hitl_reason and no actions. Actions/finish require false and an empty hitl_reason. Contradictions fail without dispatching actions. Handoff pauses for operator resume; resume continues after the decision node."
+  }
+}
