@@ -27,10 +27,14 @@ interface Failure {
   status: string;
   blocked?: string;
   first?: string;
+  retry_blocked?: string;
+  reused?: string[];
+  email_retry?: boolean;
   effects: string[];
   attempt_count: number;
 }
 interface Policy {
+  retry_enabled?: boolean;
   enabled: boolean;
   operators: string[];
   max_attempts: number;
@@ -38,6 +42,9 @@ interface Policy {
   revision: number;
 }
 interface Attempt {
+  method: Method;
+  step?: string;
+  reused?: string[];
   id: string;
   workflow_id?: string;
   run_id?: string;
@@ -56,7 +63,7 @@ interface Detail extends Failure {
   children?: Record<string, string>;
   can_resolve: boolean;
 }
-type Method = 'restart' | 'resolve';
+type Method = 'retry' | 'restart' | 'resolve';
 interface Preview {
   method: Method;
   preview: string;
@@ -365,7 +372,7 @@ export class OperationsComponent {
       this.dialog.nativeElement.close();
       this.preview = undefined;
       this.notice =
-        plan.method === 'restart'
+        plan.method !== 'resolve'
           ? 'Attempt recorded. Follow its progress below.'
           : 'Manual resolution recorded.';
       void this.inspect(plan.plan.workflow_id);

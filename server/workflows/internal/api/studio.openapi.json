@@ -8794,6 +8794,18 @@
                       "type": "integer",
                       "minimum": 0
                     },
+                    "retry_blocked": {
+                      "type": "string"
+                    },
+                    "reused": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "email_retry": {
+                      "type": "boolean"
+                    },
                     "policy": {
                       "$ref": "#/components/schemas/RecoveryPolicy"
                     },
@@ -9006,6 +9018,7 @@
                           "type": "string",
                           "enum": [
                             "restart",
+                            "retry",
                             "resolve"
                           ]
                         },
@@ -9157,6 +9170,7 @@
                         "type": "string",
                         "enum": [
                           "restart",
+                          "retry",
                           "resolve"
                         ]
                       }
@@ -9173,6 +9187,7 @@
                         "type": "string",
                         "enum": [
                           "restart",
+                          "retry",
                           "resolve"
                         ]
                       },
@@ -26278,6 +26293,9 @@
           "enabled": {
             "type": "boolean"
           },
+          "retry_enabled": {
+            "type": "boolean"
+          },
           "operators": {
             "type": "array",
             "items": {
@@ -26338,6 +26356,7 @@
             "type": "string",
             "enum": [
               "restart",
+              "retry",
               "resolve"
             ]
           },
@@ -26367,6 +26386,15 @@
           "policy_revision": {
             "type": "integer",
             "minimum": 0
+          },
+          "step": {
+            "type": "string"
+          },
+          "reused": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": false
@@ -26418,6 +26446,18 @@
           "attempt_count": {
             "type": "integer",
             "minimum": 0
+          },
+          "retry_blocked": {
+            "type": "string"
+          },
+          "reused": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "email_retry": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
