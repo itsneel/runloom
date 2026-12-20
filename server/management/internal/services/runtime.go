@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"time"
+
 	"github.com/itsneel/runloom/management/internal/access"
 	"github.com/itsneel/runloom/management/internal/api"
 	"github.com/itsneel/runloom/management/internal/config"
@@ -13,9 +16,6 @@ import (
 
 	"github.com/itsneel/runloom/management/internal/model"
 	"github.com/itsneel/runloom/management/internal/store"
-
-	"net/http"
-	"time"
 )
 
 type Runtime struct {
@@ -38,7 +38,13 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 			}
 		}
 	}()
-	local, err := store.Open(ctx, cfg.DatabaseDriver, cfg.DatabaseURL, cfg.DatabaseName, cfg.DataDir)
+	local, err := store.Open(
+		ctx,
+		cfg.DatabaseDriver,
+		cfg.DatabaseURL,
+		cfg.DatabaseName,
+		cfg.DataDir,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("service database unavailable")
 	}
@@ -49,7 +55,11 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	}
 
 	peers := map[string]*Client{}
-	for name, key := range map[string]string{"auth": "RUNLOOM_AUTH_URL", "workflows": "RUNLOOM_WORKFLOWS_URL", "management": "RUNLOOM_MANAGEMENT_URL"} {
+	for name, key := range map[string]string{
+		"auth":       "RUNLOOM_AUTH_URL",
+		"workflows":  "RUNLOOM_WORKFLOWS_URL",
+		"management": "RUNLOOM_MANAGEMENT_URL",
+	} {
 		if name == role {
 			continue
 		}
@@ -64,7 +74,14 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	}
 	directory := remoteDirectory(peers["auth"], nil)
 	rawOpen := func(ctx context.Context, team string) (store.Backend, error) {
-		return store.OpenTeam(ctx, cfg.DatabaseDriver, cfg.DatabaseURL, cfg.DatabaseName, cfg.DataDir, team)
+		return store.OpenTeam(
+			ctx,
+			cfg.DatabaseDriver,
+			cfg.DatabaseURL,
+			cfg.DatabaseName,
+			cfg.DataDir,
+			team,
+		)
 	}
 	pool := store.NewTeamPool(16, rawOpen)
 	cleanups = append(cleanups, func() { _ = pool.Close(context.Background()) })
@@ -76,16 +93,20 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		b := &Backend{Backend: own, Team: team, Workflows: peers["workflows"]}
 		if role == "management" {
 			refs, ok := own.(interface {
-				ConfigurePolicyReferences(func(string, *int) (model.Definition, error), func(context.Context) (store.ProjectCatalog, error))
+				ConfigurePolicyReferences(func(string, *int) (model.
+					Definition, error), func(context.Context) (store.ProjectCatalog, error))
 			})
 			if !ok {
 				_ = own.Close(ctx)
 				return nil, fmt.Errorf("policy reference adapter unavailable")
 			}
-			refs.ConfigurePolicyReferences(b.Get, func(ctx context.Context) (v store.ProjectCatalog, e error) {
-				e = b.workflow(ctx, "projects/get", struct{}{}, &v)
-				return
-			})
+			refs.ConfigurePolicyReferences(
+				b.Get,
+				func(ctx context.Context) (v store.ProjectCatalog, e error) {
+					e = b.workflow(ctx, "projects/get", struct{}{}, &v)
+					return v, e
+				},
+			)
 		}
 		return b, nil
 	}
@@ -93,14 +114,17 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	verifier := access.NewOIDC(ctx, oidc)
 	gateway := api.NewServiceGateway(directory, verifier, oidc, open)
 	cleanups = append(cleanups, gateway.Close)
-	internal := &Internal{Trust: trust, OpenTeam: func(r *http.Request, team string) (store.Backend, func(), error) {
-		b, e := pool.Acquire(r.Context(), team)
-		return b, func() {
-			if b != nil {
-				_ = b.Close(context.Background())
-			}
-		}, e
-	}}
+	internal := &Internal{
+		Trust: trust,
+		OpenTeam: func(r *http.Request, team string) (store.Backend, func(), error) {
+			b, e := pool.Acquire(r.Context(), team)
+			return b, func() {
+				if b != nil {
+					_ = b.Close(context.Background())
+				}
+			}, e
+		},
+	}
 	mux := http.NewServeMux()
 	tokenCtx, stopTokens := context.WithCancel(ctx)
 	cleanups = append(cleanups, stopTokens)
@@ -118,7 +142,17 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 			reply(w, nil, ErrUnavailable)
 			return
 		}
-		reply(w, map[string]any{"service": role, "status": "ok", "database": true, "database_driver": local.Driver(), "temporal": false}, nil)
+		reply(
+			w,
+			map[string]any{
+				"service":         role,
+				"status":          "ok",
+				"database":        true,
+				"database_driver": local.Driver(),
+				"temporal":        false,
+			},
+			nil,
+		)
 	}
 	mux.HandleFunc("GET /readyz", ready)
 	mux.HandleFunc("GET /api/v1/health", ready)
@@ -132,13 +166,24 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 }
 
 func Serve(ctx context.Context, handler http.Handler) error {
-	telemetry, err := observability.Start(ctx, "management", config.Value("RUNLOOM_TELEMETRY_ENDPOINT"))
+	telemetry, err := observability.Start(
+		ctx,
+		"management",
+		config.Value("RUNLOOM_TELEMETRY_ENDPOINT"),
+	)
 	if err != nil {
 		return err
 	}
 	defer telemetry.Close()
 	handler = telemetry.Wrap(handler)
-	s := &http.Server{Addr: config.FromEnv().APIAddress, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
+	s := &http.Server{
+		Addr:              config.FromEnv().APIAddress,
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 	done := make(chan struct{})
 	go func() {
 		select {

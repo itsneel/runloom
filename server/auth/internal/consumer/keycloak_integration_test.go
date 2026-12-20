@@ -27,7 +27,23 @@ func TestKeycloakProvisioningLive(t *testing.T) {
 	defer cancel()
 	name := "runloom-consumer-test-" + uuid.NewString()
 	password := uuid.NewString() + uuid.NewString()
-	err := exec.CommandContext(ctx, "docker", "run", "--detach", "--name", name, "--publish", "127.0.0.1::8080", "--env", "KC_BOOTSTRAP_ADMIN_USERNAME=bootstrap", "--env", "KC_BOOTSTRAP_ADMIN_PASSWORD="+password, "quay.io/keycloak/keycloak:26.8.3", "start-dev").Run()
+	err := exec.CommandContext(
+		ctx,
+		"docker",
+		"run",
+		"--detach",
+		"--name",
+		name,
+		"--publish",
+		"127.0.0.1::8080",
+		"--env",
+		"KC_BOOTSTRAP_ADMIN_USERNAME=bootstrap",
+		"--env",
+		"KC_BOOTSTRAP_ADMIN_PASSWORD="+password,
+		"quay.io/keycloak/keycloak:26.8.3",
+		"start-dev",
+	).
+		Run()
 	require.NoError(t, err)
 	defer exec.Command("docker", "rm", "--force", name).Run()
 	port, err := exec.CommandContext(ctx, "docker", "port", name, "8080/tcp").Output()
@@ -35,7 +51,12 @@ func TestKeycloakProvisioningLive(t *testing.T) {
 	base := "http://" + strings.TrimSpace(string(port))
 	httpClient := &http.Client{Timeout: 10 * time.Second}
 	token := func(realm string, form url.Values) (string, int) {
-		req, err := http.NewRequestWithContext(ctx, "POST", base+"/realms/"+realm+"/protocol/openid-connect/token", strings.NewReader(form.Encode()))
+		req, err := http.NewRequestWithContext(
+			ctx,
+			"POST",
+			base+"/realms/"+realm+"/protocol/openid-connect/token",
+			strings.NewReader(form.Encode()),
+		)
 		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		resp, err := httpClient.Do(req)
@@ -52,7 +73,15 @@ func TestKeycloakProvisioningLive(t *testing.T) {
 	adminToken := ""
 	require.Eventually(t, func() bool {
 		var status int
-		adminToken, status = token("master", url.Values{"grant_type": {"password"}, "client_id": {"admin-cli"}, "username": {"bootstrap"}, "password": {password}})
+		adminToken, status = token(
+			"master",
+			url.Values{
+				"grant_type": {"password"},
+				"client_id":  {"admin-cli"},
+				"username":   {"bootstrap"},
+				"password":   {password},
+			},
+		)
 		return status == 200 && adminToken != ""
 	}, 90*time.Second, time.Second)
 	realm := "consumer-test"
@@ -68,21 +97,45 @@ func TestKeycloakProvisioningLive(t *testing.T) {
 	dir := t.TempDir()
 	tokenFile := filepath.Join(dir, "admin-token")
 	secretFile := filepath.Join(dir, "provisioner-secret")
-	require.NoError(t, os.WriteFile(tokenFile, []byte(adminToken), 0600))
-	setup := exec.CommandContext(ctx, "node", "../../../../scripts/setup-consumer-auth.mjs", base, realm, tokenFile, secretFile)
+	require.NoError(t, os.WriteFile(tokenFile, []byte(adminToken), 0o600))
+	setup := exec.CommandContext(
+		ctx,
+		"node",
+		"../../../../scripts/setup-consumer-auth.mjs",
+		base,
+		realm,
+		tokenFile,
+		secretFile,
+	)
 	output, err := setup.CombinedOutput()
 	require.NoError(t, err, "operator bootstrap failed: %s", string(output))
-	k := &Keycloak{BaseURL: base, Realm: realm, ClientID: "runloom-provisioner", SecretFile: secretFile, Audience: "runloom-execution"}
-	id, generation, secret := "runloom-sa-"+uuid.NewString(), uuid.NewString(), uuid.NewString()+uuid.NewString()
+	k := &Keycloak{
+		BaseURL:    base,
+		Realm:      realm,
+		ClientID:   "runloom-provisioner",
+		SecretFile: secretFile,
+		Audience:   "runloom-execution",
+	}
+	id, generation, secret := "runloom-sa-"+uuid.NewString(), uuid.NewString(), uuid.NewString()+
+		uuid.NewString()
 	providerID, subject, err := k.Create(ctx, id, generation, secret, Scopes)
 	require.NoError(t, err)
 	require.NotEmpty(t, subject)
 	credentials := func(s string) url.Values {
-		return url.Values{"grant_type": {"client_credentials"}, "client_id": {id}, "client_secret": {s}}
+		return url.Values{
+			"grant_type":    {"client_credentials"},
+			"client_id":     {id},
+			"client_secret": {s},
+		}
 	}
 	raw, status := token(realm, credentials(secret))
 	require.Equal(t, 200, status)
-	v := NewVerifier(ctx, base+"/realms/"+realm, base+"/realms/"+realm+"/protocol/openid-connect/certs", "runloom-execution")
+	v := NewVerifier(
+		ctx,
+		base+"/realms/"+realm,
+		base+"/realms/"+realm+"/protocol/openid-connect/certs",
+		"runloom-execution",
+	)
 	identity, err := v.Verify(ctx, raw)
 	require.NoError(t, err)
 	require.Equal(t, id, identity.ClientID)

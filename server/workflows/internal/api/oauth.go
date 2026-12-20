@@ -10,7 +10,12 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
 )
 
-func (g *Gateway) oauthAction(w http.ResponseWriter, r *http.Request, c dbnode.Connection, role string) {
+func (g *Gateway) oauthAction(
+	w http.ResponseWriter,
+	r *http.Request,
+	c dbnode.Connection,
+	role string,
+) {
 	if r.Method != "POST" || !c.Enabled {
 		writeError(w, 400, errors.New("use an enabled OAuth connection"))
 		return
@@ -25,7 +30,11 @@ func (g *Gateway) oauthAction(w http.ResponseWriter, r *http.Request, c dbnode.C
 	action := r.PathValue("action")
 	if action == "test" {
 		if _, err := m.Token(ctx, team, c.ID, c.OAuth.Origin); err != nil {
-			writeError(w, 400, errors.New("OAuth token unavailable. Check credentials or reconnect"))
+			writeError(
+				w,
+				400,
+				errors.New("OAuth token unavailable. Check credentials or reconnect"),
+			)
 			return
 		}
 		writeJSON(w, 200, map[string]bool{"ok": true})
@@ -37,7 +46,9 @@ func (g *Gateway) oauthAction(w http.ResponseWriter, r *http.Request, c dbnode.C
 	}
 	origin := r.Header.Get("Origin")
 	u, err := url.Parse(origin)
-	if err != nil || u.Hostname() == "" || u.User != nil || origin != u.Scheme+"://"+u.Host || !(u.Scheme == "https" || u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1")) {
+	if err != nil || u.Hostname() == "" || u.User != nil || origin != u.Scheme+"://"+u.Host ||
+		!(u.Scheme == "https" || u.Scheme == "http" && (u.Hostname() == "localhost" ||
+			u.Hostname() == "127.0.0.1")) {
 		writeError(w, 400, errors.New("authorize from an HTTPS Studio origin or localhost"))
 		return
 	}
@@ -59,7 +70,11 @@ func (g *Gateway) oauthAction(w http.ResponseWriter, r *http.Request, c dbnode.C
 		}
 		code.Actor, code.Redirect = actor, callback
 		if m.Complete(ctx, team, c.ID, c.OAuth.Origin, code) != nil {
-			writeError(w, 400, errors.New("authorization expired or failed. Reconnect to try again"))
+			writeError(
+				w,
+				400,
+				errors.New("authorization expired or failed. Reconnect to try again"),
+			)
 			return
 		}
 		writeJSON(w, 200, map[string]bool{"ok": true})

@@ -13,7 +13,12 @@ import (
 
 // Hold the team reservation until the caller has finished deleting the value.
 // Workflow saves, restores, Lumi edits and publishes use the same lease store.
-func (s *Server) guardConfigurationDelete(w http.ResponseWriter, r *http.Request, kind, name string, uses func(model.Definition, string) bool) (func(), bool) {
+func (s *Server) guardConfigurationDelete(
+	w http.ResponseWriter,
+	r *http.Request,
+	kind, name string,
+	uses func(model.Definition, string) bool,
+) (func(), bool) {
 	finish, err := s.modules.Projects.BeginConfigurationDelete(r.Context())
 	if err != nil {
 		if errors.Is(err, store.ErrConfigurationBusy) {
@@ -25,7 +30,9 @@ func (s *Server) guardConfigurationDelete(w http.ResponseWriter, r *http.Request
 	}
 	release := func() {
 		if err := finish(); err != nil {
-			log.Print("configuration deletion reservation cleanup failed; operator inspection required")
+			log.Print(
+				"configuration deletion reservation cleanup failed; operator inspection required",
+			)
 		}
 	}
 	if (kind == "secret" || kind == "variable") && s.modules.HookStorage != nil {
@@ -62,8 +69,15 @@ func (s *Server) guardConfigurationDelete(w http.ResponseWriter, r *http.Request
 			version = fmt.Sprintf("published version %d", ref.Version)
 		}
 		writeJSON(w, http.StatusConflict, map[string]any{
-			"detail":      fmt.Sprintf("Cannot delete %s %q. Workflow %q uses it in its %s.", kind, name, ref.ID, version),
-			"workflow_id": ref.ID, "version": ref.Version,
+			"detail": fmt.Sprintf(
+				"Cannot delete %s %q. Workflow %q uses it in its %s.",
+				kind,
+				name,
+				ref.ID,
+				version,
+			),
+			"workflow_id": ref.ID,
+			"version":     ref.Version,
 		})
 	} else {
 		writeError(w, http.StatusServiceUnavailable, err)

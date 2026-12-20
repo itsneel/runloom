@@ -9,12 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/codecontract"
-	"github.com/itsneel/runloom/workflows/internal/codeexec"
-	"github.com/itsneel/runloom/workflows/internal/model"
 	quickjs "github.com/paralin/go-quickjs-wasi"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
+
+	"github.com/itsneel/runloom/workflows/internal/codecontract"
+	"github.com/itsneel/runloom/workflows/internal/codeexec"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func Run(ctx context.Context, input model.CodeActivityInput) codeexec.Result {
@@ -25,7 +26,12 @@ func Run(ctx context.Context, input model.CodeActivityInput) codeexec.Result {
 	ctx, cancel := context.WithTimeout(ctx, codecontract.TimeoutSeconds*time.Second)
 	defer cancel()
 	// No host filesystem, environment, network, entropy or wall clock capabilities.
-	runtime := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfigInterpreter().WithMemoryLimitPages(1024).WithCloseOnContextDone(true))
+	runtime := wazero.NewRuntimeWithConfig(
+		ctx,
+		wazero.NewRuntimeConfigInterpreter().
+			WithMemoryLimitPages(1024).
+			WithCloseOnContextDone(true),
+	)
 	defer runtime.Close(context.Background())
 	if _, err := wasi_snapshot_preview1.Instantiate(ctx, runtime); err != nil {
 		return fail("could not initialize JavaScript sandbox")
@@ -38,7 +44,11 @@ func Run(ctx context.Context, input model.CodeActivityInput) codeexec.Result {
 	// JSON.parse preserves keys such as __proto__ as data, unlike a JS literal.
 	inputJSON, _ := json.Marshal(string(payload))
 	script := fmt.Sprintf(wrapper, string(source), string(inputJSON))
-	stdout, stderr := &boundedWriter{limit: codecontract.MaxJSONBytes + 1}, &boundedWriter{limit: 2048}
+	stdout, stderr := &boundedWriter{
+		limit: codecontract.MaxJSONBytes + 1,
+	}, &boundedWriter{
+		limit: 2048,
+	}
 	config := wazero.NewModuleConfig().WithName("javascript").
 		WithArgs("qjs", "--memory-limit", "32768", "--stack-size", "512", "-e", script).
 		WithStdout(stdout).WithStderr(stderr)
@@ -97,7 +107,8 @@ const wrapper = `(function () {
     if (value === null || typeof value === "string" || typeof value === "boolean") return;
     if (typeof value === "number" && finite(value)) return;
     if (typeof value !== "object" || typeof value.then === "function")
-      throw new Error("Return JSON only: no undefined, functions, promises, BigInt or non-finite numbers");
+      throw new Error("Return JSON only: no undefined, functions, promises, BigInt or non-finite ` +
+	`numbers");
     if (seen.has(value)) throw new Error("JSON output cannot contain cycles");
     seen.add(value);
     for (const key of keys(value)) check(value[key], depth + 1);

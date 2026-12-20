@@ -8,8 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/auth/internal/access"
 )
 
 type rosterVerifier map[string]access.User
@@ -28,7 +29,16 @@ func membershipGateway(t *testing.T) *Gateway {
 	t.Cleanup(func() { require.NoError(t, repo.Close(context.Background())) })
 	directory := &access.Directory{Repo: repo}
 	users := rosterVerifier{}
-	for _, id := range []string{"owner", "org-admin", "team-admin", "editor", "viewer", "other-team", "outsider", "new-user"} {
+	for _, id := range []string{
+		"owner",
+		"org-admin",
+		"team-admin",
+		"editor",
+		"viewer",
+		"other-team",
+		"outsider",
+		"new-user",
+	} {
 		users[id] = access.User{ID: id, Email: id + "@example.test"}
 	}
 	require.NoError(t, directory.Update(t.Context(), func(s *access.State) error {
@@ -55,14 +65,42 @@ func membershipGateway(t *testing.T) *Gateway {
 			}
 		}
 		// Effective organization access overrides, without duplicating this row.
-		team[users["owner"].Email] = access.Member{Email: users["owner"].Email, UserID: "owner", Role: "viewer"}
-		s.Orgs["org"] = access.Organization{ID: "org", Name: "Example", Members: members, Teams: map[string]access.Team{
-			"team":    {ID: "team", Name: "Engineering", Members: team},
-			"private": {ID: "private", Name: "Private", Members: map[string]access.Member{users["other-team"].Email: {Email: users["other-team"].Email, UserID: "other-team", Role: "editor"}}},
-		}}
-		s.Orgs["other-org"] = access.Organization{ID: "other-org", Name: "Other", Members: map[string]access.Member{
-			users["outsider"].Email: {Email: users["outsider"].Email, UserID: "outsider", Role: "member"},
-		}, Teams: map[string]access.Team{}}
+		team[users["owner"].Email] = access.Member{
+			Email:  users["owner"].Email,
+			UserID: "owner",
+			Role:   "viewer",
+		}
+		s.Orgs["org"] = access.Organization{
+			ID:      "org",
+			Name:    "Example",
+			Members: members,
+			Teams: map[string]access.Team{
+				"team": {ID: "team", Name: "Engineering", Members: team},
+				"private": {
+					ID:   "private",
+					Name: "Private",
+					Members: map[string]access.Member{
+						users["other-team"].Email: {
+							Email:  users["other-team"].Email,
+							UserID: "other-team",
+							Role:   "editor",
+						},
+					},
+				},
+			},
+		}
+		s.Orgs["other-org"] = access.Organization{
+			ID:   "other-org",
+			Name: "Other",
+			Members: map[string]access.Member{
+				users["outsider"].Email: {
+					Email:  users["outsider"].Email,
+					UserID: "outsider",
+					Role:   "member",
+				},
+			},
+			Teams: map[string]access.Team{},
+		}
 		return nil
 	}))
 	gateway := NewServiceGateway(directory, users, access.Config{ClientID: "studio"}, nil)
@@ -110,20 +148,72 @@ func TestTeamRosterReadPermissions(t *testing.T) {
 		require.Equal(t, 403, rosterRequest(g, actor, "GET", path, "").Code)
 	}
 	require.Equal(t, 401, rosterRequest(g, "", "GET", path, "").Code)
-	require.Equal(t, 403, rosterRequest(g, "editor", "GET", "/api/v1/studio/orgs/org/teams/private/members", "").Code)
-	require.Equal(t, 403, rosterRequest(g, "editor", "GET", "/api/v1/studio/orgs/other-org/teams/team/members", "").Code)
-	require.Equal(t, 403, rosterRequest(g, "editor", "GET", "/api/v1/studio/orgs/org/members", "").Code)
+	require.Equal(
+		t,
+		403,
+		rosterRequest(g, "editor", "GET", "/api/v1/studio/orgs/org/teams/private/members", "").Code,
+	)
+	require.Equal(
+		t,
+		403,
+		rosterRequest(
+			g,
+			"editor",
+			"GET",
+			"/api/v1/studio/orgs/other-org/teams/team/members",
+			"",
+		).Code,
+	)
+	require.Equal(
+		t,
+		403,
+		rosterRequest(g, "editor", "GET", "/api/v1/studio/orgs/org/members", "").Code,
+	)
 }
 
 func TestRosterVisibilityDoesNotGrantWritePermissions(t *testing.T) {
 	g := membershipGateway(t)
 	for _, actor := range []string{"editor", "viewer"} {
 		path := "/api/v1/studio/orgs/org/teams/team/members"
-		require.Equal(t, 403, rosterRequest(g, actor, "POST", path, `{"email":"viewer@example.test","role":"admin"}`).Code)
-		require.Equal(t, 403, rosterRequest(g, actor, "DELETE", path+"/viewer@example.test", "").Code)
-		require.Equal(t, 403, rosterRequest(g, actor, "POST", "/api/v1/studio/orgs/org/teams", `{"name":"Unauthorized team"}`).Code)
+		require.Equal(
+			t,
+			403,
+			rosterRequest(
+				g,
+				actor,
+				"POST",
+				path,
+				`{"email":"viewer@example.test","role":"admin"}`,
+			).Code,
+		)
+		require.Equal(
+			t,
+			403,
+			rosterRequest(g, actor, "DELETE", path+"/viewer@example.test", "").Code,
+		)
+		require.Equal(
+			t,
+			403,
+			rosterRequest(
+				g,
+				actor,
+				"POST",
+				"/api/v1/studio/orgs/org/teams",
+				`{"name":"Unauthorized team"}`,
+			).Code,
+		)
 	}
-	require.Equal(t, 200, rosterRequest(g, "team-admin", "POST", "/api/v1/studio/orgs/org/teams/team/members", `{"email":"viewer@example.test","role":"editor"}`).Code)
+	require.Equal(
+		t,
+		200,
+		rosterRequest(
+			g,
+			"team-admin",
+			"POST",
+			"/api/v1/studio/orgs/org/teams/team/members",
+			`{"email":"viewer@example.test","role":"editor"}`,
+		).Code,
+	)
 }
 
 func TestOrganizationCreationPermissions(t *testing.T) {
@@ -131,12 +221,24 @@ func TestOrganizationCreationPermissions(t *testing.T) {
 		actor  string
 		status int
 	}{
-		{"owner", 400}, {"org-admin", 400}, {"new-user", 201},
-		{"team-admin", 403}, {"editor", 403}, {"viewer", 403}, {"outsider", 403}, {"", 401},
+		{"owner", 400},
+		{"org-admin", 400},
+		{"new-user", 201},
+		{"team-admin", 403},
+		{"editor", 403},
+		{"viewer", 403},
+		{"outsider", 403},
+		{"", 401},
 	} {
 		t.Run(tc.actor, func(t *testing.T) {
 			g := membershipGateway(t)
-			response := rosterRequest(g, tc.actor, "POST", "/api/v1/studio/orgs", `{"name":"Separate organization"}`)
+			response := rosterRequest(
+				g,
+				tc.actor,
+				"POST",
+				"/api/v1/studio/orgs",
+				`{"name":"Separate organization"}`,
+			)
 			require.Equal(t, tc.status, response.Code, response.Body.String())
 			state, _, err := g.Directory.Repo.Read(t.Context())
 			require.NoError(t, err)
@@ -156,10 +258,34 @@ func TestRenameTeam(t *testing.T) {
 		require.Equal(t, 403, rosterRequest(g, actor, "PATCH", path, `{"name":"Wrong"}`).Code)
 	}
 	require.Equal(t, 401, rosterRequest(g, "", "PATCH", path, `{"name":"Wrong"}`).Code)
-	require.Equal(t, 403, rosterRequest(g, "team-admin", "PATCH", "/api/v1/studio/orgs/org/teams/private", `{"name":"Wrong"}`).Code)
-	require.Equal(t, 403, rosterRequest(g, "owner", "PATCH", "/api/v1/studio/orgs/other-org/teams/team", `{"name":"Wrong"}`).Code)
+	require.Equal(
+		t,
+		403,
+		rosterRequest(
+			g,
+			"team-admin",
+			"PATCH",
+			"/api/v1/studio/orgs/org/teams/private",
+			`{"name":"Wrong"}`,
+		).Code,
+	)
+	require.Equal(
+		t,
+		403,
+		rosterRequest(
+			g,
+			"owner",
+			"PATCH",
+			"/api/v1/studio/orgs/other-org/teams/team",
+			`{"name":"Wrong"}`,
+		).Code,
+	)
 	for _, name := range []string{"  ", strings.Repeat("a", 121)} {
-		require.Equal(t, 400, rosterRequest(g, "team-admin", "PATCH", path, `{"name":"`+name+`"}`).Code)
+		require.Equal(
+			t,
+			400,
+			rosterRequest(g, "team-admin", "PATCH", path, `{"name":"`+name+`"}`).Code,
+		)
 	}
 	before, _, err := g.Directory.Repo.Read(t.Context())
 	require.NoError(t, err)
@@ -193,34 +319,99 @@ func TestBulkTeamInvitations(t *testing.T) {
 	bulk := path + "/members/bulk"
 	for _, actor := range []string{"editor", "viewer", "other-team", "outsider"} {
 		require.Equal(t, 403, rosterRequest(g, actor, "GET", candidates, "").Code)
-		require.Equal(t, 403, rosterRequest(g, actor, "POST", bulk, `{"emails":["other-team@example.test"],"role":"editor"}`).Code)
+		require.Equal(
+			t,
+			403,
+			rosterRequest(
+				g,
+				actor,
+				"POST",
+				bulk,
+				`{"emails":["other-team@example.test"],"role":"editor"}`,
+			).Code,
+		)
 	}
-	require.Equal(t, 403, rosterRequest(g, "team-admin", "GET", "/api/v1/studio/orgs/other-org/teams/team/member-candidates", "").Code)
+	require.Equal(
+		t,
+		403,
+		rosterRequest(
+			g,
+			"team-admin",
+			"GET",
+			"/api/v1/studio/orgs/other-org/teams/team/member-candidates",
+			"",
+		).Code,
+	)
 	require.Equal(t, 401, rosterRequest(g, "", "GET", candidates, "").Code)
-	require.JSONEq(t, `{"emails":["other-team@example.test"]}`, rosterRequest(g, "team-admin", "GET", candidates, "").Body.String())
-	for _, body := range []string{`{"emails":["other-team@example.test","outside@example.test"],"role":"editor"}`, `{"emails":[],"role":"editor"}`, `{"emails":["other-team@example.test"],"role":"owner"}`} {
+	require.JSONEq(
+		t,
+		`{"emails":["other-team@example.test"]}`,
+		rosterRequest(g, "team-admin", "GET", candidates, "").Body.String(),
+	)
+	for _, body := range []string{
+		`{"emails":["other-team@example.test","outside@example.test"],"role":"editor"}`,
+		`{"emails":[],"role":"editor"}`,
+		`{"emails":["other-team@example.test"],"role":"owner"}`,
+	} {
 		require.Equal(t, 400, rosterRequest(g, "team-admin", "POST", bulk, body).Code)
 	}
 	state, _, err := g.Directory.Repo.Read(ctx)
 	require.NoError(t, err)
 	require.Empty(t, state.TeamInvitations)
-	body := `{"emails":["other-team@example.test","OTHER-TEAM@example.test","viewer@example.test","owner@example.test"],"role":"editor"}`
-	require.JSONEq(t, `{"added":1}`, rosterRequest(g, "team-admin", "POST", bulk, body).Body.String())
-	require.JSONEq(t, `{"added":0}`, rosterRequest(g, "team-admin", "POST", bulk, body).Body.String())
-	require.JSONEq(t, `{"emails":[]}`, rosterRequest(g, "team-admin", "GET", candidates, "").Body.String())
+	body := `{"emails":["other-team@example.test","OTHER-TEAM@example.test",` +
+		`"viewer@example.test","owner@example.test"],"role":"editor"}`
+	require.JSONEq(
+		t,
+		`{"added":1}`,
+		rosterRequest(g, "team-admin", "POST", bulk, body).Body.String(),
+	)
+	require.JSONEq(
+		t,
+		`{"added":0}`,
+		rosterRequest(g, "team-admin", "POST", bulk, body).Body.String(),
+	)
+	require.JSONEq(
+		t,
+		`{"emails":[]}`,
+		rosterRequest(g, "team-admin", "GET", candidates, "").Body.String(),
+	)
 	state, _, err = g.Directory.Repo.Read(ctx)
 	require.NoError(t, err)
 	require.Len(t, state.TeamInvitations, 1)
 	require.Equal(t, "viewer", state.Orgs["org"].Teams["team"].Members["viewer@example.test"].Role)
-	require.Equal(t, 200, rosterRequest(g, "team-admin", "POST", path+"/members", `{"email":"other-team@example.test","role":"admin"}`).Code)
+	require.Equal(
+		t,
+		200,
+		rosterRequest(
+			g,
+			"team-admin",
+			"POST",
+			path+"/members",
+			`{"email":"other-team@example.test","role":"admin"}`,
+		).Code,
+	)
 	state, _, err = g.Directory.Repo.Read(ctx)
 	require.NoError(t, err)
 	require.Len(t, state.TeamInvitations, 1)
-	require.Equal(t, 200, rosterRequest(g, "team-admin", "DELETE", path+"/members/other-team@example.test", "").Code)
+	require.Equal(
+		t,
+		200,
+		rosterRequest(g, "team-admin", "DELETE", path+"/members/other-team@example.test", "").Code,
+	)
 	state, _, err = g.Directory.Repo.Read(ctx)
 	require.NoError(t, err)
 	require.Empty(t, state.TeamInvitations)
-	require.Equal(t, 200, rosterRequest(g, "team-admin", "POST", path+"/members", `{"email":"other-team@example.test","role":"viewer"}`).Code)
+	require.Equal(
+		t,
+		200,
+		rosterRequest(
+			g,
+			"team-admin",
+			"POST",
+			path+"/members",
+			`{"email":"other-team@example.test","role":"viewer"}`,
+		).Code,
+	)
 	state, _, err = g.Directory.Repo.Read(ctx)
 	require.NoError(t, err)
 	require.Len(t, state.TeamInvitations, 1)

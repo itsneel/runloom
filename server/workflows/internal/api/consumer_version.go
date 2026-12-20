@@ -48,9 +48,12 @@ func (v consumerStartVersion) allowed(a consumer.Account, id string) bool {
 		return ok
 	}
 	// Check workflow visibility before looking up the team's newest publication.
-	return id != "" && (a.AllWorkflows || slices.ContainsFunc(a.Grants, func(g consumer.Grant) bool {
-		return g.DefinitionID == id && slices.ContainsFunc(g.Versions, func(n int) bool { return n > 0 })
-	}))
+	return id != "" &&
+		(a.AllWorkflows || slices.ContainsFunc(a.Grants, func(g consumer.Grant) bool {
+			return g.DefinitionID == id && slices.ContainsFunc(g.Versions, func(n int) bool {
+				return n > 0
+			})
+		}))
 }
 
 // Resolve against the catalog, never the subset of versions in a grant.

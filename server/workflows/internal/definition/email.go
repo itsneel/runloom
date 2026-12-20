@@ -2,6 +2,7 @@ package definition
 
 import (
 	"fmt"
+
 	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
@@ -41,7 +42,12 @@ func ResolveEmail(message model.EmailMessage, values map[string]any) (model.Emai
 	if err != nil {
 		return message, err
 	}
-	for _, field := range []*string{&message.Subject, &message.Text, &message.HTML, &message.ReplyTo} {
+	for _, field := range []*string{
+		&message.Subject,
+		&message.Text,
+		&message.HTML,
+		&message.ReplyTo,
+	} {
 		*field, err = resolve(*field)
 		if err != nil {
 			return message, err

@@ -115,7 +115,9 @@ func (r *Ring) Seal(context string, raw []byte) ([]byte, error) {
 	if _, err := rand.Read(nonce); err != nil {
 		return nil, ErrProtectedData
 	}
-	return json.Marshal(envelope{1, r.Active, nonce, aead.Seal(nil, nonce, raw, []byte(context+"\x00"+r.Active))})
+	return json.Marshal(
+		envelope{1, r.Active, nonce, aead.Seal(nil, nonce, raw, []byte(context+"\x00"+r.Active))},
+	)
 }
 
 func (r *Ring) Open(context string, raw []byte) ([]byte, error) {
@@ -154,6 +156,7 @@ func Marshal(context string, value any) ([]byte, error) {
 	}
 	return ring.Seal(context, raw)
 }
+
 func Unmarshal(context string, raw []byte, value any) error {
 	ring, err := FromConfig()
 	if err != nil {

@@ -2,12 +2,14 @@ package access
 
 import (
 	"context"
-	"github.com/itsneel/runloom/workflows/internal/dbnode"
-	"github.com/stretchr/testify/require"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/dbnode"
 )
 
 type connectionConflictRepo struct {
@@ -17,8 +19,13 @@ type connectionConflictRepo struct {
 }
 
 func (r *connectionConflictRepo) Module(scope string) Repository {
-	return &connectionConflictRepo{Repository: r.Repository.Module(scope), conflict: r.conflict, scope: scope}
+	return &connectionConflictRepo{
+		Repository: r.Repository.Module(scope),
+		conflict:   r.conflict,
+		scope:      scope,
+	}
 }
+
 func (r *connectionConflictRepo) Swap(ctx context.Context, rev int64, s State) (bool, error) {
 	if r.scope == "secrets" && *r.conflict {
 		*r.conflict = false
@@ -46,10 +53,22 @@ func TestConnectionCredentialSurvivesOptimisticRetry(t *testing.T) {
 		team = id
 	}
 	key := filepath.Join(t.TempDir(), "key")
-	require.NoError(t, os.WriteFile(key, []byte(strings.Repeat("k", 32)), 0600))
+	require.NoError(t, os.WriteFile(key, []byte(strings.Repeat("k", 32)), 0o600))
 	v, err := NewSecretVault(d, key)
 	require.NoError(t, err)
-	c := dbnode.Connection{ID: "reporting", Name: "Reporting", Provider: "postgres", Host: "db.example.test", Port: 5432, Database: "reporting", Username: "reader", Password: "synthetic-first", Access: "read", TLS: true, Enabled: true}
+	c := dbnode.Connection{
+		ID:       "reporting",
+		Name:     "Reporting",
+		Provider: "postgres",
+		Host:     "db.example.test",
+		Port:     5432,
+		Database: "reporting",
+		Username: "reader",
+		Password: "synthetic-first",
+		Access:   "read",
+		TLS:      true,
+		Enabled:  true,
+	}
 	for _, password := range []string{"synthetic-first", "synthetic-rotated"} {
 		c.Password = password
 		conflict = true

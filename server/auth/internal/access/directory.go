@@ -12,12 +12,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/auth/internal/consumer"
 	"github.com/itsneel/runloom/auth/internal/mcpaccess"
 )
 
-var ErrForbidden = errors.New("permission denied")
-var ErrNotFound = errors.New("not found")
+var (
+	ErrForbidden = errors.New("permission denied")
+	ErrNotFound  = errors.New("not found")
+)
 
 type ValidationError struct{ Message string }
 
@@ -96,17 +99,21 @@ type State struct {
 	MCPConnections  map[string]mcpaccess.Connection `json:"mcp_connections,omitempty"`
 	MCPCredentials  map[string]mcpaccess.Credential `json:"mcp_credentials,omitempty"`
 
-	OrganizationBindings       map[string]OrganizationBinding `json:"organization_bindings,omitempty"`
-	IdentityLease              *IdentityLease                 `json:"identity_lease,omitempty"`
-	MaxChildOrganizations      *int                           `json:"max_child_organizations,omitempty"`
-	ChildOrganizationOverrides map[string]int                 `json:"child_organization_overrides,omitempty"`
-	PlatformRoles              map[string]string              `json:"platform_roles,omitempty"`
-	PlatformEvents             []PlatformEvent                `json:"platform_events,omitempty"`
-	Secrets                    map[string]StoredSecret        `json:"secrets,omitempty"`
-	ServiceAccounts            map[string]consumer.Account    `json:"service_accounts"`
-	Users                      map[string]User                `json:"users"`
-	Orgs                       map[string]Organization        `json:"organizations"`
-	Events                     []Event                        `json:"events"`
+	OrganizationBindings map[string]OrganizationBinding `json:"organization_bindings,omitempty"`
+
+	IdentityLease *IdentityLease `json:"identity_lease,omitempty"`
+
+	MaxChildOrganizations *int `json:"max_child_organizations,omitempty"`
+
+	ChildOrganizationOverrides map[string]int `json:"child_organization_overrides,omitempty"`
+
+	PlatformRoles   map[string]string           `json:"platform_roles,omitempty"`
+	PlatformEvents  []PlatformEvent             `json:"platform_events,omitempty"`
+	Secrets         map[string]StoredSecret     `json:"secrets,omitempty"`
+	ServiceAccounts map[string]consumer.Account `json:"service_accounts"`
+	Users           map[string]User             `json:"users"`
+	Orgs            map[string]Organization     `json:"organizations"`
+	Events          []Event                     `json:"events"`
 }
 type TeamView struct {
 	ID   string `json:"id"`
@@ -131,8 +138,15 @@ type Directory struct {
 }
 
 func NewState() State {
-	return State{PlatformRoles: map[string]string{}, Users: map[string]User{}, Orgs: map[string]Organization{}, Events: []Event{}, ServiceAccounts: map[string]consumer.Account{}}
+	return State{
+		PlatformRoles:   map[string]string{},
+		Users:           map[string]User{},
+		Orgs:            map[string]Organization{},
+		Events:          []Event{},
+		ServiceAccounts: map[string]consumer.Account{},
+	}
 }
+
 func (d *Directory) Update(ctx context.Context, fn func(*State) error) error {
 	return d.UpdateModule(ctx, "identity", fn)
 }
@@ -201,6 +215,7 @@ func (d *Directory) UpdateModule(ctx context.Context, scope string, fn func(*Sta
 	}
 	return fmt.Errorf("membership changed concurrently; retry")
 }
+
 func memberRole(members map[string]Member, user string) string {
 	for _, m := range members {
 		if m.UserID == user && user != "" {
@@ -228,6 +243,7 @@ func CanCreateOrganization(s State, user string) bool {
 	}
 	return !hasMembership
 }
+
 func TeamRole(s State, team, user string) (string, string) {
 	for id, o := range s.Orgs {
 		t, ok := o.Teams[team]
@@ -245,6 +261,7 @@ func TeamRole(s State, team, user string) (string, string) {
 	}
 	return "", ""
 }
+
 func cleanName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 120 {
@@ -252,6 +269,7 @@ func cleanName(name string) (string, error) {
 	}
 	return name, nil
 }
+
 func cleanEmail(email string) (string, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	parsed, err := mail.ParseAddress(email)
@@ -260,9 +278,20 @@ func cleanEmail(email string) (string, error) {
 	}
 	return email, nil
 }
+
 func audit(s *State, org, user, action, target string) {
-	s.Events = append(s.Events, Event{OrgID: org, Actor: user, Action: action, Target: target, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+	s.Events = append(
+		s.Events,
+		Event{
+			OrgID:     org,
+			Actor:     user,
+			Action:    action,
+			Target:    target,
+			CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+		},
+	)
 }
+
 func (d *Directory) Bind(ctx context.Context, u User) (State, error) {
 	if d.BindRemote != nil {
 		return d.BindRemote(ctx, u)
@@ -321,6 +350,7 @@ func (d *Directory) Bind(ctx context.Context, u User) (State, error) {
 	s, _, err = d.Repo.Read(ctx)
 	return s, err
 }
+
 func View(s State, u User) Overview {
 	out := Overview{User: u, Organizations: []OrgView{}}
 	for id, o := range s.Orgs {
@@ -338,13 +368,22 @@ func View(s State, u User) Overview {
 		sort.Slice(v.Teams, func(i, j int) bool { return v.Teams[i].Name < v.Teams[j].Name })
 		out.Organizations = append(out.Organizations, v)
 	}
-	sort.Slice(out.Organizations, func(i, j int) bool { return out.Organizations[i].Name < out.Organizations[j].Name })
+	sort.Slice(
+		out.Organizations,
+		func(i, j int) bool { return out.Organizations[i].Name < out.Organizations[j].Name },
+	)
 	return out
 }
+
 func (d *Directory) CreateOrg(ctx context.Context, u User, name string) (string, error) {
 	return d.CreateOrganization(ctx, u, name, "")
 }
-func (d *Directory) CreateOrganization(ctx context.Context, u User, name, parent string) (string, error) {
+
+func (d *Directory) CreateOrganization(
+	ctx context.Context,
+	u User,
+	name, parent string,
+) (string, error) {
 	name, err := cleanName(name)
 	if err != nil {
 		return "", err
@@ -369,15 +408,30 @@ func (d *Directory) CreateOrganization(ctx context.Context, u User, name, parent
 				}
 			}
 			if count >= OrganizationChildLimit(*s, parent) {
-				return invalid(fmt.Sprintf("this parent has reached its limit of %d child organizations", OrganizationChildLimit(*s, parent)))
+				return invalid(
+					fmt.Sprintf(
+						"this parent has reached its limit of %d child organizations",
+						OrganizationChildLimit(*s, parent),
+					),
+				)
 			}
 		}
-		s.Orgs[id] = Organization{ID: id, Name: name, ParentID: parent, CreatedBy: u.ID, Members: map[string]Member{u.Email: {Email: u.Email, UserID: u.ID, Role: "owner"}}, Teams: map[string]Team{tid: {ID: tid, Name: "General", Members: map[string]Member{}}}}
+		s.Orgs[id] = Organization{
+			ID:        id,
+			Name:      name,
+			ParentID:  parent,
+			CreatedBy: u.ID,
+			Members:   map[string]Member{u.Email: {Email: u.Email, UserID: u.ID, Role: "owner"}},
+			Teams: map[string]Team{
+				tid: {ID: tid, Name: "General", Members: map[string]Member{}},
+			},
+		}
 		audit(s, id, u.ID, "organization.created", id)
 		return nil
 	})
 	return id, err
 }
+
 func (d *Directory) CreateTeam(ctx context.Context, u User, org, name string) (string, error) {
 	name, err := cleanName(name)
 	if err != nil {
@@ -396,6 +450,7 @@ func (d *Directory) CreateTeam(ctx context.Context, u User, org, name string) (s
 	})
 	return id, err
 }
+
 func (d *Directory) RenameTeam(ctx context.Context, actor User, orgID, teamID, name string) error {
 	return d.Update(ctx, func(s *State) error {
 		ownerOrg, role := TeamRole(*s, teamID, actor.ID)
@@ -421,7 +476,12 @@ func (d *Directory) RenameTeam(ctx context.Context, actor User, orgID, teamID, n
 	})
 }
 
-func (d *Directory) SetMember(ctx context.Context, u User, org, team, email, role string, remove bool) error {
+func (d *Directory) SetMember(
+	ctx context.Context,
+	u User,
+	org, team, email, role string,
+	remove bool,
+) error {
 	email, err := cleanEmail(email)
 	if err != nil {
 		return err
@@ -480,7 +540,8 @@ func (d *Directory) SetMember(ctx context.Context, u User, org, team, email, rol
 		}
 		if remove {
 			for key, invite := range s.TeamInvitations {
-				if invite.Org == org && invite.Email == email && (team == "" || invite.Team == team) {
+				if invite.Org == org && invite.Email == email &&
+					(team == "" || invite.Team == team) {
 					delete(s.TeamInvitations, key)
 				}
 			}

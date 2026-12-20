@@ -17,9 +17,9 @@ run:
 docker-build:
 	$(DOCKER) build --tag $(IMAGE) .
 
-# Install the pinned tool once per checkout, outside the service dependency graph.
+# Install the pinned tool once per user, outside the service dependency graph.
 LINT_VERSION := v2.16.0
-LINT := $(CURDIR)/bin/$(LINT_VERSION)/golangci-lint
+LINT := $(HOME)/.cache/runloom/$(LINT_VERSION)/golangci-lint
 # These checks have pre-existing findings. Gate new violations in PRs.
 CHANGED_LINES := errcheck,contextcheck,noctx,errorlint,gocritic,gosec
 SCOPE ?= .

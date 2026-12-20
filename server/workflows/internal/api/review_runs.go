@@ -2,10 +2,11 @@ package api
 
 import (
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"net/http"
 	"strconv"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 type reviewRun struct {
@@ -32,18 +33,28 @@ func canReviewRun(row store.RunRecord, group string) bool {
 	}
 	return false
 }
+
 func reviewSummary(row store.RunRecord) reviewRun {
 	status := row.TemporalStatus
 	if status == "running" && row.State.Status != "" {
 		status = row.State.Status
 	}
-	return reviewRun{row.WorkflowID, row.TemporalRunID, row.DefinitionID, row.DefinitionVersion, status, row.CreatedAt, row.Tags}
+	return reviewRun{
+		row.WorkflowID,
+		row.TemporalRunID,
+		row.DefinitionID,
+		row.DefinitionVersion,
+		status,
+		row.CreatedAt,
+		row.Tags,
+	}
 }
 
 func (s *Server) reviewRuns(w http.ResponseWriter, r *http.Request, group string, path []string) {
 	if len(path) == 1 {
 		row, err := s.modules.Runs.GetRun(path[0])
-		if err != nil || row.TemporalRunID != r.URL.Query().Get("run") || !canReviewRun(row, group) {
+		if err != nil || row.TemporalRunID != r.URL.Query().Get("run") ||
+			!canReviewRun(row, group) {
 			writeError(w, 404, fmt.Errorf("review run unavailable"))
 			return
 		}
@@ -62,16 +73,42 @@ func (s *Server) reviewRuns(w http.ResponseWriter, r *http.Request, group string
 		tasks := []reviewTask{}
 		for _, gate := range row.State.WaitingApprovals {
 			if row.TemporalStatus == "running" && gate.Group == group && gate.TaskID != "" {
-				tasks = append(tasks, reviewTask{DraftRun: row.DefinitionVersion == 0, ApprovalGate: gate, Tags: row.Tags, Workflow: row.WorkflowID, Run: row.TemporalRunID, Definition: row.DefinitionID})
+				tasks = append(
+					tasks,
+					reviewTask{
+						DraftRun:     row.DefinitionVersion == 0,
+						ApprovalGate: gate,
+						Tags:         row.Tags,
+						Workflow:     row.WorkflowID,
+						Run:          row.TemporalRunID,
+						Definition:   row.DefinitionID,
+					},
+				)
 			}
 		}
 		var upcoming []model.CurrentStep
 		if row.DefinitionVersion > 0 {
-			if d, err := s.modules.Catalog.Get(row.DefinitionID, &row.DefinitionVersion); err == nil {
+			if d, err := s.modules.Catalog.Get(
+				row.DefinitionID,
+				&row.DefinitionVersion,
+			); err == nil {
 				upcoming = unreachedReviewSteps(d, row.State.ReviewNodes)
 			}
 		}
-		writeJSON(w, 200, map[string]any{"activity": activity, "activity_truncated": row.State.ReviewLogFull, "unreached": upcoming, "summary": reviewSummary(row), "nodes": row.State.ReviewNodes, "omitted": row.State.ReviewOmitted, "tasks": tasks, "decisions": decisions})
+		writeJSON(
+			w,
+			200,
+			map[string]any{
+				"activity":           activity,
+				"activity_truncated": row.State.ReviewLogFull,
+				"unreached":          upcoming,
+				"summary":            reviewSummary(row),
+				"nodes":              row.State.ReviewNodes,
+				"omitted":            row.State.ReviewOmitted,
+				"tasks":              tasks,
+				"decisions":          decisions,
+			},
+		)
 		return
 	}
 	offset := 0

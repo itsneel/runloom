@@ -5,8 +5,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/recordset"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/recordset"
 )
 
 func TestOperationsReservation(t *testing.T) {
@@ -22,12 +23,21 @@ func TestOperationsReservation(t *testing.T) {
 				if os.Getenv("RUNLOOM_TEST_POSTGRES_URL") == "" {
 					t.Skip("opt-in PostgreSQL")
 				}
-				b, err = NewPostgresTeam(ctx, os.Getenv("RUNLOOM_TEST_POSTGRES_URL"), "operations_"+uuid.NewString()[:8])
+				b, err = NewPostgresTeam(
+					ctx,
+					os.Getenv("RUNLOOM_TEST_POSTGRES_URL"),
+					"operations_"+uuid.NewString()[:8],
+				)
 			case "mongodb":
 				if os.Getenv("RUNLOOM_TEST_MONGODB_URL") == "" {
 					t.Skip("opt-in MongoDB")
 				}
-				b, err = NewMongoTeam(ctx, os.Getenv("RUNLOOM_TEST_MONGODB_URL"), "runloom_operations_tests", uuid.NewString()+"_")
+				b, err = NewMongoTeam(
+					ctx,
+					os.Getenv("RUNLOOM_TEST_MONGODB_URL"),
+					"runloom_operations_tests",
+					uuid.NewString()+"_",
+				)
 			}
 			require.NoError(t, err)
 			defer b.Close(ctx)

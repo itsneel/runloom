@@ -20,7 +20,31 @@ func TestHelmMountedDocuments(t *testing.T) {
 		t.Skip("helm not installed")
 	}
 	for _, production := range []bool{false, true} {
-		args := []string{"template", "config-test", "charts/runloom", "--show-only", "templates/configmap.yaml", "--set", "consumer.provisioning.enabled=true", "--set", "consumer.provisioning.adminURL=http://keycloak:8080/auth", "--set", "consumer.provisioning.existingSecret=provisioner", "--set", "llm.existingSecret=llm-key", "--set", "llm.pricingConfigMap=prices", "--set", "email.enabled=true", "--set", "email.host=smtp.example.test", "--set", "email.username=sender", "--set", "email.existingSecret=smtp"}
+		args := []string{
+			"template",
+			"config-test",
+			"charts/runloom",
+			"--show-only",
+			"templates/configmap.yaml",
+			"--set",
+			"consumer.provisioning.enabled=true",
+			"--set",
+			"consumer.provisioning.adminURL=http://keycloak:8080/auth",
+			"--set",
+			"consumer.provisioning.existingSecret=provisioner",
+			"--set",
+			"llm.existingSecret=llm-key",
+			"--set",
+			"llm.pricingConfigMap=prices",
+			"--set",
+			"email.enabled=true",
+			"--set",
+			"email.host=smtp.example.test",
+			"--set",
+			"email.username=sender",
+			"--set",
+			"email.existingSecret=smtp",
+		}
 		if production {
 			args = append(args, "-f", "charts/runloom/values-production.yaml")
 		}
@@ -51,7 +75,9 @@ func TestHelmMountedDocuments(t *testing.T) {
 				if component == "api" && Value("RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE") == "" {
 					t.Fatal("API provisioning setting missing")
 				}
-				if component == "worker" && (Value("RUNLOOM_SMTP_PASSWORD_FILE") == "" || Value("RUNLOOM_LLM_PRICING_FILE") == "") {
+				if component == "worker" &&
+					(Value("RUNLOOM_SMTP_PASSWORD_FILE") == "" ||
+						Value("RUNLOOM_LLM_PRICING_FILE") == "") {
 					t.Fatal("worker feature settings missing")
 				}
 			}
@@ -67,10 +93,42 @@ func TestComposeMountedDocuments(t *testing.T) {
 		t.Skip("docker not installed")
 	}
 	for _, profile := range []string{"local", "fresh"} {
-		args := []string{"compose", "--project-directory", ".", "--env-file", "deploy/" + profile + ".env", "-f", "compose/compose.yaml", "-f", "compose/compose.local.yaml", "-f", "compose/compose.secrets.yaml", "-f", "compose/compose.consumer.yaml", "-f", "compose/compose.email.yaml", "-f", "compose/compose.pricing.yaml", "--profile", "local-setup", "config", "--format", "json"}
+		args := []string{
+			"compose",
+			"--project-directory",
+			".",
+			"--env-file",
+			"deploy/" + profile + ".env",
+			"-f",
+			"compose/compose.yaml",
+			"-f",
+			"compose/compose.local.yaml",
+			"-f",
+			"compose/compose.secrets.yaml",
+			"-f",
+			"compose/compose.consumer.yaml",
+			"-f",
+			"compose/compose.email.yaml",
+			"-f",
+			"compose/compose.pricing.yaml",
+			"--profile",
+			"local-setup",
+			"config",
+			"--format",
+			"json",
+		}
 		cmd := exec.Command("docker", args...)
 		cmd.Dir = "../../../.."
-		cmd.Env = append(os.Environ(), "RUNLOOM_SECRETS_KEY_PATH=/private/test-key", "RUNLOOM_SECRETS_KEY_GID=1234", "RUNLOOM_PROVISIONER_SECRET_GID=2345", "RUNLOOM_PROVISIONER_SECRET_PATH=/private/test-provisioner", "RUNLOOM_EMAIL_CONFIG_PATH=./compose/config/email.example.yaml", "RUNLOOM_SMTP_PASSWORD_PATH=/private/test-smtp", "RUNLOOM_LLM_PRICING_PATH=/private/test-prices")
+		cmd.Env = append(
+			os.Environ(),
+			"RUNLOOM_SECRETS_KEY_PATH=/private/test-key",
+			"RUNLOOM_SECRETS_KEY_GID=1234",
+			"RUNLOOM_PROVISIONER_SECRET_GID=2345",
+			"RUNLOOM_PROVISIONER_SECRET_PATH=/private/test-provisioner",
+			"RUNLOOM_EMAIL_CONFIG_PATH=./compose/config/email.example.yaml",
+			"RUNLOOM_SMTP_PASSWORD_PATH=/private/test-smtp",
+			"RUNLOOM_LLM_PRICING_PATH=/private/test-prices",
+		)
 		output, err := cmd.Output()
 		if err != nil {
 			t.Fatal("Compose rendering failed; output omitted")
@@ -132,7 +190,7 @@ func verifyDeploymentDocument(t *testing.T, documents []string) {
 	}
 	dir := t.TempDir()
 	credential := filepath.Join(dir, "db")
-	if err := os.WriteFile(credential, []byte("synthetic-test-connection"), 0600); err != nil {
+	if err := os.WriteFile(credential, []byte("synthetic-test-connection"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if values["RUNLOOM_DATABASE_URL_FILE"] == "" {

@@ -57,11 +57,20 @@ func New(ctx context.Context, c Config) *Verifier {
 		client = &http.Client{Timeout: 5 * time.Second}
 	}
 	ctx = oidc.ClientContext(ctx, client)
-	return &Verifier{config: c, verifier: oidc.NewVerifier(c.Issuer, oidc.NewRemoteKeySet(ctx, c.JWKSURL), &oidc.Config{ClientID: c.Audience, SupportedSigningAlgs: []string{"RS256"}})}
+	return &Verifier{
+		config: c,
+		verifier: oidc.NewVerifier(
+			c.Issuer,
+			oidc.NewRemoteKeySet(ctx, c.JWKSURL),
+			&oidc.Config{ClientID: c.Audience, SupportedSigningAlgs: []string{"RS256"}},
+		),
+	}
 }
 
 func (v *Verifier) Verify(ctx context.Context, raw string) (Identity, error) {
-	if v.config.Issuer == "" || v.config.Audience == "" || v.config.JWKSURL == "" || len(raw) == 0 || len(raw) > 16384 {
+	if v.config.Issuer == "" || v.config.Audience == "" || v.config.JWKSURL == "" ||
+		len(raw) == 0 ||
+		len(raw) > 16384 {
 		return Identity{}, ErrInvalidToken
 	}
 	token, err := v.verifier.Verify(ctx, raw)
@@ -81,7 +90,8 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (Identity, error) {
 		ACR           string `json:"acr"`
 		AuthTime      int64  `json:"auth_time"`
 	}
-	if token.Claims(&c) != nil || token.Subject == "" || c.Type != "Bearer" || c.Client == "" || c.NotBefore > time.Now().Unix() {
+	if token.Claims(&c) != nil || token.Subject == "" || c.Type != "Bearer" || c.Client == "" ||
+		c.NotBefore > time.Now().Unix() {
 		return Identity{}, ErrInvalidToken
 	}
 	switch v.config.Kind {
@@ -89,10 +99,14 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (Identity, error) {
 		if v.config.RequiredACR != "" && c.ACR != v.config.RequiredACR {
 			return Identity{}, ErrInvalidToken
 		}
-		if v.config.MaxAuthAge < 0 || (v.config.MaxAuthAge > 0 && (c.AuthTime <= 0 || c.AuthTime > time.Now().Unix() || time.Since(time.Unix(c.AuthTime, 0)) > v.config.MaxAuthAge)) {
+		if v.config.MaxAuthAge < 0 ||
+			(v.config.MaxAuthAge > 0 && (c.AuthTime <= 0 || c.AuthTime > time.Now().Unix() ||
+				time.Since(time.Unix(c.AuthTime, 0)) > v.config.MaxAuthAge)) {
 			return Identity{}, ErrInvalidToken
 		}
-		if v.config.ClientID == "" || c.Client != v.config.ClientID || !c.EmailVerified || strings.TrimSpace(c.Email) == "" || c.Kind != "" {
+		if v.config.ClientID == "" || c.Client != v.config.ClientID || !c.EmailVerified ||
+			strings.TrimSpace(c.Email) == "" ||
+			c.Kind != "" {
 			return Identity{}, ErrInvalidToken
 		}
 	case ServiceAccount:
@@ -102,7 +116,15 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (Identity, error) {
 	default:
 		return Identity{}, ErrInvalidToken
 	}
-	return Identity{Subject: token.Subject, ClientID: c.Client, Email: strings.ToLower(strings.TrimSpace(c.Email)), Name: c.Name, Generation: c.Generation, Scopes: strings.Fields(c.Scope), Kind: v.config.Kind}, nil
+	return Identity{
+		Subject:    token.Subject,
+		ClientID:   c.Client,
+		Email:      strings.ToLower(strings.TrimSpace(c.Email)),
+		Name:       c.Name,
+		Generation: c.Generation,
+		Scopes:     strings.Fields(c.Scope),
+		Kind:       v.config.Kind,
+	}, nil
 }
 
 // Bearer extracts a single, bounded Authorization bearer token. It never trusts

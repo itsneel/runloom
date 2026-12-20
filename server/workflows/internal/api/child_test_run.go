@@ -5,10 +5,11 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
+	"go.temporal.io/sdk/client"
+
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"go.temporal.io/sdk/client"
 )
 
 // The gateway requires a verified editor/admin in the selected team. This is
@@ -24,13 +25,21 @@ func (s *Server) testWorkflow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.Definition == nil && body.Version < 1 {
-		writeError(w, 422, fmt.Errorf("provide a draft definition snapshot, or a published child version >= 1"))
+		writeError(
+			w,
+			422,
+			fmt.Errorf("provide a draft definition snapshot, or a published child version >= 1"),
+		)
 		return
 	}
 	version := body.Version
 	if body.Definition != nil {
 		if body.Version != 0 || body.Definition.ID != r.PathValue("id") {
-			writeError(w, 422, fmt.Errorf("supply a matching draft definition without a published version"))
+			writeError(
+				w,
+				422,
+				fmt.Errorf("supply a matching draft definition without a published version"),
+			)
 			return
 		}
 		version = 0
@@ -62,11 +71,26 @@ func (s *Server) testWorkflow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(value.ExternalSignals()) != 0 {
-		writeError(w, 422, fmt.Errorf("external-only signals require a service account with runs:signal. To test this draft, save it and start version 0 through the consumer API with draft access"))
+		writeError(
+			w,
+			422,
+			fmt.Errorf(
+				"external-only signals require a service account with runs:signal. To test "+
+					"this draft, save it and start version 0 through the consumer API with "+
+					"draft access",
+			),
+		)
 		return
 	}
 	if value.RequiresCallbackFiles() {
-		writeError(w, 422, fmt.Errorf("this workflow requires a file callback. Test version 0 through the consumer API with a service account granted draft access and runs:callback"))
+		writeError(
+			w,
+			422,
+			fmt.Errorf(
+				"this workflow requires a file callback. Test version 0 through the "+
+					"consumer API with a service account granted draft access and runs:callback",
+			),
+		)
 		return
 	}
 	if body.Input == nil {
@@ -84,15 +108,47 @@ func (s *Server) testWorkflow(w http.ResponseWriter, r *http.Request) {
 	input.IsTest, input.Source = true, source
 	id := input.TeamID + "-test-" + uuid.NewString()
 	tagRun(&input, id, source, true)
-	run, err := s.temporal.ExecuteWorkflow(r.Context(), client.StartWorkflowOptions{ID: id, TaskQueue: s.taskQueue, TypedSearchAttributes: input.Metadata.SearchAttributes()}, model.WorkflowType(workflowType, input), input)
+	run, err := s.temporal.ExecuteWorkflow(
+		r.Context(),
+		client.StartWorkflowOptions{
+			ID:                    id,
+			TaskQueue:             s.taskQueue,
+			TypedSearchAttributes: input.Metadata.SearchAttributes(),
+		},
+		model.WorkflowType(workflowType, input),
+		input,
+	)
 	if err != nil {
 		writeError(w, 502, fmt.Errorf("Temporal rejected the workflow test: %w", err))
 		return
 	}
-	if err := s.recordStarted(store.RunRecord{MCPTestOwner: mcpTestOwner(r), Metadata: input.Metadata, WorkflowID: run.GetID(), TemporalRunID: run.GetRunID(), DefinitionID: value.ID, DefinitionVersion: value.Version, TriggerType: source, Input: body.Input, TemporalStatus: "running"}, requestActor(r, "studio-user")); err != nil {
+	if err := s.recordStarted(
+		store.RunRecord{
+			MCPTestOwner:      mcpTestOwner(r),
+			Metadata:          input.Metadata,
+			WorkflowID:        run.GetID(),
+			TemporalRunID:     run.GetRunID(),
+			DefinitionID:      value.ID,
+			DefinitionVersion: value.Version,
+			TriggerType:       source,
+			Input:             body.Input,
+			TemporalStatus:    "running",
+		},
+		requestActor(r, "studio-user"),
+	); err != nil {
 		_ = s.temporal.CancelWorkflow(r.Context(), run.GetID(), run.GetRunID())
 		writeError(w, 503, fmt.Errorf("persist workflow test start: %w", err))
 		return
 	}
-	writeJSON(w, 201, map[string]any{"workflow_id": run.GetID(), "run_id": run.GetRunID(), "definition_id": value.ID, "definition_version": value.Version, "is_test": true})
+	writeJSON(
+		w,
+		201,
+		map[string]any{
+			"workflow_id":        run.GetID(),
+			"run_id":             run.GetRunID(),
+			"definition_id":      value.ID,
+			"definition_version": value.Version,
+			"is_test":            true,
+		},
+	)
 }

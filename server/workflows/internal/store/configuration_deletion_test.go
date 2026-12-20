@@ -3,8 +3,9 @@ package store
 import (
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestConfigurationReservationsAndSnapshots(t *testing.T) {
@@ -28,8 +29,18 @@ func verifyConfigurationReservationsAndSnapshots(t *testing.T, first, second Bac
 	_, err = first.BeginConfigurationDelete(ctx)
 	require.ErrorIs(t, err, ErrConfigurationBusy)
 	require.NoError(t, release())
-	d := model.Definition{SchemaVersion: "1.0", ID: "orders", Name: "old draft", Steps: []model.Step{{ID: "done", Type: "end"}}}
-	for _, name := range []string{"obsolete draft", "published one", "published two", "current draft"} {
+	d := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "orders",
+		Name:          "old draft",
+		Steps:         []model.Step{{ID: "done", Type: "end"}},
+	}
+	for _, name := range []string{
+		"obsolete draft",
+		"published one",
+		"published two",
+		"current draft",
+	} {
 		d.Name = name
 		_, err = first.SaveDraft(d)
 		require.NoError(t, err)
@@ -45,5 +56,9 @@ func verifyConfigurationReservationsAndSnapshots(t *testing.T, first, second Bac
 		}
 		return nil
 	}))
-	require.Equal(t, map[int]string{0: "current draft", 1: "published one", 2: "published two"}, versions)
+	require.Equal(
+		t,
+		map[int]string{0: "current draft", 1: "published one", 2: "published two"},
+		versions,
+	)
 }

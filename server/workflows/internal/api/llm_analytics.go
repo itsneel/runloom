@@ -38,7 +38,13 @@ func (g *Gateway) llmAnalytics(w http.ResponseWriter, r *http.Request) {
 	if q.Get("as_of") != "" {
 		asOf, err = time.Parse(time.RFC3339, q.Get("as_of"))
 		if err != nil || asOf.After(now) || now.Sub(asOf) > 24*time.Hour {
-			writeError(w, 400, fmt.Errorf("as_of must be a UTC timestamp within the past 24 hours; refresh the dashboard"))
+			writeError(
+				w,
+				400,
+				fmt.Errorf(
+					"as_of must be a UTC timestamp within the past 24 hours; refresh the dashboard",
+				),
+			)
 			return
 		}
 	}
@@ -59,7 +65,9 @@ func (g *Gateway) llmAnalytics(w http.ResponseWriter, r *http.Request) {
 	if field == "" {
 		field = "cost"
 	}
-	if field != "cost" && field != "name" && field != "tokens" && field != "requests" && field != "runs" && field != "latest" {
+	if field != "cost" && field != "name" && field != "tokens" && field != "requests" &&
+		field != "runs" &&
+		field != "latest" {
 		writeError(w, 400, fmt.Errorf("invalid sort"))
 		return
 	}
@@ -107,7 +115,11 @@ func (g *Gateway) llmAnalytics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(names) > 100 {
-		writeError(w, 422, fmt.Errorf("select a team; analytics supports at most 100 teams per request"))
+		writeError(
+			w,
+			422,
+			fmt.Errorf("select a team; analytics supports at most 100 teams per request"),
+		)
 		return
 	}
 	entries := []usage.Entry{}
@@ -121,16 +133,32 @@ func (g *Gateway) llmAnalytics(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 503, fmt.Errorf("cost analytics unavailable; retry"))
 			return
 		}
-		filter := usage.Filter{All: true, StartedFrom: window.PreviousFrom.Format("2006-01-02T15:04:05"), StartedBefore: window.Until.Format("2006-01-02T15:04:05"), Limit: 1000}
+		filter := usage.Filter{
+			All:           true,
+			StartedFrom:   window.PreviousFrom.Format("2006-01-02T15:04:05"),
+			StartedBefore: window.Until.Format("2006-01-02T15:04:05"),
+			Limit:         1000,
+		}
 		for {
 			batch, err := tenant.backend.QueryUsage(ctx, filter)
 			if err != nil {
-				writeError(w, 503, fmt.Errorf("cost analytics unavailable; no partial totals returned"))
+				writeError(
+					w,
+					503,
+					fmt.Errorf("cost analytics unavailable; no partial totals returned"),
+				)
 				return
 			}
 			scanned += len(batch)
 			if scanned > analyticsRequestLimit {
-				writeError(w, 422, fmt.Errorf("too many recorded requests; choose a shorter period or one team (50,000 request limit including comparison period)"))
+				writeError(
+					w,
+					422,
+					fmt.Errorf(
+						"too many recorded requests; choose a shorter period or one team "+
+							"(50,000 request limit including comparison period)",
+					),
+				)
 				return
 			}
 			for _, entry := range batch {
@@ -190,8 +218,34 @@ func (g *Gateway) llmAnalytics(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := ctx.Err(); err != nil {
-		writeError(w, 503, fmt.Errorf("cost analytics timed out; choose a shorter period or one team"))
+		writeError(
+			w,
+			503,
+			fmt.Errorf("cost analytics timed out; choose a shorter period or one team"),
+		)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"window": result.Window, "currency": "USD", "timezone": "UTC", "summary": result.Summary, "previous": result.Previous, "trend": result.Trend, "rows": rows[start:end], "total_rows": count, "page": page, "page_size": 50, "group": group, "sort": field, "direction": direction, "allowed_teams": allowed, "scope": "authorized_teams_direct_requests", "recorded_requests_only": true, "as_of": window.Until})
+	writeJSON(
+		w,
+		200,
+		map[string]any{
+			"window":                 result.Window,
+			"currency":               "USD",
+			"timezone":               "UTC",
+			"summary":                result.Summary,
+			"previous":               result.Previous,
+			"trend":                  result.Trend,
+			"rows":                   rows[start:end],
+			"total_rows":             count,
+			"page":                   page,
+			"page_size":              50,
+			"group":                  group,
+			"sort":                   field,
+			"direction":              direction,
+			"allowed_teams":          allowed,
+			"scope":                  "authorized_teams_direct_requests",
+			"recorded_requests_only": true,
+			"as_of":                  window.Until,
+		},
+	)
 }

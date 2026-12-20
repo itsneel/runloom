@@ -13,17 +13,20 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"github.com/itsneel/runloom/runloom-operator/internal/kube"
 	"math/big"
 	"slices"
 	"strconv"
 	"time"
+
+	"github.com/itsneel/runloom/runloom-operator/internal/kube"
 )
 
 const day = 24 * time.Hour
 
-type material map[string][]byte
-type secret = kube.Secret
+type (
+	material map[string][]byte
+	secret   = kube.Secret
+)
 
 type store interface {
 	read(string) (secret, error)
@@ -45,9 +48,11 @@ func issue(name string, now time.Time, days int, ca *tls.Certificate) ([]byte, [
 	if err != nil {
 		return nil, nil, err
 	}
-	tmpl := &x509.Certificate{SerialNumber: serial, Subject: pkix.Name{CommonName: name},
+	tmpl := &x509.Certificate{
+		SerialNumber: serial, Subject: pkix.Name{CommonName: name},
 		NotBefore: now.Add(-5 * time.Minute), NotAfter: now.Add(time.Duration(days) * day),
-		KeyUsage: x509.KeyUsageDigitalSignature, BasicConstraintsValid: true}
+		KeyUsage: x509.KeyUsageDigitalSignature, BasicConstraintsValid: true,
+	}
 	parent, signer := tmpl, key
 	if ca == nil {
 		tmpl.IsCA = true
@@ -57,7 +62,10 @@ func issue(name string, now time.Time, days int, ca *tls.Certificate) ([]byte, [
 		parent = ca.Leaf
 		signer = ca.PrivateKey.(*ecdsa.PrivateKey)
 		tmpl.DNSNames = []string{name}
-		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}
+		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{
+			x509.ExtKeyUsageServerAuth,
+			x509.ExtKeyUsageClientAuth,
+		}
 		if parent.NotAfter.Before(tmpl.NotAfter) {
 			tmpl.NotAfter = parent.NotAfter
 		}
@@ -70,7 +78,11 @@ func issue(name string, now time.Time, days int, ca *tls.Certificate) ([]byte, [
 	if err != nil {
 		return nil, nil, err
 	}
-	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: raw}), nil
+	return pem.EncodeToMemory(
+			&pem.Block{Type: "CERTIFICATE", Bytes: der},
+		), pem.EncodeToMemory(
+			&pem.Block{Type: "PRIVATE KEY", Bytes: raw},
+		), nil
 }
 
 func authority(data material, prefix string) (tls.Certificate, error) {
@@ -85,8 +97,12 @@ func authority(data material, prefix string) (tls.Certificate, error) {
 }
 
 func (p policy) reconcile(s store, now time.Time) error {
-	if p.renewDays < 1 || p.renewDays >= p.leafDays || p.caDays <= p.leafDays+p.renewDays || p.caDays > 36500 {
-		return errors.New("require 0 < renewBeforeDays < certificateValidityDays and caValidityDays > certificateValidityDays + renewBeforeDays")
+	if p.renewDays < 1 || p.renewDays >= p.leafDays || p.caDays <= p.leafDays+p.renewDays ||
+		p.caDays > 36500 {
+		return errors.New(
+			"require 0 < renewBeforeDays < certificateValidityDays and caValidityDays > " +
+				"certificateValidityDays + renewBeforeDays",
+		)
 	}
 	root := p.prefix + "-mtls-ca"
 	ca, err := s.read(root)
@@ -188,7 +204,13 @@ func (p policy) reconcile(s store, now time.Time) error {
 	return nil
 }
 
-func (p policy) ensureLeaf(s store, role string, ca tls.Certificate, bundle []byte, now time.Time) error {
+func (p policy) ensureLeaf(
+	s store,
+	role string,
+	ca tls.Certificate,
+	bundle []byte,
+	now time.Time,
+) error {
 	name := p.prefix + "-" + role
 	id := p.prefix + "-mtls-" + role
 	item, err := s.read(id)
@@ -196,15 +218,20 @@ func (p policy) ensureLeaf(s store, role string, ca tls.Certificate, bundle []by
 		return err
 	}
 	pair, err := tls.X509KeyPair(item.Data["tls.crt"], item.Data["tls.key"])
-	if err != nil || pair.Leaf == nil || pair.Leaf.VerifyHostname(name) != nil || pair.Leaf.CheckSignatureFrom(ca.Leaf) != nil ||
-		now.Before(pair.Leaf.NotBefore) || !pair.Leaf.NotAfter.After(now.Add(time.Duration(p.renewDays)*day)) ||
+	if err != nil || pair.Leaf == nil || pair.Leaf.VerifyHostname(name) != nil ||
+		pair.Leaf.CheckSignatureFrom(ca.Leaf) != nil ||
+		now.Before(pair.Leaf.NotBefore) ||
+		!pair.Leaf.NotAfter.After(now.Add(time.Duration(p.renewDays)*day)) ||
 		pair.Leaf.NotAfter.After(now.Add(time.Duration(p.leafDays)*day)) {
 		cert, key, err := issue(name, now, p.leafDays, &ca)
 		if err != nil {
 			return err
 		}
 		item.Data = material{"tls.crt": cert, "tls.key": key}
-	} else if bytes.Equal(item.Data["ca.crt"], bundle) {
+	} else if bytes.Equal(
+		item.Data["ca.crt"],
+		bundle,
+	) {
 		return nil
 	}
 	item.Data["ca.crt"] = bundle

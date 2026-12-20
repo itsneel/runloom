@@ -7,9 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"go.temporal.io/sdk/client"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"go.temporal.io/sdk/client"
 )
 
 func (g *Gateway) scheduleRouting() {
@@ -56,7 +57,9 @@ func (g *Gateway) scheduleRouting() {
 }
 
 func routable(m access.ReviewMember) bool {
-	return m.Role == "reviewer" && !m.Disabled && m.Subject != "" && m.Routing != nil && m.Routing.Available && m.Routing.Capacity > 0
+	return m.Role == "reviewer" && !m.Disabled && m.Subject != "" && m.Routing != nil &&
+		m.Routing.Available &&
+		m.Routing.Capacity > 0
 }
 
 func assignee(roster map[string]access.ReviewMember, t reviewTask, load map[string]int) string {
@@ -79,14 +82,21 @@ func assignee(roster map[string]access.ReviewMember, t reviewTask, load map[stri
 		if load[m.Subject] >= m.Routing.Capacity {
 			rank = 3
 		}
-		if rank < bestRank || rank == bestRank && (load[m.Subject] < load[best] || load[m.Subject] == load[best] && m.Subject < best) {
+		if rank < bestRank ||
+			rank == bestRank &&
+				(load[m.Subject] < load[best] || load[m.Subject] == load[best] &&
+					m.Subject < best) {
 			best, bestRank = m.Subject, rank
 		}
 	}
 	return best
 }
 
-func (s *Server) routeTasks(ctx context.Context, roster map[string]access.ReviewMember, now time.Time) error {
+func (s *Server) routeTasks(
+	ctx context.Context,
+	roster map[string]access.ReviewMember,
+	now time.Time,
+) error {
 	load := map[string]int{}
 	var tasks []reviewTask
 	after := ""
@@ -108,10 +118,22 @@ func (s *Server) routeTasks(ctx context.Context, roster map[string]access.Review
 					load[gate.ClaimedBy]++
 					continue
 				}
-				if expiry, err := time.Parse(time.RFC3339Nano, gate.ExpiresAt); err == nil && !now.Before(expiry) {
+				if expiry, err := time.Parse(
+					time.RFC3339Nano,
+					gate.ExpiresAt,
+				); err == nil &&
+					!now.Before(expiry) {
 					continue
 				}
-				tasks = append(tasks, reviewTask{Workflow: row.WorkflowID, Run: row.TemporalRunID, ApprovalGate: gate, Tags: row.Tags})
+				tasks = append(
+					tasks,
+					reviewTask{
+						Workflow:     row.WorkflowID,
+						Run:          row.TemporalRunID,
+						ApprovalGate: gate,
+						Tags:         row.Tags,
+					},
+				)
 			}
 		}
 		if len(rows) < 100 {
@@ -133,12 +155,28 @@ func (s *Server) routeTasks(ctx context.Context, roster map[string]access.Review
 		if actor == "" {
 			continue
 		}
-		cmd := model.ReviewCommand{Actor: actor, TaskID: t.TaskID, Group: t.Group, Operation: "route", Lease: t.ClaimUntil}
+		cmd := model.ReviewCommand{
+			Actor:     actor,
+			TaskID:    t.TaskID,
+			Group:     t.Group,
+			Operation: "route",
+			Lease:     t.ClaimUntil,
+		}
 		cmd.Fingerprint = hashValue(cmd)
 		// All replicas arbitrate the same unclaimed lease in Temporal.
 		id := "route-" + hashValue([]string{t.TaskID, t.Group, t.ClaimUntil})
 		job, stop := context.WithTimeout(ctx, 3*time.Second)
-		h, err := s.temporal.UpdateWorkflow(job, client.UpdateWorkflowOptions{WorkflowID: t.Workflow, RunID: t.Run, UpdateID: id, UpdateName: "review-task", Args: []any{cmd}, WaitForStage: client.WorkflowUpdateStageCompleted})
+		h, err := s.temporal.UpdateWorkflow(
+			job,
+			client.UpdateWorkflowOptions{
+				WorkflowID:   t.Workflow,
+				RunID:        t.Run,
+				UpdateID:     id,
+				UpdateName:   "review-task",
+				Args:         []any{cmd},
+				WaitForStage: client.WorkflowUpdateStageCompleted,
+			},
+		)
 		var result model.ReviewResult
 		if err == nil {
 			err = h.Get(job, &result)

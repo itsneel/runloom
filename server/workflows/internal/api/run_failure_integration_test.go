@@ -9,15 +9,16 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/worker"
+
 	"github.com/itsneel/runloom/workflows/internal/activities"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/engine"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/protection"
-	"github.com/stretchr/testify/require"
-	"go.temporal.io/sdk/activity"
-	"go.temporal.io/sdk/client"
-	"go.temporal.io/sdk/worker"
 )
 
 // Opt in because crossing the former response-header ceiling takes 31 seconds.
@@ -46,13 +47,35 @@ func TestLiveHTTPAttemptAndFailure(t *testing.T) {
 	queue := "http-test-" + uuid.NewString()
 	w := worker.New(c, queue, worker.Options{})
 	w.RegisterWorkflow(engine.RunloomWorkflow)
-	w.RegisterActivityWithOptions((&activities.HTTP{}).Call, activity.RegisterOptions{Name: "runloom.internal.http"})
+	w.RegisterActivityWithOptions(
+		(&activities.HTTP{}).Call,
+		activity.RegisterOptions{Name: "runloom.internal.http"},
+	)
 	require.NoError(t, w.Start())
 	defer w.Stop()
 	for _, seconds := range []int{1, 45} {
-		d, err := definition.Normalize(model.Definition{SchemaVersion: "1.0", ID: "slow-api", Name: "HTTP deadline", Steps: []model.Step{{ID: "fetch", Type: "http", TimeoutSeconds: &seconds, HTTP: &model.HTTPRequest{Method: "GET", URL: server.URL}}}})
+		d, err := definition.Normalize(
+			model.Definition{
+				SchemaVersion: "1.0",
+				ID:            "slow-api",
+				Name:          "HTTP deadline",
+				Steps: []model.Step{
+					{
+						ID:             "fetch",
+						Type:           "http",
+						TimeoutSeconds: &seconds,
+						HTTP:           &model.HTTPRequest{Method: "GET", URL: server.URL},
+					},
+				},
+			},
+		)
 		require.NoError(t, err)
-		run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{TaskQueue: queue, ID: uuid.NewString()}, engine.RunloomWorkflow, model.RunInput{Definition: d})
+		run, err := c.ExecuteWorkflow(
+			ctx,
+			client.StartWorkflowOptions{TaskQueue: queue, ID: uuid.NewString()},
+			engine.RunloomWorkflow,
+			model.RunInput{Definition: d},
+		)
 		require.NoError(t, err)
 		err = run.Get(ctx, nil)
 		if seconds == 45 {

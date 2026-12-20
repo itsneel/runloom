@@ -9,10 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/authoring"
-	"github.com/itsneel/runloom/workflows/internal/definition"
-	"github.com/itsneel/runloom/workflows/internal/engine"
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/stretchr/testify/require"
 	enumspb "go.temporal.io/api/enums/v1"
@@ -20,6 +16,11 @@ import (
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
+
+	"github.com/itsneel/runloom/workflows/internal/authoring"
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/engine"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func buildingSample(t *testing.T) model.Definition {
@@ -42,8 +43,18 @@ func buildingSample(t *testing.T) model.Definition {
 func TestBuildingSampleAndAuthoring(t *testing.T) {
 	d := buildingSample(t)
 	scope := authoring.Context{RootID: "parent"}
-	root := model.Definition{SchemaVersion: "1.0", ID: "parent", Name: "Parent", Steps: []model.Step{}}
-	updated, child, err := authoring.Build(root, scope, "child-data", authoring.Proposal{Name: "Prepare data", Steps: d.Steps})
+	root := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "parent",
+		Name:          "Parent",
+		Steps:         []model.Step{},
+	}
+	updated, child, err := authoring.Build(
+		root,
+		scope,
+		"child-data",
+		authoring.Proposal{Name: "Prepare data", Steps: d.Steps},
+	)
 	require.NoError(t, err)
 	require.Equal(t, "child", child.Kind)
 	require.Equal(t, "child-data", updated.Steps[0].DefinitionID)
@@ -68,15 +79,22 @@ func TestBuildingLiveReplay(t *testing.T) {
 	d := buildingSample(t)
 	// A durable timer per item ensures replay crosses workflow tasks, not just
 	// one synchronous in-memory evaluation.
-	d.Steps[1].Branches[0].Steps = append([]model.Step{{ID: "delay", Type: "wait", Seconds: 1}}, d.Steps[1].Branches[0].Steps...)
-	run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: queue, TaskQueue: queue}, engine.RunloomWorkflow, model.RunInput{
-		Definition: d,
-		Input: map[string]any{"customers": []any{
-			map[string]any{"name": "Ada", "active": true},
-			map[string]any{"name": "Grace", "email": "grace@example.test", "active": true},
-			map[string]any{"name": "Inactive", "active": false},
-		}},
-	})
+	d.Steps[1].Branches[0].Steps = append(
+		[]model.Step{{ID: "delay", Type: "wait", Seconds: 1}},
+		d.Steps[1].Branches[0].Steps...)
+	run, err := c.ExecuteWorkflow(
+		ctx,
+		client.StartWorkflowOptions{ID: queue, TaskQueue: queue},
+		engine.RunloomWorkflow,
+		model.RunInput{
+			Definition: d,
+			Input: map[string]any{"customers": []any{
+				map[string]any{"name": "Ada", "active": true},
+				map[string]any{"name": "Grace", "email": "grace@example.test", "active": true},
+				map[string]any{"name": "Inactive", "active": false},
+			}},
+		},
+	)
 	require.NoError(t, err)
 	var result model.RunResult
 	require.NoError(t, run.Get(ctx, &result))
@@ -91,7 +109,13 @@ func TestBuildingLiveReplay(t *testing.T) {
 func replayHistory(t *testing.T, ctx context.Context, c client.Client, run client.WorkflowRun) {
 	t.Helper()
 	history := &historypb.History{}
-	iter := c.GetWorkflowHistory(ctx, run.GetID(), run.GetRunID(), false, enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+	iter := c.GetWorkflowHistory(
+		ctx,
+		run.GetID(),
+		run.GetRunID(),
+		false,
+		enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT,
+	)
 	for iter.HasNext() {
 		event, err := iter.Next()
 		require.NoError(t, err)
@@ -116,16 +140,19 @@ func TestBuildingLiveReplayRecovery(t *testing.T) {
 	queue := "recovery-test-" + uuid.NewString()
 	w := worker.New(c, queue, worker.Options{})
 	w.RegisterWorkflow(engine.RunloomWorkflow)
-	w.RegisterActivityWithOptions(func(_ context.Context, in model.HTTPActivityInput) (map[string]any, error) {
-		switch in.Request.Headers["X-Attempt"] {
-		case "attempt-0":
-			return map[string]any{"status_code": 409}, nil
-		case "attempt-1":
-			return map[string]any{"status_code": 200}, nil
-		default:
-			return nil, fmt.Errorf("unexpected attempt header")
-		}
-	}, activity.RegisterOptions{Name: "runloom.internal.http"})
+	w.RegisterActivityWithOptions(
+		func(_ context.Context, in model.HTTPActivityInput) (map[string]any, error) {
+			switch in.Request.Headers["X-Attempt"] {
+			case "attempt-0":
+				return map[string]any{"status_code": 409}, nil
+			case "attempt-1":
+				return map[string]any{"status_code": 200}, nil
+			default:
+				return nil, fmt.Errorf("unexpected attempt header")
+			}
+		},
+		activity.RegisterOptions{Name: "runloom.internal.http"},
+	)
 	require.NoError(t, w.Start())
 	defer w.Stop()
 	for _, tc := range []struct {
@@ -133,11 +160,59 @@ func TestBuildingLiveReplayRecovery(t *testing.T) {
 		limit int
 	}{{"resolved", 3}, {"exhausted", 1}} {
 		t.Run(tc.name, func(t *testing.T) {
-			call := model.Step{ID: "claim", Type: "http", HTTP: &model.HTTPRequest{Method: "POST", URL: "https://example.com/claim", Headers: map[string]string{"X-Attempt": "attempt-${loop.index}"}, HandledStatuses: []int{409}}}
-			poll := model.Step{ID: "poll", Type: "repeat", Repeat: &model.Repeat{MaxIterations: tc.limit, WaitSeconds: 1, Until: &model.ConditionExpression{Left: "${steps.claim.output.status_code}", Operator: "equals", Right: 200}, Output: "${steps.claim.output.status_code}"}, Branches: []model.Branch{{ID: "body", Steps: []model.Step{call}}}}
-			d, err := definition.Normalize(model.Definition{SchemaVersion: "1.0", ID: "guard-test", Name: "Recovery", Steps: []model.Step{{ID: "protect", Type: "guard", Branches: []model.Branch{{ID: "body", Steps: []model.Step{poll}}, {ID: "on_error", Steps: []model.Step{{ID: "cleanup", Type: "wait", Seconds: 1}}}}}}, Output: "${steps.poll.output}"})
+			call := model.Step{
+				ID:   "claim",
+				Type: "http",
+				HTTP: &model.HTTPRequest{
+					Method:          "POST",
+					URL:             "https://example.com/claim",
+					Headers:         map[string]string{"X-Attempt": "attempt-${loop.index}"},
+					HandledStatuses: []int{409},
+				},
+			}
+			poll := model.Step{
+				ID:   "poll",
+				Type: "repeat",
+				Repeat: &model.Repeat{
+					MaxIterations: tc.limit,
+					WaitSeconds:   1,
+					Until: &model.ConditionExpression{
+						Left:     "${steps.claim.output.status_code}",
+						Operator: "equals",
+						Right:    200,
+					},
+					Output: "${steps.claim.output.status_code}",
+				},
+				Branches: []model.Branch{{ID: "body", Steps: []model.Step{call}}},
+			}
+			d, err := definition.Normalize(
+				model.Definition{
+					SchemaVersion: "1.0",
+					ID:            "guard-test",
+					Name:          "Recovery",
+					Steps: []model.Step{
+						{
+							ID:   "protect",
+							Type: "guard",
+							Branches: []model.Branch{
+								{ID: "body", Steps: []model.Step{poll}},
+								{
+									ID:    "on_error",
+									Steps: []model.Step{{ID: "cleanup", Type: "wait", Seconds: 1}},
+								},
+							},
+						},
+					},
+					Output: "${steps.poll.output}",
+				},
+			)
 			require.NoError(t, err)
-			run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: queue + "-" + tc.name, TaskQueue: queue}, engine.RunloomWorkflow, model.RunInput{Definition: d})
+			run, err := c.ExecuteWorkflow(
+				ctx,
+				client.StartWorkflowOptions{ID: queue + "-" + tc.name, TaskQueue: queue},
+				engine.RunloomWorkflow,
+				model.RunInput{Definition: d},
+			)
 			require.NoError(t, err)
 			var result model.RunResult
 			err = run.Get(ctx, &result)
@@ -145,7 +220,11 @@ func TestBuildingLiveReplayRecovery(t *testing.T) {
 				require.ErrorContains(t, err, "IterationLimit")
 			} else {
 				require.NoError(t, err)
-				require.Equal(t, map[string]any{"iterations": float64(2), "result": float64(200)}, result.Output)
+				require.Equal(
+					t,
+					map[string]any{"iterations": float64(2), "result": float64(200)},
+					result.Output,
+				)
 			}
 			replayHistory(t, ctx, c, run)
 		})
@@ -165,12 +244,18 @@ func TestBuildingLiveReplayContinueOnError(t *testing.T) {
 	queue := "coe-test-" + uuid.NewString()
 	w := worker.New(c, queue, worker.Options{})
 	w.RegisterWorkflow(engine.RunloomWorkflow)
-	w.RegisterActivityWithOptions(func(_ context.Context, in model.HTTPActivityInput) (map[string]any, error) {
-		if in.Request.URL == "https://example.com/item/bad" {
-			return nil, fmt.Errorf("upstream failed")
-		}
-		return map[string]any{"status_code": 200, "body": map[string]any{"url": in.Request.URL}}, nil
-	}, activity.RegisterOptions{Name: "runloom.internal.http"})
+	w.RegisterActivityWithOptions(
+		func(_ context.Context, in model.HTTPActivityInput) (map[string]any, error) {
+			if in.Request.URL == "https://example.com/item/bad" {
+				return nil, fmt.Errorf("upstream failed")
+			}
+			return map[string]any{
+				"status_code": 200,
+				"body":        map[string]any{"url": in.Request.URL},
+			}, nil
+		},
+		activity.RegisterOptions{Name: "runloom.internal.http"},
+	)
 	require.NoError(t, w.Start())
 	defer w.Stop()
 
@@ -178,22 +263,50 @@ func TestBuildingLiveReplayContinueOnError(t *testing.T) {
 		SchemaVersion: "1.0", ID: "coe-live", Name: "ContinueOnError",
 		Steps: []model.Step{
 			{
-				ID: "fe", Type: "foreach", ContinueOnError: true,
-				ForEach:  &model.ForEach{Items: []any{"ok", "bad"}, Concurrency: 2, Output: "${steps.call.output.body.url}"},
-				Branches: []model.Branch{{ID: "body", Steps: []model.Step{{ID: "call", Type: "http", HTTP: &model.HTTPRequest{Method: "GET", URL: "https://example.com/item/${loop.item}"}}}}},
+				ID:              "fe",
+				Type:            "foreach",
+				ContinueOnError: true,
+				ForEach: &model.ForEach{
+					Items:       []any{"ok", "bad"},
+					Concurrency: 2,
+					Output:      "${steps.call.output.body.url}",
+				},
+				Branches: []model.Branch{
+					{
+						ID: "body",
+						Steps: []model.Step{
+							{
+								ID:   "call",
+								Type: "http",
+								HTTP: &model.HTTPRequest{
+									Method: "GET",
+									URL:    "https://example.com/item/${loop.item}",
+								},
+							},
+						},
+					},
+				},
 			},
 			{
 				ID: "par", Type: "parallel", ContinueOnError: true,
 				Branches: []model.Branch{
 					{ID: "good", Steps: []model.Step{{ID: "p-ok", Type: "wait", Seconds: 1}}},
-					{ID: "bad", Steps: []model.Step{{ID: "p-bad", Type: "fail", Message: "branch failed"}}},
+					{
+						ID:    "bad",
+						Steps: []model.Step{{ID: "p-bad", Type: "fail", Message: "branch failed"}},
+					},
 				},
 			},
 		},
 		Output: map[string]any{"fe": "${steps.fe.output}", "par": "${steps.par.output}"},
 	})
 	require.NoError(t, err)
-	run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: queue, TaskQueue: queue}, engine.RunloomWorkflow, model.RunInput{Definition: d})
+	run, err := c.ExecuteWorkflow(
+		ctx,
+		client.StartWorkflowOptions{ID: queue, TaskQueue: queue},
+		engine.RunloomWorkflow,
+		model.RunInput{Definition: d},
+	)
 	require.NoError(t, err)
 	var result model.RunResult
 	require.NoError(t, run.Get(ctx, &result))

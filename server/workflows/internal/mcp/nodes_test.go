@@ -5,11 +5,12 @@ import (
 	"os"
 	"testing"
 
+	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/strictjson"
-	"github.com/santhosh-tekuri/jsonschema/v6"
-	"github.com/stretchr/testify/require"
 )
 
 func TestEveryDiscoveredNodeHasAValidExample(t *testing.T) {
@@ -24,7 +25,11 @@ func TestEveryDiscoveredNodeHasAValidExample(t *testing.T) {
 			require.NoError(t, err)
 			require.Contains(t, value.(map[string]any)["expression_examples"], "${run.run_id}")
 			if node.Type == "http" {
-				require.Contains(t, value.(map[string]any)["authoring_hints"].([]string)[0], "response headers")
+				require.Contains(
+					t,
+					value.(map[string]any)["authoring_hints"].([]string)[0],
+					"response headers",
+				)
 			}
 			schema := value.(map[string]any)["schema"]
 			var document, example any
@@ -79,9 +84,10 @@ func TestHTTPSecretHeaderSchemaAndServerParity(t *testing.T) {
 			valid:     true,
 		},
 		{
-			name:      "dynamic_with_allowed_secrets",
-			headerRaw: `{"secret":"${input.api_secret}","prefix":"Bearer ","allowed_secrets":["billing-api-key","orders-api-key"]}`,
-			valid:     true,
+			name: "dynamic_with_allowed_secrets",
+			headerRaw: `{"secret":"${input.api_secret}","prefix":"Bearer ",` +
+				`"allowed_secrets":["billing-api-key","orders-api-key"]}`,
+			valid: true,
 		},
 		{
 			name:      "dynamic_without_allowed_secrets",
@@ -89,9 +95,10 @@ func TestHTTPSecretHeaderSchemaAndServerParity(t *testing.T) {
 			valid:     false,
 		},
 		{
-			name:      "fixed_with_allowed_secrets",
-			headerRaw: `{"secret":"billing-api-key","prefix":"Bearer ","allowed_secrets":["billing-api-key"]}`,
-			valid:     false,
+			name: "fixed_with_allowed_secrets",
+			headerRaw: `{"secret":"billing-api-key","prefix":"Bearer ",` +
+				`"allowed_secrets":["billing-api-key"]}`,
+			valid: false,
 		},
 		{
 			name:      "fixed_with_empty_allowed_secrets",
@@ -119,14 +126,16 @@ func TestHTTPSecretHeaderSchemaAndServerParity(t *testing.T) {
 			valid:     false,
 		},
 		{
-			name:      "dynamic_with_null_entry_in_allowed_secrets",
-			headerRaw: `{"secret":"${input.api_secret}","prefix":"Bearer ","allowed_secrets":["billing-api-key",null]}`,
-			valid:     false,
+			name: "dynamic_with_null_entry_in_allowed_secrets",
+			headerRaw: `{"secret":"${input.api_secret}","prefix":"Bearer ",` +
+				`"allowed_secrets":["billing-api-key",null]}`,
+			valid: false,
 		},
 		{
-			name:      "dynamic_with_bad_identifier",
-			headerRaw: `{"secret":"${input.api_secret}","prefix":"Bearer ","allowed_secrets":["Bad_Name"]}`,
-			valid:     false,
+			name: "dynamic_with_bad_identifier",
+			headerRaw: `{"secret":"${input.api_secret}","prefix":"Bearer ",` +
+				`"allowed_secrets":["Bad_Name"]}`,
+			valid: false,
 		},
 		// Property names are exact: encoding/json alone would read ALLOWED_SECRETS as
 		// allowed_secrets and publish only the last list.
@@ -136,9 +145,10 @@ func TestHTTPSecretHeaderSchemaAndServerParity(t *testing.T) {
 			valid:     false,
 		},
 		{
-			name:      "conflicting_case_allowed_secrets",
-			headerRaw: `{"secret":"${input.choice}","allowed_secrets":["alpha"],"ALLOWED_SECRETS":["beta"]}`,
-			valid:     false,
+			name: "conflicting_case_allowed_secrets",
+			headerRaw: `{"secret":"${input.choice}","allowed_secrets":["alpha"],` +
+				`"ALLOWED_SECRETS":["beta"]}`,
+			valid: false,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -170,7 +180,12 @@ func TestHTTPSecretHeaderSchemaAndServerParity(t *testing.T) {
 		`{"secret":"${input.choice}","allowed_secrets":["alpha"],"allowed_secrets":["beta"]}`,
 	} {
 		var def model.Definition
-		require.ErrorContains(t, json.Unmarshal(secretParityWorkflow(headerRaw), &def), "repeats field", headerRaw)
+		require.ErrorContains(
+			t,
+			json.Unmarshal(secretParityWorkflow(headerRaw), &def),
+			"repeats field",
+			headerRaw,
+		)
 	}
 
 	// The API reads request bodies with strictjson.Decode, which applies the same rule
@@ -185,13 +200,31 @@ func TestHTTPSecretHeaderSchemaAndServerParity(t *testing.T) {
 		schemaSees bool
 	}{
 		{http: `"http":{` + request + `"secret_headers":` + alpha + `}`, valid: true},
-		{http: `"http":{` + request + `"secret_headers":` + alpha + `,"SECRET_HEADERS":` + beta + `}`, schemaSees: true},
-		{http: `"http":{` + request + `"secret_headers":` + alpha + `},"HTTP":{` + request + `"secret_headers":` + beta + `}`, schemaSees: true},
+		{
+			http: `"http":{` + request + `"secret_headers":` + alpha + `,"SECRET_HEADERS":` +
+				beta + `}`,
+			schemaSees: true,
+		},
+		{
+			http: `"http":{` + request + `"secret_headers":` + alpha + `},"HTTP":{` +
+				request + `"secret_headers":` + beta + `}`,
+			schemaSees: true,
+		},
 		{http: `"http":{"method":"POST","URL":"https://api.example.com/jobs"}`, schemaSees: true},
-		{http: `"http":{` + request + `"secret_headers":` + alpha + `,"secret_headers":` + beta + `}`},
-		{http: `"http":{` + request + `"secret_headers":{"Authorization":{"secret":"alpha"},"Authorization":{"secret":"beta"}}}`},
+		{
+			http: `"http":{` + request + `"secret_headers":` + alpha + `,"secret_headers":` + beta +
+				`}`,
+		},
+		{
+			http: `"http":{` + request + `"secret_headers":{"Authorization":{"secret":"alpha"},` +
+				`"Authorization":{"secret":"beta"}}}`,
+		},
 	} {
-		raw := []byte(`{"schema_version":"1.0","id":"secret-parity","name":"Secret parity","kind":"main","trigger":{"type":"manual"},"input_schema":{"type":"object"},"steps":[{"id":"call-api","name":"Call API","type":"http",` + tc.http + `}]}`)
+		raw := []byte(
+			`{"schema_version":"1.0","id":"secret-parity","name":"Secret parity",` +
+				`"kind":"main","trigger":{"type":"manual"},"input_schema":{"type":"object"},` +
+				`"steps":[{"id":"call-api","name":"Call API","type":"http",` + tc.http + `}]}`,
+		)
 		var doc any
 		require.NoError(t, json.Unmarshal(raw, &doc))
 		schemaErr := compiled.Validate(doc)
@@ -208,5 +241,11 @@ func TestHTTPSecretHeaderSchemaAndServerParity(t *testing.T) {
 }
 
 func secretParityWorkflow(headerRaw string) []byte {
-	return []byte(`{"schema_version":"1.0","id":"secret-parity","name":"Secret parity","kind":"main","trigger":{"type":"manual"},"input_schema":{"type":"object"},"steps":[{"id":"call-api","name":"Call API","type":"http","http":{"method":"POST","url":"https://api.example.com/jobs","secret_headers":{"Authorization":` + headerRaw + `}}}]}`)
+	return []byte(
+		`{"schema_version":"1.0","id":"secret-parity","name":"Secret parity",` +
+			`"kind":"main","trigger":{"type":"manual"},"input_schema":{"type":"object"},` +
+			`"steps":[{"id":"call-api","name":"Call API","type":"http",` +
+			`"http":{"method":"POST","url":"https://api.example.com/jobs",` +
+			`"secret_headers":{"Authorization":` + headerRaw + `}}}]}`,
+	)
 }

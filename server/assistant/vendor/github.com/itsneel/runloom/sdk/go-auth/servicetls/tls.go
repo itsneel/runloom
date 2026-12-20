@@ -45,7 +45,13 @@ func (i Identity) load() (*tls.Config, error) {
 	if err := leaf.VerifyHostname(i.Name); err != nil {
 		return nil, err
 	}
-	return &tls.Config{Certificates: []tls.Certificate{pair}, RootCAs: roots, ClientCAs: roots, MinVersion: tls.VersionTLS13, SessionTicketsDisabled: true}, nil
+	return &tls.Config{
+		Certificates:           []tls.Certificate{pair},
+		RootCAs:                roots,
+		ClientCAs:              roots,
+		MinVersion:             tls.VersionTLS13,
+		SessionTicketsDisabled: true,
+	}, nil
 }
 
 type secureTransport struct{ base *http.Transport }
@@ -82,7 +88,10 @@ func (i Identity) Transport(base *http.Transport) http.RoundTripper {
 }
 
 func (i Identity) serverConfig() *tls.Config {
-	return &tls.Config{MinVersion: tls.VersionTLS13, SessionTicketsDisabled: true, ClientAuth: tls.RequireAndVerifyClientCert,
+	return &tls.Config{
+		MinVersion:             tls.VersionTLS13,
+		SessionTicketsDisabled: true,
+		ClientAuth:             tls.RequireAndVerifyClientCert,
 		GetConfigForClient: func(*tls.ClientHelloInfo) (*tls.Config, error) {
 			cfg, err := i.load()
 			if err != nil {
@@ -90,7 +99,8 @@ func (i Identity) serverConfig() *tls.Config {
 			}
 			cfg.ClientAuth = tls.RequireAndVerifyClientCert
 			return cfg, nil
-		}}
+		},
+	}
 }
 
 // Match the authenticated peer to the claimed service before the existing
@@ -100,7 +110,8 @@ func (i Identity) bind(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Runloom-Service") != "" || strings.HasPrefix(r.URL.Path, "/internal/") {
 			role := r.Header.Get("X-Runloom-Service")
-			if role == "" || r.TLS == nil || len(r.TLS.VerifiedChains) == 0 || r.TLS.VerifiedChains[0][0].VerifyHostname(prefix+role) != nil {
+			if role == "" || r.TLS == nil || len(r.TLS.VerifiedChains) == 0 ||
+				r.TLS.VerifiedChains[0][0].VerifyHostname(prefix+role) != nil {
 				http.Error(w, "service identity mismatch", http.StatusForbidden)
 				return
 			}
@@ -126,7 +137,8 @@ func Probe(args []string) (bool, int) {
 	if len(args) == 0 || args[0] != "mtls-probe" {
 		return false, 0
 	}
-	if len(args) != 4 || (args[2] != "8080" && args[2] != "8081") || (args[3] != "/healthz" && args[3] != "/readyz" && args[3] != "/readyz/vault") {
+	if len(args) != 4 || (args[2] != "8080" && args[2] != "8081") ||
+		(args[3] != "/healthz" && args[3] != "/readyz" && args[3] != "/readyz/vault") {
 		return true, 2
 	}
 	cfg, err := Mounted(args[1]).load()
@@ -134,7 +146,13 @@ func Probe(args []string) (bool, int) {
 		return true, 1
 	}
 	cfg.ServerName = args[1]
-	client := http.Client{Transport: &http.Transport{TLSClientConfig: cfg}, Timeout: 4 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := http.Client{
+		Transport: &http.Transport{TLSClientConfig: cfg},
+		Timeout:   4 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 	res, err := client.Get("https://127.0.0.1:" + args[2] + args[3])
 	if err != nil {
 		return true, 1

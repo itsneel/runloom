@@ -15,7 +15,13 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 )
 
-func amazon(ctx context.Context, c Connection, secret, key string, op Operation, limit int64) (Result, error) {
+func amazon(
+	ctx context.Context,
+	c Connection,
+	secret, key string,
+	op Operation,
+	limit int64,
+) (Result, error) {
 	client, err := amazonClient(ctx, c, secret)
 	if err != nil {
 		return Result{}, err
@@ -30,7 +36,10 @@ func amazon(ctx context.Context, c Connection, secret, key string, op Operation,
 	case "read", "write":
 		open := func(name string) (io.ReadCloser, error) {
 			source := path.Join(c.Prefix, name)
-			obj, err := client.GetObject(ctx, &s3.GetObjectInput{Bucket: &c.Container, Key: &source})
+			obj, err := client.GetObject(
+				ctx,
+				&s3.GetObjectInput{Bucket: &c.Container, Key: &source},
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -41,7 +50,10 @@ func amazon(ctx context.Context, c Connection, secret, key string, op Operation,
 			return obj.Body, nil
 		}
 		put := func(body io.ReadSeeker) error {
-			_, err := client.PutObject(ctx, &s3.PutObjectInput{Bucket: &c.Container, Key: &key, Body: body})
+			_, err := client.PutObject(
+				ctx,
+				&s3.PutObjectInput{Bucket: &c.Container, Key: &key, Body: body},
+			)
 			return err
 		}
 		return transfer(ctx, op, limit, open, put)
@@ -50,7 +62,14 @@ func amazon(ctx context.Context, c Connection, secret, key string, op Operation,
 		return result, err
 	default:
 		result.Entries = []string{}
-		pages := s3.NewListObjectsV2Paginator(client, &s3.ListObjectsV2Input{Bucket: &c.Container, Prefix: &key, MaxKeys: aws.Int32(MaxEntries)})
+		pages := s3.NewListObjectsV2Paginator(
+			client,
+			&s3.ListObjectsV2Input{
+				Bucket:  &c.Container,
+				Prefix:  &key,
+				MaxKeys: aws.Int32(MaxEntries),
+			},
+		)
 		for pages.HasMorePages() {
 			out, err := pages.NextPage(ctx)
 			if err != nil {
@@ -68,7 +87,14 @@ func amazon(ctx context.Context, c Connection, secret, key string, op Operation,
 		return result, nil
 	}
 }
-func azure(ctx context.Context, c Connection, secret, key string, op Operation, limit int64) (Result, error) {
+
+func azure(
+	ctx context.Context,
+	c Connection,
+	secret, key string,
+	op Operation,
+	limit int64,
+) (Result, error) {
 	client, err := azureClient(c, secret)
 	if err != nil {
 		return Result{}, err
@@ -98,7 +124,10 @@ func azure(ctx context.Context, c Connection, secret, key string, op Operation, 
 	default:
 		result.Entries = []string{}
 		max := int32(MaxEntries)
-		pages := client.NewListBlobsFlatPager(c.Container, &azblob.ListBlobsFlatOptions{Prefix: &key, MaxResults: &max})
+		pages := client.NewListBlobsFlatPager(
+			c.Container,
+			&azblob.ListBlobsFlatOptions{Prefix: &key, MaxResults: &max},
+		)
 		for pages.More() {
 			out, err := pages.NextPage(ctx)
 			if err != nil {
@@ -108,7 +137,8 @@ func azure(ctx context.Context, c Connection, secret, key string, op Operation, 
 				return result, nil
 			}
 			for _, b := range out.Segment.BlobItems {
-				if b.Name != nil && !result.addEntry(op, strings.TrimPrefix(*b.Name, c.Prefix+"/")) {
+				if b.Name != nil &&
+					!result.addEntry(op, strings.TrimPrefix(*b.Name, c.Prefix+"/")) {
 					return result, nil
 				}
 			}
@@ -130,12 +160,24 @@ func amazonClient(ctx context.Context, c Connection, secret string) (*s3.Client,
 		SecretKey string `json:"secret_access_key"`
 		Token     string `json:"session_token"`
 	}
-	if json.Unmarshal([]byte(secret), &cred) != nil || cred.AccessKey == "" || cred.SecretKey == "" {
+	if json.Unmarshal([]byte(secret), &cred) != nil || cred.AccessKey == "" ||
+		cred.SecretKey == "" {
 		return nil, errors.New("invalid S3 credential")
 	}
-	return s3.New(s3.Options{Region: c.Region, Credentials: aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
-		return aws.Credentials{AccessKeyID: cred.AccessKey, SecretAccessKey: cred.SecretKey, SessionToken: cred.Token}, nil
-	})}), nil
+	return s3.New(
+		s3.Options{
+			Region: c.Region,
+			Credentials: aws.CredentialsProviderFunc(
+				func(context.Context) (aws.Credentials, error) {
+					return aws.Credentials{
+						AccessKeyID:     cred.AccessKey,
+						SecretAccessKey: cred.SecretKey,
+						SessionToken:    cred.Token,
+					}, nil
+				},
+			),
+		},
+	), nil
 }
 
 func azureClient(c Connection, secret string) (*azblob.Client, error) {

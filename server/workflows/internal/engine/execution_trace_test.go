@@ -4,9 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/testsuite"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestExecutionTraceShowsParallelTimingsResolvedPayloadsAndFailure(t *testing.T) {
@@ -20,7 +21,10 @@ func TestExecutionTraceShowsParallelTimingsResolvedPayloadsAndFailure(t *testing
 		{ID: "stop", Type: "fail", Message: "${input.reason}"},
 		{ID: "never", Type: "end"},
 	}}
-	env.ExecuteWorkflow(RunloomWorkflow, model.RunInput{Definition: d, Input: map[string]any{"reason": "invalid order"}})
+	env.ExecuteWorkflow(
+		RunloomWorkflow,
+		model.RunInput{Definition: d, Input: map[string]any{"reason": "invalid order"}},
+	)
 	require.Error(t, env.GetWorkflowError())
 	q, err := env.QueryWorkflow("execution_trace")
 	require.NoError(t, err)

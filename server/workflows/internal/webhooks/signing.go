@@ -20,11 +20,18 @@ type Signing struct {
 }
 
 func DefaultSigning() *Signing {
-	return &Signing{Content: "id_timestamp_body", Encoding: "hex", Header: "Webhook-Signature", Prefix: "sha256="}
+	return &Signing{
+		Content:  "id_timestamp_body",
+		Encoding: "hex",
+		Header:   "Webhook-Signature",
+		Prefix:   "sha256=",
+	}
 }
 
-var signatureHeader = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9-]{0,99}$`)
-var signaturePrefix = regexp.MustCompile(`^[!-~]{0,32}$`)
+var (
+	signatureHeader = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9-]{0,99}$`)
+	signaturePrefix = regexp.MustCompile(`^[!-~]{0,32}$`)
+)
 
 func (s *Signing) validate() error {
 	if s == nil {
@@ -42,11 +49,31 @@ func (s *Signing) validate() error {
 		return errors.New("invalid webhook signature prefix")
 	}
 	h := strings.ToLower(s.Header)
-	if !signatureHeader.MatchString(s.Header) || strings.HasPrefix(h, "x-runloom-") || strings.HasPrefix(h, "proxy-") || strings.HasPrefix(h, "sec-") {
+	if !signatureHeader.MatchString(s.Header) || strings.HasPrefix(h, "x-runloom-") ||
+		strings.HasPrefix(h, "proxy-") ||
+		strings.HasPrefix(h, "sec-") {
 		return errors.New("invalid webhook signature header")
 	}
 	switch h {
-	case "webhook-id", "webhook-timestamp", "idempotency-key", "user-agent", "content-type", "host", "connection", "content-length", "transfer-encoding", "trailer", "upgrade", "te", "expect", "authorization", "cookie", "set-cookie", "accept-encoding", "origin", "referer":
+	case "webhook-id",
+		"webhook-timestamp",
+		"idempotency-key",
+		"user-agent",
+		"content-type",
+		"host",
+		"connection",
+		"content-length",
+		"transfer-encoding",
+		"trailer",
+		"upgrade",
+		"te",
+		"expect",
+		"authorization",
+		"cookie",
+		"set-cookie",
+		"accept-encoding",
+		"origin",
+		"referer":
 		return errors.New("reserved webhook signature header")
 	}
 	return nil

@@ -2,12 +2,13 @@ package invitations
 
 import (
 	"fmt"
-	"github.com/itsneel/runloom/auth/internal/config"
 	"net"
 	"net/mail"
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/itsneel/runloom/auth/internal/config"
 )
 
 type Config struct {
@@ -22,7 +23,14 @@ type Config struct {
 }
 
 func FromEnv() (Config, error) {
-	value := Config{StudioURL: config.Value("RUNLOOM_STUDIO_PUBLIC_URL"), Host: config.Value("RUNLOOM_SMTP_HOST"), From: config.Value("RUNLOOM_SMTP_FROM"), TLS: config.Value("RUNLOOM_SMTP_TLS"), Username: config.Value("RUNLOOM_SMTP_USERNAME"), PasswordFile: config.Value("RUNLOOM_SMTP_PASSWORD_FILE")}
+	value := Config{
+		StudioURL:    config.Value("RUNLOOM_STUDIO_PUBLIC_URL"),
+		Host:         config.Value("RUNLOOM_SMTP_HOST"),
+		From:         config.Value("RUNLOOM_SMTP_FROM"),
+		TLS:          config.Value("RUNLOOM_SMTP_TLS"),
+		Username:     config.Value("RUNLOOM_SMTP_USERNAME"),
+		PasswordFile: config.Value("RUNLOOM_SMTP_PASSWORD_FILE"),
+	}
 	if value.Host == "" {
 		return Config{}, nil
 	}
@@ -69,13 +77,17 @@ func (c Config) Validate() error {
 		return fmt.Errorf("SMTP authentication requires TLS")
 	}
 	for _, domain := range c.AllowedDomains {
-		if domain == "" || strings.ContainsAny(domain, "@/*\r\n ") || !plainAddress("test@"+domain) {
+		if domain == "" || strings.ContainsAny(domain, "@/*\r\n ") ||
+			!plainAddress("test@"+domain) {
 			return fmt.Errorf("SMTP allowed domains must be exact email domains, without wildcards")
 		}
 	}
 	if c.StudioURL != "" {
 		u, err := url.Parse(c.StudioURL)
-		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" ||
+			u.User != nil ||
+			u.RawQuery != "" ||
+			u.Fragment != "" {
 			return fmt.Errorf("invalid public Studio URL")
 		}
 	}

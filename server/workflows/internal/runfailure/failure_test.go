@@ -12,7 +12,9 @@ import (
 
 func TestCatalogAndFallback(t *testing.T) {
 	dc := converter.GetDefaultDataConverter()
-	fc := temporal.NewDefaultFailureConverter(temporal.DefaultFailureConverterOptions{DataConverter: dc, EncodeCommonAttributes: true})
+	fc := temporal.NewDefaultFailureConverter(
+		temporal.DefaultFailureConverterOptions{DataConverter: dc, EncodeCommonAttributes: true},
+	)
 	private := "private https://internal.invalid/?secret=abcdef"
 	last := temporal.NewApplicationError(private, "HTTP_DNS_FAILED")
 	for _, tc := range []struct {
@@ -20,10 +22,31 @@ func TestCatalogAndFallback(t *testing.T) {
 		err        error
 	}{
 		{"http", "HTTP_DNS_FAILED", last},
-		{"http", "HTTP_RESPONSE_TIMEOUT", temporal.NewTimeoutError(enum.TIMEOUT_TYPE_START_TO_CLOSE, last)},
-		{"http", "STEP_TIMEOUT", temporal.NewTimeoutError(enum.TIMEOUT_TYPE_SCHEDULE_TO_START, last)},
-		{"http", "HTTP_STATUS_ERROR", temporal.NewNonRetryableApplicationError(private, "HTTPRequestError", nil, "HTTP_STATUS_ERROR")},
-		{"approval", "APPROVAL_TIMEOUT", temporal.NewNonRetryableApplicationError(private, "ApprovalTimeout", nil)},
+		{
+			"http",
+			"HTTP_RESPONSE_TIMEOUT",
+			temporal.NewTimeoutError(enum.TIMEOUT_TYPE_START_TO_CLOSE, last),
+		},
+		{
+			"http",
+			"STEP_TIMEOUT",
+			temporal.NewTimeoutError(enum.TIMEOUT_TYPE_SCHEDULE_TO_START, last),
+		},
+		{
+			"http",
+			"HTTP_STATUS_ERROR",
+			temporal.NewNonRetryableApplicationError(
+				private,
+				"HTTPRequestError",
+				nil,
+				"HTTP_STATUS_ERROR",
+			),
+		},
+		{
+			"approval",
+			"APPROVAL_TIMEOUT",
+			temporal.NewNonRetryableApplicationError(private, "ApprovalTimeout", nil),
+		},
 		{"fail", "STEP_FAILED", temporal.NewApplicationError(private, private)},
 	} {
 		f := fc.ErrorToFailure(Close("check", tc.kind, tc.err))
@@ -36,6 +59,10 @@ func TestCatalogAndFallback(t *testing.T) {
 	require.Equal(t, Unknown(), Read(nil, dc))
 	require.Equal(t, Unknown(), Read(fc.ErrorToFailure(last), dc))
 	for _, d := range []detail{{"valid", private}, {private, "STEP_FAILED"}} {
-		require.Equal(t, Unknown(), Read(fc.ErrorToFailure(temporal.NewApplicationError(private, Type, d)), dc))
+		require.Equal(
+			t,
+			Unknown(),
+			Read(fc.ErrorToFailure(temporal.NewApplicationError(private, Type, d)), dc),
+		)
 	}
 }

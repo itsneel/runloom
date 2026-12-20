@@ -62,7 +62,11 @@ func (f Filter) Match(e Entry) bool {
 			break
 		}
 	}
-	return found && (f.Model == "" || e.Model == f.Model) && (f.StepID == "" || e.StepID == f.StepID) && e.ID > f.After && (f.StartedFrom == "" || e.StartedAt >= f.StartedFrom) && (f.StartedBefore == "" || e.StartedAt < f.StartedBefore)
+	return found && (f.Model == "" || e.Model == f.Model) &&
+		(f.StepID == "" || e.StepID == f.StepID) &&
+		e.ID > f.After &&
+		(f.StartedFrom == "" || e.StartedAt >= f.StartedFrom) &&
+		(f.StartedBefore == "" || e.StartedAt < f.StartedBefore)
 }
 
 type Rate struct {
@@ -108,13 +112,25 @@ func Load(path string) (Catalogue, error) {
 	}
 	return c, c.Validate()
 }
+
 func (c Catalogue) Validate() error {
 	seen := map[string]bool{}
 	for _, r := range c.Rates {
 		at, err := time.Parse(time.RFC3339, r.EffectiveAt)
 		key := r.Provider + "\x00" + r.Model + "\x00" + at.UTC().Format(time.RFC3339Nano)
-		if err != nil || r.Provider == "" || len(r.Provider) > 100 || r.Model == "" || len(r.Model) > 200 || r.Version == "" || len(r.Version) > 100 || r.Currency != "USD" || !ratePattern.MatchString(r.Input) || !ratePattern.MatchString(r.Output) || (r.Cached != "" && !ratePattern.MatchString(r.Cached)) || seen[key] {
-			return fmt.Errorf("invalid or duplicate LLM pricing rate; use exact models, USD, version, effective_at and nonnegative decimal rates")
+		if err != nil || r.Provider == "" || len(r.Provider) > 100 || r.Model == "" ||
+			len(r.Model) > 200 ||
+			r.Version == "" ||
+			len(r.Version) > 100 ||
+			r.Currency != "USD" ||
+			!ratePattern.MatchString(r.Input) ||
+			!ratePattern.MatchString(r.Output) ||
+			(r.Cached != "" && !ratePattern.MatchString(r.Cached)) ||
+			seen[key] {
+			return fmt.Errorf(
+				"invalid or duplicate LLM pricing rate; use exact models, USD, version, " +
+					"effective_at and nonnegative decimal rates",
+			)
 		}
 		seen[key] = true
 	}
@@ -214,7 +230,8 @@ func (c Catalogue) Price(e *Entry, raw map[string]any) {
 	var latest time.Time
 	for _, rate := range c.Rates {
 		at, _ := time.Parse(time.RFC3339, rate.EffectiveAt)
-		if rate.Provider == e.Provider && rate.Model == e.Model && !at.After(started) && (selected == nil || at.After(latest)) {
+		if rate.Provider == e.Provider && rate.Model == e.Model && !at.After(started) &&
+			(selected == nil || at.After(latest)) {
 			copy := rate
 			selected = &copy
 			latest = at

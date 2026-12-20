@@ -24,7 +24,11 @@ func (s *Server) environment(w http.ResponseWriter, r *http.Request) {
 			if hosts == nil {
 				hosts = map[string]string{}
 			}
-			writeJSON(w, 200, map[string]any{"$version": 1, "values": values, "private_http_hosts": hosts})
+			writeJSON(
+				w,
+				200,
+				map[string]any{"$version": 1, "values": values, "private_http_hosts": hosts},
+			)
 		} else {
 			writeJSON(w, 200, values)
 		}
@@ -49,7 +53,13 @@ func (s *Server) environment(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, store.ErrNotFound)
 			return
 		}
-		release, ok := s.guardConfigurationDelete(w, r, "variable", name, definition.UsesEnvironmentVariable)
+		release, ok := s.guardConfigurationDelete(
+			w,
+			r,
+			"variable",
+			name,
+			definition.UsesEnvironmentVariable,
+		)
 		if !ok {
 			return
 		}
@@ -80,7 +90,13 @@ func (s *Server) environment(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		writeError(w, 500, err)
 	default:
-		s.audit(store.AuditEvent{EventType: event, Actor: requestActor(r, "studio-user"), Payload: map[string]string{"name": name}})
+		s.audit(
+			store.AuditEvent{
+				EventType: event,
+				Actor:     requestActor(r, "studio-user"),
+				Payload:   map[string]string{"name": name},
+			},
+		)
 		writeJSON(w, 200, map[string]string{"name": name})
 	}
 }
@@ -108,7 +124,17 @@ func (s *Server) privateVariableAccess(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		writeError(w, 500, err)
 	default:
-		s.audit(store.AuditEvent{EventType: "environment.private_access_changed", Actor: requestActor(r, "studio-user"), Payload: map[string]any{"name": name, "host": body.Host, "enabled": *body.Enabled}})
+		s.audit(
+			store.AuditEvent{
+				EventType: "environment.private_access_changed",
+				Actor:     requestActor(r, "studio-user"),
+				Payload: map[string]any{
+					"name":    name,
+					"host":    body.Host,
+					"enabled": *body.Enabled,
+				},
+			},
+		)
 		writeJSON(w, 200, map[string]bool{"enabled": *body.Enabled})
 	}
 }

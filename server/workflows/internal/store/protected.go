@@ -2,16 +2,21 @@ package store
 
 import (
 	"encoding/json"
-	"github.com/itsneel/runloom/workflows/internal/protection"
+
 	"go.mongodb.org/mongo-driver/v2/bson"
+
+	"github.com/itsneel/runloom/workflows/internal/protection"
 )
 
 // Bind payload authentication to the immutable audit identity and actor. This
 // detects edits/substitution, not deletion or rollback of complete audit records.
 func auditContext(v AuditEvent) string {
-	raw, _ := json.Marshal([]string{v.EventID, v.WorkflowID, v.DefinitionID, v.EventType, v.StepID, v.Actor})
+	raw, _ := json.Marshal(
+		[]string{v.EventID, v.WorkflowID, v.DefinitionID, v.EventType, v.StepID, v.Actor},
+	)
 	return "audit/" + string(raw)
 }
+
 func protectedValue(context string, v any) (any, error) {
 	raw, err := protection.Marshal(context, v)
 	if err != nil {
@@ -21,6 +26,7 @@ func protectedValue(context string, v any) (any, error) {
 	err = json.Unmarshal(raw, &out)
 	return out, err
 }
+
 func unprotectValue(context string, v, target any) error {
 	raw, err := json.Marshal(v)
 	if err != nil {
@@ -28,6 +34,7 @@ func unprotectValue(context string, v, target any) error {
 	}
 	return protection.Unmarshal(context, raw, target)
 }
+
 func protectRun(v RunRecord) (bson.M, error) {
 	doc, err := jsonDocument(v)
 	if err != nil {
@@ -41,6 +48,7 @@ func protectRun(v RunRecord) (bson.M, error) {
 	}
 	return doc, nil
 }
+
 func readProtectedRun(doc bson.M, v *RunRecord) error {
 	id, _ := doc["workflow_id"].(string)
 	for _, field := range []string{"input", "state", "output"} {
@@ -52,6 +60,7 @@ func readProtectedRun(doc bson.M, v *RunRecord) error {
 	}
 	return fromJSONValue(doc, v)
 }
+
 func protectAudit(v AuditEvent) (bson.M, error) {
 	doc, err := jsonDocument(v)
 	if err != nil {
@@ -60,6 +69,7 @@ func protectAudit(v AuditEvent) (bson.M, error) {
 	doc["payload"], err = protectedValue(auditContext(v), v.Payload)
 	return doc, err
 }
+
 func readProtectedAudit(doc bson.M, v *AuditEvent) error {
 	if err := fromJSONValue(doc, v); err != nil {
 		return err

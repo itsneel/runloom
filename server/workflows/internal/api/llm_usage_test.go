@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/usage"
-	"github.com/stretchr/testify/require"
 )
 
 func TestRunUsagePaginationRollupAndMissingData(t *testing.T) {
@@ -17,11 +18,27 @@ func TestRunUsagePaginationRollupAndMissingData(t *testing.T) {
 	require.NoError(t, err)
 	s := New(b, nil, "queue")
 	defer s.Close()
-	run, err := b.RecordRunStart(store.RunRecord{WorkflowID: "parent", TemporalRunID: "run-1", TemporalStatus: "completed"})
+	run, err := b.RecordRunStart(
+		store.RunRecord{WorkflowID: "parent", TemporalRunID: "run-1", TemporalStatus: "completed"},
+	)
 	require.NoError(t, err)
 	key := usage.RunKey(run.WorkflowID, run.TemporalRunID)
-	for i, id := range []string{"00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002", "00000000-0000-4000-8000-000000000003"} {
-		row := usage.Entry{ID: id, WorkflowID: "parent", TemporalRunID: "run-1", Ancestors: []string{key}, StepID: "llm", Model: "test-model", Status: "pending", Accounting: "pending", StartedAt: time.Now().UTC().Format(time.RFC3339Nano)}
+	for i, id := range []string{
+		"00000000-0000-4000-8000-000000000001",
+		"00000000-0000-4000-8000-000000000002",
+		"00000000-0000-4000-8000-000000000003",
+	} {
+		row := usage.Entry{
+			ID:            id,
+			WorkflowID:    "parent",
+			TemporalRunID: "run-1",
+			Ancestors:     []string{key},
+			StepID:        "llm",
+			Model:         "test-model",
+			Status:        "pending",
+			Accounting:    "pending",
+			StartedAt:     time.Now().UTC().Format(time.RFC3339Nano),
+		}
 		if i == 1 {
 			row.WorkflowID = "child"
 			row.TemporalRunID = "run-child"
@@ -69,7 +86,11 @@ func TestRunUsagePaginationRollupAndMissingData(t *testing.T) {
 		require.Equal(t, 422, call("/api/v1/studio/runs/parent/llm-usage?"+query).Code)
 	}
 	require.Equal(t, 400, call("/api/v1/studio/runs/parent/llm-usage?after=bad").Code)
-	missing, err := usageSummary(context.Background(), b, store.RunRecord{WorkflowID: "old", TemporalRunID: "old-run"})
+	missing, err := usageSummary(
+		context.Background(),
+		b,
+		store.RunRecord{WorkflowID: "old", TemporalRunID: "old-run"},
+	)
 	require.NoError(t, err)
 	require.False(t, missing.Complete)
 	require.Zero(t, missing.Requests)

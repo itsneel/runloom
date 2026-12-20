@@ -8,8 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 func TestCodePreviewAndAudit(t *testing.T) {
@@ -29,13 +30,25 @@ func TestCodePreviewAndAudit(t *testing.T) {
 		server.Handler().ServeHTTP(w, r)
 		return w
 	}
-	w := call(`{"code":{"runtime":"quickjs-ng-0.11.0-v1","source":"return {total: input.amount * 2}"},"input":{"amount":21}}`)
+	w := call(
+		`{"code":{"runtime":"quickjs-ng-0.11.0-v1","source":"return {total: ` +
+			`input.amount * 2}"},"input":{"amount":21}}`,
+	)
 	require.Equal(t, 200, w.Code, w.Body.String())
 	require.JSONEq(t, `{"output":{"total":42}}`, w.Body.String())
-	w = call(`{"code":{"runtime":"quickjs-ng-0.11.0-v1","source":"throw new Error('example failure')"},"input":{}}`)
+	w = call(
+		`{"code":{"runtime":"quickjs-ng-0.11.0-v1","source":"throw new Error('example ` +
+			`failure')"},"input":{}}`,
+	)
 	require.Equal(t, 422, w.Code)
 	require.Contains(t, w.Body.String(), "example failure")
-	for _, body := range []string{`{}`, `{"code":{"runtime":"typescript","source":"return 1"}}`, `{"code":{"runtime":"quickjs-ng-0.11.0-v1","source":"return 1"},"input":[]}`, `{} {}`, `{"team_id":"spoofed"}`} {
+	for _, body := range []string{
+		`{}`,
+		`{"code":{"runtime":"typescript","source":"return 1"}}`,
+		`{"code":{"runtime":"quickjs-ng-0.11.0-v1","source":"return 1"},"input":[]}`,
+		`{} {}`,
+		`{"team_id":"spoofed"}`,
+	} {
 		require.Equal(t, 422, call(body).Code, body)
 	}
 	events, err := backend.ListAudit("", "", 100)
@@ -45,7 +58,11 @@ func TestCodePreviewAndAudit(t *testing.T) {
 		if event.EventType == "code.tested" {
 			codeEvents++
 		} else {
-			require.Contains(t, []string{"security.request_authorized", "security.request_completed"}, event.EventType)
+			require.Contains(
+				t,
+				[]string{"security.request_authorized", "security.request_completed"},
+				event.EventType,
+			)
 		}
 		require.Equal(t, "editor", event.Actor)
 	}

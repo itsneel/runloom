@@ -9,7 +9,15 @@ import (
 
 const MaxConcurrentRunsLimit = 10000
 
-var Scopes = []string{"workflows:read", "runs:start", "runs:read", "runs:cancel", "runs:callback", "runs:signal", "mcp:access"}
+var Scopes = []string{
+	"workflows:read",
+	"runs:start",
+	"runs:read",
+	"runs:cancel",
+	"runs:callback",
+	"runs:signal",
+	"mcp:access",
+}
 
 type Grant struct {
 	DefinitionID string   `json:"definition_id"`
@@ -71,8 +79,12 @@ func (p Policy) Validate() error {
 			return fmt.Errorf("invalid execution scope")
 		}
 	}
-	if p.RequestsPerMinute < 1 || p.RequestsPerMinute > 10000 || p.MaxConcurrentRuns < 1 || p.MaxConcurrentRuns > MaxConcurrentRunsLimit {
-		return fmt.Errorf("requests_per_minute must be 1..10000 and max_concurrent_runs 1..%d", MaxConcurrentRunsLimit)
+	if p.RequestsPerMinute < 1 || p.RequestsPerMinute > 10000 || p.MaxConcurrentRuns < 1 ||
+		p.MaxConcurrentRuns > MaxConcurrentRunsLimit {
+		return fmt.Errorf(
+			"requests_per_minute must be 1..10000 and max_concurrent_runs 1..%d",
+			MaxConcurrentRunsLimit,
+		)
 	}
 	if p.AllWorkflows {
 		if len(p.Grants) != 0 {
@@ -85,13 +97,16 @@ func (p Policy) Validate() error {
 	}
 	seen := map[string]bool{}
 	for _, g := range p.Grants {
-		if g.DefinitionID == "" || seen[g.DefinitionID] || len(g.Versions) == 0 || len(g.Versions) > 100 {
+		if g.DefinitionID == "" || seen[g.DefinitionID] || len(g.Versions) == 0 ||
+			len(g.Versions) > 100 {
 			return fmt.Errorf("each workflow must have one explicit grant with 1 to 100 versions")
 		}
 		seen[g.DefinitionID] = true
 		for _, v := range g.Versions {
 			if v < 0 || (v == 0 && !p.AllowDraftRuns) {
-				return fmt.Errorf("draft version 0 requires allow_draft_runs; other versions must be positive")
+				return fmt.Errorf(
+					"draft version 0 requires allow_draft_runs; other versions must be positive",
+				)
 			}
 		}
 		for _, fields := range [][]string{g.InputFields, g.OutputFields} {
@@ -100,13 +115,16 @@ func (p Policy) Validate() error {
 			}
 			for _, f := range fields {
 				if f == "" || f == "*" || len(f) > 120 {
-					return fmt.Errorf("exposure requires named top-level fields; wildcard is forbidden")
+					return fmt.Errorf(
+						"exposure requires named top-level fields; wildcard is forbidden",
+					)
 				}
 			}
 		}
 	}
 	return nil
 }
+
 func (a Account) Grant(id string, version int) (Grant, bool) {
 	if version < 0 || (version == 0 && !a.AllowDraftRuns) {
 		return Grant{}, false
@@ -148,5 +166,8 @@ type Ledger struct {
 
 func NewLedger() Ledger { return Ledger{Runs: map[string]Run{}} }
 func Terminal(s string) bool {
-	return slices.Contains([]string{"completed", "failed", "canceled", "terminated", "timedout", "continuedasnew"}, s)
+	return slices.Contains(
+		[]string{"completed", "failed", "canceled", "terminated", "timedout", "continuedasnew"},
+		s,
+	)
 }

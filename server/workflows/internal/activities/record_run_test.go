@@ -5,12 +5,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/workflow"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 func TestRunRegistrationIdentityAndIdempotence(t *testing.T) {
@@ -22,11 +23,28 @@ func TestRunRegistrationIdentityAndIdempotence(t *testing.T) {
 		opened++
 		return store.OpenTeam(ctx, "file", "", "", dir, id)
 	}}
-	input := model.RunInput{TeamID: team, Source: "child", Actor: "tester", ParentWorkflowID: team + "-parent", Definition: model.Definition{ID: "child", Version: 1, InputSchema: map[string]any{"type": "object", "required": []any{"name"}}}, Input: map[string]any{"name": "Avery"}}
-	info := activity.Info{WorkflowExecution: workflow.Execution{ID: team + "-child", RunID: uuid.NewString()}}
+	input := model.RunInput{
+		TeamID:           team,
+		Source:           "child",
+		Actor:            "tester",
+		ParentWorkflowID: team + "-parent",
+		Definition: model.Definition{
+			ID:          "child",
+			Version:     1,
+			InputSchema: map[string]any{"type": "object", "required": []any{"name"}},
+		},
+		Input: map[string]any{"name": "Avery"},
+	}
+	info := activity.Info{
+		WorkflowExecution: workflow.Execution{ID: team + "-child", RunID: uuid.NewString()},
+	}
 	wrongNamespace := input
 	wrongNamespace.Metadata = &model.ExecutionMetadata{Namespace: "another-org", TeamID: team}
-	require.ErrorContains(t, recorder.recordExecution(ctx, wrongNamespace, info), "InvalidNamespace")
+	require.ErrorContains(
+		t,
+		recorder.recordExecution(ctx, wrongNamespace, info),
+		"InvalidNamespace",
+	)
 	require.Zero(t, opened, "namespace mismatch must fail before opening a database")
 	spoofed := input
 	spoofed.TeamID = uuid.NewString()
@@ -54,7 +72,12 @@ func TestRunRegistrationIdentityAndIdempotence(t *testing.T) {
 	require.NoError(t, recorder.recordExecution(ctx, testInput, testInfo))
 	testRun, err := b.GetRun(testInfo.WorkflowExecution.ID)
 	require.NoError(t, err)
-	require.Equal(t, "child_test", testRun.TriggerType, "nested test children must remain labeled in history")
+	require.Equal(
+		t,
+		"child_test",
+		testRun.TriggerType,
+		"nested test children must remain labeled in history",
+	)
 	info.WorkflowExecution.RunID = uuid.NewString()
 	require.ErrorContains(t, recorder.recordExecution(ctx, input, info), "another execution")
 	info.WorkflowExecution.ID = team + "-invalid"
@@ -72,7 +95,12 @@ func TestScheduledRetirementUsesTemporalStartTime(t *testing.T) {
 	db, err := store.OpenTeam(t.Context(), "file", "", "", dir, team)
 	require.NoError(t, err)
 	defer db.Close(context.Background())
-	child := model.Definition{ID: "child", Name: "Child", SchemaVersion: "1.0", Steps: []model.Step{{ID: "end", Type: "end"}}}
+	child := model.Definition{
+		ID:            "child",
+		Name:          "Child",
+		SchemaVersion: "1.0",
+		Steps:         []model.Step{{ID: "end", Type: "end"}},
+	}
 	_, err = db.SaveDraft(child)
 	require.NoError(t, err)
 	require.NoError(t, db.RetirePublished(t.Context(), child.ID, 0))
@@ -81,8 +109,19 @@ func TestScheduledRetirementUsesTemporalStartTime(t *testing.T) {
 	recorder := RunRecorder{OpenTeam: open}
 	for _, elapsed := range []time.Duration{-time.Second, time.Second} {
 		start := retired[child.ID].Add(elapsed)
-		info := activity.Info{WorkflowExecution: workflow.Execution{ID: team + "-" + uuid.NewString(), RunID: uuid.NewString()}}
-		input := model.RunInput{TeamID: team, Source: "schedule", Definition: model.Definition{ID: "parent", Version: 1}, ScheduledStart: &start, ScheduledDependencies: []string{child.ID}}
+		info := activity.Info{
+			WorkflowExecution: workflow.Execution{
+				ID:    team + "-" + uuid.NewString(),
+				RunID: uuid.NewString(),
+			},
+		}
+		input := model.RunInput{
+			TeamID:                team,
+			Source:                "schedule",
+			Definition:            model.Definition{ID: "parent", Version: 1},
+			ScheduledStart:        &start,
+			ScheduledDependencies: []string{child.ID},
+		}
 		err := recorder.recordExecution(t.Context(), input, info)
 		if elapsed < 0 {
 			require.NoError(t, err)

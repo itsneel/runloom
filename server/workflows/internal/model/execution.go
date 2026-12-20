@@ -23,7 +23,8 @@ func (m ExecutionMetadata) SearchUpdates() []temporal.SearchAttributeUpdate {
 		temporal.NewSearchAttributeKeyKeyword("RunloomTeamId").ValueSet(m.TeamID),
 		temporal.NewSearchAttributeKeyKeyword("RunloomProjectId").ValueSet(m.ProjectID),
 		temporal.NewSearchAttributeKeyKeyword("RunloomDefinitionId").ValueSet(m.DefinitionID),
-		temporal.NewSearchAttributeKeyInt64("RunloomDefinitionVersion").ValueSet(int64(m.DefinitionVersion)),
+		temporal.NewSearchAttributeKeyInt64("RunloomDefinitionVersion").
+			ValueSet(int64(m.DefinitionVersion)),
 		temporal.NewSearchAttributeKeyBool("RunloomIsTest").ValueSet(m.IsTest),
 		temporal.NewSearchAttributeKeyKeyword("RunloomSource").ValueSet(m.Source),
 		temporal.NewSearchAttributeKeyKeyword("RunloomRootExecutionId").ValueSet(m.RootExecutionID),

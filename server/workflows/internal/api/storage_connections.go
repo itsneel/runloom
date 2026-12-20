@@ -3,18 +3,22 @@ package api
 import (
 	"context"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/access"
-	"github.com/itsneel/runloom/workflows/internal/filenode"
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"net/http"
 	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/filenode"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 // teamStorageList applies the same visibility and default selection to Studio and MCP.
-func teamStorageList(state access.State, team string) (items []storageListItem, defaultID string, count int) {
+func teamStorageList(
+	state access.State,
+	team string,
+) (items []storageListItem, defaultID string, count int) {
 	items = []storageListItem{}
 	for _, record := range state.StorageConnections {
 		if record.TeamID == team {
@@ -27,7 +31,14 @@ func teamStorageList(state access.State, team string) (items []storageListItem, 
 		if !ok {
 			continue
 		}
-		items = append(items, storageListItem{Connection: c.Connection, PlatformManaged: c.PlatformManaged, ExistingFiles: c.ExistingFiles})
+		items = append(
+			items,
+			storageListItem{
+				Connection:      c.Connection,
+				PlatformManaged: c.PlatformManaged,
+				ExistingFiles:   c.ExistingFiles,
+			},
+		)
 		if record.Default && (defaultID == "" || record.TeamID == team) {
 			defaultID = c.Connection.ID
 		}
@@ -93,7 +104,13 @@ func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
 			accessError(w, err)
 			return
 		}
-		if err := filenode.Probe(ctx, stored.Connection, team, secret, t.server.fileStorage.root); err != nil {
+		if err := filenode.Probe(
+			ctx,
+			stored.Connection,
+			team,
+			secret,
+			t.server.fileStorage.root,
+		); err != nil {
 			writeError(w, 422, filenode.ProbeError(err, stored.Connection.Provider))
 			return
 		}
@@ -110,15 +127,23 @@ func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 503, err)
 			return
 		}
-		release, ok := tenant.server.guardConfigurationDelete(w, r, "storage connection", id, func(d model.Definition, id string) bool {
-			used := false
-			allRefs(d, func(kind, name string) {
-				if (kind == "storage" || kind == "review storage" || kind == "callback storage") && name == id {
-					used = true
-				}
-			})
-			return used
-		})
+		release, ok := tenant.server.guardConfigurationDelete(
+			w,
+			r,
+			"storage connection",
+			id,
+			func(d model.Definition, id string) bool {
+				used := false
+				allRefs(d, func(kind, name string) {
+					if (kind == "storage" || kind == "review storage" ||
+						kind == "callback storage") &&
+						name == id {
+						used = true
+					}
+				})
+				return used
+			},
+		)
 		if !ok {
 			return
 		}
@@ -173,15 +198,29 @@ func (g *Gateway) storageConnections(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if _, exists := s.StorageConnections[key]; !exists {
-				if err := access.CheckCredentialLimit("RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM", "storage connections", s.StorageConnections, func(saved access.StoredStorageConnection) bool {
-					return saved.TeamID == team
-				}); err != nil {
+				if err := access.CheckCredentialLimit(
+					"RUNLOOM_MAX_STORAGE_CONNECTIONS_PER_TEAM",
+					"storage connections",
+					s.StorageConnections,
+					func(saved access.StoredStorageConnection) bool {
+						return saved.TeamID == team
+					},
+				); err != nil {
 					return err
 				}
 			}
 			s.StorageConnections[key] = access.StoredStorageConnection{TeamID: team, Connection: c}
 		}
-		s.Events = append(s.Events, access.Event{OrgID: org, Actor: actor, Action: action, Target: key, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+		s.Events = append(
+			s.Events,
+			access.Event{
+				OrgID:     org,
+				Actor:     actor,
+				Action:    action,
+				Target:    key,
+				CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+			},
+		)
 		return nil
 	})
 	if err != nil {

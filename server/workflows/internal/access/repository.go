@@ -69,7 +69,10 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 		r.collection = c.Database(database).Collection("runloom_identity_entities")
 		for _, scope := range []string{"identity", "secrets", "consumers"} {
 			collection := c.Database(database).Collection("runloom_" + scope + "_entities")
-			_, err = collection.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}}})
+			_, err = collection.Indexes().
+				CreateOne(ctx, mongo.IndexModel{
+					Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}},
+				})
 			if err != nil {
 				c.Disconnect(ctx)
 				return nil, err
@@ -77,7 +80,7 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 		}
 		r.entities = recordset.Mongo(c, r.collection, "identity")
 	case "", "file":
-		if err := os.MkdirAll(dir, 0700); err != nil {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return nil, err
 		}
 		r.file = filepath.Join(dir, "_identity.json")
@@ -93,6 +96,7 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 	}
 	return r, nil
 }
+
 func (r *repository) Module(scope string) Repository {
 	if scope != "identity" && scope != "secrets" && scope != "consumers" {
 		panic("unknown account module")
@@ -103,7 +107,11 @@ func (r *repository) Module(scope string) Repository {
 		copy.entities = recordset.Postgres(r.db, scope)
 	}
 	if r.mongo != nil {
-		copy.entities = recordset.Mongo(r.mongo, r.collection.Database().Collection("runloom_"+scope+"_entities"), scope)
+		copy.entities = recordset.Mongo(
+			r.mongo,
+			r.collection.Database().Collection("runloom_"+scope+"_entities"),
+			scope,
+		)
 	}
 	if r.file != "" {
 		copy.file = filepath.Join(filepath.Dir(r.file), "_"+scope+".json")
@@ -163,6 +171,7 @@ func (r *repository) ReadOwned(ctx context.Context) (State, int64, error) {
 	}
 	return s, d.Revision, err
 }
+
 func (r *repository) Swap(ctx context.Context, revision int64, s State) (bool, error) {
 	if r.entities != nil {
 		records, err := recordset.Encode(s)
@@ -193,6 +202,7 @@ func (r *repository) Swap(ctx context.Context, revision int64, s State) (bool, e
 	err = r.writeFile(document{ID: "directory", Revision: revision + 1, Body: string(raw)})
 	return err == nil, err
 }
+
 func (r *repository) writeFile(d document) error {
 	raw, err := json.Marshal(d)
 	if err != nil {
@@ -216,6 +226,7 @@ func (r *repository) writeFile(d document) error {
 	}
 	return os.Rename(f.Name(), r.file)
 }
+
 func (r *repository) Close(ctx context.Context) error {
 	if r.db != nil {
 		return r.db.Close()

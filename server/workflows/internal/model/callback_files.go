@@ -17,23 +17,28 @@ type CallbackUpload struct {
 }
 
 func (u CallbackUpload) Valid() bool {
-	return u.ConnectionID != "" && u.ReviewUpload.Valid() && u.Folder != "." && !strings.Contains(u.Folder, ":") &&
+	return u.ConnectionID != "" && u.ReviewUpload.Valid() && u.Folder != "." &&
+		!strings.Contains(u.Folder, ":") &&
 		!strings.HasPrefix(strings.ToLower(u.Folder)+"/", ".runloom-uploads/") &&
 		(u.Mode == "" || u.Mode == "auto" || u.Mode == "direct" || u.Mode == "proxy") &&
-		u.MaxFiles >= 0 && u.MaxFiles <= 10 && (u.ExpiresSeconds == 0 || (u.ExpiresSeconds >= 60 && u.ExpiresSeconds <= 3600))
+		u.MaxFiles >= 0 && u.MaxFiles <= 10 &&
+		(u.ExpiresSeconds == 0 || (u.ExpiresSeconds >= 60 && u.ExpiresSeconds <= 3600))
 }
+
 func (u CallbackUpload) Limit() int {
 	if u.MaxFiles == 0 {
 		return 10
 	}
 	return u.MaxFiles
 }
+
 func (u CallbackUpload) TTL() int {
 	if u.ExpiresSeconds == 0 {
 		return 900
 	}
 	return u.ExpiresSeconds
 }
+
 func (u CallbackUpload) FilePath(id, ext string) string {
 	folder := u.Folder
 	if folder == "" {
@@ -62,6 +67,7 @@ func (d Definition) CallbackUploads() []*CallbackUpload {
 	walk(ExecutionSteps(d))
 	return out
 }
+
 func (d Definition) RequiresCallbackFiles() bool {
 	for _, u := range d.CallbackUploads() {
 		if u.Required {
@@ -89,5 +95,11 @@ type CallbackDelivery struct {
 }
 
 func (f CallbackFile) Reference(location, ext string) filenode.Reference {
-	return filenode.Reference{ConnectionID: f.ConnectionID, Location: location, Path: f.Path, Extension: ext, MaxBytes: f.Size}
+	return filenode.Reference{
+		ConnectionID: f.ConnectionID,
+		Location:     location,
+		Path:         f.Path,
+		Extension:    ext,
+		MaxBytes:     f.Size,
+	}
 }

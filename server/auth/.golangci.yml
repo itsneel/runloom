@@ -1,0 +1,109 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+  modules-download-mode: vendor
+  relative-path-mode: cfg
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+    - golines
+
+  settings:
+    golines:
+      max-len: 100
+      tab-len: 4
+      reformat-tags: false
+    gofumpt:
+      extra:
+        group-params: true
+        clothe-returns: true
+    goimports:
+      local-prefixes:
+        - github.com/itsneel/runloom
+
+  # Share the same exclusions with linting. Paths are regular expressions.
+  # Keep tests and handwritten mocks in scope. The standard generated-code
+  # marker also covers generated mocks with ordinary filenames.
+  exclusions: &go-exclusions
+    generated: strict
+    paths:
+      - '(^|/)(vendor|node_modules|dist|build|coverage|generated)/'
+      - '\.pb\.go$'
+      - '[._]generated\.go$'
+
+linters:
+  default: none
+  # The Makefile gates checks with existing findings on changed lines.
+  enable:
+    # Correctness
+    - govet
+    - ineffassign
+
+    # Resource cleanup and durations
+    - bodyclose
+    - rowserrcheck
+    - durationcheck
+
+    # Naming, documentation and maintainability
+    - misspell
+    - nolintlint
+
+    # Layout and declaration order
+    - lll
+    - whitespace
+
+  settings:
+    lll:
+      line-length: 100
+      tab-width: 4
+    funcorder:
+      constructor: true
+      struct-method: true
+      alphabetical: false
+      function: true
+    decorder:
+      dec-order: [const, var, type, func]
+      disable-dec-order-check: false
+      ignore-underscore-vars: true
+    # Report-only checks are selected by make lint-report.
+    funlen:
+      lines: 80
+      statements: 50
+    gocyclo:
+      min-complexity: 15
+    gocognit:
+      min-complexity: 20
+    nestif:
+      min-complexity: 5
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+
+    revive:
+      rules:
+        - name: exported
+        - name: var-naming
+        - name: receiver-naming
+        - name: error-naming
+        - name: error-strings
+        - name: context-as-argument
+        - name: early-return
+        - name: empty-block
+
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+    misspell:
+      locale: US
+
+  # Exclusions suppress findings. Packages must still type-check.
+  exclusions: *go-exclusions
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

@@ -5,11 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/google/uuid"
 	"io"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type Server struct {
@@ -26,6 +27,7 @@ func respond(w http.ResponseWriter, status int, data any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(data)
 }
+
 func failure(w http.ResponseWriter, err error) {
 	status := 503
 	message := "Assistant storage unavailable. Please retry."
@@ -55,6 +57,7 @@ func failure(w http.ResponseWriter, err error) {
 	}
 	respond(w, status, map[string]string{"detail": message})
 }
+
 func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 20000))
 	d.DisallowUnknownFields()
@@ -64,9 +67,15 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	}
 	return true
 }
+
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { respond(w, 200, map[string]string{"status": "ok"}) })
+	mux.HandleFunc(
+		"GET /healthz",
+		func(w http.ResponseWriter, r *http.Request) {
+			respond(w, 200, map[string]string{"status": "ok"})
+		},
+	)
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
@@ -79,8 +88,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/v1/studio/assistant/", s.handle)
 	return mux
 }
+
 func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
-	scope, err := s.Authorize(r.Context(), r, r.URL.Query().Get("org_id"), r.URL.Query().Get("team_id"))
+	scope, err := s.Authorize(
+		r.Context(),
+		r,
+		r.URL.Query().Get("org_id"),
+		r.URL.Query().Get("team_id"),
+	)
 	if err != nil {
 		failure(w, err)
 		return
@@ -88,7 +103,13 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	// Scope is immutable. Never fall back to general chat on a failed workflow check.
 	values := r.URL.Query()["workflow_id"]
 	if len(values) > 1 || (len(values) == 1 && !workflowID.MatchString(values[0])) {
-		respond(w, 400, map[string]string{"detail": "Supply one valid workflow_id or omit it for general chat."})
+		respond(
+			w,
+			400,
+			map[string]string{
+				"detail": "Supply one valid workflow_id or omit it for general chat.",
+			},
+		)
 		return
 	}
 	if len(values) == 1 {
@@ -104,8 +125,17 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/studio/assistant/")
 	if path == "config" && r.Method == "GET" {
-		enabled := s.Authoring != nil && s.Provider != nil && (scope.Workflow != "" || r.URL.Query().Get("authoring_version") == "2")
-		respond(w, 200, map[string]any{"configured": s.Provider != nil, "mode": "reviewed-authoring", "workflow_changes_enabled": enabled})
+		enabled := s.Authoring != nil && s.Provider != nil &&
+			(scope.Workflow != "" || r.URL.Query().Get("authoring_version") == "2")
+		respond(
+			w,
+			200,
+			map[string]any{
+				"configured":               s.Provider != nil,
+				"mode":                     "reviewed-authoring",
+				"workflow_changes_enabled": enabled,
+			},
+		)
 		return
 	}
 	if path == "conversations" {
@@ -136,7 +166,13 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if _, err := uuid.Parse(body.ID); err != nil || len(body.Title) > 160 {
-				respond(w, 400, map[string]string{"detail": "Supply a UUID and a title of at most 160 characters."})
+				respond(
+					w,
+					400,
+					map[string]string{
+						"detail": "Supply a UUID and a title of at most 160 characters.",
+					},
+				)
 				return
 			}
 			if old, err := s.Store.Get(r.Context(), body.ID); err == nil {
@@ -148,7 +184,16 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			now := time.Now().UTC()
-			c := Conversation{ID: body.ID, Scope: scope, Title: strings.TrimSpace(body.Title), Revision: 1, Messages: []Message{}, Jobs: []Job{}, CreatedAt: now, UpdatedAt: now}
+			c := Conversation{
+				ID:        body.ID,
+				Scope:     scope,
+				Title:     strings.TrimSpace(body.Title),
+				Revision:  1,
+				Messages:  []Message{},
+				Jobs:      []Job{},
+				CreatedAt: now,
+				UpdatedAt: now,
+			}
 			if c.Title == "" {
 				c.Title = "New conversation"
 			}
@@ -248,7 +293,12 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, c Conversation) 
 		if c.Revision != revision {
 			data, _ := json.Marshal(c)
 			_ = controller.SetWriteDeadline(time.Now().Add(5 * time.Second))
-			if _, err := fmt.Fprintf(w, "id: %d\nevent: snapshot\ndata: %s\n\n", c.Revision, data); err != nil {
+			if _, err := fmt.Fprintf(
+				w,
+				"id: %d\nevent: snapshot\ndata: %s\n\n",
+				c.Revision,
+				data,
+			); err != nil {
 				return
 			}
 			if controller.Flush() != nil {

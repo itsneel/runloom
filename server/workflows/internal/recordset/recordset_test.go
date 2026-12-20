@@ -8,7 +8,12 @@ import (
 )
 
 func TestNormalizedRoundTrip(t *testing.T) {
-	v := map[string]any{"users": map[string]any{"a/b": map[string]any{"name": "Alice"}}, "events": []any{"one", "two"}, "empty": map[string]any{}, "nil": nil}
+	v := map[string]any{
+		"users":  map[string]any{"a/b": map[string]any{"name": "Alice"}},
+		"events": []any{"one", "two"},
+		"empty":  map[string]any{},
+		"nil":    nil,
+	}
 	r, err := Encode(v)
 	require.NoError(t, err)
 	require.Equal(t, json.RawMessage(`"one"`), r["events/array/00000000000000000000"])

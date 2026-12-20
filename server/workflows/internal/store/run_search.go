@@ -74,7 +74,18 @@ type RunCounts struct {
 var maxRunScan = 5000
 
 var (
-	runTagKeys   = []string{"namespace", "org_id", "team_id", "project_id", "definition_id", "definition_version", "is_test", "source", "root_execution_id", "snapshot_id"}
+	runTagKeys = []string{
+		"namespace",
+		"org_id",
+		"team_id",
+		"project_id",
+		"definition_id",
+		"definition_version",
+		"is_test",
+		"source",
+		"root_execution_id",
+		"snapshot_id",
+	}
 	testTriggers = []string{"draft_test", "child_test"}
 	statusToken  = regexp.MustCompile(`^[a-z_]{1,64}$`)
 )
@@ -88,7 +99,8 @@ func DecodeRunCursor(value string) (*RunCursor, error) {
 	invalid := errors.New("invalid run cursor")
 	raw, err := base64.RawURLEncoding.DecodeString(value)
 	var parts []string
-	if err != nil || len(value) > 1024 || json.Unmarshal(raw, &parts) != nil || len(parts) != 2 || parts[1] == "" {
+	if err != nil || len(value) > 1024 || json.Unmarshal(raw, &parts) != nil || len(parts) != 2 ||
+		parts[1] == "" {
 		return nil, invalid
 	}
 	if _, err := time.Parse(time.RFC3339Nano, parts[0]); err != nil && parts[0] != "" {
@@ -102,11 +114,19 @@ func cursorOf(r RunRecord) *RunCursor {
 }
 
 func (f RunFilter) Validate() error {
-	if f.Limit < 1 || f.Limit > 200 || f.Offset < 0 || f.Offset > MaxRunOffset || len(f.Search) > 256 || len(f.TagValue) > 256 || len(f.DefinitionID) > 256 {
-		return errors.New("invalid run search: limit 1–200, offset 0–1000000, search, tag value and definition_id at most 256 bytes")
+	if f.Limit < 1 || f.Limit > 200 || f.Offset < 0 || f.Offset > MaxRunOffset ||
+		len(f.Search) > 256 ||
+		len(f.TagValue) > 256 ||
+		len(f.DefinitionID) > 256 {
+		return errors.New(
+			"invalid run search: limit 1–200, offset 0–1000000, search, tag value and " +
+				"definition_id at most 256 bytes",
+		)
 	}
 	if f.Offset > 0 && (f.Cursor != nil || f.Status != "" || f.RunType != "") {
-		return errors.New("offset cannot be combined with cursor, status or run_type; page with cursor")
+		return errors.New(
+			"offset cannot be combined with cursor, status or run_type; page with cursor",
+		)
 	}
 	if f.Status != "" && !statusToken.MatchString(f.Status) {
 		return errors.New("status must be lowercase letters and underscores")
@@ -121,7 +141,9 @@ func (f RunFilter) Validate() error {
 	}
 	if tag := f.CustomTag; tag != "" && (!utf8.ValidString(tag) || strings.TrimSpace(tag) != tag ||
 		utf8.RuneCountInString(tag) > 64 || strings.IndexFunc(tag, unicode.IsControl) >= 0) {
-		return errors.New("custom_tag must be a single trimmed tag of 1–64 characters without control characters")
+		return errors.New(
+			"custom_tag must be a single trimmed tag of 1–64 characters without control characters",
+		)
 	}
 	if (f.TagKey == "") != (f.TagValue == "") {
 		return errors.New("tag_key and tag_value must be supplied together")
@@ -159,13 +181,27 @@ func runTags(r RunRecord) map[string]string {
 		return nil
 	}
 	m := r.Metadata
-	return map[string]string{"namespace": m.Namespace, "org_id": m.OrgID, "team_id": m.TeamID, "project_id": m.ProjectID, "definition_id": m.DefinitionID, "definition_version": strconv.Itoa(m.DefinitionVersion), "is_test": strconv.FormatBool(m.IsTest), "source": m.Source, "root_execution_id": m.RootExecutionID, "snapshot_id": m.SnapshotID}
+	return map[string]string{
+		"namespace":          m.Namespace,
+		"org_id":             m.OrgID,
+		"team_id":            m.TeamID,
+		"project_id":         m.ProjectID,
+		"definition_id":      m.DefinitionID,
+		"definition_version": strconv.Itoa(m.DefinitionVersion),
+		"is_test":            strconv.FormatBool(m.IsTest),
+		"source":             m.Source,
+		"root_execution_id":  m.RootExecutionID,
+		"snapshot_id":        m.SnapshotID,
+	}
 }
 
 // matches applies search and the exact tag (the file store; databases query them).
 func (f RunFilter) matches(r RunRecord) bool {
 	if f.definitions != nil {
-		if _, listed := slices.BinarySearch(f.definitions, r.DefinitionID); listed == f.excludeDefinitions {
+		if _, listed := slices.BinarySearch(
+			f.definitions,
+			r.DefinitionID,
+		); listed == f.excludeDefinitions {
 			return false
 		}
 	}
@@ -174,7 +210,8 @@ func (f RunFilter) matches(r RunRecord) bool {
 		return false
 	}
 	q := strings.ToLower(f.Search)
-	if q == "" || strings.Contains(strings.ToLower(r.WorkflowID), q) || strings.Contains(strings.ToLower(r.DefinitionID), q) {
+	if q == "" || strings.Contains(strings.ToLower(r.WorkflowID), q) ||
+		strings.Contains(strings.ToLower(r.DefinitionID), q) {
 		return true
 	}
 	for _, v := range r.Tags {
@@ -209,7 +246,9 @@ func RunStatus(r RunRecord) string {
 
 // RunIsTest matches isTest in the Studio.
 func RunIsTest(r RunRecord) bool {
-	return r.Metadata != nil && r.Metadata.IsTest || r.TriggerType == testTriggers[0] || r.TriggerType == testTriggers[1] || r.State != nil && r.State.IsTest
+	return r.Metadata != nil && r.Metadata.IsTest || r.TriggerType == testTriggers[0] ||
+		r.TriggerType == testTriggers[1] ||
+		r.State != nil && r.State.IsTest
 }
 
 // days returns From's midnight and the midnight after To, in UTC.
@@ -231,7 +270,8 @@ func (f RunFilter) matchesFields(r RunRecord) bool {
 	}
 	created, err := time.Parse(time.RFC3339Nano, r.CreatedAt)
 	from, to := f.days()
-	return err == nil && (f.From == "" || !created.Before(from)) && (f.To == "" || created.Before(to))
+	return err == nil && (f.From == "" || !created.Before(from)) &&
+		(f.To == "" || created.Before(to))
 }
 
 // The databases narrow runs with plain columns, then matchesFields checks what is encrypted.
@@ -302,7 +342,12 @@ func (c *RunCounts) add(r RunRecord) {
 
 // countRuns adds the database count of runs settled by plain columns to the decrypted check of
 // the rest (running runs under a status filter, runs without metadata under a run type filter).
-func countRuns(ctx context.Context, f RunFilter, exact func() (RunCounts, error), checked runFetch) (RunCounts, error) {
+func countRuns(
+	ctx context.Context,
+	f RunFilter,
+	exact func() (RunCounts, error),
+	checked runFetch,
+) (RunCounts, error) {
 	counts, err := exact()
 	if err != nil || f.Status == "" && f.RunType == "" {
 		return counts, err
@@ -359,7 +404,8 @@ func (s *Store) fileRuns(ctx context.Context, f RunFilter) ([]RunRecord, error) 
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if f.CustomTag != "" && !tagged[r.WorkflowID] && (r.Metadata == nil || !tagged[r.Metadata.RootExecutionID]) {
+		if f.CustomTag != "" && !tagged[r.WorkflowID] &&
+			(r.Metadata == nil || !tagged[r.Metadata.RootExecutionID]) {
 			continue
 		}
 		if f.matches(r) {
@@ -388,7 +434,8 @@ func (s *Store) SearchRunPage(ctx context.Context, f RunFilter) (RunPage, error)
 		if after != nil {
 			start = sort.Search(len(rows), func(i int) bool {
 				r := rows[i]
-				return r.CreatedAt < after.CreatedAt || r.CreatedAt == after.CreatedAt && r.WorkflowID < after.WorkflowID
+				return r.CreatedAt < after.CreatedAt ||
+					r.CreatedAt == after.CreatedAt && r.WorkflowID < after.WorkflowID
 			})
 		}
 		return rows[start:min(start+limit, len(rows))], nil
@@ -429,15 +476,26 @@ func (f RunFilter) postgresWhere(query runQuery, after *RunCursor, args *[]any) 
 		for _, field := range append([]string{"workflow_id", "definition_id"}, runTagFields()...) {
 			parts = append(parts, "strpos(lower(COALESCE("+field+",'')), "+search+") > 0")
 		}
-		parts = append(parts, "EXISTS (SELECT 1 FROM jsonb_array_elements_text(NULLIF(tags, 'null'::jsonb)) AS tag(value) WHERE strpos(lower(tag.value), "+search+") > 0)")
+		parts = append(
+			parts,
+			"EXISTS (SELECT 1 FROM jsonb_array_elements_text(NULLIF(tags, 'null'::jsonb)) "+
+				"AS tag(value) WHERE strpos(lower(tag.value), "+search+") > 0)",
+		)
 		conditions = append(conditions, "("+strings.Join(parts, " OR ")+")")
 	}
 	if f.CustomTag != "" {
 		tag := arg(f.CustomTag)
-		conditions = append(conditions, "(tags ? "+tag+" OR metadata->>'root_execution_id' IN (SELECT workflow_id FROM runloom_runs WHERE tags ? "+tag+"))")
+		conditions = append(
+			conditions,
+			"(tags ? "+tag+" OR metadata->>'root_execution_id' IN (SELECT workflow_id FROM "+
+				"runloom_runs WHERE tags ? "+tag+"))",
+		)
 	}
 	if f.TagKey != "" {
-		conditions = append(conditions, fmt.Sprintf("metadata->>'%s' = %s", f.TagKey, arg(f.TagValue)))
+		conditions = append(
+			conditions,
+			fmt.Sprintf("metadata->>'%s' = %s", f.TagKey, arg(f.TagValue)),
+		)
 	}
 	if f.DefinitionID != "" {
 		conditions = append(conditions, "definition_id = "+arg(f.DefinitionID))
@@ -452,16 +510,27 @@ func (f RunFilter) postgresWhere(query runQuery, after *RunCursor, args *[]any) 
 	if after != nil && after.CreatedAt == "" {
 		conditions = append(conditions, "FALSE")
 	} else if after != nil {
-		conditions = append(conditions, "(created_at, workflow_id) < ("+arg(after.CreatedAt)+"::timestamptz, "+arg(after.WorkflowID)+")")
+		conditions = append(
+			conditions,
+			"(created_at, workflow_id) < ("+arg(
+				after.CreatedAt,
+			)+"::timestamptz, "+arg(
+				after.WorkflowID,
+			)+")",
+		)
 	}
 	exactStatus, checkStatus := "TRUE", "FALSE"
 	if historyStatus(f.Status) == "timedout" {
-		exactStatus, checkStatus = "temporal_status IN ('timedout', 'timed_out')", "temporal_status = 'running'"
+		exactStatus, checkStatus = "temporal_status IN ('timedout', 'timed_out')",
+			"temporal_status = 'running'"
 	} else if f.Status != "" {
-		exactStatus, checkStatus = "temporal_status <> 'running' AND temporal_status = "+arg(f.Status), "temporal_status = 'running'"
+		exactStatus, checkStatus = "temporal_status <> 'running' AND temporal_status = "+arg(
+			f.Status,
+		), "temporal_status = 'running'"
 	}
 	noMetadata := "(metadata IS NULL OR jsonb_typeof(metadata) = 'null')"
-	test := "(COALESCE(metadata->>'is_test', '') = 'true' OR trigger_type IN ('draft_test', 'child_test'))"
+	test := "(COALESCE(metadata->>'is_test', '') = 'true' OR trigger_type IN ('draft_test'," +
+		" 'child_test'))"
 	exactType, checkType := "TRUE", "FALSE"
 	if f.RunType == "test" {
 		exactType, checkType = "NOT "+noMetadata+" AND "+test, noMetadata
@@ -472,7 +541,11 @@ func (f RunFilter) postgresWhere(query runQuery, after *RunCursor, args *[]any) 
 	case runExact:
 		conditions = append(conditions, "("+exactStatus+")", "("+exactType+")")
 	default:
-		conditions = append(conditions, "("+exactStatus+" OR "+checkStatus+")", "("+exactType+" OR "+checkType+")")
+		conditions = append(
+			conditions,
+			"("+exactStatus+" OR "+checkStatus+")",
+			"("+exactType+" OR "+checkType+")",
+		)
 		if query == runChecked {
 			conditions = append(conditions, "("+checkStatus+" OR "+checkType+")")
 		}
@@ -488,11 +561,26 @@ func runTagFields() []string {
 	return fields
 }
 
-func (s *PostgresStore) runRows(ctx context.Context, f RunFilter, query runQuery, after *RunCursor, offset, limit int) ([]RunRecord, error) {
+func (s *PostgresStore) runRows(
+	ctx context.Context,
+	f RunFilter,
+	query runQuery,
+	after *RunCursor,
+	offset, limit int,
+) ([]RunRecord, error) {
 	args := []any{}
 	where := f.postgresWhere(query, after, &args)
 	args = append(args, limit, offset)
-	rows, err := s.db.QueryContext(ctx, `SELECT workflow_id, temporal_run_id, definition_id, definition_version, trigger_type, input, temporal_status, state, output, created_at, updated_at, completed_at, metadata, tags FROM runloom_runs WHERE `+where+fmt.Sprintf(" ORDER BY created_at DESC, workflow_id DESC LIMIT $%d OFFSET $%d", len(args)-1, len(args)), args...)
+	rows, err := s.db.QueryContext(
+		ctx,
+		`SELECT workflow_id, temporal_run_id, definition_id, definition_version, `+
+			`trigger_type, input, temporal_status, state, output, created_at, updated_at, `+
+			`completed_at, metadata, tags FROM runloom_runs WHERE `+where+fmt.Sprintf(
+			" ORDER BY created_at DESC, workflow_id DESC LIMIT $%d OFFSET $%d",
+			len(args)-1,
+			len(args),
+		),
+		args...)
 	if err != nil {
 		return nil, err
 	}
@@ -531,7 +619,15 @@ func (s *PostgresStore) CountRuns(ctx context.Context, f RunFilter) (RunCounts, 
 		args := []any{}
 		where := f.postgresWhere(runExact, nil, &args)
 		var c RunCounts
-		err := s.db.QueryRowContext(ctx, `SELECT count(*), count(*) FILTER (WHERE temporal_status = 'completed'), count(*) FILTER (WHERE temporal_status = 'running'), count(*) FILTER (WHERE temporal_status IN ('failed', 'timedout', 'timed_out')) FROM runloom_runs WHERE `+where, args...).Scan(&c.Total, &c.Completed, &c.Open, &c.Failed)
+		err := s.db.QueryRowContext(
+			ctx,
+			`SELECT count(*), count(*) FILTER (WHERE temporal_status = 'completed'), `+
+				`count(*) FILTER (WHERE temporal_status = 'running'), count(*) FILTER (WHERE `+
+				`temporal_status IN ('failed', 'timedout', 'timed_out')) FROM runloom_runs `+
+				`WHERE `+where,
+			args...,
+		).
+			Scan(&c.Total, &c.Completed, &c.Open, &c.Failed)
 		return c, err
 	}, func(after *RunCursor, offset, limit int) ([]RunRecord, error) {
 		return s.runRows(ctx, f, runChecked, after, offset, limit)
@@ -549,10 +645,32 @@ func (f RunFilter) mongoFilter(query runQuery, after *RunCursor) bson.M {
 	}
 	if f.Search != "" {
 		pattern := bson.Regex{Pattern: regexp.QuoteMeta(f.Search), Options: "i"}
-		parts := bson.A{bson.M{"workflow_id": pattern}, bson.M{"definition_id": pattern}, bson.M{"tags": pattern}}
+		parts := bson.A{
+			bson.M{"workflow_id": pattern},
+			bson.M{"definition_id": pattern},
+			bson.M{"tags": pattern},
+		}
 		for _, key := range runTagKeys {
 			if key == "definition_version" || key == "is_test" {
-				parts = append(parts, bson.M{"$expr": bson.M{"$regexMatch": bson.M{"input": bson.M{"$convert": bson.M{"input": "$metadata." + key, "to": "string", "onNull": "", "onError": ""}}, "regex": regexp.QuoteMeta(f.Search), "options": "i"}}})
+				parts = append(
+					parts,
+					bson.M{
+						"$expr": bson.M{
+							"$regexMatch": bson.M{
+								"input": bson.M{
+									"$convert": bson.M{
+										"input":   "$metadata." + key,
+										"to":      "string",
+										"onNull":  "",
+										"onError": "",
+									},
+								},
+								"regex":   regexp.QuoteMeta(f.Search),
+								"options": "i",
+							},
+						},
+					},
+				)
 			} else {
 				parts = append(parts, bson.M{"metadata." + key: pattern})
 			}
@@ -581,28 +699,62 @@ func (f RunFilter) mongoFilter(query runQuery, after *RunCursor) bson.M {
 		and = append(and, bson.M{"created_at": bson.M{"$lt": to.Format(time.DateOnly)}})
 	}
 	if after != nil {
-		and = append(and, bson.M{"$or": bson.A{bson.M{"created_at": bson.M{"$lt": after.CreatedAt}}, bson.M{"created_at": after.CreatedAt, "workflow_id": bson.M{"$lt": after.WorkflowID}}}})
+		and = append(
+			and,
+			bson.M{
+				"$or": bson.A{
+					bson.M{"created_at": bson.M{"$lt": after.CreatedAt}},
+					bson.M{
+						"created_at":  after.CreatedAt,
+						"workflow_id": bson.M{"$lt": after.WorkflowID},
+					},
+				},
+			},
+		)
 	}
 	never := bson.M{"_id": bson.M{"$exists": false}}
 	exactStatus, checkStatus := bson.M{}, never
 	if historyStatus(f.Status) == "timedout" {
-		exactStatus, checkStatus = bson.M{"temporal_status": bson.M{"$in": []string{"timedout", "timed_out"}}}, bson.M{"temporal_status": "running"}
+		exactStatus, checkStatus = bson.M{
+			"temporal_status": bson.M{"$in": []string{"timedout", "timed_out"}},
+		}, bson.M{
+			"temporal_status": "running",
+		}
 	} else if f.Status != "" {
-		exactStatus, checkStatus = bson.M{"temporal_status": bson.M{"$eq": f.Status, "$ne": "running"}}, bson.M{"temporal_status": "running"}
+		exactStatus, checkStatus = bson.M{
+			"temporal_status": bson.M{"$eq": f.Status, "$ne": "running"},
+		}, bson.M{
+			"temporal_status": "running",
+		}
 	}
-	test := bson.A{bson.M{"metadata.is_test": true}, bson.M{"trigger_type": bson.M{"$in": testTriggers}}}
+	test := bson.A{
+		bson.M{"metadata.is_test": true},
+		bson.M{"trigger_type": bson.M{"$in": testTriggers}},
+	}
 	hasMetadata := bson.M{"metadata": bson.M{"$ne": nil}}
 	exactType, checkType := bson.M{}, never
 	if f.RunType == "test" {
-		exactType, checkType = bson.M{"$and": bson.A{hasMetadata, bson.M{"$or": test}}}, bson.M{"metadata": nil}
+		exactType, checkType = bson.M{
+			"$and": bson.A{hasMetadata, bson.M{"$or": test}},
+		}, bson.M{
+			"metadata": nil,
+		}
 	} else if f.RunType == "other" {
-		exactType, checkType = bson.M{"$and": bson.A{hasMetadata, bson.M{"$nor": test}}}, bson.M{"metadata": nil}
+		exactType, checkType = bson.M{
+			"$and": bson.A{hasMetadata, bson.M{"$nor": test}},
+		}, bson.M{
+			"metadata": nil,
+		}
 	}
 	switch query {
 	case runExact:
 		and = append(and, exactStatus, exactType)
 	default:
-		and = append(and, bson.M{"$or": bson.A{exactStatus, checkStatus}}, bson.M{"$or": bson.A{exactType, checkType}})
+		and = append(
+			and,
+			bson.M{"$or": bson.A{exactStatus, checkStatus}},
+			bson.M{"$or": bson.A{exactType, checkType}},
+		)
 		if query == runChecked {
 			and = append(and, bson.M{"$or": bson.A{checkStatus, checkType}})
 		}
@@ -615,22 +767,47 @@ func (f RunFilter) mongoFilter(query runQuery, after *RunCursor) bson.M {
 func (s *MongoStore) runPipeline(f RunFilter, query runQuery, after *RunCursor) bson.A {
 	pipeline := bson.A{bson.M{"$match": f.mongoFilter(query, after)}}
 	if query != runExact {
-		pipeline = append(pipeline, bson.M{"$sort": bson.D{{Key: "created_at", Value: -1}, {Key: "workflow_id", Value: -1}}})
+		pipeline = append(
+			pipeline,
+			bson.M{
+				"$sort": bson.D{{Key: "created_at", Value: -1}, {Key: "workflow_id", Value: -1}},
+			},
+		)
 	}
 	if f.CustomTag != "" {
-		pipeline = append(pipeline,
+		pipeline = append(
+			pipeline,
 			bson.M{"$lookup": bson.M{
-				"from": s.runs.Name(), "localField": "metadata.root_execution_id", "foreignField": "workflow_id",
-				"pipeline": bson.A{bson.M{"$match": bson.M{"tags": f.CustomTag}}, bson.M{"$project": bson.M{"_id": 1}}},
-				"as":       "tagged_root",
+				"from":         s.runs.Name(),
+				"localField":   "metadata.root_execution_id",
+				"foreignField": "workflow_id",
+				"pipeline": bson.A{
+					bson.M{"$match": bson.M{"tags": f.CustomTag}},
+					bson.M{"$project": bson.M{"_id": 1}},
+				},
+				"as": "tagged_root",
 			}},
-			bson.M{"$match": bson.M{"$or": bson.A{bson.M{"tags": f.CustomTag}, bson.M{"tagged_root.0": bson.M{"$exists": true}}}}},
-			bson.M{"$unset": "tagged_root"})
+			bson.M{
+				"$match": bson.M{
+					"$or": bson.A{
+						bson.M{"tags": f.CustomTag},
+						bson.M{"tagged_root.0": bson.M{"$exists": true}},
+					},
+				},
+			},
+			bson.M{"$unset": "tagged_root"},
+		)
 	}
 	return pipeline
 }
 
-func (s *MongoStore) runRows(ctx context.Context, f RunFilter, query runQuery, after *RunCursor, offset, limit int) ([]RunRecord, error) {
+func (s *MongoStore) runRows(
+	ctx context.Context,
+	f RunFilter,
+	query runQuery,
+	after *RunCursor,
+	offset, limit int,
+) ([]RunRecord, error) {
 	pipeline := s.runPipeline(f, query, after)
 	if offset > 0 {
 		pipeline = append(pipeline, bson.M{"$skip": offset})
@@ -676,10 +853,23 @@ func (s *MongoStore) CountRuns(ctx context.Context, f RunFilter) (RunCounts, err
 	}
 	return countRuns(ctx, f, func() (RunCounts, error) {
 		is := func(statuses ...string) bson.M {
-			return bson.M{"$sum": bson.M{"$cond": bson.A{bson.M{"$in": bson.A{"$temporal_status", statuses}}, 1, 0}}}
+			return bson.M{
+				"$sum": bson.M{
+					"$cond": bson.A{bson.M{"$in": bson.A{"$temporal_status", statuses}}, 1, 0},
+				},
+			}
 		}
-		cursor, err := s.runs.Aggregate(ctx, append(s.runPipeline(f, runExact, nil),
-			bson.M{"$group": bson.M{"_id": nil, "total": bson.M{"$sum": 1}, "completed": is("completed"), "open": is("running"), "failed": is("failed", "timedout", "timed_out")}},
+		cursor, err := s.runs.Aggregate(ctx, append(
+			s.runPipeline(f, runExact, nil),
+			bson.M{
+				"$group": bson.M{
+					"_id":       nil,
+					"total":     bson.M{"$sum": 1},
+					"completed": is("completed"),
+					"open":      is("running"),
+					"failed":    is("failed", "timedout", "timed_out"),
+				},
+			},
 		))
 		if err != nil {
 			return RunCounts{}, err

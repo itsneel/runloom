@@ -4,9 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/access"
-	"github.com/itsneel/runloom/workflows/internal/dbnode"
-	"github.com/stretchr/testify/require"
 	"net"
 	"net/url"
 	"os"
@@ -14,6 +11,11 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/dbnode"
 )
 
 // Only run against an explicitly supplied DISPOSABLE fixture database. This
@@ -25,9 +27,23 @@ func TestLiveDatabaseConnections(t *testing.T) {
 	}
 	port, err := strconv.Atoi(os.Getenv("RUNLOOM_CONNECTOR_TEST_PORT"))
 	require.NoError(t, err)
-	c := dbnode.Connection{ID: "fixture", Name: "Disposable fixture", Provider: provider, Host: "127.0.0.1", Port: port, Database: "connector_test", Username: "connector", Password: os.Getenv("RUNLOOM_CONNECTOR_TEST_PASSWORD"), Access: "schema", Enabled: true, AuthSource: "admin"}
+	c := dbnode.Connection{
+		ID:         "fixture",
+		Name:       "Disposable fixture",
+		Provider:   provider,
+		Host:       "127.0.0.1",
+		Port:       port,
+		Database:   "connector_test",
+		Username:   "connector",
+		Password:   os.Getenv("RUNLOOM_CONNECTOR_TEST_PASSWORD"),
+		Access:     "schema",
+		Enabled:    true,
+		AuthSource: "admin",
+	}
 	require.NotEmpty(t, c.Password)
-	e := dbnode.Executor{Network: dbnode.Network{Allowed: []string{net.JoinHostPort(c.Host, strconv.Itoa(port))}}}
+	e := dbnode.Executor{
+		Network: dbnode.Network{Allowed: []string{net.JoinHostPort(c.Host, strconv.Itoa(port))}},
+	}
 	ctx := context.Background()
 	if path := os.Getenv("RUNLOOM_CONNECTOR_TEST_ROOT_CA"); path != "" {
 		require.Equal(t, "postgres", provider)
@@ -40,10 +56,24 @@ func TestLiveDatabaseConnections(t *testing.T) {
 	}
 	require.NoError(t, e.Test(ctx, c))
 	if provider != "mongodb" {
-		_, err = e.Execute(ctx, c, dbnode.Operation{ConnectionID: c.ID, Operation: "sql", Query: "CREATE TABLE connector_records (id INT PRIMARY KEY, name VARCHAR(200))"})
+		_, err = e.Execute(
+			ctx,
+			c,
+			dbnode.Operation{
+				ConnectionID: c.ID,
+				Operation:    "sql",
+				Query: "CREATE TABLE connector_records (id INT PRIMARY KEY, name " +
+					"VARCHAR(200))",
+			},
+		)
 		require.NoError(t, err)
 	}
-	op := dbnode.Operation{ConnectionID: c.ID, Table: "connector_records", Operation: "insert", Values: map[string]any{"id": 1, "name": "O'Reilly; DROP TABLE connector_records"}}
+	op := dbnode.Operation{
+		ConnectionID: c.ID,
+		Table:        "connector_records",
+		Operation:    "insert",
+		Values:       map[string]any{"id": 1, "name": "O'Reilly; DROP TABLE connector_records"},
+	}
 	r, err := e.Execute(ctx, c, op)
 	require.NoError(t, err)
 	require.EqualValues(t, 1, r.Affected)
@@ -84,7 +114,16 @@ func TestLiveDatabaseConnections(t *testing.T) {
 	require.NoError(t, err)
 	require.EqualValues(t, 1, r.Affected)
 	if provider == "mongodb" {
-		r, err = e.Execute(ctx, read, dbnode.Operation{ConnectionID: c.ID, Operation: "aggregate", Table: op.Table, Pipeline: []map[string]any{{"$match": map[string]any{"id": 1}}}})
+		r, err = e.Execute(
+			ctx,
+			read,
+			dbnode.Operation{
+				ConnectionID: c.ID,
+				Operation:    "aggregate",
+				Table:        op.Table,
+				Pipeline:     []map[string]any{{"$match": map[string]any{"id": 1}}},
+			},
+		)
 		require.NoError(t, err)
 		require.Len(t, r.Rows, 1)
 	} else {
@@ -92,7 +131,12 @@ func TestLiveDatabaseConnections(t *testing.T) {
 		if provider == "mysql" {
 			placeholder = "?"
 		}
-		query := dbnode.Operation{ConnectionID: c.ID, Operation: "sql", Query: "SELECT name FROM connector_records WHERE id=" + placeholder, Parameters: []any{1}}
+		query := dbnode.Operation{
+			ConnectionID: c.ID,
+			Operation:    "sql",
+			Query:        "SELECT name FROM connector_records WHERE id=" + placeholder,
+			Parameters:   []any{1},
+		}
 		r, err = e.Execute(ctx, read, query)
 		require.NoError(t, err)
 		require.Equal(t, "updated", r.Rows[0]["name"])
@@ -104,7 +148,15 @@ func TestLiveDatabaseConnections(t *testing.T) {
 			require.NoError(t, err)
 			_, err = e.Execute(ctx, supabase, query)
 			require.NoError(t, err)
-			_, err = e.Execute(ctx, read, dbnode.Operation{ConnectionID: c.ID, Operation: "sql", Query: "SELECT 1 INTO forbidden_read_write"})
+			_, err = e.Execute(
+				ctx,
+				read,
+				dbnode.Operation{
+					ConnectionID: c.ID,
+					Operation:    "sql",
+					Query:        "SELECT 1 INTO forbidden_read_write",
+				},
+			)
 			require.Error(t, err)
 		}
 	}
@@ -116,7 +168,12 @@ func TestLiveDatabaseConnections(t *testing.T) {
 	if provider == "mysql" {
 		return
 	} // Application storage supports PostgreSQL/MongoDB, not MySQL.
-	u := url.URL{Scheme: "postgres", Host: net.JoinHostPort(c.Host, fmt.Sprint(c.Port)), Path: "/" + c.Database, User: url.UserPassword(c.Username, c.Password)}
+	u := url.URL{
+		Scheme: "postgres",
+		Host:   net.JoinHostPort(c.Host, fmt.Sprint(c.Port)),
+		Path:   "/" + c.Database,
+		User:   url.UserPassword(c.Username, c.Password),
+	}
 	q := u.Query()
 	q.Set("sslmode", "disable")
 	if provider == "mongodb" {
@@ -140,7 +197,7 @@ func TestLiveDatabaseConnections(t *testing.T) {
 		team = id
 	}
 	key := filepath.Join(t.TempDir(), "key")
-	require.NoError(t, os.WriteFile(key, []byte(strings.Repeat("k", 32)), 0600))
+	require.NoError(t, os.WriteFile(key, []byte(strings.Repeat("k", 32)), 0o600))
 	vault, err := access.NewSecretVault(d, key)
 	require.NoError(t, err)
 	require.NoError(t, vault.PutConnection(ctx, user, org, team, c))

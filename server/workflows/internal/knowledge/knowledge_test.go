@@ -13,7 +13,15 @@ import (
 )
 
 func TestRevokedAndCrossTeamDocumentsAreExcluded(t *testing.T) {
-	c := access.StoredConnection{TeamID: "a", Connection: dbnode.Connection{Enabled: true}, Documents: map[string]access.KnowledgeDocument{"1": {Name: "policy", State: "ready"}, "2": {State: "removing"}, "3": {State: "indexing"}}}
+	c := access.StoredConnection{
+		TeamID:     "a",
+		Connection: dbnode.Connection{Enabled: true},
+		Documents: map[string]access.KnowledgeDocument{
+			"1": {Name: "policy", State: "ready"},
+			"2": {State: "removing"},
+			"3": {State: "indexing"},
+		},
+	}
 	hits := []dbnode.Passage{{Source: "1"}, {Source: "2"}, {Source: "3"}, {Source: "unknown"}}
 	if got := authorized(hits, c, "a"); len(got) != 1 || got[0].Source != "policy" {
 		t.Fatal(got)
@@ -29,10 +37,12 @@ func TestRevokedAndCrossTeamDocumentsAreExcluded(t *testing.T) {
 		t.Fatal("connection isolation")
 	}
 }
+
 func TestSplitBoundedUnicode(t *testing.T) {
 	s := strings.Repeat("文", 4502)
 	parts := Split(s)
-	if len(parts) != 4 || strings.Join(parts, "") != s || len(Split("  ")) > 0 || len(Split(strings.Repeat("x", 64001))) > 0 {
+	if len(parts) != 4 || strings.Join(parts, "") != s || len(Split("  ")) > 0 ||
+		len(Split(strings.Repeat("x", 64001))) > 0 {
 		t.Fatal("chunk bounds")
 	}
 }
@@ -52,15 +62,30 @@ func TestEmbeddingsBindInputOrder(t *testing.T) {
 		if duplicate {
 			idx = 1
 		}
-		b, _ := json.Marshal(map[string]any{"data": []any{map[string]any{"index": 1, "embedding": vec}, map[string]any{"index": idx, "embedding": make([]float64, 1536)}}})
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(b)))}, nil
+		b, _ := json.Marshal(
+			map[string]any{
+				"data": []any{
+					map[string]any{"index": 1, "embedding": vec},
+					map[string]any{"index": idx, "embedding": make([]float64, 1536)},
+				},
+			},
+		)
+		return &http.Response{
+			StatusCode: 200,
+			Body:       io.NopCloser(strings.NewReader(string(b))),
+		}, nil
 	})}
 	values, err := requestEmbeddings(context.Background(), client, "test", []string{"a", "b"})
 	if err != nil || values[1][0] != 1 || values[0][0] != 0 {
 		t.Fatal(err)
 	}
 	duplicate = true
-	if _, err = requestEmbeddings(context.Background(), client, "test", []string{"a", "b"}); err == nil {
+	if _, err = requestEmbeddings(
+		context.Background(),
+		client,
+		"test",
+		[]string{"a", "b"},
+	); err == nil {
 		t.Fatal("duplicate indexes")
 	}
 }

@@ -17,15 +17,28 @@ type nodeHistoryQuery interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }
 
-func (s *PostgresStore) NodeHistory(ctx context.Context, id string, version int) (NodeHistory, error) {
+func (s *PostgresStore) NodeHistory(
+	ctx context.Context,
+	id string,
+	version int,
+) (NodeHistory, error) {
 	return postgresNodeHistory(ctx, s.db, id, version)
 }
 
-func postgresNodeHistory(ctx context.Context, q nodeHistoryQuery, id string, version int) (NodeHistory, error) {
+func postgresNodeHistory(
+	ctx context.Context,
+	q nodeHistoryQuery,
+	id string,
+	version int,
+) (NodeHistory, error) {
 	var head int64
 	var raw []byte
 	err := q.QueryRowContext(ctx, `SELECT sequence,node_history FROM runloom_definition_commits
-		WHERE definition_id=$1 AND ($2::integer=0 OR published_version=$2) ORDER BY sequence DESC LIMIT 1`, id, version).Scan(&head, &raw)
+		WHERE definition_id=$1 AND ($2::integer=0 OR published_version=$2) ORDER BY sequence DESC `+
+		`LIMIT 1`, id, version).Scan(
+		&head,
+		&raw,
+	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -39,8 +52,13 @@ func postgresNodeHistory(ctx context.Context, q nodeHistoryQuery, id string, ver
 	}
 	// Old installs have workflow snapshots but no per-node stamps. Stream these
 	// once on the first new save. Mixed-version writers can also leave gaps.
-	rows, err := q.QueryContext(ctx, `SELECT actor,created_at,body,node_history FROM runloom_definition_commits
-		WHERE definition_id=$1 AND sequence <= $2 ORDER BY sequence`, id, head)
+	rows, err := q.QueryContext(
+		ctx,
+		`SELECT actor,created_at,body,node_history FROM runloom_definition_commits
+		WHERE definition_id=$1 AND sequence <= $2 ORDER BY sequence`,
+		id,
+		head,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +89,15 @@ func (s *MongoStore) NodeHistory(ctx context.Context, id string, version int) (N
 		filter["published_version"] = version
 	}
 	var head bson.M
-	err := s.commits.FindOne(ctx, filter, options.FindOne().SetSort(bson.D{{Key: "sequence", Value: -1}}).SetProjection(bson.M{"sequence": 1, "node_history": 1})).Decode(&head)
+	err := s.commits.FindOne(
+		ctx,
+		filter,
+		options.FindOne().SetSort(bson.D{{Key: "sequence", Value: -1}}).SetProjection(bson.M{
+			"sequence":     1,
+			"node_history": 1,
+		}),
+	).
+		Decode(&head)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return nil, nil
 	}
@@ -83,7 +109,11 @@ func (s *MongoStore) NodeHistory(ctx context.Context, id string, version int) (N
 		err = fromJSONValue(head["node_history"], &nodes)
 		return nodes, err
 	}
-	cursor, err := s.commits.Find(ctx, bson.M{"definition_id": id, "sequence": bson.M{"$lte": head["sequence"]}}, options.Find().SetSort(bson.D{{Key: "sequence", Value: 1}}))
+	cursor, err := s.commits.Find(
+		ctx,
+		bson.M{"definition_id": id, "sequence": bson.M{"$lte": head["sequence"]}},
+		options.Find().SetSort(bson.D{{Key: "sequence", Value: 1}}),
+	)
 	if err != nil {
 		return nil, err
 	}

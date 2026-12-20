@@ -4,7 +4,7 @@ IMAGE ?= runloom-workflows:local
 WORKER_IMAGE ?= runloom-worker:local
 export GOWORK := off
 .PHONY: build test race vet run docker-build docker-build-api docker-build-worker
-build test race vet run docker-build-api docker-build-worker: prepare-studio
+test race vet run docker-build-api docker-build-worker lint-changes lint-report: prepare-studio
 .PHONY: prepare-studio
 prepare-studio:
 ifneq ($(wildcard ../api-docs),)
@@ -13,7 +13,7 @@ else
 	@test -s internal/api/studio.openapi.json || { echo "Run make bundle-studio-openapi before copying server/workflows." >&2; exit 1; }
 endif
 
-build:
+build: prepare-studio quality
 	@mkdir -p bin
 	$(GO) build -mod=vendor -o bin/runloom-workflows ./cmd/workflows
 	$(GO) build -mod=vendor -o bin/runloom-worker ./cmd/worker
@@ -56,3 +56,29 @@ docker-build-api:
 	$(DOCKER) build --tag $(IMAGE) .
 docker-build-worker:
 	$(DOCKER) build --file Dockerfile.worker --tag $(WORKER_IMAGE) .
+
+# Install the pinned tool once per user, outside the service dependency graph.
+LINT_VERSION := v2.16.0
+LINT := $(HOME)/.cache/runloom/$(LINT_VERSION)/golangci-lint
+# These checks have pre-existing findings. Gate new violations in PRs.
+CHANGED_LINES := errcheck,contextcheck,noctx,errorlint,gocritic,gosec,bodyclose,decorder,funcorder,ineffassign,misspell,nilerr,revive,rowserrcheck,sqlclosecheck,staticcheck,unused
+SCOPE ?= .
+ifeq ($(SCOPE),.)
+lint: prepare-studio
+endif
+.PHONY: setup-quality format format-check lint lint-changes lint-report quality
+setup-quality: $(LINT)
+	"$(LINT)" config verify
+$(LINT):
+	GOBIN="$(dir $@)" $(GO) install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(LINT_VERSION)
+format: $(LINT)
+	cd "$(SCOPE)" && "$(LINT)" fmt ./...
+format-check: $(LINT)
+	cd "$(SCOPE)" && "$(LINT)" fmt --diff ./...
+lint: $(LINT)
+	cd "$(SCOPE)" && "$(LINT)" run ./...
+lint-changes: $(LINT)
+	"$(LINT)" run --enable-only=$(CHANGED_LINES) --new-from-rev="$(BASE_SHA)" ./...
+lint-report: $(LINT)
+	"$(LINT)" run --enable-only=$(CHANGED_LINES),funlen,gocyclo,gocognit,nestif --issues-exit-code=0 ./...
+quality: format-check lint

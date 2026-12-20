@@ -14,12 +14,14 @@ import (
 // DeveloperHTTP pins a literal local destination before dialing. It never
 // resolves arbitrary DNS names and does not use an environment proxy.
 func DeveloperHTTP(u *url.URL) (string, bool) {
-	if u == nil || u.Scheme != "http" || u.User != nil || u.Fragment != "" || u.Opaque != "" || config.Value("RUNLOOM_DEVELOPER_MODE") != "true" {
+	if u == nil || u.Scheme != "http" || u.User != nil || u.Fragment != "" || u.Opaque != "" ||
+		config.Value("RUNLOOM_DEVELOPER_MODE") != "true" {
 		return "", false
 	}
 	host := strings.ToLower(u.Hostname())
 	port, err := strconv.ParseUint(u.Port(), 10, 16)
-	if err != nil || port == 0 || strconv.FormatUint(port, 10) != u.Port() || !strings.EqualFold(u.Host, net.JoinHostPort(host, u.Port())) {
+	if err != nil || port == 0 || strconv.FormatUint(port, 10) != u.Port() ||
+		!strings.EqualFold(u.Host, net.JoinHostPort(host, u.Port())) {
 		return "", false
 	}
 	if host == "localhost" {

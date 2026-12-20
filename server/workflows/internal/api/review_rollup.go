@@ -14,8 +14,10 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
-const reportPageSize = 500
-const maxVisits = 20000
+const (
+	reportPageSize = 500
+	maxVisits      = 20000
+)
 
 type reportInfo struct {
 	AsOf      time.Time
@@ -30,7 +32,9 @@ type reportPage struct {
 func reportCutoff(now time.Time) time.Time {
 	loc := time.FixedZone("IST", 19800)
 	day := now.In(loc)
-	return time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, loc).Add(-time.Nanosecond).UTC()
+	return time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, loc).
+		Add(-time.Nanosecond).
+		UTC()
 }
 
 func reportKey(group, subject string) string {
@@ -102,7 +106,12 @@ func (g *Gateway) scheduleReviewReports() {
 
 // A revision-checked lease coordinates replicas. The lease and the old pages
 // are replaced atomically at publication. A crashed builder loses its lease.
-func (s *Server) buildReviewReport(ctx context.Context, team string, roster map[string]access.ReviewMember, cutoff time.Time) error {
+func (s *Server) buildReviewReport(
+	ctx context.Context,
+	team string,
+	roster map[string]access.ReviewMember,
+	cutoff time.Time,
+) error {
 	repo := s.modules.ReviewReports()
 	records, rev, err := repo.Read(ctx)
 	if err != nil {
@@ -118,7 +127,8 @@ func (s *Server) buildReviewReport(ctx context.Context, team string, roster map[
 		}
 	}
 	var lease time.Time
-	if raw := records["lease"]; raw != nil && json.Unmarshal(raw, &lease) == nil && time.Now().Before(lease) {
+	if raw := records["lease"]; raw != nil && json.Unmarshal(raw, &lease) == nil &&
+		time.Now().Before(lease) {
 		return fmt.Errorf("report is already building")
 	}
 	records["lease"], _ = json.Marshal(time.Now().Add(5 * time.Minute))
@@ -155,7 +165,8 @@ scan:
 				continue
 			}
 			for _, v := range reviewVisits(r, cutoff) {
-				if end, err := time.Parse(time.RFC3339Nano, v.Ended); err == nil && !end.After(oldest) {
+				if end, err := time.Parse(time.RFC3339Nano, v.Ended); err == nil &&
+					!end.After(oldest) {
 					continue
 				}
 				if len(data["team"]) >= maxVisits {

@@ -28,7 +28,10 @@ func (g *Gateway) secrets(w http.ResponseWriter, r *http.Request) {
 		items := []map[string]string{}
 		for _, secret := range s.Secrets {
 			if secret.TeamID == team {
-				items = append(items, map[string]string{"name": secret.Name, "updated_at": secret.UpdatedAt})
+				items = append(
+					items,
+					map[string]string{"name": secret.Name, "updated_at": secret.UpdatedAt},
+				)
 			}
 		}
 		sort.Slice(items, func(i, j int) bool { return items[i]["name"] < items[j]["name"] })
@@ -37,7 +40,11 @@ func (g *Gateway) secrets(w http.ResponseWriter, r *http.Request) {
 			accessError(w, err)
 			return
 		}
-		writeJSON(w, 200, map[string]any{"configured": g.Secrets != nil, "items": items, "usage": usage})
+		writeJSON(
+			w,
+			200,
+			map[string]any{"configured": g.Secrets != nil, "items": items, "usage": usage},
+		)
 		return
 	}
 	if r.Method == "DELETE" {
@@ -51,7 +58,13 @@ func (g *Gateway) secrets(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusServiceUnavailable, openErr)
 			return
 		}
-		release, ok := tenant.server.guardConfigurationDelete(w, r, "secret", name, definition.UsesSecret)
+		release, ok := tenant.server.guardConfigurationDelete(
+			w,
+			r,
+			"secret",
+			name,
+			definition.UsesSecret,
+		)
 		if !ok {
 			return
 		}
@@ -71,12 +84,25 @@ func (g *Gateway) secrets(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			delete(s.Secrets, key)
-			s.Events = append(s.Events, access.Event{OrgID: org, Actor: u.ID, Action: "secret.deleted", Target: key, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+			s.Events = append(
+				s.Events,
+				access.Event{
+					OrgID:     org,
+					Actor:     u.ID,
+					Action:    "secret.deleted",
+					Target:    key,
+					CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+				},
+			)
 			return nil
 		})
 	} else {
 		if g.Secrets == nil {
-			writeError(w, 503, fmt.Errorf("workflow secrets require RUNLOOM_SECRETS_KEY_FILE on API and worker"))
+			writeError(
+				w,
+				503,
+				fmt.Errorf("workflow secrets require RUNLOOM_SECRETS_KEY_FILE on API and worker"),
+			)
 			return
 		}
 		var body struct {

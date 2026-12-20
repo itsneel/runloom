@@ -6,15 +6,21 @@ import (
 	"os"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestWorkflowRetirement(t *testing.T) {
 	for _, driver := range []string{"file", "postgres", "mongodb"} {
 		t.Run(driver, func(t *testing.T) {
-			url := os.Getenv(map[string]string{"postgres": "RUNLOOM_TEST_POSTGRES_URL", "mongodb": "RUNLOOM_TEST_MONGODB_URL"}[driver])
+			url := os.Getenv(
+				map[string]string{
+					"postgres": "RUNLOOM_TEST_POSTGRES_URL",
+					"mongodb":  "RUNLOOM_TEST_MONGODB_URL",
+				}[driver],
+			)
 			if driver != "file" && url == "" {
 				t.Skip("local database fixture required")
 			}
@@ -25,7 +31,12 @@ func TestWorkflowRetirement(t *testing.T) {
 				return b
 			}
 			b := open()
-			d := model.Definition{ID: "review", Name: "Review", SchemaVersion: "1.0", Steps: []model.Step{{ID: "finish", Type: "end"}}}
+			d := model.Definition{
+				ID:            "review",
+				Name:          "Review",
+				SchemaVersion: "1.0",
+				Steps:         []model.Step{{ID: "finish", Type: "end"}},
+			}
 			_, err := b.SaveDraft(d)
 			require.NoError(t, err)
 			for i := range 2 {
@@ -35,7 +46,10 @@ func TestWorkflowRetirement(t *testing.T) {
 				_, err = b.Publish(d.ID)
 				require.NoError(t, err)
 			}
-			again, created, err := b.PublishWithCommit(d.ID, CommitMeta{Actor: "different-editor", Message: "Retry publish"})
+			again, created, err := b.PublishWithCommit(
+				d.ID,
+				CommitMeta{Actor: "different-editor", Message: "Retry publish"},
+			)
 			require.NoError(t, err)
 			require.False(t, created)
 			require.Equal(t, 2, again.Version)
@@ -89,7 +103,6 @@ func TestWorkflowRetirement(t *testing.T) {
 			after, err = b.Retirements(t.Context())
 			require.NoError(t, err)
 			require.Contains(t, after, draft.ID)
-
 		})
 	}
 }

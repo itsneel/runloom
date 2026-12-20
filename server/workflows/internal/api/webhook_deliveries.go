@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/webhooks"
 )
@@ -21,7 +22,8 @@ func (s *Server) deliveries(w http.ResponseWriter, r *http.Request) {
 	team := r.Header.Get("X-Runloom-Team")
 	edit := role == "admin" || role == "editor"
 	fail := func(status int, msg string) { writeError(w, status, errors.New(msg)) }
-	if !webhooks.Settings().Enabled || team == "" || (!edit && role != "viewer") || (!edit && r.Method != "GET") {
+	if !webhooks.Settings().Enabled || team == "" || (!edit && role != "viewer") ||
+		(!edit && r.Method != "GET") {
 		fail(403, "insufficient webhook permissions")
 		return
 	}
@@ -48,7 +50,9 @@ func (s *Server) deliveries(w http.ResponseWriter, r *http.Request) {
 		for _, d := range rows {
 			match := func(k, v string) bool { return q.Get(k) == "" || q.Get(k) == v }
 			names[d.Destination] = d.Destination
-			if !match("workflow_id", d.WorkflowID) || !match("destination_id", d.Destination) || !match("event", d.Event) || !match("id", d.ID) {
+			if !match("workflow_id", d.WorkflowID) || !match("destination_id", d.Destination) ||
+				!match("event", d.Event) ||
+				!match("id", d.ID) {
 				continue
 			}
 			if q.Get("failed") == "true" && d.Status != "failed" && d.Status != "expired" {
@@ -58,9 +62,20 @@ func (s *Server) deliveries(w http.ResponseWriter, r *http.Request) {
 			if q.Get("id") != "" {
 				detail := map[string]any{"delivery": d}
 				if edit && a.Sender != nil && allowHookPayload(r) {
-					if _, _, msg, e := a.Read(ctx, s.modules, webhooks.Ref{Team: team, ID: d.ID}); e == nil && json.Valid(msg.Body) {
+					if _, _, msg, e := a.Read(
+						ctx,
+						s.modules,
+						webhooks.Ref{Team: team, ID: d.ID},
+					); e == nil &&
+						json.Valid(msg.Body) {
 						detail["payload"] = json.RawMessage(msg.Body)
-						s.audit(store.AuditEvent{Actor: requestActor(r, "api-user"), EventType: "webhook.payload", Payload: map[string]string{"run_id": runID, "delivery_id": d.ID}})
+						s.audit(
+							store.AuditEvent{
+								Actor:     requestActor(r, "api-user"),
+								EventType: "webhook.payload",
+								Payload:   map[string]string{"run_id": runID, "delivery_id": d.ID},
+							},
+						)
 					}
 				}
 				writeJSON(w, 200, detail)
@@ -95,7 +110,16 @@ func (s *Server) deliveries(w http.ResponseWriter, r *http.Request) {
 		}
 		offset, _ := strconv.Atoi(q.Get("offset"))
 		offset = max(0, min(offset, len(items)))
-		writeJSON(w, 200, map[string]any{"items": items[offset:min(offset+25, len(items))], "total": len(items), "counts": counts, "destinations": names})
+		writeJSON(
+			w,
+			200,
+			map[string]any{
+				"items":        items[offset:min(offset+25, len(items))],
+				"total":        len(items),
+				"counts":       counts,
+				"destinations": names,
+			},
+		)
 		return
 	}
 	var input struct {
@@ -103,7 +127,8 @@ func (s *Server) deliveries(w http.ResponseWriter, r *http.Request) {
 		IDs     []string `json:"ids"`
 		Request string   `json:"request_id"`
 	}
-	if decodeJSON(w, r, &input) != nil || len(input.IDs) == 0 || len(input.IDs) > 100 || !slices.Contains([]string{"replay", "retry", "cancel"}, input.Action) {
+	if decodeJSON(w, r, &input) != nil || len(input.IDs) == 0 || len(input.IDs) > 100 ||
+		!slices.Contains([]string{"replay", "retry", "cancel"}, input.Action) {
 		fail(422, "choose an action and 1–100 deliveries")
 		return
 	}
@@ -135,7 +160,8 @@ func (s *Server) deliveries(w http.ResponseWriter, r *http.Request) {
 		}
 		results[id] = "unavailable"
 		d, j, m, e := a.Read(ctx, s.modules, webhooks.Ref{Team: team, ID: id})
-		if e != nil || j.Team != team || d.RunID != runID || j.RunID != runID || j.Key() != id || d.ID != id {
+		if e != nil || j.Team != team || d.RunID != runID || j.RunID != runID || j.Key() != id ||
+			d.ID != id {
 			continue
 		}
 		if input.Action == "replay" {
@@ -154,7 +180,8 @@ func (s *Server) deliveries(w http.ResponseWriter, r *http.Request) {
 			j.EndpointHash = m.EndpointHash()
 			err = a.Launch(ctx, j)
 		} else {
-			if !d.Active() || (input.Action == "retry" && d.Status != "retrying" && d.Status != "suspended") {
+			if !d.Active() ||
+				(input.Action == "retry" && d.Status != "retrying" && d.Status != "suspended") {
 				results[id] = "action unavailable"
 				continue
 			}
@@ -165,7 +192,17 @@ func (s *Server) deliveries(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		results[id] = "accepted"
-		s.audit(store.AuditEvent{Actor: requestActor(r, "api-user"), EventType: "webhook." + input.Action, Payload: map[string]string{"run_id": runID, "delivery_id": id, "request_id": input.Request}})
+		s.audit(
+			store.AuditEvent{
+				Actor:     requestActor(r, "api-user"),
+				EventType: "webhook." + input.Action,
+				Payload: map[string]string{
+					"run_id":      runID,
+					"delivery_id": id,
+					"request_id":  input.Request,
+				},
+			},
+		)
 	}
 	writeJSON(w, 200, map[string]any{"results": results, "request_id": input.Request})
 }

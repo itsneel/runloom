@@ -19,8 +19,14 @@ import (
 )
 
 func (s *Server) hydratePrompts(r *http.Request, d model.Definition) (model.Definition, error) {
-	return definition.ResolvePrompts(d, func(id string, v int) (prompts.Entry, error) { return s.modules.Prompts.GetPrompt(r.Context(), id, v) })
+	return definition.ResolvePrompts(
+		d,
+		func(id string, v int) (prompts.Entry, error) {
+			return s.modules.Prompts.GetPrompt(r.Context(), id, v)
+		},
+	)
 }
+
 func (s *Server) listPrompts(w http.ResponseWriter, r *http.Request) {
 	v, err := s.modules.Prompts.ListPrompts(r.Context())
 	if err != nil {
@@ -29,6 +35,7 @@ func (s *Server) listPrompts(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, v)
 }
+
 func (s *Server) getPrompt(w http.ResponseWriter, r *http.Request) {
 	v := 0
 	var err error
@@ -46,6 +53,7 @@ func (s *Server) getPrompt(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, e)
 }
+
 func (s *Server) promptHistory(w http.ResponseWriter, r *http.Request) {
 	e, err := s.modules.Prompts.PromptHistory(r.Context(), r.PathValue("id"))
 	if err != nil {
@@ -54,6 +62,7 @@ func (s *Server) promptHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, e)
 }
+
 func (s *Server) savePrompt(w http.ResponseWriter, r *http.Request) {
 	var e prompts.Entry
 	if err := decodeJSON(w, r, &e); err != nil {
@@ -69,7 +78,12 @@ func (s *Server) savePrompt(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 404, fmt.Errorf("unknown prompt action"))
 		return
 	}
-	next, err := s.modules.Prompts.SavePrompt(r.Context(), e, publish, requestActor(r, "studio-user"))
+	next, err := s.modules.Prompts.SavePrompt(
+		r.Context(),
+		e,
+		publish,
+		requestActor(r, "studio-user"),
+	)
 	if err != nil {
 		code := 500
 		if errors.Is(err, store.ErrInvalidPrompt) {
@@ -83,6 +97,7 @@ func (s *Server) savePrompt(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, next)
 }
+
 func (s *Server) previewPrompt(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Template prompts.Template `json:"template"`
@@ -99,6 +114,7 @@ func (s *Server) previewPrompt(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, out)
 }
+
 func (s *Server) variableHints(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Definition model.Definition `json:"definition"`
@@ -148,7 +164,15 @@ func environmentHints(values map[string]any) []definition.VariableHint {
 		case []any:
 			kind = "array"
 		}
-		hints = append(hints, definition.VariableHint{Path: path, Type: kind, Dynamic: kind == "object", Description: "Team workflow variable"})
+		hints = append(
+			hints,
+			definition.VariableHint{
+				Path:        path,
+				Type:        kind,
+				Dynamic:     kind == "object",
+				Description: "Team workflow variable",
+			},
+		)
 	}
 	for _, key := range slices.Sorted(maps.Keys(values)) {
 		add("env."+key, values[key])
@@ -199,7 +223,15 @@ func (s *Server) testPrompt(w http.ResponseWriter, r *http.Request) {
 	for key := range body.Inputs {
 		mappings[key] = "${input." + key + "}"
 	}
-	d.Steps = []model.Step{{ID: "prompt-test", Type: "llm", Model: body.Model, PromptTemplate: &body.Template, PromptInputs: mappings}}
+	d.Steps = []model.Step{
+		{
+			ID:             "prompt-test",
+			Type:           "llm",
+			Model:          body.Model,
+			PromptTemplate: &body.Template,
+			PromptInputs:   mappings,
+		},
+	}
 	d.InputSchema = map[string]any{}
 	d.Output = "${steps.prompt-test.output}"
 	d.Layout = nil

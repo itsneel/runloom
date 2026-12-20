@@ -28,7 +28,12 @@ type StoredConnection struct {
 	Ciphertext string                       `json:"ciphertext"`
 }
 
-func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team string, c dbnode.Connection) error {
+func (v *SecretVault) PutConnection(
+	ctx context.Context,
+	u User,
+	org, team string,
+	c dbnode.Connection,
+) error {
 	if v == nil {
 		return fmt.Errorf("connection vault is not configured")
 	}
@@ -40,7 +45,9 @@ func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team strin
 		actual, role := ConfigurationRole(ctx, *s, team, u.ID)
 		previous, exists := s.Connections[key]
 		if !configaccess.Matches(ctx, exists) {
-			return invalid("resource existence changed; use the matching create or update operation")
+			return invalid(
+				"resource existence changed; use the matching create or update operation",
+			)
 		}
 		if actual != org || (role != "admin" && (role != "editor" || exists)) {
 			return ErrForbidden
@@ -60,13 +67,17 @@ func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team strin
 				old.Reconnect = false
 				next.Reconnect = false
 				if old != next {
-					return invalid("create a new connection to change OAuth endpoints, grant, client or scope")
+					return invalid(
+						"create a new connection to change OAuth endpoints, grant, client or scope",
+					)
 				}
 			}
 		}
 		if exists && (previous.Connection.Vector() || c.Vector()) {
 			old := previous.Connection
-			if old.Provider != c.Provider || old.Host != c.Host || old.Port != c.Port || old.Database != c.Database || old.Username != c.Username {
+			if old.Provider != c.Provider || old.Host != c.Host || old.Port != c.Port ||
+				old.Database != c.Database ||
+				old.Username != c.Username {
 				return invalid("create a new connection to change a vector destination")
 			}
 		}
@@ -82,9 +93,14 @@ func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team strin
 			if slack {
 				setting, resource = "RUNLOOM_MAX_SLACK_CONNECTIONS_PER_TEAM", "Slack connections"
 			}
-			if err := CheckCredentialLimit(setting, resource, s.Connections, func(saved StoredConnection) bool {
-				return saved.TeamID == team && (saved.Connection.Provider == "slack") == slack
-			}); err != nil {
+			if err := CheckCredentialLimit(
+				setting,
+				resource,
+				s.Connections,
+				func(saved StoredConnection) bool {
+					return saved.TeamID == team && (saved.Connection.Provider == "slack") == slack
+				},
+			); err != nil {
 				return err
 			}
 		}
@@ -97,7 +113,9 @@ func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team strin
 			if _, err := rand.Read(nonce); err != nil {
 				return err
 			}
-			ciphertext = base64.StdEncoding.EncodeToString(v.cipher.Seal(nonce, nonce, []byte(c.Password), []byte("database:"+key)))
+			ciphertext = base64.StdEncoding.EncodeToString(
+				v.cipher.Seal(nonce, nonce, []byte(c.Password), []byte("database:"+key)),
+			)
 		}
 		// The optimistic update can retry. Never clear the captured input password
 		// before a successful swap, or a concurrent update could lose a rotation.
@@ -114,12 +132,30 @@ func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team strin
 			cfg.Reconnect = cfg.Grant == "authorization_code"
 			public.OAuth = &cfg
 		}
-		s.Connections[key] = StoredConnection{Documents: previous.Documents, TeamID: team, Connection: public, Ciphertext: ciphertext}
-		s.Events = append(s.Events, Event{OrgID: org, Actor: u.ID, Action: "connection.saved", Target: key, CreatedAt: public.UpdatedAt})
+		s.Connections[key] = StoredConnection{
+			Documents:  previous.Documents,
+			TeamID:     team,
+			Connection: public,
+			Ciphertext: ciphertext,
+		}
+		s.Events = append(
+			s.Events,
+			Event{
+				OrgID:     org,
+				Actor:     u.ID,
+				Action:    "connection.saved",
+				Target:    key,
+				CreatedAt: public.UpdatedAt,
+			},
+		)
 		return nil
 	})
 }
-func (v *SecretVault) ResolveConnection(ctx context.Context, team, id string) (dbnode.Connection, error) {
+
+func (v *SecretVault) ResolveConnection(
+	ctx context.Context,
+	team, id string,
+) (dbnode.Connection, error) {
 	if v == nil || team == "" || !dbnode.ID.MatchString(id) {
 		return dbnode.Connection{}, fmt.Errorf("connection is unavailable")
 	}
@@ -134,12 +170,21 @@ func (v *SecretVault) ResolveConnection(ctx context.Context, team, id string) (d
 	}
 	return v.decryptConnection(key, stored)
 }
-func (v *SecretVault) decryptConnection(key string, stored StoredConnection) (dbnode.Connection, error) {
+
+func (v *SecretVault) decryptConnection(
+	key string,
+	stored StoredConnection,
+) (dbnode.Connection, error) {
 	raw, err := base64.StdEncoding.DecodeString(stored.Ciphertext)
 	if err != nil || len(raw) < v.cipher.NonceSize() {
 		return dbnode.Connection{}, fmt.Errorf("connection credential cannot be decrypted")
 	}
-	value, err := v.cipher.Open(nil, raw[:v.cipher.NonceSize()], raw[v.cipher.NonceSize():], []byte("database:"+key))
+	value, err := v.cipher.Open(
+		nil,
+		raw[:v.cipher.NonceSize()],
+		raw[v.cipher.NonceSize():],
+		[]byte("database:"+key),
+	)
 	if err != nil {
 		return dbnode.Connection{}, fmt.Errorf("connection credential cannot be decrypted")
 	}

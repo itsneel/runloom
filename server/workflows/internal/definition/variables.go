@@ -42,14 +42,31 @@ func VariableHints(d model.Definition, target string) ([]VariableHint, error) {
 	if !bounded(model.ExecutionSteps(d), 0) {
 		return nil, fmt.Errorf("variable analysis supports at most 500 nodes and 20 nesting levels")
 	}
-	base := []VariableHint{{Path: "env", Type: "object", Dynamic: true, Description: "Team variables captured when the run starts"}}
+	base := []VariableHint{
+		{
+			Path:        "env",
+			Type:        "object",
+			Dynamic:     true,
+			Description: "Team variables captured when the run starts",
+		},
+	}
 	flattenSchema("run", map[string]any{
 		"type":        "object",
 		"description": "Active Temporal workflow metadata",
 		"properties": map[string]any{
-			"workflow_id":      map[string]any{"type": "string", "description": "Active Temporal Workflow ID"},
-			"root_workflow_id": map[string]any{"type": "string", "description": "Top-level root Temporal Workflow ID"},
-			"run_id":           map[string]any{"type": "string", "description": "Temporal Run ID of this execution. A child workflow has its own Run ID."},
+			"workflow_id": map[string]any{
+				"type":        "string",
+				"description": "Active Temporal Workflow ID",
+			},
+			"root_workflow_id": map[string]any{
+				"type":        "string",
+				"description": "Top-level root Temporal Workflow ID",
+			},
+			"run_id": map[string]any{
+				"type": "string",
+				"description": "Temporal Run ID of this execution. A child workflow has its " +
+					"own Run ID.",
+			},
 		},
 		"required": []string{"workflow_id", "root_workflow_id", "run_id"},
 	}, false, &base, 0)
@@ -81,7 +98,24 @@ func VariableHints(d model.Definition, target string) ([]VariableHint, error) {
 			}
 			if s.Type == "decision" {
 				local := append([]VariableHint{}, visible...)
-				local = append(local, VariableHint{Path: "decision.round", Type: "integer", Description: "Current action round"}, VariableHint{Path: "decision.reason", Type: "string", Description: "Reason for the action"}, VariableHint{Path: "decision.previous", Type: "array", Description: "Prior decision rounds"})
+				local = append(
+					local,
+					VariableHint{
+						Path:        "decision.round",
+						Type:        "integer",
+						Description: "Current action round",
+					},
+					VariableHint{
+						Path:        "decision.reason",
+						Type:        "string",
+						Description: "Reason for the action",
+					},
+					VariableHint{
+						Path:        "decision.previous",
+						Type:        "array",
+						Description: "Prior decision rounds",
+					},
+				)
 				for _, b := range s.Branches {
 					walk(b.Steps, local, optional)
 				}
@@ -92,16 +126,38 @@ func VariableHints(d model.Definition, target string) ([]VariableHint, error) {
 				for i := len(visible); i < len(handler); i++ {
 					handler[i].Optional = true
 				}
-				handler = append(handler, VariableHint{Path: "failure.type", Type: "string", Description: "Type of the original failure"})
+				handler = append(
+					handler,
+					VariableHint{
+						Path:        "failure.type",
+						Type:        "string",
+						Description: "Type of the original failure",
+					},
+				)
 				walk(s.Branches[1].Steps, handler, true)
 				visible = after
 			}
 			if s.Type == "repeat" || s.Type == "foreach" {
 				local := append([]VariableHint{}, visible...)
 				if s.Type == "foreach" {
-					local = append(local, VariableHint{Path: "loop.item", Type: "unknown", Dynamic: true, Description: "Current For Each item"})
+					local = append(
+						local,
+						VariableHint{
+							Path:        "loop.item",
+							Type:        "unknown",
+							Dynamic:     true,
+							Description: "Current For Each item",
+						},
+					)
 				}
-				local = append(local, VariableHint{Path: "loop.index", Type: "integer", Description: "Zero-based iteration index"})
+				local = append(
+					local,
+					VariableHint{
+						Path:        "loop.index",
+						Type:        "integer",
+						Description: "Zero-based iteration index",
+					},
+				)
 				for _, b := range s.Branches {
 					walk(b.Steps, local, optional)
 				}
@@ -113,7 +169,27 @@ func VariableHints(d model.Definition, target string) ([]VariableHint, error) {
 	walk(d.Steps, base, false)
 	for _, handler := range d.SignalHandlers {
 		local := append([]VariableHint(nil), base...)
-		local = append(local, VariableHint{Path: "signal.payload", Type: "unknown", Dynamic: true, Description: "Payload for this handler invocation"}, VariableHint{Path: "signal.actor", Type: "string", Description: "Verified sender or temporal-client"}, VariableHint{Path: "signal.name", Type: "string", Description: "Received event name"}, VariableHint{Path: "signal.event_id", Type: "string", Optional: true, Description: "Optional event idempotency key"})
+		local = append(
+			local,
+			VariableHint{
+				Path:        "signal.payload",
+				Type:        "unknown",
+				Dynamic:     true,
+				Description: "Payload for this handler invocation",
+			},
+			VariableHint{
+				Path:        "signal.actor",
+				Type:        "string",
+				Description: "Verified sender or temporal-client",
+			},
+			VariableHint{Path: "signal.name", Type: "string", Description: "Received event name"},
+			VariableHint{
+				Path:        "signal.event_id",
+				Type:        "string",
+				Optional:    true,
+				Description: "Optional event idempotency key",
+			},
+		)
 		flattenSchema("signal.payload", handler.InputSchema, false, &local, 0)
 		walk(handler.Steps, local, false)
 	}
@@ -123,7 +199,14 @@ func VariableHints(d model.Definition, target string) ([]VariableHint, error) {
 	sort.Slice(result, func(i, j int) bool { return result[i].Path < result[j].Path })
 	return result, nil
 }
-func flattenSchema(path string, schema map[string]any, optional bool, out *[]VariableHint, depth int) {
+
+func flattenSchema(
+	path string,
+	schema map[string]any,
+	optional bool,
+	out *[]VariableHint,
+	depth int,
+) {
 	if depth > 12 || len(*out) > 2000 {
 		return
 	}
@@ -133,8 +216,18 @@ func flattenSchema(path string, schema map[string]any, optional bool, out *[]Var
 	}
 	description, _ := schema["description"].(string)
 	properties, _ := schema["properties"].(map[string]any)
-	dynamic := kind == "unknown" || (kind == "object" && len(properties) == 0 && schema["additionalProperties"] != false)
-	*out = append(*out, VariableHint{Path: path, Type: kind, Optional: optional, Description: description, Dynamic: dynamic})
+	dynamic := kind == "unknown" ||
+		(kind == "object" && len(properties) == 0 && schema["additionalProperties"] != false)
+	*out = append(
+		*out,
+		VariableHint{
+			Path:        path,
+			Type:        kind,
+			Optional:    optional,
+			Description: description,
+			Dynamic:     dynamic,
+		},
+	)
 	required := map[string]bool{}
 	if list, ok := schema["required"].([]any); ok {
 		for _, v := range list {
@@ -162,6 +255,7 @@ func flattenSchema(path string, schema map[string]any, optional bool, out *[]Var
 		}
 	}
 }
+
 func StepOutputSchema(s model.Step) map[string]any {
 	if s.OutputSchema != nil {
 		return s.OutputSchema
@@ -225,10 +319,21 @@ func StepOutputSchema(s model.Step) map[string]any {
 		return map[string]any{}
 	case "collection":
 		if s.Data != nil && s.Data.Operation == "count" {
-			return map[string]any{"type": "object", "properties": map[string]any{"count": map[string]any{"type": "integer"}}, "required": []string{"count"}}
+			return map[string]any{
+				"type":       "object",
+				"properties": map[string]any{"count": map[string]any{"type": "integer"}},
+				"required":   []string{"count"},
+			}
 		}
 		if s.Data != nil && s.Data.Operation == "sum" {
-			return map[string]any{"type": "object", "properties": map[string]any{"sum": map[string]any{"type": "number"}, "count": map[string]any{"type": "integer"}}, "required": []string{"sum", "count"}}
+			return map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"sum":   map[string]any{"type": "number"},
+					"count": map[string]any{"type": "integer"},
+				},
+				"required": []string{"sum", "count"},
+			}
 		}
 		return map[string]any{"type": "array"}
 	case "llm":
@@ -238,15 +343,34 @@ func StepOutputSchema(s model.Step) map[string]any {
 				schema["properties"].(map[string]any)["sources"] = map[string]any{"type": "array"}
 			}
 			properties := schema["properties"].(map[string]any)
-			properties["model"], properties["usage"] = map[string]any{"type": "string"}, map[string]any{"type": "object"}
+			properties["model"], properties["usage"] = map[string]any{
+				"type": "string",
+			}, map[string]any{
+				"type": "object",
+			}
 			return schema
 		}
-		fields = map[string]string{"content": "string", "hitl_required": "boolean", "hitl_reason": "string", "model": "string", "usage": "object"}
+		fields = map[string]string{
+			"content":       "string",
+			"hitl_required": "boolean",
+			"hitl_reason":   "string",
+			"model":         "string",
+			"usage":         "object",
+		}
 		if s.VectorSearch != nil {
 			fields["sources"] = "array"
 		}
 	case "decision":
-		fields = map[string]string{"hitl_required": "boolean", "hitl_reason": "string", "outcome": "string", "reason": "string", "rounds": "array", "results": "object", "selected_actions": "array", "actions_executed": "integer"}
+		fields = map[string]string{
+			"hitl_required":    "boolean",
+			"hitl_reason":      "string",
+			"outcome":          "string",
+			"reason":           "string",
+			"rounds":           "array",
+			"results":          "object",
+			"selected_actions": "array",
+			"actions_executed": "integer",
+		}
 	case "approval":
 		fields = map[string]string{"approved": "boolean", "comment": "string", "actor": "string"}
 		if s.ReviewForm != nil {
@@ -290,16 +414,29 @@ func StepOutputSchema(s model.Step) map[string]any {
 	}
 	if s.Type == "callback" && s.CallbackUpload != nil {
 		file := map[string]any{}
-		for _, key := range []string{"id", "name", "path", "connection_id", "content_type", "sha256"} {
+		for _, key := range []string{
+			"id",
+			"name",
+			"path",
+			"connection_id",
+			"content_type",
+			"sha256",
+		} {
 			file[key] = map[string]any{"type": "string"}
 		}
 		file["size_bytes"] = map[string]any{"type": "integer"}
 		properties["file"] = map[string]any{"type": "object", "properties": file}
-		properties["files"] = map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": file}}
+		properties["files"] = map[string]any{
+			"type":  "array",
+			"items": map[string]any{"type": "object", "properties": file},
+		}
 	}
 	if s.Type == "approval" {
 		if s.ReviewForm != nil && s.ReviewForm.Mode == "verify" {
-			properties["changed_fields"] = map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
+			properties["changed_fields"] = map[string]any{
+				"type":  "array",
+				"items": map[string]any{"type": "string"},
+			}
 		}
 		if len(s.ReviewFields) > 0 {
 			values := map[string]any{}
@@ -313,7 +450,12 @@ func StepOutputSchema(s model.Step) map[string]any {
 			properties["values"] = map[string]any{"type": "object", "properties": values}
 		}
 		if s.ReviewUpload != nil {
-			fileFields := map[string]any{"path": map[string]any{"type": "string"}, "name": map[string]any{"type": "string"}, "size_bytes": map[string]any{"type": "integer"}, "sha256": map[string]any{"type": "string"}}
+			fileFields := map[string]any{
+				"path":       map[string]any{"type": "string"},
+				"name":       map[string]any{"type": "string"},
+				"size_bytes": map[string]any{"type": "integer"},
+				"sha256":     map[string]any{"type": "string"},
+			}
 			if s.ReviewUpload.ConnectionID != "" {
 				fileFields["connection_id"] = map[string]any{"type": "string"}
 			}
@@ -373,14 +515,29 @@ func validatePromptMappingStep(d model.Definition, s model.Step) error {
 							}
 						}
 						if !dynamic {
-							return fmt.Errorf("%s: unavailable prompt input reference %s", s.ID, m[1])
+							return fmt.Errorf(
+								"%s: unavailable prompt input reference %s",
+								s.ID,
+								m[1],
+							)
 						}
 					}
-					if topString && m[0] == value && known && kind != "unknown" && kind != v.Type && !(kind == "integer" && v.Type == "number") {
-						return fmt.Errorf("%s: %s expects %s, reference is %s", s.ID, v.Name, v.Type, kind)
+					if topString && m[0] == value && known && kind != "unknown" && kind != v.Type &&
+						!(kind == "integer" && v.Type == "number") {
+						return fmt.Errorf(
+							"%s: %s expects %s, reference is %s",
+							s.ID,
+							v.Name,
+							v.Type,
+							kind,
+						)
 					}
 					if topString && m[0] != value && v.Type != "string" {
-						return fmt.Errorf("%s: interpolated prompt input %s must be a string", s.ID, v.Name)
+						return fmt.Errorf(
+							"%s: interpolated prompt input %s must be a string",
+							s.ID,
+							v.Name,
+						)
 					}
 				}
 			}

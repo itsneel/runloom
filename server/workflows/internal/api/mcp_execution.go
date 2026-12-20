@@ -26,7 +26,9 @@ func (c mcpCall) execution() (any, error) {
 			return nil, err
 		}
 		account = state.ServiceAccounts[c.id.Client]
-		if account.Status != "active" || account.Generation != c.id.Generation || account.TeamID != c.id.Team || !slices.Contains(account.Scopes, "mcp:access") {
+		if account.Status != "active" || account.Generation != c.id.Generation ||
+			account.TeamID != c.id.Team ||
+			!slices.Contains(account.Scopes, "mcp:access") {
 			return nil, access.ErrForbidden
 		}
 	} else {
@@ -49,7 +51,10 @@ func (c mcpCall) execution() (any, error) {
 			for _, item := range items {
 				if item.PublishedKind != "child" && len(item.PublishedVersions) > 0 {
 					if err := c.scoped(item.ID); err == nil {
-						account.Grants = append(account.Grants, consumer.Grant{DefinitionID: item.ID, Versions: item.PublishedVersions})
+						account.Grants = append(
+							account.Grants,
+							consumer.Grant{DefinitionID: item.ID, Versions: item.PublishedVersions},
+						)
 					} else if !errors.Is(err, access.ErrForbidden) {
 						return nil, err
 					}
@@ -69,7 +74,8 @@ func (c mcpCall) execution() (any, error) {
 			}
 			path += "?" + query.Encode()
 		} else {
-			// Resolve names only among callable published grants; unpublished drafts remain private.
+			// Resolve names only among callable published grants; unpublished drafts remain
+			// private.
 			ids := []string{}
 			grants, err := publishedGrants(c.s, account)
 			if err != nil {
@@ -95,7 +101,9 @@ func (c mcpCall) execution() (any, error) {
 				}
 			}
 			if len(ids) != 1 {
-				return nil, errors.New("select an unambiguous workflow and exact version from list_published")
+				return nil, errors.New(
+					"select an unambiguous workflow and exact version from list_published",
+				)
 			}
 			method = "POST"
 			body = map[string]any{"definition_id": ids[0], "version": a.Version, "input": a.Input}
@@ -114,7 +122,9 @@ func (c mcpCall) execution() (any, error) {
 			if err = c.scoped(rec.DefinitionID); err != nil {
 				return nil, err
 			}
-			if machine && (!slices.Contains(c.id.Scopes, c.tool.Permission) || !slices.Contains(account.Scopes, c.tool.Permission)) {
+			if machine &&
+				(!slices.Contains(c.id.Scopes, c.tool.Permission) ||
+					!slices.Contains(account.Scopes, c.tool.Permission)) {
 				return nil, access.ErrForbidden
 			}
 			if machine && rec.TriggerType != "draft_test" && rec.TriggerType != "child_test" {
@@ -145,12 +155,24 @@ func (c mcpCall) execution() (any, error) {
 	if !machine {
 		scopes = c.id.Permissions
 	}
-	return mcpResponse(r, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { c.g.serveAccountExecution(w, r, account, scopes) }))
+	return mcpResponse(
+		r,
+		http.HandlerFunc(
+			func(w http.ResponseWriter, r *http.Request) {
+				c.g.serveAccountExecution(w, r, account, scopes)
+			},
+		),
+	)
 }
 
 // personalMCPRuns keeps the MCP summary format without returning the stored
 // inputs, state or output. get_run handles payload access for a specific run.
-func (s *Server) personalMCPRuns(w http.ResponseWriter, r *http.Request, project string, limit, offset int) error {
+func (s *Server) personalMCPRuns(
+	w http.ResponseWriter,
+	r *http.Request,
+	project string,
+	limit, offset int,
+) error {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	filter := store.RunFilter{Limit: limit + 1, Offset: offset}
@@ -177,7 +199,13 @@ func (s *Server) personalMCPRuns(w http.ResponseWriter, r *http.Request, project
 	}
 	items := make([]map[string]any, 0, len(rows))
 	for _, run := range rows {
-		item := map[string]any{"id": run.WorkflowID, "definition_id": run.DefinitionID, "version": run.DefinitionVersion, "status": run.TemporalStatus, "created_at": run.CreatedAt}
+		item := map[string]any{
+			"id":            run.WorkflowID,
+			"definition_id": run.DefinitionID,
+			"version":       run.DefinitionVersion,
+			"status":        run.TemporalStatus,
+			"created_at":    run.CreatedAt,
+		}
 		if run.TemporalRunID != "" {
 			item["run_id"] = run.TemporalRunID
 		}

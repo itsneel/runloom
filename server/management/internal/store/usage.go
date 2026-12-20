@@ -9,11 +9,12 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/itsneel/runloom/management/internal/usage"
 	"github.com/google/uuid"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/itsneel/runloom/management/internal/usage"
 )
 
 func checkUsage(e usage.Entry) error {
@@ -22,6 +23,7 @@ func checkUsage(e usage.Entry) error {
 	}
 	return nil
 }
+
 func usageLimit(f usage.Filter) int {
 	if f.Limit < 1 {
 		return 51
@@ -44,10 +46,14 @@ func (s *Store) BeginUsage(ctx context.Context, e usage.Entry) (bool, error) {
 	usageFileMu.Lock()
 	defer usageFileMu.Unlock()
 	dir := filepath.Join(s.root, "llm-usage")
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return false, err
 	}
-	file, err := os.OpenFile(filepath.Join(dir, e.ID+".json"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	file, err := os.OpenFile(
+		filepath.Join(dir, e.ID+".json"),
+		os.O_CREATE|os.O_EXCL|os.O_WRONLY,
+		0o600,
+	)
 	if errors.Is(err, os.ErrExist) {
 		return false, nil
 	}
@@ -60,6 +66,7 @@ func (s *Store) BeginUsage(ctx context.Context, e usage.Entry) (bool, error) {
 	}
 	return err == nil, err
 }
+
 func (s *Store) FinishUsage(ctx context.Context, e usage.Entry) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -83,6 +90,7 @@ func (s *Store) FinishUsage(ctx context.Context, e usage.Entry) error {
 	}
 	return s.writeJSON(path, e)
 }
+
 func (s *Store) QueryUsage(ctx context.Context, f usage.Filter) ([]usage.Entry, error) {
 	usageFileMu.Lock()
 	defer usageFileMu.Unlock()
@@ -128,19 +136,33 @@ func (s *PostgresStore) BeginUsage(ctx context.Context, e usage.Entry) (bool, er
 		return false, err
 	}
 	ancestors, _ := json.Marshal(e.Ancestors)
-	result, err := s.db.ExecContext(ctx, `INSERT INTO runloom_llm_usage(id,ancestors,status,body) VALUES($1,$2,'pending',$3) ON CONFLICT(id) DO NOTHING`, e.ID, ancestors, body)
+	result, err := s.db.ExecContext(
+		ctx,
+		`INSERT INTO runloom_llm_usage(id,ancestors,status,body) VALUES($1,$2,`+
+			`'pending',$3) ON CONFLICT(id) DO NOTHING`,
+		e.ID,
+		ancestors,
+		body,
+	)
 	if err != nil {
 		return false, err
 	}
 	n, err := result.RowsAffected()
 	return n == 1, err
 }
+
 func (s *PostgresStore) FinishUsage(ctx context.Context, e usage.Entry) error {
 	body, err := json.Marshal(e)
 	if err != nil {
 		return err
 	}
-	result, err := s.db.ExecContext(ctx, `UPDATE runloom_llm_usage SET body=$2,status=$3 WHERE id=$1 AND status='pending'`, e.ID, body, e.Status)
+	result, err := s.db.ExecContext(
+		ctx,
+		`UPDATE runloom_llm_usage SET body=$2,status=$3 WHERE id=$1 AND status='pending'`,
+		e.ID,
+		body,
+		e.Status,
+	)
 	if err != nil {
 		return err
 	}
@@ -149,7 +171,12 @@ func (s *PostgresStore) FinishUsage(ctx context.Context, e usage.Entry) error {
 		return err
 	}
 	var exists bool
-	if err = s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM runloom_llm_usage WHERE id=$1)`, e.ID).Scan(&exists); err != nil {
+	if err = s.db.QueryRowContext(
+		ctx,
+		`SELECT EXISTS(SELECT 1 FROM runloom_llm_usage WHERE id=$1)`,
+		e.ID,
+	).
+		Scan(&exists); err != nil {
 		return err
 	}
 	if !exists {
@@ -157,8 +184,23 @@ func (s *PostgresStore) FinishUsage(ctx context.Context, e usage.Entry) error {
 	}
 	return nil
 }
+
 func (s *PostgresStore) QueryUsage(ctx context.Context, f usage.Filter) ([]usage.Entry, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT body FROM runloom_llm_usage WHERE ($6 OR ancestors ? $1) AND id>$2 AND ($3='' OR body->>'model'=$3) AND ($4='' OR body->>'step_id'=$4) AND ($7='' OR body->>'started_at'>=$7) AND ($8='' OR body->>'started_at'<$8) ORDER BY id LIMIT $5`, f.RunKey, f.After, f.Model, f.StepID, usageLimit(f), f.All, f.StartedFrom, f.StartedBefore)
+	rows, err := s.db.QueryContext(
+		ctx,
+		`SELECT body FROM runloom_llm_usage WHERE ($6 OR ancestors ? $1) AND id>$2 AND `+
+			`($3='' OR body->>'model'=$3) AND ($4='' OR body->>'step_id'=$4) AND ($7='' OR `+
+			`body->>'started_at'>=$7) AND ($8='' OR body->>'started_at'<$8) ORDER BY id `+
+			`LIMIT $5`,
+		f.RunKey,
+		f.After,
+		f.Model,
+		f.StepID,
+		usageLimit(f),
+		f.All,
+		f.StartedFrom,
+		f.StartedBefore,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -186,30 +228,43 @@ func (s *MongoStore) BeginUsage(ctx context.Context, e usage.Entry) (bool, error
 	if err != nil {
 		return false, err
 	}
-	_, err = s.usage.InsertOne(ctx, bson.M{"_id": e.ID, "ancestors": e.Ancestors, "status": "pending", "body": body})
+	_, err = s.usage.InsertOne(
+		ctx,
+		bson.M{"_id": e.ID, "ancestors": e.Ancestors, "status": "pending", "body": body},
+	)
 	if mongo.IsDuplicateKeyError(err) {
 		return false, nil
 	}
 	return err == nil, err
 }
+
 func (s *MongoStore) FinishUsage(ctx context.Context, e usage.Entry) error {
 	body, err := jsonDocument(e)
 	if err != nil {
 		return err
 	}
-	result, err := s.usage.UpdateOne(ctx, bson.M{"_id": e.ID, "status": "pending"}, bson.M{"$set": bson.M{"body": body, "status": e.Status}})
+	result, err := s.usage.UpdateOne(
+		ctx,
+		bson.M{"_id": e.ID, "status": "pending"},
+		bson.M{"$set": bson.M{"body": body, "status": e.Status}},
+	)
 	if err != nil {
 		return err
 	}
 	if result.MatchedCount > 0 {
 		return nil
 	}
-	if err := s.usage.FindOne(ctx, bson.M{"_id": e.ID}).Err(); errors.Is(err, mongo.ErrNoDocuments) {
+	if err := s.usage.FindOne(ctx, bson.M{"_id": e.ID}).
+		Err(); errors.Is(
+		err,
+		mongo.ErrNoDocuments,
+	) {
 		return ErrNotFound
 	} else {
 		return err
 	}
 }
+
 func (s *MongoStore) QueryUsage(ctx context.Context, f usage.Filter) ([]usage.Entry, error) {
 	filter := bson.M{"ancestors": f.RunKey, "_id": bson.M{"$gt": f.After}}
 	if f.All {
@@ -231,7 +286,11 @@ func (s *MongoStore) QueryUsage(ctx context.Context, f usage.Filter) ([]usage.En
 	if f.StepID != "" {
 		filter["body.step_id"] = f.StepID
 	}
-	cursor, err := s.usage.Find(ctx, filter, options.Find().SetSort(bson.D{{Key: "_id", Value: 1}}).SetLimit(int64(usageLimit(f))))
+	cursor, err := s.usage.Find(
+		ctx,
+		filter,
+		options.Find().SetSort(bson.D{{Key: "_id", Value: 1}}).SetLimit(int64(usageLimit(f))),
+	)
 	if err != nil {
 		return nil, err
 	}

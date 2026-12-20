@@ -1,10 +1,11 @@
 package e2e
 
 import (
-	"github.com/google/uuid"
-	"github.com/stretchr/testify/require"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
 )
 
 func TestHealth(t *testing.T) {
@@ -19,7 +20,11 @@ func TestAuthBoundary(t *testing.T) {
 	c := setup(t, "access")
 	require.Equal(t, 401, c.as("").call("GET", studio+"/me", nil).StatusCode())
 	require.Equal(t, 401, c.as("Bearer invalid").call("GET", defs, nil).StatusCode())
-	require.Contains(t, []int{404, 405}, c.as("").call("POST", "/internal/v1/identity/view", obj{}).StatusCode())
+	require.Contains(
+		t,
+		[]int{404, 405},
+		c.as("").call("POST", "/internal/v1/identity/view", obj{}).StatusCode(),
+	)
 	c.team = uuid.NewString()
 	require.Contains(t, []int{403, 404}, c.call("GET", defs, nil).StatusCode())
 }
@@ -67,11 +72,31 @@ func TestEditingLease(t *testing.T) {
 
 func TestCallbackSignalResume(t *testing.T) {
 	c := setup(t, "callback")
-	c.save(obj{"id": "callback", "type": "callback", "callback_key": "ready", "prompt": "Wait for callback", "timeout_seconds": 120}, obj{"id": "signal", "type": "signal", "signal_name": "check.ready", "prompt": "Wait for signal", "timeout_seconds": 120}, obj{"id": "pause", "type": "pause", "message": "E2E checkpoint"})
+	c.save(
+		obj{
+			"id":              "callback",
+			"type":            "callback",
+			"callback_key":    "ready",
+			"prompt":          "Wait for callback",
+			"timeout_seconds": 120,
+		},
+		obj{
+			"id":              "signal",
+			"type":            "signal",
+			"signal_name":     "check.ready",
+			"prompt":          "Wait for signal",
+			"timeout_seconds": 120,
+		},
+		obj{"id": "pause", "type": "pause", "message": "E2E checkpoint"},
+	)
 	c.publish()
 	id := c.start()
 	c.wait(id, "waiting_callback")
-	c.ok("POST", studio+"/callbacks/"+id+"/callback", obj{"payload": obj{"received": true}, "actor": "e2e"})
+	c.ok(
+		"POST",
+		studio+"/callbacks/"+id+"/callback",
+		obj{"payload": obj{"received": true}, "actor": "e2e"},
+	)
 	c.wait(id, "waiting_signal")
 	c.ok("POST", runs+"/"+id+"/signals/check.ready", obj{"payload": obj{}, "actor": "e2e"})
 	c.wait(id, "paused")
@@ -82,7 +107,12 @@ func TestCallbackSignalResume(t *testing.T) {
 	for _, event := range events {
 		seen[text(event.(obj), "event_type")] = true
 	}
-	for _, name := range []string{"workflow.started", "callback.received", "signal.received", "workflow.resume_requested"} {
+	for _, name := range []string{
+		"workflow.started",
+		"callback.received",
+		"signal.received",
+		"workflow.resume_requested",
+	} {
 		require.True(t, seen[name], name)
 	}
 }
@@ -94,7 +124,11 @@ func TestRetireWhilePaused(t *testing.T) {
 	id := c.start()
 	c.wait(id, "paused")
 	c.ok("POST", defs+"/"+c.id+"/retire", obj{"through_version": 1})
-	require.Contains(t, []int{404, 409, 422}, c.call("POST", runs, obj{"definition_id": c.id, "version": 1, "input": obj{}}).StatusCode())
+	require.Contains(
+		t,
+		[]int{404, 409, 422},
+		c.call("POST", runs, obj{"definition_id": c.id, "version": 1, "input": obj{}}).StatusCode(),
+	)
 	c.ok("POST", runs+"/"+id+"/resume", obj{"step_id": "pause", "payload": obj{}})
 	c.wait(id, "completed")
 }
@@ -130,7 +164,14 @@ func TestVariables(t *testing.T) {
 	c.cleanupDelete("variable", key, path)
 	c.ok("PUT", path, obj{"value": value})
 	require.Equal(t, value, c.get(studio + "/environment")[key])
-	c.save(obj{"id": "echo", "type": "activity", "activity": "runloom.echo", "with": obj{"config": "${env." + key + "}"}})
+	c.save(
+		obj{
+			"id":       "echo",
+			"type":     "activity",
+			"activity": "runloom.echo",
+			"with":     obj{"config": "${env." + key + "}"},
+		},
+	)
 	require.Equal(t, 409, c.call("DELETE", path, nil).StatusCode())
 	c.ok("DELETE", defs+"/"+c.id, nil)
 }

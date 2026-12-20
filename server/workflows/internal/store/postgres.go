@@ -10,20 +10,23 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
+
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/protection"
 	"github.com/itsneel/runloom/workflows/internal/recordset"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/stdlib"
 )
 
 const postgresSchema = `
 CREATE TABLE IF NOT EXISTS runloom_llm_usage (
  id TEXT PRIMARY KEY, ancestors JSONB NOT NULL, status TEXT NOT NULL, body JSONB NOT NULL
 );
-CREATE INDEX IF NOT EXISTS runloom_llm_usage_ancestors_idx ON runloom_llm_usage USING GIN (ancestors);
-CREATE INDEX IF NOT EXISTS runloom_llm_usage_started_idx ON runloom_llm_usage ((body->>'started_at'), id);
+CREATE INDEX IF NOT EXISTS runloom_llm_usage_ancestors_idx ON runloom_llm_usage USING GIN ` +
+	`(ancestors);
+CREATE INDEX IF NOT EXISTS runloom_llm_usage_started_idx ON runloom_llm_usage ` +
+	`((body->>'started_at'), id);
 CREATE TABLE IF NOT EXISTS runloom_definitions (
   definition_id TEXT NOT NULL,
   version INTEGER NOT NULL,
@@ -66,10 +69,14 @@ CREATE INDEX IF NOT EXISTS runloom_runs_definition_created_idx
   ON runloom_runs (definition_id, created_at DESC);
 ALTER TABLE runloom_runs ADD COLUMN IF NOT EXISTS metadata JSONB;
 ALTER TABLE runloom_runs ADD COLUMN IF NOT EXISTS tags JSONB;
-CREATE INDEX IF NOT EXISTS runloom_runs_created_id_idx ON runloom_runs (created_at DESC, workflow_id DESC);
-CREATE INDEX IF NOT EXISTS runloom_runs_project_tag_idx ON runloom_runs ((metadata->>'project_id'), created_at DESC, workflow_id DESC);
-CREATE INDEX IF NOT EXISTS runloom_runs_source_tag_idx ON runloom_runs ((metadata->>'source'), created_at DESC, workflow_id DESC);
-CREATE INDEX IF NOT EXISTS runloom_runs_root_tag_idx ON runloom_runs ((metadata->>'root_execution_id'), created_at DESC, workflow_id DESC);
+CREATE INDEX IF NOT EXISTS runloom_runs_created_id_idx ON runloom_runs (created_at DESC, ` +
+	`workflow_id DESC);
+CREATE INDEX IF NOT EXISTS runloom_runs_project_tag_idx ON runloom_runs ` +
+	`((metadata->>'project_id'), created_at DESC, workflow_id DESC);
+CREATE INDEX IF NOT EXISTS runloom_runs_source_tag_idx ON runloom_runs ((metadata->>'source'), ` +
+	`created_at DESC, workflow_id DESC);
+CREATE INDEX IF NOT EXISTS runloom_runs_root_tag_idx ON runloom_runs ` +
+	`((metadata->>'root_execution_id'), created_at DESC, workflow_id DESC);
 CREATE TABLE IF NOT EXISTS runloom_audit_events (
   event_id UUID PRIMARY KEY,
   workflow_id TEXT,
@@ -108,7 +115,10 @@ func NewPostgresTeam(ctx context.Context, url, schema string) (*PostgresStore, e
 	}
 	admin := stdlib.OpenDB(*cfg)
 	defer admin.Close()
-	if _, err = admin.ExecContext(ctx, "CREATE SCHEMA IF NOT EXISTS "+pgx.Identifier{schema}.Sanitize()); err != nil {
+	if _, err = admin.ExecContext(
+		ctx,
+		"CREATE SCHEMA IF NOT EXISTS "+pgx.Identifier{schema}.Sanitize(),
+	); err != nil {
 		return nil, err
 	}
 	cfg.RuntimeParams["search_path"] = schema
@@ -146,7 +156,10 @@ func (s *PostgresStore) SaveDraft(value model.Definition) (model.Definition, err
 	return normalized, err
 }
 
-func (s *PostgresStore) CommitDraft(value model.Definition, meta CommitMeta) (model.Definition, DefinitionCommit, error) {
+func (s *PostgresStore) CommitDraft(
+	value model.Definition,
+	meta CommitMeta,
+) (model.Definition, DefinitionCommit, error) {
 	normalized, err := definition.Draft(value)
 	if err != nil {
 		return normalized, DefinitionCommit{}, err
@@ -164,7 +177,11 @@ func (s *PostgresStore) CommitDraft(value model.Definition, meta CommitMeta) (mo
 	if _, err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtext($1))`, normalized.ID); err != nil {
 		return normalized, DefinitionCommit{}, err
 	}
-	if err = tx.QueryRow(`SELECT NOT EXISTS(SELECT 1 FROM runloom_definitions WHERE definition_id=$1 AND version=0)`, normalized.ID).Scan(&meta.newDefinition); err != nil {
+	if err = tx.QueryRow(
+		`SELECT NOT EXISTS(SELECT 1 FROM runloom_definitions WHERE definition_id=$1 AND version=0)`,
+		normalized.ID,
+	).
+		Scan(&meta.newDefinition); err != nil {
 		return normalized, DefinitionCommit{}, err
 	}
 	_, err = tx.Exec(`
@@ -187,7 +204,10 @@ func (s *PostgresStore) Publish(id string) (model.Definition, error) {
 	return value, err
 }
 
-func (s *PostgresStore) PublishWithCommit(id string, meta CommitMeta) (model.Definition, bool, error) {
+func (s *PostgresStore) PublishWithCommit(
+	id string,
+	meta CommitMeta,
+) (model.Definition, bool, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return model.Definition{}, false, err
@@ -197,14 +217,26 @@ func (s *PostgresStore) PublishWithCommit(id string, meta CommitMeta) (model.Def
 		return model.Definition{}, false, err
 	}
 	var raw []byte
-	if err := tx.QueryRow(`SELECT body FROM runloom_definitions WHERE definition_id = $1 AND version = 0 FOR UPDATE`, id).Scan(&raw); errors.Is(err, sql.ErrNoRows) {
+	if err := tx.QueryRow(
+		`SELECT body FROM runloom_definitions WHERE definition_id = $1 AND version = 0 FOR UPDATE`,
+		id,
+	).
+		Scan(&raw); errors.Is(
+		err,
+		sql.ErrNoRows,
+	) {
 		return model.Definition{}, false, ErrNotFound
 	} else if err != nil {
 		return model.Definition{}, false, err
 	}
 	var previous model.Definition
 	var published []byte
-	err = tx.QueryRow(`SELECT body FROM runloom_definitions WHERE definition_id = $1 AND version > 0 ORDER BY version DESC LIMIT 1`, id).Scan(&published)
+	err = tx.QueryRow(
+		`SELECT body FROM runloom_definitions WHERE definition_id = $1 AND version > 0 `+
+			`ORDER BY version DESC LIMIT 1`,
+		id,
+	).
+		Scan(&published)
 	if err == nil {
 		if err = json.Unmarshal(published, &previous); err != nil {
 			return previous, false, err
@@ -228,7 +260,12 @@ func (s *PostgresStore) PublishWithCommit(id string, meta CommitMeta) (model.Def
 	if err != nil {
 		return value, false, err
 	}
-	if _, err := tx.Exec(`INSERT INTO runloom_definitions (definition_id, version, body) VALUES ($1, $2, $3)`, id, value.Version, body); err != nil {
+	if _, err := tx.Exec(
+		`INSERT INTO runloom_definitions (definition_id, version, body) VALUES ($1, $2, $3)`,
+		id,
+		value.Version,
+		body,
+	); err != nil {
 		return value, false, err
 	}
 	version := value.Version
@@ -243,7 +280,8 @@ func (s *PostgresStore) PublishWithCommit(id string, meta CommitMeta) (model.Def
 }
 
 func (s *PostgresStore) Get(id string, version *int) (model.Definition, error) {
-	query := `SELECT body FROM runloom_definitions WHERE definition_id = $1 AND version > 0 ORDER BY version DESC LIMIT 1`
+	query := `SELECT body FROM runloom_definitions WHERE definition_id = $1 AND version > 0 ` +
+		`ORDER BY version DESC LIMIT 1`
 	args := []any{id}
 	if version != nil {
 		query = `SELECT body FROM runloom_definitions WHERE definition_id = $1 AND version = $2`
@@ -274,14 +312,24 @@ func (s *PostgresStore) listSnapshots() ([]Summary, error) {
 	ctx := context.Background()
 	records := []definitionRecord{}
 	err := s.VisitDefinitions(ctx, func(value model.Definition) error {
-		records = append(records, definitionRecord{ID: value.ID, Version: value.Version, Body: value})
+		records = append(
+			records,
+			definitionRecord{ID: value.ID, Version: value.Version, Body: value},
+		)
 		return nil
 	})
 	return summarizeDefinitions(records), err
 }
 
-func (s *PostgresStore) VisitDefinitions(ctx context.Context, visit func(model.Definition) error) error {
-	rows, err := s.db.QueryContext(ctx, `SELECT definition_id, version, body FROM runloom_definitions ORDER BY definition_id, version`)
+func (s *PostgresStore) VisitDefinitions(
+	ctx context.Context,
+	visit func(model.Definition) error,
+) error {
+	rows, err := s.db.QueryContext(
+		ctx,
+		`SELECT definition_id, version, body FROM runloom_definitions ORDER BY `+
+			`definition_id, version`,
+	)
 	if err != nil {
 		return err
 	}
@@ -309,15 +357,23 @@ func (s *PostgresStore) VisitDefinitions(ctx context.Context, visit func(model.D
 func (s *PostgresStore) ListCommits(definitionID string, limit int) ([]DefinitionCommit, error) {
 	return s.listCommits(definitionID, limit, false)
 }
+
 func (s *PostgresStore) ListPublishes(definitionID string) ([]DefinitionCommit, error) {
 	return s.listCommits(definitionID, 0, true)
 }
-func (s *PostgresStore) listCommits(definitionID string, limit int, publishes bool) ([]DefinitionCommit, error) {
+
+func (s *PostgresStore) listCommits(
+	definitionID string,
+	limit int,
+	publishes bool,
+) ([]DefinitionCommit, error) {
 	rows, err := s.db.Query(`
 SELECT commit_id::text, definition_id, sequence, kind, actor, message,
        published_version, COALESCE(restored_from_commit_id::text,''), created_at
 FROM runloom_definition_commits WHERE definition_id=$1 AND (NOT $3 OR kind='publish')
-ORDER BY sequence DESC LIMIT CASE WHEN $3 THEN NULL ELSE $2::int END`, definitionID, limit, publishes)
+ORDER BY sequence DESC LIMIT CASE WHEN $3 THEN NULL ELSE $2::int END`,
+		definitionID, limit, publishes,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -337,7 +393,9 @@ func (s *PostgresStore) GetCommit(definitionID, commitID string) (DefinitionComm
 	row := s.db.QueryRow(`
 SELECT commit_id::text, definition_id, sequence, kind, actor, message,
        published_version, COALESCE(restored_from_commit_id::text,''), body, created_at
-FROM runloom_definition_commits WHERE definition_id=$1 AND commit_id::text=$2`, definitionID, commitID)
+FROM runloom_definition_commits WHERE definition_id=$1 AND commit_id::text=$2`,
+		definitionID, commitID,
+	)
 	value, err := scanPostgresCommit(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return value, ErrNotFound
@@ -345,7 +403,10 @@ FROM runloom_definition_commits WHERE definition_id=$1 AND commit_id::text=$2`, 
 	return value, err
 }
 
-func (s *PostgresStore) RestoreCommit(definitionID, commitID string, meta CommitMeta) (model.Definition, DefinitionCommit, error) {
+func (s *PostgresStore) RestoreCommit(
+	definitionID, commitID string,
+	meta CommitMeta,
+) (model.Definition, DefinitionCommit, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return model.Definition{}, DefinitionCommit{}, err
@@ -356,7 +417,16 @@ func (s *PostgresStore) RestoreCommit(definitionID, commitID string, meta Commit
 	}
 	var raw []byte
 	var sourceSequence int64
-	if err := tx.QueryRow(`SELECT sequence, body FROM runloom_definition_commits WHERE definition_id=$1 AND commit_id::text=$2`, definitionID, commitID).Scan(&sourceSequence, &raw); errors.Is(err, sql.ErrNoRows) {
+	if err := tx.QueryRow(
+		`SELECT sequence, body FROM runloom_definition_commits WHERE definition_id=$1 `+
+			`AND commit_id::text=$2`,
+		definitionID,
+		commitID,
+	).
+		Scan(&sourceSequence, &raw); errors.Is(
+		err,
+		sql.ErrNoRows,
+	) {
 		return model.Definition{}, DefinitionCommit{}, ErrNotFound
 	} else if err != nil {
 		return model.Definition{}, DefinitionCommit{}, err
@@ -409,27 +479,54 @@ func (s *PostgresStore) RecordRunStart(value RunRecord) (RunRecord, error) {
 		return value, err
 	}
 	defer tx.Rollback()
-	_, err = tx.Exec(`
+	_, err = tx.Exec(
+		`
 INSERT INTO runloom_runs (
  workflow_id, temporal_run_id, definition_id, definition_version, trigger_type,
  input, temporal_status, state, output, created_at, updated_at, completed_at, metadata, tags
 ) VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,NULL,$8,$9,NULL,$10,$11)`,
-		value.WorkflowID, value.TemporalRunID, value.DefinitionID, value.DefinitionVersion,
-		value.TriggerType, input, value.TemporalStatus, value.CreatedAt, value.UpdatedAt, metadata, tags)
+		value.WorkflowID,
+		value.TemporalRunID,
+		value.DefinitionID,
+		value.DefinitionVersion,
+		value.TriggerType,
+		input,
+		value.TemporalStatus,
+		value.CreatedAt,
+		value.UpdatedAt,
+		metadata,
+		tags,
+	)
 	if err != nil {
 		return value, err
 	}
-	if _, err = appendPostgresAudit(tx, AuditEvent{WorkflowID: value.WorkflowID, DefinitionID: value.DefinitionID, EventType: "run.recorded", Actor: "system"}); err != nil {
+	if _, err = appendPostgresAudit(
+		tx,
+		AuditEvent{
+			WorkflowID:   value.WorkflowID,
+			DefinitionID: value.DefinitionID,
+			EventType:    "run.recorded",
+			Actor:        "system",
+		},
+	); err != nil {
 		return value, err
 	}
 	return value, tx.Commit()
 }
 
-func (s *PostgresStore) UpdateRun(workflowID, temporalStatus string, state *model.RunState) (bool, error) {
+func (s *PostgresStore) UpdateRun(
+	workflowID, temporalStatus string,
+	state *model.RunState,
+) (bool, error) {
 	return s.ObserveRun(context.Background(), workflowID, temporalStatus, state, time.Now().UTC())
 }
 
-func (s *PostgresStore) ObserveRun(ctx context.Context, workflowID, temporalStatus string, state *model.RunState, observed time.Time) (bool, error) {
+func (s *PostgresStore) ObserveRun(
+	ctx context.Context,
+	workflowID, temporalStatus string,
+	state *model.RunState,
+	observed time.Time,
+) (bool, error) {
 	observed = observed.UTC().Truncate(time.Millisecond)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -439,7 +536,16 @@ func (s *PostgresStore) ObserveRun(ctx context.Context, workflowID, temporalStat
 	var previousObserved time.Time
 	var previousStatus string
 	var previousState []byte
-	if err := tx.QueryRowContext(ctx, `SELECT temporal_status, state, observed_at FROM runloom_runs WHERE workflow_id = $1 FOR UPDATE`, workflowID).Scan(&previousStatus, &previousState, &previousObserved); errors.Is(err, sql.ErrNoRows) {
+	if err := tx.QueryRowContext(
+		ctx,
+		`SELECT temporal_status, state, observed_at FROM runloom_runs WHERE `+
+			`workflow_id = $1 FOR UPDATE`,
+		workflowID,
+	).
+		Scan(&previousStatus, &previousState, &previousObserved); errors.Is(
+		err,
+		sql.ErrNoRows,
+	) {
 		return false, ErrNotFound
 	} else if err != nil {
 		return false, err
@@ -449,7 +555,11 @@ func (s *PostgresStore) ObserveRun(ctx context.Context, workflowID, temporalStat
 	}
 	var stateJSON []byte
 	if state == nil && len(previousState) > 0 && string(previousState) != "null" {
-		if err := protection.Unmarshal("run/"+workflowID+"/state", previousState, &state); err != nil {
+		if err := protection.Unmarshal(
+			"run/"+workflowID+"/state",
+			previousState,
+			&state,
+		); err != nil {
 			return false, err
 		}
 	}
@@ -462,7 +572,11 @@ func (s *PostgresStore) ObserveRun(ctx context.Context, workflowID, temporalStat
 	}
 	var prior *model.RunState
 	if len(previousState) > 0 {
-		if err := protection.Unmarshal("run/"+workflowID+"/state", previousState, &prior); err != nil {
+		if err := protection.Unmarshal(
+			"run/"+workflowID+"/state",
+			previousState,
+			&prior,
+		); err != nil {
 			return false, err
 		}
 	}
@@ -479,15 +593,32 @@ func (s *PostgresStore) ObserveRun(ctx context.Context, workflowID, temporalStat
 	if finished(temporalStatus) {
 		completedAt = utcNow()
 	}
-	_, err = tx.ExecContext(ctx, `
+	_, err = tx.ExecContext(
+		ctx,
+		`
 UPDATE runloom_runs SET temporal_status=$1, state=$2, output=$3, updated_at=$4,
 completed_at=COALESCE(completed_at,$5), observed_at=$7 WHERE workflow_id=$6`,
-		temporalStatus, nullableJSON(stateJSON, state != nil), nullableJSON(outputJSON, output != nil), utcNow(), completedAt, workflowID, observed)
+		temporalStatus,
+		nullableJSON(stateJSON, state != nil),
+		nullableJSON(outputJSON, output != nil),
+		utcNow(),
+		completedAt,
+		workflowID,
+		observed,
+	)
 	if err != nil {
 		return false, err
 	}
 	if changed {
-		if _, err = appendPostgresAudit(tx, AuditEvent{WorkflowID: workflowID, EventType: "run.observed", Actor: "system", Payload: map[string]any{"status": temporalStatus}}); err != nil {
+		if _, err = appendPostgresAudit(
+			tx,
+			AuditEvent{
+				WorkflowID: workflowID,
+				EventType:  "run.observed",
+				Actor:      "system",
+				Payload:    map[string]any{"status": temporalStatus},
+			},
+		); err != nil {
 			return false, err
 		}
 	}
@@ -496,7 +627,12 @@ completed_at=COALESCE(completed_at,$5), observed_at=$7 WHERE workflow_id=$6`,
 }
 
 func (s *PostgresStore) GetRun(workflowID string) (RunRecord, error) {
-	row := s.db.QueryRow(`SELECT workflow_id, temporal_run_id, definition_id, definition_version, trigger_type, input, temporal_status, state, output, created_at, updated_at, completed_at, metadata, tags FROM runloom_runs WHERE workflow_id=$1`, workflowID)
+	row := s.db.QueryRow(
+		`SELECT workflow_id, temporal_run_id, definition_id, definition_version, `+
+			`trigger_type, input, temporal_status, state, output, created_at, updated_at, `+
+			`completed_at, metadata, tags FROM runloom_runs WHERE workflow_id=$1`,
+		workflowID,
+	)
 	value, err := scanRun(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return value, ErrNotFound
@@ -505,7 +641,13 @@ func (s *PostgresStore) GetRun(workflowID string) (RunRecord, error) {
 }
 
 func (s *PostgresStore) ListRuns(limit int) ([]RunRecord, error) {
-	rows, err := s.db.Query(`SELECT workflow_id, temporal_run_id, definition_id, definition_version, trigger_type, input, temporal_status, state, output, created_at, updated_at, completed_at, metadata, tags FROM runloom_runs ORDER BY created_at DESC LIMIT $1`, limit)
+	rows, err := s.db.Query(
+		`SELECT workflow_id, temporal_run_id, definition_id, definition_version, `+
+			`trigger_type, input, temporal_status, state, output, created_at, updated_at, `+
+			`completed_at, metadata, tags FROM runloom_runs ORDER BY created_at DESC LIMIT `+
+			`$1`,
+		limit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -527,21 +669,37 @@ func (s *PostgresStore) AppendAudit(value AuditEvent) (AuditEvent, error) {
 
 func appendPostgresAudit(db interface {
 	Exec(string, ...any) (sql.Result, error)
-}, value AuditEvent) (AuditEvent, error) {
+}, value AuditEvent,
+) (AuditEvent, error) {
 	value = normalizeAudit(value)
 	payload, err := protection.Marshal(auditContext(value), value.Payload)
 	if err != nil {
 		return value, err
 	}
 	// Stable event IDs deduplicate retried consumer starts; never overwrite history.
-	_, err = db.Exec(`INSERT INTO runloom_audit_events (event_id,workflow_id,definition_id,event_type,step_id,actor,payload,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (event_id) DO NOTHING`,
-		value.EventID, nullableString(value.WorkflowID), nullableString(value.DefinitionID), value.EventType,
-		nullableString(value.StepID), value.Actor, payload, value.CreatedAt)
+	_, err = db.Exec(
+		`INSERT INTO runloom_audit_events (event_id,workflow_id,definition_id,`+
+			`event_type,step_id,actor,payload,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) `+
+			`ON CONFLICT (event_id) DO NOTHING`,
+		value.EventID,
+		nullableString(value.WorkflowID),
+		nullableString(value.DefinitionID),
+		value.EventType,
+		nullableString(value.StepID),
+		value.Actor,
+		payload,
+		value.CreatedAt,
+	)
 	return value, err
 }
 
-func (s *PostgresStore) ListAudit(workflowID, definitionID string, limit int) ([]AuditEvent, error) {
-	query := `SELECT event_id::text, COALESCE(workflow_id,''), COALESCE(definition_id,''), event_type, COALESCE(step_id,''), actor, payload, created_at FROM runloom_audit_events`
+func (s *PostgresStore) ListAudit(
+	workflowID, definitionID string,
+	limit int,
+) ([]AuditEvent, error) {
+	query := `SELECT event_id::text, COALESCE(workflow_id,''), COALESCE(definition_id,''), ` +
+		`event_type, COALESCE(step_id,''), actor, payload, created_at FROM ` +
+		`runloom_audit_events`
 	args := []any{}
 	conditions := []string{}
 	if workflowID != "" {
@@ -570,7 +728,16 @@ func (s *PostgresStore) ListAudit(workflowID, definitionID string, limit int) ([
 		var value AuditEvent
 		var payload []byte
 		var created time.Time
-		if err := rows.Scan(&value.EventID, &value.WorkflowID, &value.DefinitionID, &value.EventType, &value.StepID, &value.Actor, &payload, &created); err != nil {
+		if err := rows.Scan(
+			&value.EventID,
+			&value.WorkflowID,
+			&value.DefinitionID,
+			&value.EventType,
+			&value.StepID,
+			&value.Actor,
+			&payload,
+			&created,
+		); err != nil {
 			return nil, err
 		}
 		if err := protection.Unmarshal(auditContext(value), payload, &value.Payload); err != nil {
@@ -589,13 +756,36 @@ type rowScanner interface {
 	Scan(...any) error
 }
 
-func insertPostgresCommit(tx *sql.Tx, value model.Definition, meta CommitMeta, kind string, publishedVersion *int, restoredFrom string) (DefinitionCommit, error) {
+func insertPostgresCommit(
+	tx *sql.Tx,
+	value model.Definition,
+	meta CommitMeta,
+	kind string,
+	publishedVersion *int,
+	restoredFrom string,
+) (DefinitionCommit, error) {
 	var sequence int64
-	if err := tx.QueryRow(`SELECT COALESCE(MAX(sequence),0)+1 FROM runloom_definition_commits WHERE definition_id=$1`, value.ID).Scan(&sequence); err != nil {
+	if err := tx.QueryRow(
+		`SELECT COALESCE(MAX(sequence),0)+1 FROM runloom_definition_commits WHERE definition_id=$1`,
+		value.ID,
+	).
+		Scan(&sequence); err != nil {
 		return DefinitionCommit{}, err
 	}
 	body := value
-	commit := normalizeCommit(DefinitionCommit{CommitID: uuid.NewString(), DefinitionID: value.ID, Sequence: sequence, Kind: kind, Actor: meta.Actor, Message: meta.Message, PublishedVersion: publishedVersion, RestoredFromCommitID: restoredFrom, Body: &body})
+	commit := normalizeCommit(
+		DefinitionCommit{
+			CommitID:             uuid.NewString(),
+			DefinitionID:         value.ID,
+			Sequence:             sequence,
+			Kind:                 kind,
+			Actor:                meta.Actor,
+			Message:              meta.Message,
+			PublishedVersion:     publishedVersion,
+			RestoredFromCommitID: restoredFrom,
+			Body:                 &body,
+		},
+	)
 	previous, err := postgresNodeHistory(context.Background(), tx, value.ID, 0)
 	if err != nil {
 		return commit, err
@@ -608,13 +798,24 @@ func insertPostgresCommit(tx *sql.Tx, value model.Definition, meta CommitMeta, k
 	if err != nil {
 		return commit, err
 	}
-	_, err = tx.Exec(`
+	_, err = tx.Exec(
+		`
 INSERT INTO runloom_definition_commits (
  commit_id, definition_id, sequence, kind, actor, message,
  published_version, restored_from_commit_id, body, created_at, node_history
 ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-		commit.CommitID, commit.DefinitionID, commit.Sequence, commit.Kind, commit.Actor,
-		commit.Message, commit.PublishedVersion, nullableString(commit.RestoredFromCommitID), raw, commit.CreatedAt, nodes)
+		commit.CommitID,
+		commit.DefinitionID,
+		commit.Sequence,
+		commit.Kind,
+		commit.Actor,
+		commit.Message,
+		commit.PublishedVersion,
+		nullableString(commit.RestoredFromCommitID),
+		raw,
+		commit.CreatedAt,
+		nodes,
+	)
 	return commit, err
 }
 
@@ -659,12 +860,30 @@ func scanRun(scanner rowScanner) (RunRecord, error) {
 	var input, state, output, metadata, tags []byte
 	var created, updated time.Time
 	var completed sql.NullTime
-	err := scanner.Scan(&value.WorkflowID, &value.TemporalRunID, &value.DefinitionID, &value.DefinitionVersion,
-		&value.TriggerType, &input, &value.TemporalStatus, &state, &output, &created, &updated, &completed, &metadata, &tags)
+	err := scanner.Scan(
+		&value.WorkflowID,
+		&value.TemporalRunID,
+		&value.DefinitionID,
+		&value.DefinitionVersion,
+		&value.TriggerType,
+		&input,
+		&value.TemporalStatus,
+		&state,
+		&output,
+		&created,
+		&updated,
+		&completed,
+		&metadata,
+		&tags,
+	)
 	if err != nil {
 		return value, err
 	}
-	if err := protection.Unmarshal("run/"+value.WorkflowID+"/input", input, &value.Input); err != nil {
+	if err := protection.Unmarshal(
+		"run/"+value.WorkflowID+"/input",
+		input,
+		&value.Input,
+	); err != nil {
 		return value, err
 	}
 	if len(tags) > 0 {
@@ -679,12 +898,20 @@ func scanRun(scanner rowScanner) (RunRecord, error) {
 	}
 	if len(state) > 0 {
 		value.State = &model.RunState{}
-		if err := protection.Unmarshal("run/"+value.WorkflowID+"/state", state, value.State); err != nil {
+		if err := protection.Unmarshal(
+			"run/"+value.WorkflowID+"/state",
+			state,
+			value.State,
+		); err != nil {
 			return value, err
 		}
 	}
 	if len(output) > 0 {
-		if err := protection.Unmarshal("run/"+value.WorkflowID+"/output", output, &value.Output); err != nil {
+		if err := protection.Unmarshal(
+			"run/"+value.WorkflowID+"/output",
+			output,
+			&value.Output,
+		); err != nil {
 			return value, err
 		}
 	}
@@ -745,7 +972,19 @@ func summarizeDefinitions(records []definitionRecord) []Summary {
 		if latest != nil && publishedKind == "" {
 			publishedKind = "main"
 		}
-		items = append(items, Summary{DraftKind: source.Kind, PublishedKind: publishedKind, ID: id, Name: source.Name, Description: source.Description, HasDraft: hasDraft, PublishedVersions: versions, LatestVersion: latest})
+		items = append(
+			items,
+			Summary{
+				DraftKind:         source.Kind,
+				PublishedKind:     publishedKind,
+				ID:                id,
+				Name:              source.Name,
+				Description:       source.Description,
+				HasDraft:          hasDraft,
+				PublishedVersions: versions,
+				LatestVersion:     latest,
+			},
+		)
 	}
 	return items
 }

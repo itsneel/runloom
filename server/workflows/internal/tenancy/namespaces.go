@@ -12,14 +12,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/config"
-	"github.com/itsneel/runloom/workflows/internal/protection"
 	enums "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/operatorservice/v1"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 	"google.golang.org/protobuf/types/known/durationpb"
+
+	"github.com/itsneel/runloom/workflows/internal/config"
+	"github.com/itsneel/runloom/workflows/internal/protection"
 )
 
 type Pool struct {
@@ -32,10 +33,18 @@ type Pool struct {
 }
 
 func New(cluster client.Client, cfg config.Settings) (*Pool, error) {
-	if !regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`).MatchString(cfg.TemporalNamespacePrefix) || cfg.TemporalRetentionDays < 1 || cfg.TemporalRetentionDays > 3650 {
+	if !regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`).MatchString(cfg.TemporalNamespacePrefix) ||
+		cfg.TemporalRetentionDays < 1 ||
+		cfg.TemporalRetentionDays > 3650 {
 		return nil, fmt.Errorf("invalid Temporal namespace prefix or retention (1..3650 days)")
 	}
-	return &Pool{Cluster: cluster, prefix: cfg.TemporalNamespacePrefix, address: cfg.TemporalAddress, retention: time.Duration(cfg.TemporalRetentionDays) * 24 * time.Hour, clients: map[string]client.Client{}}, nil
+	return &Pool{
+		Cluster:   cluster,
+		prefix:    cfg.TemporalNamespacePrefix,
+		address:   cfg.TemporalAddress,
+		retention: time.Duration(cfg.TemporalRetentionDays) * 24 * time.Hour,
+		clients:   map[string]client.Client{},
+	}, nil
 }
 
 func (p *Pool) Name(org string) (string, error) {
@@ -48,7 +57,15 @@ func (p *Pool) Name(org string) (string, error) {
 
 func Attributes() map[string]enums.IndexedValueType {
 	a := map[string]enums.IndexedValueType{}
-	for _, name := range []string{"RunloomOrgId", "RunloomTeamId", "RunloomProjectId", "RunloomDefinitionId", "RunloomSource", "RunloomRootExecutionId", "RunloomSnapshotId"} {
+	for _, name := range []string{
+		"RunloomOrgId",
+		"RunloomTeamId",
+		"RunloomProjectId",
+		"RunloomDefinitionId",
+		"RunloomSource",
+		"RunloomRootExecutionId",
+		"RunloomSnapshotId",
+	} {
 		a[name] = enums.INDEXED_VALUE_TYPE_KEYWORD
 	}
 	a["RunloomDefinitionVersion"] = enums.INDEXED_VALUE_TYPE_INT
@@ -58,7 +75,9 @@ func Attributes() map[string]enums.IndexedValueType {
 
 func (p *Pool) owned(desc *workflowservice.DescribeNamespaceResponse, org string) bool {
 	info := desc.GetNamespaceInfo()
-	return info.GetData()["runloom_org_id"] == org && info.GetData()["runloom_prefix"] == p.prefix && info.GetState() == enums.NAMESPACE_STATE_REGISTERED
+	return info.GetData()["runloom_org_id"] == org &&
+		info.GetData()["runloom_prefix"] == p.prefix &&
+		info.GetState() == enums.NAMESPACE_STATE_REGISTERED
 }
 
 // Existing checks namespace ownership without provisioning a namespace, search
@@ -68,7 +87,8 @@ func (p *Pool) Existing(ctx context.Context, org string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	desc, err := p.Cluster.WorkflowService().DescribeNamespace(ctx, &workflowservice.DescribeNamespaceRequest{Namespace: name})
+	desc, err := p.Cluster.WorkflowService().
+		DescribeNamespace(ctx, &workflowservice.DescribeNamespaceRequest{Namespace: name})
 	if err != nil {
 		return "", err
 	}
@@ -97,15 +117,28 @@ func (p *Pool) Ensure(ctx context.Context, org string) (client.Client, string, e
 		return c, name, nil
 	}
 	p.mu.Unlock()
-	desc, err := p.Cluster.WorkflowService().DescribeNamespace(ctx, &workflowservice.DescribeNamespaceRequest{Namespace: name})
+	desc, err := p.Cluster.WorkflowService().
+		DescribeNamespace(ctx, &workflowservice.DescribeNamespaceRequest{Namespace: name})
 	var missing *serviceerror.NamespaceNotFound
 	if errors.As(err, &missing) {
-		_, err = p.Cluster.WorkflowService().RegisterNamespace(ctx, &workflowservice.RegisterNamespaceRequest{Namespace: name, WorkflowExecutionRetentionPeriod: durationpb.New(p.retention), Data: map[string]string{"runloom_org_id": org, "runloom_prefix": p.prefix}})
+		_, err = p.Cluster.WorkflowService().
+			RegisterNamespace(
+				ctx,
+				&workflowservice.RegisterNamespaceRequest{
+					Namespace:                        name,
+					WorkflowExecutionRetentionPeriod: durationpb.New(p.retention),
+					Data: map[string]string{
+						"runloom_org_id": org,
+						"runloom_prefix": p.prefix,
+					},
+				},
+			)
 		var exists *serviceerror.NamespaceAlreadyExists
 		if err != nil && !errors.As(err, &exists) {
 			return nil, "", err
 		}
-		desc, err = p.Cluster.WorkflowService().DescribeNamespace(ctx, &workflowservice.DescribeNamespaceRequest{Namespace: name})
+		desc, err = p.Cluster.WorkflowService().
+			DescribeNamespace(ctx, &workflowservice.DescribeNamespaceRequest{Namespace: name})
 	}
 	if err != nil {
 		return nil, "", err
@@ -142,7 +175,8 @@ func (p *Pool) ensureAttributes(ctx context.Context, name string) error {
 	// Retry namespace-cache propagation and concurrent registrations, bounded by
 	// the caller deadline. Never start an untagged run when provisioning fails.
 	for {
-		listed, err := p.Cluster.OperatorService().ListSearchAttributes(ctx, &operatorservice.ListSearchAttributesRequest{Namespace: name})
+		listed, err := p.Cluster.OperatorService().
+			ListSearchAttributes(ctx, &operatorservice.ListSearchAttributesRequest{Namespace: name})
 		if err == nil {
 			missing := map[string]enums.IndexedValueType{}
 			for k, v := range Attributes() {
@@ -157,7 +191,14 @@ func (p *Pool) ensureAttributes(ctx context.Context, name string) error {
 			if len(missing) == 0 {
 				return nil
 			}
-			_, err = p.Cluster.OperatorService().AddSearchAttributes(ctx, &operatorservice.AddSearchAttributesRequest{Namespace: name, SearchAttributes: missing})
+			_, err = p.Cluster.OperatorService().
+				AddSearchAttributes(
+					ctx,
+					&operatorservice.AddSearchAttributesRequest{
+						Namespace:        name,
+						SearchAttributes: missing,
+					},
+				)
 			if err != nil {
 				var exists *serviceerror.AlreadyExists
 				if !errors.As(err, &exists) {
@@ -184,16 +225,25 @@ func (p *Pool) List(ctx context.Context) ([]string, error) {
 	var out []string
 	var token []byte
 	for {
-		r, err := p.Cluster.WorkflowService().ListNamespaces(ctx, &workflowservice.ListNamespacesRequest{PageSize: 100, NextPageToken: token})
+		r, err := p.Cluster.WorkflowService().
+			ListNamespaces(
+				ctx,
+				&workflowservice.ListNamespacesRequest{PageSize: 100, NextPageToken: token},
+			)
 		if err != nil {
 			return nil, err
 		}
 		for _, d := range r.Namespaces {
 			i := d.GetNamespaceInfo()
 			name, err := p.Name(i.GetData()["runloom_org_id"])
-			if err == nil && i.GetName() == name && i.GetData()["runloom_prefix"] == p.prefix && i.GetState() == enums.NAMESPACE_STATE_REGISTERED {
+			if err == nil && i.GetName() == name && i.GetData()["runloom_prefix"] == p.prefix &&
+				i.GetState() == enums.NAMESPACE_STATE_REGISTERED {
 				// Only expose namespaces after their full attribute schema is ready.
-				a, err := p.Cluster.OperatorService().ListSearchAttributes(ctx, &operatorservice.ListSearchAttributesRequest{Namespace: name})
+				a, err := p.Cluster.OperatorService().
+					ListSearchAttributes(
+						ctx,
+						&operatorservice.ListSearchAttributesRequest{Namespace: name},
+					)
 				if err != nil {
 					return nil, err
 				}

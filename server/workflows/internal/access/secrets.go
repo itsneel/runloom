@@ -52,8 +52,13 @@ func NewSecretVault(d *Directory, file string) (*SecretVault, error) {
 var secretName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
 
 func (v *SecretVault) Put(ctx context.Context, actor User, org, team, name, value string) error {
-	if !secretName.MatchString(name) || len(value) < 1 || len(value) > 8192 || strings.ContainsAny(value, "\r\n\x00") {
-		return invalid("use a lowercase secret name starting with a letter (letters, digits and hyphens, up to 64 characters) and a value of 1–8192 bytes without newlines or NUL")
+	if !secretName.MatchString(name) || len(value) < 1 || len(value) > 8192 ||
+		strings.ContainsAny(value, "\r\n\x00") {
+		return invalid(
+			"use a lowercase secret name starting with a letter (letters, digits and " +
+				"hyphens, up to 64 characters) and a value of 1–8192 bytes without newlines " +
+				"or NUL",
+		)
 	}
 	key := team + "/" + name
 	nonce := make([]byte, v.cipher.NonceSize())
@@ -65,7 +70,9 @@ func (v *SecretVault) Put(ctx context.Context, actor User, org, team, name, valu
 		actualOrg, role := ConfigurationRole(ctx, *s, team, actor.ID)
 		_, exists := s.Secrets[key]
 		if !configaccess.Matches(ctx, exists) {
-			return invalid("resource existence changed; use the matching create or update operation")
+			return invalid(
+				"resource existence changed; use the matching create or update operation",
+			)
 		}
 		if org != actualOrg || (role != "admin" && (role != "editor" || exists)) {
 			return ErrForbidden
@@ -74,13 +81,32 @@ func (v *SecretVault) Put(ctx context.Context, actor User, org, team, name, valu
 			s.Secrets = map[string]StoredSecret{}
 		}
 		if !exists {
-			if err := CheckCredentialLimit("RUNLOOM_MAX_SECRETS_PER_TEAM", "secrets", s.Secrets, func(saved StoredSecret) bool { return saved.TeamID == team }); err != nil {
+			if err := CheckCredentialLimit(
+				"RUNLOOM_MAX_SECRETS_PER_TEAM",
+				"secrets",
+				s.Secrets,
+				func(saved StoredSecret) bool { return saved.TeamID == team },
+			); err != nil {
 				return err
 			}
 		}
 		now := time.Now().UTC().Format(time.RFC3339Nano)
-		s.Secrets[key] = StoredSecret{Name: name, TeamID: team, UpdatedAt: now, Ciphertext: base64.StdEncoding.EncodeToString(sealed)}
-		s.Events = append(s.Events, Event{OrgID: org, Actor: actor.ID, Action: "secret.saved", Target: team + "/" + name, CreatedAt: now})
+		s.Secrets[key] = StoredSecret{
+			Name:       name,
+			TeamID:     team,
+			UpdatedAt:  now,
+			Ciphertext: base64.StdEncoding.EncodeToString(sealed),
+		}
+		s.Events = append(
+			s.Events,
+			Event{
+				OrgID:     org,
+				Actor:     actor.ID,
+				Action:    "secret.saved",
+				Target:    team + "/" + name,
+				CreatedAt: now,
+			},
+		)
 		return nil
 	})
 }
@@ -102,7 +128,12 @@ func (v *SecretVault) Resolve(ctx context.Context, team, name string) (string, e
 	if err != nil || len(sealed) < v.cipher.NonceSize() {
 		return "", fmt.Errorf("secret cannot be decrypted")
 	}
-	value, err := v.cipher.Open(nil, sealed[:v.cipher.NonceSize()], sealed[v.cipher.NonceSize():], []byte(key+"\x00"+secret.LegacyOrigin))
+	value, err := v.cipher.Open(
+		nil,
+		sealed[:v.cipher.NonceSize()],
+		sealed[v.cipher.NonceSize():],
+		[]byte(key+"\x00"+secret.LegacyOrigin),
+	)
 	if err != nil {
 		return "", fmt.Errorf("secret cannot be decrypted")
 	}
@@ -118,8 +149,11 @@ func (v *SecretVault) SealWebhook(team, id string, value []byte) (string, error)
 	if _, err := rand.Read(nonce); err != nil {
 		return "", err
 	}
-	return base64.StdEncoding.EncodeToString(v.cipher.Seal(nonce, nonce, value, []byte("webhook\x00"+team+"\x00"+id))), nil
+	return base64.StdEncoding.EncodeToString(
+		v.cipher.Seal(nonce, nonce, value, []byte("webhook\x00"+team+"\x00"+id)),
+	), nil
 }
+
 func (v *SecretVault) OpenWebhook(team, id, value string) ([]byte, error) {
 	sealed, err := base64.StdEncoding.DecodeString(value)
 	if v == nil || err != nil || len(sealed) < v.cipher.NonceSize() {

@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 )
 
@@ -15,18 +16,28 @@ type directoryView struct {
 
 func remoteDirectory(client *Client, secrets access.Repository) *access.Directory {
 	r := &directoryView{client: client, secrets: secrets, scope: "identity"}
-	return &access.Directory{Repo: r, BindRemote: func(ctx context.Context, _ access.User) (access.State, error) {
-		var s access.State
-		err := client.call(ctx, "identity/bind", map[string]string{"token": access.Bearer(ctx)}, &s)
-		return s, err
-	}}
+	return &access.Directory{
+		Repo: r,
+		BindRemote: func(ctx context.Context, _ access.User) (access.State, error) {
+			var s access.State
+			err := client.call(
+				ctx,
+				"identity/bind",
+				map[string]string{"token": access.Bearer(ctx)},
+				&s,
+			)
+			return s, err
+		},
+	}
 }
+
 func (r *directoryView) Module(scope string) access.Repository {
 	if scope == "secrets" && r.secrets != nil {
 		return r.secrets.Module(scope)
 	}
 	return &directoryView{client: r.client, secrets: r.secrets, scope: scope}
 }
+
 func (r *directoryView) ReadOwned(ctx context.Context) (access.State, int64, error) {
 	var s access.State
 	if r.scope != "identity" && r.scope != "consumers" {
@@ -35,6 +46,7 @@ func (r *directoryView) ReadOwned(ctx context.Context) (access.State, int64, err
 	err := r.client.call(ctx, "identity/view", map[string]string{"scope": r.scope}, &s)
 	return s, 0, err
 }
+
 func (r *directoryView) Read(ctx context.Context) (access.State, int64, error) {
 	s, rev, err := r.ReadOwned(ctx)
 	if err != nil {
@@ -51,6 +63,7 @@ func (r *directoryView) Read(ctx context.Context) (access.State, int64, error) {
 	}
 	return s, rev, nil
 }
+
 func (r *directoryView) Swap(context.Context, int64, access.State) (bool, error) {
 	return false, access.ErrForbidden
 }

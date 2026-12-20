@@ -205,7 +205,7 @@
   },
   "sdk/go-webhooks/verify.go": {
     "destination": "content/sources/sdk/go-webhooks/verify.go",
-    "sha256": "34e00d176cd346e01845c803ccd56323372efc7853149de0ac58cb1f0b392c16"
+    "sha256": "df1b74f15fabf9837febfae2c571250c852afebb799cda29fac864ae9d1dc887"
   },
   "sdk/node-webhooks/verify.mjs": {
     "destination": "content/sources/sdk/node-webhooks/verify.mjs",
@@ -237,39 +237,39 @@
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
-    "sha256": "bf3e515a0ea74368c04215f010111f206b358fea1b760a8decf917632f06814b"
+    "sha256": "a807cc5fb3db5b3fcc410408f80e794ae5cb662ccfe7556f3e04e331dba3c6c8"
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
-    "sha256": "e1db275ac52a3a2ea7bd78043946b9a47dd095d5ee6a891c98ce0db92e93b40c"
+    "sha256": "f5467c1e6e2cca9e8cb51b4a138b0d2dd6c6fc210f65612897477730e9a21578"
   },
   "server/workflows/internal/consumer/model.go": {
     "destination": "content/sources/server/workflows/internal/consumer/model.go",
-    "sha256": "eddecd107b9bc3f41b42c53226b57db1b7e4854f7d39b20a1a00dd43ec988576"
+    "sha256": "924ac785cc7740be338586a68e625722e8f3da287a15e852cd34a6dec377ab5f"
   },
   "server/workflows/internal/api/gateway.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway.go",
-    "sha256": "0b05d2d37d4956b812e4f64fb49e00a751fbf6011935ba331fa9e56ed158c716"
+    "sha256": "925799ca1ec4bc8e2ea86d1aebf6861e5de55a7c83f63f593704c1afa4e1cf9d"
   },
   "server/auth/internal/api/service_accounts.go": {
     "destination": "content/sources/server/auth/internal/api/service_accounts.go",
-    "sha256": "2065846ed7373cb2127bf9d2e748491a017cf5184dd6cdfc054c7be0004ba6a6"
+    "sha256": "ae9e09f8158f17fc20e53f68ceb8e48d7e4f4bfe767e95b841633ef30854d38e"
   },
   "server/workflows/internal/api/consumer_test.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer_test.go",
-    "sha256": "87be29e9a4a14785948c3e39653174fcdba5c8b670d2ff2a1ab6813027576f78"
+    "sha256": "0d1ad299c6e21d7c5884d992115f3903674254d3bf3fdd1fae6c6a518e6a4670"
   },
   "server/workflows/internal/api/server.go": {
     "destination": "content/sources/server/workflows/internal/api/server.go",
-    "sha256": "941d102682c6843724d7608df697c5a11dabd0ea7516df3e69eb21b42518509d"
+    "sha256": "ea3bfdb8e08b1a9faec75bb029632c32a2df924e218aa10232c877095faf6425"
   },
   "server/workflows/internal/api/gateway_test.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway_test.go",
-    "sha256": "2c22837920c7d492535ec6c7b4bd16ebafb3ec98f4cc8bf4c294718dc0515d94"
+    "sha256": "1d53d4cca97c0fb18d645960f118bbe1600803e7218fc69e5ea5443a3221111f"
   },
   "server/workflows/internal/api/api_version_test.go": {
     "destination": "content/sources/server/workflows/internal/api/api_version_test.go",
-    "sha256": "0d7bce111075a96622f5d65fa3be48f389c2d00db7b4f1f9e8529a0a37472c6b"
+    "sha256": "05348179a797a2980781d5b36d6a4cf42cb6d0f8895e4a389a9ba198d933bb47"
   },
   "studio/libraries/platform/README.md": {
     "destination": "content/sources/studio/libraries/platform/README.md",
@@ -317,7 +317,7 @@
   },
   "server/workflows/internal/services/tests/llm_live_test.go": {
     "destination": "content/sources/server/workflows/internal/services/tests/llm_live_test.go",
-    "sha256": "b4392a4daf0829453ff61ca6478e7ab108a8e367e5a942c6b63ddcb663f233d8"
+    "sha256": "3abdbc2ece0800c999d9f1d871a099cdc1aaa6fae8b40111007e2543f17d699e"
   },
   "docs/diagrams/callback-requests.svg": {
     "destination": "content/sources/docs/diagrams/callback-requests.svg",

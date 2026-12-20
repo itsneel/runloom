@@ -9,11 +9,12 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/itsneel/runloom/auth/internal/access"
 )
 
 func TestDatabaseBootstrap(t *testing.T) {
@@ -66,7 +67,10 @@ func TestDatabaseBootstrap(t *testing.T) {
 				wg.Add(1)
 				go func(i int) {
 					defer wg.Done()
-					require.NoError(t, EnsureDirectory(ctx, &access.Directory{Repo: repositories[i%2]}, user))
+					require.NoError(
+						t,
+						EnsureDirectory(ctx, &access.Directory{Repo: repositories[i%2]}, user),
+					)
 				}(i)
 			}
 			wg.Wait()
@@ -85,24 +89,64 @@ func TestDatabaseBootstrap(t *testing.T) {
 			staff := access.User{ID: "staff-subject", Email: "staff@example.test"}
 			_, err = directory.Bind(ctx, staff)
 			require.NoError(t, err)
-			require.NoError(t, directory.SetPlatformRole(ctx, user, staff.Email, access.PlatformStaff, "Database contract test"))
+			require.NoError(
+				t,
+				directory.SetPlatformRole(
+					ctx,
+					user,
+					staff.Email,
+					access.PlatformStaff,
+					"Database contract test",
+				),
+			)
 			s, _, err = repositories[1].ReadOwned(ctx)
 			require.NoError(t, err)
 			require.Equal(t, access.PlatformStaff, s.PlatformRoles[staff.ID])
-			require.ErrorIs(t, directory.SetPlatformRole(ctx, staff, staff.Email, access.PlatformAdmin, "Forbidden promotion"), access.ErrForbidden)
-			require.Error(t, directory.SetPlatformRole(ctx, user, user.Email, "", "Remove last admin"))
-			require.NoError(t, directory.SetPlatformRole(ctx, user, staff.Email, "", "Revoke staff access"))
+			require.ErrorIs(
+				t,
+				directory.SetPlatformRole(
+					ctx,
+					staff,
+					staff.Email,
+					access.PlatformAdmin,
+					"Forbidden promotion",
+				),
+				access.ErrForbidden,
+			)
+			require.Error(
+				t,
+				directory.SetPlatformRole(ctx, user, user.Email, "", "Remove last admin"),
+			)
+			require.NoError(
+				t,
+				directory.SetPlatformRole(ctx, user, staff.Email, "", "Revoke staff access"),
+			)
 			s, _, err = repositories[1].ReadOwned(ctx)
 			require.NoError(t, err)
 			require.Empty(t, s.PlatformRoles[staff.ID])
 			require.Len(t, s.PlatformEvents, 3)
 			// Two replicas cannot concurrently remove both remaining administrators.
-			require.NoError(t, directory.SetPlatformRole(ctx, user, staff.Email, access.PlatformAdmin, "Concurrency test"))
+			require.NoError(
+				t,
+				directory.SetPlatformRole(
+					ctx,
+					user,
+					staff.Email,
+					access.PlatformAdmin,
+					"Concurrency test",
+				),
+			)
 			for i, actor := range []access.User{user, staff} {
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
-					_ = (&access.Directory{Repo: repositories[i]}).SetPlatformRole(ctx, actor, actor.Email, "", "Concurrent self removal")
+					_ = (&access.Directory{Repo: repositories[i]}).SetPlatformRole(
+						ctx,
+						actor,
+						actor.Email,
+						"",
+						"Concurrent self removal",
+					)
 				}()
 			}
 			wg.Wait()

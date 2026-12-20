@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/stretchr/testify/require"
 	enums "go.temporal.io/api/enums/v1"
 	namespacepb "go.temporal.io/api/namespace/v1"
@@ -14,6 +13,8 @@ import (
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 	"google.golang.org/grpc"
+
+	"github.com/itsneel/runloom/workflows/internal/config"
 )
 
 type testClient struct {
@@ -30,7 +31,11 @@ type namespaceService struct {
 	info *namespacepb.NamespaceInfo
 }
 
-func (s namespaceService) DescribeNamespace(context.Context, *workflowservice.DescribeNamespaceRequest, ...grpc.CallOption) (*workflowservice.DescribeNamespaceResponse, error) {
+func (s namespaceService) DescribeNamespace(
+	context.Context,
+	*workflowservice.DescribeNamespaceRequest,
+	...grpc.CallOption,
+) (*workflowservice.DescribeNamespaceResponse, error) {
 	return &workflowservice.DescribeNamespaceResponse{NamespaceInfo: s.info}, nil
 }
 
@@ -42,10 +47,19 @@ type attributesService struct {
 	race   bool
 }
 
-func (s *attributesService) ListSearchAttributes(context.Context, *operatorservice.ListSearchAttributesRequest, ...grpc.CallOption) (*operatorservice.ListSearchAttributesResponse, error) {
+func (s *attributesService) ListSearchAttributes(
+	context.Context,
+	*operatorservice.ListSearchAttributesRequest,
+	...grpc.CallOption,
+) (*operatorservice.ListSearchAttributesResponse, error) {
 	return &operatorservice.ListSearchAttributesResponse{CustomAttributes: s.values}, nil
 }
-func (s *attributesService) AddSearchAttributes(_ context.Context, r *operatorservice.AddSearchAttributesRequest, _ ...grpc.CallOption) (*operatorservice.AddSearchAttributesResponse, error) {
+
+func (s *attributesService) AddSearchAttributes(
+	_ context.Context,
+	r *operatorservice.AddSearchAttributesRequest,
+	_ ...grpc.CallOption,
+) (*operatorservice.AddSearchAttributesResponse, error) {
 	s.calls++
 	if s.denied {
 		return nil, serviceerror.NewPermissionDenied("denied", "")
@@ -82,7 +96,14 @@ func TestNamespaceIdentityAndConfig(t *testing.T) {
 }
 
 func TestNamespaceOwnershipFailsClosed(t *testing.T) {
-	c := testClient{workflow: namespaceService{info: &namespacepb.NamespaceInfo{State: enums.NAMESPACE_STATE_REGISTERED, Data: map[string]string{"runloom_org_id": "another-org"}}}}
+	c := testClient{
+		workflow: namespaceService{
+			info: &namespacepb.NamespaceInfo{
+				State: enums.NAMESPACE_STATE_REGISTERED,
+				Data:  map[string]string{"runloom_org_id": "another-org"},
+			},
+		},
+	}
 	p, err := New(c, config.Settings{TemporalNamespacePrefix: "test", TemporalRetentionDays: 30})
 	require.NoError(t, err)
 	_, _, err = p.Ensure(context.Background(), "00000000-0000-4000-8000-000000000001")
@@ -102,7 +123,9 @@ func TestAttributeProvisioningIdempotencyAndFailures(t *testing.T) {
 		require.Equal(t, 1, s.calls)
 		require.Equal(t, Attributes(), s.values)
 	}
-	s := &attributesService{values: map[string]enums.IndexedValueType{"RunloomOrgId": enums.INDEXED_VALUE_TYPE_TEXT}}
+	s := &attributesService{
+		values: map[string]enums.IndexedValueType{"RunloomOrgId": enums.INDEXED_VALUE_TYPE_TEXT},
+	}
 	p := &Pool{Cluster: testClient{operator: s}}
 	require.ErrorContains(t, p.ensureAttributes(context.Background(), "test"), "incompatible type")
 	require.Zero(t, s.calls)

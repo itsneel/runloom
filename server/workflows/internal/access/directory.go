@@ -4,18 +4,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"net/mail"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/itsneel/runloom/workflows/internal/filenode"
+
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/workflows/internal/consumer"
 )
 
-var ErrForbidden = errors.New("permission denied")
-var ErrNotFound = errors.New("not found")
+var (
+	ErrForbidden = errors.New("permission denied")
+	ErrNotFound  = errors.New("not found")
+)
 
 type ValidationError struct{ Message string }
 
@@ -122,8 +126,14 @@ type Directory struct {
 }
 
 func NewState() State {
-	return State{Users: map[string]User{}, Orgs: map[string]Organization{}, Events: []Event{}, ServiceAccounts: map[string]consumer.Account{}}
+	return State{
+		Users:           map[string]User{},
+		Orgs:            map[string]Organization{},
+		Events:          []Event{},
+		ServiceAccounts: map[string]consumer.Account{},
+	}
 }
+
 func (d *Directory) Update(ctx context.Context, fn func(*State) error) error {
 	return d.UpdateModule(ctx, "identity", fn)
 }
@@ -181,6 +191,7 @@ func (d *Directory) UpdateModule(ctx context.Context, scope string, fn func(*Sta
 	}
 	return fmt.Errorf("membership changed concurrently; retry")
 }
+
 func memberRole(members map[string]Member, user string) string {
 	for _, m := range members {
 		if m.UserID == user && user != "" {
@@ -208,6 +219,7 @@ func TeamRole(s State, team, user string) (string, string) {
 	}
 	return "", ""
 }
+
 func cleanName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 120 {
@@ -215,6 +227,7 @@ func cleanName(name string) (string, error) {
 	}
 	return name, nil
 }
+
 func cleanEmail(email string) (string, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	parsed, err := mail.ParseAddress(email)
@@ -223,9 +236,20 @@ func cleanEmail(email string) (string, error) {
 	}
 	return email, nil
 }
+
 func audit(s *State, org, user, action, target string) {
-	s.Events = append(s.Events, Event{OrgID: org, Actor: user, Action: action, Target: target, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+	s.Events = append(
+		s.Events,
+		Event{
+			OrgID:     org,
+			Actor:     user,
+			Action:    action,
+			Target:    target,
+			CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+		},
+	)
 }
+
 func (d *Directory) Bind(ctx context.Context, u User) (State, error) {
 	if d.BindRemote != nil {
 		return d.BindRemote(ctx, u)
@@ -278,6 +302,7 @@ func (d *Directory) Bind(ctx context.Context, u User) (State, error) {
 	s, _, err = d.Repo.Read(ctx)
 	return s, err
 }
+
 func View(s State, u User) Overview {
 	out := Overview{User: u, Organizations: []OrgView{}}
 	for id, o := range s.Orgs {
@@ -295,9 +320,13 @@ func View(s State, u User) Overview {
 		sort.Slice(v.Teams, func(i, j int) bool { return v.Teams[i].Name < v.Teams[j].Name })
 		out.Organizations = append(out.Organizations, v)
 	}
-	sort.Slice(out.Organizations, func(i, j int) bool { return out.Organizations[i].Name < out.Organizations[j].Name })
+	sort.Slice(
+		out.Organizations,
+		func(i, j int) bool { return out.Organizations[i].Name < out.Organizations[j].Name },
+	)
 	return out
 }
+
 func (d *Directory) CreateOrg(ctx context.Context, u User, name string) (string, error) {
 	name, err := cleanName(name)
 	if err != nil {
@@ -305,12 +334,18 @@ func (d *Directory) CreateOrg(ctx context.Context, u User, name string) (string,
 	}
 	id, tid := uuid.NewString(), uuid.NewString()
 	err = d.Update(ctx, func(s *State) error {
-		s.Orgs[id] = Organization{ID: id, Name: name, Members: map[string]Member{u.Email: {Email: u.Email, UserID: u.ID, Role: "owner"}}, Teams: map[string]Team{tid: {ID: tid, Name: "General", Members: map[string]Member{}}}}
+		s.Orgs[id] = Organization{
+			ID:      id,
+			Name:    name,
+			Members: map[string]Member{u.Email: {Email: u.Email, UserID: u.ID, Role: "owner"}},
+			Teams:   map[string]Team{tid: {ID: tid, Name: "General", Members: map[string]Member{}}},
+		}
 		audit(s, id, u.ID, "organization.created", id)
 		return nil
 	})
 	return id, err
 }
+
 func (d *Directory) CreateTeam(ctx context.Context, u User, org, name string) (string, error) {
 	name, err := cleanName(name)
 	if err != nil {
@@ -329,7 +364,13 @@ func (d *Directory) CreateTeam(ctx context.Context, u User, org, name string) (s
 	})
 	return id, err
 }
-func (d *Directory) SetMember(ctx context.Context, u User, org, team, email, role string, remove bool) error {
+
+func (d *Directory) SetMember(
+	ctx context.Context,
+	u User,
+	org, team, email, role string,
+	remove bool,
+) error {
 	email, err := cleanEmail(email)
 	if err != nil {
 		return err

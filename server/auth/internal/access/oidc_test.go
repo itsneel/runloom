@@ -21,10 +21,28 @@ func TestOIDCRejectsInvalidClaims(t *testing.T) {
 		t.Fatal(err)
 	}
 	enc := base64.RawURLEncoding.EncodeToString
-	jwk := map[string]any{"keys": []any{map[string]any{"kty": "RSA", "kid": "test-key", "use": "sig", "alg": "RS256", "n": enc(key.N.Bytes()), "e": enc(big.NewInt(int64(key.E)).Bytes())}}}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _ = json.NewEncoder(w).Encode(jwk) }))
+	jwk := map[string]any{
+		"keys": []any{
+			map[string]any{
+				"kty": "RSA",
+				"kid": "test-key",
+				"use": "sig",
+				"alg": "RS256",
+				"n":   enc(key.N.Bytes()),
+				"e":   enc(big.NewInt(int64(key.E)).Bytes()),
+			},
+		},
+	}
+	server := httptest.NewServer(
+		http.HandlerFunc(
+			func(w http.ResponseWriter, r *http.Request) { _ = json.NewEncoder(w).Encode(jwk) },
+		),
+	)
 	defer server.Close()
-	verifier := NewOIDC(context.Background(), Config{Issuer: server.URL, JWKSURL: server.URL, ClientID: "runloom"})
+	verifier := NewOIDC(
+		context.Background(),
+		Config{Issuer: server.URL, JWKSURL: server.URL, ClientID: "runloom"},
+	)
 	for _, tc := range []struct {
 		name   string
 		change func(map[string]any)
@@ -39,10 +57,23 @@ func TestOIDCRejectsInvalidClaims(t *testing.T) {
 		{"wrong client", func(c map[string]any) { c["azp"] = "another-app" }, false},
 		{"missing subject", func(c map[string]any) { delete(c, "sub") }, false},
 		{"missing email", func(c map[string]any) { delete(c, "email") }, false},
-		{"not yet valid", func(c map[string]any) { c["nbf"] = time.Now().Add(time.Hour).Unix() }, false},
+		{"not yet valid", func(c map[string]any) {
+			c["nbf"] = time.Now().Add(time.Hour).Unix()
+		}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			claims := map[string]any{"iss": server.URL, "aud": "runloom", "sub": "user-one", "exp": time.Now().Add(time.Minute).Unix(), "iat": time.Now().Unix(), "email": "person@example.com", "email_verified": true, "name": "Person", "azp": "runloom", "typ": "Bearer"}
+			claims := map[string]any{
+				"iss":            server.URL,
+				"aud":            "runloom",
+				"sub":            "user-one",
+				"exp":            time.Now().Add(time.Minute).Unix(),
+				"iat":            time.Now().Unix(),
+				"email":          "person@example.com",
+				"email_verified": true,
+				"name":           "Person",
+				"azp":            "runloom",
+				"typ":            "Bearer",
+			}
 			tc.change(claims)
 			head, _ := json.Marshal(map[string]string{"alg": "RS256", "kid": "test-key"})
 			body, _ := json.Marshal(claims)

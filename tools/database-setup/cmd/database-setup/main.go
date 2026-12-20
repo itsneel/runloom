@@ -27,7 +27,11 @@ type settings struct {
 func main() {
 	if err := run(); err != nil {
 		// Driver errors can contain credentials or statements. Never print them.
-		fmt.Fprintln(os.Stderr, "Service database setup failed; check configuration and existing credential ownership. No databases were deleted or credentials rotated.")
+		fmt.Fprintln(
+			os.Stderr,
+			"Service database setup failed; check configuration and existing credential "+
+				"ownership. No databases were deleted or credentials rotated.",
+		)
 		var command mongo.CommandError
 		if errors.As(err, &command) {
 			fmt.Fprintf(os.Stderr, "MongoDB error code: %d\n", command.Code)
@@ -38,7 +42,10 @@ func main() {
 		}
 		os.Exit(1)
 	}
-	fmt.Println("Service databases provisioned; owner authentication and cross-database isolation verified.")
+	fmt.Println(
+		"Service databases provisioned; owner authentication and cross-database " +
+			"isolation verified.",
+	)
 }
 
 func read(path string) (string, error) {
@@ -81,29 +88,64 @@ func run() error {
 				return fmt.Errorf("short password")
 			}
 			var exists bool
-			if err = admin.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=$1)", name).Scan(&exists); err != nil {
+			if err = admin.QueryRow(
+				ctx,
+				"SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=$1)",
+				name,
+			).
+				Scan(&exists); err != nil {
 				return err
 			}
 			if !exists {
-				_, err = admin.Exec(ctx, "CREATE ROLE "+pgx.Identifier{name}.Sanitize()+" LOGIN PASSWORD '"+strings.ReplaceAll(password, "'", "''")+"'")
+				_, err = admin.Exec(
+					ctx,
+					"CREATE ROLE "+pgx.Identifier{
+						name,
+					}.Sanitize()+" LOGIN PASSWORD '"+strings.ReplaceAll(
+						password,
+						"'",
+						"''",
+					)+"'",
+				)
 				if err != nil {
 					return err
 				}
 			}
-			if err = admin.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM pg_database WHERE datname=$1)", name).Scan(&exists); err != nil {
+			if err = admin.QueryRow(
+				ctx,
+				"SELECT EXISTS(SELECT 1 FROM pg_database WHERE datname=$1)",
+				name,
+			).
+				Scan(&exists); err != nil {
 				return err
 			}
 			if !exists {
-				_, err = admin.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()+" OWNER "+pgx.Identifier{name}.Sanitize())
+				_, err = admin.Exec(
+					ctx,
+					"CREATE DATABASE "+pgx.Identifier{
+						name,
+					}.Sanitize()+" OWNER "+pgx.Identifier{
+						name,
+					}.Sanitize(),
+				)
 				if err != nil {
 					return err
 				}
 			}
 			var actualOwner string
-			if err = admin.QueryRow(ctx, "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname=$1", name).Scan(&actualOwner); err != nil || actualOwner != name {
+			if err = admin.QueryRow(
+				ctx,
+				"SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname=$1",
+				name,
+			).
+				Scan(&actualOwner); err != nil ||
+				actualOwner != name {
 				return fmt.Errorf("unexpected database owner")
 			}
-			if _, err = admin.Exec(ctx, "REVOKE ALL ON DATABASE "+pgx.Identifier{name}.Sanitize()+" FROM PUBLIC"); err != nil {
+			if _, err = admin.Exec(
+				ctx,
+				"REVOKE ALL ON DATABASE "+pgx.Identifier{name}.Sanitize()+" FROM PUBLIC",
+			); err != nil {
 				return err
 			}
 		}
@@ -160,11 +202,22 @@ func run() error {
 		var result struct {
 			Users []bson.M `bson:"users"`
 		}
-		if err = db.RunCommand(ctx, bson.D{{Key: "usersInfo", Value: name}}).Decode(&result); err != nil {
+		if err = db.RunCommand(ctx, bson.D{{Key: "usersInfo", Value: name}}).
+			Decode(&result); err != nil {
 			return err
 		}
 		if len(result.Users) == 0 {
-			err = db.RunCommand(ctx, bson.D{{Key: "createUser", Value: name}, {Key: "pwd", Value: password}, {Key: "roles", Value: bson.A{bson.D{{Key: "role", Value: "readWrite"}, {Key: "db", Value: name}}}}}).Err()
+			err = db.RunCommand(ctx, bson.D{
+				{Key: "createUser", Value: name},
+				{Key: "pwd", Value: password},
+				{
+					Key: "roles",
+					Value: bson.A{
+						bson.D{{Key: "role", Value: "readWrite"}, {Key: "db", Value: name}},
+					},
+				},
+			}).
+				Err()
 			if err != nil {
 				return err
 			}

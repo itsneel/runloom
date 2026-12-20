@@ -4,10 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-
 	"os"
 	"path/filepath"
-
 	"sync"
 	"time"
 
@@ -52,7 +50,10 @@ type Backend interface {
 	Metering
 	Policies
 	Lifecycle
-	ConfigurePolicyReferences(func(string, *int) (model.Definition, error), func(context.Context) (ProjectCatalog, error))
+	ConfigurePolicyReferences(
+		func(string, *int) (model.Definition, error),
+		func(context.Context) (ProjectCatalog, error),
+	)
 }
 type View interface {
 	Backend

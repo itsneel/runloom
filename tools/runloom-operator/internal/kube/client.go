@@ -81,8 +81,20 @@ func New() (Client, error) {
 	if !roots.AppendCertsFromPEM(crt) {
 		return Client{}, errors.New("invalid Kubernetes CA")
 	}
-	client := &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return Client{client, "https://kubernetes.default.svc/api/v1/namespaces/" + strings.TrimSpace(string(ns)) + "/", strings.TrimSpace(string(token))}, nil
+	client := &http.Client{
+		Timeout: 15 * time.Second,
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
+		},
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	return Client{
+		client,
+		"https://kubernetes.default.svc/api/v1/namespaces/" + strings.TrimSpace(string(ns)) + "/",
+		strings.TrimSpace(string(token)),
+	}, nil
 }
 
 type Secret struct {
@@ -107,7 +119,11 @@ type Pod struct {
 }
 
 func (k Client) Pods(selector string) ([]Pod, error) {
-	req, err := http.NewRequest(http.MethodGet, k.base+"pods?labelSelector="+url.QueryEscape(selector), nil)
+	req, err := http.NewRequest(
+		http.MethodGet,
+		k.base+"pods?labelSelector="+url.QueryEscape(selector),
+		nil,
+	)
 	if err != nil {
 		return nil, err
 	}

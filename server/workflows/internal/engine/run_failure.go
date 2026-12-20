@@ -4,10 +4,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/runfailure"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/runfailure"
 )
 
 // Carry the leaf step with the error, never on shared interpreter state.
@@ -21,7 +22,8 @@ func (e *failedStep) Unwrap() error { return e.error }
 
 func atStep(step model.Step, err error) error {
 	var leaf *failedStep
-	if errors.As(err, &leaf) || temporal.IsCanceledError(err) || errors.Is(err, workflow.ErrCanceled) {
+	if errors.As(err, &leaf) || temporal.IsCanceledError(err) ||
+		errors.Is(err, workflow.ErrCanceled) {
 		return err
 	}
 	return &failedStep{err, step.ID, step.Type}

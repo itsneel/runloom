@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/webhooks"
 	"io"
 	"maps"
 	"net/http"
@@ -15,7 +14,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/itsneel/runloom/workflows/internal/webhooks"
+
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
@@ -69,7 +71,13 @@ func exportRelease(s *Server, id string, version int) (workflowRelease, error) {
 			}
 		}
 	}
-	return workflowRelease{Format: releaseFormat, Root: root, Children: children, Requirements: sortedReferenceNames(refs), Destinations: names}, nil
+	return workflowRelease{
+		Format:       releaseFormat,
+		Root:         root,
+		Children:     children,
+		Requirements: sortedReferenceNames(refs),
+		Destinations: names,
+	}, nil
 }
 
 func allRefs(d model.Definition, visit func(string, string)) {
@@ -159,16 +167,22 @@ func digest(v any) string {
 }
 
 func (p workflowRelease) selectVersion(id string, version int) (model.Definition, error) {
-	if p.SourceTeam == "" || len(p.SourceTeam) > 128 || p.Format != releaseFormat || p.Root.Version < 1 || version < 1 || len(p.Children) > definition.MaxSubworkflowDefinitions {
+	if p.SourceTeam == "" || len(p.SourceTeam) > 128 || p.Format != releaseFormat ||
+		p.Root.Version < 1 ||
+		version < 1 ||
+		len(p.Children) > definition.MaxSubworkflowDefinitions {
 		return model.Definition{}, fmt.Errorf("invalid workflow release format or version")
 	}
-	deps, err := definition.ResolveDependencies(p.Root, func(id string, v *int) (model.Definition, error) {
-		d, ok := p.Children[definition.DefinitionKey(id, *v)]
-		if !ok || d.ID != id || d.Version != *v {
-			return d, fmt.Errorf("missing or mismatched packaged child")
-		}
-		return d, nil
-	})
+	deps, err := definition.ResolveDependencies(
+		p.Root,
+		func(id string, v *int) (model.Definition, error) {
+			d, ok := p.Children[definition.DefinitionKey(id, *v)]
+			if !ok || d.ID != id || d.Version != *v {
+				return d, fmt.Errorf("missing or mismatched packaged child")
+			}
+			return d, nil
+		},
+	)
 	if err != nil {
 		return model.Definition{}, err
 	}
@@ -185,7 +199,13 @@ func (p workflowRelease) selectVersion(id string, version int) (model.Definition
 }
 
 // Check references against destination data without exposing vault values or running activities.
-func (g *Gateway) reviewTransferReferences(r *http.Request, s *Server, b transferRequest, d model.Definition, crossTeam bool) (model.Definition, map[string]model.Definition, map[string]bool, map[string]bool, error) {
+func (g *Gateway) reviewTransferReferences(
+	r *http.Request,
+	s *Server,
+	b transferRequest,
+	d model.Definition,
+	crossTeam bool,
+) (model.Definition, map[string]model.Definition, map[string]bool, map[string]bool, error) {
 	importing := b.Mode == "import"
 	problems := map[string]bool{}
 	warnings := map[string]bool{}
@@ -197,7 +217,8 @@ func (g *Gateway) reviewTransferReferences(r *http.Request, s *Server, b transfe
 		} else {
 			d = candidate
 			if digest(d) != beforePrompts {
-				warnings["The destination prompt library supplies different prompt content. Review the proposed definition."] = true
+				warnings["The destination prompt library supplies different prompt content. "+
+					"Review the proposed definition."] = true
 			}
 		}
 	}
@@ -212,7 +233,8 @@ func (g *Gateway) reviewTransferReferences(r *http.Request, s *Server, b transfe
 	if importing {
 		for key, local := range deps {
 			if packaged, ok := b.Release.Children[key]; !ok || digest(packaged) != digest(local) {
-				warnings["Review destination child "+key+": its published definition differs from the release."] = true
+				warnings["Review destination child "+key+": its published definition differs "+
+					"from the release."] = true
 			}
 		}
 	}
@@ -248,7 +270,8 @@ func (g *Gateway) reviewTransferReferences(r *http.Request, s *Server, b transfe
 						problems["Missing storage connection "+name] = true
 					}
 				case "connection", "slack connection":
-					if c, ok := refs.Connections[key]; !ok || !c.Connection.Enabled || (kind == "slack connection") != (c.Connection.Provider == "slack") {
+					if c, ok := refs.Connections[key]; !ok || !c.Connection.Enabled ||
+						(kind == "slack connection") != (c.Connection.Provider == "slack") {
 						problems["Missing or disabled connection "+name] = true
 					}
 				}
@@ -294,7 +317,8 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 	if action == "create" && b.ID == "" && !apply {
 		b.ID = "workflow-" + uuid.NewString()
 	}
-	if !transferID.MatchString(b.ID) || !transferID.MatchString(b.SourceID) || b.Version < 0 || b.Project == "" {
+	if !transferID.MatchString(b.ID) || !transferID.MatchString(b.SourceID) || b.Version < 0 ||
+		b.Project == "" {
 		writeError(w, 422, fmt.Errorf("invalid workflow ID, project or version"))
 		return
 	}
@@ -310,7 +334,8 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 	} else if b.Mode != "duplicate" {
 		writeError(w, 422, fmt.Errorf("unknown transfer mode"))
 		return
-	} else if (crossTeam && (role != "admin" || destRole != "admin")) || (!crossTeam && role != "admin" && role != "editor") {
+	} else if (crossTeam && (role != "admin" || destRole != "admin")) || (!crossTeam &&
+		role != "admin" && role != "editor") {
 		accessError(w, access.ErrForbidden)
 		return
 	}
@@ -439,10 +464,12 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(d.Webhooks) > 0 {
-		warnings["Outgoing webhooks are disabled. Review destinations in the designer before enabling delivery."] = true
+		warnings["Outgoing webhooks are disabled. Review destinations in the designer before "+
+			"enabling delivery."] = true
 	}
 	if importing && link.LastHash != "" && (!hasTarget || digest(existing) != link.LastHash) {
-		warnings["The production draft has changed since its last import. Review local edits before saving."] = true
+		warnings["The production draft has changed since its last import. Review local edits "+
+			"before saving."] = true
 	}
 	type comparison struct {
 		Current   *model.Definition `json:"current"`
@@ -454,24 +481,55 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 	}
 	currentProject := projects.WorkflowProject(b.ID)
 	// Include the reviewed destination head and the selected source snapshot.
-	token := digest([]any{sourceTeam, b.SourceID, b.Version, b.Mode, b.Team, b.Project, head, currentProject, existing, source, d, deps})
-	message := fmt.Sprintf("%s %s@%d to %s [%s]", b.Mode, source.ID, b.Version, b.Project, digest(d)[:16])
+	token := digest(
+		[]any{
+			sourceTeam,
+			b.SourceID,
+			b.Version,
+			b.Mode,
+			b.Team,
+			b.Project,
+			head,
+			currentProject,
+			existing,
+			source,
+			d,
+			deps,
+		},
+	)
+	message := fmt.Sprintf(
+		"%s %s@%d to %s [%s]",
+		b.Mode,
+		source.ID,
+		b.Version,
+		b.Project,
+		digest(d)[:16],
+	)
 	if action != "" {
 		token = digest([]string{token, action})
 		message = action + ": " + message
 	}
 	same := hasTarget && digest(existing) == digest(d)
 	ownRetry := same && len(commits) > 0 && commits[0].Message == message
-	if (action == "create" || (!importing && action == "")) && (hasTarget || head != "") && !ownRetry {
-		problems["A workflow with this ID already exists. Select Upgrade existing workflow to update its draft."] = true
+	if (action == "create" || (!importing && action == "")) && (hasTarget || head != "") &&
+		!ownRetry {
+		problems["A workflow with this ID already exists. Select Upgrade existing workflow to "+
+			"update its draft."] = true
 	}
 	if action == "upgrade" && !hasTarget {
 		problems["The selected workflow no longer exists. Select another workflow."] = true
 	}
-	if (importing || action == "upgrade") && hasTarget && currentProject != b.Project && (!ownRetry || action == "upgrade") {
+	if (importing || action == "upgrade") && hasTarget && currentProject != b.Project &&
+		(!ownRetry || action == "upgrade") {
 		problems["Select the project that contains the destination workflow"] = true
 	}
-	result := comparison{Warnings: sortedReferenceNames(warnings), Proposed: d, Expected: token, Problems: sortedReferenceNames(problems), Unchanged: same && currentProject == b.Project}
+	result := comparison{
+		Warnings:  sortedReferenceNames(warnings),
+		Proposed:  d,
+		Expected:  token,
+		Problems:  sortedReferenceNames(problems),
+		Unchanged: same && currentProject == b.Project,
+	}
 	if hasTarget {
 		result.Current = &existing
 	}
@@ -498,7 +556,16 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !same {
-		if _, _, err = s.modules.Catalog.CommitDraft(d, store.CommitMeta{Actor: u.ID, ActorName: actorDisplayName(r), Source: b.Mode, Origin: definition.DefinitionKey(source.ID, b.Version), Message: message}); err != nil {
+		if _, _, err = s.modules.Catalog.CommitDraft(
+			d,
+			store.CommitMeta{
+				Actor:     u.ID,
+				ActorName: actorDisplayName(r),
+				Source:    b.Mode,
+				Origin:    definition.DefinitionKey(source.ID, b.Version),
+				Message:   message,
+			},
+		); err != nil {
 			writeStoreError(w, err)
 			return
 		}
@@ -510,13 +577,33 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if importing && link.LastHash != digest(d) {
-		if err := s.modules.Projects.LinkRelease(r.Context(), sourceKey, b.ID, digest(d)); err != nil {
-			writeError(w, 503, fmt.Errorf("draft saved; preview again to finish recording the import"))
+		if err := s.modules.Projects.LinkRelease(
+			r.Context(),
+			sourceKey,
+			b.ID,
+			digest(d),
+		); err != nil {
+			writeError(
+				w,
+				503,
+				fmt.Errorf("draft saved; preview again to finish recording the import"),
+			)
 			return
 		}
 	}
 	if !result.Unchanged {
-		s.audit(store.AuditEvent{DefinitionID: b.ID, EventType: "definition." + b.Mode, Actor: u.ID, Payload: map[string]any{"source_id": source.ID, "source_version": b.Version, "destination_project": b.Project}})
+		s.audit(
+			store.AuditEvent{
+				DefinitionID: b.ID,
+				EventType:    "definition." + b.Mode,
+				Actor:        u.ID,
+				Payload: map[string]any{
+					"source_id":           source.ID,
+					"source_version":      b.Version,
+					"destination_project": b.Project,
+				},
+			},
+		)
 	}
 	writeJSON(w, 200, map[string]any{"id": b.ID, "unchanged": result.Unchanged})
 }

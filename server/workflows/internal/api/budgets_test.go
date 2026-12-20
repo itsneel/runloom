@@ -4,20 +4,41 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/itsneel/runloom/workflows/internal/budget"
-	"github.com/itsneel/runloom/workflows/internal/model"
+	"net/http/httptest"
+	"testing"
+
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/converter"
-	"net/http/httptest"
-	"testing"
+
+	"github.com/itsneel/runloom/workflows/internal/budget"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 type budgetExecutionClient struct{ *executionClient }
 
-func (c budgetExecutionClient) QueryWorkflow(context.Context, string, string, string, ...any) (converter.EncodedValue, error) {
-	p, _ := converter.GetDefaultDataConverter().ToPayload(model.RunState{Status: "paused", PausedStep: &model.PauseGate{StepID: "private-node", Message: "private-project", Budget: &budget.Decision{PolicyName: "sensitive-policy", ProjectID: "private-project", SpendUSD: "987654", Reason: "hard_limit_reached"}}})
+func (c budgetExecutionClient) QueryWorkflow(
+	context.Context,
+	string,
+	string,
+	string,
+	...any,
+) (converter.EncodedValue, error) {
+	p, _ := converter.GetDefaultDataConverter().
+		ToPayload(model.RunState{
+			Status: "paused",
+			PausedStep: &model.PauseGate{
+				StepID:  "private-node",
+				Message: "private-project",
+				Budget: &budget.Decision{
+					PolicyName: "sensitive-policy",
+					ProjectID:  "private-project",
+					SpendUSD:   "987654",
+					Reason:     "hard_limit_reached",
+				},
+			},
+		})
 	return executionValue{payload: p}, nil
 }
 
@@ -33,7 +54,12 @@ func TestConsumerBudgetPauseIsRedacted(t *testing.T) {
 	require.Equal(t, 200, response.Code)
 	require.Contains(t, response.Body.String(), `"status":"paused"`)
 	require.Contains(t, response.Body.String(), `"pause_reason":"llm_budget_limit"`)
-	for _, secret := range []string{"sensitive-policy", "private-project", "987654", "private-node"} {
+	for _, secret := range []string{
+		"sensitive-policy",
+		"private-project",
+		"987654",
+		"private-node",
+	} {
 		require.NotContains(t, response.Body.String(), secret)
 	}
 	require.Equal(t, 404, f.call("GET", "/api/v1/runs/"+id, other.ClientID, "", nil).Code)
@@ -54,7 +80,14 @@ func TestBudgetPoliciesAuthorizationAndRevision(t *testing.T) {
 		f.g.ServeHTTP(w, r)
 		return w
 	}
-	p := budget.Policy{ID: id, Name: "Monthly", Enabled: true, SoftUSD: "100", HardUSD: "1000", Reason: "test"}
+	p := budget.Policy{
+		ID:      id,
+		Name:    "Monthly",
+		Enabled: true,
+		SoftUSD: "100",
+		HardUSD: "1000",
+		Reason:  "test",
+	}
 	for _, user := range []string{"viewer", "editor", "outsider"} {
 		require.Equal(t, 403, call(user, f.team, "PUT", p).Code)
 	}

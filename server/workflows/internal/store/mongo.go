@@ -8,14 +8,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/definition"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/recordset"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	"go.mongodb.org/mongo-driver/v2/mongo/readconcern"
 	"go.mongodb.org/mongo-driver/v2/mongo/writeconcern"
+
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/recordset"
 )
 
 type MongoStore struct {
@@ -57,7 +58,10 @@ func NewMongoTeam(ctx context.Context, url, databaseName, prefix string) (*Mongo
 		audits:      database.Collection(prefix + "audit_events"),
 		usage:       database.Collection(prefix + "llm_usage"),
 	}
-	_, err = store.projects.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}}})
+	_, err = store.projects.Indexes().
+		CreateOne(ctx, mongo.IndexModel{
+			Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}},
+		})
 	if err != nil {
 		client.Disconnect(context.Background())
 		return nil, err
@@ -72,10 +76,20 @@ func NewMongoTeam(ctx context.Context, url, databaseName, prefix string) (*Mongo
 }
 
 func (s *MongoStore) createIndexes(ctx context.Context) error {
-	if _, err := s.usage.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "ancestors", Value: 1}, {Key: "_id", Value: 1}}}); err != nil {
+	if _, err := s.usage.Indexes().
+		CreateOne(
+			ctx,
+			mongo.IndexModel{Keys: bson.D{{Key: "ancestors", Value: 1}, {Key: "_id", Value: 1}}},
+		); err != nil {
 		return err
 	}
-	if _, err := s.usage.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "body.started_at", Value: 1}, {Key: "_id", Value: 1}}}); err != nil {
+	if _, err := s.usage.Indexes().
+		CreateOne(
+			ctx,
+			mongo.IndexModel{
+				Keys: bson.D{{Key: "body.started_at", Value: 1}, {Key: "_id", Value: 1}},
+			},
+		); err != nil {
 		return err
 	}
 	_, err := s.definitions.Indexes().CreateOne(ctx, mongo.IndexModel{
@@ -86,7 +100,10 @@ func (s *MongoStore) createIndexes(ctx context.Context) error {
 		return err
 	}
 	_, err = s.commits.Indexes().CreateMany(ctx, []mongo.IndexModel{
-		{Keys: bson.D{{Key: "definition_id", Value: 1}, {Key: "sequence", Value: 1}}, Options: options.Index().SetUnique(true)},
+		{
+			Keys:    bson.D{{Key: "definition_id", Value: 1}, {Key: "sequence", Value: 1}},
+			Options: options.Index().SetUnique(true),
+		},
 		{Keys: bson.D{{Key: "commit_id", Value: 1}}, Options: options.Index().SetUnique(true)},
 	})
 	if err != nil {
@@ -96,9 +113,27 @@ func (s *MongoStore) createIndexes(ctx context.Context) error {
 		{Keys: bson.D{{Key: "workflow_id", Value: 1}}, Options: options.Index().SetUnique(true)},
 		{Keys: bson.D{{Key: "definition_id", Value: 1}, {Key: "created_at", Value: -1}}},
 		{Keys: bson.D{{Key: "created_at", Value: -1}, {Key: "workflow_id", Value: -1}}},
-		{Keys: bson.D{{Key: "metadata.project_id", Value: 1}, {Key: "created_at", Value: -1}, {Key: "workflow_id", Value: -1}}},
-		{Keys: bson.D{{Key: "metadata.source", Value: 1}, {Key: "created_at", Value: -1}, {Key: "workflow_id", Value: -1}}},
-		{Keys: bson.D{{Key: "metadata.root_execution_id", Value: 1}, {Key: "created_at", Value: -1}, {Key: "workflow_id", Value: -1}}},
+		{
+			Keys: bson.D{
+				{Key: "metadata.project_id", Value: 1},
+				{Key: "created_at", Value: -1},
+				{Key: "workflow_id", Value: -1},
+			},
+		},
+		{
+			Keys: bson.D{
+				{Key: "metadata.source", Value: 1},
+				{Key: "created_at", Value: -1},
+				{Key: "workflow_id", Value: -1},
+			},
+		},
+		{
+			Keys: bson.D{
+				{Key: "metadata.root_execution_id", Value: 1},
+				{Key: "created_at", Value: -1},
+				{Key: "workflow_id", Value: -1},
+			},
+		},
 	})
 	if err != nil {
 		return err
@@ -118,7 +153,10 @@ func (s *MongoStore) SaveDraft(value model.Definition) (model.Definition, error)
 	return normalized, err
 }
 
-func (s *MongoStore) CommitDraft(value model.Definition, meta CommitMeta) (model.Definition, DefinitionCommit, error) {
+func (s *MongoStore) CommitDraft(
+	value model.Definition,
+	meta CommitMeta,
+) (model.Definition, DefinitionCommit, error) {
 	normalized, err := definition.Draft(value)
 	if err != nil {
 		return normalized, DefinitionCommit{}, err
@@ -131,7 +169,11 @@ func (s *MongoStore) CommitDraft(value model.Definition, meta CommitMeta) (model
 	var commit DefinitionCommit
 	err = s.transaction(func(ctx context.Context) error {
 		var err error
-		count, err := s.definitions.CountDocuments(ctx, bson.M{"definition_id": normalized.ID, "version": 0}, options.Count().SetLimit(1))
+		count, err := s.definitions.CountDocuments(
+			ctx,
+			bson.M{"definition_id": normalized.ID, "version": 0},
+			options.Count().SetLimit(1),
+		)
 		if err != nil {
 			return err
 		}
@@ -140,10 +182,17 @@ func (s *MongoStore) CommitDraft(value model.Definition, meta CommitMeta) (model
 		if err != nil {
 			return err
 		}
-		_, err = s.definitions.ReplaceOne(ctx,
+		_, err = s.definitions.ReplaceOne(
+			ctx,
 			bson.M{"definition_id": normalized.ID, "version": 0},
-			bson.M{"definition_id": normalized.ID, "version": 0, "body": body, "created_at": utcNow()},
-			options.Replace().SetUpsert(true))
+			bson.M{
+				"definition_id": normalized.ID,
+				"version":       0,
+				"body":          body,
+				"created_at":    utcNow(),
+			},
+			options.Replace().SetUpsert(true),
+		)
 		return err
 	})
 	return normalized, commit, err
@@ -165,16 +214,29 @@ func (s *MongoStore) PublishWithCommit(id string, meta CommitMeta) (model.Defini
 	return value, created && err == nil, err
 }
 
-func (s *MongoStore) publishWithCommit(ctx context.Context, id string, meta CommitMeta) (model.Definition, bool, error) {
+func (s *MongoStore) publishWithCommit(
+	ctx context.Context,
+	id string,
+	meta CommitMeta,
+) (model.Definition, bool, error) {
 	var draft bson.M
-	if err := s.definitions.FindOne(ctx, bson.M{"definition_id": id, "version": 0}).Decode(&draft); errors.Is(err, mongo.ErrNoDocuments) {
+	if err := s.definitions.FindOne(ctx, bson.M{"definition_id": id, "version": 0}).
+		Decode(&draft); errors.Is(
+		err,
+		mongo.ErrNoDocuments,
+	) {
 		return model.Definition{}, false, ErrNotFound
 	} else if err != nil {
 		return model.Definition{}, false, err
 	}
 	latest := 0
 	var published bson.M
-	err := s.definitions.FindOne(ctx, bson.M{"definition_id": id, "version": bson.M{"$gt": 0}}, options.FindOne().SetSort(bson.D{{Key: "version", Value: -1}})).Decode(&published)
+	err := s.definitions.FindOne(
+		ctx,
+		bson.M{"definition_id": id, "version": bson.M{"$gt": 0}},
+		options.FindOne().SetSort(bson.D{{Key: "version", Value: -1}}),
+	).
+		Decode(&published)
 	if err == nil {
 		latest = intValue(published["version"])
 	} else if !errors.Is(err, mongo.ErrNoDocuments) {
@@ -200,14 +262,21 @@ func (s *MongoStore) publishWithCommit(ctx context.Context, id string, meta Comm
 	}
 	// Touch the shared draft before allocating a version so concurrent publishers
 	// hit a retryable transaction write conflict and re-read the winning version.
-	if _, err = s.definitions.UpdateOne(ctx, bson.M{"definition_id": id, "version": 0}, bson.M{"$inc": bson.M{"publish_sequence": 1}}); err != nil {
+	if _, err = s.definitions.UpdateOne(
+		ctx,
+		bson.M{"definition_id": id, "version": 0},
+		bson.M{"$inc": bson.M{"publish_sequence": 1}},
+	); err != nil {
 		return value, false, err
 	}
 	body, err := jsonDocument(value)
 	if err != nil {
 		return value, false, err
 	}
-	_, err = s.definitions.InsertOne(ctx, bson.M{"definition_id": id, "version": value.Version, "body": body, "created_at": utcNow()})
+	_, err = s.definitions.InsertOne(
+		ctx,
+		bson.M{"definition_id": id, "version": value.Version, "body": body, "created_at": utcNow()},
+	)
 	if mongo.IsDuplicateKeyError(err) {
 		return value, false, fmt.Errorf("published versions are immutable")
 	}
@@ -232,7 +301,11 @@ func (s *MongoStore) Get(id string, version *int) (model.Definition, error) {
 	ctx, cancel := mongoContext()
 	defer cancel()
 	var document bson.M
-	if err := s.definitions.FindOne(ctx, filter, opts).Decode(&document); errors.Is(err, mongo.ErrNoDocuments) {
+	if err := s.definitions.FindOne(ctx, filter, opts).
+		Decode(&document); errors.Is(
+		err,
+		mongo.ErrNoDocuments,
+	) {
 		return model.Definition{}, ErrNotFound
 	} else if err != nil {
 		return model.Definition{}, err
@@ -257,14 +330,25 @@ func (s *MongoStore) listSnapshots() ([]Summary, error) {
 	defer cancel()
 	records := []definitionRecord{}
 	err := s.VisitDefinitions(ctx, func(value model.Definition) error {
-		records = append(records, definitionRecord{ID: value.ID, Version: value.Version, Body: value})
+		records = append(
+			records,
+			definitionRecord{ID: value.ID, Version: value.Version, Body: value},
+		)
 		return nil
 	})
 	return summarizeDefinitions(records), err
 }
 
-func (s *MongoStore) VisitDefinitions(ctx context.Context, visit func(model.Definition) error) error {
-	cursor, err := s.definitions.Find(ctx, bson.M{}, options.Find().SetSort(bson.D{{Key: "definition_id", Value: 1}, {Key: "version", Value: 1}}))
+func (s *MongoStore) VisitDefinitions(
+	ctx context.Context,
+	visit func(model.Definition) error,
+) error {
+	cursor, err := s.definitions.Find(
+		ctx,
+		bson.M{},
+		options.Find().
+			SetSort(bson.D{{Key: "definition_id", Value: 1}, {Key: "version", Value: 1}}),
+	)
 	if err != nil {
 		return err
 	}
@@ -288,7 +372,14 @@ func (s *MongoStore) VisitDefinitions(ctx context.Context, visit func(model.Defi
 	return cursor.Err()
 }
 
-func (s *MongoStore) insertCommit(ctx context.Context, value model.Definition, meta CommitMeta, kind string, publishedVersion *int, restoredFrom string) (DefinitionCommit, error) {
+func (s *MongoStore) insertCommit(
+	ctx context.Context,
+	value model.Definition,
+	meta CommitMeta,
+	kind string,
+	publishedVersion *int,
+	restoredFrom string,
+) (DefinitionCommit, error) {
 	var counter bson.M
 	err := s.counters.FindOneAndUpdate(ctx,
 		bson.M{"definition_id": value.ID},
@@ -299,7 +390,19 @@ func (s *MongoStore) insertCommit(ctx context.Context, value model.Definition, m
 		return DefinitionCommit{}, err
 	}
 	body := value
-	commit := normalizeCommit(DefinitionCommit{CommitID: uuid.NewString(), DefinitionID: value.ID, Sequence: int64Value(counter["sequence"]), Kind: kind, Actor: meta.Actor, Message: meta.Message, PublishedVersion: publishedVersion, RestoredFromCommitID: restoredFrom, Body: &body})
+	commit := normalizeCommit(
+		DefinitionCommit{
+			CommitID:             uuid.NewString(),
+			DefinitionID:         value.ID,
+			Sequence:             int64Value(counter["sequence"]),
+			Kind:                 kind,
+			Actor:                meta.Actor,
+			Message:              meta.Message,
+			PublishedVersion:     publishedVersion,
+			RestoredFromCommitID: restoredFrom,
+			Body:                 &body,
+		},
+	)
 	previous, err := s.NodeHistory(ctx, value.ID, 0)
 	if err != nil {
 		return commit, err
@@ -316,19 +419,29 @@ func (s *MongoStore) insertCommit(ctx context.Context, value model.Definition, m
 func (s *MongoStore) ListCommits(definitionID string, limit int) ([]DefinitionCommit, error) {
 	return s.listCommits(definitionID, limit, false)
 }
+
 func (s *MongoStore) ListPublishes(definitionID string) ([]DefinitionCommit, error) {
 	return s.listCommits(definitionID, 0, true)
 }
-func (s *MongoStore) listCommits(definitionID string, limit int, publishes bool) ([]DefinitionCommit, error) {
+
+func (s *MongoStore) listCommits(
+	definitionID string,
+	limit int,
+	publishes bool,
+) ([]DefinitionCommit, error) {
 	ctx, cancel := mongoContext()
 	defer cancel()
 	filter := bson.M{"definition_id": definitionID}
 	if publishes {
 		filter["kind"] = "publish"
 	}
-	cursor, err := s.commits.Find(ctx,
+	cursor, err := s.commits.Find(
+		ctx,
 		filter,
-		options.Find().SetProjection(bson.M{"_id": 0, "body": 0, "node_history": 0}).SetSort(bson.D{{Key: "sequence", Value: -1}}).SetLimit(int64(limit)),
+		options.Find().
+			SetProjection(bson.M{"_id": 0, "body": 0, "node_history": 0}).
+			SetSort(bson.D{{Key: "sequence", Value: -1}}).
+			SetLimit(int64(limit)),
 	)
 	if err != nil {
 		return nil, err
@@ -353,7 +466,15 @@ func (s *MongoStore) GetCommit(definitionID, commitID string) (DefinitionCommit,
 	ctx, cancel := mongoContext()
 	defer cancel()
 	var document bson.M
-	if err := s.commits.FindOne(ctx, bson.M{"definition_id": definitionID, "commit_id": commitID}, options.FindOne().SetProjection(bson.M{"_id": 0})).Decode(&document); errors.Is(err, mongo.ErrNoDocuments) {
+	if err := s.commits.FindOne(
+		ctx,
+		bson.M{"definition_id": definitionID, "commit_id": commitID},
+		options.FindOne().SetProjection(bson.M{"_id": 0}),
+	).
+		Decode(&document); errors.Is(
+		err,
+		mongo.ErrNoDocuments,
+	) {
 		return DefinitionCommit{}, ErrNotFound
 	} else if err != nil {
 		return DefinitionCommit{}, err
@@ -365,7 +486,10 @@ func (s *MongoStore) GetCommit(definitionID, commitID string) (DefinitionCommit,
 	return value, nil
 }
 
-func (s *MongoStore) RestoreCommit(definitionID, commitID string, meta CommitMeta) (model.Definition, DefinitionCommit, error) {
+func (s *MongoStore) RestoreCommit(
+	definitionID, commitID string,
+	meta CommitMeta,
+) (model.Definition, DefinitionCommit, error) {
 	source, err := s.GetCommit(definitionID, commitID)
 	if err != nil {
 		return model.Definition{}, DefinitionCommit{}, err
@@ -393,10 +517,17 @@ func (s *MongoStore) RestoreCommit(definitionID, commitID string, meta CommitMet
 		if err != nil {
 			return err
 		}
-		_, err = s.definitions.ReplaceOne(ctx,
+		_, err = s.definitions.ReplaceOne(
+			ctx,
 			bson.M{"definition_id": definitionID, "version": 0},
-			bson.M{"definition_id": definitionID, "version": 0, "body": body, "created_at": utcNow()},
-			options.Replace().SetUpsert(true))
+			bson.M{
+				"definition_id": definitionID,
+				"version":       0,
+				"body":          body,
+				"created_at":    utcNow(),
+			},
+			options.Replace().SetUpsert(true),
+		)
 		return err
 	})
 	return value, commit, err
@@ -412,7 +543,9 @@ func (s *MongoStore) transaction(fn func(context.Context) error) error {
 	defer session.EndSession(ctx)
 	_, err = session.WithTransaction(ctx, func(ctx context.Context) (any, error) {
 		return nil, fn(ctx)
-	}, options.Transaction().SetReadConcern(readconcern.Snapshot()).SetWriteConcern(writeconcern.Majority()))
+	}, options.Transaction().SetReadConcern(readconcern.Snapshot()).SetWriteConcern(
+		writeconcern.Majority(),
+	))
 	return err
 }
 
@@ -426,17 +559,33 @@ func (s *MongoStore) RecordRunStart(value RunRecord) (RunRecord, error) {
 		if _, err := s.runs.InsertOne(ctx, document); err != nil {
 			return err
 		}
-		_, err := s.appendAudit(ctx, AuditEvent{WorkflowID: value.WorkflowID, DefinitionID: value.DefinitionID, EventType: "run.recorded", Actor: "system"})
+		_, err := s.appendAudit(
+			ctx,
+			AuditEvent{
+				WorkflowID:   value.WorkflowID,
+				DefinitionID: value.DefinitionID,
+				EventType:    "run.recorded",
+				Actor:        "system",
+			},
+		)
 		return err
 	})
 	return value, err
 }
 
-func (s *MongoStore) UpdateRun(workflowID, temporalStatus string, state *model.RunState) (bool, error) {
+func (s *MongoStore) UpdateRun(
+	workflowID, temporalStatus string,
+	state *model.RunState,
+) (bool, error) {
 	return s.ObserveRun(context.Background(), workflowID, temporalStatus, state, time.Now().UTC())
 }
 
-func (s *MongoStore) ObserveRun(ctx context.Context, workflowID, temporalStatus string, state *model.RunState, observed time.Time) (bool, error) {
+func (s *MongoStore) ObserveRun(
+	ctx context.Context,
+	workflowID, temporalStatus string,
+	state *model.RunState,
+	observed time.Time,
+) (bool, error) {
 	var changed bool
 	err := s.transaction(func(txctx context.Context) error {
 		if err := ctx.Err(); err != nil {
@@ -449,12 +598,21 @@ func (s *MongoStore) ObserveRun(ctx context.Context, workflowID, temporalStatus 
 	return changed && err == nil, err
 }
 
-func (s *MongoStore) observeRun(ctx context.Context, workflowID, temporalStatus string, state *model.RunState, observed time.Time) (bool, error) {
+func (s *MongoStore) observeRun(
+	ctx context.Context,
+	workflowID, temporalStatus string,
+	state *model.RunState,
+	observed time.Time,
+) (bool, error) {
 	observed = observed.UTC().Truncate(time.Millisecond)
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	var existing bson.M
-	if err := s.runs.FindOne(ctx, bson.M{"workflow_id": workflowID}).Decode(&existing); errors.Is(err, mongo.ErrNoDocuments) {
+	if err := s.runs.FindOne(ctx, bson.M{"workflow_id": workflowID}).
+		Decode(&existing); errors.Is(
+		err,
+		mongo.ErrNoDocuments,
+	) {
 		return false, ErrNotFound
 	} else if err != nil {
 		return false, err
@@ -470,7 +628,11 @@ func (s *MongoStore) observeRun(ctx context.Context, workflowID, temporalStatus 
 	var previousState *model.RunState
 	if existing["state"] != nil {
 		previousState = &model.RunState{}
-		if err := unprotectValue("run/"+workflowID+"/state", existing["state"], &previousState); err != nil {
+		if err := unprotectValue(
+			"run/"+workflowID+"/state",
+			existing["state"],
+			&previousState,
+		); err != nil {
 			return false, err
 		}
 	}
@@ -490,13 +652,35 @@ func (s *MongoStore) observeRun(ctx context.Context, workflowID, temporalStatus 
 	if err != nil {
 		return false, err
 	}
-	updates := bson.M{"observed_at": observed, "temporal_status": temporalStatus, "state": stateValue, "output": output, "updated_at": utcNow()}
+	updates := bson.M{
+		"observed_at":     observed,
+		"temporal_status": temporalStatus,
+		"state":           stateValue,
+		"output":          output,
+		"updated_at":      utcNow(),
+	}
 	if finished(temporalStatus) && existing["completed_at"] == nil {
 		updates["completed_at"] = updates["updated_at"]
 	}
-	result, err := s.runs.UpdateOne(ctx, bson.M{"workflow_id": workflowID, "observed_at": existing["observed_at"], "temporal_status": existing["temporal_status"]}, bson.M{"$set": updates})
+	result, err := s.runs.UpdateOne(
+		ctx,
+		bson.M{
+			"workflow_id":     workflowID,
+			"observed_at":     existing["observed_at"],
+			"temporal_status": existing["temporal_status"],
+		},
+		bson.M{"$set": updates},
+	)
 	if err == nil && changed && result.ModifiedCount == 1 {
-		_, err = s.appendAudit(ctx, AuditEvent{WorkflowID: workflowID, EventType: "run.observed", Actor: "system", Payload: map[string]any{"status": temporalStatus}})
+		_, err = s.appendAudit(
+			ctx,
+			AuditEvent{
+				WorkflowID: workflowID,
+				EventType:  "run.observed",
+				Actor:      "system",
+				Payload:    map[string]any{"status": temporalStatus},
+			},
+		)
 	}
 	return changed && err == nil && result.ModifiedCount == 1, err
 }
@@ -505,7 +689,15 @@ func (s *MongoStore) GetRun(workflowID string) (RunRecord, error) {
 	ctx, cancel := mongoContext()
 	defer cancel()
 	var document bson.M
-	if err := s.runs.FindOne(ctx, bson.M{"workflow_id": workflowID}, options.FindOne().SetProjection(bson.M{"_id": 0})).Decode(&document); errors.Is(err, mongo.ErrNoDocuments) {
+	if err := s.runs.FindOne(
+		ctx,
+		bson.M{"workflow_id": workflowID},
+		options.FindOne().SetProjection(bson.M{"_id": 0}),
+	).
+		Decode(&document); errors.Is(
+		err,
+		mongo.ErrNoDocuments,
+	) {
 		return RunRecord{}, ErrNotFound
 	} else if err != nil {
 		return RunRecord{}, err
@@ -520,7 +712,14 @@ func (s *MongoStore) GetRun(workflowID string) (RunRecord, error) {
 func (s *MongoStore) ListRuns(limit int) ([]RunRecord, error) {
 	ctx, cancel := mongoContext()
 	defer cancel()
-	cursor, err := s.runs.Find(ctx, bson.M{}, options.Find().SetProjection(bson.M{"_id": 0}).SetSort(bson.D{{Key: "created_at", Value: -1}}).SetLimit(int64(limit)))
+	cursor, err := s.runs.Find(
+		ctx,
+		bson.M{},
+		options.Find().
+			SetProjection(bson.M{"_id": 0}).
+			SetSort(bson.D{{Key: "created_at", Value: -1}}).
+			SetLimit(int64(limit)),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -570,7 +769,14 @@ func (s *MongoStore) ListAudit(workflowID, definitionID string, limit int) ([]Au
 	}
 	ctx, cancel := mongoContext()
 	defer cancel()
-	cursor, err := s.audits.Find(ctx, filter, options.Find().SetProjection(bson.M{"_id": 0}).SetSort(bson.D{{Key: "created_at", Value: -1}}).SetLimit(int64(limit)))
+	cursor, err := s.audits.Find(
+		ctx,
+		filter,
+		options.Find().
+			SetProjection(bson.M{"_id": 0}).
+			SetSort(bson.D{{Key: "created_at", Value: -1}}).
+			SetLimit(int64(limit)),
+	)
 	if err != nil {
 		return nil, err
 	}

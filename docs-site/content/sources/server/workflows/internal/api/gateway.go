@@ -10,6 +10,9 @@ import (
 	"sync"
 	"time"
 
+	"go.temporal.io/sdk/client"
+	"golang.org/x/sync/singleflight"
+
 	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/consumer"
@@ -17,16 +20,17 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/mcp"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/tenancy"
-	"go.temporal.io/sdk/client"
-	"golang.org/x/sync/singleflight"
 )
 
-type principalKey struct{}
-type TeamOpener func(context.Context, string) (store.Backend, error)
-type tenantServer struct {
-	server  *Server
-	backend store.Backend
-}
+type (
+	principalKey struct{}
+	TeamOpener   func(context.Context, string) (store.Backend, error)
+	tenantServer struct {
+		server  *Server
+		backend store.Backend
+	}
+)
+
 type Gateway struct {
 	mcpNodes                  *mcp.Nodes
 	MCP                       http.Handler
@@ -54,12 +58,40 @@ type Gateway struct {
 	OrganizationEvents        func(context.Context, string) ([]access.Event, error)
 }
 
-func NewGateway(base *Server, d *access.Directory, v access.Verifier, c access.Config, open TeamOpener, temporal client.Client, queue string) *Gateway {
+func NewGateway(
+	base *Server,
+	d *access.Directory,
+	v access.Verifier,
+	c access.Config,
+	open TeamOpener,
+	temporal client.Client,
+	queue string,
+) *Gateway {
 	return NewServiceGateway("", base, d, v, c, open, temporal, queue)
 }
 
-func NewServiceGateway(role string, base *Server, d *access.Directory, v access.Verifier, c access.Config, open TeamOpener, temporal client.Client, queue string, namespaces ...*tenancy.Pool) *Gateway {
-	g := &Gateway{Base: base, Directory: d, Verifier: v, Config: c, OpenTeam: open, temporal: temporal, queue: queue, teams: map[string]tenantServer{}, done: make(chan struct{})}
+func NewServiceGateway(
+	role string,
+	base *Server,
+	d *access.Directory,
+	v access.Verifier,
+	c access.Config,
+	open TeamOpener,
+	temporal client.Client,
+	queue string,
+	namespaces ...*tenancy.Pool,
+) *Gateway {
+	g := &Gateway{
+		Base:      base,
+		Directory: d,
+		Verifier:  v,
+		Config:    c,
+		OpenTeam:  open,
+		temporal:  temporal,
+		queue:     queue,
+		teams:     map[string]tenantServer{},
+		done:      make(chan struct{}),
+	}
 	if len(namespaces) > 0 {
 		g.Namespaces = namespaces[0]
 	}
@@ -69,21 +101,54 @@ func NewServiceGateway(role string, base *Server, d *access.Directory, v access.
 	g.management.HandleFunc("POST /api/v1/studio/transfers/apply", g.transfer)
 	g.management.HandleFunc("GET /api/v1/studio/platform-storage", g.platformStorage)
 	g.management.HandleFunc("PUT /api/v1/studio/platform-storage/{connection}", g.platformStorage)
-	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/teams/{team}/storage-connections", g.storageConnections)
-	g.management.HandleFunc("PUT /api/v1/studio/orgs/{org}/teams/{team}/storage-connections/{connection}", g.storageConnections)
-	g.management.HandleFunc("POST /api/v1/studio/orgs/{org}/teams/{team}/storage-connections/{connection}/test", g.storageConnections)
-	g.management.HandleFunc("DELETE /api/v1/studio/orgs/{org}/teams/{team}/storage-connections/{connection}", g.storageConnections)
+	g.management.HandleFunc(
+		"GET /api/v1/studio/orgs/{org}/teams/{team}/storage-connections",
+		g.storageConnections,
+	)
+	g.management.HandleFunc(
+		"PUT /api/v1/studio/orgs/{org}/teams/{team}/storage-connections/{connection}",
+		g.storageConnections,
+	)
+	g.management.HandleFunc(
+		"POST /api/v1/studio/orgs/{org}/teams/{team}/storage-connections/{connection}/test",
+		g.storageConnections,
+	)
+	g.management.HandleFunc(
+		"DELETE /api/v1/studio/orgs/{org}/teams/{team}/storage-connections/{connection}",
+		g.storageConnections,
+	)
 	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/teams/{team}/connections", g.connections)
-	g.management.HandleFunc("PUT /api/v1/studio/orgs/{org}/teams/{team}/connections/{connection}", g.connections)
-	g.management.HandleFunc("DELETE /api/v1/studio/orgs/{org}/teams/{team}/connections/{connection}", g.connections)
-	g.management.HandleFunc("POST /api/v1/studio/orgs/{org}/teams/{team}/connections/{connection}/{action}", g.connections)
-	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/teams/{team}/connections/{connection}/schema", g.connections)
-	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/teams/{team}/llm-budget-policies", g.budgetPolicies)
-	g.management.HandleFunc("PUT /api/v1/studio/orgs/{org}/teams/{team}/llm-budget-policies/{policy}", g.budgetPolicies)
+	g.management.HandleFunc(
+		"PUT /api/v1/studio/orgs/{org}/teams/{team}/connections/{connection}",
+		g.connections,
+	)
+	g.management.HandleFunc(
+		"DELETE /api/v1/studio/orgs/{org}/teams/{team}/connections/{connection}",
+		g.connections,
+	)
+	g.management.HandleFunc(
+		"POST /api/v1/studio/orgs/{org}/teams/{team}/connections/{connection}/{action}",
+		g.connections,
+	)
+	g.management.HandleFunc(
+		"GET /api/v1/studio/orgs/{org}/teams/{team}/connections/{connection}/schema",
+		g.connections,
+	)
+	g.management.HandleFunc(
+		"GET /api/v1/studio/orgs/{org}/teams/{team}/llm-budget-policies",
+		g.budgetPolicies,
+	)
+	g.management.HandleFunc(
+		"PUT /api/v1/studio/orgs/{org}/teams/{team}/llm-budget-policies/{policy}",
+		g.budgetPolicies,
+	)
 	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/llm-analytics", g.llmAnalytics)
 	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/teams/{team}/secrets", g.secrets)
 	g.management.HandleFunc("PUT /api/v1/studio/orgs/{org}/teams/{team}/secrets/{name}", g.secrets)
-	g.management.HandleFunc("DELETE /api/v1/studio/orgs/{org}/teams/{team}/secrets/{name}", g.secrets)
+	g.management.HandleFunc(
+		"DELETE /api/v1/studio/orgs/{org}/teams/{team}/secrets/{name}",
+		g.secrets,
+	)
 	g.management.HandleFunc("GET /api/v1/studio/mcp/activity", g.mcpActivity)
 	g.management.HandleFunc("GET /api/v1/studio/me", g.me)
 	g.management.HandleFunc("POST /api/v1/studio/orgs", g.createOrg)
@@ -93,12 +158,27 @@ func NewServiceGateway(role string, base *Server, d *access.Directory, v access.
 	g.management.HandleFunc("DELETE /api/v1/studio/orgs/{org}/members/{email}", g.removeMember)
 	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/teams/{team}/members", g.members)
 	g.management.HandleFunc("POST /api/v1/studio/orgs/{org}/teams/{team}/members", g.setMember)
-	g.management.HandleFunc("DELETE /api/v1/studio/orgs/{org}/teams/{team}/members/{email}", g.removeMember)
+	g.management.HandleFunc(
+		"DELETE /api/v1/studio/orgs/{org}/teams/{team}/members/{email}",
+		g.removeMember,
+	)
 	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/audit", g.orgAudit)
-	g.management.HandleFunc("GET /api/v1/studio/orgs/{org}/teams/{team}/service-accounts", g.serviceAccounts)
-	g.management.HandleFunc("POST /api/v1/studio/orgs/{org}/teams/{team}/service-accounts", g.serviceAccounts)
-	g.management.HandleFunc("PUT /api/v1/studio/orgs/{org}/teams/{team}/service-accounts/{account}", g.serviceAccounts)
-	g.management.HandleFunc("POST /api/v1/studio/orgs/{org}/teams/{team}/service-accounts/{account}/{action}", g.serviceAccounts)
+	g.management.HandleFunc(
+		"GET /api/v1/studio/orgs/{org}/teams/{team}/service-accounts",
+		g.serviceAccounts,
+	)
+	g.management.HandleFunc(
+		"POST /api/v1/studio/orgs/{org}/teams/{team}/service-accounts",
+		g.serviceAccounts,
+	)
+	g.management.HandleFunc(
+		"PUT /api/v1/studio/orgs/{org}/teams/{team}/service-accounts/{account}",
+		g.serviceAccounts,
+	)
+	g.management.HandleFunc(
+		"POST /api/v1/studio/orgs/{org}/teams/{team}/service-accounts/{account}/{action}",
+		g.serviceAccounts,
+	)
 	if role == "" || role == "workflows" {
 		go g.reconcileTeams()
 		if role == "workflows" {
@@ -108,6 +188,7 @@ func NewServiceGateway(role string, base *Server, d *access.Directory, v access.
 	}
 	return g
 }
+
 func (g *Gateway) Close() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -124,6 +205,7 @@ func (g *Gateway) Close() {
 	}
 	g.Base.Close()
 }
+
 func (g *Gateway) tenant(ctx context.Context, id string) (tenantServer, error) {
 	g.mu.Lock()
 	if g.closed {
@@ -171,10 +253,15 @@ func (g *Gateway) tenant(ctx context.Context, id string) (tenantServer, error) {
 	}
 	t := tenantServer{server: New(b, c, g.queue), backend: b}
 	t.server.orgID, t.server.namespace = orgID, namespace
-	t.server.fileStorage = &runFileStorage{repo: g.Directory.Repo, vault: g.Secrets, root: filenode.MountRoot}
+	t.server.fileStorage = &runFileStorage{
+		repo:  g.Directory.Repo,
+		vault: g.Secrets,
+		root:  filenode.MountRoot,
+	}
 	g.teams[id] = t
 	return t, nil
 }
+
 func (g *Gateway) reconcileTeams() {
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
@@ -207,6 +294,7 @@ func (g *Gateway) reconcileTeams() {
 		}
 	}
 }
+
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if g.Role != "" && RouteOwner(r.URL.Path) != g.Role && !SharedRoute(r.URL.Path) {
 		writeError(w, 404, fmt.Errorf("route not owned by this service"))
@@ -222,7 +310,16 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" && r.URL.Path == "/api/v1/auth/config" {
-		writeJSON(w, 200, map[string]any{"url": g.Config.URL, "realm": g.Config.Realm, "clientId": g.Config.ClientID, "googleEnabled": g.Config.GoogleEnabled})
+		writeJSON(
+			w,
+			200,
+			map[string]any{
+				"url":           g.Config.URL,
+				"realm":         g.Config.Realm,
+				"clientId":      g.Config.ClientID,
+				"googleEnabled": g.Config.GoogleEnabled,
+			},
+		)
 		return
 	}
 	if r.URL.Path == "/api/v1/mcp" && g.MCP != nil {
@@ -237,7 +334,11 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v1" || strings.HasPrefix(r.URL.Path, "/api/v1/") {
 			g.consumerRequest(w, r)
 		} else {
-			writeError(w, http.StatusNotFound, fmt.Errorf("API route not found; use a supported versioned endpoint"))
+			writeError(
+				w,
+				http.StatusNotFound,
+				fmt.Errorf("API route not found; use a supported versioned endpoint"),
+			)
 		}
 		return
 	}
@@ -260,7 +361,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r = r.WithContext(context.WithValue(r.Context(), principalKey{}, u))
-	if r.URL.Path == "/api/v1/studio/platform-storage" || strings.HasPrefix(r.URL.Path, "/api/v1/studio/platform-storage/") {
+	if r.URL.Path == "/api/v1/studio/platform-storage" ||
+		strings.HasPrefix(r.URL.Path, "/api/v1/studio/platform-storage/") {
 		if s.PlatformRoles[u.ID] != "platform_admin" {
 			accessError(w, access.ErrForbidden)
 			return
@@ -268,7 +370,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.management.ServeHTTP(w, r)
 		return
 	}
-	if r.URL.Path == "/api/v1/studio/me" || r.URL.Path == "/api/v1/studio/orgs" || strings.HasPrefix(r.URL.Path, "/api/v1/studio/orgs/") {
+	if r.URL.Path == "/api/v1/studio/me" || r.URL.Path == "/api/v1/studio/orgs" ||
+		strings.HasPrefix(r.URL.Path, "/api/v1/studio/orgs/") {
 		g.management.ServeHTTP(w, r)
 		return
 	}
@@ -280,12 +383,16 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// Only the Operations handlers may evaluate a narrowly scoped operator grant.
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/studio/"), "/")
-	operation := len(parts) == 3 && parts[0] == "operations" && parts[1] != "" && parts[1] != "." && parts[1] != ".."
+	operation := len(parts) == 3 && parts[0] == "operations" && parts[1] != "" && parts[1] != "." &&
+		parts[1] != ".."
 	if operation && role == "admin" {
 		org, _ := access.TeamRole(s, team, u.ID)
-		r = r.WithContext(context.WithValue(r.Context(), operationMembersKey{}, s.Orgs[org].Teams[team].Members))
+		r = r.WithContext(
+			context.WithValue(r.Context(), operationMembersKey{}, s.Orgs[org].Teams[team].Members),
+		)
 	}
-	if r.Method != "GET" && role == "viewer" && !(r.Method == "POST" && operation && (parts[2] == "preview" || parts[2] == "confirm")) {
+	if r.Method != "GET" && role == "viewer" &&
+		!(r.Method == "POST" && operation && (parts[2] == "preview" || parts[2] == "confirm")) {
 		writeError(w, 403, fmt.Errorf("viewer access is read-only"))
 		return
 	}
@@ -294,17 +401,29 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			accessError(w, access.ErrForbidden)
 			return
 		}
-		g.management.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), teamRoleKey{}, role)))
+		g.management.ServeHTTP(
+			w,
+			r.WithContext(context.WithValue(r.Context(), teamRoleKey{}, role)),
+		)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/v1/studio/transfers/") {
 		r.Header.Set("X-Runloom-Actor", u.ID)
-		g.management.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), transferDirectoryKey{}, s)))
+		g.management.ServeHTTP(
+			w,
+			r.WithContext(context.WithValue(r.Context(), transferDirectoryKey{}, s)),
+		)
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api/v1/studio/")
-	if r.Method == "GET" && (path == "audit" || path == "schedules" || strings.HasPrefix(path, "schedules/")) && !sensitiveRunAccess(role) {
-		writeError(w, 403, fmt.Errorf("sensitive execution data access requires an authorized role"))
+	if r.Method == "GET" &&
+		(path == "audit" || path == "schedules" || strings.HasPrefix(path, "schedules/")) &&
+		!sensitiveRunAccess(role) {
+		writeError(
+			w,
+			403,
+			fmt.Errorf("sensitive execution data access requires an authorized role"),
+		)
 		return
 	}
 	t, err := g.tenant(ctx, team)
@@ -323,9 +442,16 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if len(parts) == 3 && parts[0] == "definitions" && parts[2] == "node-attribution" {
 		r = r.WithContext(context.WithValue(r.Context(), attributionUsersKey{}, s.Users))
 	}
-	t.server.Handler().ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), teamRoleKey{}, role)))
+	t.server.Handler().
+		ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), teamRoleKey{}, role)))
 }
-func principal(r *http.Request) access.User { return r.Context().Value(principalKey{}).(access.User) }
+
+func principal(
+	r *http.Request,
+) access.User {
+	return r.Context().Value(principalKey{}).(access.User)
+}
+
 func (g *Gateway) me(w http.ResponseWriter, r *http.Request) {
 	s, _, err := g.Directory.Repo.Read(r.Context())
 	if err != nil {
@@ -334,6 +460,7 @@ func (g *Gateway) me(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, access.View(s, principal(r)))
 }
+
 func (g *Gateway) createOrg(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		Name string `json:"name"`
@@ -349,6 +476,7 @@ func (g *Gateway) createOrg(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 201, map[string]string{"id": id})
 }
+
 func (g *Gateway) createTeam(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		Name string `json:"name"`
@@ -364,6 +492,7 @@ func (g *Gateway) createTeam(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 201, map[string]string{"id": id})
 }
+
 func (g *Gateway) members(w http.ResponseWriter, r *http.Request) {
 	s, _, err := g.Directory.Repo.Read(r.Context())
 	if err != nil {
@@ -399,6 +528,7 @@ func (g *Gateway) members(w http.ResponseWriter, r *http.Request) {
 	sort.Slice(members, func(i, j int) bool { return members[i].Email < members[j].Email })
 	writeJSON(w, 200, members)
 }
+
 func (g *Gateway) setMember(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		Email string `json:"email"`
@@ -408,21 +538,39 @@ func (g *Gateway) setMember(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, err)
 		return
 	}
-	err := g.Directory.SetMember(r.Context(), principal(r), r.PathValue("org"), r.PathValue("team"), b.Email, b.Role, false)
+	err := g.Directory.SetMember(
+		r.Context(),
+		principal(r),
+		r.PathValue("org"),
+		r.PathValue("team"),
+		b.Email,
+		b.Role,
+		false,
+	)
 	if err != nil {
 		accessError(w, err)
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"saved": true})
 }
+
 func (g *Gateway) removeMember(w http.ResponseWriter, r *http.Request) {
-	err := g.Directory.SetMember(r.Context(), principal(r), r.PathValue("org"), r.PathValue("team"), r.PathValue("email"), "", true)
+	err := g.Directory.SetMember(
+		r.Context(),
+		principal(r),
+		r.PathValue("org"),
+		r.PathValue("team"),
+		r.PathValue("email"),
+		"",
+		true,
+	)
 	if err != nil {
 		accessError(w, err)
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"removed": true})
 }
+
 func (g *Gateway) orgAudit(w http.ResponseWriter, r *http.Request) {
 	s, _, err := g.Directory.Repo.Read(r.Context())
 	if err != nil {
@@ -451,10 +599,14 @@ func (g *Gateway) orgAudit(w http.ResponseWriter, r *http.Request) {
 				events = append(events, event)
 			}
 		}
-		sort.SliceStable(events, func(i, j int) bool { return events[i].CreatedAt < events[j].CreatedAt })
+		sort.SliceStable(
+			events,
+			func(i, j int) bool { return events[i].CreatedAt < events[j].CreatedAt },
+		)
 	}
 	writeJSON(w, 200, events)
 }
+
 func accessError(w http.ResponseWriter, err error) {
 	code := 503
 	var validation *access.ValidationError

@@ -43,7 +43,9 @@ func ValidateReviewForm(s Step) error {
 	}
 	if form == nil {
 		for _, f := range fields {
-			if f.Section != "" || f.Optional || f.ReadOnly || f.When != nil || len(f.Choices) > 0 || f.Type == "choice" || f.Type == "multiline" {
+			if f.Section != "" || f.Optional || f.ReadOnly || f.When != nil || len(f.Choices) > 0 ||
+				f.Type == "choice" ||
+				f.Type == "multiline" {
 				return fmt.Errorf("field %s requires a review form", f.Key)
 			}
 		}
@@ -52,7 +54,8 @@ func ValidateReviewForm(s Step) error {
 	if s.ReviewGroup == "" || form.Action() == "" {
 		return fmt.Errorf("human review requires a mode and review group")
 	}
-	if form.Mode == "file" && s.ReviewUpload == nil || form.UploadWhen != nil && (s.ReviewUpload == nil || form.Mode == "file") {
+	if form.Mode == "file" && s.ReviewUpload == nil ||
+		form.UploadWhen != nil && (s.ReviewUpload == nil || form.Mode == "file") {
 		return fmt.Errorf("invalid upload requirement for review mode")
 	}
 	if (form.Mode == "input" || form.Mode == "verify") && len(fields) == 0 {
@@ -62,12 +65,14 @@ func ValidateReviewForm(s Step) error {
 		return fmt.Errorf("too many review sections")
 	}
 	for i, title := range form.Sections {
-		if strings.TrimSpace(title) == "" || len(title) > 80 || slices.Contains(form.Sections[:i], title) {
+		if strings.TrimSpace(title) == "" || len(title) > 80 ||
+			slices.Contains(form.Sections[:i], title) {
 			return fmt.Errorf("invalid or duplicate review section")
 		}
 	}
 	for i, action := range form.ReasonOn {
-		if action != form.Action() && !(form.Mode == "approval" && action == "reject") || slices.Contains(form.ReasonOn[:i], action) {
+		if action != form.Action() && !(form.Mode == "approval" && action == "reject") ||
+			slices.Contains(form.ReasonOn[:i], action) {
 			return fmt.Errorf("invalid review reason action")
 		}
 	}
@@ -77,13 +82,19 @@ func ValidateReviewForm(s Step) error {
 			return nil
 		}
 		f, ok := controllers[c.Field]
-		if !ok || c.Test != "checked" && c.Test != "changed" || c.Test == "checked" && f.Type != "boolean" || c.Test == "changed" && f.Source == "" {
-			return fmt.Errorf("invalid review condition on %q: choose an earlier unconditional field", c.Field)
+		if !ok || c.Test != "checked" && c.Test != "changed" ||
+			c.Test == "checked" && f.Type != "boolean" ||
+			c.Test == "changed" && f.Source == "" {
+			return fmt.Errorf(
+				"invalid review condition on %q: choose an earlier unconditional field",
+				c.Field,
+			)
 		}
 		return nil
 	}
 	for _, f := range fields {
-		if f.Section != "" && !slices.Contains(form.Sections, f.Section) || f.ReadOnly && f.Source == "" {
+		if f.Section != "" && !slices.Contains(form.Sections, f.Section) ||
+			f.ReadOnly && f.Source == "" {
 			return fmt.Errorf("invalid section or missing read-only source for %s", f.Key)
 		}
 		if (f.Type == "choice") != (len(f.Choices) > 0) || len(f.Choices) > 32 {

@@ -11,8 +11,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/stretchr/testify/require"
 	commonpb "go.temporal.io/api/common/v1"
 	enumspb "go.temporal.io/api/enums/v1"
@@ -20,6 +18,9 @@ import (
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/converter"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 type documentedRun struct {
@@ -41,23 +42,47 @@ type documentedClient struct {
 	resumeEvent  model.WorkflowEvent
 }
 
-func (c *documentedClient) ExecuteWorkflow(_ context.Context, options client.StartWorkflowOptions, _ any, args ...any) (client.WorkflowRun, error) {
+func (c *documentedClient) ExecuteWorkflow(
+	_ context.Context,
+	options client.StartWorkflowOptions,
+	_ any,
+	args ...any,
+) (client.WorkflowRun, error) {
 	c.id, c.input = options.ID, args[0].(model.RunInput)
 	return documentedRun{id: c.id}, nil
 }
-func (c *documentedClient) DescribeWorkflowExecution(context.Context, string, string) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
-	return &workflowservice.DescribeWorkflowExecutionResponse{WorkflowExecutionInfo: &workflowpb.WorkflowExecutionInfo{Status: c.status, Execution: &commonpb.WorkflowExecution{WorkflowId: c.id, RunId: documentedRun{}.GetRunID()}}}, nil
+
+func (c *documentedClient) DescribeWorkflowExecution(
+	context.Context,
+	string,
+	string,
+) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
+	return &workflowservice.DescribeWorkflowExecutionResponse{
+		WorkflowExecutionInfo: &workflowpb.WorkflowExecutionInfo{
+			Status: c.status,
+			Execution: &commonpb.WorkflowExecution{
+				WorkflowId: c.id,
+				RunId:      documentedRun{}.GetRunID(),
+			},
+		},
+	}, nil
 }
-func (c *documentedClient) QueryWorkflow(_ context.Context, _ string, runID string, _ string, _ ...any) (converter.EncodedValue, error) {
+
+func (c *documentedClient) QueryWorkflow(
+	_ context.Context,
+	_, runID, _ string,
+	_ ...any,
+) (converter.EncodedValue, error) {
 	c.queriedRunID = runID
 	return nil, errors.New("worker query unavailable")
 }
+
 func (c *documentedClient) CancelWorkflow(_ context.Context, id, _ string) error {
 	c.cancelledID = id
 	return nil // Acknowledgement alone does not close the execution.
 }
 
-func (c *documentedClient) SignalWorkflow(_ context.Context, id, _ string, signal string, arg any) error {
+func (c *documentedClient) SignalWorkflow(_ context.Context, id, _, signal string, arg any) error {
 	if signal == "resume" {
 		c.resumedID, c.resumeEvent = id, arg.(model.WorkflowEvent)
 	}
@@ -86,7 +111,12 @@ func TestDocumentedWorkflowAPI(t *testing.T) {
 	require.NoError(t, err)
 	c := &documentedClient{status: enumspb.WORKFLOW_EXECUTION_STATUS_RUNNING}
 	// Exercise the HTTP handlers without a reconciler or a live Temporal server.
-	s := &Server{modules: store.Bind(backend), temporal: c, taskQueue: "test", mux: http.NewServeMux()}
+	s := &Server{
+		modules:   store.Bind(backend),
+		temporal:  c,
+		taskQueue: "test",
+		mux:       http.NewServeMux(),
+	}
 	s.routes()
 	call := func(method, path, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -105,7 +135,11 @@ func TestDocumentedWorkflowAPI(t *testing.T) {
 	require.Equal(t, "employee-onboarding", response["definition_id"])
 	require.Equal(t, float64(1), response["definition_version"])
 	require.Equal(t, "Alex", c.input.Input["employee_name"])
-	resumed := call("POST", "/api/v1/studio/runs/"+c.id+"/resume", `{"step_id":"review-pause","payload":{"note":"Ready to continue"}}`)
+	resumed := call(
+		"POST",
+		"/api/v1/studio/runs/"+c.id+"/resume",
+		`{"step_id":"review-pause","payload":{"note":"Ready to continue"}}`,
+	)
 	require.Equal(t, 200, resumed.Code)
 	require.JSONEq(t, string(examples[4][1]), resumed.Body.String())
 	require.Equal(t, c.id, c.resumedID)
@@ -168,7 +202,12 @@ func TestExecutionIndependentOfAuthoringProjects(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, backend.AssignProject(ctx, definition.ID, authoringProject.ID))
 	c := &documentedClient{status: enumspb.WORKFLOW_EXECUTION_STATUS_RUNNING}
-	s := &Server{modules: store.Bind(backend), temporal: c, taskQueue: "test", mux: http.NewServeMux()}
+	s := &Server{
+		modules:   store.Bind(backend),
+		temporal:  c,
+		taskQueue: "test",
+		mux:       http.NewServeMux(),
+	}
 	s.routes()
 	call := func(method, path, body string) *httptest.ResponseRecorder {
 		t.Helper()

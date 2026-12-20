@@ -39,7 +39,11 @@ func TestHostedSupabaseTrustWithoutUploadedCA(t *testing.T) {
 }
 
 func TestConnectionRejectsInvalidCustomAuthority(t *testing.T) {
-	for _, text := range []string{"not a certificate", string(supabaseRootPEM) + "-----BEGIN PRIVATE KEY-----", strings.Repeat("x", 16385)} {
+	for _, text := range []string{
+		"not a certificate",
+		string(supabaseRootPEM) + "-----BEGIN PRIVATE KEY-----",
+		strings.Repeat("x", 16385),
+	} {
 		_, err := parseRootCA(text)
 		require.ErrorContains(t, err, "one public PEM-encoded CA")
 		require.NotContains(t, err.Error(), text)

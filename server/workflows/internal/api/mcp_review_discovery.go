@@ -38,7 +38,15 @@ func (c mcpCall) storageConnections() (mcpStorageList, error) {
 	items, defaultID, _ := teamStorageList(state, c.id.Team)
 	result := mcpStorageList{Items: make([]mcpStorageItem, 0, len(items)), DefaultID: defaultID}
 	for _, item := range items {
-		result.Items = append(result.Items, mcpStorageItem{ID: item.ID, Name: item.Name, Provider: item.Provider, Writable: item.Writable})
+		result.Items = append(
+			result.Items,
+			mcpStorageItem{
+				ID:       item.ID,
+				Name:     item.Name,
+				Provider: item.Provider,
+				Writable: item.Writable,
+			},
+		)
 	}
 	return result, nil
 }

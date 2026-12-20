@@ -3,10 +3,11 @@ package engine
 import (
 	"fmt"
 
-	"github.com/itsneel/runloom/workflows/internal/definition"
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
+
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 type iterationResult struct {
@@ -16,10 +17,19 @@ type iterationResult struct {
 	fatalErr error
 }
 
-func (r *interpreter) executeForEach(ctx workflow.Context, step model.Step, values *definition.Context) (any, error) {
+func (r *interpreter) executeForEach(
+	ctx workflow.Context,
+	step model.Step,
+	values *definition.Context,
+) (any, error) {
 	config := step.ForEach
-	if config == nil || config.Concurrency < 1 || config.Concurrency > 10 || len(step.Branches) != 1 {
-		return nil, temporal.NewNonRetryableApplicationError("invalid For Each configuration", "InvalidDefinition", nil)
+	if config == nil || config.Concurrency < 1 || config.Concurrency > 10 ||
+		len(step.Branches) != 1 {
+		return nil, temporal.NewNonRetryableApplicationError(
+			"invalid For Each configuration",
+			"InvalidDefinition",
+			nil,
+		)
 	}
 	raw, err := definition.Resolve(config.Items, values.Value())
 	if err != nil {
@@ -33,11 +43,19 @@ func (r *interpreter) executeForEach(ctx workflow.Context, step model.Step, valu
 	// Bound history growth independently of data-operation limits. Nested loops
 	// are rejected at publication; child workflows keep separate histories.
 	if len(items) > 100 {
-		return nil, temporal.NewNonRetryableApplicationError("For Each supports at most 100 items; split larger jobs into child runs", "IterationLimit", nil)
+		return nil, temporal.NewNonRetryableApplicationError(
+			"For Each supports at most 100 items; split larger jobs into child runs",
+			"IterationLimit",
+			nil,
+		)
 	}
 	bodyCount := countIterationSteps(step.Branches[0].Steps)
 	if bodyCount*len(items) > 1000 {
-		return nil, temporal.NewNonRetryableApplicationError("For Each exceeds 1000 body-node executions", "IterationLimit", nil)
+		return nil, temporal.NewNonRetryableApplicationError(
+			"For Each exceeds 1000 body-node executions",
+			"IterationLimit",
+			nil,
+		)
 	}
 	out := make([]any, len(items))
 	for start := 0; start < len(items); start += config.Concurrency {
@@ -55,7 +73,16 @@ func (r *interpreter) executeForEach(ctx workflow.Context, step model.Step, valu
 				for k, v := range values.Steps {
 					localSteps[k] = v
 				}
-				local := definition.Context{Failure: values.Failure, Env: values.Env, Run: values.Run, Input: values.Input, Signal: values.Signal, Steps: localSteps, Decision: values.Decision, Loop: map[string]any{"item": items[index], "index": index}}
+				local := definition.Context{
+					Failure:  values.Failure,
+					Env:      values.Env,
+					Run:      values.Run,
+					Input:    values.Input,
+					Signal:   values.Signal,
+					Steps:    localSteps,
+					Decision: values.Decision,
+					Loop:     map[string]any{"item": items[index], "index": index},
+				}
 				runner := *r
 				runner.handlerRoot = false
 				base := step.ID
@@ -89,9 +116,15 @@ func (r *interpreter) executeForEach(ctx workflow.Context, step model.Step, valu
 					continue
 				}
 				if result.err != nil {
-					out[result.index] = map[string]any{"status": "failed", "error": classifyStepError(result.err)}
+					out[result.index] = map[string]any{
+						"status": "failed",
+						"error":  classifyStepError(result.err),
+					}
 				} else {
-					out[result.index] = map[string]any{"status": "completed", "output": result.value}
+					out[result.index] = map[string]any{
+						"status": "completed",
+						"output": result.value,
+					}
 				}
 				continue
 			}

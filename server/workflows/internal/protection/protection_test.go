@@ -27,7 +27,10 @@ func TestEncryptionRotationAuthenticationAndNoDowngrade(t *testing.T) {
 	second, err := old.Seal("run/a/input", raw)
 	require.NoError(t, err)
 	require.NotEqual(t, string(encrypted), string(second))
-	rotated, err := New("new", map[string][]byte{"old": bytes.Repeat([]byte{1}, 32), "new": bytes.Repeat([]byte{2}, 32)})
+	rotated, err := New(
+		"new",
+		map[string][]byte{"old": bytes.Repeat([]byte{1}, 32), "new": bytes.Repeat([]byte{2}, 32)},
+	)
 	require.NoError(t, err)
 	decoded, err := rotated.Open("run/a/input", encrypted)
 	require.NoError(t, err)
@@ -57,15 +60,23 @@ func TestEncryptionRotationAuthenticationAndNoDowngrade(t *testing.T) {
 
 func TestFailureAttributesAndSafeLogging(t *testing.T) {
 	key := filepath.Join(t.TempDir(), "key")
-	require.NoError(t, os.WriteFile(key, bytes.Repeat([]byte{7}, 32), 0600))
+	require.NoError(t, os.WriteFile(key, bytes.Repeat([]byte{7}, 32), 0o600))
 	t.Setenv("RUNLOOM_SECRETS_KEY_FILE", key)
 	opts, err := TemporalOptions("localhost:7233", "default")
 	require.NoError(t, err)
 	failure := opts.FailureConverter.ErrorToFailure(fmt.Errorf("synthetic-private-failure"))
 	require.NotContains(t, failure.Message, "synthetic-private-failure")
-	require.Equal(t, encoding, string(failure.EncodedAttributes.Metadata[converter.MetadataEncoding]))
+	require.Equal(
+		t,
+		encoding,
+		string(failure.EncodedAttributes.Metadata[converter.MetadataEncoding]),
+	)
 	require.NotContains(t, string(failure.EncodedAttributes.Data), "synthetic-private-failure")
-	require.Contains(t, opts.FailureConverter.FailureToError(failure).Error(), "synthetic-private-failure")
+	require.Contains(
+		t,
+		opts.FailureConverter.FailureToError(failure).Error(),
+		"synthetic-private-failure",
+	)
 	var output bytes.Buffer
 	previous := log.Writer()
 	log.SetOutput(&output)
@@ -76,10 +87,19 @@ func TestFailureAttributesAndSafeLogging(t *testing.T) {
 }
 
 func TestTLSVerifiesPrivateCAAndHostname(t *testing.T) {
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
+	server := httptest.NewTLSServer(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }),
+	)
 	defer server.Close()
 	ca := filepath.Join(t.TempDir(), "ca.pem")
-	require.NoError(t, os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}), 0600))
+	require.NoError(
+		t,
+		os.WriteFile(
+			ca,
+			pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}),
+			0o600,
+		),
+	)
 	t.Setenv("TEMPORAL_TLS_CA_FILE", ca)
 	settings, err := temporalTLS()
 	require.NoError(t, err)

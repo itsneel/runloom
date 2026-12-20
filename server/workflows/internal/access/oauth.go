@@ -29,9 +29,11 @@ type oauthSession struct {
 	Deadline                         int64
 }
 
-var errReconnect = errors.New("reconnect the OAuth account in Connections")
-var errProvider = errors.New("OAuth provider unavailable or returned an invalid token")
-var errBusy = errors.New("OAuth connection changed or refresh in progress")
+var (
+	errReconnect = errors.New("reconnect the OAuth account in Connections")
+	errProvider  = errors.New("OAuth provider unavailable or returned an invalid token")
+	errBusy      = errors.New("OAuth connection changed or refresh in progress")
+)
 
 func randomOAuth() string {
 	b := make([]byte, 32)
@@ -46,6 +48,7 @@ func (m OAuthManager) encode(key string, t oauthSession) string {
 	rand.Read(nonce)
 	return base64.StdEncoding.EncodeToString(a.Seal(nonce, nonce, plain, []byte("oauth:"+key)))
 }
+
 func (m OAuthManager) decode(key, raw string) (oauthSession, error) {
 	var t oauthSession
 	if raw == "" {
@@ -64,9 +67,18 @@ func (m OAuthManager) decode(key, raw string) (oauthSession, error) {
 	return t, nil
 }
 
-func (m OAuthManager) Authorize(ctx context.Context, team, id, actor, redirect string) (string, error) {
+func (m OAuthManager) Authorize(
+	ctx context.Context,
+	team, id, actor, redirect string,
+) (string, error) {
 	key := team + "/" + id
-	t := oauthSession{State: randomOAuth(), Verifier: randomOAuth(), Deadline: time.Now().Add(10 * time.Minute).Unix(), Actor: actor, Redirect: redirect}
+	t := oauthSession{
+		State:    randomOAuth(),
+		Verifier: randomOAuth(),
+		Deadline: time.Now().Add(10 * time.Minute).Unix(),
+		Actor:    actor,
+		Redirect: redirect,
+	}
 	digest := sha256.Sum256([]byte(t.Verifier))
 	var location string
 	err := m.Vault.Directory.UpdateModule(ctx, "secrets", func(s *State) error {
@@ -76,10 +88,19 @@ func (m OAuthManager) Authorize(ctx context.Context, team, id, actor, redirect s
 		}
 		item := s.Connections[key]
 		o := item.Connection.OAuth
-		if item.TeamID != team || !item.Connection.Enabled || o == nil || o.Grant != "authorization_code" || item.LeaseUntil > time.Now().Unix() {
+		if item.TeamID != team || !item.Connection.Enabled || o == nil ||
+			o.Grant != "authorization_code" ||
+			item.LeaseUntil > time.Now().Unix() {
 			return errBusy
 		}
-		q := url.Values{"client_id": {o.ClientID}, "response_type": {"code"}, "redirect_uri": {redirect}, "state": {t.State}, "code_challenge_method": {"S256"}, "code_challenge": {base64.RawURLEncoding.EncodeToString(digest[:])}}
+		q := url.Values{
+			"client_id":             {o.ClientID},
+			"response_type":         {"code"},
+			"redirect_uri":          {redirect},
+			"state":                 {t.State},
+			"code_challenge_method": {"S256"},
+			"code_challenge":        {base64.RawURLEncoding.EncodeToString(digest[:])},
+		}
 		if o.Scope != "" {
 			q.Set("scope", o.Scope)
 		}
@@ -87,7 +108,16 @@ func (m OAuthManager) Authorize(ctx context.Context, team, id, actor, redirect s
 		item.Session = m.encode(key, t)
 		o.Reconnect = true
 		s.Connections[key] = item
-		s.Events = append(s.Events, Event{OrgID: org, Actor: actor, Action: "oauth.authorization.started", Target: key, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+		s.Events = append(
+			s.Events,
+			Event{
+				OrgID:     org,
+				Actor:     actor,
+				Action:    "oauth.authorization.started",
+				Target:    key,
+				CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+			},
+		)
 		return nil
 	})
 	return location, err
@@ -104,11 +134,16 @@ func (m OAuthManager) Complete(ctx context.Context, team, id, origin string, cod
 	_, err := m.obtain(ctx, team, id, origin, &code)
 	return err
 }
+
 func (m OAuthManager) Token(ctx context.Context, team, id, origin string) (string, error) {
 	return m.obtain(ctx, team, id, origin, nil)
 }
 
-func (m OAuthManager) obtain(ctx context.Context, team, id, origin string, code *OAuthCode) (string, error) {
+func (m OAuthManager) obtain(
+	ctx context.Context,
+	team, id, origin string,
+	code *OAuthCode,
+) (string, error) {
 	if m.Vault == nil || team == "" || !dbnode.ID.MatchString(id) {
 		return "", errReconnect
 	}
@@ -136,7 +171,12 @@ func (m OAuthManager) obtain(ctx context.Context, team, id, origin string, code 
 		}
 		now := time.Now().Unix()
 		if code != nil {
-			if o.Grant != "authorization_code" || code.Code == "" || len(code.Code) > 8192 || t.State == "" || t.State != code.State || t.Actor != code.Actor || t.Deadline <= now || code.Redirect != t.Redirect {
+			if o.Grant != "authorization_code" || code.Code == "" || len(code.Code) > 8192 ||
+				t.State == "" ||
+				t.State != code.State ||
+				t.Actor != code.Actor ||
+				t.Deadline <= now ||
+				code.Redirect != t.Redirect {
 				return "", errReconnect
 			}
 		} else {
@@ -159,7 +199,9 @@ func (m OAuthManager) obtain(ctx context.Context, team, id, origin string, code 
 		// exchange a single-use code or rotating refresh token in a retryable swap.
 		err = m.Vault.Directory.UpdateModule(ctx, "secrets", func(state *State) error {
 			current := state.Connections[key]
-			if current.Session != item.Session || current.Connection.UpdatedAt != item.Connection.UpdatedAt || current.LeaseUntil > time.Now().Unix() {
+			if current.Session != item.Session ||
+				current.Connection.UpdatedAt != item.Connection.UpdatedAt ||
+				current.LeaseUntil > time.Now().Unix() {
 				return errBusy
 			}
 			if code != nil {
@@ -198,7 +240,16 @@ func (m OAuthManager) obtain(ctx context.Context, team, id, origin string, code 
 				current.Connection.OAuth.Reconnect = false
 				if code != nil {
 					org, _ := TeamRole(*state, team, code.Actor)
-					state.Events = append(state.Events, Event{OrgID: org, Actor: code.Actor, Action: "oauth.connected", Target: key, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+					state.Events = append(
+						state.Events,
+						Event{
+							OrgID:     org,
+							Actor:     code.Actor,
+							Action:    "oauth.connected",
+							Target:    key,
+							CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+						},
+					)
 				}
 			} else if code != nil || errors.Is(err, errReconnect) {
 				current.Session = ""
@@ -219,7 +270,12 @@ func (m OAuthManager) obtain(ctx context.Context, team, id, origin string, code 
 	return "", errBusy
 }
 
-func (m OAuthManager) exchange(ctx context.Context, c dbnode.Connection, old oauthSession, code *OAuthCode) (oauthSession, error) {
+func (m OAuthManager) exchange(
+	ctx context.Context,
+	c dbnode.Connection,
+	old oauthSession,
+	code *OAuthCode,
+) (oauthSession, error) {
 	o := c.OAuth
 	params := url.Values{}
 	var next oauthSession
@@ -239,7 +295,12 @@ func (m OAuthManager) exchange(ctx context.Context, c dbnode.Connection, old oau
 		params.Set("refresh_token", old.Refresh)
 		next.Refresh = old.Refresh
 	}
-	req, err := http.NewRequestWithContext(ctx, "POST", o.TokenURL, strings.NewReader(params.Encode()))
+	req, err := http.NewRequestWithContext(
+		ctx,
+		"POST",
+		o.TokenURL,
+		strings.NewReader(params.Encode()),
+	)
 	if err != nil {
 		return oauthSession{}, errProvider
 	}
@@ -273,7 +334,13 @@ func (m OAuthManager) exchange(ctx context.Context, c dbnode.Connection, old oau
 	if token.Error == "invalid_grant" || token.Error == "invalid_client" || res.StatusCode == 401 {
 		return oauthSession{}, errReconnect
 	}
-	if res.StatusCode != 200 || token.Error != "" || !strings.EqualFold(token.Type, "bearer") || token.Access == "" || len(token.Access) > 8192 || strings.ContainsAny(token.Access, " \t\r\n\x00") || len(token.Refresh) > 8192 || token.Seconds < 1 || token.Seconds > 31536000 {
+	if res.StatusCode != 200 || token.Error != "" || !strings.EqualFold(token.Type, "bearer") ||
+		token.Access == "" ||
+		len(token.Access) > 8192 ||
+		strings.ContainsAny(token.Access, " \t\r\n\x00") ||
+		len(token.Refresh) > 8192 ||
+		token.Seconds < 1 ||
+		token.Seconds > 31536000 {
 		return oauthSession{}, errProvider
 	}
 	next.Access = token.Access
@@ -290,12 +357,14 @@ func (m OAuthManager) Rejected(ctx context.Context, team, id, token string) {
 	_ = m.Vault.Directory.UpdateModule(ctx, "secrets", func(s *State) error {
 		item := s.Connections[key]
 		t, err := m.decode(key, item.Session)
-		if err != nil || token == "" || item.Connection.OAuth == nil || t.Access != token || item.Lease != "" {
+		if err != nil || token == "" || item.Connection.OAuth == nil || t.Access != token ||
+			item.Lease != "" {
 			return errBusy
 		}
 		t.Access = ""
 		item.Session = m.encode(key, t)
-		item.Connection.OAuth.Reconnect = t.Refresh == "" && item.Connection.OAuth.Grant == "authorization_code"
+		item.Connection.OAuth.Reconnect = t.Refresh == "" &&
+			item.Connection.OAuth.Grant == "authorization_code"
 		s.Connections[key] = item
 		return nil
 	})

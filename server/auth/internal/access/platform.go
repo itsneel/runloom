@@ -6,8 +6,10 @@ import (
 	"time"
 )
 
-const PlatformAdmin = "platform_admin"
-const PlatformStaff = "platform_staff"
+const (
+	PlatformAdmin = "platform_admin"
+	PlatformStaff = "platform_staff"
+)
 
 type PlatformEvent struct {
 	Actor        string `json:"actor"`
@@ -26,7 +28,14 @@ func PlatformPermissions(role string) []string {
 		p = append(p, "platform.organizations.read", "platform.health.read")
 	}
 	if role == PlatformAdmin {
-		p = append(p, "platform.staff.manage", "platform.audit.read", "platform.organizations.configure", "platform.storage.manage", "platform.system-workflows.read")
+		p = append(
+			p,
+			"platform.staff.manage",
+			"platform.audit.read",
+			"platform.organizations.configure",
+			"platform.storage.manage",
+			"platform.system-workflows.read",
+		)
 	}
 	return p
 }
@@ -52,7 +61,11 @@ func platformAdmins(s *State) int {
 
 // SetPlatformRole rechecks the actor and last-admin invariant within the same
 // compare-and-swap transaction as the grant/revocation and its audit event.
-func (d *Directory) SetPlatformRole(ctx context.Context, actor User, email, role, reason string) error {
+func (d *Directory) SetPlatformRole(
+	ctx context.Context,
+	actor User,
+	email, role, reason string,
+) error {
 	if role != "" && role != PlatformAdmin && role != PlatformStaff {
 		return invalid("invalid platform role")
 	}
@@ -72,13 +85,18 @@ func (d *Directory) SetPlatformRole(ctx context.Context, actor User, email, role
 		for id, u := range s.Users {
 			if u.Email == email {
 				if target != "" {
-					return invalid("multiple user identities match this email; resolve the identity conflict before assigning platform access")
+					return invalid(
+						"multiple user identities match this email; resolve the identity " +
+							"conflict before assigning platform access",
+					)
 				}
 				target = id
 			}
 		}
 		if target == "" {
-			return invalid("user must sign in with a verified email before platform access can be assigned")
+			return invalid(
+				"user must sign in with a verified email before platform access can be assigned",
+			)
 		}
 		previous := s.PlatformRoles[target]
 		if previous == role {
@@ -95,7 +113,18 @@ func (d *Directory) SetPlatformRole(ctx context.Context, actor User, email, role
 		} else {
 			s.PlatformRoles[target] = role
 		}
-		s.PlatformEvents = append(s.PlatformEvents, PlatformEvent{Actor: actor.ID, Target: target, Action: "platform.role.changed", PreviousRole: previous, Role: role, Reason: reason, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+		s.PlatformEvents = append(
+			s.PlatformEvents,
+			PlatformEvent{
+				Actor:        actor.ID,
+				Target:       target,
+				Action:       "platform.role.changed",
+				PreviousRole: previous,
+				Role:         role,
+				Reason:       reason,
+				CreatedAt:    time.Now().UTC().Format(time.RFC3339Nano),
+			},
+		)
 		return nil
 	})
 }
@@ -107,7 +136,8 @@ func (s State) KeycloakBootstrapOpen() bool {
 		return false
 	}
 	for _, event := range s.PlatformEvents {
-		if event.Role == PlatformAdmin || event.PreviousRole == PlatformAdmin || event.Action == "platform.admin.bootstrapped" {
+		if event.Role == PlatformAdmin || event.PreviousRole == PlatformAdmin ||
+			event.Action == "platform.admin.bootstrapped" {
 			return false
 		}
 	}
@@ -123,7 +153,11 @@ func (d *Directory) BootstrapPlatformAdmin(ctx context.Context, user User) error
 		if platformAdmins(s) > 0 {
 			return nil
 		}
-		s.grantFirstPlatformAdmin(user, "operator:bootstrap", "Explicit first platform administrator setup")
+		s.grantFirstPlatformAdmin(
+			user,
+			"operator:bootstrap",
+			"Explicit first platform administrator setup",
+		)
 		return nil
 	})
 }
@@ -138,7 +172,11 @@ func (d *Directory) BootstrapMappedPlatformAdmin(ctx context.Context, user User)
 		if user.ID == "" || s.Users[user.ID].ID != user.ID || reviewOnly(*s, user) {
 			return ErrForbidden
 		}
-		s.grantFirstPlatformAdmin(user, user.ID, "Direct Keycloak client role "+platformBootstrapRole)
+		s.grantFirstPlatformAdmin(
+			user,
+			user.ID,
+			"Direct Keycloak client role "+platformBootstrapRole,
+		)
 		return nil
 	})
 }

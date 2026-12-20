@@ -2,11 +2,15 @@ package definition
 
 import (
 	"fmt"
+
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/prompts"
 )
 
-func ResolvePrompts(d model.Definition, get func(string, int) (prompts.Entry, error)) (model.Definition, error) {
+func ResolvePrompts(
+	d model.Definition,
+	get func(string, int) (prompts.Entry, error),
+) (model.Definition, error) {
 	count := 0
 	var walk func([]model.Step, int) error
 	walk = func(steps []model.Step, depth int) error {
@@ -26,7 +30,12 @@ func ResolvePrompts(d model.Definition, get func(string, int) (prompts.Entry, er
 				}
 				e, err := get(ref.ID, ref.Version)
 				if err != nil {
-					return fmt.Errorf("prompt %s v%d is unavailable in this team: %w", ref.ID, ref.Version, err)
+					return fmt.Errorf(
+						"prompt %s v%d is unavailable in this team: %w",
+						ref.ID,
+						ref.Version,
+						err,
+					)
 				}
 				s.PromptTemplate = &e.Template
 				s.PromptRef = &prompts.Reference{ID: e.ID, Version: e.Version, Hash: e.Hash}
@@ -77,7 +86,8 @@ func validatePromptStep(s model.Step) error {
 	if err := prompts.Validate(*s.PromptTemplate); err != nil {
 		return err
 	}
-	if s.PromptRef != nil && (s.PromptRef.Version < 1 || s.PromptRef.Hash != prompts.Hash(*s.PromptTemplate)) {
+	if s.PromptRef != nil &&
+		(s.PromptRef.Version < 1 || s.PromptRef.Hash != prompts.Hash(*s.PromptTemplate)) {
 		return fmt.Errorf("invalid prompt snapshot hash/version")
 	}
 	allowed := map[string]bool{}

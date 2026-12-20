@@ -2,10 +2,12 @@ package store
 
 import (
 	"context"
-	"github.com/itsneel/runloom/workflows/internal/budget"
-	"github.com/itsneel/runloom/workflows/internal/usage"
+
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+
+	"github.com/itsneel/runloom/workflows/internal/budget"
+	"github.com/itsneel/runloom/workflows/internal/usage"
 )
 
 // SpendTotal counts direct provider attempts, never parent roll-up copies.
@@ -31,7 +33,9 @@ func (s *Store) AggregateSpend(ctx context.Context, from, before string) ([]Spen
 			t.ProjectID, t.DefinitionID = e.ProjectID, e.DefinitionID
 			t.Requests++
 			if e.Accounting == "estimated" && e.CostUSD != "" {
-				t.CostUSD = budget.Money(t.CostUSD).Add(budget.Money(t.CostUSD), budget.Money(e.CostUSD)).FloatString(12)
+				t.CostUSD = budget.Money(t.CostUSD).
+					Add(budget.Money(t.CostUSD), budget.Money(e.CostUSD)).
+					FloatString(12)
 			} else {
 				t.Incomplete = true
 			}
@@ -49,11 +53,21 @@ func (s *Store) AggregateSpend(ctx context.Context, from, before string) ([]Spen
 	return result, ctx.Err()
 }
 
-func (s *PostgresStore) AggregateSpend(ctx context.Context, from, before string) ([]SpendTotal, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT COALESCE(body->>'project_id',''), COALESCE(body->>'definition_id',''),
- COALESCE(SUM(CASE WHEN body->>'accounting'='estimated' AND COALESCE(body->>'cost_usd','')<>'' THEN (body->>'cost_usd')::numeric ELSE 0 END),0)::text,
- COUNT(*), BOOL_OR(COALESCE(body->>'accounting','')<>'estimated' OR COALESCE(body->>'cost_usd','')='')
- FROM runloom_llm_usage WHERE body->>'started_at'>=$1 AND body->>'started_at'<$2 GROUP BY 1,2`, from, before)
+func (s *PostgresStore) AggregateSpend(
+	ctx context.Context,
+	from, before string,
+) ([]SpendTotal, error) {
+	rows, err := s.db.QueryContext(
+		ctx,
+		`SELECT COALESCE(body->>'project_id',''), COALESCE(body->>'definition_id',''),
+ COALESCE(SUM(CASE WHEN body->>'accounting'='estimated' AND COALESCE(body->>'cost_usd','')<>'' `+
+			`THEN (body->>'cost_usd')::numeric ELSE 0 END),0)::text,
+ COUNT(*), BOOL_OR(COALESCE(body->>'accounting','')<>'estimated' OR COALESCE(body->>'cost_usd',`+
+			`'')='')
+ FROM runloom_llm_usage WHERE body->>'started_at'>=$1 AND body->>'started_at'<$2 GROUP BY 1,2`,
+		from,
+		before,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +75,13 @@ func (s *PostgresStore) AggregateSpend(ctx context.Context, from, before string)
 	result := []SpendTotal{}
 	for rows.Next() {
 		var t SpendTotal
-		if err := rows.Scan(&t.ProjectID, &t.DefinitionID, &t.CostUSD, &t.Requests, &t.Incomplete); err != nil {
+		if err := rows.Scan(
+			&t.ProjectID,
+			&t.DefinitionID,
+			&t.CostUSD,
+			&t.Requests,
+			&t.Incomplete,
+		); err != nil {
 			return nil, err
 		}
 		result = append(result, t)
@@ -69,16 +89,44 @@ func (s *PostgresStore) AggregateSpend(ctx context.Context, from, before string)
 	return result, rows.Err()
 }
 
-func (s *MongoStore) AggregateSpend(ctx context.Context, from, before string) ([]SpendTotal, error) {
-	known := bson.M{"$and": bson.A{bson.M{"$eq": bson.A{"$body.accounting", "estimated"}}, bson.M{"$ne": bson.A{bson.M{"$ifNull": bson.A{"$body.cost_usd", ""}}, ""}}}}
+func (s *MongoStore) AggregateSpend(
+	ctx context.Context,
+	from, before string,
+) ([]SpendTotal, error) {
+	known := bson.M{
+		"$and": bson.A{
+			bson.M{"$eq": bson.A{"$body.accounting", "estimated"}},
+			bson.M{"$ne": bson.A{bson.M{"$ifNull": bson.A{"$body.cost_usd", ""}}, ""}},
+		},
+	}
 	pipe := mongo.Pipeline{
 		{{Key: "$match", Value: bson.M{"body.started_at": bson.M{"$gte": from, "$lt": before}}}},
 		{{Key: "$group", Value: bson.M{
-			"_id":      bson.M{"project_id": bson.M{"$ifNull": bson.A{"$body.project_id", ""}}, "definition_id": bson.M{"$ifNull": bson.A{"$body.definition_id", ""}}},
-			"cost":     bson.M{"$sum": bson.M{"$cond": bson.A{known, bson.M{"$toDecimal": "$body.cost_usd"}, 0}}},
-			"requests": bson.M{"$sum": 1}, "incomplete": bson.M{"$max": bson.M{"$not": bson.A{known}}},
+			"_id": bson.M{
+				"project_id":    bson.M{"$ifNull": bson.A{"$body.project_id", ""}},
+				"definition_id": bson.M{"$ifNull": bson.A{"$body.definition_id", ""}},
+			},
+			"cost": bson.M{
+				"$sum": bson.M{"$cond": bson.A{known, bson.M{"$toDecimal": "$body.cost_usd"}, 0}},
+			},
+			"requests": bson.M{
+				"$sum": 1,
+			},
+			"incomplete": bson.M{"$max": bson.M{"$not": bson.A{known}}},
 		}}},
-		{{Key: "$project", Value: bson.M{"_id": 0, "project_id": "$_id.project_id", "definition_id": "$_id.definition_id", "cost": bson.M{"$toString": "$cost"}, "requests": 1, "incomplete": 1}}},
+		{
+			{
+				Key: "$project",
+				Value: bson.M{
+					"_id":           0,
+					"project_id":    "$_id.project_id",
+					"definition_id": "$_id.definition_id",
+					"cost":          bson.M{"$toString": "$cost"},
+					"requests":      1,
+					"incomplete":    1,
+				},
+			},
+		},
 	}
 	cursor, err := s.usage.Aggregate(ctx, pipe)
 	if err != nil {

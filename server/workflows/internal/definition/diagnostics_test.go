@@ -2,16 +2,23 @@ package definition
 
 import (
 	"encoding/json"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestNodeIssuesCollectSiblingsAndChildrenWithoutMutating(t *testing.T) {
 	d := model.Definition{Steps: []model.Step{
 		{ID: "ask", Type: "llm", Model: "default"},
-		{ID: "fork", Type: "parallel", Branches: []model.Branch{{ID: "a", Steps: []model.Step{{ID: "nested", Type: "http"}}}}},
-		{ID: "stop", Type: "end"}, {ID: "delay", Type: "wait", Seconds: 1},
+		{
+			ID:       "fork",
+			Type:     "parallel",
+			Branches: []model.Branch{{ID: "a", Steps: []model.Step{{ID: "nested", Type: "http"}}}},
+		},
+		{ID: "stop", Type: "end"},
+		{ID: "delay", Type: "wait", Seconds: 1},
 	}}
 	before, _ := json.Marshal(d)
 	issues := NodeIssues(d, nil)
@@ -30,7 +37,23 @@ func TestNodeIssuesCollectSiblingsAndChildrenWithoutMutating(t *testing.T) {
 }
 
 func TestNodeIssuesUseStrictRulesForEveryNodeType(t *testing.T) {
-	types := []string{"activity", "http", "email", "code", "llm", "decision", "subworkflow", "wait", "approval", "callback", "signal", "pause", "condition", "parallel", "unknown"}
+	types := []string{
+		"activity",
+		"http",
+		"email",
+		"code",
+		"llm",
+		"decision",
+		"subworkflow",
+		"wait",
+		"approval",
+		"callback",
+		"signal",
+		"pause",
+		"condition",
+		"parallel",
+		"unknown",
+	}
 	d := model.Definition{}
 	for _, kind := range types {
 		d.Steps = append(d.Steps, model.Step{ID: kind, Type: kind})
@@ -43,9 +66,22 @@ func TestNodeIssuesUseStrictRulesForEveryNodeType(t *testing.T) {
 }
 
 func TestNodeIssuesDuplicateAndNestedDecision(t *testing.T) {
-	d := model.Definition{Steps: []model.Step{{ID: "same", Type: "wait", Seconds: 1}, {ID: "same", Type: "wait", Seconds: 1}}}
+	d := model.Definition{
+		Steps: []model.Step{
+			{ID: "same", Type: "wait", Seconds: 1},
+			{ID: "same", Type: "wait", Seconds: 1},
+		},
+	}
 	require.Contains(t, NodeIssues(d, nil)[0].Message, "duplicate step id")
-	d.Steps = []model.Step{{ID: "outer", Type: "decision", Branches: []model.Branch{{ID: "action", Steps: []model.Step{{ID: "inner", Type: "decision"}}}}}}
+	d.Steps = []model.Step{
+		{
+			ID:   "outer",
+			Type: "decision",
+			Branches: []model.Branch{
+				{ID: "action", Steps: []model.Step{{ID: "inner", Type: "decision"}}},
+			},
+		},
+	}
 	issues := NodeIssues(d, nil)
 	require.Len(t, issues, 2)
 	require.Equal(t, "inner", issues[1].NodeID)

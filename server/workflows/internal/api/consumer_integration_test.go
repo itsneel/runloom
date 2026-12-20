@@ -8,16 +8,17 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/worker"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/activities"
 	"github.com/itsneel/runloom/workflows/internal/consumer"
 	"github.com/itsneel/runloom/workflows/internal/engine"
 	"github.com/itsneel/runloom/workflows/internal/mcp"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/stretchr/testify/require"
-	"go.temporal.io/sdk/activity"
-	"go.temporal.io/sdk/client"
-	"go.temporal.io/sdk/worker"
 )
 
 func TestConsumerExecutionLive(t *testing.T) {
@@ -60,10 +61,15 @@ func TestConsumerExecutionLive(t *testing.T) {
 	require.Equal(t, execution, responseRunID(t, response))
 	next, err := c.DescribeWorkflowExecution(ctx, id, "")
 	require.NoError(t, err)
-	require.Equal(t, first.WorkflowExecutionInfo.Execution.RunId, next.WorkflowExecutionInfo.Execution.RunId)
+	require.Equal(
+		t,
+		first.WorkflowExecutionInfo.Execution.RunId,
+		next.WorkflowExecutionInfo.Execution.RunId,
+	)
 	draft, err := tenant.backend.Get("main", nil)
 	require.NoError(t, err)
-	// Start the saved draft through the consumer endpoint and verify the worker executed its snapshot.
+	// Start the saved draft through the consumer endpoint and verify the worker executed its
+	// snapshot.
 	draft.Version = 0
 	draft.Output = map[string]any{"name": "${input.name}", "execution": "${run.run_id}"}
 	_, err = tenant.backend.SaveDraft(draft)
@@ -82,8 +88,20 @@ func TestConsumerExecutionLive(t *testing.T) {
 	draftID := responseRunID(t, response)
 	require.NotEqual(t, execution, draftID)
 	require.Equal(t, map[string]any{"name": "Avery", "execution": draftID}, draftResult.Output)
-	editor := mcp.Identity{ID: "personal", Role: "editor", Actor: "editor", Org: f.org, Team: f.team, Permissions: []string{"runs:read"}}
-	detail, err := f.g.callMCP(ctx, editor, mcp.Tool{Name: "get_run", Permission: "runs:read"}, mcp.Arguments{Run: responseID(t, response)})
+	editor := mcp.Identity{
+		ID:          "personal",
+		Role:        "editor",
+		Actor:       "editor",
+		Org:         f.org,
+		Team:        f.team,
+		Permissions: []string{"runs:read"},
+	}
+	detail, err := f.g.callMCP(
+		ctx,
+		editor,
+		mcp.Tool{Name: "get_run", Permission: "runs:read"},
+		mcp.Arguments{Run: responseID(t, response)},
+	)
 	require.NoError(t, err)
 	var snapshot runSnapshot
 	require.NoError(t, json.Unmarshal(detail.(json.RawMessage), &snapshot))
@@ -114,7 +132,15 @@ func TestConsumerExecutionLive(t *testing.T) {
 		return response.Code == 200 && stringsContainsCanceled(response.Body.String())
 	}, 10*time.Second, 100*time.Millisecond)
 	draft.Version = 0
-	draft.Steps = []model.Step{{ID: "decision", Type: "callback", CallbackKey: "reviewed", Prompt: "Await review", OnTimeout: "fail"}}
+	draft.Steps = []model.Step{
+		{
+			ID:          "decision",
+			Type:        "callback",
+			CallbackKey: "reviewed",
+			Prompt:      "Await review",
+			OnTimeout:   "fail",
+		},
+	}
 	draft.Output = "${steps.decision.output}"
 	_, err = tenant.backend.SaveDraft(draft)
 	require.NoError(t, err)
@@ -135,16 +161,41 @@ func TestConsumerExecutionLive(t *testing.T) {
 	other := f.account()
 	require.Equal(t, 404, f.call("POST", path, other.ClientID, "", payload).Code)
 	identity := f.verifier[a.ClientID]
-	f.verifier["no-callback"] = consumer.Identity{ClientID: identity.ClientID, Subject: identity.Subject, Generation: identity.Generation, Scopes: []string{"runs:start"}}
+	f.verifier["no-callback"] = consumer.Identity{
+		ClientID:   identity.ClientID,
+		Subject:    identity.Subject,
+		Generation: identity.Generation,
+		Scopes:     []string{"runs:start"},
+	}
 	require.Equal(t, 403, f.call("POST", path, "no-callback", "", payload).Code)
-	require.Equal(t, 422, f.call("POST", path, a.ClientID, "", map[string]any{"actor": "other", "payload": true}).Code)
+	require.Equal(
+		t,
+		422,
+		f.call(
+			"POST",
+			path,
+			a.ClientID,
+			"",
+			map[string]any{"actor": "other", "payload": true},
+		).Code,
+	)
 	require.Equal(t, 409, f.call("POST", path+"-missing", a.ClientID, "", payload).Code)
-	require.Eventually(t, func() bool { return f.call("POST", path, a.ClientID, "", payload).Code == 202 }, 5*time.Second, 50*time.Millisecond)
+	require.Eventually(
+		t,
+		func() bool { return f.call("POST", path, a.ClientID, "", payload).Code == 202 },
+		5*time.Second,
+		50*time.Millisecond,
+	)
 	var callbackResult model.RunResult
 	require.NoError(t, c.GetWorkflow(ctx, id, "").Get(ctx, &callbackResult))
-	require.Equal(t, map[string]any{"actor": "service-account:" + a.ClientID, "payload": payload["payload"]}, callbackResult.Output)
+	require.Equal(
+		t,
+		map[string]any{"actor": "service-account:" + a.ClientID, "payload": payload["payload"]},
+		callbackResult.Output,
+	)
 	require.Equal(t, 409, f.call("POST", path, a.ClientID, "", payload).Code)
 }
+
 func stringsContainsCanceled(body string) bool {
 	var value struct {
 		Status string `json:"status"`

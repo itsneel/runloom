@@ -26,14 +26,24 @@ type KeycloakDirectory struct {
 type identityHTTPError struct{ Status int }
 
 func (e *identityHTTPError) Error() string {
-	return fmt.Sprintf("Keycloak directory operation failed (HTTP %d); provider response withheld", e.Status)
+	return fmt.Sprintf(
+		"Keycloak directory operation failed (HTTP %d); provider response withheld",
+		e.Status,
+	)
 }
+
 func (k *KeycloakDirectory) http() *http.Client {
 	if k.HTTP != nil {
 		return k.HTTP
 	}
-	return &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return &http.Client{
+		Timeout: 8 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 }
+
 func (k *KeycloakDirectory) bearer(ctx context.Context) (string, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -44,8 +54,22 @@ func (k *KeycloakDirectory) bearer(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("Keycloak directory credential unavailable")
 	}
-	form := url.Values{"grant_type": {"client_credentials"}, "client_id": {k.ClientID}, "client_secret": {strings.TrimSpace(string(raw))}}
-	req, err := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(k.BaseURL, "/")+"/realms/"+url.PathEscape(k.Realm)+"/protocol/openid-connect/token", strings.NewReader(form.Encode()))
+	form := url.Values{
+		"grant_type":    {"client_credentials"},
+		"client_id":     {k.ClientID},
+		"client_secret": {strings.TrimSpace(string(raw))},
+	}
+	req, err := http.NewRequestWithContext(
+		ctx,
+		"POST",
+		strings.TrimRight(
+			k.BaseURL,
+			"/",
+		)+"/realms/"+url.PathEscape(
+			k.Realm,
+		)+"/protocol/openid-connect/token",
+		strings.NewReader(form.Encode()),
+	)
 	if err != nil {
 		return "", fmt.Errorf("invalid Keycloak directory configuration")
 	}
@@ -59,14 +83,21 @@ func (k *KeycloakDirectory) bearer(ctx context.Context) (string, error) {
 		Token   string `json:"access_token"`
 		Expires int    `json:"expires_in"`
 	}
-	if resp.StatusCode != 200 || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result) != nil || result.Token == "" {
+	if resp.StatusCode != 200 ||
+		json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result) != nil ||
+		result.Token == "" {
 		return "", fmt.Errorf("Keycloak directory authentication failed")
 	}
 	k.token = result.Token
 	k.expires = time.Now().Add(time.Duration(result.Expires-10) * time.Second)
 	return k.token, nil
 }
-func (k *KeycloakDirectory) call(ctx context.Context, method, path string, body, out any) (http.Header, error) {
+
+func (k *KeycloakDirectory) call(
+	ctx context.Context,
+	method, path string,
+	body, out any,
+) (http.Header, error) {
 	token, err := k.bearer(ctx)
 	if err != nil {
 		return nil, err
@@ -78,7 +109,12 @@ func (k *KeycloakDirectory) call(ctx context.Context, method, path string, body,
 			return nil, err
 		}
 	}
-	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(k.BaseURL, "/")+"/admin/realms/"+url.PathEscape(k.Realm)+path, bytes.NewReader(raw))
+	req, err := http.NewRequestWithContext(
+		ctx,
+		method,
+		strings.TrimRight(k.BaseURL, "/")+"/admin/realms/"+url.PathEscape(k.Realm)+path,
+		bytes.NewReader(raw),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("invalid Keycloak directory configuration")
 	}
@@ -104,8 +140,12 @@ const platformBootstrapRole = "runloom-bootstrap-platform-admin"
 
 // HasPlatformBootstrapRole checks direct user mappings on the Studio client.
 // Effective roles (groups and composites) and token role claims are ineligible.
-func (k *KeycloakDirectory) HasPlatformBootstrapRole(ctx context.Context, subject, studioClient string) (bool, error) {
-	if subject == "" || subject == "." || subject == ".." || strings.ContainsAny(subject, "/\\") || studioClient == "" {
+func (k *KeycloakDirectory) HasPlatformBootstrapRole(
+	ctx context.Context,
+	subject, studioClient string,
+) (bool, error) {
+	if subject == "" || subject == "." || subject == ".." || strings.ContainsAny(subject, "/\\") ||
+		studioClient == "" {
 		return false, nil
 	}
 	var result struct {
@@ -119,7 +159,13 @@ func (k *KeycloakDirectory) HasPlatformBootstrapRole(ctx context.Context, subjec
 			} `json:"mappings"`
 		} `json:"clientMappings"`
 	}
-	if _, err := k.call(ctx, http.MethodGet, "/users/"+url.PathEscape(subject)+"/role-mappings", nil, &result); err != nil {
+	if _, err := k.call(
+		ctx,
+		http.MethodGet,
+		"/users/"+url.PathEscape(subject)+"/role-mappings",
+		nil,
+		&result,
+	); err != nil {
 		return false, err
 	}
 	client := result.Clients[studioClient]
@@ -158,17 +204,27 @@ func attribute(o nativeOrganization, key string) string {
 	}
 	return ""
 }
+
 func orgID(o nativeOrganization) string {
 	if id := attribute(o, "runloom.id"); id != "" {
 		return id
 	}
 	return o.ID
 }
-func (k *KeycloakDirectory) organizations(ctx context.Context) (map[string]nativeOrganization, error) {
+
+func (k *KeycloakDirectory) organizations(
+	ctx context.Context,
+) (map[string]nativeOrganization, error) {
 	out := map[string]nativeOrganization{}
 	for first := 0; first < 10000; first += 100 {
 		var page []nativeOrganization
-		_, err := k.call(ctx, "GET", fmt.Sprintf("/organizations?first=%d&max=100&briefRepresentation=false", first), nil, &page)
+		_, err := k.call(
+			ctx,
+			"GET",
+			fmt.Sprintf("/organizations?first=%d&max=100&briefRepresentation=false", first),
+			nil,
+			&page,
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -184,11 +240,18 @@ func (k *KeycloakDirectory) organizations(ctx context.Context) (map[string]nativ
 	}
 	return nil, fmt.Errorf("Keycloak organization directory exceeds supported page limit")
 }
+
 func (k *KeycloakDirectory) members(ctx context.Context, id string) ([]nativeMember, error) {
 	out := []nativeMember{}
 	for first := 0; first < 100000; first += 100 {
 		var page []nativeMember
-		_, err := k.call(ctx, "GET", fmt.Sprintf("/organizations/%s/members?first=%d&max=100", url.PathEscape(id), first), nil, &page)
+		_, err := k.call(
+			ctx,
+			"GET",
+			fmt.Sprintf("/organizations/%s/members?first=%d&max=100", url.PathEscape(id), first),
+			nil,
+			&page,
+		)
 		if err != nil {
 			return nil, err
 		}

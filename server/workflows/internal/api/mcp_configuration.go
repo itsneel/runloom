@@ -10,11 +10,20 @@ import (
 
 func (c mcpCall) configuration() (any, error) {
 	resource, action, _ := strings.Cut(c.tool.Permission, ":")
-	method := map[string]string{"read": "GET", "create": "PUT", "update": "PUT", "delete": "DELETE"}[action]
+	method := map[string]string{
+		"read":   "GET",
+		"create": "PUT",
+		"update": "PUT",
+		"delete": "DELETE",
+	}[action]
 	path := "/api/v1/studio/environment"
 	handler := c.s.Handler()
 	if resource != "variables" {
-		path = "/api/v1/studio/orgs/" + url.PathEscape(c.id.Org) + "/teams/" + url.PathEscape(c.id.Team) + "/" + resource
+		path = "/api/v1/studio/orgs/" + url.PathEscape(
+			c.id.Org,
+		) + "/teams/" + url.PathEscape(
+			c.id.Team,
+		) + "/" + resource
 		handler = c.g.management
 	}
 	if action != "read" {
@@ -35,6 +44,15 @@ func (c mcpCall) configuration() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx := configaccess.With(r.Context(), configaccess.Grant{Actor: c.id.Actor, Team: c.id.Team, Org: c.id.Org, Action: action, Machine: c.id.Client != ""})
+	ctx := configaccess.With(
+		r.Context(),
+		configaccess.Grant{
+			Actor:   c.id.Actor,
+			Team:    c.id.Team,
+			Org:     c.id.Org,
+			Action:  action,
+			Machine: c.id.Client != "",
+		},
+	)
 	return mcpResponse(r.WithContext(ctx), handler)
 }

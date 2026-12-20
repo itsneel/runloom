@@ -12,23 +12,39 @@ import (
 
 // Accept only an unambiguous top-level boundary. A prior successful HTTP
 // response may be reused, never re-issued. No nested paths or cleanup handlers.
-func checkpoint(item *failureItem, d model.Definition, state model.RunState, code string) *model.RetryCheckpoint {
-	if state.Status != "failed" || state.DefinitionID != d.ID || state.DefinitionVersion != d.Version ||
-		state.CurrentStep == nil || state.CurrentStep.ID != item.Step || len(d.SignalHandlers) > 0 || len(d.Webhooks) > 0 {
+func checkpoint(
+	item *failureItem,
+	d model.Definition,
+	state model.RunState,
+	code string,
+) *model.RetryCheckpoint {
+	if state.Status != "failed" || state.DefinitionID != d.ID ||
+		state.DefinitionVersion != d.Version ||
+		state.CurrentStep == nil || state.CurrentStep.ID != item.Step ||
+		len(d.SignalHandlers) > 0 ||
+		len(d.Webhooks) > 0 {
 		return nil
 	}
 	n := len(state.CompletedSteps)
 	if n >= len(d.Steps) || d.Steps[n].ID != item.Step {
 		return nil
 	}
-	cp := &model.RetryCheckpoint{RunID: item.Run, Step: item.Step, Completed: map[string]model.StepOutput{}}
+	cp := &model.RetryCheckpoint{
+		RunID:     item.Run,
+		Step:      item.Step,
+		Completed: map[string]model.StepOutput{},
+	}
 	for i, step := range d.Steps {
-		if len(step.Then)+len(step.Else)+len(step.Branches) > 0 || step.ForEach != nil || step.Repeat != nil || step.ContinueOnError {
+		if len(step.Then)+len(step.Else)+len(step.Branches) > 0 || step.ForEach != nil ||
+			step.Repeat != nil ||
+			step.ContinueOnError {
 			return nil
 		}
 		if i < n {
 			out, ok := state.Steps[step.ID]
-			if !ok || out.Status != "completed" || state.CompletedSteps[i] != step.ID || step.Type == "end" || step.Type == "fail" {
+			if !ok || out.Status != "completed" || state.CompletedSteps[i] != step.ID ||
+				step.Type == "end" ||
+				step.Type == "fail" {
 				return nil
 			}
 			cp.Completed[step.ID] = model.StepOutput{Output: out.Output}
@@ -51,8 +67,14 @@ func checkpoint(item *failureItem, d model.Definition, state model.RunState, cod
 	return cp
 }
 
-func (s *Server) loadCheckpoint(r *http.Request, item *failureItem, d model.Definition, code string) {
-	item.RetryBlock = "A compatible worker and an unambiguous failed step with retained outputs are required."
+func (s *Server) loadCheckpoint(
+	r *http.Request,
+	item *failureItem,
+	d model.Definition,
+	code string,
+) {
+	item.RetryBlock = "A compatible worker and an unambiguous failed step with retained " +
+		"outputs are required."
 	if code == "" || item.Step == "" {
 		return
 	}
@@ -65,7 +87,8 @@ func (s *Server) loadCheckpoint(r *http.Request, item *failureItem, d model.Defi
 	}
 	cp := checkpoint(item, d, state, code)
 	if cp == nil {
-		item.RetryBlock = "Unsafe or incomplete checkpoint. External delivery, nested paths and approvals cannot be assumed safe."
+		item.RetryBlock = "Unsafe or incomplete checkpoint. External delivery, nested paths " +
+			"and approvals cannot be assumed safe."
 		return
 	}
 	raw, err := json.Marshal(cp)

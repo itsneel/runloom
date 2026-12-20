@@ -2,10 +2,11 @@ package api
 
 import (
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"net/http"
 	"strconv"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 type completedReview struct {
@@ -40,7 +41,18 @@ func (s *Server) completedReviews(w http.ResponseWriter, r *http.Request, group 
 		}
 		for _, e := range row.State.ReviewDecisions {
 			if e.Group == group && e.Operation != "escalate" {
-				tasks = append(tasks, completedReview{DraftRun: row.DefinitionVersion == 0, ReviewEvent: e, Workflow: row.WorkflowID, Run: row.TemporalRunID, Definition: row.DefinitionID, Status: reviewSummary(row).Status, Tags: row.Tags})
+				tasks = append(
+					tasks,
+					completedReview{
+						DraftRun:    row.DefinitionVersion == 0,
+						ReviewEvent: e,
+						Workflow:    row.WorkflowID,
+						Run:         row.TemporalRunID,
+						Definition:  row.DefinitionID,
+						Status:      reviewSummary(row).Status,
+						Tags:        row.Tags,
+					},
+				)
 			}
 		}
 	}

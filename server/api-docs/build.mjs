@@ -19,7 +19,7 @@ const authRoutesSource = await fs.readFile(
 );
 const authRoutes = [
   ...authRoutesSource.matchAll(
-    /HandleFunc\("(GET|POST|PUT|PATCH|DELETE) \/api\/v1\/studio([^\"]*)"/g,
+    /HandleFunc\(\s*"(GET|POST|PUT|PATCH|DELETE) \/api\/v1\/studio([^\"]*)"/g,
   ),
 ]
   .map((match) => match[1].toLowerCase() + ' ' + match[2])

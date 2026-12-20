@@ -16,10 +16,18 @@ import (
 	"golang.org/x/oauth2/jwt"
 )
 
-const googleTokenURL = "https://oauth2.googleapis.com/token"
-const googleStorageURL = "https://storage.googleapis.com"
+const (
+	googleTokenURL   = "https://oauth2.googleapis.com/token"
+	googleStorageURL = "https://storage.googleapis.com"
+)
 
-func googleStorage(ctx context.Context, c Connection, secret, key string, op Operation, limit int64) (Result, error) {
+func googleStorage(
+	ctx context.Context,
+	c Connection,
+	secret, key string,
+	op Operation,
+	limit int64,
+) (Result, error) {
 	scope := "https://www.googleapis.com/auth/devstorage.read_only"
 	if op.Action == "write" || op.Action == "delete" {
 		scope = "https://www.googleapis.com/auth/devstorage.read_write"
@@ -28,7 +36,9 @@ func googleStorage(ctx context.Context, c Connection, secret, key string, op Ope
 	if err != nil {
 		return Result{}, err
 	}
-	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	client.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
 	objects := "/storage/v1/b/" + url.PathEscape(c.Container) + "/o"
 	request := func(method, endpoint string, body io.Reader) (*http.Response, error) {
 		req, err := http.NewRequestWithContext(ctx, method, googleStorageURL+endpoint, body)
@@ -54,7 +64,11 @@ func googleStorage(ctx context.Context, c Connection, secret, key string, op Ope
 	switch op.Action {
 	case "read", "write":
 		open := func(name string) (io.ReadCloser, error) {
-			resp, err := request(http.MethodGet, objects+"/"+url.PathEscape(path.Join(c.Prefix, name))+"?alt=media", nil)
+			resp, err := request(
+				http.MethodGet,
+				objects+"/"+url.PathEscape(path.Join(c.Prefix, name))+"?alt=media",
+				nil,
+			)
 			if err != nil {
 				return nil, err
 			}
@@ -81,7 +95,11 @@ func googleStorage(ctx context.Context, c Connection, secret, key string, op Ope
 		return result, resp.Body.Close()
 	default:
 		result.Entries = []string{}
-		params := url.Values{"prefix": {key}, "maxResults": {strconv.Itoa(MaxEntries)}, "fields": {"nextPageToken,items(name)"}}
+		params := url.Values{
+			"prefix":     {key},
+			"maxResults": {strconv.Itoa(MaxEntries)},
+			"fields":     {"nextPageToken,items(name)"},
+		}
 		for {
 			resp, err := request(http.MethodGet, objects+"?"+params.Encode(), nil)
 			if err != nil {
@@ -126,11 +144,21 @@ func googleClient(ctx context.Context, c Connection, secret, scope string) (*htt
 		TokenURI string `json:"token_uri"`
 		Universe string `json:"universe_domain"`
 	}
-	if err := json.Unmarshal([]byte(secret), &serviceAccount); err != nil || serviceAccount.Type != "service_account" ||
-		serviceAccount.Email == "" || serviceAccount.Key == "" || serviceAccount.TokenURI != googleTokenURL ||
+	if err := json.Unmarshal(
+		[]byte(secret),
+		&serviceAccount,
+	); err != nil || serviceAccount.Type != "service_account" ||
+		serviceAccount.Email == "" || serviceAccount.Key == "" ||
+		serviceAccount.TokenURI != googleTokenURL ||
 		(serviceAccount.Universe != "" && serviceAccount.Universe != "googleapis.com") {
 		return nil, errors.New("invalid Google Cloud service account credential")
 	}
-	config := jwt.Config{Email: serviceAccount.Email, PrivateKey: []byte(serviceAccount.Key), PrivateKeyID: serviceAccount.KeyID, TokenURL: googleTokenURL, Scopes: []string{scope}}
+	config := jwt.Config{
+		Email:        serviceAccount.Email,
+		PrivateKey:   []byte(serviceAccount.Key),
+		PrivateKeyID: serviceAccount.KeyID,
+		TokenURL:     googleTokenURL,
+		Scopes:       []string{scope},
+	}
 	return config.Client(ctx), nil
 }

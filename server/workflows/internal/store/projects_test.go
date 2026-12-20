@@ -57,7 +57,11 @@ func exerciseProjects(t *testing.T, s Backend) {
 	commitsAfter, err := s.ListCommits(value.ID, 20)
 	require.NoError(t, err)
 	require.Equal(t, commitsBefore, commitsAfter, "moving does not create workflow commits")
-	_, _, err = s.RestoreCommit(value.ID, commitsBefore[len(commitsBefore)-1].CommitID, CommitMeta{Actor: "test"})
+	_, _, err = s.RestoreCommit(
+		value.ID,
+		commitsBefore[len(commitsBefore)-1].CommitID,
+		CommitMeta{Actor: "test"},
+	)
 	require.NoError(t, err)
 	catalog, err = s.ProjectCatalog(ctx)
 	require.NoError(t, err)
@@ -70,7 +74,11 @@ func exerciseProjects(t *testing.T, s Backend) {
 	duplicateName := "Concurrent-" + uuid.NewString()
 	for range 8 {
 		wg.Add(1)
-		go func() { defer wg.Done(); _, err := s.CreateProject(ctx, duplicateName); results <- err }()
+		go func() {
+			defer wg.Done()
+			_, err := s.CreateProject(ctx, duplicateName)
+			results <- err
+		}()
 	}
 	wg.Wait()
 	close(results)
@@ -101,7 +109,10 @@ func TestFileProjects(t *testing.T) {
 
 func TestProjectCatalogReopenAndReplicaUpdates(t *testing.T) {
 	for _, test := range []struct{ driver, variable string }{
-		{"file", ""}, {"postgres", "RUNLOOM_TEST_POSTGRES_URL"}, {"mongodb", "RUNLOOM_TEST_MONGODB_URL"},
+		{"file", ""}, {
+			"postgres",
+			"RUNLOOM_TEST_POSTGRES_URL",
+		}, {"mongodb", "RUNLOOM_TEST_MONGODB_URL"},
 	} {
 		t.Run(test.driver, func(t *testing.T) {
 			url := os.Getenv(test.variable)
@@ -124,7 +135,11 @@ func TestProjectCatalogReopenAndReplicaUpdates(t *testing.T) {
 			require.NoError(t, first.AssignProject(ctx, value.ID, p.ID))
 			require.NoError(t, first.LinkRelease(ctx, "source-key", value.ID, ""))
 			require.NoError(t, first.LinkRelease(ctx, "source-key", value.ID, "reviewed-hash"))
-			require.ErrorIs(t, first.LinkRelease(ctx, "source-key", "different-id", ""), ErrReleaseTargetConflict)
+			require.ErrorIs(
+				t,
+				first.LinkRelease(ctx, "source-key", "different-id", ""),
+				ErrReleaseTargetConflict,
+			)
 			require.NoError(t, first.Close(ctx))
 			second := open()
 			defer second.Close(ctx)
@@ -132,7 +147,11 @@ func TestProjectCatalogReopenAndReplicaUpdates(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, p, catalog.Projects[p.ID])
 			require.Equal(t, p.ID, catalog.WorkflowProject(value.ID))
-			require.Equal(t, ReleaseTarget{DefinitionID: value.ID, LastHash: "reviewed-hash"}, catalog.ReleaseTargets["source-key"])
+			require.Equal(
+				t,
+				ReleaseTarget{DefinitionID: value.ID, LastHash: "reviewed-hash"},
+				catalog.ReleaseTargets["source-key"],
+			)
 			if test.driver == "file" {
 				return
 			}

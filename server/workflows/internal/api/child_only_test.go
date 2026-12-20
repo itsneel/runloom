@@ -6,15 +6,22 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/stretchr/testify/require"
 )
 
 func TestChildOnlyStartEndpoints(t *testing.T) {
 	b, err := store.New(t.TempDir())
 	require.NoError(t, err)
-	child := model.Definition{SchemaVersion: "1.0", Kind: "child", ID: "child", Name: "Child", Steps: []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo"}}}
+	child := model.Definition{
+		SchemaVersion: "1.0",
+		Kind:          "child",
+		ID:            "child",
+		Name:          "Child",
+		Steps:         []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo"}},
+	}
 	_, err = b.SaveDraft(child)
 	require.NoError(t, err)
 	_, err = b.Publish(child.ID)
@@ -24,9 +31,16 @@ func TestChildOnlyStartEndpoints(t *testing.T) {
 	defer s.Close()
 	for _, tc := range []struct{ path, body string }{
 		{"/api/v1/studio/runs", `{"definition_id":"child","input":{}}`},
-		{"/api/v1/studio/runs", `{"definition_id":"child","version":1,"workflow_id":"custom","input":{}}`},
+		{
+			"/api/v1/studio/runs",
+			`{"definition_id":"child","version":1,"workflow_id":"custom","input":{}}`,
+		},
 		{"/api/v1/studio/webhooks/child/anything", `{}`},
-		{"/api/v1/studio/schedules", `{"name":"Child schedule","definition_id":"child","version":1,"interval_seconds":60,"input":{}}`},
+		{
+			"/api/v1/studio/schedules",
+			`{"name":"Child schedule","definition_id":"child","version":1,` +
+				`"interval_seconds":60,"input":{}}`,
+		},
 	} {
 		req := httptest.NewRequest("POST", tc.path, strings.NewReader(tc.body))
 		result := httptest.NewRecorder()

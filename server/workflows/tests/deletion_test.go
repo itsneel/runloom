@@ -11,16 +11,23 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/api"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/google/uuid"
-	"github.com/stretchr/testify/require"
 )
 
 func deletionDefinition(id string) model.Definition {
-	return model.Definition{ID: id, Name: "Draft workflow", SchemaVersion: "1.0", Trigger: model.Trigger{Type: "manual"}, Steps: []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo"}}}
+	return model.Definition{
+		ID:            id,
+		Name:          "Draft workflow",
+		SchemaVersion: "1.0",
+		Trigger:       model.Trigger{Type: "manual"},
+		Steps:         []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo"}},
+	}
 }
 
 func TestDeletionStoreContract(t *testing.T) {
@@ -38,7 +45,14 @@ func TestDeletionStoreContract(t *testing.T) {
 				}
 			}
 			ctx := context.Background()
-			b, err := store.OpenTeam(ctx, driver, url, "runloom_deletion_test", t.TempDir(), uuid.NewString())
+			b, err := store.OpenTeam(
+				ctx,
+				driver,
+				url,
+				"runloom_deletion_test",
+				t.TempDir(),
+				uuid.NewString(),
+			)
 			require.NoError(t, err)
 			defer b.Close(ctx)
 			p, err := b.CreateProject(ctx, "Empty")
@@ -48,13 +62,33 @@ func TestDeletionStoreContract(t *testing.T) {
 			require.ErrorIs(t, b.DeleteProject(ctx, "default"), store.ErrDefaultProject)
 			p, err = b.CreateProject(ctx, "Contains draft")
 			require.NoError(t, err)
-			_, commit, err := b.CommitDraft(deletionDefinition("draft"), store.CommitMeta{Actor: "tester"})
+			_, commit, err := b.CommitDraft(
+				deletionDefinition("draft"),
+				store.CommitMeta{Actor: "tester"},
+			)
 			require.NoError(t, err)
 			require.NoError(t, b.AssignProject(ctx, "draft", p.ID))
 			require.ErrorIs(t, b.DeleteProject(ctx, p.ID), store.ErrProjectNotEmpty)
-			_, err = b.RecordRunStart(store.RunRecord{WorkflowID: "test-run", TemporalRunID: "synthetic", DefinitionID: "draft", DefinitionVersion: 0, TriggerType: "manual", Input: map[string]any{"fixture": true}, TemporalStatus: "completed"})
+			_, err = b.RecordRunStart(
+				store.RunRecord{
+					WorkflowID:        "test-run",
+					TemporalRunID:     "synthetic",
+					DefinitionID:      "draft",
+					DefinitionVersion: 0,
+					TriggerType:       "manual",
+					Input:             map[string]any{"fixture": true},
+					TemporalStatus:    "completed",
+				},
+			)
 			require.NoError(t, err)
-			_, err = b.AppendAudit(store.AuditEvent{DefinitionID: "draft", EventType: "test.retained", Actor: "tester", Payload: map[string]any{}})
+			_, err = b.AppendAudit(
+				store.AuditEvent{
+					DefinitionID: "draft",
+					EventType:    "test.retained",
+					Actor:        "tester",
+					Payload:      map[string]any{},
+				},
+			)
 			require.NoError(t, err)
 			require.NoError(t, b.DeleteDraft(ctx, "draft"))
 			v := 0
@@ -94,7 +128,11 @@ func TestDeletionStoreContract(t *testing.T) {
 				go func() { defer wg.Done(); <-start; deleteErr = b.DeleteDraft(ctx, id) }()
 				close(start)
 				wg.Wait()
-				require.False(t, publishErr == nil && deleteErr == nil, "publish and deletion cannot both succeed")
+				require.False(
+					t,
+					publishErr == nil && deleteErr == nil,
+					"publish and deletion cannot both succeed",
+				)
 				if publishErr == nil {
 					require.ErrorIs(t, deleteErr, store.ErrPublishedWorkflow)
 				}
@@ -165,7 +203,11 @@ func TestDeletionAuthorization(t *testing.T) {
 	require.NoError(t, err)
 	defer repo.Close(ctx)
 	d := &access.Directory{Repo: repo}
-	users := deletionVerifier{"owner": {ID: "owner", Email: "owner@example.test"}, "viewer": {ID: "viewer", Email: "viewer@example.test"}, "other": {ID: "other", Email: "other@example.test"}}
+	users := deletionVerifier{
+		"owner":  {ID: "owner", Email: "owner@example.test"},
+		"viewer": {ID: "viewer", Email: "viewer@example.test"},
+		"other":  {ID: "other", Email: "other@example.test"},
+	}
 	for _, u := range users {
 		_, err = d.Bind(ctx, u)
 		require.NoError(t, err)
@@ -178,13 +220,27 @@ func TestDeletionAuthorization(t *testing.T) {
 	for id := range state.Orgs[org].Teams {
 		team = id
 	}
-	require.NoError(t, d.SetMember(ctx, users["owner"], org, "", users["viewer"].Email, "member", false))
-	require.NoError(t, d.SetMember(ctx, users["owner"], org, team, users["viewer"].Email, "viewer", false))
+	require.NoError(
+		t,
+		d.SetMember(ctx, users["owner"], org, "", users["viewer"].Email, "member", false),
+	)
+	require.NoError(
+		t,
+		d.SetMember(ctx, users["owner"], org, team, users["viewer"].Email, "viewer", false),
+	)
 	b, err := store.New(filepath.Join(root, "base"))
 	require.NoError(t, err)
-	g := api.NewGateway(api.New(b, nil, "test"), d, users, access.Config{}, func(ctx context.Context, id string) (store.Backend, error) {
-		return store.OpenTeam(ctx, "file", "", "", root, id)
-	}, nil, "test")
+	g := api.NewGateway(
+		api.New(b, nil, "test"),
+		d,
+		users,
+		access.Config{},
+		func(ctx context.Context, id string) (store.Backend, error) {
+			return store.OpenTeam(ctx, "file", "", "", root, id)
+		},
+		nil,
+		"test",
+	)
 	defer g.Close()
 	for _, path := range []string{"projects/fixture", "definitions/fixture"} {
 		for _, test := range []struct {

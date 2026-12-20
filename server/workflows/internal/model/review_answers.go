@@ -32,8 +32,12 @@ func (g ApprovalGate) Visible(condition *ReviewCondition, values map[string]any)
 	return false
 }
 
-// Answers validates submitted keys and returns only visible fields. Read-only values come from the gate.
-func (g ApprovalGate) Answers(values map[string]any, partial bool) (map[string]any, []string, error) {
+// Answers validates submitted keys and returns only visible fields. Read-only values come from the
+// gate.
+func (g ApprovalGate) Answers(
+	values map[string]any,
+	partial bool,
+) (map[string]any, []string, error) {
 	answers := map[string]any{}
 	changed := []string{}
 	known := map[string]bool{}

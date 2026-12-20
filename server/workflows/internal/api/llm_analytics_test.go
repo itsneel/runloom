@@ -9,12 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/consumer"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/usage"
-	"github.com/google/uuid"
-	"github.com/stretchr/testify/require"
 )
 
 type analyticsFixture struct {
@@ -48,23 +49,50 @@ func newAnalyticsFixture(t *testing.T) analyticsFixture {
 	}
 	private, err := d.CreateTeam(ctx, users["owner"], org, "Private")
 	require.NoError(t, err)
-	require.NoError(t, d.SetMember(ctx, users["owner"], org, "", users["orgadmin"].Email, "admin", false))
+	require.NoError(
+		t,
+		d.SetMember(ctx, users["owner"], org, "", users["orgadmin"].Email, "admin", false),
+	)
 	for _, role := range []string{"viewer", "editor", "admin"} {
-		require.NoError(t, d.SetMember(ctx, users["owner"], org, "", users[role].Email, "member", false))
-		require.NoError(t, d.SetMember(ctx, users["owner"], org, team, users[role].Email, role, false))
+		require.NoError(
+			t,
+			d.SetMember(ctx, users["owner"], org, "", users[role].Email, "member", false),
+		)
+		require.NoError(
+			t,
+			d.SetMember(ctx, users["owner"], org, team, users[role].Email, role, false),
+		)
 	}
 	base, err := store.New(filepath.Join(root, "base"))
 	require.NoError(t, err)
-	g := NewGateway(New(base, nil, "queue"), d, users, access.Config{}, func(ctx context.Context, id string) (store.Backend, error) {
-		return store.OpenTeam(ctx, "file", "", "", root, id)
-	}, nil, "queue")
+	g := NewGateway(
+		New(base, nil, "queue"),
+		d,
+		users,
+		access.Config{},
+		func(ctx context.Context, id string) (store.Backend, error) {
+			return store.OpenTeam(ctx, "file", "", "", root, id)
+		},
+		nil,
+		"queue",
+	)
 	t.Cleanup(g.Close)
 	g.ConsumerVerifier = machineVerifier{"machine": consumer.Identity{}}
 	for _, id := range []string{team, private} {
 		tenant, err := g.tenant(ctx, id)
 		require.NoError(t, err)
 		for i := 1; i <= 60; i++ {
-			e := usage.Entry{ID: uuid.NewString(), TeamID: "untrusted-payload", WorkflowID: fmt.Sprintf("run-%02d", i), TemporalRunID: "execution", DefinitionID: fmt.Sprintf("workflow-%02d", i), StartedAt: time.Now().UTC().Add(-2 * time.Hour).Format(time.RFC3339Nano), Status: "pending", Accounting: "pending", IsTest: i == 1}
+			e := usage.Entry{
+				ID:            uuid.NewString(),
+				TeamID:        "untrusted-payload",
+				WorkflowID:    fmt.Sprintf("run-%02d", i),
+				TemporalRunID: "execution",
+				DefinitionID:  fmt.Sprintf("workflow-%02d", i),
+				StartedAt:     time.Now().UTC().Add(-2 * time.Hour).Format(time.RFC3339Nano),
+				Status:        "pending",
+				Accounting:    "pending",
+				IsTest:        i == 1,
+			}
 			_, err = tenant.backend.BeginUsage(ctx, e)
 			require.NoError(t, err)
 			e.Status = "succeeded"
@@ -75,8 +103,13 @@ func newAnalyticsFixture(t *testing.T) analyticsFixture {
 	}
 	return analyticsFixture{g, d, users, org, team, private}
 }
+
 func (f analyticsFixture) call(token, query string) *httptest.ResponseRecorder {
-	r := httptest.NewRequest("GET", "/api/v1/studio/orgs/"+f.org+"/llm-analytics?period=1d"+query, nil)
+	r := httptest.NewRequest(
+		"GET",
+		"/api/v1/studio/orgs/"+f.org+"/llm-analytics?period=1d"+query,
+		nil,
+	)
 	if token != "" {
 		r.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -139,10 +172,29 @@ func TestLLMAnalyticsAuthorizationSortingAndPagination(t *testing.T) {
 	w = f.call("viewer", "&mode=production")
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &result))
 	require.Equal(t, 59, result.Summary.Requests)
-	for _, q := range []string{"&sort=bad", "&direction=bad", "&mode=bad", "&group=bad", "&page=-1", "&as_of=bad", "&as_of=2000-01-01T00:00:00Z"} {
+	for _, q := range []string{
+		"&sort=bad",
+		"&direction=bad",
+		"&mode=bad",
+		"&group=bad",
+		"&page=-1",
+		"&as_of=bad",
+		"&as_of=2000-01-01T00:00:00Z",
+	} {
 		require.Equal(t, 400, f.call("owner", q).Code, q)
 	}
-	require.NoError(t, f.d.SetMember(context.Background(), f.users["owner"], f.org, f.team, f.users["viewer"].Email, "", true))
+	require.NoError(
+		t,
+		f.d.SetMember(
+			context.Background(),
+			f.users["owner"],
+			f.org,
+			f.team,
+			f.users["viewer"].Email,
+			"",
+			true,
+		),
+	)
 	require.Equal(t, 403, f.call("viewer", "&team="+f.team).Code)
 	w = f.call("viewer", "")
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &result))
@@ -155,12 +207,16 @@ type failingAnalyticsStore struct{ store.Backend }
 func (b failingAnalyticsStore) QueryUsage(context.Context, usage.Filter) ([]usage.Entry, error) {
 	return nil, fmt.Errorf("database offline")
 }
+
 func TestLLMAnalyticsDoesNotReturnPartialTotals(t *testing.T) {
 	f := newAnalyticsFixture(t)
 	tenant, err := f.g.tenant(context.Background(), f.private)
 	require.NoError(t, err)
 	f.g.mu.Lock()
-	f.g.teams[f.private] = tenantServer{server: tenant.server, backend: failingAnalyticsStore{tenant.backend}}
+	f.g.teams[f.private] = tenantServer{
+		server:  tenant.server,
+		backend: failingAnalyticsStore{tenant.backend},
+	}
 	f.g.mu.Unlock()
 	w := f.call("owner", "")
 	require.Equal(t, 503, w.Code)
@@ -169,19 +225,29 @@ func TestLLMAnalyticsDoesNotReturnPartialTotals(t *testing.T) {
 
 type oversizedAnalyticsStore struct{ store.Backend }
 
-func (b oversizedAnalyticsStore) QueryUsage(_ context.Context, f usage.Filter) ([]usage.Entry, error) {
+func (b oversizedAnalyticsStore) QueryUsage(
+	_ context.Context,
+	f usage.Filter,
+) ([]usage.Entry, error) {
 	rows := make([]usage.Entry, f.Limit)
 	for i := range rows {
-		rows[i] = usage.Entry{ID: uuid.NewString(), StartedAt: time.Now().UTC().Add(-time.Hour).Format(time.RFC3339Nano)}
+		rows[i] = usage.Entry{
+			ID:        uuid.NewString(),
+			StartedAt: time.Now().UTC().Add(-time.Hour).Format(time.RFC3339Nano),
+		}
 	}
 	return rows, nil
 }
+
 func TestLLMAnalyticsRejectsOversizedReports(t *testing.T) {
 	f := newAnalyticsFixture(t)
 	tenant, err := f.g.tenant(context.Background(), f.team)
 	require.NoError(t, err)
 	f.g.mu.Lock()
-	f.g.teams[f.team] = tenantServer{server: tenant.server, backend: oversizedAnalyticsStore{tenant.backend}}
+	f.g.teams[f.team] = tenantServer{
+		server:  tenant.server,
+		backend: oversizedAnalyticsStore{tenant.backend},
+	}
 	f.g.mu.Unlock()
 	w := f.call("viewer", "")
 	require.Equal(t, 422, w.Code)
@@ -194,18 +260,36 @@ type revokingAnalyticsStore struct {
 	revoke func()
 }
 
-func (b revokingAnalyticsStore) QueryUsage(ctx context.Context, f usage.Filter) ([]usage.Entry, error) {
+func (b revokingAnalyticsStore) QueryUsage(
+	ctx context.Context,
+	f usage.Filter,
+) ([]usage.Entry, error) {
 	b.revoke()
 	return b.Backend.QueryUsage(ctx, f)
 }
+
 func TestLLMAnalyticsRevocationDuringRead(t *testing.T) {
 	f := newAnalyticsFixture(t)
 	tenant, err := f.g.tenant(context.Background(), f.team)
 	require.NoError(t, err)
 	f.g.mu.Lock()
-	f.g.teams[f.team] = tenantServer{server: tenant.server, backend: revokingAnalyticsStore{tenant.backend, func() {
-		require.NoError(t, f.d.SetMember(context.Background(), f.users["owner"], f.org, f.team, f.users["viewer"].Email, "", true))
-	}}}
+	f.g.teams[f.team] = tenantServer{
+		server: tenant.server,
+		backend: revokingAnalyticsStore{tenant.backend, func() {
+			require.NoError(
+				t,
+				f.d.SetMember(
+					context.Background(),
+					f.users["owner"],
+					f.org,
+					f.team,
+					f.users["viewer"].Email,
+					"",
+					true,
+				),
+			)
+		}},
+	}
 	f.g.mu.Unlock()
 	w := f.call("viewer", "")
 	require.Equal(t, 403, w.Code)

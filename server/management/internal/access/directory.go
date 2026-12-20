@@ -7,8 +7,10 @@ import (
 	"github.com/itsneel/runloom/management/internal/consumer"
 )
 
-var ErrForbidden = errors.New("permission denied")
-var ErrNotFound = errors.New("not found")
+var (
+	ErrForbidden = errors.New("permission denied")
+	ErrNotFound  = errors.New("not found")
+)
 
 type ValidationError struct{ Message string }
 

@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ESLint } from 'eslint';
@@ -103,31 +103,59 @@ function save(file, input, result) {
 }
 
 // Format the index or lint the pushed tree without reading unstaged Go edits.
-function checkGateway(paths, head) {
-  const dir = 'server/gateway';
-  const changed = paths.filter(
-    (file) => file.startsWith(dir + '/') && (head || file.endsWith('.go')),
+function checkGo(paths, head) {
+  const revision = head ?? git('write-tree').trim();
+  const dirs = new Set(
+    paths
+      .filter(
+        (file) =>
+          /^(?:server|tools|sdk|e2e)\/[^/]+\//.test(file) &&
+          !excluded.test(file) &&
+          (head || file.endsWith('.go')),
+      )
+      .map((file) => file.split('/').slice(0, 2).join('/')),
   );
-  if (!changed.length) return;
-  const tree = (head ?? git('write-tree').trim()) + ':' + dir;
-  if (spawnSync('git', ['cat-file', '-e', tree + '/.golangci.yml']).status !== 0) return;
-  const scope = mkdtempSync(join(tmpdir(), 'gateway-'));
+  for (const dir of dirs) {
+    if (spawnSync('git', ['cat-file', '-e', revision + ':' + dir + '/.golangci.yml']).status !== 0)
+      continue;
+    checkModule(dir, revision, paths, head);
+  }
+}
+
+function checkModule(dir, revision, paths, head) {
+  const temp = mkdtempSync(join(tmpdir(), 'runloom-go-'));
+  const scope = join(temp, dir);
   try {
-    const input = execFileSync('git', ['archive', '--format=tar.gz', tree], {
+    const sources = [dir];
+    if (head && dir === 'server/workflows') sources.push('server/api-docs/studio', 'spec');
+    if (head && dir === 'server/assistant') sources.push('spec/workflow.schema.json');
+    const input = execFileSync('git', ['archive', '--format=tar.gz', revision, '--', ...sources], {
       maxBuffer: 64 * 1024 * 1024,
     });
-    execFileSync('tar', ['-xzf', '-', '-C', scope], { input });
+    execFileSync('tar', ['-xzf', '-', '-C', temp], { input });
+    // Prepare ignored go:embed inputs from the pushed tree using the installed tooling.
+    if (head && dir === 'server/assistant')
+      copyFileSync(
+        join(temp, 'spec/workflow.schema.json'),
+        join(scope, 'internal/chat/workflow.schema.json'),
+      );
+    if (head && dir === 'server/workflows') {
+      const bundler = 'server/api-docs/bundle-studio.mjs';
+      copyFileSync(bundler, join(temp, bundler));
+      execFileSync(process.execPath, [join(temp, bundler)]);
+    }
     execFileSync('make', ['-C', dir, head ? 'quality' : 'format', 'SCOPE=' + scope], {
       stdio: 'inherit',
     });
     if (head) return;
-    for (const file of changed) {
+    for (const file of paths) {
+      if (!file.startsWith(dir + '/') || !file.endsWith('.go')) continue;
       const path = join(scope, file.slice(dir.length + 1));
       if (!excluded.test(file) && lstatSync(path, { throwIfNoEntry: false })?.isFile())
         save(file, git('cat-file', 'blob', ':' + file), readFileSync(path, 'utf8'));
     }
   } finally {
-    rmSync(scope, { recursive: true, force: true });
+    rmSync(temp, { recursive: true, force: true });
   }
 }
 
@@ -139,12 +167,12 @@ if (mode === 'push') {
       /^0+$/.test(base) || spawnSync('git', ['cat-file', '-e', base]).status !== 0
         ? files('ls-tree', '-r', '--name-only', '-z', head)
         : files('diff', '--name-only', '-z', '--diff-filter=ACMR', base, head);
-    checkGateway(paths, head);
+    checkGo(paths, head);
     for (const path of paths) await check(path, head);
   }
 } else if (mode === 'staged') {
   const paths = files('diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR');
-  checkGateway(paths);
+  checkGo(paths);
   for (const path of paths) await check(path, '');
 } else {
   for (const path of files('ls-files', '-z', '--cached', '--others', '--exclude-standard'))

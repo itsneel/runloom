@@ -14,13 +14,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"go.temporal.io/api/serviceerror"
+	"go.temporal.io/sdk/client"
+
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/runfailure"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/strictjson"
-	"go.temporal.io/api/serviceerror"
-	"go.temporal.io/sdk/client"
 )
 
 type Server struct {
@@ -58,7 +59,13 @@ func New(definitions store.Backend, temporalClient client.Client, taskQueue stri
 }
 
 func NewModules(modules store.Modules, temporalClient client.Client, taskQueue string) *Server {
-	server := &Server{modules: modules, temporal: temporalClient, taskQueue: taskQueue, mux: http.NewServeMux(), done: make(chan struct{})}
+	server := &Server{
+		modules:   modules,
+		temporal:  temporalClient,
+		taskQueue: taskQueue,
+		mux:       http.NewServeMux(),
+		done:      make(chan struct{}),
+	}
 	server.routes()
 	if temporalClient != nil {
 		go server.reconcileRuns()
@@ -91,7 +98,10 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/studio/prompts/preview", s.previewPrompt)
 	s.mux.HandleFunc("POST /api/v1/studio/prompts/test", s.testPrompt)
 	s.mux.HandleFunc("GET /api/v1/studio/environment", s.environment)
-	s.mux.HandleFunc("PUT /api/v1/studio/environment/{name}/private-access", s.privateVariableAccess)
+	s.mux.HandleFunc(
+		"PUT /api/v1/studio/environment/{name}/private-access",
+		s.privateVariableAccess,
+	)
 	s.mux.HandleFunc("PUT /api/v1/studio/environment/{name}", s.environment)
 	s.mux.HandleFunc("DELETE /api/v1/studio/environment/{name}", s.environment)
 	s.mux.HandleFunc("POST /api/v1/studio/variables", s.variableHints)
@@ -128,7 +138,10 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/studio/definitions/{id}/node-attribution", s.nodeAttribution)
 	s.mux.HandleFunc("GET /api/v1/studio/definitions/{id}/history", s.definitionHistory)
 	s.mux.HandleFunc("GET /api/v1/studio/definitions/{id}/commits/{commit}", s.getDefinitionCommit)
-	s.mux.HandleFunc("POST /api/v1/studio/definitions/{id}/commits/{commit}/restore", s.restoreDefinitionCommit)
+	s.mux.HandleFunc(
+		"POST /api/v1/studio/definitions/{id}/commits/{commit}/restore",
+		s.restoreDefinitionCommit,
+	)
 	s.mux.HandleFunc("POST /api/v1/studio/definitions/{id}/retire", s.retireDefinition)
 	s.mux.HandleFunc("POST /api/v1/studio/definitions/{id}/publish", s.publishDefinition)
 	s.mux.HandleFunc("POST /api/v1/studio/runs", s.startRun)
@@ -167,7 +180,16 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	if !healthy {
 		code = http.StatusServiceUnavailable
 	}
-	writeJSON(w, code, map[string]any{"status": status(healthy), "temporal": err == nil, "database": databaseOK, "database_driver": s.modules.Lifecycle.Driver()})
+	writeJSON(
+		w,
+		code,
+		map[string]any{
+			"status":          status(healthy),
+			"temporal":        err == nil,
+			"database":        databaseOK,
+			"database_driver": s.modules.Lifecycle.Driver(),
+		},
+	)
 }
 
 func (s *Server) catalog(w http.ResponseWriter, _ *http.Request) {
@@ -177,9 +199,38 @@ func (s *Server) catalog(w http.ResponseWriter, _ *http.Request) {
 			{"name": "runloom.echo", "description": "Return its input unchanged"},
 			{"name": "runloom.compose", "description": "Return a resolved message"},
 			{"name": "runloom.sum", "description": "Sum an array of numbers"},
-			{"name": "runloom.llm", "description": "Call the configured OpenAI-compatible language model provider"},
+			{
+				"name":        "runloom.llm",
+				"description": "Call the configured OpenAI-compatible language model provider",
+			},
 		},
-		"step_types":     []string{"transform", "collection", "merge", "foreach", "guard", "repeat", "fail", "integration", "file", "database", "http", "end", "code", "email", "activity", "llm", "decision", "subworkflow", "wait", "callback", "approval", "pause", "signal", "condition", "parallel"},
+		"step_types": []string{
+			"transform",
+			"collection",
+			"merge",
+			"foreach",
+			"guard",
+			"repeat",
+			"fail",
+			"integration",
+			"file",
+			"database",
+			"http",
+			"end",
+			"code",
+			"email",
+			"activity",
+			"llm",
+			"decision",
+			"subworkflow",
+			"wait",
+			"callback",
+			"approval",
+			"pause",
+			"signal",
+			"condition",
+			"parallel",
+		},
 		"trigger_types":  []string{"manual", "webhook"},
 		"workflow_kinds": []string{"main", "child"},
 	})
@@ -198,17 +249,31 @@ func (s *Server) validateDefinition(w http.ResponseWriter, r *http.Request) {
 	_ = json.Unmarshal(raw, &original)
 	invalid := func(err error) {
 		issues := definition.NodeIssues(original, func(step model.Step) (model.Step, error) {
-			probe := model.Definition{SchemaVersion: "1.0", ID: original.ID, Name: "Node diagnostics", Trigger: model.Trigger{Type: "manual"}, Steps: []model.Step{step}}
+			probe := model.Definition{
+				SchemaVersion: "1.0",
+				ID:            original.ID,
+				Name:          "Node diagnostics",
+				Trigger:       model.Trigger{Type: "manual"},
+				Steps:         []model.Step{step},
+			}
 			resolved, err := s.hydratePrompts(r, probe)
 			if err != nil {
 				return step, err
 			}
 			if step.Type == "subworkflow" {
-				_, err = definition.ResolveDraftDependencies(resolved, s.draftChildLookup(r, nil), nil)
+				_, err = definition.ResolveDraftDependencies(
+					resolved,
+					s.draftChildLookup(r, nil),
+					nil,
+				)
 			}
 			return resolved.Steps[0], err
 		})
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"detail": err.Error(), "issues": issues})
+		writeJSON(
+			w,
+			http.StatusUnprocessableEntity,
+			map[string]any{"detail": err.Error(), "issues": issues},
+		)
 	}
 	value, err = s.hydratePrompts(r, value)
 	if err != nil {
@@ -220,7 +285,11 @@ func (s *Server) validateDefinition(w http.ResponseWriter, r *http.Request) {
 		invalid(err)
 		return
 	}
-	if _, err := definition.ResolveDraftDependencies(value, s.draftChildLookup(r, nil), nil); err != nil {
+	if _, err := definition.ResolveDraftDependencies(
+		value,
+		s.draftChildLookup(r, nil),
+		nil,
+	); err != nil {
 		invalid(err)
 		return
 	}
@@ -267,7 +336,8 @@ func (s *Server) saveDefinition(w http.ResponseWriter, r *http.Request) {
 	}
 	var renames map[string]string
 	if raw := r.Header.Get("X-Runloom-Node-Renames"); raw != "" {
-		if len(raw) > 16384 || json.Unmarshal([]byte(raw), &renames) != nil || len(renames) > definition.MaxSteps {
+		if len(raw) > 16384 || json.Unmarshal([]byte(raw), &renames) != nil ||
+			len(renames) > definition.MaxSteps {
 			writeError(w, 422, fmt.Errorf("invalid node rename mapping"))
 			return
 		}
@@ -278,19 +348,53 @@ func (s *Server) saveDefinition(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	value, commit, err := s.modules.Catalog.CommitDraft(value, store.CommitMeta{Actor: actor, ActorName: actorDisplayName(r), Renames: renames, Message: requestCommitMessage(r, "Updated workflow")})
+	value, commit, err := s.modules.Catalog.CommitDraft(
+		value,
+		store.CommitMeta{
+			Actor:     actor,
+			ActorName: actorDisplayName(r),
+			Renames:   renames,
+			Message:   requestCommitMessage(r, "Updated workflow"),
+		},
+	)
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, err)
 		return
 	}
 	if catalog.WorkflowProject(value.ID) != projectID {
 		if err := s.modules.Projects.AssignProject(r.Context(), value.ID, projectID); err != nil {
-			writeError(w, http.StatusServiceUnavailable, fmt.Errorf("draft saved but project assignment failed; retry save"))
+			writeError(
+				w,
+				http.StatusServiceUnavailable,
+				fmt.Errorf("draft saved but project assignment failed; retry save"),
+			)
 			return
 		}
-		s.audit(store.AuditEvent{DefinitionID: value.ID, EventType: "definition.project_moved", Actor: actor, Payload: map[string]string{"from_project_id": catalog.WorkflowProject(value.ID), "project_id": projectID}})
+		s.audit(
+			store.AuditEvent{
+				DefinitionID: value.ID,
+				EventType:    "definition.project_moved",
+				Actor:        actor,
+				Payload: map[string]string{
+					"from_project_id": catalog.WorkflowProject(value.ID),
+					"project_id":      projectID,
+				},
+			},
+		)
 	}
-	s.audit(store.AuditEvent{DefinitionID: value.ID, EventType: "definition.draft_saved", Actor: actor, Payload: map[string]any{"name": value.Name, "commit_id": commit.CommitID, "sequence": commit.Sequence, "message": commit.Message}})
+	s.audit(
+		store.AuditEvent{
+			DefinitionID: value.ID,
+			EventType:    "definition.draft_saved",
+			Actor:        actor,
+			Payload: map[string]any{
+				"name":      value.Name,
+				"commit_id": commit.CommitID,
+				"sequence":  commit.Sequence,
+				"message":   commit.Message,
+			},
+		},
+	)
 	writeJSON(w, http.StatusOK, value)
 }
 
@@ -327,7 +431,11 @@ func (s *Server) getDefinition(w http.ResponseWriter, r *http.Request) {
 	if raw := r.URL.Query().Get("version"); raw != "" {
 		parsed, err := strconv.Atoi(raw)
 		if err != nil || parsed < 0 {
-			writeError(w, http.StatusBadRequest, fmt.Errorf("version must be a non-negative integer"))
+			writeError(
+				w,
+				http.StatusBadRequest,
+				fmt.Errorf("version must be a non-negative integer"),
+			)
 			return
 		}
 		version = &parsed
@@ -371,7 +479,19 @@ func (s *Server) definitionHistory(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 500, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"retired": summary.Retired, "schedule_pause_pending": summary.SchedulePausePending, "publishes": publishes, "definition_id": summary.ID, "latest_version": summary.LatestVersion, "published_versions": summary.PublishedVersions, "commits": commits})
+	writeJSON(
+		w,
+		http.StatusOK,
+		map[string]any{
+			"retired":                summary.Retired,
+			"schedule_pause_pending": summary.SchedulePausePending,
+			"publishes":              publishes,
+			"definition_id":          summary.ID,
+			"latest_version":         summary.LatestVersion,
+			"published_versions":     summary.PublishedVersions,
+			"commits":                commits,
+		},
+	)
 }
 
 func (s *Server) getDefinitionCommit(w http.ResponseWriter, r *http.Request) {
@@ -396,16 +516,35 @@ func (s *Server) restoreDefinitionCommit(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if len(body.Message) > 500 {
-		writeError(w, http.StatusUnprocessableEntity, fmt.Errorf("message must be at most 500 characters"))
+		writeError(
+			w,
+			http.StatusUnprocessableEntity,
+			fmt.Errorf("message must be at most 500 characters"),
+		)
 		return
 	}
 	actor := requestActor(r, "api-user")
-	value, commit, err := s.modules.Catalog.RestoreCommit(r.PathValue("id"), r.PathValue("commit"), store.CommitMeta{Actor: actor, ActorName: actorDisplayName(r), Message: body.Message})
+	value, commit, err := s.modules.Catalog.RestoreCommit(
+		r.PathValue("id"),
+		r.PathValue("commit"),
+		store.CommitMeta{Actor: actor, ActorName: actorDisplayName(r), Message: body.Message},
+	)
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	s.audit(store.AuditEvent{DefinitionID: value.ID, EventType: "definition.commit_restored", Actor: actor, Payload: map[string]any{"commit_id": commit.CommitID, "restored_from_commit_id": r.PathValue("commit"), "sequence": commit.Sequence}})
+	s.audit(
+		store.AuditEvent{
+			DefinitionID: value.ID,
+			EventType:    "definition.commit_restored",
+			Actor:        actor,
+			Payload: map[string]any{
+				"commit_id":               commit.CommitID,
+				"restored_from_commit_id": r.PathValue("commit"),
+				"sequence":                commit.Sequence,
+			},
+		},
+	)
 	writeJSON(w, http.StatusOK, value)
 }
 
@@ -413,8 +552,19 @@ func (s *Server) restoreDefinitionCommit(w http.ResponseWriter, r *http.Request)
 func runFilter(r *http.Request) (store.RunFilter, error) {
 	q := r.URL.Query()
 	filter := store.RunFilter{
-		Search: strings.TrimSpace(q.Get("search")), CustomTag: q.Get("custom_tag"), TagKey: q.Get("tag_key"), TagValue: q.Get("tag_value"),
-		DefinitionID: q.Get("definition_id"), Status: q.Get("status"), RunType: q.Get("run_type"), From: q.Get("from"), To: q.Get("to"),
+		Search: strings.TrimSpace(
+			q.Get("search"),
+		),
+		CustomTag: q.Get("custom_tag"),
+		TagKey:    q.Get("tag_key"),
+		TagValue:  q.Get("tag_value"),
+		DefinitionID: q.Get(
+			"definition_id",
+		),
+		Status:  q.Get("status"),
+		RunType: q.Get("run_type"),
+		From:    q.Get("from"),
+		To:      q.Get("to"),
 	}
 	if q.Has("custom_tag") && (len(q["custom_tag"]) != 1 || filter.CustomTag == "") {
 		return filter, errors.New("provide one non-empty custom_tag")
@@ -505,7 +655,11 @@ func (s *Server) listAudit(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	values, err := s.modules.Audits.ListAudit(r.URL.Query().Get("workflow_id"), r.URL.Query().Get("definition_id"), limit)
+	values, err := s.modules.Audits.ListAudit(
+		r.URL.Query().Get("workflow_id"),
+		r.URL.Query().Get("definition_id"),
+		limit,
+	)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
@@ -544,7 +698,14 @@ func (s *Server) retireDefinition(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, err)
 		return
 	}
-	s.audit(store.AuditEvent{DefinitionID: id, EventType: "definition.retired", Actor: requestActor(r, "api-user"), Payload: map[string]any{"through_version": *body.Through}})
+	s.audit(
+		store.AuditEvent{
+			DefinitionID: id,
+			EventType:    "definition.retired",
+			Actor:        requestActor(r, "api-user"),
+			Payload:      map[string]any{"through_version": *body.Through},
+		},
+	)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -580,7 +741,12 @@ func (s *Server) publishDefinition(w http.ResponseWriter, r *http.Request) {
 	s.publishDraftGraph(w, r, draft, message)
 }
 
-func (s *Server) publishDraftGraph(w http.ResponseWriter, r *http.Request, draft model.Definition, message string) {
+func (s *Server) publishDraftGraph(
+	w http.ResponseWriter,
+	r *http.Request,
+	draft model.Definition,
+	message string,
+) {
 	// The root is reserved by publishDefinition. Reserve each mutable child
 	// before reading it and keep the reservations until the parent is durable.
 	held := map[string]bool{draft.ID: true}
@@ -595,7 +761,12 @@ func (s *Server) publishDraftGraph(w http.ResponseWriter, r *http.Request, draft
 		if held[id] {
 			return nil
 		}
-		finish, err := s.modules.Projects.BeginDefinitionWrite(r.Context(), id, requestActor(r, "api-user"), "")
+		finish, err := s.modules.Projects.BeginDefinitionWrite(
+			r.Context(),
+			id,
+			requestActor(r, "api-user"),
+			"",
+		)
 		if err != nil {
 			lockedID = id
 			return err
@@ -605,7 +776,11 @@ func (s *Server) publishDraftGraph(w http.ResponseWriter, r *http.Request, draft
 		return nil
 	}
 	var children []model.Definition
-	_, err := definition.ResolveDraftDependencies(draft, s.draftChildLookup(r, reserve), func(d model.Definition) { children = append(children, d) })
+	_, err := definition.ResolveDraftDependencies(
+		draft,
+		s.draftChildLookup(r, reserve),
+		func(d model.Definition) { children = append(children, d) },
+	)
 	if err != nil {
 		if lockedID != "" {
 			s.editLockError(w, r, lockedID, err)
@@ -642,7 +817,12 @@ func (s *Server) publishDraftGraph(w http.ResponseWriter, r *http.Request, draft
 		}
 	}
 	actor := requestActor(r, "api-user")
-	meta := store.CommitMeta{Actor: actor, ActorName: actorDisplayName(r), Message: message, DraftChildVersions: map[string]int{}}
+	meta := store.CommitMeta{
+		Actor:              actor,
+		ActorName:          actorDisplayName(r),
+		Message:            message,
+		DraftChildVersions: map[string]int{},
+	}
 	var value model.Definition
 	for _, d := range append(children, draft) {
 		if _, ok := meta.DraftChildVersions[d.ID]; ok {
@@ -655,7 +835,14 @@ func (s *Server) publishDraftGraph(w http.ResponseWriter, r *http.Request, draft
 			return
 		}
 		if created {
-			s.audit(store.AuditEvent{DefinitionID: d.ID, EventType: "definition.published", Actor: actor, Payload: map[string]any{"version": value.Version}})
+			s.audit(
+				store.AuditEvent{
+					DefinitionID: d.ID,
+					EventType:    "definition.published",
+					Actor:        actor,
+					Payload:      map[string]any{"version": value.Version},
+				},
+			)
 		}
 		meta.DraftChildVersions[d.ID] = value.Version
 	}
@@ -690,7 +877,11 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 	}
 	workflowID = r.Header.Get("X-Runloom-Team") + "-" + workflowID
 	if len(workflowID) > 200 {
-		writeError(w, http.StatusUnprocessableEntity, fmt.Errorf("workflow_id must be at most 200 characters"))
+		writeError(
+			w,
+			http.StatusUnprocessableEntity,
+			fmt.Errorf("workflow_id must be at most 200 characters"),
+		)
 		return
 	}
 	runInput, err := s.prepareRun(r, value, body.Input)
@@ -699,17 +890,47 @@ func (s *Server) startRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tagRun(&runInput, workflowID, "manual", false)
-	run, err := s.temporal.ExecuteWorkflow(r.Context(), client.StartWorkflowOptions{ID: workflowID, TaskQueue: s.taskQueue, TypedSearchAttributes: runInput.Metadata.SearchAttributes()}, model.WorkflowType("RunloomWorkflow", runInput), runInput)
+	run, err := s.temporal.ExecuteWorkflow(
+		r.Context(),
+		client.StartWorkflowOptions{
+			ID:                    workflowID,
+			TaskQueue:             s.taskQueue,
+			TypedSearchAttributes: runInput.Metadata.SearchAttributes(),
+		},
+		model.WorkflowType("RunloomWorkflow", runInput),
+		runInput,
+	)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, fmt.Errorf("Temporal rejected the run: %w", err))
 		return
 	}
-	if err := s.recordStarted(store.RunRecord{Metadata: runInput.Metadata, WorkflowID: run.GetID(), TemporalRunID: run.GetRunID(), DefinitionID: value.ID, DefinitionVersion: value.Version, TriggerType: "manual", Input: body.Input, TemporalStatus: "running"}, requestActor(r, "api-user")); err != nil {
+	if err := s.recordStarted(
+		store.RunRecord{
+			Metadata:          runInput.Metadata,
+			WorkflowID:        run.GetID(),
+			TemporalRunID:     run.GetRunID(),
+			DefinitionID:      value.ID,
+			DefinitionVersion: value.Version,
+			TriggerType:       "manual",
+			Input:             body.Input,
+			TemporalStatus:    "running",
+		},
+		requestActor(r, "api-user"),
+	); err != nil {
 		_ = s.temporal.CancelWorkflow(r.Context(), run.GetID(), run.GetRunID())
 		writeError(w, http.StatusServiceUnavailable, fmt.Errorf("persist run start: %w", err))
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"workflow_id": run.GetID(), "run_id": run.GetRunID(), "definition_id": value.ID, "definition_version": value.Version})
+	writeJSON(
+		w,
+		http.StatusCreated,
+		map[string]any{
+			"workflow_id":        run.GetID(),
+			"run_id":             run.GetRunID(),
+			"definition_id":      value.ID,
+			"definition_version": value.Version,
+		},
+	)
 }
 
 func (s *Server) getRun(w http.ResponseWriter, r *http.Request) {
@@ -720,8 +941,25 @@ func (s *Server) getRun(w http.ResponseWriter, r *http.Request) {
 		writeTemporalError(w, err)
 		return
 	}
-	if changed, updateErr := s.modules.Runs.ObserveRun(r.Context(), id, snapshot.TemporalStatus, snapshot.State, observed); updateErr == nil && changed {
-		s.audit(store.AuditEvent{WorkflowID: id, EventType: "workflow.status_changed", Actor: "system", Payload: map[string]any{"temporal_status": snapshot.TemporalStatus, "state": snapshot.State}})
+	if changed, updateErr := s.modules.Runs.ObserveRun(
+		r.Context(),
+		id,
+		snapshot.TemporalStatus,
+		snapshot.State,
+		observed,
+	); updateErr == nil &&
+		changed {
+		s.audit(
+			store.AuditEvent{
+				WorkflowID: id,
+				EventType:  "workflow.status_changed",
+				Actor:      "system",
+				Payload: map[string]any{
+					"temporal_status": snapshot.TemporalStatus,
+					"state":           snapshot.State,
+				},
+			},
+		)
 	}
 	if snapshot.TemporalStatus == "failed" {
 		failure := s.failedRun(r.Context(), id, snapshot.RunID)
@@ -754,8 +992,15 @@ func (s *Server) snapshotRun(ctx context.Context, id string) (runSnapshot, error
 			state = &value
 		}
 	}
-	temporalStatus := strings.ToLower(strings.TrimPrefix(info.GetStatus().String(), "WORKFLOW_EXECUTION_STATUS_"))
-	return runSnapshot{WorkflowID: id, RunID: runID, TemporalStatus: temporalStatus, State: state}, nil
+	temporalStatus := strings.ToLower(
+		strings.TrimPrefix(info.GetStatus().String(), "WORKFLOW_EXECUTION_STATUS_"),
+	)
+	return runSnapshot{
+		WorkflowID:     id,
+		RunID:          runID,
+		TemporalStatus: temporalStatus,
+		State:          state,
+	}, nil
 }
 
 func (s *Server) reconcileRuns() {
@@ -798,8 +1043,23 @@ func (s *Server) reconcileRuns() {
 				continue
 			}
 			status, state := snapshot.TemporalStatus, snapshot.State
-			if changed, updateErr := s.modules.Runs.ObserveRun(context.Background(), run.WorkflowID, status, state, observed); updateErr == nil && changed {
-				s.audit(store.AuditEvent{WorkflowID: run.WorkflowID, DefinitionID: run.DefinitionID, EventType: "workflow.status_changed", Actor: "system", Payload: map[string]any{"temporal_status": status, "state": state}})
+			if changed, updateErr := s.modules.Runs.ObserveRun(
+				context.Background(),
+				run.WorkflowID,
+				status,
+				state,
+				observed,
+			); updateErr == nil &&
+				changed {
+				s.audit(
+					store.AuditEvent{
+						WorkflowID:   run.WorkflowID,
+						DefinitionID: run.DefinitionID,
+						EventType:    "workflow.status_changed",
+						Actor:        "system",
+						Payload:      map[string]any{"temporal_status": status, "state": state},
+					},
+				)
 			}
 		}
 	}
@@ -821,7 +1081,12 @@ func (s *Server) getRunHistory(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("trace") == "true" && record.TemporalRunID != "" {
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 		defer cancel()
-		if encoded, err := s.temporal.QueryWorkflow(ctx, id, record.TemporalRunID, "execution_trace"); err == nil {
+		if encoded, err := s.temporal.QueryWorkflow(
+			ctx,
+			id,
+			record.TemporalRunID,
+			"execution_trace",
+		); err == nil {
 			var trace model.ExecutionTrace
 			if encoded.Get(&trace) == nil && trace.Nodes != nil {
 				response["trace"] = trace
@@ -837,16 +1102,32 @@ func (s *Server) approveRun(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, err)
 		return
 	}
-	if decision.File != nil || decision.Values != nil || decision.StepID == "" || len(decision.Comment) > 2000 || len(decision.Actor) > 200 {
+	if decision.File != nil || decision.Values != nil || decision.StepID == "" ||
+		len(decision.Comment) > 2000 ||
+		len(decision.Actor) > 200 {
 		writeError(w, http.StatusUnprocessableEntity, fmt.Errorf("approval fields are invalid"))
 		return
 	}
 	decision.Actor = requestActor(r, "api-user")
-	if err := s.temporal.SignalWorkflow(r.Context(), r.PathValue("id"), "", "approval", decision); err != nil {
+	if err := s.temporal.SignalWorkflow(
+		r.Context(),
+		r.PathValue("id"),
+		"",
+		"approval",
+		decision,
+	); err != nil {
 		writeTemporalError(w, err)
 		return
 	}
-	s.audit(store.AuditEvent{WorkflowID: r.PathValue("id"), EventType: "approval.received", StepID: decision.StepID, Actor: requestActor(r, "api-user"), Payload: map[string]any{"approved": decision.Approved, "comment": decision.Comment}})
+	s.audit(
+		store.AuditEvent{
+			WorkflowID: r.PathValue("id"),
+			EventType:  "approval.received",
+			StepID:     decision.StepID,
+			Actor:      requestActor(r, "api-user"),
+			Payload:    map[string]any{"approved": decision.Approved, "comment": decision.Comment},
+		},
+	)
 	writeJSON(w, http.StatusOK, map[string]bool{"accepted": true})
 }
 
@@ -865,7 +1146,14 @@ func (s *Server) allowJSONCallback(w http.ResponseWriter, r *http.Request, step 
 		return false
 	}
 	if requiresCallbackFiles(state, step) {
-		writeError(w, http.StatusUnprocessableEntity, errors.New("This callback requires uploaded files. Use the consumer callback upload API with the service account that started this run."))
+		writeError(
+			w,
+			http.StatusUnprocessableEntity,
+			errors.New(
+				"This callback requires uploaded files. Use the consumer callback upload "+
+					"API with the service account that started this run.",
+			),
+		)
 		return false
 	}
 	return true
@@ -881,15 +1169,33 @@ func (s *Server) publicCallback(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, fmt.Errorf("actor is invalid"))
 		return
 	}
-	event := model.WorkflowEvent{StepID: r.PathValue("step"), Payload: body.Payload, Actor: requestActor(r, "api-user")}
+	event := model.WorkflowEvent{
+		StepID:  r.PathValue("step"),
+		Payload: body.Payload,
+		Actor:   requestActor(r, "api-user"),
+	}
 	if !s.allowJSONCallback(w, r, event.StepID) {
 		return
 	}
-	if err := s.temporal.SignalWorkflow(r.Context(), r.PathValue("id"), "", "callback", event); err != nil {
+	if err := s.temporal.SignalWorkflow(
+		r.Context(),
+		r.PathValue("id"),
+		"",
+		"callback",
+		event,
+	); err != nil {
 		writeTemporalError(w, err)
 		return
 	}
-	s.audit(store.AuditEvent{WorkflowID: r.PathValue("id"), EventType: "callback.received", StepID: event.StepID, Actor: actor(event.Actor, requestActor(r, "api-user")), Payload: event.Payload})
+	s.audit(
+		store.AuditEvent{
+			WorkflowID: r.PathValue("id"),
+			EventType:  "callback.received",
+			StepID:     event.StepID,
+			Actor:      actor(event.Actor, requestActor(r, "api-user")),
+			Payload:    event.Payload,
+		},
+	)
 	writeJSON(w, http.StatusOK, map[string]bool{"accepted": true})
 }
 
@@ -919,8 +1225,13 @@ func (s *Server) signalRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.PathValue("signal")
-	if slices.Contains(state.ExternalSignals, name) || state.SignalHandlers[name].ExternalOnly || state.WaitingSignals[name].ExternalOnly {
-		writeError(w, 403, fmt.Errorf("external only: send this signal through the owning service account"))
+	if slices.Contains(state.ExternalSignals, name) || state.SignalHandlers[name].ExternalOnly ||
+		state.WaitingSignals[name].ExternalOnly {
+		writeError(
+			w,
+			403,
+			fmt.Errorf("external only: send this signal through the owning service account"),
+		)
 		return
 	}
 	if handler, known := state.SignalHandlers[r.PathValue("signal")]; known {
@@ -953,12 +1264,31 @@ func (s *Server) signalRun(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	event := model.WorkflowEvent{EventID: body.EventID, SignalName: r.PathValue("signal"), Payload: body.Payload, Actor: requestActor(r, "api-user")}
-	if err := s.temporal.SignalWorkflow(r.Context(), r.PathValue("id"), "", "signal", event); err != nil {
+	event := model.WorkflowEvent{
+		EventID:    body.EventID,
+		SignalName: r.PathValue("signal"),
+		Payload:    body.Payload,
+		Actor:      requestActor(r, "api-user"),
+	}
+	if err := s.temporal.SignalWorkflow(
+		r.Context(),
+		r.PathValue("id"),
+		"",
+		"signal",
+		event,
+	); err != nil {
 		writeTemporalError(w, err)
 		return
 	}
-	s.audit(store.AuditEvent{WorkflowID: r.PathValue("id"), EventType: "signal.received", StepID: event.SignalName, Actor: actor(event.Actor, requestActor(r, "api-user")), Payload: event.Payload})
+	s.audit(
+		store.AuditEvent{
+			WorkflowID: r.PathValue("id"),
+			EventType:  "signal.received",
+			StepID:     event.SignalName,
+			Actor:      actor(event.Actor, requestActor(r, "api-user")),
+			Payload:    event.Payload,
+		},
+	)
 	writeJSON(w, http.StatusOK, map[string]bool{"accepted": true})
 }
 
@@ -980,7 +1310,13 @@ func (s *Server) signalEvent(w http.ResponseWriter, r *http.Request, signalName 
 	if signalName == "callback" && !s.allowJSONCallback(w, r, event.StepID) {
 		return
 	}
-	if err := s.temporal.SignalWorkflow(r.Context(), r.PathValue("id"), "", signalName, event); err != nil {
+	if err := s.temporal.SignalWorkflow(
+		r.Context(),
+		r.PathValue("id"),
+		"",
+		signalName,
+		event,
+	); err != nil {
 		writeTemporalError(w, err)
 		return
 	}
@@ -990,7 +1326,15 @@ func (s *Server) signalEvent(w http.ResponseWriter, r *http.Request, signalName 
 	} else if signalName == "callback" {
 		eventType = "callback.received"
 	}
-	s.audit(store.AuditEvent{WorkflowID: r.PathValue("id"), EventType: eventType, StepID: event.StepID, Actor: actor(event.Actor, requestActor(r, "api-user")), Payload: event.Payload})
+	s.audit(
+		store.AuditEvent{
+			WorkflowID: r.PathValue("id"),
+			EventType:  eventType,
+			StepID:     event.StepID,
+			Actor:      actor(event.Actor, requestActor(r, "api-user")),
+			Payload:    event.Payload,
+		},
+	)
 	writeJSON(w, http.StatusOK, map[string]bool{"accepted": true})
 }
 
@@ -999,7 +1343,14 @@ func (s *Server) cancelRun(w http.ResponseWriter, r *http.Request) {
 		writeTemporalError(w, err)
 		return
 	}
-	s.audit(store.AuditEvent{WorkflowID: r.PathValue("id"), EventType: "workflow.cancel_requested", Actor: requestActor(r, "api-user"), Payload: map[string]any{}})
+	s.audit(
+		store.AuditEvent{
+			WorkflowID: r.PathValue("id"),
+			EventType:  "workflow.cancel_requested",
+			Actor:      requestActor(r, "api-user"),
+			Payload:    map[string]any{},
+		},
+	)
 	writeJSON(w, http.StatusOK, map[string]bool{"cancelled": true})
 }
 
@@ -1015,7 +1366,11 @@ func (s *Server) webhookRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if value.Kind == "child" {
-		writeError(w, http.StatusUnprocessableEntity, fmt.Errorf("child workflows can only be started by a parent workflow"))
+		writeError(
+			w,
+			http.StatusUnprocessableEntity,
+			fmt.Errorf("child workflows can only be started by a parent workflow"),
+		)
 		return
 	}
 	if value.Trigger.Type != "webhook" || value.Trigger.Path != r.PathValue("path") {
@@ -1033,24 +1388,70 @@ func (s *Server) webhookRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tagRun(&runInput, workflowID, "webhook", false)
-	run, err := s.temporal.ExecuteWorkflow(r.Context(), client.StartWorkflowOptions{ID: workflowID, TaskQueue: s.taskQueue, TypedSearchAttributes: runInput.Metadata.SearchAttributes()}, model.WorkflowType("RunloomWorkflow", runInput), runInput)
+	run, err := s.temporal.ExecuteWorkflow(
+		r.Context(),
+		client.StartWorkflowOptions{
+			ID:                    workflowID,
+			TaskQueue:             s.taskQueue,
+			TypedSearchAttributes: runInput.Metadata.SearchAttributes(),
+		},
+		model.WorkflowType("RunloomWorkflow", runInput),
+		runInput,
+	)
 	if err != nil {
-		writeError(w, http.StatusBadGateway, fmt.Errorf("Temporal rejected the webhook run: %w", err))
+		writeError(
+			w,
+			http.StatusBadGateway,
+			fmt.Errorf("Temporal rejected the webhook run: %w", err),
+		)
 		return
 	}
-	if err := s.recordStarted(store.RunRecord{Metadata: runInput.Metadata, WorkflowID: run.GetID(), TemporalRunID: run.GetRunID(), DefinitionID: value.ID, DefinitionVersion: value.Version, TriggerType: "webhook", Input: input, TemporalStatus: "running"}, requestActor(r, "webhook")); err != nil {
+	if err := s.recordStarted(
+		store.RunRecord{
+			Metadata:          runInput.Metadata,
+			WorkflowID:        run.GetID(),
+			TemporalRunID:     run.GetRunID(),
+			DefinitionID:      value.ID,
+			DefinitionVersion: value.Version,
+			TriggerType:       "webhook",
+			Input:             input,
+			TemporalStatus:    "running",
+		},
+		requestActor(r, "webhook"),
+	); err != nil {
 		_ = s.temporal.CancelWorkflow(r.Context(), run.GetID(), run.GetRunID())
 		writeError(w, http.StatusServiceUnavailable, fmt.Errorf("persist run start: %w", err))
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"accepted": true, "workflow_id": run.GetID(), "run_id": run.GetRunID(), "definition_id": value.ID, "definition_version": value.Version})
+	writeJSON(
+		w,
+		http.StatusCreated,
+		map[string]any{
+			"accepted":           true,
+			"workflow_id":        run.GetID(),
+			"run_id":             run.GetRunID(),
+			"definition_id":      value.ID,
+			"definition_version": value.Version,
+		},
+	)
 }
 
 func (s *Server) recordStarted(value store.RunRecord, auditActor string) error {
 	if _, err := s.modules.Runs.RecordRunStart(value); err != nil {
 		return err
 	}
-	_, err := s.modules.Audits.AppendAudit(store.AuditEvent{WorkflowID: value.WorkflowID, DefinitionID: value.DefinitionID, EventType: "workflow.started", Actor: auditActor, Payload: map[string]any{"definition_version": value.DefinitionVersion, "trigger_type": value.TriggerType}})
+	_, err := s.modules.Audits.AppendAudit(
+		store.AuditEvent{
+			WorkflowID:   value.WorkflowID,
+			DefinitionID: value.DefinitionID,
+			EventType:    "workflow.started",
+			Actor:        auditActor,
+			Payload: map[string]any{
+				"definition_version": value.DefinitionVersion,
+				"trigger_type":       value.TriggerType,
+			},
+		},
+	)
 	return err
 }
 
@@ -1138,7 +1539,11 @@ func parseLimit(w http.ResponseWriter, r *http.Request, fallback, maximum int) (
 	if raw := r.URL.Query().Get("limit"); raw != "" {
 		value, err := strconv.Atoi(raw)
 		if err != nil || value < 1 || value > maximum {
-			writeError(w, http.StatusUnprocessableEntity, fmt.Errorf("limit must be from 1 through %d", maximum))
+			writeError(
+				w,
+				http.StatusUnprocessableEntity,
+				fmt.Errorf("limit must be from 1 through %d", maximum),
+			)
 			return 0, false
 		}
 		limit = value
@@ -1186,7 +1591,12 @@ func runStatusFinished(value string) bool {
 
 func withSecurityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'")
+		w.Header().
+			Set(
+				"Content-Security-Policy",
+				"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' "+
+					"'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'",
+			)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		next.ServeHTTP(w, r)

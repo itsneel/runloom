@@ -42,7 +42,10 @@ func correlate(next http.Handler, gateway bool) http.Handler {
 		id := ""
 		// A public gateway starts a new chain. Direct service ingress accepts
 		// only canonical IDs; these remain untrusted diagnostic metadata.
-		if values := r.Header.Values(RequestIDHeader); !gateway && len(values) == 1 && validRequestID(values[0]) {
+		if values := r.Header.Values(
+			RequestIDHeader,
+		); !gateway && len(values) == 1 &&
+			validRequestID(values[0]) {
 			id = values[0]
 		}
 		if id == "" {

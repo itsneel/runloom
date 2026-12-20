@@ -2,14 +2,32 @@ package definition
 
 import (
 	"encoding/json"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestEnvironmentPathsAcrossHandlersAndChildren(t *testing.T) {
-	child := model.Definition{Steps: []model.Step{{Branches: []model.Branch{{Steps: []model.Step{{With: map[string]any{"nested": []any{"${env.CHILD}"}}}}}}}}}
-	d := model.Definition{Output: "${env}", Steps: []model.Step{{Code: &model.JavaScriptCode{Source: "return '${env.LOCAL}'"}}}, SignalHandlers: []model.SignalHandler{{Steps: []model.Step{{Then: []model.Step{{Prompt: "Approve ${env.REVIEW.team}?"}}}}}}}
+	child := model.Definition{
+		Steps: []model.Step{
+			{
+				Branches: []model.Branch{
+					{Steps: []model.Step{{With: map[string]any{"nested": []any{"${env.CHILD}"}}}}},
+				},
+			},
+		},
+	}
+	d := model.Definition{
+		Output: "${env}",
+		Steps: []model.Step{
+			{Code: &model.JavaScriptCode{Source: "return '${env.LOCAL}'"}},
+		},
+		SignalHandlers: []model.SignalHandler{
+			{Steps: []model.Step{{Then: []model.Step{{Prompt: "Approve ${env.REVIEW.team}?"}}}}},
+		},
+	}
 	req := EnvironmentRequest(d, map[string]model.Definition{"child": child})
 	require.Equal(t, []string{"env", "env.CHILD", "env.REVIEW.team"}, req.Paths)
 	req.MaxBytes = 1024
@@ -28,12 +46,18 @@ func TestEnvironmentPathsAcrossHandlersAndChildren(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(raw), `"env":{}`)
 }
+
 func TestEnvironmentHTTPBaseAndPath(t *testing.T) {
 	h := model.HTTPRequest{Method: "GET", URL: "${env.BASE}/orders/${input.id}"}
 	require.NoError(t, ValidateHTTPTemplate(&h))
 	req := EnvironmentRequest(model.Definition{Steps: []model.Step{{HTTP: &h}}}, nil)
 	req.MaxBytes = 1024
-	for _, bad := range []any{false, "http://example.com", "https://example.com:1234", "https://example.com/${input.path}"} {
+	for _, bad := range []any{
+		false,
+		"http://example.com",
+		"https://example.com:1234",
+		"https://example.com/${input.path}",
+	} {
 		_, err := SnapshotEnvironment(*req, map[string]any{"BASE": bad})
 		require.ErrorContains(t, err, "env.BASE")
 	}
@@ -45,7 +69,11 @@ func TestEnvironmentHTTPBaseAndPath(t *testing.T) {
 	require.Error(t, ValidateHTTP(&h))
 	h.URL = u.(string)
 	require.NoError(t, ValidateHTTP(&h))
-	for _, invalid := range []string{"${input.base}/orders", "${env.BASE}.example.com", "https://${env.HOST}/orders"} {
+	for _, invalid := range []string{
+		"${input.base}/orders",
+		"${env.BASE}.example.com",
+		"https://${env.HOST}/orders",
+	} {
 		h.URL = invalid
 		require.Error(t, ValidateHTTPTemplate(&h))
 	}

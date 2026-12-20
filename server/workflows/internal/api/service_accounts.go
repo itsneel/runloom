@@ -11,13 +11,24 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/consumer"
 )
 
 func accountEvent(s *access.State, a consumer.Account, actor, action string) {
-	s.Events = append(s.Events, access.Event{OrgID: a.OrgID, Actor: actor, Action: action, Target: a.ClientID, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+	s.Events = append(
+		s.Events,
+		access.Event{
+			OrgID:     a.OrgID,
+			Actor:     actor,
+			Action:    action,
+			Target:    a.ClientID,
+			CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+		},
+	)
 }
+
 func newClientSecret() (string, error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
@@ -25,6 +36,7 @@ func newClientSecret() (string, error) {
 	}
 	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
+
 func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := principal(r)
@@ -90,7 +102,13 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 			for _, version := range grant.Versions {
 				d, err := tenant.backend.Get(grant.DefinitionID, &version)
 				if err != nil || d.Kind == "child" {
-					writeError(w, 422, fmt.Errorf("grants must reference an available main workflow version in this team"))
+					writeError(
+						w,
+						422,
+						fmt.Errorf(
+							"grants must reference an available main workflow version in this team",
+						),
+					)
 					return
 				}
 			}
@@ -104,15 +122,28 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		policy.ApplyRunDataDefaults(nil)
-		a := consumer.Account{Policy: policy, ClientID: "runloom-sa-" + uuid.NewString(), OrgID: org, TeamID: team, Generation: uuid.NewString(), Status: "provisioning", CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)}
+		a := consumer.Account{
+			Policy:     policy,
+			ClientID:   "runloom-sa-" + uuid.NewString(),
+			OrgID:      org,
+			TeamID:     team,
+			Generation: uuid.NewString(),
+			Status:     "provisioning",
+			CreatedAt:  time.Now().UTC().Format(time.RFC3339Nano),
+		}
 		err = g.Directory.UpdateModule(ctx, "consumers", func(s *access.State) error {
 			_, role := access.TeamRole(*s, team, u.ID)
 			if role != "admin" {
 				return access.ErrForbidden
 			}
-			if err := access.CheckCredentialLimit("RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM", "service accounts", s.ServiceAccounts, func(existing consumer.Account) bool {
-				return existing.TeamID == team && existing.Status != "revoked"
-			}); err != nil {
+			if err := access.CheckCredentialLimit(
+				"RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM",
+				"service accounts",
+				s.ServiceAccounts,
+				func(existing consumer.Account) bool {
+					return existing.TeamID == team && existing.Status != "revoked"
+				},
+			); err != nil {
 				return err
 			}
 			s.ServiceAccounts[a.ClientID] = a
@@ -123,7 +154,13 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 			accessError(w, err)
 			return
 		}
-		providerID, subject, providerErr := g.ConsumerProvider.Create(ctx, a.ClientID, a.Generation, secret, a.Scopes)
+		providerID, subject, providerErr := g.ConsumerProvider.Create(
+			ctx,
+			a.ClientID,
+			a.Generation,
+			secret,
+			a.Scopes,
+		)
 		err = g.Directory.UpdateModule(ctx, "consumers", func(s *access.State) error {
 			current := s.ServiceAccounts[a.ClientID]
 			if current.Status != "provisioning" {
@@ -139,10 +176,21 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 			return nil
 		})
 		if providerErr != nil || err != nil {
-			writeError(w, 503, fmt.Errorf("service account provisioning incomplete; revoke this account and create a new one"))
+			writeError(
+				w,
+				503,
+				fmt.Errorf(
+					"service account provisioning incomplete; revoke this account and "+
+						"create a new one",
+				),
+			)
 			return
 		}
-		writeJSON(w, 201, map[string]any{"account": a, "client_id": a.ClientID, "client_secret": secret})
+		writeJSON(
+			w,
+			201,
+			map[string]any{"account": a, "client_id": a.ClientID, "client_secret": secret},
+		)
 		return
 	}
 	a, ok := state.ServiceAccounts[id]
@@ -151,7 +199,10 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "PUT" {
-		scopesImmutable := errors.New("scopes cannot be changed after creation; create a new service account to use different scopes")
+		scopesImmutable := errors.New(
+			"scopes cannot be changed after creation; create a new service account to use " +
+				"different scopes",
+		)
 		err = g.Directory.UpdateModule(ctx, "consumers", func(s *access.State) error {
 			current := s.ServiceAccounts[id]
 			_, role := access.TeamRole(*s, team, u.ID)
@@ -204,8 +255,10 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 		if role != "admin" {
 			return access.ErrForbidden
 		}
-		staleRotation := current.Status == "rotating" && time.Since(current.OperationAt) > time.Minute
-		if current.ProviderID == "" || current.Subject == "" || (current.Status != "active" && current.Status != "rotation_failed" && !staleRotation) {
+		staleRotation := current.Status == "rotating" &&
+			time.Since(current.OperationAt) > time.Minute
+		if current.ProviderID == "" || current.Subject == "" ||
+			(current.Status != "active" && current.Status != "rotation_failed" && !staleRotation) {
 			return &access.ValidationError{Message: "account is not ready for rotation"}
 		}
 		current.Generation = generation
@@ -238,10 +291,20 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, fmt.Errorf("rotation incomplete; account is blocked, retry rotation"))
 		return
 	}
-	writeJSON(w, 200, map[string]any{"account": a, "client_id": a.ClientID, "client_secret": secret})
+	writeJSON(
+		w,
+		200,
+		map[string]any{"account": a, "client_id": a.ClientID, "client_secret": secret},
+	)
 }
 
-func (g *Gateway) revokeServiceAccount(w http.ResponseWriter, r *http.Request, account consumer.Account, actor string, retry bool) {
+func (g *Gateway) revokeServiceAccount(
+	w http.ResponseWriter,
+	r *http.Request,
+	account consumer.Account,
+	actor string,
+	retry bool,
+) {
 	ctx := r.Context()
 	conflict := errors.New("service account has already been revoked")
 	if retry {
@@ -286,10 +349,12 @@ func (g *Gateway) revokeServiceAccount(w http.ResponseWriter, r *http.Request, a
 		accessError(w, err)
 		return
 	}
-	disabled := account.ProviderID == "" || g.ConsumerProvider.Disable(ctx, account.ProviderID) == nil
+	disabled := account.ProviderID == "" ||
+		g.ConsumerProvider.Disable(ctx, account.ProviderID) == nil
 	err = g.Directory.UpdateModule(ctx, "consumers", func(s *access.State) error {
 		current := s.ServiceAccounts[account.ClientID]
-		if current.Status != "revoking" || !current.OperationAt.Equal(started) || current.Generation != account.Generation {
+		if current.Status != "revoking" || !current.OperationAt.Equal(started) ||
+			current.Generation != account.Generation {
 			return conflict
 		}
 		current.Status = "revoked"

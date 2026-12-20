@@ -27,7 +27,8 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 		accessError(w, access.ErrForbidden)
 		return
 	}
-	if role != "admin" && (r.Method == http.MethodDelete || (r.Method == http.MethodPut && role != "editor")) {
+	if role != "admin" &&
+		(r.Method == http.MethodDelete || (r.Method == http.MethodPut && role != "editor")) {
 		accessError(w, access.ErrForbidden)
 		return
 	}
@@ -43,7 +44,10 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		sort.Slice(items, func(i, j int) bool { return items[i].Name < items[j].Name })
-		databases, err := teamCredentialUsage("RUNLOOM_MAX_DATABASE_CONNECTIONS_PER_TEAM", len(items)-slackCount)
+		databases, err := teamCredentialUsage(
+			"RUNLOOM_MAX_DATABASE_CONNECTIONS_PER_TEAM",
+			len(items)-slackCount,
+		)
 		if err != nil {
 			accessError(w, err)
 			return
@@ -53,7 +57,15 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 			accessError(w, err)
 			return
 		}
-		writeJSON(w, 200, map[string]any{"configured": g.Secrets != nil, "items": items, "usage": map[string]credentialUsage{"databases": databases, "slack": slack}})
+		writeJSON(
+			w,
+			200,
+			map[string]any{
+				"configured": g.Secrets != nil,
+				"items":      items,
+				"usage":      map[string]credentialUsage{"databases": databases, "slack": slack},
+			},
+		)
 		return
 	}
 	if g.Secrets == nil {
@@ -85,14 +97,28 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 			if _, ok := s.Connections[key]; !ok {
 				return access.ErrNotFound
 			}
-			if grant, ok := configaccess.Current(r.Context()); ok && grant.Machine && s.Connections[key].Connection.OAuth != nil {
+			if grant, ok := configaccess.Current(
+				r.Context(),
+			); ok && grant.Machine &&
+				s.Connections[key].Connection.OAuth != nil {
 				return access.ErrForbidden
 			}
 			if len(s.Connections[key].Documents) > 0 {
-				return &access.ValidationError{Message: "remove knowledge documents before deleting this connection"}
+				return &access.ValidationError{
+					Message: "remove knowledge documents before deleting this connection",
+				}
 			}
 			delete(s.Connections, key)
-			s.Events = append(s.Events, access.Event{OrgID: org, Actor: u.ID, Action: "connection.deleted", Target: key, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+			s.Events = append(
+				s.Events,
+				access.Event{
+					OrgID:     org,
+					Actor:     u.ID,
+					Action:    "connection.deleted",
+					Target:    key,
+					CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+				},
+			)
 			return nil
 		})
 	default:
@@ -124,7 +150,9 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 			defer cancel()
-			caller := activities.HTTP{SlackConnections: activities.SlackCredentials{Vault: g.Secrets}}
+			caller := activities.HTTP{
+				SlackConnections: activities.SlackCredentials{Vault: g.Secrets},
+			}
 			err = caller.TestSlack(ctx, team, id)
 			break
 		}

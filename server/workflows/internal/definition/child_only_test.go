@@ -1,13 +1,20 @@
 package definition
 
 import (
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestWorkflowKinds(t *testing.T) {
-	value := model.Definition{SchemaVersion: "1.0", ID: "example", Name: "Example", Steps: []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo"}}}
+	value := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "example",
+		Name:          "Example",
+		Steps:         []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo"}},
+	}
 	normalized, err := Normalize(value)
 	require.NoError(t, err)
 	require.Equal(t, "main", normalized.Kind)
@@ -21,7 +28,13 @@ func TestWorkflowKinds(t *testing.T) {
 	value.Kind = "main"
 	normalized, err = Normalize(value)
 	require.NoError(t, err)
-	parent := dependencyDefinition("parent", model.Step{ID: "call", Type: "subworkflow", DefinitionID: value.ID, Version: 1})
-	_, err = ResolveDependencies(parent, func(string, *int) (model.Definition, error) { return normalized, nil })
+	parent := dependencyDefinition(
+		"parent",
+		model.Step{ID: "call", Type: "subworkflow", DefinitionID: value.ID, Version: 1},
+	)
+	_, err = ResolveDependencies(
+		parent,
+		func(string, *int) (model.Definition, error) { return normalized, nil },
+	)
 	require.ErrorContains(t, err, "must be published with kind child")
 }

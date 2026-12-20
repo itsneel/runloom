@@ -3,15 +3,28 @@ package api
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/stretchr/testify/require"
 )
 
 func TestReviewUsageDeduplicatesVersionsAndHandoffs(t *testing.T) {
 	usage := reviewUsage{}
-	step := model.Step{ReviewGroup: "claims", ReviewDeadline: &model.ReviewDeadline{EscalateTo: "lead"}}
-	d := model.Definition{ID: "a", SignalHandlers: []model.SignalHandler{{Steps: []model.Step{{Branches: []model.Branch{{Steps: []model.Step{{Then: []model.Step{step}}}}}}}}}}
+	step := model.Step{
+		ReviewGroup:    "claims",
+		ReviewDeadline: &model.ReviewDeadline{EscalateTo: "lead"},
+	}
+	d := model.Definition{
+		ID: "a",
+		SignalHandlers: []model.SignalHandler{
+			{
+				Steps: []model.Step{
+					{Branches: []model.Branch{{Steps: []model.Step{{Then: []model.Step{step}}}}}},
+				},
+			},
+		},
+	}
 	usage.record(d)
 	d.Version = 2
 	usage.record(d)
@@ -30,12 +43,20 @@ func TestReviewGroupUsageRequiresRosterAccess(t *testing.T) {
 
 	user := access.User{ID: "lead", Email: "lead@example.test"}
 	f.g.Verifier.(testVerifier)["lead"] = user
-	member := access.ReviewMember{Email: user.Email, Subject: user.ID, Role: "review_manager", Group: "claims"}
+	member := access.ReviewMember{
+		Email:   user.Email,
+		Subject: user.ID,
+		Role:    "review_manager",
+		Group:   "claims",
+	}
 	save := func() {
 		require.NoError(t, f.directory.Update(t.Context(), func(s *access.State) error {
 			org := s.Orgs[f.org]
 			team := org.Teams[f.team]
-			team.ReviewGroups = map[string]access.ReviewGroup{"archived": {Archived: true}, "empty": {ID: "empty"}}
+			team.ReviewGroups = map[string]access.ReviewGroup{
+				"archived": {Archived: true},
+				"empty":    {ID: "empty"},
+			}
 			team.Reviewers = map[string]access.ReviewMember{user.Email: member}
 			org.Teams[f.team] = team
 			return nil
@@ -59,7 +80,11 @@ func TestReviewGroupUsageRequiresRosterAccess(t *testing.T) {
 		res := f.call("GET", url, actor, "", nil)
 		require.Equal(t, 200, res.Code, res.Body.String())
 		require.JSONEq(t, `{"claims":1, "empty":0}`, res.Body.String())
-		require.Equal(t, 403, f.call("GET", "/api/v1/review/teams/other/review-group-usage", actor, "", nil).Code)
+		require.Equal(
+			t,
+			403,
+			f.call("GET", "/api/v1/review/teams/other/review-group-usage", actor, "", nil).Code,
+		)
 	}
 	member.Disabled = true
 	save()

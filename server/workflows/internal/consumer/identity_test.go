@@ -5,22 +5,31 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
-	jose "github.com/go-jose/go-jose/v4"
-	"github.com/stretchr/testify/require"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	jose "github.com/go-jose/go-jose/v4"
+	"github.com/stretchr/testify/require"
 )
 
 func TestMachineTokenBoundaries(t *testing.T) {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, KeyID: "test", Algorithm: "RS256", Use: "sig"}}})
+		json.NewEncoder(w).
+			Encode(jose.JSONWebKeySet{
+				Keys: []jose.JSONWebKey{
+					{Key: &key.PublicKey, KeyID: "test", Algorithm: "RS256", Use: "sig"},
+				},
+			})
 	}))
 	defer server.Close()
-	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: key}, (&jose.SignerOptions{}).WithHeader("kid", "test"))
+	signer, err := jose.NewSigner(
+		jose.SigningKey{Algorithm: jose.RS256, Key: key},
+		(&jose.SignerOptions{}).WithHeader("kid", "test"),
+	)
 	require.NoError(t, err)
 	verifier := NewVerifier(context.Background(), server.URL, server.URL, "runloom-execution")
 	for _, tc := range []struct {
@@ -38,7 +47,17 @@ func TestMachineTokenBoundaries(t *testing.T) {
 		{"missing subject", func(m map[string]any) { delete(m, "sub") }, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			claims := map[string]any{"iss": server.URL, "aud": "runloom-execution", "sub": "service-subject", "azp": "service-client", "typ": "Bearer", "exp": time.Now().Add(time.Minute).Unix(), "runloom_identity": "service_account", "runloom_generation": "generation", "scope": "runs:start runs:read"}
+			claims := map[string]any{
+				"iss":                server.URL,
+				"aud":                "runloom-execution",
+				"sub":                "service-subject",
+				"azp":                "service-client",
+				"typ":                "Bearer",
+				"exp":                time.Now().Add(time.Minute).Unix(),
+				"runloom_identity":   "service_account",
+				"runloom_generation": "generation",
+				"scope":              "runs:start runs:read",
+			}
 			tc.change(claims)
 			raw, _ := json.Marshal(claims)
 			signed, err := signer.Sign(raw)

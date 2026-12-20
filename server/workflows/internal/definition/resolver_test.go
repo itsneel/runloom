@@ -3,14 +3,17 @@ package definition
 import (
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func testContext() map[string]any {
 	return map[string]any{
 		"input": map[string]any{"name": "Avery", "count": 4.0},
-		"steps": map[string]any{"approval": map[string]any{"output": map[string]any{"approved": true}}},
+		"steps": map[string]any{
+			"approval": map[string]any{"output": map[string]any{"approved": true}},
+		},
 	}
 }
 
@@ -32,11 +35,17 @@ func TestResolveMissingReferenceFails(t *testing.T) {
 }
 
 func TestEvaluateNumericAndExists(t *testing.T) {
-	matched, err := Evaluate(&model.ConditionExpression{Left: "${input.count}", Operator: "greater_than", Right: 3.0}, testContext())
+	matched, err := Evaluate(
+		&model.ConditionExpression{Left: "${input.count}", Operator: "greater_than", Right: 3.0},
+		testContext(),
+	)
 	require.NoError(t, err)
 	require.True(t, matched)
 
-	matched, err = Evaluate(&model.ConditionExpression{Left: "${input.missing}", Operator: "exists"}, testContext())
+	matched, err = Evaluate(
+		&model.ConditionExpression{Left: "${input.missing}", Operator: "exists"},
+		testContext(),
+	)
 	require.NoError(t, err)
 	require.False(t, matched)
 }

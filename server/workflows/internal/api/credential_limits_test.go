@@ -8,13 +8,20 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
-	"github.com/stretchr/testify/require"
 )
 
 func TestTeamCredentialLimits(t *testing.T) {
-	for _, kind := range []string{"SECRETS", "DATABASE_CONNECTIONS", "SLACK_CONNECTIONS", "STORAGE_CONNECTIONS", "SERVICE_ACCOUNTS"} {
+	for _, kind := range []string{
+		"SECRETS",
+		"DATABASE_CONNECTIONS",
+		"SLACK_CONNECTIONS",
+		"STORAGE_CONNECTIONS",
+		"SERVICE_ACCOUNTS",
+	} {
 		t.Setenv("RUNLOOM_MAX_"+kind+"_PER_TEAM", "1")
 	}
 	f := newConsumerFixture(t)
@@ -23,22 +30,42 @@ func TestTeamCredentialLimits(t *testing.T) {
 	otherTeam, err := f.directory.CreateTeam(ctx, admin, f.org, "Second team")
 	require.NoError(t, err)
 	key := filepath.Join(t.TempDir(), "key")
-	require.NoError(t, os.WriteFile(key, make([]byte, 32), 0600))
+	require.NoError(t, os.WriteFile(key, make([]byte, 32), 0o600))
 	vault, err := access.NewSecretVault(f.directory, key)
 	require.NoError(t, err)
 	f.g.Secrets = vault
 	for _, team := range []string{f.team, otherTeam} {
 		require.NoError(t, vault.Put(ctx, admin, f.org, team, "first", "value"))
-		require.ErrorContains(t, vault.Put(ctx, admin, f.org, team, "second", "value"), "secrets (1)")
+		require.ErrorContains(
+			t,
+			vault.Put(ctx, admin, f.org, team, "second", "value"),
+			"secrets (1)",
+		)
 		require.NoError(t, vault.Put(ctx, admin, f.org, team, "first", "replacement"))
 		for _, c := range []dbnode.Connection{
-			{ID: "database", Name: "Database", Provider: "postgres", Host: "db.example.test", Port: 5432, Database: "example", Username: "reader", Password: "synthetic", Access: "read", TLS: true, Enabled: true},
+			{
+				ID:       "database",
+				Name:     "Database",
+				Provider: "postgres",
+				Host:     "db.example.test",
+				Port:     5432,
+				Database: "example",
+				Username: "reader",
+				Password: "synthetic",
+				Access:   "read",
+				TLS:      true,
+				Enabled:  true,
+			},
 			{ID: "slack", Name: "Slack", Provider: "slack", Password: "xoxb-synthetic"},
 		} {
 			require.NoError(t, vault.PutConnection(ctx, admin, f.org, team, c))
 			require.NoError(t, vault.PutConnection(ctx, admin, f.org, team, c))
 			c.ID += "-extra"
-			require.ErrorContains(t, vault.PutConnection(ctx, admin, f.org, team, c), "connections (1)")
+			require.ErrorContains(
+				t,
+				vault.PutConnection(ctx, admin, f.org, team, c),
+				"connections (1)",
+			)
 		}
 		path := "/api/v1/studio/orgs/" + f.org + "/teams/" + team + "/storage-connections/"
 		storage := map[string]any{"provider": "nfs", "container": "volume"}
@@ -62,7 +89,10 @@ func TestTeamCredentialLimits(t *testing.T) {
 	for _, tc := range []struct{ path, usage string }{
 		{teamPath + "/secrets", `{"used":1,"limit":1}`},
 		{teamPath + "/storage-connections", `{"used":1,"limit":1}`},
-		{teamPath + "/connections", `{"databases":{"used":1,"limit":1},"slack":{"used":1,"limit":7}}`},
+		{
+			teamPath + "/connections",
+			`{"databases":{"used":1,"limit":1},"slack":{"used":1,"limit":7}}`,
+		},
 		{f.adminPath() + "?include_usage=true", `{"used":1,"limit":9}`},
 	} {
 		res := f.call("GET", tc.path, "admin", "", nil)
@@ -77,14 +107,13 @@ func TestTeamCredentialLimits(t *testing.T) {
 	res := f.call("GET", f.adminPath(), "admin", "", nil)
 	require.NoError(t, json.Unmarshal(res.Body.Bytes(), &accounts))
 	require.Len(t, accounts, 2)
-
 }
 
 func TestRacingSecretCreatesShareLastSlot(t *testing.T) {
 	t.Setenv("RUNLOOM_MAX_SECRETS_PER_TEAM", "1")
 	f := newConsumerFixture(t)
 	key := filepath.Join(t.TempDir(), "key")
-	require.NoError(t, os.WriteFile(key, make([]byte, 32), 0600))
+	require.NoError(t, os.WriteFile(key, make([]byte, 32), 0o600))
 	vault, err := access.NewSecretVault(f.directory, key)
 	require.NoError(t, err)
 	start := make(chan struct{})
@@ -92,7 +121,14 @@ func TestRacingSecretCreatesShareLastSlot(t *testing.T) {
 	for i := range 4 {
 		go func() {
 			<-start
-			results <- vault.Put(t.Context(), access.User{ID: "admin"}, f.org, f.team, fmt.Sprintf("secret-%d", i), "synthetic")
+			results <- vault.Put(
+				t.Context(),
+				access.User{ID: "admin"},
+				f.org,
+				f.team,
+				fmt.Sprintf("secret-%d", i),
+				"synthetic",
+			)
 		}()
 	}
 	close(start)

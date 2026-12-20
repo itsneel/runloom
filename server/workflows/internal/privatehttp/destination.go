@@ -8,7 +8,9 @@ import (
 	"strings"
 )
 
-var dnsName = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+var dnsName = regexp.MustCompile(
+	`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`,
+)
 
 // Host accepts a literal HTTPS URL with a DNS hostname and the default TLS port.
 func Host(value any) string {

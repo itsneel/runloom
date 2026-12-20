@@ -6,10 +6,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/runfailure"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/runfailure"
 )
 
 type traceContextKey struct{}
@@ -24,13 +25,23 @@ func currentNode(ctx workflow.Context) *model.NodeExecution {
 	return node
 }
 
-func (r *interpreter) beginNode(ctx workflow.Context, step model.Step) (workflow.Context, *model.NodeExecution) {
+func (r *interpreter) beginNode(
+	ctx workflow.Context,
+	step model.Step,
+) (workflow.Context, *model.NodeExecution) {
 	if len(r.trace.Nodes) >= 1000 {
 		r.trace.Omitted++
 		return workflow.WithValue(ctx, traceContextKey{}, (*model.NodeExecution)(nil)), nil
 	}
-	node := &model.NodeExecution{Sequence: len(r.trace.Nodes) + 1, StepID: step.ID, Name: step.Name,
-		Type: step.Type, Scope: r.scope, Status: "running", StartedAt: workflow.Now(ctx).Format(time.RFC3339Nano)}
+	node := &model.NodeExecution{
+		Sequence:  len(r.trace.Nodes) + 1,
+		StepID:    step.ID,
+		Name:      step.Name,
+		Type:      step.Type,
+		Scope:     r.scope,
+		Status:    "running",
+		StartedAt: workflow.Now(ctx).Format(time.RFC3339Nano),
+	}
 	if parent := currentNode(ctx); parent != nil {
 		node.Parent = parent.Sequence
 	}
@@ -59,7 +70,12 @@ func (r *interpreter) recordInput(ctx workflow.Context, value any) {
 	}
 }
 
-func (r *interpreter) finishNode(ctx workflow.Context, n *model.NodeExecution, output any, err error) {
+func (r *interpreter) finishNode(
+	ctx workflow.Context,
+	n *model.NodeExecution,
+	output any,
+	err error,
+) {
 	if n == nil {
 		return
 	}
@@ -106,7 +122,8 @@ func isPublicErrorType(typ string) bool {
 	}
 	for i := 1; i < len(typ); i++ {
 		c := typ[i]
-		if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_') {
+		if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+			c == '_') {
 			return false
 		}
 	}
@@ -129,7 +146,9 @@ func classifyStepError(err error) map[string]any {
 		case *temporal.TerminatedError:
 			return map[string]any{"type": "Terminated"}
 		case *temporal.PanicError, *temporal.ServerError, *temporal.NamespaceNotFoundError,
-			*temporal.UnknownExternalWorkflowExecutionError, *temporal.ChildWorkflowExecutionAlreadyStartedError,
+			*temporal.
+				UnknownExternalWorkflowExecutionError, *temporal.
+				ChildWorkflowExecutionAlreadyStartedError,
 			*temporal.NexusOperationError, *temporal.QueryRejectedError:
 			return map[string]any{"type": kind}
 		case *temporal.ApplicationError:

@@ -10,7 +10,7 @@ import (
 func fixture(t *testing.T, content string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("RUNLOOM_CONFIG_FILE", path)
@@ -19,13 +19,22 @@ func fixture(t *testing.T, content string) string {
 }
 
 func TestMountedConfigAndOrderedFragments(t *testing.T) {
-	path := fixture(t, "TEMPORAL_ADDRESS: temporal:7233\nRUNLOOM_DATABASE_DRIVER: file\nRUNLOOM_SMTP_PORT: 1025\nRUNLOOM_GOOGLE_LOGIN_ENABLED: false\n")
+	path := fixture(
+		t,
+		"TEMPORAL_ADDRESS: temporal:7233\n"+
+			"RUNLOOM_DATABASE_DRIVER: file\n"+
+			"RUNLOOM_SMTP_PORT: 1025\n"+
+			"RUNLOOM_GOOGLE_LOGIN_ENABLED: false\n",
+	)
 	dir := filepath.Join(filepath.Dir(path), "config.d")
-	if err := os.Mkdir(dir, 0700); err != nil {
+	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for name, content := range map[string]string{"10-worker.yaml": `{"RUNLOOM_LLM_DEFAULT_MODEL":"first"}`, "20-override.yaml": "RUNLOOM_LLM_DEFAULT_MODEL: second\n"} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0600); err != nil {
+	for name, content := range map[string]string{
+		"10-worker.yaml":   `{"RUNLOOM_LLM_DEFAULT_MODEL":"first"}`,
+		"20-override.yaml": "RUNLOOM_LLM_DEFAULT_MODEL: second\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -34,7 +43,10 @@ func TestMountedConfigAndOrderedFragments(t *testing.T) {
 	if err := Initialize(); err != nil {
 		t.Fatal(err)
 	}
-	if FromEnv().TemporalAddress != "temporal:7233" || Value("RUNLOOM_LLM_DEFAULT_MODEL") != "second" || Value("RUNLOOM_SMTP_PORT") != "1025" || Value("RUNLOOM_LLM_API_KEY") != "" {
+	if FromEnv().TemporalAddress != "temporal:7233" ||
+		Value("RUNLOOM_LLM_DEFAULT_MODEL") != "second" ||
+		Value("RUNLOOM_SMTP_PORT") != "1025" ||
+		Value("RUNLOOM_LLM_API_KEY") != "" {
 		t.Fatal("mounted configuration or precedence mismatch")
 	}
 }
@@ -45,10 +57,18 @@ func TestDatabaseCredentialFile(t *testing.T) {
 		t.Fatal("accepted database without credential file")
 	}
 	secret := filepath.Join(filepath.Dir(path), "db-url")
-	if err := os.WriteFile(secret, []byte("postgresql://user:synthetic@postgres/db\n"), 0600); err != nil {
+	if err := os.WriteFile(
+		secret,
+		[]byte("postgresql://user:synthetic@postgres/db\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("RUNLOOM_DATABASE_DRIVER: postgres\nRUNLOOM_DATABASE_URL_FILE: "+secret+"\n"), 0600); err != nil {
+	if err := os.WriteFile(
+		path,
+		[]byte("RUNLOOM_DATABASE_DRIVER: postgres\nRUNLOOM_DATABASE_URL_FILE: "+secret+"\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 	if err := Initialize(); err != nil {
@@ -60,7 +80,16 @@ func TestDatabaseCredentialFile(t *testing.T) {
 }
 
 func TestRejectInvalidAndSecretValuedConfig(t *testing.T) {
-	for _, content := range []string{"", "[broken", "UNKNOWN: synthetic-secret\n", "RUNLOOM_LLM_API_KEY: synthetic-secret\n", "RUNLOOM_DATABASE_URL: synthetic-secret\n", "RUNLOOM_SMTP_PORT: 25\nRUNLOOM_SMTP_PORT: 26\n", "RUNLOOM_TASK_QUEUE: one\n---\nRUNLOOM_TASK_QUEUE: two\n", "RUNLOOM_TASK_QUEUE: {nested: synthetic-secret}"} {
+	for _, content := range []string{
+		"",
+		"[broken",
+		"UNKNOWN: synthetic-secret\n",
+		"RUNLOOM_LLM_API_KEY: synthetic-secret\n",
+		"RUNLOOM_DATABASE_URL: synthetic-secret\n",
+		"RUNLOOM_SMTP_PORT: 25\nRUNLOOM_SMTP_PORT: 26\n",
+		"RUNLOOM_TASK_QUEUE: one\n---\nRUNLOOM_TASK_QUEUE: two\n",
+		"RUNLOOM_TASK_QUEUE: {nested: synthetic-secret}",
+	} {
 		t.Run(content[:min(len(content), 20)], func(t *testing.T) {
 			fixture(t, content)
 			err := Initialize()

@@ -2,10 +2,11 @@ package mailnode
 
 import (
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/config"
 	"net"
 	"strconv"
 	"strings"
+
+	"github.com/itsneel/runloom/workflows/internal/config"
 )
 
 type Config struct {
@@ -19,7 +20,13 @@ type Config struct {
 }
 
 func FromEnv() (Config, error) {
-	value := Config{Host: config.Value("RUNLOOM_SMTP_HOST"), From: config.Value("RUNLOOM_SMTP_FROM"), TLS: config.Value("RUNLOOM_SMTP_TLS"), Username: config.Value("RUNLOOM_SMTP_USERNAME"), PasswordFile: config.Value("RUNLOOM_SMTP_PASSWORD_FILE")}
+	value := Config{
+		Host:         config.Value("RUNLOOM_SMTP_HOST"),
+		From:         config.Value("RUNLOOM_SMTP_FROM"),
+		TLS:          config.Value("RUNLOOM_SMTP_TLS"),
+		Username:     config.Value("RUNLOOM_SMTP_USERNAME"),
+		PasswordFile: config.Value("RUNLOOM_SMTP_PASSWORD_FILE"),
+	}
 	if value.Host == "" {
 		return Config{}, nil
 	}
@@ -66,7 +73,8 @@ func (c Config) Validate() error {
 		return fmt.Errorf("SMTP authentication requires TLS")
 	}
 	for _, domain := range c.AllowedDomains {
-		if domain == "" || strings.ContainsAny(domain, "@/*\r\n ") || Address("test@"+domain) != nil {
+		if domain == "" || strings.ContainsAny(domain, "@/*\r\n ") ||
+			Address("test@"+domain) != nil {
 			return fmt.Errorf("SMTP allowed domains must be exact email domains, without wildcards")
 		}
 	}

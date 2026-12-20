@@ -21,6 +21,7 @@ func (g *Gateway) reviewMe(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{"teams": access.ReviewTeams(s, u), "subject": u.ID, "user": u})
 }
+
 func (g *Gateway) reviewMembers(w http.ResponseWriter, r *http.Request) {
 	op := r.PathValue("operation")
 	var rows []access.ReviewMember
@@ -136,7 +137,15 @@ func (g *Gateway) changeReviewGroup(w http.ResponseWriter, r *http.Request) {
 	var group access.ReviewGroup
 	err := g.Directory.Update(r.Context(), func(s *access.State) error {
 		var err error
-		group, err = access.ChangeReviewGroup(s, principal(r), r.PathValue("org"), r.PathValue("team"), body.ID, body.Name, body.Archived)
+		group, err = access.ChangeReviewGroup(
+			s,
+			principal(r),
+			r.PathValue("org"),
+			r.PathValue("team"),
+			body.ID,
+			body.Name,
+			body.Archived,
+		)
 		return err
 	})
 	if err != nil {

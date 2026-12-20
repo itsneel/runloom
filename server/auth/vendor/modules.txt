@@ -22,12 +22,12 @@ github.com/go-logr/stdr
 # github.com/google/uuid v1.6.0
 ## explicit
 github.com/google/uuid
-# github.com/itsneel/runloom/sdk/go-auth v0.1.5
+# github.com/itsneel/runloom/sdk/go-auth v0.1.6
 ## explicit; go 1.27.5
 github.com/itsneel/runloom/sdk/go-auth
 github.com/itsneel/runloom/sdk/go-auth/servicetls
 github.com/itsneel/runloom/sdk/go-auth/servicetoken
-# github.com/itsneel/runloom/sdk/go-observability v0.2.3
+# github.com/itsneel/runloom/sdk/go-observability v0.2.4
 ## explicit; go 1.27.5
 github.com/itsneel/runloom/sdk/go-observability
 # github.com/jackc/pgpassfile v1.0.0

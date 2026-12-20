@@ -14,7 +14,9 @@ var approvalStarterDefinition json.RawMessage
 // custom requests and selected-workflow edits. A repeat after an unsuccessful
 // attempt in the same chat can use the starter as well.
 func useApprovalStarter(c Conversation, context *AuthoringContext, request string) bool {
-	if request != approvalStarterRequest || c.Scope.Workflow != "" || !requiresWorkflowAction(context) || context.RootID != "" {
+	if request != approvalStarterRequest || c.Scope.Workflow != "" ||
+		!requiresWorkflowAction(context) ||
+		context.RootID != "" {
 		return false
 	}
 	for _, job := range c.Jobs {

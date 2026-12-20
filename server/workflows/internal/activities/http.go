@@ -18,10 +18,11 @@ import (
 	"sort"
 	"strings"
 
+	"go.temporal.io/sdk/temporal"
+
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/outboundhttp"
-	"go.temporal.io/sdk/temporal"
 )
 
 // Never wrap the transport error. It can include the entire request URL.
@@ -33,17 +34,32 @@ func requestError(ctx context.Context, err error) error {
 	case errors.Is(ctx.Err(), context.Canceled), errors.Is(err, context.Canceled):
 		return context.Canceled
 	case errors.As(err, &op) && op.Op == "dial" && op.Timeout():
-		return temporal.NewApplicationError("external API connection timed out", "HTTP_CONNECTION_TIMEOUT")
+		return temporal.NewApplicationError(
+			"external API connection timed out",
+			"HTTP_CONNECTION_TIMEOUT",
+		)
 	case errors.Is(ctx.Err(), context.DeadlineExceeded), errors.Is(err, context.DeadlineExceeded):
-		return temporal.NewApplicationError("external API response timed out", "HTTP_RESPONSE_TIMEOUT")
+		return temporal.NewApplicationError(
+			"external API response timed out",
+			"HTTP_RESPONSE_TIMEOUT",
+		)
 	case errors.Is(err, outboundhttp.ErrDNSLookup):
 		return temporal.NewApplicationError("external API DNS lookup failed", "HTTP_DNS_FAILED")
 	case errors.As(err, &certificate):
-		return temporal.NewApplicationError("external API TLS certificate verification failed", "HTTP_TLS_FAILED")
+		return temporal.NewApplicationError(
+			"external API TLS certificate verification failed",
+			"HTTP_TLS_FAILED",
+		)
 	case errors.As(err, &network) && network.Timeout():
-		return temporal.NewApplicationError("external API connection timed out", "HTTP_CONNECTION_TIMEOUT")
+		return temporal.NewApplicationError(
+			"external API connection timed out",
+			"HTTP_CONNECTION_TIMEOUT",
+		)
 	default:
-		return temporal.NewApplicationError("external API connection failed", "HTTP_CONNECTION_FAILED")
+		return temporal.NewApplicationError(
+			"external API connection failed",
+			"HTTP_CONNECTION_FAILED",
+		)
 	}
 }
 
@@ -62,12 +78,25 @@ type HTTP struct {
 	client           *http.Client
 }
 
-var publicIP = outboundhttp.PublicIP
-var errPrivateDestination = outboundhttp.ErrPrivateDestination
+var (
+	publicIP              = outboundhttp.PublicIP
+	errPrivateDestination = outboundhttp.ErrPrivateDestination
+)
 
-func (a *HTTP) checkDestination(ctx context.Context, input model.HTTPActivityInput, host string, ips []netip.Addr) error {
-	return (outboundhttp.Policy{PrivateVariableHost: a.PrivateVariableHost}).CheckDestination(ctx, input, host, ips)
+func (a *HTTP) checkDestination(
+	ctx context.Context,
+	input model.HTTPActivityInput,
+	host string,
+	ips []netip.Addr,
+) error {
+	return (outboundhttp.Policy{PrivateVariableHost: a.PrivateVariableHost}).CheckDestination(
+		ctx,
+		input,
+		host,
+		ips,
+	)
 }
+
 func (a *HTTP) Call(ctx context.Context, input model.HTTPActivityInput) (map[string]any, error) {
 	if a.client != nil {
 		return a.call(ctx, input, a.client)
@@ -76,7 +105,12 @@ func (a *HTTP) Call(ctx context.Context, input model.HTTPActivityInput) (map[str
 	defer client.CloseIdleConnections()
 	return a.call(ctx, input, client)
 }
-func (a *HTTP) call(ctx context.Context, input model.HTTPActivityInput, client *http.Client) (map[string]any, error) {
+
+func (a *HTTP) call(
+	ctx context.Context,
+	input model.HTTPActivityInput,
+	client *http.Client,
+) (map[string]any, error) {
 	h := input.Request
 	fail := func(message string) (map[string]any, error) {
 		return nil, temporal.NewNonRetryableApplicationError(message, "HTTPRequestError", nil)
@@ -123,7 +157,9 @@ func (a *HTTP) call(ctx context.Context, input model.HTTPActivityInput, client *
 		}
 		token, err = a.OAuth.Token(ctx, input.TeamID, h.OAuthConnection, origin)
 		if err != nil || token == "" {
-			return fail("OAuth token unavailable for this destination. Check the connection in Studio")
+			return fail(
+				"OAuth token unavailable for this destination. Check the connection in Studio",
+			)
 		}
 		request.Header.Set("Authorization", "Bearer "+token)
 		redactions = append(redactions, secretRedactionVariants(token)...)
@@ -140,12 +176,18 @@ func (a *HTTP) call(ctx context.Context, input model.HTTPActivityInput, client *
 	if response.StatusCode == 401 && token != "" {
 		a.OAuth.Rejected(ctx, input.TeamID, h.OAuthConnection, token)
 	}
-	if (response.StatusCode < 200 || response.StatusCode >= 300) && !slices.Contains(h.HandledStatuses, response.StatusCode) {
+	if (response.StatusCode < 200 || response.StatusCode >= 300) &&
+		!slices.Contains(h.HandledStatuses, response.StatusCode) {
 		message := fmt.Sprintf("external API returned HTTP %d", response.StatusCode)
 		if response.StatusCode == 429 || response.StatusCode >= 500 {
 			return nil, temporal.NewApplicationError(message, "HTTP_STATUS_ERROR")
 		}
-		return nil, temporal.NewNonRetryableApplicationError(message, "HTTPRequestError", nil, "HTTP_STATUS_ERROR")
+		return nil, temporal.NewNonRetryableApplicationError(
+			message,
+			"HTTPRequestError",
+			nil,
+			"HTTP_STATUS_ERROR",
+		)
 	}
 	raw, err := io.ReadAll(io.LimitReader(response.Body, 256*1024+1))
 	if err != nil && (ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded)) {
@@ -167,7 +209,10 @@ func (a *HTTP) call(ctx context.Context, input model.HTTPActivityInput, client *
 			keep[strings.ToLower(key)] = true
 		}
 	}
-	out := map[string]any{"status_code": response.StatusCode, "body": redactWithReplacer(data, replacer, keep)}
+	out := map[string]any{
+		"status_code": response.StatusCode,
+		"body":        redactWithReplacer(data, replacer, keep),
+	}
 	if len(h.ResponseHeaders) > 0 {
 		headers := map[string]any{}
 		for _, name := range h.ResponseHeaders {
@@ -181,14 +226,19 @@ func (a *HTTP) call(ctx context.Context, input model.HTTPActivityInput, client *
 			}
 			lowerName := strings.ToLower(name)
 			if replacer != nil {
-				// Scrub secrets before URL cleaning re-encodes part of a value, then again after it.
+				// Scrub secrets before URL cleaning re-encodes part of a value, then again after
+				// it.
 				scrubbed := make([]string, len(values))
 				for i, v := range values {
 					scrubbed[i] = replaceSecrets(replacer, v)
 				}
 				values, joined = scrubbed, strings.Join(scrubbed, ", ")
 			}
-			sanitized, _ := redactWithReplacer(sanitizeResponseHeaderValues(lowerName, values, joined), replacer, nil).(string)
+			sanitized, _ := redactWithReplacer(
+				sanitizeResponseHeaderValues(lowerName, values, joined),
+				replacer,
+				nil,
+			).(string)
 			if len(sanitized) > 8192 {
 				return fail("API response header exceeds 8 KiB")
 			}
@@ -536,19 +586,57 @@ func sanitizeQueryString(rawQuery string) string {
 }
 
 var blockedQueryParamSegments = map[string]bool{
-	"secret": true, "secrets": true,
-	"password": true, "passwords": true, "passwd": true, "pwd": true, "pass": true,
-	"passphrase": true, "passphrases": true, "passcode": true, "passcodes": true,
-	"auth": true, "authn": true, "authz": true, "authorization": true, "authcode": true, "authkey": true,
-	"sig": true, "signature": true, "signatures": true, "signing": true,
-	"jwt": true, "jwts": true,
-	"session": true, "sessions": true, "sessionid": true,
-	"phpsessid": true, "jsessionid": true, "aspsessionid": true, "sessid": true, "sid": true,
-	"credential": true, "credentials": true,
-	"cookie": true, "cookies": true, "bearer": true,
-	"csrf": true, "xsrf": true, "oauth": true, "oauth2": true, "otp": true, "hmac": true,
-	"apikey": true, "apikeys": true, "privatekey": true, "privatekeys": true,
-	"accesskey": true, "accesskeys": true, "secretkey": true, "signingkey": true, "clientsecret": true,
+	"secret":        true,
+	"secrets":       true,
+	"password":      true,
+	"passwords":     true,
+	"passwd":        true,
+	"pwd":           true,
+	"pass":          true,
+	"passphrase":    true,
+	"passphrases":   true,
+	"passcode":      true,
+	"passcodes":     true,
+	"auth":          true,
+	"authn":         true,
+	"authz":         true,
+	"authorization": true,
+	"authcode":      true,
+	"authkey":       true,
+	"sig":           true,
+	"signature":     true,
+	"signatures":    true,
+	"signing":       true,
+	"jwt":           true,
+	"jwts":          true,
+	"session":       true,
+	"sessions":      true,
+	"sessionid":     true,
+	"phpsessid":     true,
+	"jsessionid":    true,
+	"aspsessionid":  true,
+	"sessid":        true,
+	"sid":           true,
+	"credential":    true,
+	"credentials":   true,
+	"cookie":        true,
+	"cookies":       true,
+	"bearer":        true,
+	"csrf":          true,
+	"xsrf":          true,
+	"oauth":         true,
+	"oauth2":        true,
+	"otp":           true,
+	"hmac":          true,
+	"apikey":        true,
+	"apikeys":       true,
+	"privatekey":    true,
+	"privatekeys":   true,
+	"accesskey":     true,
+	"accesskeys":    true,
+	"secretkey":     true,
+	"signingkey":    true,
+	"clientsecret":  true,
 }
 
 var blockedQueryParamPairs = map[string]bool{
@@ -775,8 +863,18 @@ func secretRedactionVariants(value string) []string {
 	pe := url.PathEscape(value)
 	stdB64 := base64.StdEncoding.EncodeToString(raw)
 	if len(value) < 4 {
-		// Retain baseline and percent-escaped redaction forms for short values while avoiding short hex/unpadded substrings.
-		return []string{value, stdB64, qe, lowerPercentHex(qe), qe20, lowerPercentHex(qe20), pe, lowerPercentHex(pe)}
+		// Retain baseline and percent-escaped redaction forms for short values while avoiding
+		// short hex/unpadded substrings.
+		return []string{
+			value,
+			stdB64,
+			qe,
+			lowerPercentHex(qe),
+			qe20,
+			lowerPercentHex(qe20),
+			pe,
+			lowerPercentHex(pe),
+		}
 	}
 	hexLower := hex.EncodeToString(raw)
 	return []string{
@@ -814,6 +912,16 @@ func uniqueLongestFirst(items []string) []string {
 	})
 	return out
 }
-func (a *HTTP) dial(ctx context.Context, input model.HTTPActivityInput, n, addr string) (net.Conn, error) {
-	return (outboundhttp.Policy{PrivateVariableHost: a.PrivateVariableHost}).Dial(ctx, input, n, addr)
+
+func (a *HTTP) dial(
+	ctx context.Context,
+	input model.HTTPActivityInput,
+	n, addr string,
+) (net.Conn, error) {
+	return (outboundhttp.Policy{PrivateVariableHost: a.PrivateVariableHost}).Dial(
+		ctx,
+		input,
+		n,
+		addr,
+	)
 }

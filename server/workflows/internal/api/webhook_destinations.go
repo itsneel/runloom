@@ -5,17 +5,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/webhooks"
-	"net/http"
-	"sort"
-	"strings"
-	"time"
 )
 
 func (s *Server) checkSubscriptions(r *http.Request, d model.Definition) error {
@@ -97,15 +99,21 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		writeJSON(w, 200, map[string]any{
-			"items": items, "usage": used, "effective_delivery": effective,
-			"events": model.WebhookEvents, "fields": model.WebhookFields,
-			"limit": opts.MaxDestinationsPerTeam, "developer_mode": config.Value("RUNLOOM_DEVELOPER_MODE") == "true",
-			"signing_required": opts.Required, "signing_default": opts.Required || opts.EnabledByDefault,
+			"items":              items,
+			"usage":              used,
+			"effective_delivery": effective,
+			"events":             model.WebhookEvents,
+			"fields":             model.WebhookFields,
+			"limit":              opts.MaxDestinationsPerTeam,
+			"developer_mode":     config.Value("RUNLOOM_DEVELOPER_MODE") == "true",
+			"signing_required":   opts.Required,
+			"signing_default":    opts.Required || opts.EnabledByDefault,
 			"subscription_limit": min(opts.MaxSubscriptionsPerWorkflow, 20),
 		})
 		return
 	}
-	if role != "admin" && !(role == "editor" && r.Method == "POST" && (id == "" || action == "test")) {
+	if role != "admin" &&
+		!(role == "editor" && r.Method == "POST" && (id == "" || action == "test")) {
 		fail(403, "insufficient webhook permissions")
 		return
 	}
@@ -239,7 +247,12 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 	} else {
 		switch action {
 		case "rotate":
-			shown, err = t.Rotate(vault, team, "", time.Duration(opts.RotationGracePeriodHours)*time.Hour)
+			shown, err = t.Rotate(
+				vault,
+				team,
+				"",
+				time.Duration(opts.RotationGracePeriodHours)*time.Hour,
+			)
 		case "revoke":
 			t.Key = ""
 			t.Previous = ""
@@ -277,11 +290,23 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 		fail(409, "destination changed or unavailable")
 		return
 	}
-	s.audit(store.AuditEvent{Actor: requestActor(r, "api-user"), EventType: "webhook." + action, Payload: map[string]string{"destination_id": id}})
+	s.audit(
+		store.AuditEvent{
+			Actor:     requestActor(r, "api-user"),
+			EventType: "webhook." + action,
+			Payload:   map[string]string{"destination_id": id},
+		},
+	)
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, 200, map[string]any{"destination": t.Destination, "signing_key": shown})
 }
-func (s *Server) testDestination(w http.ResponseWriter, r *http.Request, t webhooks.Target, team string) {
+
+func (s *Server) testDestination(
+	w http.ResponseWriter,
+	r *http.Request,
+	t webhooks.Target,
+	team string,
+) {
 	values, hosts, err := s.modules.Projects.EnvironmentSettings(r.Context())
 	if err != nil {
 		writeStoreError(w, err)
@@ -302,7 +327,15 @@ func (s *Server) testDestination(w http.ResponseWriter, r *http.Request, t webho
 	m.Team = team
 	m.Delivery = m.ID
 	m.Attempt = 1
-	m.Body, _ = json.Marshal(map[string]any{"event_type": m.Event, "event_id": m.ID, "schema_version": "1.0", "is_test": true, "occurred_at": time.Now().UTC()})
+	m.Body, _ = json.Marshal(
+		map[string]any{
+			"event_type":     m.Event,
+			"event_id":       m.ID,
+			"schema_version": "1.0",
+			"is_test":        true,
+			"occurred_at":    time.Now().UTC(),
+		},
+	)
 	sender := webhooks.Sender{Vault: s.fileStorage.vault}
 	sender.Policy.PrivateVariableHost = func(_ context.Context, _, name string) (string, error) {
 		if privatehttp.Host(values[name]) == hosts[name] {
@@ -312,6 +345,12 @@ func (s *Server) testDestination(w http.ResponseWriter, r *http.Request, t webho
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
-	s.audit(store.AuditEvent{Actor: requestActor(r, "api-user"), EventType: "webhook.test", Payload: map[string]string{"destination_id": t.ID}})
+	s.audit(
+		store.AuditEvent{
+			Actor:     requestActor(r, "api-user"),
+			EventType: "webhook.test",
+			Payload:   map[string]string{"destination_id": t.ID},
+		},
+	)
 	writeJSON(w, 200, sender.Send(ctx, t, m))
 }

@@ -9,15 +9,16 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	"github.com/itsneel/runloom/workflows/internal/definition"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/protection"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/google/uuid"
 	commonpb "go.temporal.io/api/common/v1"
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
+
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/protection"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 type scheduleRequest struct {
@@ -66,7 +67,9 @@ func scheduleSpec(body *scheduleRequest, now time.Time) (client.ScheduleSpec, er
 		choices++
 	}
 	if choices != 1 {
-		return client.ScheduleSpec{}, fmt.Errorf("choose exactly one of interval_seconds, cron, or at")
+		return client.ScheduleSpec{}, fmt.Errorf(
+			"choose exactly one of interval_seconds, cron, or at",
+		)
 	}
 	spec := client.ScheduleSpec{TimeZoneName: body.TimeZone}
 	switch {
@@ -74,7 +77,9 @@ func scheduleSpec(body *scheduleRequest, now time.Time) (client.ScheduleSpec, er
 		if body.IntervalSeconds < 60 || body.IntervalSeconds > 31536000 {
 			return spec, fmt.Errorf("interval_seconds must be between 60 and 31536000")
 		}
-		spec.Intervals = []client.ScheduleIntervalSpec{{Every: time.Duration(body.IntervalSeconds) * time.Second}}
+		spec.Intervals = []client.ScheduleIntervalSpec{
+			{Every: time.Duration(body.IntervalSeconds) * time.Second},
+		}
 	case body.Cron != "":
 		if len(body.Cron) > 200 || len(strings.Fields(body.Cron)) != 5 {
 			return spec, fmt.Errorf("cron must contain five fields: minute hour day month weekday")
@@ -89,9 +94,20 @@ func scheduleSpec(body *scheduleRequest, now time.Time) (client.ScheduleSpec, er
 		if !at.After(now) {
 			return spec, fmt.Errorf("at must be at least one second in the future")
 		}
-		field := func(value int) []client.ScheduleRange { return []client.ScheduleRange{{Start: value, End: value}} }
+		field := func(value int) []client.ScheduleRange {
+			return []client.ScheduleRange{{Start: value, End: value}}
+		}
 		spec.TimeZoneName = "UTC"
-		spec.Calendars = []client.ScheduleCalendarSpec{{Year: field(at.Year()), Month: field(int(at.Month())), DayOfMonth: field(at.Day()), Hour: field(at.Hour()), Minute: field(at.Minute()), Second: field(at.Second())}}
+		spec.Calendars = []client.ScheduleCalendarSpec{
+			{
+				Year:       field(at.Year()),
+				Month:      field(int(at.Month())),
+				DayOfMonth: field(at.Day()),
+				Hour:       field(at.Hour()),
+				Minute:     field(at.Minute()),
+				Second:     field(at.Second()),
+			},
+		}
 		spec.StartAt, spec.EndAt = at, at.Add(time.Second)
 		body.At = at.Format(time.RFC3339)
 	}
@@ -135,10 +151,21 @@ func (s *Server) createSchedule(w http.ResponseWriter, r *http.Request) {
 	id := schedulePrefix(input.TeamID) + uuid.NewString()
 	input.Source, input.ScheduleID = "schedule", id
 	tagRun(&input, "", "schedule", false)
-	options := client.ScheduleOptions{ID: id, Spec: spec,
-		Action: &client.ScheduleWorkflowAction{ID: input.TeamID + "-schedule-" + uuid.NewString(), Workflow: model.WorkflowType("RunloomWorkflow", input), TaskQueue: s.taskQueue, Args: []any{input}, TypedSearchAttributes: input.Metadata.SearchAttributes()},
-		Paused: body.Paused, Overlap: enumspb.SCHEDULE_OVERLAP_POLICY_SKIP,
-		CatchupWindow: 15 * time.Minute, PauseOnFailure: true, Memo: map[string]any{"runloom_schedule": body},
+	options := client.ScheduleOptions{
+		ID:   id,
+		Spec: spec,
+		Action: &client.ScheduleWorkflowAction{
+			ID:                    input.TeamID + "-schedule-" + uuid.NewString(),
+			Workflow:              model.WorkflowType("RunloomWorkflow", input),
+			TaskQueue:             s.taskQueue,
+			Args:                  []any{input},
+			TypedSearchAttributes: input.Metadata.SearchAttributes(),
+		},
+		Paused:         body.Paused,
+		Overlap:        enumspb.SCHEDULE_OVERLAP_POLICY_SKIP,
+		CatchupWindow:  15 * time.Minute,
+		PauseOnFailure: true,
+		Memo:           map[string]any{"runloom_schedule": body},
 	}
 	if body.At != "" {
 		options.RemainingActions = 1
@@ -152,18 +179,47 @@ func (s *Server) createSchedule(w http.ResponseWriter, r *http.Request) {
 	// Recheck after creation to cover a concurrent retirement and schedule-list visibility lag.
 	handle := s.temporal.ScheduleClient().GetHandle(ctx, id)
 	if err := s.allowScheduleStart(ctx, handle); err != nil {
-		if pauseErr := handle.Pause(ctx, client.SchedulePauseOptions{Note: "Admission check failed"}); pauseErr != nil {
+		if pauseErr := handle.Pause(
+			ctx,
+			client.SchedulePauseOptions{Note: "Admission check failed"},
+		); pauseErr != nil {
 			writeScheduleError(w, pauseErr)
 			return
 		}
 		writeStoreError(w, err)
 		return
 	}
-	s.audit(store.AuditEvent{DefinitionID: value.ID, EventType: "schedule.created", Actor: requestActor(r, "api-user"), Payload: map[string]any{"schedule_id": id, "definition_version": value.Version, "name": body.Name}})
-	writeJSON(w, 201, scheduleView{ID: id, scheduleRequest: body, NextRuns: []time.Time{}, RecentRuns: []string{}})
+	s.audit(
+		store.AuditEvent{
+			DefinitionID: value.ID,
+			EventType:    "schedule.created",
+			Actor:        requestActor(r, "api-user"),
+			Payload: map[string]any{
+				"schedule_id":        id,
+				"definition_version": value.Version,
+				"name":               body.Name,
+			},
+		},
+	)
+	writeJSON(
+		w,
+		201,
+		scheduleView{
+			ID:              id,
+			scheduleRequest: body,
+			NextRuns:        []time.Time{},
+			RecentRuns:      []string{},
+		},
+	)
 }
 
-func scheduleFromMemo(id string, memo *commonpb.Memo, paused bool, next []time.Time, recent []client.ScheduleActionResult) (scheduleView, error) {
+func scheduleFromMemo(
+	id string,
+	memo *commonpb.Memo,
+	paused bool,
+	next []time.Time,
+	recent []client.ScheduleActionResult,
+) (scheduleView, error) {
 	view := scheduleView{ID: id, NextRuns: next, RecentRuns: []string{}}
 	if memo == nil || memo.Fields["runloom_schedule"] == nil {
 		return view, fmt.Errorf("schedule metadata missing")
@@ -207,7 +263,13 @@ func (s *Server) listSchedules(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(item.ID, prefix) {
 			continue
 		}
-		view, err := scheduleFromMemo(item.ID, item.Memo, item.Paused, item.NextActionTimes, item.RecentActions)
+		view, err := scheduleFromMemo(
+			item.ID,
+			item.Memo,
+			item.Paused,
+			item.NextActionTimes,
+			item.RecentActions,
+		)
 		if err != nil {
 			writeError(w, 503, err)
 			return
@@ -244,7 +306,13 @@ func (s *Server) getSchedule(w http.ResponseWriter, r *http.Request) {
 		writeScheduleError(w, err)
 		return
 	}
-	view, err := scheduleFromMemo(handle.GetID(), d.Memo, d.Schedule.State != nil && d.Schedule.State.Paused, d.Info.NextActionTimes, d.Info.RecentActions)
+	view, err := scheduleFromMemo(
+		handle.GetID(),
+		d.Memo,
+		d.Schedule.State != nil && d.Schedule.State.Paused,
+		d.Info.NextActionTimes,
+		d.Info.RecentActions,
+	)
 	if err != nil {
 		writeError(w, 503, err)
 		return
@@ -281,7 +349,10 @@ func (s *Server) changeSchedule(w http.ResponseWriter, r *http.Request) {
 	case "resume":
 		err = handle.Unpause(r.Context(), client.ScheduleUnpauseOptions{Note: "Resumed in Runloom"})
 	case "trigger":
-		err = handle.Trigger(r.Context(), client.ScheduleTriggerOptions{Overlap: enumspb.SCHEDULE_OVERLAP_POLICY_SKIP})
+		err = handle.Trigger(
+			r.Context(),
+			client.ScheduleTriggerOptions{Overlap: enumspb.SCHEDULE_OVERLAP_POLICY_SKIP},
+		)
 	case "delete":
 		err = handle.Delete(r.Context())
 	default:
@@ -292,7 +363,13 @@ func (s *Server) changeSchedule(w http.ResponseWriter, r *http.Request) {
 		writeScheduleError(w, err)
 		return
 	}
-	s.audit(store.AuditEvent{EventType: "schedule." + action, Actor: requestActor(r, "api-user"), Payload: map[string]string{"schedule_id": handle.GetID()}})
+	s.audit(
+		store.AuditEvent{
+			EventType: "schedule." + action,
+			Actor:     requestActor(r, "api-user"),
+			Payload:   map[string]string{"schedule_id": handle.GetID()},
+		},
+	)
 	writeJSON(w, 200, map[string]string{"schedule_id": handle.GetID(), "action": action})
 }
 

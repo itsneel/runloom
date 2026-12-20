@@ -11,9 +11,11 @@ import (
 func (s *Store) Operations() recordset.Repository {
 	return hookFile{s, filepath.Join(s.root, "_operations", "journal.json")}
 }
+
 func (s *PostgresStore) Operations() recordset.Repository {
 	return recordset.Postgres(s.db, "operations")
 }
+
 func (s *MongoStore) Operations() recordset.Repository {
 	return recordset.Mongo(s.client, s.projects, "operations")
 }

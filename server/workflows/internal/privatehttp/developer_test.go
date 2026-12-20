@@ -9,7 +9,10 @@ import (
 
 func TestDeveloperHTTP(t *testing.T) {
 	t.Setenv("RUNLOOM_DEVELOPER_MODE", "false")
-	t.Setenv("RUNLOOM_DEVELOPER_HTTP_ADDRESSES", `["192.168.1.10:8080","169.254.169.254:80","8.8.8.8:80","[fd00:ec2::254]:80"]`)
+	t.Setenv(
+		"RUNLOOM_DEVELOPER_HTTP_ADDRESSES",
+		`["192.168.1.10:8080","169.254.169.254:80","8.8.8.8:80","[fd00:ec2::254]:80"]`,
+	)
 	for raw, expected := range map[string]string{
 		"http://localhost:9090/test":      "127.0.0.1:9090",
 		"http://127.0.0.1:8100/":          "127.0.0.1:8100",

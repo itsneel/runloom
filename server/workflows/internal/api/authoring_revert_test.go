@@ -2,14 +2,16 @@ package api
 
 import (
 	"encoding/json"
-	"github.com/itsneel/runloom/workflows/internal/authoring"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/google/uuid"
-	"github.com/stretchr/testify/require"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/authoring"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 func TestAuthoringRestoreChecksAppliedDraftUnderLease(t *testing.T) {
@@ -28,7 +30,13 @@ func TestAuthoringRestoreChecksAppliedDraftUnderLease(t *testing.T) {
 		s.Handler().ServeHTTP(w, r)
 		return w
 	}
-	d := model.Definition{SchemaVersion: "1.0", ID: "root", Name: "After Lumi", Kind: "main", Steps: []model.Step{{ID: "done", Type: "end"}}}
+	d := model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "root",
+		Name:          "After Lumi",
+		Kind:          "main",
+		Steps:         []model.Step{{ID: "done", Type: "end"}},
+	}
 	w := call("POST", "/api/v1/studio/definitions", d, "")
 	require.Equal(t, 200, w.Code, w.Body.String())
 	token := uuid.NewString()
@@ -43,7 +51,13 @@ func TestAuthoringRestoreChecksAppliedDraftUnderLease(t *testing.T) {
 	require.NoError(t, err)
 	before := saved
 	before.Name = "Before Lumi"
-	body := map[string]any{"request_id": uuid.NewString(), "approved": true, "revision": graph.Revision, "expected_parent_hash": strings.Repeat("f", 64), "proposal": map[string]any{"operation": "update", "definition": before}}
+	body := map[string]any{
+		"request_id":           uuid.NewString(),
+		"approved":             true,
+		"revision":             graph.Revision,
+		"expected_parent_hash": strings.Repeat("f", 64),
+		"proposal":             map[string]any{"operation": "update", "definition": before},
+	}
 	w = call("POST", path, body, token)
 	require.Equal(t, 409, w.Code, w.Body.String())
 	require.Zero(t, b.writes)

@@ -20,6 +20,7 @@ func (b *Backend) authoring() (store.Authoring, error) {
 	}
 	return owner, nil
 }
+
 func (b *Backend) AuthoringReceipt(ctx context.Context, id string) (store.AuthoringReceipt, error) {
 	owner, err := b.authoring()
 	if err != nil {
@@ -27,7 +28,11 @@ func (b *Backend) AuthoringReceipt(ctx context.Context, id string) (store.Author
 	}
 	return owner.AuthoringReceipt(ctx, id)
 }
-func (b *Backend) CommitAuthoring(ctx context.Context, batch store.AuthoringBatch) (store.AuthoringReceipt, error) {
+
+func (b *Backend) CommitAuthoring(
+	ctx context.Context,
+	batch store.AuthoringBatch,
+) (store.AuthoringReceipt, error) {
 	owner, err := b.authoring()
 	if err != nil {
 		return store.AuthoringReceipt{}, err

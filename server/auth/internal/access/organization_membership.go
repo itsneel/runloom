@@ -21,7 +21,8 @@ func validateOrganizationMembershipChanges(previous, next State) error {
 		old := previous.Orgs[id]
 		for email, member := range org.Members {
 			prior, exists := old.Members[email]
-			if exists && prior.UserID == member.UserID && prior.Email == member.Email && old.ParentID == org.ParentID {
+			if exists && prior.UserID == member.UserID && prior.Email == member.Email &&
+				old.ParentID == org.ParentID {
 				continue
 			}
 			for otherID, other := range next.Orgs {
@@ -30,7 +31,10 @@ func validateOrganizationMembershipChanges(previous, next State) error {
 				}
 				for _, candidate := range other.Members {
 					if samePerson(member, candidate) {
-						return invalid("a user can belong to only one organization family; remove memberships and pending invitations in the other family first")
+						return invalid(
+							"a user can belong to only one organization family; remove " +
+								"memberships and pending invitations in the other family first",
+						)
 					}
 				}
 			}

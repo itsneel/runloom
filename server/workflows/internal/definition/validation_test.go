@@ -5,8 +5,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func loadExample(t *testing.T) model.Definition {
@@ -60,8 +61,14 @@ func TestNormalizeRejectsFieldsFromAnotherStepType(t *testing.T) {
 
 func TestNormalizeCallbackAndPauseRules(t *testing.T) {
 	value := loadExample(t)
-	value.Steps = append(value.Steps,
-		model.Step{ID: "external-result", Type: "callback", CallbackKey: "provisioning.ready", Prompt: "Wait for provisioning"},
+	value.Steps = append(
+		value.Steps,
+		model.Step{
+			ID:          "external-result",
+			Type:        "callback",
+			CallbackKey: "provisioning.ready",
+			Prompt:      "Wait for provisioning",
+		},
 		model.Step{ID: "review-checkpoint", Type: "pause", Message: "Review the result"},
 	)
 
@@ -74,7 +81,10 @@ func TestNormalizeCallbackAndPauseRules(t *testing.T) {
 
 func TestNormalizeRejectsCallbackWithoutContractKey(t *testing.T) {
 	value := loadExample(t)
-	value.Steps = append(value.Steps, model.Step{ID: "external-result", Type: "callback", Prompt: "Wait"})
+	value.Steps = append(
+		value.Steps,
+		model.Step{ID: "external-result", Type: "callback", Prompt: "Wait"},
+	)
 
 	_, err := Normalize(value)
 
@@ -84,9 +94,21 @@ func TestNormalizeRejectsCallbackWithoutContractKey(t *testing.T) {
 func TestNormalizeWebhookLLMAndNamedSignal(t *testing.T) {
 	value := loadExample(t)
 	value.Trigger = model.Trigger{Type: "webhook", Path: "employee-created", Method: "POST"}
-	value.Steps = append(value.Steps,
-		model.Step{ID: "draft-message", Type: "llm", Model: "default", SystemPrompt: "Write concise messages.", Prompt: "Welcome ${input.employee_name}"},
-		model.Step{ID: "wait-for-payroll", Type: "signal", SignalName: "payroll.ready", Prompt: "Wait for payroll"},
+	value.Steps = append(
+		value.Steps,
+		model.Step{
+			ID:           "draft-message",
+			Type:         "llm",
+			Model:        "default",
+			SystemPrompt: "Write concise messages.",
+			Prompt:       "Welcome ${input.employee_name}",
+		},
+		model.Step{
+			ID:         "wait-for-payroll",
+			Type:       "signal",
+			SignalName: "payroll.ready",
+			Prompt:     "Wait for payroll",
+		},
 	)
 
 	normalized, err := Normalize(value)

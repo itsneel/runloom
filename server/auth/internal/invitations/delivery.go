@@ -69,7 +69,10 @@ func Run(ctx context.Context, repo access.Repository, send Send) {
 	for ctx.Err() == nil {
 		more, err := dispatch(ctx, repo, send)
 		if err != nil && ctx.Err() == nil {
-			log.Print("team invitation email delivery deferred; check Auth SMTP settings and provider availability")
+			log.Print(
+				"team invitation email delivery deferred; check Auth SMTP settings and " +
+					"provider availability",
+			)
 		}
 		if more {
 			continue

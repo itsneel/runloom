@@ -19,7 +19,7 @@ func TestAdoptionRequiresActiveBundle(t *testing.T) {
 	bundle := servicetoken.Bundle{Token: tokens["auth"], Current: tokens.trust()}
 	current, _ := json.Marshal(bundle)
 	path := filepath.Join(t.TempDir(), "credentials.json")
-	if err := os.WriteFile(path, current, 0600); err != nil {
+	if err := os.WriteFile(path, current, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	source, err := servicetoken.Open("auth", func(key string) string {
@@ -44,7 +44,7 @@ func TestAdoptionRequiresActiveBundle(t *testing.T) {
 	}
 	bundle.Next = generate().trust()
 	pending, _ := json.Marshal(bundle)
-	if err := os.WriteFile(path, pending, 0600); err != nil {
+	if err := os.WriteFile(path, pending, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if f.matches(addr, "auth", pending) {
@@ -58,7 +58,8 @@ func TestAdoptionRequiresActiveBundle(t *testing.T) {
 func TestMissingOrUnreadyPodsBlockRotation(t *testing.T) {
 	var pods []kube.Pod
 	f := fleet{release: "demo", pods: func(selector string) ([]kube.Pod, error) {
-		if !strings.Contains(selector, "instance=demo,") || !strings.Contains(selector, "webhook-worker") {
+		if !strings.Contains(selector, "instance=demo,") ||
+			!strings.Contains(selector, "webhook-worker") {
 			t.Fatal("incorrect pod selector")
 		}
 		return pods, nil

@@ -12,8 +12,10 @@ import (
 	"github.com/itsneel/runloom/management/internal/recordset"
 )
 
-var ErrPromptConflict = errors.New("prompt changed; refresh before saving")
-var ErrInvalidPrompt = errors.New("invalid prompt")
+var (
+	ErrPromptConflict = errors.New("prompt changed; refresh before saving")
+	ErrInvalidPrompt  = errors.New("invalid prompt")
+)
 
 type PromptState struct {
 	Drafts   map[string]prompts.Entry `json:"drafts"`
@@ -23,13 +25,18 @@ type PromptState struct {
 type promptStore struct{ repo recordset.Repository }
 
 func (s *promptStore) read(ctx context.Context) (PromptState, int64, error) {
-	c := PromptState{map[string]prompts.Entry{}, map[string]prompts.Entry{}, map[string]prompts.Entry{}}
+	c := PromptState{
+		map[string]prompts.Entry{},
+		map[string]prompts.Entry{},
+		map[string]prompts.Entry{},
+	}
 	r, rev, err := s.repo.Read(ctx)
 	if err == nil {
 		err = recordset.Decode(r, &c)
 	}
 	return c, rev, err
 }
+
 func (s *promptStore) ListPrompts(ctx context.Context) ([]prompts.Entry, error) {
 	c, _, err := s.read(ctx)
 	result := []prompts.Entry{}
@@ -39,7 +46,12 @@ func (s *promptStore) ListPrompts(ctx context.Context) ([]prompts.Entry, error) 
 	sort.Slice(result, func(i, j int) bool { return result[i].ID < result[j].ID })
 	return result, err
 }
-func (s *promptStore) GetPrompt(ctx context.Context, id string, version int) (prompts.Entry, error) {
+
+func (s *promptStore) GetPrompt(
+	ctx context.Context,
+	id string,
+	version int,
+) (prompts.Entry, error) {
 	c, _, err := s.read(ctx)
 	if err != nil {
 		return prompts.Entry{}, err
@@ -56,6 +68,7 @@ func (s *promptStore) GetPrompt(ctx context.Context, id string, version int) (pr
 	}
 	return e, nil
 }
+
 func (s *promptStore) PromptHistory(ctx context.Context, id string) ([]prompts.Entry, error) {
 	c, _, err := s.read(ctx)
 	result := []prompts.Entry{}
@@ -67,7 +80,13 @@ func (s *promptStore) PromptHistory(ctx context.Context, id string) ([]prompts.E
 	sort.Slice(result, func(i, j int) bool { return result[i].Revision > result[j].Revision })
 	return result, err
 }
-func (s *promptStore) SavePrompt(ctx context.Context, e prompts.Entry, publish bool, actor string) (prompts.Entry, error) {
+
+func (s *promptStore) SavePrompt(
+	ctx context.Context,
+	e prompts.Entry,
+	publish bool,
+	actor string,
+) (prompts.Entry, error) {
 	tags, err := prompts.NormalizeTags(e.Tags)
 	if err != nil {
 		return e, fmt.Errorf("%w: %v", ErrInvalidPrompt, err)
@@ -76,7 +95,8 @@ func (s *promptStore) SavePrompt(ctx context.Context, e prompts.Entry, publish b
 	if e.Template.Variables == nil {
 		e.Template.Variables = []prompts.Variable{}
 	}
-	if !prompts.Name.MatchString(e.ID) || strings.TrimSpace(e.Name) == "" || len(e.Name) > 120 || len(e.Description) > 2000 {
+	if !prompts.Name.MatchString(e.ID) || strings.TrimSpace(e.Name) == "" || len(e.Name) > 120 ||
+		len(e.Description) > 2000 {
 		return e, fmt.Errorf("%w: ID, name or description", ErrInvalidPrompt)
 	}
 	if err := prompts.Validate(e.Template); err != nil {
@@ -123,11 +143,13 @@ func (s *promptStore) SavePrompt(ctx context.Context, e prompts.Entry, publish b
 }
 
 // File mode is single-process like the workflow catalog; database adapters use CAS transactions.
-type promptFile struct{ store *Store }
-type promptFileDocument struct {
-	Revision int64             `json:"revision"`
-	Records  recordset.Records `json:"records"`
-}
+type (
+	promptFile         struct{ store *Store }
+	promptFileDocument struct {
+		Revision int64             `json:"revision"`
+		Records  recordset.Records `json:"records"`
+	}
+)
 
 func (p promptFile) read() (promptFileDocument, error) {
 	var d promptFileDocument
@@ -140,6 +162,7 @@ func (p promptFile) read() (promptFileDocument, error) {
 	}
 	return d, err
 }
+
 func (p promptFile) Read(ctx context.Context) (recordset.Records, int64, error) {
 	p.store.mu.RLock()
 	defer p.store.mu.RUnlock()
@@ -149,6 +172,7 @@ func (p promptFile) Read(ctx context.Context) (recordset.Records, int64, error) 
 	d, err := p.read()
 	return d.Records, d.Revision, err
 }
+
 func (p promptFile) Swap(ctx context.Context, rev int64, r recordset.Records) (bool, error) {
 	p.store.mu.Lock()
 	defer p.store.mu.Unlock()
@@ -159,6 +183,9 @@ func (p promptFile) Swap(ctx context.Context, rev int64, r recordset.Records) (b
 	if err != nil || rev != d.Revision {
 		return false, err
 	}
-	err = p.store.writeJSON(filepath.Join(p.store.root, "_prompts", "library.json"), promptFileDocument{rev + 1, r})
+	err = p.store.writeJSON(
+		filepath.Join(p.store.root, "_prompts", "library.json"),
+		promptFileDocument{rev + 1, r},
+	)
 	return err == nil, err
 }

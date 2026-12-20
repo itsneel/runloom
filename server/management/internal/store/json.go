@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -16,6 +17,7 @@ func jsonDocument(value any) (bson.M, error) {
 	}
 	return document, nil
 }
+
 func fromJSONValue(value, target any) error {
 	data, err := json.Marshal(value)
 	if err != nil {

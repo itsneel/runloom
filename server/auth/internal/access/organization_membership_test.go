@@ -23,10 +23,18 @@ func TestOneOrganizationFamily(t *testing.T) {
 	require.ErrorContains(t, err, "one organization family")
 	child, err := d.CreateOrganization(ctx, owner, "Child", root)
 	require.NoError(t, err)
-	require.ErrorContains(t, d.SetMember(ctx, other, foreign, "", owner.Email, "member", false), "one organization family")
+	require.ErrorContains(
+		t,
+		d.SetMember(ctx, other, foreign, "", owner.Email, "member", false),
+		"one organization family",
+	)
 	pending := User{ID: "pending", Email: "pending@example.test"}
 	require.NoError(t, d.SetMember(ctx, owner, child, "", pending.Email, "member", false))
-	require.ErrorContains(t, d.SetMember(ctx, other, foreign, "", pending.Email, "member", false), "one organization family")
+	require.ErrorContains(
+		t,
+		d.SetMember(ctx, other, foreign, "", pending.Email, "member", false),
+		"one organization family",
+	)
 	_, err = d.CreateOrg(ctx, pending, "Invitation bypass")
 	require.ErrorContains(t, err, "one organization family")
 	state, err := d.Bind(ctx, pending)
@@ -40,7 +48,11 @@ func TestOneOrganizationFamily(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "member", OrgRole(state, root, pending.ID))
 	require.NoError(t, d.SetMember(ctx, owner, root, "", pending.Email, "", true))
-	require.ErrorContains(t, d.SetMember(ctx, other, foreign, "", pending.Email, "member", false), "one organization family")
+	require.ErrorContains(
+		t,
+		d.SetMember(ctx, other, foreign, "", pending.Email, "member", false),
+		"one organization family",
+	)
 	require.NoError(t, d.SetMember(ctx, owner, child, "", pending.Email, "", true))
 	require.NoError(t, d.SetMember(ctx, other, foreign, "", pending.Email, "member", false))
 }
@@ -55,7 +67,9 @@ func TestConcurrentFirstOrganizationsShareOneFamily(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range results {
 		wg.Add(1)
-		go func(i int) { defer wg.Done(); _, results[i] = d.CreateOrg(t.Context(), owner, "Root") }(i)
+		go func(i int) { defer wg.Done(); _, results[i] = d.CreateOrg(t.Context(), owner, "Root") }(
+			i,
+		)
 	}
 	wg.Wait()
 	count := 0
@@ -71,14 +85,32 @@ func TestConcurrentFirstOrganizationsShareOneFamily(t *testing.T) {
 
 func TestFamilyValidationCoversSubjectChangesAndAllowsRepair(t *testing.T) {
 	previous := NewState()
-	previous.Orgs["a"] = Organization{ID: "a", Members: map[string]Member{"old@example.test": {Email: "old@example.test", UserID: "same", Role: "owner"}}}
-	previous.Orgs["b"] = Organization{ID: "b", Members: map[string]Member{"new@example.test": {Email: "new@example.test", Role: "member"}}}
+	previous.Orgs["a"] = Organization{
+		ID: "a",
+		Members: map[string]Member{
+			"old@example.test": {Email: "old@example.test", UserID: "same", Role: "owner"},
+		},
+	}
+	previous.Orgs["b"] = Organization{
+		ID:      "b",
+		Members: map[string]Member{"new@example.test": {Email: "new@example.test", Role: "member"}},
+	}
 	next := NewState()
 	for id, org := range previous.Orgs {
 		next.Orgs[id] = org
 	}
-	next.Orgs["b"] = Organization{ID: "b", Members: map[string]Member{"new@example.test": {Email: "new@example.test", UserID: "same", Role: "member"}}}
-	require.ErrorContains(t, validateOrganizationMembershipChanges(previous, next), "one organization family", "verified subject cannot use a changed email to join another family")
+	next.Orgs["b"] = Organization{
+		ID: "b",
+		Members: map[string]Member{
+			"new@example.test": {Email: "new@example.test", UserID: "same", Role: "member"},
+		},
+	}
+	require.ErrorContains(
+		t,
+		validateOrganizationMembershipChanges(previous, next),
+		"one organization family",
+		"verified subject cannot use a changed email to join another family",
+	)
 	repaired := NewState()
 	repaired.Orgs["a"] = next.Orgs["a"]
 	repaired.Orgs["b"] = Organization{ID: "b", Members: map[string]Member{}}

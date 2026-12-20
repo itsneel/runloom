@@ -109,10 +109,10 @@ github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.2 h1:sGm2vDRFUrQJO/Veii4h4z
 github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.2/go.mod h1:wd1YpapPLivG6nQgbf7ZkG1hhSOXDhhn4MLTknx2aAc=
 github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0 h1:/Tnpcb2E0Pz/tN9s3bfEY2Q8ePCEX9iuS+cneUwncnw=
 github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0/go.mod h1:zOBXOsUaBSjKgmH4OGzV1esUpR3oUSCPYVd2cUBjKYY=
-github.com/itsneel/runloom/sdk/go-auth v0.1.5 h1:U+di70aP80vJqFttH++BevnH+Gyxrtob6DGy6zK1nJo=
-github.com/itsneel/runloom/sdk/go-auth v0.1.5/go.mod h1:wl6b7YakRtcRKuN+7PrCx7nxT7SOgzH4O3/tTJZOzj0=
-github.com/itsneel/runloom/sdk/go-observability v0.2.3 h1:YMdjjgeWP4RAgNb4Gza7Zqsq/W6f3KIeyG7zJX1ucss=
-github.com/itsneel/runloom/sdk/go-observability v0.2.3/go.mod h1:rS14J6lVKkcLs5C2UdCDHy1zY1OE5sCWypE7MP0iqQs=
+github.com/itsneel/runloom/sdk/go-auth v0.1.6 h1:A3dJStHQZhMOE+NcsEXiMLBmbB1KhOjvIvmqHCAsb+M=
+github.com/itsneel/runloom/sdk/go-auth v0.1.6/go.mod h1:wl6b7YakRtcRKuN+7PrCx7nxT7SOgzH4O3/tTJZOzj0=
+github.com/itsneel/runloom/sdk/go-observability v0.2.4 h1:EmatE4//3MRYFfadikmsO8zbENCf+rUuXE/JuZ4DHDo=
+github.com/itsneel/runloom/sdk/go-observability v0.2.4/go.mod h1:rS14J6lVKkcLs5C2UdCDHy1zY1OE5sCWypE7MP0iqQs=
 github.com/jackc/pgpassfile v1.0.0 h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM=
 github.com/jackc/pgpassfile v1.0.0/go.mod h1:CEx0iS5ambNFdcRtxPj5JhEz+xB6uRky5eyVu/W2HEg=
 github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 h1:iCEnooe7UlwOQYpKFhBabPMi4aNAfoODPEFNiAnClxo=

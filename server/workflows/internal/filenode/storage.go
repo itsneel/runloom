@@ -6,13 +6,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"github.com/google/uuid"
 	"io"
 	"io/fs"
 	"os"
 	"path"
 	"regexp"
 	"strings"
+
+	"github.com/google/uuid"
 )
 
 type Connection struct {
@@ -47,11 +48,15 @@ func validGoogleBucket(name string) bool {
 	return true
 }
 
-var regionName = regexp.MustCompile(`^[a-z]{2}(-[a-z0-9]+)+-[0-9]+$`)
-var accountName = regexp.MustCompile(`^[a-z0-9]{3,24}$`)
+var (
+	regionName  = regexp.MustCompile(`^[a-z]{2}(-[a-z0-9]+)+-[0-9]+$`)
+	accountName = regexp.MustCompile(`^[a-z0-9]{3,24}$`)
+)
 
 func (c Connection) Validate() error {
-	if !connectionID.MatchString(c.ID) || (c.Prefix != "" && (!fs.ValidPath(c.Prefix) || strings.ContainsAny(c.Prefix, "\\\x00") || c.Prefix == ".")) {
+	if !connectionID.MatchString(c.ID) ||
+		(c.Prefix != "" && (!fs.ValidPath(c.Prefix) || strings.ContainsAny(c.Prefix, "\\\x00") ||
+			c.Prefix == ".")) {
 		return errors.New("invalid connection ID or base path")
 	}
 	if c.AuthMode == WorkloadIdentity {
@@ -88,14 +93,22 @@ func (c Connection) Validate() error {
 
 // Probe lists at most one page at the configured base path without returning object names.
 func Probe(ctx context.Context, c Connection, team, secret, root string) error {
-	op := Operation{ConnectionID: c.ID, Action: "list", Path: ".", AllowedExtensions: []string{".probe"}, probe: true}
+	op := Operation{
+		ConnectionID:      c.ID,
+		Action:            "list",
+		Path:              ".",
+		AllowedExtensions: []string{".probe"},
+		probe:             true,
+	}
 	_, err := Execute(ctx, c, team, secret, root, op, DefaultMaxBytes)
 	return err
 }
 
 // ForManagedTeam binds a platform-owned record to the authenticated team.
 func (c Connection) ForManagedTeam(team string, global, existingFiles bool) (Connection, bool) {
-	if team == "" || team == "." || !fs.ValidPath(team) || strings.ContainsAny(team, "/\\") || c.AuthMode != WorkloadIdentity || (existingFiles && (global || c.Writable)) {
+	if team == "" || team == "." || !fs.ValidPath(team) || strings.ContainsAny(team, "/\\") ||
+		c.AuthMode != WorkloadIdentity ||
+		(existingFiles && (global || c.Writable)) {
 		return Connection{}, false
 	}
 	if global {
@@ -125,7 +138,8 @@ func (c Connection) ForRun(run string) (Connection, error) {
 func (o Operation) WritePath(run string) string {
 	extension := ""
 	for _, ext := range o.AllowedExtensions {
-		if len(ext) > len(extension) && strings.HasSuffix(strings.ToLower(o.Path), strings.ToLower(ext)) {
+		if len(ext) > len(extension) &&
+			strings.HasSuffix(strings.ToLower(o.Path), strings.ToLower(ext)) {
 			extension = o.Path[len(o.Path)-len(ext):]
 		}
 	}
@@ -141,7 +155,14 @@ func (c Connection) Location() string {
 }
 
 // Download shares the file node's provider, path validation and byte limit.
-func Download(ctx context.Context, c Connection, team, secret, root string, op Operation, limit int64, dst io.Writer) error {
+func Download(
+	ctx context.Context,
+	c Connection,
+	team, secret, root string,
+	op Operation,
+	limit int64,
+	dst io.Writer,
+) error {
 	if op.Action != "read" || dst == nil {
 		return errors.New("expected a file read")
 	}
@@ -151,7 +172,14 @@ func Download(ctx context.Context, c Connection, team, secret, root string, op O
 }
 
 // Upload writes a staged reviewer file through the same provider and scope checks as a File node.
-func Upload(ctx context.Context, c Connection, team, secret, root string, op Operation, limit int64, file *os.File) error {
+func Upload(
+	ctx context.Context,
+	c Connection,
+	team, secret, root string,
+	op Operation,
+	limit int64,
+	file *os.File,
+) error {
 	if file == nil || op.Action != "write" || op.SourcePath != "" || op.Content != "" {
 		return errors.New("expected a file upload")
 	}
@@ -170,7 +198,13 @@ type Result struct {
 	Truncated    bool     `json:"truncated"`
 }
 
-func Execute(ctx context.Context, c Connection, team, secret, root string, op Operation, deploymentLimit int64) (Result, error) {
+func Execute(
+	ctx context.Context,
+	c Connection,
+	team, secret, root string,
+	op Operation,
+	deploymentLimit int64,
+) (Result, error) {
 	if err := c.Validate(); err != nil {
 		return Result{}, err
 	}

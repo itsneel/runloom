@@ -8,14 +8,15 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/authoring"
 	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"github.com/itsneel/runloom/workflows/internal/mcp"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/webhooks"
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/stretchr/testify/require"
 )
 
 // Seed installation-specific identifiers. The MCP client only receives the server URL.
@@ -30,7 +31,10 @@ func reviewAuthoringServer(t *testing.T) *httptest.Server {
 	require.NoError(t, f.directory.Update(t.Context(), func(s *access.State) error {
 		org := s.Orgs[f.org]
 		team := org.Teams[f.team]
-		team.ReviewGroups = map[string]access.ReviewGroup{"retired": {ID: "retired", Archived: true}, "unassigned": {ID: "unassigned"}}
+		team.ReviewGroups = map[string]access.ReviewGroup{
+			"retired":    {ID: "retired", Archived: true},
+			"unassigned": {ID: "unassigned"},
+		}
 		team.Reviewers = map[string]access.ReviewMember{
 			"stays@example.test":  {Group: "retired", Role: "reviewer"},
 			"one@example.test":    {Group: group, Role: "reviewer"},
@@ -38,34 +42,105 @@ func reviewAuthoringServer(t *testing.T) *httptest.Server {
 			"former@example.test": {Group: "former-reviewers", Disabled: true},
 		}
 		org.Teams[f.team] = team
-		org.Teams["other-team"] = access.Team{ID: "other-team", Reviewers: map[string]access.ReviewMember{"other@example.test": {Group: "other-reviewers", Role: "reviewer"}}}
+		org.Teams["other-team"] = access.Team{
+			ID: "other-team",
+			Reviewers: map[string]access.ReviewMember{
+				"other@example.test": {Group: "other-reviewers", Role: "reviewer"},
+			},
+		}
 		s.Orgs[f.org] = org
 		return nil
 	}))
-	require.NoError(t, f.directory.UpdateModule(t.Context(), "secrets", func(s *access.State) error {
-		if s.StorageConnections == nil {
-			s.StorageConnections = map[string]access.StoredStorageConnection{}
-		}
-		for _, item := range []struct {
-			team, name         string
-			writable, disabled bool
-		}{
-			{f.team, "Invoice evidence", true, false}, {f.team, "Archive", false, false}, {f.team, "Retired", true, true}, {"other-team", "Unrelated", true, false},
-		} {
-			id := "storage-" + uuid.NewString()
-			s.StorageConnections[item.team+"/"+id] = access.StoredStorageConnection{TeamID: item.team, Disabled: item.disabled, Default: item.name == "Invoice evidence", Connection: filenode.Connection{ID: id, Name: item.name, Provider: "s3", Container: "private-bucket", Secret: "private-credential", Writable: item.writable}}
-		}
-		id := access.PlatformStoragePrefix + uuid.NewString()
-		s.StorageConnections["/"+id] = access.StoredStorageConnection{Default: true, PlatformManaged: true, Connection: filenode.Connection{ID: id, Name: "Shared archive", Provider: "s3", Container: "global-bucket", AuthMode: filenode.WorkloadIdentity}}
-		return nil
-	}))
+	require.NoError(
+		t,
+		f.directory.UpdateModule(t.Context(), "secrets", func(s *access.State) error {
+			if s.StorageConnections == nil {
+				s.StorageConnections = map[string]access.StoredStorageConnection{}
+			}
+			for _, item := range []struct {
+				team, name         string
+				writable, disabled bool
+			}{
+				{
+					f.team,
+					"Invoice evidence",
+					true,
+					false,
+				}, {f.team, "Archive", false, false}, {f.team, "Retired", true, true}, {
+					"other-team",
+					"Unrelated",
+					true,
+					false,
+				},
+			} {
+				id := "storage-" + uuid.NewString()
+				s.StorageConnections[item.team+"/"+id] = access.StoredStorageConnection{
+					TeamID:   item.team,
+					Disabled: item.disabled,
+					Default:  item.name == "Invoice evidence",
+					Connection: filenode.Connection{
+						ID:        id,
+						Name:      item.name,
+						Provider:  "s3",
+						Container: "private-bucket",
+						Secret:    "private-credential",
+						Writable:  item.writable,
+					},
+				}
+			}
+			id := access.PlatformStoragePrefix + uuid.NewString()
+			s.StorageConnections["/"+id] = access.StoredStorageConnection{
+				Default:         true,
+				PlatformManaged: true,
+				Connection: filenode.Connection{
+					ID:        id,
+					Name:      "Shared archive",
+					Provider:  "s3",
+					Container: "global-bucket",
+					AuthMode:  filenode.WorkloadIdentity,
+				},
+			}
+			return nil
+		}),
+	)
 	targetID := "wh_" + uuid.NewString()
-	require.NoError(t, webhooks.Save(t.Context(), tenant.backend, map[string]webhooks.Target{targetID: {Destination: webhooks.Destination{ID: targetID, Name: "Invoices", URL: "https://example.org/internal", Status: "active"}, Key: "sealed-key"}}, 0))
+	require.NoError(
+		t,
+		webhooks.Save(
+			t.Context(),
+			tenant.backend,
+			map[string]webhooks.Target{
+				targetID: {
+					Destination: webhooks.Destination{
+						ID:     targetID,
+						Name:   "Invoices",
+						URL:    "https://example.org/internal",
+						Status: "active",
+					},
+					Key: "sealed-key",
+				},
+			},
+			0,
+		),
+	)
 	f.g.EnableMCP(func(_ context.Context, token string) (mcp.Identity, error) {
-		identity := mcp.Identity{Actor: "admin", Team: f.team, Org: f.org, Project: project.ID, Role: "editor", ID: "author", Name: "Invoice author"}
+		identity := mcp.Identity{
+			Actor:   "admin",
+			Team:    f.team,
+			Org:     f.org,
+			Project: project.ID,
+			Role:    "editor",
+			ID:      "author",
+			Name:    "Invoice author",
+		}
 		switch token {
 		case "rlmcp_author":
-			identity.Permissions = []string{"drafts:read", "drafts:write", "connections:read", "webhooks:read"}
+			identity.Permissions = []string{
+				"drafts:read",
+				"drafts:write",
+				"connections:read",
+				"webhooks:read",
+			}
 		case "rlmcp_groups_only":
 			identity.Permissions = []string{"drafts:read"}
 		case "rlmcp_storage_only":
@@ -83,8 +158,15 @@ func reviewAuthoringServer(t *testing.T) *httptest.Server {
 func TestMCPBuildsGroupedApprovalFromDiscovery(t *testing.T) {
 	server := reviewAuthoringServer(t)
 	connect := func(token string) *sdk.ClientSession {
-		transport := &sdk.StreamableClientTransport{Endpoint: server.URL + "/api/v1/mcp", HTTPClient: &http.Client{Transport: mcpBearer(token)}}
-		session, err := sdk.NewClient(&sdk.Implementation{Name: "authoring-test", Version: "1"}, nil).Connect(t.Context(), transport, nil)
+		transport := &sdk.StreamableClientTransport{
+			Endpoint:   server.URL + "/api/v1/mcp",
+			HTTPClient: &http.Client{Transport: mcpBearer(token)},
+		}
+		session, err := sdk.NewClient(
+			&sdk.Implementation{Name: "authoring-test", Version: "1"},
+			nil,
+		).
+			Connect(t.Context(), transport, nil)
 		require.NoError(t, err)
 		t.Cleanup(func() { session.Close() })
 		return session
@@ -121,7 +203,13 @@ func TestMCPBuildsGroupedApprovalFromDiscovery(t *testing.T) {
 	var storage mcpStorageList
 	raw := call("list_storage_connections", nil, &storage)
 	require.Len(t, storage.Items, 3)
-	for _, private := range []string{"private-credential", "private-bucket", "global-bucket", "Retired", "Unrelated"} {
+	for _, private := range []string{
+		"private-credential",
+		"private-bucket",
+		"global-bucket",
+		"Retired",
+		"Unrelated",
+	} {
 		require.NotContains(t, raw, private)
 	}
 	uploadID := ""
@@ -141,7 +229,16 @@ func TestMCPBuildsGroupedApprovalFromDiscovery(t *testing.T) {
 	node := definition.Example
 	node["review_group"] = groups[0]
 	node["review_upload"].(map[string]any)["connection_id"] = uploadID
-	body := map[string]any{"schema_version": "1.0", "name": "Invoice approval", "input_schema": map[string]any{"type": "object", "required": []string{"amount"}, "properties": map[string]any{"amount": map[string]any{"type": "number"}}}, "steps": []any{node}}
+	body := map[string]any{
+		"schema_version": "1.0",
+		"name":           "Invoice approval",
+		"input_schema": map[string]any{
+			"type":       "object",
+			"required":   []string{"amount"},
+			"properties": map[string]any{"amount": map[string]any{"type": "number"}},
+		},
+		"steps": []any{node},
+	}
 	var targets []authoring.WebhookName
 	namesRaw := call("list_webhook_destinations", nil, &targets)
 	require.Len(t, targets, 1)
@@ -182,7 +279,10 @@ func TestMCPBuildsGroupedApprovalFromDiscovery(t *testing.T) {
 		denied, err := restricted.CallTool(t.Context(), &sdk.CallToolParams{Name: tc.denied})
 		require.NoError(t, err)
 		require.True(t, denied.IsError)
-		override, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: tc.allowed, Arguments: map[string]any{"team": "other-team"}})
+		override, err := session.CallTool(
+			t.Context(),
+			&sdk.CallToolParams{Name: tc.allowed, Arguments: map[string]any{"team": "other-team"}},
+		)
 		require.NoError(t, err)
 		require.True(t, override.IsError)
 	}

@@ -6,14 +6,17 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/itsneel/runloom/workflows/internal/authoring"
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/itsneel/runloom/workflows/internal/authoring"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
-var ErrAuthoringConflict = errors.New("authoring revision or request conflicts; refresh and create a new proposal")
+var ErrAuthoringConflict = errors.New(
+	"authoring revision or request conflicts; refresh and create a new proposal",
+)
 
 type AuthoringReceipt struct {
 	RequestID   string `json:"request_id"`
@@ -49,15 +52,24 @@ func (b AuthoringBatch) definitions() []model.Definition {
 	}
 	return []model.Definition{b.Child, b.Parent}
 }
+
 func (b AuthoringBatch) assignmentID() string {
 	if b.Mode == "create" {
 		return b.Parent.ID
 	}
 	return b.Child.ID
 }
+
 func (b AuthoringBatch) commitMeta(id string) CommitMeta {
-	return CommitMeta{Actor: b.Actor, ActorName: b.ActorName, Source: "lumi", Message: b.message(), newDefinition: b.Mode == "create" || id == b.Child.ID}
+	return CommitMeta{
+		Actor:         b.Actor,
+		ActorName:     b.ActorName,
+		Source:        "lumi",
+		Message:       b.message(),
+		newDefinition: b.Mode == "create" || id == b.Child.ID,
+	}
 }
+
 func (b AuthoringBatch) message() string {
 	if b.Restore {
 		return "Assistant: restore previous draft"
@@ -70,9 +82,18 @@ func (b AuthoringBatch) message() string {
 	}
 	return "Assistant: create and attach child draft"
 }
+
 func receipt(b AuthoringBatch) AuthoringReceipt {
-	return AuthoringReceipt{RequestID: b.RequestID, Fingerprint: b.Fingerprint, ParentID: b.Parent.ID, ChildID: b.Child.ID, DraftOnly: true, ParentHash: authoring.Fingerprint(b.Parent)}
+	return AuthoringReceipt{
+		RequestID:   b.RequestID,
+		Fingerprint: b.Fingerprint,
+		ParentID:    b.Parent.ID,
+		ChildID:     b.Child.ID,
+		DraftOnly:   true,
+		ParentHash:  authoring.Fingerprint(b.Parent),
+	}
 }
+
 func auditAuthoring(b AuthoringBatch) AuditEvent {
 	event := "definition.assistant_child_attached"
 	if b.Mode == "create" {
@@ -83,14 +104,25 @@ func auditAuthoring(b AuthoringBatch) AuditEvent {
 	if b.Restore {
 		event = "definition.assistant_restored"
 	}
-	return AuditEvent{DefinitionID: b.Parent.ID, EventType: event, Actor: b.Actor, Payload: map[string]any{"request_id": b.RequestID, "child_id": b.Child.ID, "draft_only": true}}
+	return AuditEvent{
+		DefinitionID: b.Parent.ID,
+		EventType:    event,
+		Actor:        b.Actor,
+		Payload: map[string]any{
+			"request_id": b.RequestID,
+			"child_id":   b.Child.ID,
+			"draft_only": true,
+		},
+	}
 }
+
 func decodeReceipt(raw []byte) (AuthoringReceipt, error) {
 	var value authoringRecord
 	err := json.Unmarshal(raw, &value)
 	value.Receipt.Fingerprint = value.Fingerprint
 	return value.Receipt, err
 }
+
 func encodeReceipt(r AuthoringReceipt) []byte {
 	b, _ := json.Marshal(authoringRecord{r, r.Fingerprint})
 	return b
@@ -98,7 +130,12 @@ func encodeReceipt(r AuthoringReceipt) []byte {
 
 func (s *PostgresStore) AuthoringReceipt(ctx context.Context, id string) (AuthoringReceipt, error) {
 	var raw []byte
-	err := s.db.QueryRowContext(ctx, `SELECT body FROM runloom_entity_records WHERE scope='authoring' AND key=$1`, id).Scan(&raw)
+	err := s.db.QueryRowContext(
+		ctx,
+		`SELECT body FROM runloom_entity_records WHERE scope='authoring' AND key=$1`,
+		id,
+	).
+		Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return AuthoringReceipt{}, ErrNotFound
 	}
@@ -107,7 +144,11 @@ func (s *PostgresStore) AuthoringReceipt(ctx context.Context, id string) (Author
 	}
 	return decodeReceipt(raw)
 }
-func (s *PostgresStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (AuthoringReceipt, error) {
+
+func (s *PostgresStore) CommitAuthoring(
+	ctx context.Context,
+	b AuthoringBatch,
+) (AuthoringReceipt, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return AuthoringReceipt{}, err
@@ -118,12 +159,21 @@ func (s *PostgresStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (
 		if key == "" {
 			continue
 		}
-		if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, key); err != nil {
+		if _, err = tx.ExecContext(
+			ctx,
+			`SELECT pg_advisory_xact_lock(hashtext($1))`,
+			key,
+		); err != nil {
 			return AuthoringReceipt{}, err
 		}
 	}
 	var raw []byte
-	err = tx.QueryRowContext(ctx, `SELECT body FROM runloom_entity_records WHERE scope='authoring' AND key=$1`, b.RequestID).Scan(&raw)
+	err = tx.QueryRowContext(
+		ctx,
+		`SELECT body FROM runloom_entity_records WHERE scope='authoring' AND key=$1`,
+		b.RequestID,
+	).
+		Scan(&raw)
 	if err == nil {
 		r, e := decodeReceipt(raw)
 		if e == nil && r.Fingerprint != b.Fingerprint {
@@ -136,14 +186,25 @@ func (s *PostgresStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (
 	}
 	if b.Mode == "create" {
 		var exists bool
-		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM runloom_definitions WHERE definition_id=$1)`, b.Parent.ID).Scan(&exists); err != nil {
+		if err = tx.QueryRowContext(
+			ctx,
+			`SELECT EXISTS(SELECT 1 FROM runloom_definitions WHERE definition_id=$1)`,
+			b.Parent.ID,
+		).
+			Scan(&exists); err != nil {
 			return AuthoringReceipt{}, err
 		}
 		if exists {
 			return AuthoringReceipt{}, ErrAuthoringConflict
 		}
 	} else {
-		err = tx.QueryRowContext(ctx, `SELECT body FROM runloom_definitions WHERE definition_id=$1 AND version=$2 FOR UPDATE`, b.Parent.ID, b.SourceVersion).Scan(&raw)
+		err = tx.QueryRowContext(
+			ctx,
+			`SELECT body FROM runloom_definitions WHERE definition_id=$1 AND version=$2 FOR UPDATE`,
+			b.Parent.ID,
+			b.SourceVersion,
+		).
+			Scan(&raw)
 		if err != nil {
 			return AuthoringReceipt{}, err
 		}
@@ -156,7 +217,12 @@ func (s *PostgresStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (
 		}
 		if b.Child.ID != "" {
 			var exists bool
-			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM runloom_definitions WHERE definition_id=$1)`, b.Child.ID).Scan(&exists); err != nil {
+			if err = tx.QueryRowContext(
+				ctx,
+				`SELECT EXISTS(SELECT 1 FROM runloom_definitions WHERE definition_id=$1)`,
+				b.Child.ID,
+			).
+				Scan(&exists); err != nil {
 				return AuthoringReceipt{}, err
 			}
 			if exists {
@@ -169,7 +235,14 @@ func (s *PostgresStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (
 		if e != nil {
 			return AuthoringReceipt{}, e
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO runloom_definitions(definition_id,version,body) VALUES($1,0,$2) ON CONFLICT(definition_id,version) DO UPDATE SET body=EXCLUDED.body,created_at=CURRENT_TIMESTAMP`, d.ID, body); err != nil {
+		if _, err = tx.ExecContext(
+			ctx,
+			`INSERT INTO runloom_definitions(definition_id,version,body) VALUES($1,0,$2) `+
+				`ON CONFLICT(definition_id,version) DO UPDATE SET body=EXCLUDED.body,`+
+				`created_at=CURRENT_TIMESTAMP`,
+			d.ID,
+			body,
+		); err != nil {
 			return AuthoringReceipt{}, err
 		}
 		if _, err = insertPostgresCommit(tx, d, b.commitMeta(d.ID), "save", nil, ""); err != nil {
@@ -179,12 +252,22 @@ func (s *PostgresStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (
 	if b.assignmentID() != "" {
 		// Participate in the metadata CAS protocol so concurrent project changes
 		// cannot silently remove the new child's assignment.
-		if _, err = tx.ExecContext(ctx, `INSERT INTO runloom_entity_heads(scope,revision) VALUES('projects',1) ON CONFLICT(scope) DO UPDATE SET revision=runloom_entity_heads.revision+1`); err != nil {
+		if _, err = tx.ExecContext(
+			ctx,
+			`INSERT INTO runloom_entity_heads(scope,revision) VALUES('projects',1) ON `+
+				`CONFLICT(scope) DO UPDATE SET revision=runloom_entity_heads.revision+1`,
+		); err != nil {
 			return AuthoringReceipt{}, err
 		}
 		if b.ProjectID != DefaultProjectID {
 			var exists bool
-			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM runloom_entity_records WHERE scope='projects' AND key=$1)`, "projects/map/"+b.ProjectID).Scan(&exists); err != nil {
+			if err = tx.QueryRowContext(
+				ctx,
+				`SELECT EXISTS(SELECT 1 FROM runloom_entity_records WHERE scope='projects' `+
+					`AND key=$1)`,
+				"projects/map/"+b.ProjectID,
+			).
+				Scan(&exists); err != nil {
 				return AuthoringReceipt{}, err
 			}
 			if !exists {
@@ -192,7 +275,13 @@ func (s *PostgresStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (
 			}
 		}
 		project, _ := json.Marshal(b.ProjectID)
-		if _, err = tx.ExecContext(ctx, `INSERT INTO runloom_entity_records(scope,key,body) VALUES('projects',$1,$2) ON CONFLICT(scope,key) DO UPDATE SET body=EXCLUDED.body`, "workflow_projects/map/"+b.assignmentID(), project); err != nil {
+		if _, err = tx.ExecContext(
+			ctx,
+			`INSERT INTO runloom_entity_records(scope,key,body) VALUES('projects',$1,$2) `+
+				`ON CONFLICT(scope,key) DO UPDATE SET body=EXCLUDED.body`,
+			"workflow_projects/map/"+b.assignmentID(),
+			project,
+		); err != nil {
 			return AuthoringReceipt{}, err
 		}
 	}
@@ -200,7 +289,12 @@ func (s *PostgresStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (
 		return AuthoringReceipt{}, err
 	}
 	result := receipt(b)
-	if _, err = tx.ExecContext(ctx, `INSERT INTO runloom_entity_records(scope,key,body) VALUES('authoring',$1,$2)`, b.RequestID, encodeReceipt(result)); err != nil {
+	if _, err = tx.ExecContext(
+		ctx,
+		`INSERT INTO runloom_entity_records(scope,key,body) VALUES('authoring',$1,$2)`,
+		b.RequestID,
+		encodeReceipt(result),
+	); err != nil {
 		return AuthoringReceipt{}, err
 	}
 	return result, tx.Commit()
@@ -209,6 +303,7 @@ func (s *PostgresStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (
 func (s *MongoStore) AuthoringReceipt(ctx context.Context, id string) (AuthoringReceipt, error) {
 	return s.authoringReceipt(ctx, id)
 }
+
 func (s *MongoStore) authoringReceipt(ctx context.Context, id string) (AuthoringReceipt, error) {
 	var doc struct {
 		Body string `bson:"body"`
@@ -222,7 +317,11 @@ func (s *MongoStore) authoringReceipt(ctx context.Context, id string) (Authoring
 	}
 	return decodeReceipt([]byte(doc.Body))
 }
-func (s *MongoStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (AuthoringReceipt, error) {
+
+func (s *MongoStore) CommitAuthoring(
+	ctx context.Context,
+	b AuthoringBatch,
+) (AuthoringReceipt, error) {
 	session, err := s.client.StartSession()
 	if err != nil {
 		return AuthoringReceipt{}, err
@@ -249,7 +348,11 @@ func (s *MongoStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (Aut
 			}
 		} else {
 			var doc bson.M
-			if e = s.definitions.FindOne(tx, bson.M{"definition_id": b.Parent.ID, "version": b.SourceVersion}).Decode(&doc); e != nil {
+			if e = s.definitions.FindOne(tx, bson.M{
+				"definition_id": b.Parent.ID,
+				"version":       b.SourceVersion,
+			}).
+				Decode(&doc); e != nil {
 				return nil, e
 			}
 			var parent model.Definition
@@ -260,9 +363,13 @@ func (s *MongoStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (Aut
 				return nil, ErrAuthoringConflict
 			}
 			if b.Child.ID != "" {
-				if e = s.definitions.FindOne(tx, bson.M{"definition_id": b.Child.ID}).Err(); e == nil {
+				if e = s.definitions.FindOne(tx, bson.M{"definition_id": b.Child.ID}).
+					Err(); e == nil {
 					return nil, ErrAuthoringConflict
-				} else if !errors.Is(e, mongo.ErrNoDocuments) {
+				} else if !errors.Is(
+					e,
+					mongo.ErrNoDocuments,
+				) {
 					return nil, e
 				}
 			}
@@ -275,16 +382,35 @@ func (s *MongoStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (Aut
 			if _, e = s.insertCommit(tx, d, b.commitMeta(d.ID), "save", nil, ""); e != nil {
 				return nil, e
 			}
-			if _, e = s.definitions.ReplaceOne(tx, bson.M{"definition_id": d.ID, "version": 0}, bson.M{"definition_id": d.ID, "version": 0, "body": body, "created_at": utcNow()}, options.Replace().SetUpsert(true)); e != nil {
+			if _, e = s.definitions.ReplaceOne(
+				tx,
+				bson.M{"definition_id": d.ID, "version": 0},
+				bson.M{"definition_id": d.ID, "version": 0, "body": body, "created_at": utcNow()},
+				options.Replace().SetUpsert(true),
+			); e != nil {
 				return nil, e
 			}
 		}
 		if b.assignmentID() != "" {
-			if _, e = s.projects.UpdateOne(tx, bson.M{"_id": "projects/head"}, bson.M{"$inc": bson.M{"revision": 1}, "$set": bson.M{"scope": "projects", "key": ""}}, options.UpdateOne().SetUpsert(true)); e != nil {
+			if _, e = s.projects.UpdateOne(
+				tx,
+				bson.M{"_id": "projects/head"},
+				bson.M{
+					"$inc": bson.M{"revision": 1},
+					"$set": bson.M{"scope": "projects", "key": ""},
+				},
+				options.UpdateOne().SetUpsert(true),
+			); e != nil {
 				return nil, e
 			}
 			if b.ProjectID != DefaultProjectID {
-				if e = s.projects.FindOne(tx, bson.M{"_id": "projects/record/projects/map/" + b.ProjectID}).Err(); errors.Is(e, mongo.ErrNoDocuments) {
+				if e = s.projects.FindOne(tx, bson.M{
+					"_id": "projects/record/projects/map/" + b.ProjectID,
+				}).
+					Err(); errors.Is(
+					e,
+					mongo.ErrNoDocuments,
+				) {
 					return nil, ErrProjectNotFound
 				} else if e != nil {
 					return nil, e
@@ -292,14 +418,32 @@ func (s *MongoStore) CommitAuthoring(ctx context.Context, b AuthoringBatch) (Aut
 			}
 			key := "workflow_projects/map/" + b.assignmentID()
 			project, _ := json.Marshal(b.ProjectID)
-			if _, e = s.projects.ReplaceOne(tx, bson.M{"_id": "projects/record/" + key}, bson.M{"_id": "projects/record/" + key, "scope": "projects", "key": key, "body": string(project)}, options.Replace().SetUpsert(true)); e != nil {
+			if _, e = s.projects.ReplaceOne(
+				tx,
+				bson.M{"_id": "projects/record/" + key},
+				bson.M{
+					"_id":   "projects/record/" + key,
+					"scope": "projects",
+					"key":   key,
+					"body":  string(project),
+				},
+				options.Replace().SetUpsert(true),
+			); e != nil {
 				return nil, e
 			}
 		}
 		if _, e = s.appendAudit(tx, auditAuthoring(b)); e != nil {
 			return nil, e
 		}
-		_, e = s.projects.InsertOne(tx, bson.M{"_id": "authoring/record/" + b.RequestID, "scope": "authoring", "key": b.RequestID, "body": string(encodeReceipt(result))})
+		_, e = s.projects.InsertOne(
+			tx,
+			bson.M{
+				"_id":   "authoring/record/" + b.RequestID,
+				"scope": "authoring",
+				"key":   b.RequestID,
+				"body":  string(encodeReceipt(result)),
+			},
+		)
 		return nil, e
 	})
 	return result, err

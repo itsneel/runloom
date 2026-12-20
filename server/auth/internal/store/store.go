@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+
 	"github.com/itsneel/runloom/auth/internal/model"
 )
 

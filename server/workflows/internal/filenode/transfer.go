@@ -40,7 +40,13 @@ func copyLimited(dst io.Writer, src io.Reader, limit int64) (int64, error) {
 	return n, ErrFileSize
 }
 
-func transfer(ctx context.Context, op Operation, limit int64, open func(string) (io.ReadCloser, error), put func(io.ReadSeeker) error) (Result, error) {
+func transfer(
+	ctx context.Context,
+	op Operation,
+	limit int64,
+	open func(string) (io.ReadCloser, error),
+	put func(io.ReadSeeker) error,
+) (Result, error) {
 	result := Result{Path: op.Path}
 	if op.Action == "write" && op.upload != nil {
 		info, err := op.upload.Stat()
@@ -102,7 +108,8 @@ func transfer(ctx context.Context, op Operation, limit int64, open func(string) 
 		result.SizeBytes = int64(len(head)) + tail
 		return result, nil
 	}
-	// Verify a complete source before replacing the destination, including when both paths are equal.
+	// Verify a complete source before replacing the destination, including when both paths are
+	// equal.
 	tmp, err := os.CreateTemp("", "runloom-file-*")
 	if err != nil {
 		return result, err

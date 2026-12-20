@@ -52,8 +52,17 @@ func (r *repository) initMongoAdmissions(ctx context.Context, db *mongo.Database
 	}
 	r.pruned = db.Collection("runloom_consumer_admission_pruned")
 	_, err := r.runs.Indexes().CreateMany(ctx, []mongo.IndexModel{
-		{Keys: bson.D{{Key: "client_id", Value: 1}, {Key: "sequence", Value: 1}}, Options: options.Index().SetUnique(true)},
-		{Keys: bson.D{{Key: "client_id", Value: 1}, {Key: "terminal", Value: 1}, {Key: "checked_at", Value: 1}}},
+		{
+			Keys:    bson.D{{Key: "client_id", Value: 1}, {Key: "sequence", Value: 1}},
+			Options: options.Index().SetUnique(true),
+		},
+		{
+			Keys: bson.D{
+				{Key: "client_id", Value: 1},
+				{Key: "terminal", Value: 1},
+				{Key: "checked_at", Value: 1},
+			},
+		},
 		{Keys: bson.D{{Key: "terminal_at", Value: 1}}},
 	})
 	if err != nil {
@@ -96,7 +105,10 @@ func legacyRunDocsMongo(clientID string, runs []Run, migratedAt time.Time) ([]mo
 	return docs, nil
 }
 
-func (m *mongoAdmissions) withTx(ctx context.Context, fn func(context.Context) (any, error)) (any, error) {
+func (m *mongoAdmissions) withTx(
+	ctx context.Context,
+	fn func(context.Context) (any, error),
+) (any, error) {
 	session, err := m.mongo.StartSession()
 	if err != nil {
 		return nil, err
@@ -161,7 +173,12 @@ func (m *mongoAdmissions) IsPruned(ctx context.Context, clientID, runID string) 
 	return true, nil
 }
 
-func (m *mongoAdmissions) Reserve(ctx context.Context, clientID string, run Run, limit int) (Run, Reservation, error) {
+func (m *mongoAdmissions) Reserve(
+	ctx context.Context,
+	clientID string,
+	run Run,
+	limit int,
+) (Run, Reservation, error) {
 	if err := m.ensureMigrated(ctx, clientID); err != nil {
 		return Run{}, 0, err
 	}
@@ -243,7 +260,11 @@ func (m *mongoAdmissions) Reserve(ctx context.Context, clientID string, run Run,
 	return out.run, out.res, nil
 }
 
-func (m *mongoAdmissions) Update(ctx context.Context, clientID, runID string, fn func(*Run) error) (Run, error) {
+func (m *mongoAdmissions) Update(
+	ctx context.Context,
+	clientID, runID string,
+	fn func(*Run) error,
+) (Run, error) {
 	if err := m.ensureMigrated(ctx, clientID); err != nil {
 		return Run{}, err
 	}
@@ -276,7 +297,11 @@ func (m *mongoAdmissions) Update(ctx context.Context, clientID, runID string, fn
 		} else if activeDelta > 0 {
 			update["$unset"] = bson.M{"terminal_at": ""}
 		}
-		if _, err := m.runs.UpdateOne(sc, bson.M{"_id": clientID + ":" + runID}, update); err != nil {
+		if _, err := m.runs.UpdateOne(
+			sc,
+			bson.M{"_id": clientID + ":" + runID},
+			update,
+		); err != nil {
 			return nil, err
 		}
 		if activeDelta != 0 {
@@ -294,14 +319,25 @@ func (m *mongoAdmissions) Update(ctx context.Context, clientID, runID string, fn
 
 func (m *mongoAdmissions) adjustActive(sc context.Context, clientID string, delta int) error {
 	if delta > 0 {
-		_, err := m.heads.UpdateOne(sc, bson.M{"_id": clientID}, bson.M{"$inc": bson.M{"active": delta}})
+		_, err := m.heads.UpdateOne(
+			sc,
+			bson.M{"_id": clientID},
+			bson.M{"$inc": bson.M{"active": delta}},
+		)
 		return err
 	}
-	_, err := m.heads.UpdateOne(sc, bson.M{"_id": clientID, "active": bson.M{"$gt": 0}}, bson.M{"$inc": bson.M{"active": delta}})
+	_, err := m.heads.UpdateOne(
+		sc,
+		bson.M{"_id": clientID, "active": bson.M{"$gt": 0}},
+		bson.M{"$inc": bson.M{"active": delta}},
+	)
 	return err
 }
 
-func (m *mongoAdmissions) Settle(ctx context.Context, clientID, runID, status, temporalRunID string) (bool, error) {
+func (m *mongoAdmissions) Settle(
+	ctx context.Context,
+	clientID, runID, status, temporalRunID string,
+) (bool, error) {
 	if !Terminal(status) {
 		return false, nil
 	}
@@ -334,7 +370,11 @@ func (m *mongoAdmissions) Settle(ctx context.Context, clientID, runID, status, t
 		if doc.TerminalAt == nil {
 			set["terminal_at"] = now
 		}
-		if _, err := m.runs.UpdateOne(sc, bson.M{"_id": clientID + ":" + runID}, bson.M{"$set": set}); err != nil {
+		if _, err := m.runs.UpdateOne(
+			sc,
+			bson.M{"_id": clientID + ":" + runID},
+			bson.M{"$set": set},
+		); err != nil {
 			return false, err
 		}
 		if err := m.adjustActive(sc, clientID, -1); err != nil {
@@ -348,7 +388,11 @@ func (m *mongoAdmissions) Settle(ctx context.Context, clientID, runID, status, t
 	return raw.(bool), nil
 }
 
-func (m *mongoAdmissions) ReleaseUnattempted(ctx context.Context, clientID, runID string, createdAt time.Time) (bool, error) {
+func (m *mongoAdmissions) ReleaseUnattempted(
+	ctx context.Context,
+	clientID, runID string,
+	createdAt time.Time,
+) (bool, error) {
 	if err := m.ensureMigrated(ctx, clientID); err != nil {
 		return false, err
 	}
@@ -395,9 +439,12 @@ func (m *mongoAdmissions) Stalest(ctx context.Context, clientID string, limit in
 	if err := m.ensureMigrated(ctx, clientID); err != nil {
 		return nil, err
 	}
-	cursor, err := m.runs.Find(ctx,
+	cursor, err := m.runs.Find(
+		ctx,
 		bson.M{"client_id": clientID, "terminal": false},
-		options.Find().SetSort(bson.D{{Key: "checked_at", Value: 1}, {Key: "sequence", Value: 1}}).SetLimit(int64(limit)),
+		options.Find().
+			SetSort(bson.D{{Key: "checked_at", Value: 1}, {Key: "sequence", Value: 1}}).
+			SetLimit(int64(limit)),
 	)
 	if err != nil {
 		return nil, err
@@ -421,7 +468,12 @@ func (m *mongoAdmissions) Touch(ctx context.Context, clientID string, ids []stri
 	return err
 }
 
-func (m *mongoAdmissions) List(ctx context.Context, clientID string, afterSeq int64, limit int) ([]Run, error) {
+func (m *mongoAdmissions) List(
+	ctx context.Context,
+	clientID string,
+	afterSeq int64,
+	limit int,
+) ([]Run, error) {
 	if limit <= 0 {
 		return nil, nil
 	}
@@ -459,9 +511,12 @@ func (m *mongoAdmissions) ActiveClients(ctx context.Context, limit int) ([]strin
 	if limit <= 0 {
 		return nil, nil
 	}
-	cursor, err := m.heads.Find(ctx,
+	cursor, err := m.heads.Find(
+		ctx,
 		bson.M{"active": bson.M{"$gt": 0}},
-		options.Find().SetSort(bson.D{{Key: "reconcile_at", Value: 1}, {Key: "_id", Value: 1}}).SetLimit(int64(limit)),
+		options.Find().
+			SetSort(bson.D{{Key: "reconcile_at", Value: 1}, {Key: "_id", Value: 1}}).
+			SetLimit(int64(limit)),
 	)
 	if err != nil {
 		return nil, err
@@ -478,7 +533,11 @@ func (m *mongoAdmissions) ActiveClients(ctx context.Context, limit int) ([]strin
 	return out, cursor.Err()
 }
 
-func (m *mongoAdmissions) Claim(ctx context.Context, clientID string, every time.Duration) (bool, error) {
+func (m *mongoAdmissions) Claim(
+	ctx context.Context,
+	clientID string,
+	every time.Duration,
+) (bool, error) {
 	if err := m.ensureMigrated(ctx, clientID); err != nil {
 		return false, err
 	}
@@ -521,7 +580,12 @@ func (m *mongoAdmissions) ensureRateMigrated(ctx context.Context, clientID strin
 	return nil
 }
 
-func (m *mongoAdmissions) Hit(ctx context.Context, clientID string, minute int64, limit int) (bool, error) {
+func (m *mongoAdmissions) Hit(
+	ctx context.Context,
+	clientID string,
+	minute int64,
+	limit int,
+) (bool, error) {
 	if limit <= 0 {
 		return false, nil
 	}
@@ -539,8 +603,13 @@ func (m *mongoAdmissions) Hit(ctx context.Context, clientID string, minute int64
 		if res.ModifiedCount == 1 {
 			return true, nil
 		}
-		res, err = m.rates.UpdateOne(ctx,
-			bson.M{"_id": clientID, "minute": bson.M{"$gte": minute}, "requests": bson.M{"$lt": limit}},
+		res, err = m.rates.UpdateOne(
+			ctx,
+			bson.M{
+				"_id":      clientID,
+				"minute":   bson.M{"$gte": minute},
+				"requests": bson.M{"$lt": limit},
+			},
 			bson.M{"$inc": bson.M{"requests": 1}},
 		)
 		if err != nil {
@@ -565,7 +634,13 @@ func (m *mongoAdmissions) Hit(ctx context.Context, clientID string, minute int64
 // transactions that write the account's migration marker, so no batch can commit after
 // the head: a slow migrator would otherwise bring back runs that were released or pruned
 // since, without counting them as active.
-func (m *mongoAdmissions) importLegacy(ctx context.Context, clientID string, runs []Run, active int, nextSeq int64) error {
+func (m *mongoAdmissions) importLegacy(
+	ctx context.Context,
+	clientID string,
+	runs []Run,
+	active int,
+	nextSeq int64,
+) error {
 	head := mongoHeadDoc{
 		ClientID:     clientID,
 		Active:       active,
@@ -584,7 +659,11 @@ func (m *mongoAdmissions) importLegacy(ctx context.Context, clientID string, run
 	marker := bson.M{"_id": clientID}
 	migratedAt := time.Now().UTC()
 	for start := 0; start < len(runs); start += chunkSize {
-		docs, err := legacyRunDocsMongo(clientID, runs[start:min(start+chunkSize, len(runs))], migratedAt)
+		docs, err := legacyRunDocsMongo(
+			clientID,
+			runs[start:min(start+chunkSize, len(runs))],
+			migratedAt,
+		)
 		if err != nil {
 			return err
 		}
@@ -592,17 +671,28 @@ func (m *mongoAdmissions) importLegacy(ctx context.Context, clientID string, run
 			var mark struct {
 				Done bool `bson:"done"`
 			}
-			err := m.migrations.FindOneAndUpdate(sc, marker, bson.M{"$inc": bson.M{"batches": 1}},
-				options.FindOneAndUpdate().SetUpsert(true).SetReturnDocument(options.After)).Decode(&mark)
+			err := m.migrations.FindOneAndUpdate(
+				sc,
+				marker,
+				bson.M{"$inc": bson.M{"batches": 1}},
+				options.FindOneAndUpdate().
+					SetUpsert(true).
+					SetReturnDocument(options.After),
+			).Decode(&mark)
 			if err != nil || mark.Done {
 				return mark.Done, err
 			}
-			// Another migrator may have copied some of these rows. A duplicate key would abort the transaction.
+			// Another migrator may have copied some of these rows. A duplicate key would abort the
+			// transaction.
 			ids := make([]string, len(docs))
 			for i, doc := range docs {
 				ids[i] = doc.ID
 			}
-			cursor, err := m.runs.Find(sc, bson.M{"_id": bson.M{"$in": ids}}, options.Find().SetProjection(bson.M{"_id": 1}))
+			cursor, err := m.runs.Find(
+				sc,
+				bson.M{"_id": bson.M{"$in": ids}},
+				options.Find().SetProjection(bson.M{"_id": 1}),
+			)
 			if err != nil {
 				return false, err
 			}
@@ -637,7 +727,12 @@ func (m *mongoAdmissions) importLegacy(ctx context.Context, clientID string, run
 		}
 	}
 	_, err := m.withTx(ctx, func(sc context.Context) (any, error) {
-		if _, err := m.migrations.UpdateOne(sc, marker, bson.M{"$set": bson.M{"done": true}}, options.UpdateOne().SetUpsert(true)); err != nil {
+		if _, err := m.migrations.UpdateOne(
+			sc,
+			marker,
+			bson.M{"$set": bson.M{"done": true}},
+			options.UpdateOne().SetUpsert(true),
+		); err != nil {
 			return nil, err
 		}
 		err := m.heads.FindOne(sc, bson.M{"_id": clientID}).Err()
@@ -687,7 +782,13 @@ func (m *mongoAdmissions) Prune(ctx context.Context, before time.Time, limit int
 		if _, err := m.pruned.BulkWrite(sc, tombstones); err != nil {
 			return 0, err
 		}
-		res, err := m.runs.DeleteMany(sc, bson.M{"_id": bson.M{"$in": docIDs}, "terminal_at": bson.M{"$ne": nil, "$lt": before.UTC()}})
+		res, err := m.runs.DeleteMany(
+			sc,
+			bson.M{
+				"_id":         bson.M{"$in": docIDs},
+				"terminal_at": bson.M{"$ne": nil, "$lt": before.UTC()},
+			},
+		)
 		if err != nil {
 			return 0, err
 		}

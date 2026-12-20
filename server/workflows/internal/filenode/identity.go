@@ -39,14 +39,18 @@ func (c Connection) AuthorizeIdentity(team string) error {
 		return errors.New("invalid storage identity grants configuration")
 	}
 	for _, g := range grants {
-		if team == "" || team != g.Team || c.Provider != g.Provider || c.Container != g.Container || c.Account != g.Account || c.Region != g.Region || (c.Writable && !g.Writable) {
+		if team == "" || team != g.Team || c.Provider != g.Provider || c.Container != g.Container ||
+			c.Account != g.Account ||
+			c.Region != g.Region ||
+			(c.Writable && !g.Writable) {
 			continue
 		}
 		if g.BasePath == "/" {
 			return nil
 		}
 		base := strings.Trim(g.BasePath, "/")
-		if fs.ValidPath(base) && base != "." && (c.Prefix == base || strings.HasPrefix(c.Prefix, base+"/")) {
+		if fs.ValidPath(base) && base != "." &&
+			(c.Prefix == base || strings.HasPrefix(c.Prefix, base+"/")) {
 			return nil
 		}
 	}

@@ -11,14 +11,23 @@ import (
 	"path"
 
 	"github.com/google/uuid"
+	"go.temporal.io/sdk/client"
+
 	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"go.temporal.io/sdk/client"
 )
 
 // The active gate supplies the destination. Browsers can only send bytes and a display name.
-func (s *Server) uploadToReviewConnection(ctx context.Context, w http.ResponseWriter, r *http.Request, team, id, run string, gate model.ApprovalGate, name, ext string, limit int64) {
+func (s *Server) uploadToReviewConnection(
+	ctx context.Context,
+	w http.ResponseWriter,
+	r *http.Request,
+	team, id, run string,
+	gate model.ApprovalGate,
+	name, ext string,
+	limit int64,
+) {
 	service := s.fileStorage
 	if service == nil {
 		writeError(w, 503, errors.New("workflow storage unavailable"))
@@ -31,7 +40,11 @@ func (s *Server) uploadToReviewConnection(ctx context.Context, w http.ResponseWr
 	}
 	record, ok := state.ResolveStorage(team, gate.Upload.ConnectionID)
 	if !ok || !record.Connection.Writable {
-		writeError(w, 409, errors.New("the approval node’s upload destination is unavailable or read-only"))
+		writeError(
+			w,
+			409,
+			errors.New("the approval node’s upload destination is unavailable or read-only"),
+		)
 		return
 	}
 	conn, err := record.Connection.ForRun(run)
@@ -80,21 +93,57 @@ func (s *Server) uploadToReviewConnection(ctx context.Context, w http.ResponseWr
 	}
 	slot := reviewSlot(id, run, gate.TaskID, gate.Group, gate.ClaimedBy, gate.ClaimUntil)
 	filename := uuid.NewSHA1(uuid.NameSpaceURL, []byte(slot)).String() + ext
-	file := model.ReviewFile{ConnectionID: conn.ID, Name: name, Path: path.Join(gate.Upload.Folder, filename), Size: size, SHA256: hex.EncodeToString(hash.Sum(nil))}
-	cmd := model.ReviewCommand{Operation: "reserve-upload", Group: gate.Group, TaskID: gate.TaskID, Actor: gate.ClaimedBy, Lease: gate.ClaimUntil, File: &file, StorageLocation: conn.Location()}
+	file := model.ReviewFile{
+		ConnectionID: conn.ID,
+		Name:         name,
+		Path:         path.Join(gate.Upload.Folder, filename),
+		Size:         size,
+		SHA256:       hex.EncodeToString(hash.Sum(nil)),
+	}
+	cmd := model.ReviewCommand{
+		Operation:       "reserve-upload",
+		Group:           gate.Group,
+		TaskID:          gate.TaskID,
+		Actor:           gate.ClaimedBy,
+		Lease:           gate.ClaimUntil,
+		File:            &file,
+		StorageLocation: conn.Location(),
+	}
 	reserved, err := s.reviewFileUpdate(ctx, id, run, cmd)
 	if err != nil {
 		writeTemporalError(w, err)
 		return
 	}
 	if !reserved.Applied {
-		writeError(w, 409, errors.New("claim expired or a different file is reserved for this claim"))
+		writeError(
+			w,
+			409,
+			errors.New("claim expired or a different file is reserved for this claim"),
+		)
 		return
 	}
 	if !reserved.FileReady {
-		op := filenode.Operation{Action: "write", ConnectionID: conn.ID, Path: file.Path, AllowedExtensions: []string{ext}}
-		if err := filenode.Upload(ctx, conn, team, secret, service.root, op, limit, tmp); err != nil {
-			writeError(w, 503, errors.New("could not write to the approval node’s storage connection"))
+		op := filenode.Operation{
+			Action:            "write",
+			ConnectionID:      conn.ID,
+			Path:              file.Path,
+			AllowedExtensions: []string{ext},
+		}
+		if err := filenode.Upload(
+			ctx,
+			conn,
+			team,
+			secret,
+			service.root,
+			op,
+			limit,
+			tmp,
+		); err != nil {
+			writeError(
+				w,
+				503,
+				errors.New("could not write to the approval node’s storage connection"),
+			)
 			return
 		}
 		cmd.Operation = "finish-upload"
@@ -111,9 +160,22 @@ func (s *Server) uploadToReviewConnection(ctx context.Context, w http.ResponseWr
 	writeJSON(w, 200, map[string]any{"file": file, "lease": gate.ClaimUntil})
 }
 
-func (s *Server) reviewFileUpdate(ctx context.Context, id, run string, cmd model.ReviewCommand) (model.ReviewResult, error) {
+func (s *Server) reviewFileUpdate(
+	ctx context.Context,
+	id, run string,
+	cmd model.ReviewCommand,
+) (model.ReviewResult, error) {
 	var result model.ReviewResult
-	h, err := s.temporal.UpdateWorkflow(ctx, client.UpdateWorkflowOptions{WorkflowID: id, RunID: run, UpdateName: "review-task", Args: []any{cmd}, WaitForStage: client.WorkflowUpdateStageCompleted})
+	h, err := s.temporal.UpdateWorkflow(
+		ctx,
+		client.UpdateWorkflowOptions{
+			WorkflowID:   id,
+			RunID:        run,
+			UpdateName:   "review-task",
+			Args:         []any{cmd},
+			WaitForStage: client.WorkflowUpdateStageCompleted,
+		},
+	)
 	if err == nil {
 		err = h.Get(ctx, &result)
 	}

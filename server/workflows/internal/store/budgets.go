@@ -8,16 +8,23 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/budget"
 	"github.com/google/uuid"
+
+	"github.com/itsneel/runloom/workflows/internal/budget"
 )
 
-var ErrBudgetConflict = errors.New("policy changed; refresh before saving")
-var ErrBudgetInput = errors.New("invalid budget policy")
+var (
+	ErrBudgetConflict = errors.New("policy changed; refresh before saving")
+	ErrBudgetInput    = errors.New("invalid budget policy")
+)
 
 func invalidBudget(message string) error { return fmt.Errorf("%w: %s", ErrBudgetInput, message) }
 
-func (s *projectStore) SaveBudgetPolicy(ctx context.Context, p budget.Policy, actor string) (budget.Policy, error) {
+func (s *projectStore) SaveBudgetPolicy(
+	ctx context.Context,
+	p budget.Policy,
+	actor string,
+) (budget.Policy, error) {
 	if err := budget.Validate(p); err != nil {
 		return p, invalidBudget(err.Error())
 	}
@@ -84,13 +91,22 @@ type BudgetSpend struct {
 
 // MonthlyBudgetSpend reads direct requests exactly once, never descendant totals.
 // Fail rather than returning a partial total if storage or scan bounds fail.
-func MonthlyBudgetSpend(ctx context.Context, b Metering, c ProjectCatalog, now time.Time) (map[string]BudgetSpend, error) {
+func MonthlyBudgetSpend(
+	ctx context.Context,
+	b Metering,
+	c ProjectCatalog,
+	now time.Time,
+) (map[string]BudgetSpend, error) {
 	start, end := budget.Month(now)
 	totals := map[string]BudgetSpend{}
 	for id, p := range c.Projects {
 		totals[id] = BudgetSpend{ProjectID: id, ProjectName: p.Name, SpendUSD: "0.000000000000"}
 	}
-	rows, err := b.AggregateSpend(ctx, start.Format("2006-01-02T15:04:05"), end.Format("2006-01-02T15:04:05"))
+	rows, err := b.AggregateSpend(
+		ctx,
+		start.Format("2006-01-02T15:04:05"),
+		end.Format("2006-01-02T15:04:05"),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +118,9 @@ func MonthlyBudgetSpend(ctx context.Context, b Metering, c ProjectCatalog, now t
 		total := totals[project]
 		total.ProjectID = project
 		total.Requests += e.Requests
-		total.SpendUSD = budget.Money(total.SpendUSD).Add(budget.Money(total.SpendUSD), budget.Money(e.CostUSD)).FloatString(12)
+		total.SpendUSD = budget.Money(total.SpendUSD).
+			Add(budget.Money(total.SpendUSD), budget.Money(e.CostUSD)).
+			FloatString(12)
 		total.Incomplete = total.Incomplete || e.Incomplete
 		totals[project] = total
 	}
@@ -114,7 +132,12 @@ type BudgetReader interface {
 	ProjectCatalog(context.Context) (ProjectCatalog, error)
 }
 
-func CheckLLMBudget(ctx context.Context, b BudgetReader, definition string, now time.Time) (string, []budget.Decision, error) {
+func CheckLLMBudget(
+	ctx context.Context,
+	b BudgetReader,
+	definition string,
+	now time.Time,
+) (string, []budget.Decision, error) {
 	c, err := b.ProjectCatalog(ctx)
 	if err != nil {
 		return "", nil, err
@@ -137,7 +160,9 @@ func CheckLLMBudget(ctx context.Context, b BudgetReader, definition string, now 
 	decisions := []budget.Decision{}
 	for _, p := range policies {
 		t := totals[project]
-		decisions = append(decisions, budget.Evaluate(p, project, c.Projects[project].Name, now, t.SpendUSD, t.Incomplete)...)
+		decisions = append(
+			decisions,
+			budget.Evaluate(p, project, c.Projects[project].Name, now, t.SpendUSD, t.Incomplete)...)
 	}
 	return project, decisions, nil
 }

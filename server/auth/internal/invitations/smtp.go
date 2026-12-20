@@ -26,7 +26,11 @@ func (c Config) Send(ctx context.Context, invite access.TeamInvitation) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
-	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(c.Host, strconv.Itoa(c.Port)))
+	conn, err := (&net.Dialer{}).DialContext(
+		ctx,
+		"tcp",
+		net.JoinHostPort(c.Host, strconv.Itoa(c.Port)),
+	)
 	if err != nil {
 		return err
 	}
@@ -73,13 +77,35 @@ func (c Config) Send(ctx context.Context, invite access.TeamInvitation) error {
 	if err != nil {
 		return err
 	}
-	body := fmt.Sprintf("You have been added to the %s team in %s. Sign in to Runloom Studio with %s to open your workspace.", invite.TeamName, invite.OrgName, invite.Email)
+	body := fmt.Sprintf(
+		"You have been added to the %s team in %s. Sign in to Runloom Studio with %s "+
+			"to open your workspace.",
+		invite.TeamName,
+		invite.OrgName,
+		invite.Email,
+	)
 	if c.StudioURL != "" {
 		body += "\n\nOpen Runloom Studio: " + strings.TrimRight(c.StudioURL, "/") + "/"
 	}
 	_, fromDomain, _ := strings.Cut(c.From, "@")
 	// Keep the Message-ID stable if SMTP accepted DATA before a crash or lost acknowledgement.
-	_, err = fmt.Fprintf(writer, "From: %s\r\nTo: %s\r\nSubject: Runloom team invitation\r\nMessage-ID: <%s@%s>\r\nDate: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n", c.From, invite.Email, invite.ID, fromDomain, time.Now().UTC().Format(time.RFC1123Z))
+	_, err = fmt.Fprintf(
+		writer,
+		"From: %s\r\n"+
+			"To: %s\r\n"+
+			"Subject: Runloom team invitation\r\n"+
+			"Message-ID: <%s@%s>\r\n"+
+			"Date: %s\r\n"+
+			"MIME-Version: 1.0\r\n"+
+			"Content-Type: text/plain; charset=utf-8\r\n"+
+			"Content-Transfer-Encoding: base64\r\n"+
+			"\r\n",
+		c.From,
+		invite.Email,
+		invite.ID,
+		fromDomain,
+		time.Now().UTC().Format(time.RFC1123Z),
+	)
 	if err != nil {
 		return err
 	}

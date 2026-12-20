@@ -9,9 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/stretchr/testify/require"
 )
 
 func TestWorkflowSecretsAuthorizationEncryptionAndRotation(t *testing.T) {
@@ -21,7 +22,12 @@ func TestWorkflowSecretsAuthorizationEncryptionAndRotation(t *testing.T) {
 	require.NoError(t, err)
 	defer repo.Close(ctx)
 	d := &access.Directory{Repo: repo}
-	users := testVerifier{"admin": {ID: "admin", Email: "admin@example.com"}, "editor": {ID: "editor", Email: "editor@example.com"}, "viewer": {ID: "viewer", Email: "viewer@example.com"}, "outsider": {ID: "outsider", Email: "other@example.com"}}
+	users := testVerifier{
+		"admin":    {ID: "admin", Email: "admin@example.com"},
+		"editor":   {ID: "editor", Email: "editor@example.com"},
+		"viewer":   {ID: "viewer", Email: "viewer@example.com"},
+		"outsider": {ID: "outsider", Email: "other@example.com"},
+	}
 	for _, u := range users {
 		_, err = d.Bind(ctx, u)
 		require.NoError(t, err)
@@ -34,18 +40,38 @@ func TestWorkflowSecretsAuthorizationEncryptionAndRotation(t *testing.T) {
 	for id := range s.Orgs[org].Teams {
 		team = id
 	}
-	require.NoError(t, d.SetMember(ctx, users["admin"], org, "", users["editor"].Email, "member", false))
-	require.NoError(t, d.SetMember(ctx, users["admin"], org, team, users["editor"].Email, "editor", false))
-	require.NoError(t, d.SetMember(ctx, users["admin"], org, "", users["viewer"].Email, "member", false))
-	require.NoError(t, d.SetMember(ctx, users["admin"], org, team, users["viewer"].Email, "viewer", false))
+	require.NoError(
+		t,
+		d.SetMember(ctx, users["admin"], org, "", users["editor"].Email, "member", false),
+	)
+	require.NoError(
+		t,
+		d.SetMember(ctx, users["admin"], org, team, users["editor"].Email, "editor", false),
+	)
+	require.NoError(
+		t,
+		d.SetMember(ctx, users["admin"], org, "", users["viewer"].Email, "member", false),
+	)
+	require.NoError(
+		t,
+		d.SetMember(ctx, users["admin"], org, team, users["viewer"].Email, "viewer", false),
+	)
 	b, err := store.New(filepath.Join(root, "base"))
 	require.NoError(t, err)
-	g := NewGateway(New(b, nil, "test"), d, users, access.Config{}, func(ctx context.Context, id string) (store.Backend, error) {
-		return store.OpenTeam(ctx, "file", "", "", root, id)
-	}, nil, "test")
+	g := NewGateway(
+		New(b, nil, "test"),
+		d,
+		users,
+		access.Config{},
+		func(ctx context.Context, id string) (store.Backend, error) {
+			return store.OpenTeam(ctx, "file", "", "", root, id)
+		},
+		nil,
+		"test",
+	)
 	defer g.Close()
 	key := filepath.Join(root, "key")
-	require.NoError(t, os.WriteFile(key, []byte(strings.Repeat("k", 32)), 0600))
+	require.NoError(t, os.WriteFile(key, []byte(strings.Repeat("k", 32)), 0o600))
 	g.Secrets, err = access.NewSecretVault(d, key)
 	require.NoError(t, err)
 	endpoint := "/api/v1/studio/orgs/" + org + "/teams/" + team + "/secrets"
@@ -70,7 +96,11 @@ func TestWorkflowSecretsAuthorizationEncryptionAndRotation(t *testing.T) {
 	require.NotContains(t, w.Body.String(), "ciphertext")
 	require.NotContains(t, w.Body.String(), "origin")
 	require.NotContains(t, w.Body.String(), "synthetic")
-	require.Equal(t, 403, call("PUT", endpoint+"/api-key", "editor", `{"value":"blocked-replacement"}`).Code)
+	require.Equal(
+		t,
+		403,
+		call("PUT", endpoint+"/api-key", "editor", `{"value":"blocked-replacement"}`).Code,
+	)
 	require.Equal(t, 403, call("DELETE", endpoint+"/api-key", "editor", "").Code)
 	// Overlapping creates for one name must only store the first successful request.
 	results := make(chan int, 2)
@@ -96,19 +126,33 @@ func TestWorkflowSecretsAuthorizationEncryptionAndRotation(t *testing.T) {
 	audit, _ := json.Marshal(s.Events)
 	require.NotContains(t, string(audit), "synthetic")
 	otherKey := filepath.Join(root, "wrong-key")
-	require.NoError(t, os.WriteFile(otherKey, []byte(strings.Repeat("z", 32)), 0600))
+	require.NoError(t, os.WriteFile(otherKey, []byte(strings.Repeat("z", 32)), 0o600))
 	wrong, err := access.NewSecretVault(d, otherKey)
 	require.NoError(t, err)
 	_, err = wrong.Resolve(ctx, team, "api-key")
 	require.Error(t, err)
-	require.Equal(t, 200, call("PUT", endpoint+"/api-key", "admin", strings.ReplaceAll(body, "synthetic-never-expose", "replacement-value")).Code)
+	require.Equal(
+		t,
+		200,
+		call(
+			"PUT",
+			endpoint+"/api-key",
+			"admin",
+			strings.ReplaceAll(body, "synthetic-never-expose", "replacement-value"),
+		).Code,
+	)
 	value, err = g.Secrets.Resolve(ctx, team, "api-key")
 	require.NoError(t, err)
 	require.Equal(t, "replacement-value", value)
 	require.Equal(t, 200, call("DELETE", endpoint+"/api-key", "admin", "").Code)
 	_, err = g.Secrets.Resolve(ctx, team, "api-key")
 	require.Error(t, err)
-	for _, invalid := range []string{`{}`, `{"value":""}`, `{"value":"line\nbreak"}`, `{"value":"` + strings.Repeat("x", 8193) + `"}`} {
+	for _, invalid := range []string{
+		`{}`,
+		`{"value":""}`,
+		`{"value":"line\nbreak"}`,
+		`{"value":"` + strings.Repeat("x", 8193) + `"}`,
+	} {
 		w = call("PUT", endpoint+"/api-key", "admin", invalid)
 		require.Equal(t, 400, w.Code)
 	}

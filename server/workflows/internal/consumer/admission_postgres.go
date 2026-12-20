@@ -47,7 +47,13 @@ type pgAdmissions struct {
 	*repository
 }
 
-func batchInsertRunsPG(ctx context.Context, tx *sql.Tx, clientID string, runs []Run, migratedAt time.Time) error {
+func batchInsertRunsPG(
+	ctx context.Context,
+	tx *sql.Tx,
+	clientID string,
+	runs []Run,
+	migratedAt time.Time,
+) error {
 	const chunkSize = 1000
 	for start := 0; start < len(runs); start += chunkSize {
 		end := min(start+chunkSize, len(runs))
@@ -78,9 +84,11 @@ func batchInsertRunsPG(ctx context.Context, tx *sql.Tx, clientID string, runs []
 			payloads[i] = sealed
 		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO runloom_consumer_admission_runs(client_id, run_id, sequence, terminal, checked_at, terminal_at, payload)
+			INSERT INTO runloom_consumer_admission_runs(client_id, run_id, sequence, terminal, `+
+			`checked_at, terminal_at, payload)
 			SELECT $1, u.run_id, u.seq, u.term, u.checked, u.term_at, u.payload
-			FROM unnest($2::text[], $3::bigint[], $4::boolean[], $5::timestamptz[], $6::timestamptz[], $7::bytea[])
+			FROM unnest($2::text[], $3::bigint[], $4::boolean[], $5::timestamptz[], `+
+			`$6::timestamptz[], $7::bytea[])
 				AS u(run_id, seq, term, checked, term_at, payload)
 			ON CONFLICT (client_id, run_id) DO NOTHING`,
 			clientID, runIDs, seqs, terms, checked, termAt, payloads,
@@ -96,7 +104,12 @@ func (p *pgAdmissions) ensureMigrated(ctx context.Context, clientID string) erro
 		return nil
 	}
 	var exists int
-	err := p.db.QueryRowContext(ctx, `SELECT 1 FROM runloom_consumer_admission_heads WHERE client_id=$1`, clientID).Scan(&exists)
+	err := p.db.QueryRowContext(
+		ctx,
+		`SELECT 1 FROM runloom_consumer_admission_heads WHERE client_id=$1`,
+		clientID,
+	).
+		Scan(&exists)
 	if err == nil {
 		p.migrated.Store(clientID, struct{}{})
 		return nil
@@ -114,9 +127,14 @@ func (p *pgAdmissions) ensureMigrated(ctx context.Context, clientID string) erro
 	}
 	defer tx.Rollback()
 
-	res, err := tx.ExecContext(ctx,
-		`INSERT INTO runloom_consumer_admission_heads(client_id, active, next_sequence, reconcile_at) VALUES($1, $2, $3, $4) ON CONFLICT (client_id) DO NOTHING`,
-		clientID, active, nextSeq, time.Unix(0, 0).UTC(),
+	res, err := tx.ExecContext(
+		ctx,
+		`INSERT INTO runloom_consumer_admission_heads(client_id, active, next_sequence,`+
+			` reconcile_at) VALUES($1, $2, $3, $4) ON CONFLICT (client_id) DO NOTHING`,
+		clientID,
+		active,
+		nextSeq,
+		time.Unix(0, 0).UTC(),
 	)
 	if err != nil {
 		return err
@@ -142,7 +160,13 @@ func (p *pgAdmissions) Get(ctx context.Context, clientID, runID string) (Run, bo
 		return Run{}, false, err
 	}
 	var payload []byte
-	err := p.db.QueryRowContext(ctx, `SELECT payload FROM runloom_consumer_admission_runs WHERE client_id=$1 AND run_id=$2`, clientID, runID).Scan(&payload)
+	err := p.db.QueryRowContext(
+		ctx,
+		`SELECT payload FROM runloom_consumer_admission_runs WHERE client_id=$1 AND run_id=$2`,
+		clientID,
+		runID,
+	).
+		Scan(&payload)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Run{}, false, nil
 	}
@@ -155,7 +179,13 @@ func (p *pgAdmissions) Get(ctx context.Context, clientID, runID string) (Run, bo
 
 func (p *pgAdmissions) IsPruned(ctx context.Context, clientID, runID string) (bool, error) {
 	var marker int
-	err := p.db.QueryRowContext(ctx, `SELECT 1 FROM runloom_consumer_admission_pruned WHERE client_id=$1 AND run_id=$2`, clientID, runID).Scan(&marker)
+	err := p.db.QueryRowContext(
+		ctx,
+		`SELECT 1 FROM runloom_consumer_admission_pruned WHERE client_id=$1 AND run_id=$2`,
+		clientID,
+		runID,
+	).
+		Scan(&marker)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -165,7 +195,12 @@ func (p *pgAdmissions) IsPruned(ctx context.Context, clientID, runID string) (bo
 	return true, nil
 }
 
-func (p *pgAdmissions) Reserve(ctx context.Context, clientID string, run Run, limit int) (Run, Reservation, error) {
+func (p *pgAdmissions) Reserve(
+	ctx context.Context,
+	clientID string,
+	run Run,
+	limit int,
+) (Run, Reservation, error) {
 	if err := p.ensureMigrated(ctx, clientID); err != nil {
 		return Run{}, 0, err
 	}
@@ -177,11 +212,23 @@ func (p *pgAdmissions) Reserve(ctx context.Context, clientID string, run Run, li
 
 	var active int
 	var nextSeq int64
-	if err := tx.QueryRowContext(ctx, `SELECT active, next_sequence FROM runloom_consumer_admission_heads WHERE client_id=$1 FOR UPDATE`, clientID).Scan(&active, &nextSeq); err != nil {
+	if err := tx.QueryRowContext(
+		ctx,
+		`SELECT active, next_sequence FROM runloom_consumer_admission_heads WHERE `+
+			`client_id=$1 FOR UPDATE`,
+		clientID,
+	).
+		Scan(&active, &nextSeq); err != nil {
 		return Run{}, 0, err
 	}
 	var existingRaw []byte
-	err = tx.QueryRowContext(ctx, `SELECT payload FROM runloom_consumer_admission_runs WHERE client_id=$1 AND run_id=$2`, clientID, run.ID).Scan(&existingRaw)
+	err = tx.QueryRowContext(
+		ctx,
+		`SELECT payload FROM runloom_consumer_admission_runs WHERE client_id=$1 AND run_id=$2`,
+		clientID,
+		run.ID,
+	).
+		Scan(&existingRaw)
 	if err == nil {
 		existing, err := openRun(clientID, run.ID, existingRaw)
 		if err != nil {
@@ -193,7 +240,13 @@ func (p *pgAdmissions) Reserve(ctx context.Context, clientID string, run Run, li
 		return Run{}, 0, err
 	}
 	var prunedMarker int
-	err = tx.QueryRowContext(ctx, `SELECT 1 FROM runloom_consumer_admission_pruned WHERE client_id=$1 AND run_id=$2`, clientID, run.ID).Scan(&prunedMarker)
+	err = tx.QueryRowContext(
+		ctx,
+		`SELECT 1 FROM runloom_consumer_admission_pruned WHERE client_id=$1 AND run_id=$2`,
+		clientID,
+		run.ID,
+	).
+		Scan(&prunedMarker)
 	if err == nil {
 		return Run{}, ReservationExpired, tx.Commit()
 	}
@@ -218,9 +271,17 @@ func (p *pgAdmissions) Reserve(ctx context.Context, clientID string, run Run, li
 	if isTerm {
 		termAt = sql.NullTime{Time: now, Valid: true}
 	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO runloom_consumer_admission_runs(client_id, run_id, sequence, terminal, checked_at, terminal_at, payload) VALUES($1, $2, $3, $4, $5, $6, $7)`,
-		clientID, run.ID, run.Sequence, isTerm, now, termAt, sealed,
+	if _, err := tx.ExecContext(
+		ctx,
+		`INSERT INTO runloom_consumer_admission_runs(client_id, run_id, sequence, `+
+			`terminal, checked_at, terminal_at, payload) VALUES($1, $2, $3, $4, $5, $6, $7)`,
+		clientID,
+		run.ID,
+		run.Sequence,
+		isTerm,
+		now,
+		termAt,
+		sealed,
 	); err != nil {
 		return Run{}, 0, err
 	}
@@ -228,13 +289,23 @@ func (p *pgAdmissions) Reserve(ctx context.Context, clientID string, run Run, li
 	if isTerm {
 		delta = 0
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE runloom_consumer_admission_heads SET active = active + $2, next_sequence = next_sequence + 1 WHERE client_id=$1`, clientID, delta); err != nil {
+	if _, err := tx.ExecContext(
+		ctx,
+		`UPDATE runloom_consumer_admission_heads SET active = active + $2, `+
+			`next_sequence = next_sequence + 1 WHERE client_id=$1`,
+		clientID,
+		delta,
+	); err != nil {
 		return Run{}, 0, err
 	}
 	return run, ReservationCreated, tx.Commit()
 }
 
-func (p *pgAdmissions) Update(ctx context.Context, clientID, runID string, fn func(*Run) error) (Run, error) {
+func (p *pgAdmissions) Update(
+	ctx context.Context,
+	clientID, runID string,
+	fn func(*Run) error,
+) (Run, error) {
 	if err := p.ensureMigrated(ctx, clientID); err != nil {
 		return Run{}, err
 	}
@@ -245,7 +316,14 @@ func (p *pgAdmissions) Update(ctx context.Context, clientID, runID string, fn fu
 	defer tx.Rollback()
 
 	var payload []byte
-	err = tx.QueryRowContext(ctx, `SELECT payload FROM runloom_consumer_admission_runs WHERE client_id=$1 AND run_id=$2 FOR UPDATE`, clientID, runID).Scan(&payload)
+	err = tx.QueryRowContext(
+		ctx,
+		`SELECT payload FROM runloom_consumer_admission_runs WHERE client_id=$1 AND `+
+			`run_id=$2 FOR UPDATE`,
+		clientID,
+		runID,
+	).
+		Scan(&payload)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Run{}, ErrNotFound
 	}
@@ -275,7 +353,8 @@ func (p *pgAdmissions) Update(ctx context.Context, clientID, runID string, fn fu
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE runloom_consumer_admission_runs
 		 SET terminal=$3, checked_at=$4,
-		     terminal_at = CASE WHEN $5::boolean THEN COALESCE(terminal_at, $6) WHEN NOT $3 THEN NULL ELSE terminal_at END,
+		     terminal_at = CASE WHEN $5::boolean THEN COALESCE(terminal_at, $6) WHEN NOT $3 THEN `+
+			`NULL ELSE terminal_at END,
 		     payload=$7
 		 WHERE client_id=$1 AND run_id=$2`,
 		clientID, runID, Terminal(next.Status), now, activeDelta < 0, termAt, sealed,
@@ -283,14 +362,23 @@ func (p *pgAdmissions) Update(ctx context.Context, clientID, runID string, fn fu
 		return Run{}, err
 	}
 	if activeDelta != 0 {
-		if _, err := tx.ExecContext(ctx, `UPDATE runloom_consumer_admission_heads SET active = GREATEST(0, active + $2) WHERE client_id=$1`, clientID, activeDelta); err != nil {
+		if _, err := tx.ExecContext(
+			ctx,
+			`UPDATE runloom_consumer_admission_heads SET active = GREATEST(0, active + $2) `+
+				`WHERE client_id=$1`,
+			clientID,
+			activeDelta,
+		); err != nil {
 			return Run{}, err
 		}
 	}
 	return next, tx.Commit()
 }
 
-func (p *pgAdmissions) Settle(ctx context.Context, clientID, runID, status, temporalRunID string) (bool, error) {
+func (p *pgAdmissions) Settle(
+	ctx context.Context,
+	clientID, runID, status, temporalRunID string,
+) (bool, error) {
 	if !Terminal(status) {
 		return false, nil
 	}
@@ -304,7 +392,14 @@ func (p *pgAdmissions) Settle(ctx context.Context, clientID, runID, status, temp
 	defer tx.Rollback()
 
 	var payload []byte
-	err = tx.QueryRowContext(ctx, `SELECT payload FROM runloom_consumer_admission_runs WHERE client_id=$1 AND run_id=$2 FOR UPDATE`, clientID, runID).Scan(&payload)
+	err = tx.QueryRowContext(
+		ctx,
+		`SELECT payload FROM runloom_consumer_admission_runs WHERE client_id=$1 AND `+
+			`run_id=$2 FOR UPDATE`,
+		clientID,
+		runID,
+	).
+		Scan(&payload)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -324,19 +419,34 @@ func (p *pgAdmissions) Settle(ctx context.Context, clientID, runID, status, temp
 		return false, err
 	}
 	now := time.Now().UTC()
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE runloom_consumer_admission_runs SET terminal=TRUE, checked_at=$3, terminal_at=COALESCE(terminal_at, $3), payload=$4 WHERE client_id=$1 AND run_id=$2`,
-		clientID, runID, now, sealed,
+	if _, err := tx.ExecContext(
+		ctx,
+		`UPDATE runloom_consumer_admission_runs SET terminal=TRUE, checked_at=$3, `+
+			`terminal_at=COALESCE(terminal_at, $3), payload=$4 WHERE client_id=$1 AND `+
+			`run_id=$2`,
+		clientID,
+		runID,
+		now,
+		sealed,
 	); err != nil {
 		return false, err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE runloom_consumer_admission_heads SET active = GREATEST(0, active - 1) WHERE client_id=$1`, clientID); err != nil {
+	if _, err := tx.ExecContext(
+		ctx,
+		`UPDATE runloom_consumer_admission_heads SET active = GREATEST(0, active - 1) `+
+			`WHERE client_id=$1`,
+		clientID,
+	); err != nil {
 		return false, err
 	}
 	return true, tx.Commit()
 }
 
-func (p *pgAdmissions) ReleaseUnattempted(ctx context.Context, clientID, runID string, createdAt time.Time) (bool, error) {
+func (p *pgAdmissions) ReleaseUnattempted(
+	ctx context.Context,
+	clientID, runID string,
+	createdAt time.Time,
+) (bool, error) {
 	if err := p.ensureMigrated(ctx, clientID); err != nil {
 		return false, err
 	}
@@ -347,7 +457,14 @@ func (p *pgAdmissions) ReleaseUnattempted(ctx context.Context, clientID, runID s
 	defer tx.Rollback()
 
 	var payload []byte
-	err = tx.QueryRowContext(ctx, `SELECT payload FROM runloom_consumer_admission_runs WHERE client_id=$1 AND run_id=$2 FOR UPDATE`, clientID, runID).Scan(&payload)
+	err = tx.QueryRowContext(
+		ctx,
+		`SELECT payload FROM runloom_consumer_admission_runs WHERE client_id=$1 AND `+
+			`run_id=$2 FOR UPDATE`,
+		clientID,
+		runID,
+	).
+		Scan(&payload)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -361,17 +478,35 @@ func (p *pgAdmissions) ReleaseUnattempted(ctx context.Context, clientID, runID s
 	if !canReleaseUnattempted(current, createdAt) {
 		return false, tx.Commit()
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM runloom_consumer_admission_runs WHERE client_id=$1 AND run_id=$2`, clientID, runID); err != nil {
+	if _, err := tx.ExecContext(
+		ctx,
+		`DELETE FROM runloom_consumer_admission_runs WHERE client_id=$1 AND run_id=$2`,
+		clientID,
+		runID,
+	); err != nil {
 		return false, err
 	}
 	payloadScope := "admission/payload_" + runID
-	if _, err := tx.ExecContext(ctx, `DELETE FROM runloom_entity_records WHERE scope=$1`, payloadScope); err != nil {
+	if _, err := tx.ExecContext(
+		ctx,
+		`DELETE FROM runloom_entity_records WHERE scope=$1`,
+		payloadScope,
+	); err != nil {
 		return false, err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM runloom_entity_heads WHERE scope=$1`, payloadScope); err != nil {
+	if _, err := tx.ExecContext(
+		ctx,
+		`DELETE FROM runloom_entity_heads WHERE scope=$1`,
+		payloadScope,
+	); err != nil {
 		return false, err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE runloom_consumer_admission_heads SET active = GREATEST(0, active - 1) WHERE client_id=$1`, clientID); err != nil {
+	if _, err := tx.ExecContext(
+		ctx,
+		`UPDATE runloom_consumer_admission_heads SET active = GREATEST(0, active - 1) `+
+			`WHERE client_id=$1`,
+		clientID,
+	); err != nil {
 		return false, err
 	}
 	return true, tx.Commit()
@@ -384,9 +519,12 @@ func (p *pgAdmissions) Stalest(ctx context.Context, clientID string, limit int) 
 	if err := p.ensureMigrated(ctx, clientID); err != nil {
 		return nil, err
 	}
-	rows, err := p.db.QueryContext(ctx,
-		`SELECT run_id, payload FROM runloom_consumer_admission_runs WHERE client_id=$1 AND NOT terminal ORDER BY checked_at ASC, sequence ASC LIMIT $2`,
-		clientID, limit,
+	rows, err := p.db.QueryContext(
+		ctx,
+		`SELECT run_id, payload FROM runloom_consumer_admission_runs WHERE `+
+			`client_id=$1 AND NOT terminal ORDER BY checked_at ASC, sequence ASC LIMIT $2`,
+		clientID,
+		limit,
 	)
 	if err != nil {
 		return nil, err
@@ -399,23 +537,36 @@ func (p *pgAdmissions) Touch(ctx context.Context, clientID string, ids []string)
 	if len(ids) == 0 {
 		return nil
 	}
-	_, err := p.db.ExecContext(ctx,
-		`UPDATE runloom_consumer_admission_runs SET checked_at=$3 WHERE client_id=$1 AND NOT terminal AND run_id = ANY($2)`,
-		clientID, ids, time.Now().UTC(),
+	_, err := p.db.ExecContext(
+		ctx,
+		`UPDATE runloom_consumer_admission_runs SET checked_at=$3 WHERE client_id=$1 `+
+			`AND NOT terminal AND run_id = ANY($2)`,
+		clientID,
+		ids,
+		time.Now().UTC(),
 	)
 	return err
 }
 
-func (p *pgAdmissions) List(ctx context.Context, clientID string, afterSeq int64, limit int) ([]Run, error) {
+func (p *pgAdmissions) List(
+	ctx context.Context,
+	clientID string,
+	afterSeq int64,
+	limit int,
+) ([]Run, error) {
 	if limit <= 0 {
 		return nil, nil
 	}
 	if err := p.ensureMigrated(ctx, clientID); err != nil {
 		return nil, err
 	}
-	rows, err := p.db.QueryContext(ctx,
-		`SELECT run_id, payload FROM runloom_consumer_admission_runs WHERE client_id=$1 AND sequence > $2 ORDER BY sequence ASC LIMIT $3`,
-		clientID, afterSeq, limit,
+	rows, err := p.db.QueryContext(
+		ctx,
+		`SELECT run_id, payload FROM runloom_consumer_admission_runs WHERE `+
+			`client_id=$1 AND sequence > $2 ORDER BY sequence ASC LIMIT $3`,
+		clientID,
+		afterSeq,
+		limit,
 	)
 	if err != nil {
 		return nil, err
@@ -445,8 +596,10 @@ func (p *pgAdmissions) ActiveClients(ctx context.Context, limit int) ([]string, 
 	if limit <= 0 {
 		return nil, nil
 	}
-	rows, err := p.db.QueryContext(ctx,
-		`SELECT client_id FROM runloom_consumer_admission_heads WHERE active > 0 ORDER BY reconcile_at ASC, client_id ASC LIMIT $1`,
+	rows, err := p.db.QueryContext(
+		ctx,
+		`SELECT client_id FROM runloom_consumer_admission_heads WHERE active > 0 ORDER `+
+			`BY reconcile_at ASC, client_id ASC LIMIT $1`,
 		limit,
 	)
 	if err != nil {
@@ -464,14 +617,22 @@ func (p *pgAdmissions) ActiveClients(ctx context.Context, limit int) ([]string, 
 	return out, rows.Err()
 }
 
-func (p *pgAdmissions) Claim(ctx context.Context, clientID string, every time.Duration) (bool, error) {
+func (p *pgAdmissions) Claim(
+	ctx context.Context,
+	clientID string,
+	every time.Duration,
+) (bool, error) {
 	if err := p.ensureMigrated(ctx, clientID); err != nil {
 		return false, err
 	}
 	now := time.Now().UTC()
-	res, err := p.db.ExecContext(ctx,
-		`UPDATE runloom_consumer_admission_heads SET reconcile_at=$2 WHERE client_id=$1 AND reconcile_at <= $3`,
-		clientID, now, now.Add(-every),
+	res, err := p.db.ExecContext(
+		ctx,
+		`UPDATE runloom_consumer_admission_heads SET reconcile_at=$2 WHERE `+
+			`client_id=$1 AND reconcile_at <= $3`,
+		clientID,
+		now,
+		now.Add(-every),
 	)
 	if err != nil {
 		return false, err
@@ -485,7 +646,12 @@ func (p *pgAdmissions) ensureRateMigrated(ctx context.Context, clientID string) 
 		return nil
 	}
 	var exists int
-	err := p.db.QueryRowContext(ctx, `SELECT 1 FROM runloom_consumer_rate WHERE client_id=$1`, clientID).Scan(&exists)
+	err := p.db.QueryRowContext(
+		ctx,
+		`SELECT 1 FROM runloom_consumer_rate WHERE client_id=$1`,
+		clientID,
+	).
+		Scan(&exists)
 	if err == nil {
 		p.rateMigrated.Store(clientID, struct{}{})
 		return nil
@@ -497,9 +663,13 @@ func (p *pgAdmissions) ensureRateMigrated(ctx context.Context, clientID string) 
 	if err != nil {
 		return err
 	}
-	if _, err := p.db.ExecContext(ctx,
-		`INSERT INTO runloom_consumer_rate(client_id, minute, requests) VALUES($1, $2, $3) ON CONFLICT (client_id) DO NOTHING`,
-		clientID, legacyMin, legacyReq,
+	if _, err := p.db.ExecContext(
+		ctx,
+		`INSERT INTO runloom_consumer_rate(client_id, minute, requests) VALUES($1, $2, `+
+			`$3) ON CONFLICT (client_id) DO NOTHING`,
+		clientID,
+		legacyMin,
+		legacyReq,
 	); err != nil {
 		return err
 	}
@@ -507,7 +677,12 @@ func (p *pgAdmissions) ensureRateMigrated(ctx context.Context, clientID string) 
 	return nil
 }
 
-func (p *pgAdmissions) Hit(ctx context.Context, clientID string, minute int64, limit int) (bool, error) {
+func (p *pgAdmissions) Hit(
+	ctx context.Context,
+	clientID string,
+	minute int64,
+	limit int,
+) (bool, error) {
 	if limit <= 0 {
 		return false, nil
 	}
@@ -518,7 +693,8 @@ func (p *pgAdmissions) Hit(ctx context.Context, clientID string, minute int64, l
 	err := p.db.QueryRowContext(ctx, `
 		INSERT INTO runloom_consumer_rate(client_id, minute, requests) VALUES($1, $2, 1)
 		ON CONFLICT(client_id) DO UPDATE
-		SET requests = CASE WHEN runloom_consumer_rate.minute < EXCLUDED.minute THEN 1 ELSE runloom_consumer_rate.requests + 1 END,
+		SET requests = CASE WHEN runloom_consumer_rate.minute < EXCLUDED.minute THEN 1 ELSE `+
+		`runloom_consumer_rate.requests + 1 END,
 		    minute = GREATEST(runloom_consumer_rate.minute, EXCLUDED.minute)
 		WHERE runloom_consumer_rate.minute < EXCLUDED.minute
 		   OR (runloom_consumer_rate.minute >= EXCLUDED.minute
@@ -545,9 +721,13 @@ func (p *pgAdmissions) Prune(ctx context.Context, before time.Time, limit int) (
 	}
 	defer tx.Rollback()
 
-	rows, err := tx.QueryContext(ctx,
-		`SELECT client_id, run_id FROM runloom_consumer_admission_runs WHERE terminal_at IS NOT NULL AND terminal_at < $1 ORDER BY terminal_at ASC LIMIT $2 FOR UPDATE SKIP LOCKED`,
-		before.UTC(), limit,
+	rows, err := tx.QueryContext(
+		ctx,
+		`SELECT client_id, run_id FROM runloom_consumer_admission_runs WHERE `+
+			`terminal_at IS NOT NULL AND terminal_at < $1 ORDER BY terminal_at ASC LIMIT `+
+			`$2 FOR UPDATE SKIP LOCKED`,
+		before.UTC(),
+		limit,
 	)
 	if err != nil {
 		return 0, err
@@ -588,10 +768,18 @@ func (p *pgAdmissions) Prune(ctx context.Context, before time.Time, limit int) (
 	); err != nil {
 		return 0, err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM runloom_entity_records WHERE scope = ANY($1)`, payloadScopes); err != nil {
+	if _, err := tx.ExecContext(
+		ctx,
+		`DELETE FROM runloom_entity_records WHERE scope = ANY($1)`,
+		payloadScopes,
+	); err != nil {
 		return 0, err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM runloom_entity_heads WHERE scope = ANY($1)`, payloadScopes); err != nil {
+	if _, err := tx.ExecContext(
+		ctx,
+		`DELETE FROM runloom_entity_heads WHERE scope = ANY($1)`,
+		payloadScopes,
+	); err != nil {
 		return 0, err
 	}
 	return len(runIDs), tx.Commit()

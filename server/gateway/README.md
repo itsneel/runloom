@@ -6,7 +6,7 @@ Dependencies are pinned in go.mod and committed in vendor. The authentication SD
 
 ## Go formatting and linting
 
-Run these commands in `server/gateway`. The first run installs golangci-lint 2.16.0 with `go install` under the ignored `bin/` directory. Run `make setup-quality` while connected to prepare the tool and verify the [module configuration](.golangci.yml).
+Run these commands in `server/gateway`. The first run installs golangci-lint 2.16.0 with `go install` under `~/.cache/runloom/`. Run `make setup-quality` while connected to prepare the tool and verify the [module configuration](.golangci.yml).
 
 1. `make format` runs gofumpt, goimports and golines. The formatter targets 100 columns and allows adjacent one-line functions. Keep related struct fields together and preserve the order of existing fields.
 2. `make quality` checks formatting and the module-wide lint rules, including a 100-column limit and declaration order. Native builds and pull requests require these checks. Tests and handwritten mocks are included. Generated code and vendored dependencies are excluded from style checks.

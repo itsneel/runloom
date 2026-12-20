@@ -1,16 +1,25 @@
 package store
 
 import (
-	"github.com/itsneel/runloom/workflows/internal/prompts"
+	"testing"
+
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
-	"testing"
+
+	"github.com/itsneel/runloom/workflows/internal/prompts"
 )
 
 func exercisePromptStore(t *testing.T, b Backend) {
 	t.Helper()
 	ctx := t.Context()
-	e := prompts.Entry{ID: "prompt-" + uuid.NewString(), Name: "Summary", Template: prompts.Template{Text: "Summarize ${vars.text}", Variables: []prompts.Variable{{Name: "text", Type: "string", Required: true}}}}
+	e := prompts.Entry{
+		ID:   "prompt-" + uuid.NewString(),
+		Name: "Summary",
+		Template: prompts.Template{
+			Text:      "Summarize ${vars.text}",
+			Variables: []prompts.Variable{{Name: "text", Type: "string", Required: true}},
+		},
+	}
 	first, err := b.SavePrompt(ctx, e, true, "trusted-actor")
 	require.NoError(t, err)
 	require.Equal(t, 1, first.Version)
@@ -41,6 +50,7 @@ func exercisePromptStore(t *testing.T, b Backend) {
 	_, err = b.GetPrompt(ctx, e.ID, 3)
 	require.ErrorIs(t, err, ErrNotFound)
 }
+
 func TestFilePromptStore(t *testing.T) {
 	path := t.TempDir()
 	b, err := New(path)

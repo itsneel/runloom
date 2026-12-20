@@ -3,10 +3,11 @@ package api
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/protection"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/itsneel/runloom/workflows/internal/protection"
 
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/store"
@@ -47,7 +48,16 @@ func reviewVisits(row store.RunRecord, now time.Time) []*reviewVisit {
 			continue
 		}
 		if e.Action == "open" {
-			v := &reviewVisit{Workflow: row.WorkflowID, Run: row.TemporalRunID, Definition: row.DefinitionID, Task: e.Task, Group: e.Group, Opened: e.At, Due: e.DueAt, Test: row.DefinitionVersion == 0 || row.State.IsTest}
+			v := &reviewVisit{
+				Workflow:   row.WorkflowID,
+				Run:        row.TemporalRunID,
+				Definition: row.DefinitionID,
+				Task:       e.Task,
+				Group:      e.Group,
+				Opened:     e.At,
+				Due:        e.DueAt,
+				Test:       row.DefinitionVersion == 0 || row.State.IsTest,
+			}
 			byTask[e.Task] = v
 			visits = append(visits, v)
 			continue
@@ -76,7 +86,11 @@ func reviewVisits(row store.RunRecord, now time.Time) []*reviewVisit {
 	for _, v := range visits {
 		// Hard termination can leave the last observed gate in the snapshot.
 		if v.Outcome == "" && row.TemporalStatus != "running" && row.CompletedAt != nil {
-			if end, err := time.Parse(time.RFC3339Nano, *row.CompletedAt); err == nil && !end.After(now) {
+			if end, err := time.Parse(
+				time.RFC3339Nano,
+				*row.CompletedAt,
+			); err == nil &&
+				!end.After(now) {
 				v.Outcome, v.Ended = "closed", *row.CompletedAt
 			}
 		}
@@ -110,7 +124,12 @@ func reviewVisits(row store.RunRecord, now time.Time) []*reviewVisit {
 	return visits
 }
 
-func (s *Server) reviewReport(w http.ResponseWriter, r *http.Request, member access.ReviewMember, teamID string) {
+func (s *Server) reviewReport(
+	w http.ResponseWriter,
+	r *http.Request,
+	member access.ReviewMember,
+	teamID string,
+) {
 	q := r.URL.Query()
 	team := q.Get("scope") == "team"
 	if team && member.Role != "review_manager" {
@@ -156,5 +175,17 @@ func (s *Server) reviewReport(w http.ResponseWriter, r *http.Request, member acc
 		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, 200, map[string]any{"ready": !info.AsOf.IsZero(), "as_of": info.AsOf, "generated_at": info.Generated, "stale": info.AsOf.Before(reportCutoff(time.Now())), "partial": info.Partial, "rows": page.Rows, "next": page.Next})
+	writeJSON(
+		w,
+		200,
+		map[string]any{
+			"ready":        !info.AsOf.IsZero(),
+			"as_of":        info.AsOf,
+			"generated_at": info.Generated,
+			"stale":        info.AsOf.Before(reportCutoff(time.Now())),
+			"partial":      info.Partial,
+			"rows":         page.Rows,
+			"next":         page.Next,
+		},
+	)
 }

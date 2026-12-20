@@ -2,11 +2,13 @@ package definition
 
 import (
 	"encoding/json"
-	"github.com/itsneel/runloom/workflows/internal/codecontract"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/stretchr/testify/require"
 	"os"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/codecontract"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestCodeSampleMatchesJSONSchema(t *testing.T) {
@@ -32,7 +34,21 @@ func TestCodeSampleMatchesJSONSchema(t *testing.T) {
 
 func TestCodeDefinition(t *testing.T) {
 	valid := func() model.Definition {
-		return model.Definition{SchemaVersion: "1.0", ID: "javascript", Name: "JavaScript", Steps: []model.Step{{ID: "transform", Type: "code", Code: &model.JavaScriptCode{Runtime: codecontract.Runtime, Source: "return `${input.name}`;"}}}}
+		return model.Definition{
+			SchemaVersion: "1.0",
+			ID:            "javascript",
+			Name:          "JavaScript",
+			Steps: []model.Step{
+				{
+					ID:   "transform",
+					Type: "code",
+					Code: &model.JavaScriptCode{
+						Runtime: codecontract.Runtime,
+						Source:  "return `${input.name}`;",
+					},
+				},
+			},
+		}
 	}
 	value, err := Normalize(valid())
 	require.NoError(t, err)
@@ -46,7 +62,9 @@ func TestCodeDefinition(t *testing.T) {
 		func(s *model.Step) { s.Retry = &model.RetryPolicy{MaximumAttempts: 1} },
 		func(s *model.Step) { n := 10; s.TimeoutSeconds = &n },
 		func(s *model.Step) { s.Type = "activity"; s.Activity = "runloom.echo" },
-		func(s *model.Step) { s.HTTP = &model.HTTPRequest{URL: "https://example.com", Method: "GET"} },
+		func(s *model.Step) {
+			s.HTTP = &model.HTTPRequest{URL: "https://example.com", Method: "GET"}
+		},
 	} {
 		value := valid()
 		mutate(&value.Steps[0])

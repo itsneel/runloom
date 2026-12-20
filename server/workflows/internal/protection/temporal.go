@@ -1,12 +1,13 @@
 package protection
 
 import (
-	"github.com/itsneel/runloom/workflows/internal/config"
 	commonpb "go.temporal.io/api/common/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/temporal"
 	"google.golang.org/protobuf/proto"
+
+	"github.com/itsneel/runloom/workflows/internal/config"
 )
 
 const encoding = "binary/runloom-encrypted-v1"
@@ -24,10 +25,14 @@ func (c Codec) Encode(values []*commonpb.Payload) ([]*commonpb.Payload, error) {
 		if err != nil {
 			return nil, err
 		}
-		out[i] = &commonpb.Payload{Metadata: map[string][]byte{converter.MetadataEncoding: []byte(encoding)}, Data: raw}
+		out[i] = &commonpb.Payload{
+			Metadata: map[string][]byte{converter.MetadataEncoding: []byte(encoding)},
+			Data:     raw,
+		}
 	}
 	return out, nil
 }
+
 func (c Codec) Decode(values []*commonpb.Payload) ([]*commonpb.Payload, error) {
 	out := make([]*commonpb.Payload, len(values))
 	for i, p := range values {
@@ -61,8 +66,12 @@ func DataConverter() (converter.DataConverter, error) {
 	}
 	return converter.NewCodecDataConverter(base, Codec{ring}), nil
 }
+
 func TemporalOptions(address, namespace string) (client.Options, error) {
-	if driver := config.Value("RUNLOOM_DATABASE_DRIVER"); driver != "" && driver != "file" && !Enabled() {
+	if driver := config.Value(
+		"RUNLOOM_DATABASE_DRIVER",
+	); driver != "" && driver != "file" &&
+		!Enabled() {
 		return client.Options{}, ErrProtectedData
 	}
 	dc, err := DataConverter()
@@ -75,10 +84,18 @@ func TemporalOptions(address, namespace string) (client.Options, error) {
 	}
 	// Encode common failure attributes as payloads too: messages and stack traces
 	// can otherwise escape payload encryption into plaintext Temporal history.
-	return client.Options{HostPort: address, Namespace: namespace, DataConverter: dc,
+	return client.Options{
+		HostPort:          address,
+		Namespace:         namespace,
+		DataConverter:     dc,
 		ConnectionOptions: client.ConnectionOptions{TLS: tlsConfig},
-		FailureConverter:  temporal.NewDefaultFailureConverter(temporal.DefaultFailureConverterOptions{DataConverter: dc, EncodeCommonAttributes: true}),
-		Logger:            SafeLogger{},
+		FailureConverter: temporal.NewDefaultFailureConverter(
+			temporal.DefaultFailureConverterOptions{
+				DataConverter:          dc,
+				EncodeCommonAttributes: true,
+			},
+		),
+		Logger: SafeLogger{},
 	}, nil
 }
 
@@ -93,5 +110,6 @@ func (SafeLogger) Error(string, ...interface{}) { safeLog("error") }
 
 // Enabled lets storage tests and operators distinguish plaintext native dev.
 func Enabled() bool {
-	return config.Value("RUNLOOM_PAYLOAD_KEYRING_FILE") != "" || config.Value("RUNLOOM_SECRETS_KEY_FILE") != ""
+	return config.Value("RUNLOOM_PAYLOAD_KEYRING_FILE") != "" ||
+		config.Value("RUNLOOM_SECRETS_KEY_FILE") != ""
 }

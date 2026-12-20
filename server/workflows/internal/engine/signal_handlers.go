@@ -3,19 +3,23 @@ package engine
 import (
 	"crypto/sha256"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/webhooks"
 	"time"
 
+	"github.com/itsneel/runloom/workflows/internal/webhooks"
+
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/definition"
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
+
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
-const maxHandlerEvents = 1000
-const maxPendingHandlerEvents = 100
-const maxHandlerPayloadBytes = 64 * 1024
+const (
+	maxHandlerEvents        = 1000
+	maxPendingHandlerEvents = 100
+	maxHandlerPayloadBytes  = 64 * 1024
+)
 
 type handlerEvent struct {
 	handler model.SignalHandler
@@ -37,12 +41,28 @@ type signalHandlers struct {
 	cancelMain            workflow.CancelFunc
 }
 
-func newSignalHandlers(ctx workflow.Context, runner *interpreter, cancel workflow.CancelFunc) *signalHandlers {
-	p := &signalHandlers{runner: runner, definitions: map[string]model.SignalHandler{}, seen: map[string][32]byte{}, cancelMain: cancel}
+func newSignalHandlers(
+	ctx workflow.Context,
+	runner *interpreter,
+	cancel workflow.CancelFunc,
+) *signalHandlers {
+	p := &signalHandlers{
+		runner:      runner,
+		definitions: map[string]model.SignalHandler{},
+		seen:        map[string][32]byte{},
+		cancelMain:  cancel,
+	}
 	runner.state.SignalHandlers = map[string]model.SignalHandlerState{}
 	for _, handler := range runner.input.Definition.SignalHandlers {
 		p.definitions[handler.SignalName] = handler
-		runner.state.SignalHandlers[handler.SignalName] = model.SignalHandlerState{ID: handler.ID, SignalName: handler.SignalName, Status: "listening", Accepting: true, InputSchema: handler.InputSchema, ExternalOnly: handler.ExternalOnly}
+		runner.state.SignalHandlers[handler.SignalName] = model.SignalHandlerState{
+			ID:           handler.ID,
+			SignalName:   handler.SignalName,
+			Status:       "listening",
+			Accepting:    true,
+			InputSchema:  handler.InputSchema,
+			ExternalOnly: handler.ExternalOnly,
+		}
 		if handler.ExternalOnly {
 			// Protected handlers have no native Temporal signal listener.
 			continue
@@ -63,7 +83,10 @@ func newSignalHandlers(ctx workflow.Context, runner *interpreter, cancel workflo
 	workflow.Go(ctx, func(ctx workflow.Context) {
 		p.ready = true
 		for {
-			if err := workflow.Await(ctx, func() bool { return p.closed || p.failure != nil || len(p.queue) > 0 }); err != nil {
+			if err := workflow.Await(
+				ctx,
+				func() bool { return p.closed || p.failure != nil || len(p.queue) > 0 },
+			); err != nil {
 				return
 			}
 			if p.closed || p.failure != nil {
@@ -77,7 +100,18 @@ func newSignalHandlers(ctx workflow.Context, runner *interpreter, cancel workflo
 			state.Pending--
 			state.InvocationID = fmt.Sprintf("%s-%d", next.handler.ID, state.Completed+1)
 			runner.state.SignalHandlers[next.handler.SignalName] = state
-			local := definition.Context{Env: runner.input.Env, Run: runner.run, Input: runner.input.Input, Steps: map[string]any{}, Signal: map[string]any{"payload": next.event.Payload, "actor": next.event.Actor, "name": next.event.SignalName, "event_id": next.event.EventID}}
+			local := definition.Context{
+				Env:   runner.input.Env,
+				Run:   runner.run,
+				Input: runner.input.Input,
+				Steps: map[string]any{},
+				Signal: map[string]any{
+					"payload":  next.event.Payload,
+					"actor":    next.event.Actor,
+					"name":     next.event.SignalName,
+					"event_id": next.event.EventID,
+				},
+			}
 			child := *runner
 			child.handlerRoot = true
 			child.ended = false
@@ -85,16 +119,55 @@ func newSignalHandlers(ctx workflow.Context, runner *interpreter, cancel workflo
 			child.scope = "signal-handler/" + state.InvocationID
 			var err error
 			if len(next.handler.InputSchema) > 0 {
-				validation := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 15 * time.Second, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1}})
-				err = workflow.ExecuteActivity(validation, "runloom.internal.validate_output", map[string]any{"schema": next.handler.InputSchema, "output": next.event.Payload}).Get(validation, nil)
+				validation := workflow.WithActivityOptions(
+					ctx,
+					workflow.ActivityOptions{
+						StartToCloseTimeout: 15 * time.Second,
+						RetryPolicy:         &temporal.RetryPolicy{MaximumAttempts: 1},
+					},
+				)
+				err = workflow.ExecuteActivity(
+					validation,
+					"runloom.internal.validate_output",
+					map[string]any{
+						"schema": next.handler.InputSchema,
+						"output": next.event.Payload,
+					},
+				).
+					Get(validation, nil)
 			}
 			if err == nil {
-				child.notify(ctx, "signal.received", webhooks.Event{Data: webhooks.Fields{"signal_name": next.event.SignalName, "signal_id": next.event.EventID, "handler_id": next.handler.ID}, Actor: next.event.Actor, Signal: next.event.SignalName, Payload: next.event.Payload})
+				child.notify(
+					ctx,
+					"signal.received",
+					webhooks.Event{
+						Data: webhooks.Fields{
+							"signal_name": next.event.SignalName,
+							"signal_id":   next.event.EventID,
+							"handler_id":  next.handler.ID,
+						},
+						Actor:   next.event.Actor,
+						Signal:  next.event.SignalName,
+						Payload: next.event.Payload,
+					},
+				)
 				err = child.executeSteps(ctx, next.handler.Steps, &local, false)
 			}
 			state = runner.state.SignalHandlers[next.handler.SignalName]
 			if err != nil {
-				child.notify(ctx, "signal.handler_failed", webhooks.Event{Data: webhooks.Fields{"handler_id": next.handler.ID, "signal_name": next.event.SignalName, "invocation_id": state.InvocationID}, Signal: next.event.SignalName, Failure: failureType(err)})
+				child.notify(
+					ctx,
+					"signal.handler_failed",
+					webhooks.Event{
+						Data: webhooks.Fields{
+							"handler_id":    next.handler.ID,
+							"signal_name":   next.event.SignalName,
+							"invocation_id": state.InvocationID,
+						},
+						Signal:  next.event.SignalName,
+						Failure: failureType(err),
+					},
+				)
 				state.Status = "failed"
 				state.Error = err.Error()
 				runner.state.SignalHandlers[next.handler.SignalName] = state
@@ -106,7 +179,19 @@ func newSignalHandlers(ctx workflow.Context, runner *interpreter, cancel workflo
 			if !child.ended {
 				state.Output = local.Steps
 			}
-			child.notify(ctx, "signal.handler_completed", webhooks.Event{Data: webhooks.Fields{"handler_id": next.handler.ID, "signal_name": next.event.SignalName, "invocation_id": state.InvocationID}, Signal: next.event.SignalName, Output: state.Output})
+			child.notify(
+				ctx,
+				"signal.handler_completed",
+				webhooks.Event{
+					Data: webhooks.Fields{
+						"handler_id":    next.handler.ID,
+						"signal_name":   next.event.SignalName,
+						"invocation_id": state.InvocationID,
+					},
+					Signal: next.event.SignalName,
+					Output: state.Output,
+				},
+			)
 			state.Completed++
 			state.Status = "listening"
 			if state.Pending > 0 {
@@ -118,21 +203,35 @@ func newSignalHandlers(ctx workflow.Context, runner *interpreter, cancel workflo
 	})
 	return p
 }
+
 func (p *signalHandlers) fail(err error) {
 	if p.failure == nil {
 		p.failure = err
 		p.cancelMain()
 	}
 }
+
 func (p *signalHandlers) native(name string, raw any) {
 	envelope, ok := raw.(map[string]any)
 	if !ok {
-		p.fail(temporal.NewNonRetryableApplicationError("native signals require a JSON object with payload and optional event_id", "InvalidHandlerEvent", nil))
+		p.fail(
+			temporal.NewNonRetryableApplicationError(
+				"native signals require a JSON object with payload and optional event_id",
+				"InvalidHandlerEvent",
+				nil,
+			),
+		)
 		return
 	}
 	payload, present := envelope["payload"]
 	if !present {
-		p.fail(temporal.NewNonRetryableApplicationError("native signal payload is required", "InvalidHandlerEvent", nil))
+		p.fail(
+			temporal.NewNonRetryableApplicationError(
+				"native signal payload is required",
+				"InvalidHandlerEvent",
+				nil,
+			),
+		)
 		return
 	}
 	unknown := false
@@ -143,7 +242,13 @@ func (p *signalHandlers) native(name string, raw any) {
 		}
 	}
 	if unknown {
-		p.fail(temporal.NewNonRetryableApplicationError("native signal envelope supports only payload and event_id", "InvalidHandlerEvent", nil))
+		p.fail(
+			temporal.NewNonRetryableApplicationError(
+				"native signal envelope supports only payload and event_id",
+				"InvalidHandlerEvent",
+				nil,
+			),
+		)
 		return
 	}
 	eventID := ""
@@ -151,18 +256,33 @@ func (p *signalHandlers) native(name string, raw any) {
 		var valid bool
 		eventID, valid = value.(string)
 		if !valid {
-			p.fail(temporal.NewNonRetryableApplicationError("event_id must be a UUID string", "InvalidHandlerEvent", nil))
+			p.fail(
+				temporal.NewNonRetryableApplicationError(
+					"event_id must be a UUID string",
+					"InvalidHandlerEvent",
+					nil,
+				),
+			)
 			return
 		}
 	}
-	p.enqueue(model.WorkflowEvent{SignalName: name, Payload: payload, EventID: eventID, Actor: "temporal-client"})
+	p.enqueue(
+		model.WorkflowEvent{
+			SignalName: name,
+			Payload:    payload,
+			EventID:    eventID,
+			Actor:      "temporal-client",
+		},
+	)
 }
+
 func (p *signalHandlers) enqueue(event model.WorkflowEvent) bool {
 	if p.definitions[event.SignalName].ExternalOnly {
 		return true
 	}
 	return p.enqueueTrusted(event)
 }
+
 func (p *signalHandlers) enqueueTrusted(event model.WorkflowEvent) bool {
 	handler, known := p.definitions[event.SignalName]
 	if !known {
@@ -173,13 +293,25 @@ func (p *signalHandlers) enqueueTrusted(event model.WorkflowEvent) bool {
 	}
 	raw, err := definition.CanonicalDataJSON(event.Payload)
 	if err != nil || len(raw) > maxHandlerPayloadBytes {
-		p.fail(temporal.NewNonRetryableApplicationError("handler payload must be JSON no larger than 64 KiB", "InvalidHandlerEvent", nil))
+		p.fail(
+			temporal.NewNonRetryableApplicationError(
+				"handler payload must be JSON no larger than 64 KiB",
+				"InvalidHandlerEvent",
+				nil,
+			),
+		)
 		return true
 	}
 	if event.EventID != "" {
 		id, err := uuid.Parse(event.EventID)
 		if err != nil {
-			p.fail(temporal.NewNonRetryableApplicationError("event_id must be a UUID", "InvalidHandlerEvent", nil))
+			p.fail(
+				temporal.NewNonRetryableApplicationError(
+					"event_id must be a UUID",
+					"InvalidHandlerEvent",
+					nil,
+				),
+			)
 			return true
 		}
 		event.EventID = id.String()
@@ -187,14 +319,26 @@ func (p *signalHandlers) enqueueTrusted(event model.WorkflowEvent) bool {
 		digest := sha256.Sum256(append([]byte(event.Actor+"\n"), raw...))
 		if old, seen := p.seen[key]; seen {
 			if old != digest {
-				p.fail(temporal.NewNonRetryableApplicationError("event_id was reused with a different payload or sender", "HandlerEventConflict", nil))
+				p.fail(
+					temporal.NewNonRetryableApplicationError(
+						"event_id was reused with a different payload or sender",
+						"HandlerEventConflict",
+						nil,
+					),
+				)
 			}
 			return true
 		}
 		p.seen[key] = digest
 	}
 	if p.received >= maxHandlerEvents || len(p.queue) >= maxPendingHandlerEvents {
-		p.fail(temporal.NewNonRetryableApplicationError("signal handler event or pending queue limit exceeded", "HandlerEventLimit", nil))
+		p.fail(
+			temporal.NewNonRetryableApplicationError(
+				"signal handler event or pending queue limit exceeded",
+				"HandlerEventLimit",
+				nil,
+			),
+		)
 		return true
 	}
 	p.received++
@@ -208,6 +352,7 @@ func (p *signalHandlers) enqueueTrusted(event model.WorkflowEvent) bool {
 	p.runner.state.SignalHandlers[event.SignalName] = state
 	return true
 }
+
 func (p *signalHandlers) finish(ctx workflow.Context, generic workflow.ReceiveChannel) error {
 	// Drain already buffered messages before testing quiescence. No yield occurs
 	// between the final empty check and workflow completion.
@@ -230,7 +375,10 @@ func (p *signalHandlers) finish(ctx workflow.Context, generic workflow.ReceiveCh
 		if len(p.queue) == 0 && !p.active {
 			break
 		}
-		if err := workflow.Await(ctx, func() bool { return p.failure != nil || (len(p.queue) == 0 && !p.active) }); err != nil {
+		if err := workflow.Await(
+			ctx,
+			func() bool { return p.failure != nil || (len(p.queue) == 0 && !p.active) },
+		); err != nil {
 			return err
 		}
 	}
@@ -244,12 +392,23 @@ func (p *signalHandlers) finish(ctx workflow.Context, generic workflow.ReceiveCh
 	return nil
 }
 
-func RunloomWorkflowWithSignalHandlers(ctx workflow.Context, input model.RunInput) (model.RunResult, error) {
+func RunloomWorkflowWithSignalHandlers(
+	ctx workflow.Context,
+	input model.RunInput,
+) (model.RunResult, error) {
 	return RunloomWorkflow(ctx, input)
 }
-func RunloomDraftTestWorkflowWithSignalHandlers(ctx workflow.Context, input model.RunInput) (model.RunResult, error) {
+
+func RunloomDraftTestWorkflowWithSignalHandlers(
+	ctx workflow.Context,
+	input model.RunInput,
+) (model.RunResult, error) {
 	return RunloomDraftTestWorkflow(ctx, input)
 }
-func RunloomChildTestWorkflowWithSignalHandlers(ctx workflow.Context, input model.RunInput) (model.RunResult, error) {
+
+func RunloomChildTestWorkflowWithSignalHandlers(
+	ctx workflow.Context,
+	input model.RunInput,
+) (model.RunResult, error) {
 	return RunloomChildTestWorkflow(ctx, input)
 }

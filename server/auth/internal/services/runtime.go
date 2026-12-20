@@ -4,10 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
-	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
 	"net/http"
 	"time"
+
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
 
 	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/itsneel/runloom/auth/internal/api"
@@ -31,7 +32,14 @@ func Serve(ctx context.Context, handler http.Handler) error {
 	}
 	defer telemetry.Close()
 	handler = telemetry.Wrap(handler)
-	s := &http.Server{Addr: config.FromEnv().APIAddress, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
+	s := &http.Server{
+		Addr:              config.FromEnv().APIAddress,
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 	done := make(chan struct{})
 	go func() {
 		select {
@@ -55,7 +63,13 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		return nil, fmt.Errorf("invalid service role")
 	}
 	cfg := config.FromEnv()
-	repo, err := access.Open(ctx, cfg.DatabaseDriver, cfg.DatabaseURL, cfg.DatabaseName, cfg.DataDir)
+	repo, err := access.Open(
+		ctx,
+		cfg.DatabaseDriver,
+		cfg.DatabaseURL,
+		cfg.DatabaseName,
+		cfg.DataDir,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("directory database unavailable")
 	}
@@ -74,21 +88,35 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	}
 	oidc := access.ConfigFromEnv()
 	metadataRepo := repo
-	providerReady := config.Value("RUNLOOM_KEYCLOAK_ADMIN_URL") != "" && config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE") != ""
+	providerReady := config.Value("RUNLOOM_KEYCLOAK_ADMIN_URL") != "" &&
+		config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE") != ""
 	bootstrapPending := config.Value("RUNLOOM_LOCAL_ORGANIZATION_BOOTSTRAP_PENDING") == "true"
 	if !providerReady && !bootstrapPending {
 		return nil, fmt.Errorf("Keycloak organization directory provisioning must be configured")
 	}
-	keycloak := &access.KeycloakDirectory{BaseURL: config.Value("RUNLOOM_KEYCLOAK_ADMIN_URL"), Realm: oidc.Realm, ClientID: config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_CLIENT_ID"), SecretFile: config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE")}
+	keycloak := &access.KeycloakDirectory{
+		BaseURL:    config.Value("RUNLOOM_KEYCLOAK_ADMIN_URL"),
+		Realm:      oidc.Realm,
+		ClientID:   config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_CLIENT_ID"),
+		SecretFile: config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE"),
+	}
 	repo = access.WithKeycloakOrganizations(repo, keycloak)
 	directory := &access.Directory{Repo: repo}
 	verifier := access.NewOIDC(ctx, oidc)
-	gateway := api.NewServiceGateway(directory, verifier, oidc, func(ctx context.Context, team string) (store.Backend, error) {
-		return &Backend{Team: team, Workflows: workflows}, nil
-	})
-	gateway.OrganizationEvents = func(ctx context.Context, org string) (events []access.Event, err error) {
+	gateway := api.NewServiceGateway(
+		directory,
+		verifier,
+		oidc,
+		func(ctx context.Context, team string) (store.Backend, error) {
+			return &Backend{Team: team, Workflows: workflows}, nil
+		},
+	)
+	gateway.
+		OrganizationEvents = func(ctx context.
+		Context, org string,
+	) (events []access.Event, err error) {
 		err = workflows.call(ctx, "orgs/"+org+"/secrets/audit", struct{}{}, &events)
-		return
+		return events, err
 	}
 	gateway.PlatformHealth = platformHealth
 	gateway.SystemWorkflows = func(ctx context.Context, q api.SystemQuery, out any) error {
@@ -107,10 +135,17 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		return nil, fmt.Errorf("execution and Studio audiences must differ")
 	}
 	if address := config.Value("RUNLOOM_KEYCLOAK_ADMIN_URL"); address != "" {
-		if config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_CLIENT_ID") == "" || config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE") == "" {
+		if config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_CLIENT_ID") == "" ||
+			config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE") == "" {
 			return nil, fmt.Errorf("provisioner configuration incomplete")
 		}
-		gateway.ConsumerProvider = &consumer.Keycloak{BaseURL: address, Realm: oidc.Realm, ClientID: config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_CLIENT_ID"), SecretFile: config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE"), Audience: audience}
+		gateway.ConsumerProvider = &consumer.Keycloak{
+			BaseURL:    address,
+			Realm:      oidc.Realm,
+			ClientID:   config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_CLIENT_ID"),
+			SecretFile: config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE"),
+			Audience:   audience,
+		}
 	}
 	mux := http.NewServeMux()
 	mux.Handle("/internal/v1/", &Internal{Trust: trust, Directory: directory, Verifier: verifier})
@@ -128,7 +163,15 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 			reply(w, nil, ErrUnavailable)
 			return
 		}
-		reply(w, map[string]any{"service": "auth", "database": true, "database_driver": cfg.DatabaseDriver}, nil)
+		reply(
+			w,
+			map[string]any{
+				"service":         "auth",
+				"database":        true,
+				"database_driver": cfg.DatabaseDriver,
+			},
+			nil,
+		)
 	}
 	mux.HandleFunc("GET /readyz", ready)
 	mux.HandleFunc("GET /api/v1/health", ready)
@@ -145,5 +188,13 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	} else {
 		close(mailDone)
 	}
-	return &Runtime{Handler: mux, close: func() { stopMail(); <-mailDone; gateway.Close(); _ = repo.Close(context.Background()) }}, nil
+	return &Runtime{
+		Handler: mux,
+		close: func() {
+			stopMail()
+			<-mailDone
+			gateway.Close()
+			_ = repo.Close(context.Background())
+		},
+	}, nil
 }

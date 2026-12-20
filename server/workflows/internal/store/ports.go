@@ -109,5 +109,17 @@ type Modules struct {
 }
 
 func Bind(b Backend) Modules {
-	return Modules{Operations: b.Operations, HookStorage: b, ReviewReports: b.ReviewReports, Prompts: b, Catalog: b, Projects: b, Runs: b, Audits: b, Metering: b, Policies: b, Lifecycle: b}
+	return Modules{
+		Operations:    b.Operations,
+		HookStorage:   b,
+		ReviewReports: b.ReviewReports,
+		Prompts:       b,
+		Catalog:       b,
+		Projects:      b,
+		Runs:          b,
+		Audits:        b,
+		Metering:      b,
+		Policies:      b,
+		Lifecycle:     b,
+	}
 }

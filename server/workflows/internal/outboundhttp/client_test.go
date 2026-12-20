@@ -6,15 +6,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestApprovedWebhookHostIsExactAndOnlyAcceptsOrdinaryPrivateAddresses(t *testing.T) {
-	input := model.HTTPActivityInput{Request: model.HTTPRequest{URL: "https://events.internal.example/receiver"}}
+	input := model.HTTPActivityInput{
+		Request: model.HTTPRequest{URL: "https://events.internal.example/receiver"},
+	}
 	const host = "events.internal.example"
 	check := func(policy Policy, addr string) error {
-		return policy.CheckDestination(t.Context(), input, host, []netip.Addr{netip.MustParseAddr("8.8.8.8"), netip.MustParseAddr(addr)})
+		return policy.CheckDestination(
+			t.Context(),
+			input,
+			host,
+			[]netip.Addr{netip.MustParseAddr("8.8.8.8"), netip.MustParseAddr(addr)},
+		)
 	}
 	require.NoError(t, check(Policy{}, "8.8.4.4"))
 	require.Error(t, check(Policy{}, "10.0.0.7"))

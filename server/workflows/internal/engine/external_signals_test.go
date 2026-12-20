@@ -6,19 +6,36 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/testsuite"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestExternalSignalsSeparateHandlersFromWaits(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	d := handlerDefinition()
-	d.Steps[0] = model.Step{ID: "payment", Type: "signal", SignalName: "payment.received", Prompt: "Await payment", ExternalOnly: true}
+	d.Steps[0] = model.Step{
+		ID:           "payment",
+		Type:         "signal",
+		SignalName:   "payment.received",
+		Prompt:       "Await payment",
+		ExternalOnly: true,
+	}
 	d.SignalHandlers[0].ExternalOnly = true
-	event := model.WorkflowEvent{Actor: "service-account:sender", SignalName: "customer.updated", EventID: uuid.NewString(), Payload: map[string]any{"value": "first"}}
-	payment := model.WorkflowEvent{Actor: event.Actor, SignalName: "payment.received", EventID: uuid.NewString(), Payload: true}
+	event := model.WorkflowEvent{
+		Actor:      "service-account:sender",
+		SignalName: "customer.updated",
+		EventID:    uuid.NewString(),
+		Payload:    map[string]any{"value": "first"},
+	}
+	payment := model.WorkflowEvent{
+		Actor:      event.Actor,
+		SignalName: "payment.received",
+		EventID:    uuid.NewString(),
+		Payload:    true,
+	}
 	env.RegisterDelayedCallback(func() {
 		env.SignalWorkflow("signal", payment)
 		env.SignalWorkflow("signal", event)
@@ -27,11 +44,19 @@ func TestExternalSignalsSeparateHandlersFromWaits(t *testing.T) {
 	answered := 0
 	send := func(delay time.Duration, e model.WorkflowEvent, expected string) {
 		env.RegisterDelayedCallback(func() {
-			env.UpdateWorkflow(model.ExternalSignalUpdate, uuid.NewString(), &testsuite.TestUpdateCallback{OnReject: func(err error) { t.Error(err) }, OnComplete: func(v any, err error) {
-				require.NoError(t, err)
-				require.Equal(t, expected, v)
-				answered++
-			}}, e)
+			env.UpdateWorkflow(
+				model.ExternalSignalUpdate,
+				uuid.NewString(),
+				&testsuite.TestUpdateCallback{
+					OnReject: func(err error) { t.Error(err) },
+					OnComplete: func(v any, err error) {
+						require.NoError(t, err)
+						require.Equal(t, expected, v)
+						answered++
+					},
+				},
+				e,
+			)
 		}, delay)
 	}
 	wrong := payment
@@ -54,7 +79,10 @@ func TestExternalSignalsSeparateHandlersFromWaits(t *testing.T) {
 		require.Equal(t, "running", h.Status)
 	}, 5*time.Second)
 	send(5500*time.Millisecond, payment, "accepted")
-	env.ExecuteWorkflow(RunloomWorkflowWithExternalSignals, model.RunInput{Definition: d, SignalOwner: "sender"})
+	env.ExecuteWorkflow(
+		RunloomWorkflowWithExternalSignals,
+		model.RunInput{Definition: d, SignalOwner: "sender"},
+	)
 	require.NoError(t, env.GetWorkflowError())
 	var output model.RunResult
 	require.NoError(t, env.GetWorkflowResult(&output))
@@ -69,19 +97,31 @@ func TestExternalSignalsSeparateHandlersFromWaits(t *testing.T) {
 func TestExternalSignalsRequireOwner(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
-	env.ExecuteWorkflow(RunloomWorkflowWithExternalSignals, model.RunInput{Definition: handlerDefinition()})
+	env.ExecuteWorkflow(
+		RunloomWorkflowWithExternalSignals,
+		model.RunInput{Definition: handlerDefinition()},
+	)
 	require.ErrorContains(t, env.GetWorkflowError(), "owning service account")
 }
 
 func TestExternalWaitStillReleasesAtHandlerLimit(t *testing.T) {
 	r := interpreter{input: model.RunInput{SignalOwner: "owner"}, state: &model.RunState{
 		WaitingSignals: map[string]model.SignalGate{"payment": {ExternalOnly: true}},
-		SignalHandlers: map[string]model.SignalHandlerState{"update": {ExternalOnly: true, Accepting: true}},
-	}, handlerProc: &signalHandlers{received: maxHandlerEvents}, externalSeen: map[string][sha256.Size]byte{}, externalEvents: map[string]model.WorkflowEvent{}}
+		SignalHandlers: map[string]model.SignalHandlerState{
+			"update": {ExternalOnly: true, Accepting: true},
+		},
+	}, handlerProc: &signalHandlers{
+		received: maxHandlerEvents,
+	}, externalSeen: map[string][sha256.
+		Size]byte{}, externalEvents: map[string]model.WorkflowEvent{}}
 	for i := 0; i < maxHandlerEvents; i++ {
 		r.externalSeen[uuid.NewString()] = sha256.Sum256(nil)
 	}
-	e := model.WorkflowEvent{EventID: uuid.NewString(), Actor: "service-account:owner", SignalName: "update"}
+	e := model.WorkflowEvent{
+		EventID:    uuid.NewString(),
+		Actor:      "service-account:owner",
+		SignalName: "update",
+	}
 	outcome, err := r.deliverExternalSignal(nil, e)
 	require.NoError(t, err)
 	require.Equal(t, "limit", outcome)

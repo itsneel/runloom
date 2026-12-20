@@ -5,9 +5,10 @@ import (
 	"os"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/mailnode"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/stretchr/testify/require"
 )
 
 func TestEmailSampleAndValidation(t *testing.T) {
@@ -34,14 +35,30 @@ func TestEmailSampleAndValidation(t *testing.T) {
 	_, err = Normalize(d)
 	require.Error(t, err)
 	d.Steps[0].Retry = nil
-	resolved, err := ResolveEmail(*d.Steps[0].Email, map[string]any{"input": map[string]any{"email": "to@example.test", "name": "Runloom"}})
+	resolved, err := ResolveEmail(
+		*d.Steps[0].Email,
+		map[string]any{"input": map[string]any{"email": "to@example.test", "name": "Runloom"}},
+	)
 	require.NoError(t, err)
 	require.NoError(t, mailnode.Validate(&resolved, false))
 	require.Equal(t, "Hello Runloom, your workflow has completed.", resolved.Text)
-	require.Equal(t, []string{"${input.email}"}, d.Steps[0].Email.To, "mapping must not mutate definition")
-	resolved, err = ResolveEmail(*d.Steps[0].Email, map[string]any{"input": map[string]any{"email": "bad\r\nBcc: stolen@example.test", "name": "Runloom"}})
+	require.Equal(
+		t,
+		[]string{"${input.email}"},
+		d.Steps[0].Email.To,
+		"mapping must not mutate definition",
+	)
+	resolved, err = ResolveEmail(
+		*d.Steps[0].Email,
+		map[string]any{
+			"input": map[string]any{"email": "bad\r\nBcc: stolen@example.test", "name": "Runloom"},
+		},
+	)
 	require.NoError(t, err)
 	require.Error(t, mailnode.Validate(&resolved, false))
-	_, err = ResolveEmail(*d.Steps[0].Email, map[string]any{"input": map[string]any{"email": 42, "name": "Runloom"}})
+	_, err = ResolveEmail(
+		*d.Steps[0].Email,
+		map[string]any{"input": map[string]any{"email": 42, "name": "Runloom"}},
+	)
 	require.Error(t, err)
 }

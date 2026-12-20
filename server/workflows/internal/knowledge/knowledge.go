@@ -41,7 +41,12 @@ func Split(text string) []string {
 	return chunks
 }
 
-func embed(ctx context.Context, v *access.SecretVault, team string, text []string) ([][]float64, error) {
+func embed(
+	ctx context.Context,
+	v *access.SecretVault,
+	team string,
+	text []string,
+) ([][]float64, error) {
 	key, err := v.Resolve(ctx, team, "knowledge-openai")
 	if err != nil || key == "" {
 		return nil, errors.New("configure the knowledge-openai team secret")
@@ -50,9 +55,26 @@ func embed(ctx context.Context, v *access.SecretVault, team string, text []strin
 	defer client.CloseIdleConnections()
 	return requestEmbeddings(ctx, client, key, text)
 }
-func requestEmbeddings(ctx context.Context, client *http.Client, key string, text []string) ([][]float64, error) {
-	data, _ := json.Marshal(map[string]any{"input": text, "model": "text-embedding-3-small", "encoding_format": "float"})
-	req, err := http.NewRequestWithContext(ctx, "POST", "https://api.openai.com/v1/embeddings", bytes.NewReader(data))
+
+func requestEmbeddings(
+	ctx context.Context,
+	client *http.Client,
+	key string,
+	text []string,
+) ([][]float64, error) {
+	data, _ := json.Marshal(
+		map[string]any{
+			"input":           text,
+			"model":           "text-embedding-3-small",
+			"encoding_format": "float",
+		},
+	)
+	req, err := http.NewRequestWithContext(
+		ctx,
+		"POST",
+		"https://api.openai.com/v1/embeddings",
+		bytes.NewReader(data),
+	)
 	if err != nil {
 		return nil, unavailable
 	}
@@ -78,7 +100,8 @@ func requestEmbeddings(ctx context.Context, client *http.Client, key string, tex
 	}
 	result := make([][]float64, len(text))
 	for _, entry := range reply.Data {
-		if entry.Index < 0 || entry.Index >= len(text) || result[entry.Index] != nil || len(entry.Embedding) != 1536 {
+		if entry.Index < 0 || entry.Index >= len(text) || result[entry.Index] != nil ||
+			len(entry.Embedding) != 1536 {
 			return nil, unavailable
 		}
 		result[entry.Index] = entry.Embedding
@@ -88,7 +111,13 @@ func requestEmbeddings(ctx context.Context, client *http.Client, key string, tex
 
 func scope(team, id string) string { return team + ":knowledge:" + id }
 
-func Change(ctx context.Context, v *access.SecretVault, team, id string, doc access.KnowledgeDocument, chunks []string) error {
+func Change(
+	ctx context.Context,
+	v *access.SecretVault,
+	team, id string,
+	doc access.KnowledgeDocument,
+	chunks []string,
+) error {
 	c, err := v.ResolveConnection(ctx, team, id)
 	if err != nil || !c.Vector() {
 		return unavailable
@@ -106,10 +135,15 @@ func Change(ctx context.Context, v *access.SecretVault, team, id string, doc acc
 		// An administrator may purge data even after disabling retrieval.
 		c.Enabled = true
 	}
-	return dbnode.Configured().ChangeDocument(ctx, c, scope(team, id), doc.ID, doc.Count, chunks, vectors)
+	return dbnode.Configured().
+		ChangeDocument(ctx, c, scope(team, id), doc.ID, doc.Count, chunks, vectors)
 }
 
-func authorized(hits []dbnode.Passage, stored access.StoredConnection, team string) []dbnode.Passage {
+func authorized(
+	hits []dbnode.Passage,
+	stored access.StoredConnection,
+	team string,
+) []dbnode.Passage {
 	out := []dbnode.Passage{}
 	if stored.TeamID != team || !stored.Connection.Enabled {
 		return out
@@ -123,7 +157,12 @@ func authorized(hits []dbnode.Passage, stored access.StoredConnection, team stri
 	return out
 }
 
-func Retrieve(ctx context.Context, v *access.SecretVault, team, id, question string, limit int) ([]dbnode.Passage, error) {
+func Retrieve(
+	ctx context.Context,
+	v *access.SecretVault,
+	team, id, question string,
+	limit int,
+) ([]dbnode.Passage, error) {
 	if strings.TrimSpace(question) == "" || len(question) > 6000 || limit < 1 || limit > 10 {
 		return nil, unavailable
 	}

@@ -16,9 +16,17 @@ func TestLLMCallsConfiguredProvider(t *testing.T) {
 		require.NoError(t, json.NewDecoder(r.Body).Decode(&received))
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"model":   "test-model",
-			"choices": []any{map[string]any{"finish_reason": "stop", "message": map[string]any{"content": `{"content":"Hello from the model","hitl_required":false,"hitl_reason":""}`}}},
-			"usage":   map[string]any{"total_tokens": 12},
+			"model": "test-model",
+			"choices": []any{
+				map[string]any{
+					"finish_reason": "stop",
+					"message": map[string]any{
+						"content": `{"content":"Hello from the model","hitl_required":false,` +
+							`"hitl_reason":""}`,
+					},
+				},
+			},
+			"usage": map[string]any{"total_tokens": 12},
 		})
 	}))
 	defer server.Close()

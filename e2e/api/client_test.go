@@ -12,26 +12,40 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type obj = map[string]any
-type client struct {
-	t                       *testing.T
-	http                    *resty.Client
-	team, token, prefix, id string
-}
+type (
+	obj    = map[string]any
+	client struct {
+		t                       *testing.T
+		http                    *resty.Client
+		team, token, prefix, id string
+	}
+)
 
-const studio = "/api/v1/studio"
-const defs = studio + "/definitions"
-const runs = studio + "/runs"
+const (
+	studio = "/api/v1/studio"
+	defs   = studio + "/definitions"
+	runs   = studio + "/runs"
+)
 
 func setup(t *testing.T, slug string) client {
 	t.Helper()
 	token, team := os.Getenv("E2E_AUTH"), os.Getenv("E2E_TEAM")
 	require.NotEmpty(t, token, "use make e2e-api")
 	require.NotEmpty(t, team)
-	c := resty.New().SetBaseURL("http://localhost:4200").SetRedirectPolicy(resty.NoRedirectPolicy()).SetTimeout(35 * time.Second)
+	c := resty.New().
+		SetBaseURL("http://localhost:4200").
+		SetRedirectPolicy(resty.NoRedirectPolicy()).
+		SetTimeout(35 * time.Second)
 	c.SetTransport(&http.Transport{Proxy: nil})
 	t.Cleanup(c.GetClient().CloseIdleConnections)
-	return client{t, c, team, token, studio + "/orgs/" + os.Getenv("E2E_ORG") + "/teams/" + team, os.Getenv("E2E_RUN") + "-" + slug}
+	return client{
+		t,
+		c,
+		team,
+		token,
+		studio + "/orgs/" + os.Getenv("E2E_ORG") + "/teams/" + team,
+		os.Getenv("E2E_RUN") + "-" + slug,
+	}
 }
 
 func (c client) as(token string) client { c.token = token; c.team = ""; return c }
@@ -54,6 +68,7 @@ func (c client) call(method, path string, body any, headers ...string) *resty.Re
 	require.NoError(c.t, err)
 	return res
 }
+
 func (c client) ok(method, path string, body any, headers ...string) *resty.Response {
 	c.t.Helper()
 	r := c.call(method, path, body, headers...)
@@ -62,6 +77,7 @@ func (c client) ok(method, path string, body any, headers ...string) *resty.Resp
 	}
 	return r
 }
+
 func (c client) json(method, path string, body any, headers ...string) obj {
 	c.t.Helper()
 	r := c.ok(method, path, body, headers...)
@@ -73,7 +89,7 @@ func (c client) get(path string) obj         { c.t.Helper(); return c.json("GET"
 func (c client) post(path string, v any) obj { c.t.Helper(); return c.json("POST", path, v) }
 func (c client) record(line string) {
 	c.t.Helper()
-	file, err := os.OpenFile(os.Getenv("E2E_LEDGER"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+	file, err := os.OpenFile(os.Getenv("E2E_LEDGER"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	require.NoError(c.t, err)
 	_, err = file.WriteString(line + "\n")
 	require.NoError(c.t, file.Close())
@@ -99,6 +115,7 @@ func (c client) cleanup(kind, id string, release func()) {
 		done()
 	})
 }
+
 func (c client) cleanupDelete(kind, id, path string) {
 	c.t.Helper()
 	c.cleanup(kind, id, func() { c.ok("DELETE", path, nil) })
@@ -108,29 +125,52 @@ func (c client) enableMCP() {
 	c.t.Helper()
 	path := studio + "/mcp/access/"
 	if c.get(path + "status")["enabled"] != true {
-		c.cleanup("access", "disabled", func() { c.ok("PUT", path+"enabled", obj{"enabled": false}) })
+		c.cleanup(
+			"access",
+			"disabled",
+			func() { c.ok("PUT", path+"enabled", obj{"enabled": false}) },
+		)
 		c.ok("PUT", path+"enabled", obj{"enabled": true})
 	}
 }
+
 func (c client) draft(steps ...obj) obj {
 	if len(steps) == 0 {
-		steps = []obj{{"id": "echo", "type": "activity", "activity": "runloom.echo", "with": obj{"value": "${input.value}", "execution": "${run.run_id}"}}}
+		steps = []obj{
+			{
+				"id":       "echo",
+				"type":     "activity",
+				"activity": "runloom.echo",
+				"with":     obj{"value": "${input.value}", "execution": "${run.run_id}"},
+			},
+		}
 	}
-	d := obj{"schema_version": "1.0", "id": c.id, "version": 0, "name": c.id, "trigger": obj{"type": "manual"}, "input_schema": obj{"type": "object"}, "steps": steps}
+	d := obj{
+		"schema_version": "1.0",
+		"id":             c.id,
+		"version":        0,
+		"name":           c.id,
+		"trigger":        obj{"type": "manual"},
+		"input_schema":   obj{"type": "object"},
+		"steps":          steps,
+	}
 	if steps[0]["id"] == "echo" {
 		d["output"] = "${steps.echo.output}"
 	}
 	return d
 }
+
 func (c client) save(steps ...obj) {
 	c.t.Helper()
 	c.record(c.id)
 	c.ok("POST", defs, c.draft(steps...))
 }
+
 func (c client) publish() {
 	c.t.Helper()
 	require.Equal(c.t, float64(1), c.post(defs+"/"+c.id+"/publish", obj{})["version"])
 }
+
 func (c client) start() string {
 	c.t.Helper()
 	res := c.post(runs, obj{"definition_id": c.id, "input": obj{"value": c.id}})
@@ -143,6 +183,7 @@ func (c client) start() string {
 	})
 	return id
 }
+
 func (c client) wait(id, expected string) obj {
 	c.t.Helper()
 	deadline := time.Now().Add(45 * time.Second)
@@ -152,11 +193,24 @@ func (c client) wait(id, expected string) obj {
 		if expected == "waiting_approval" && s["waiting_approval"] != nil {
 			return v
 		}
-		if v["temporal_status"] == expected || (expected == "paused" || expected != "waiting_approval" && strings.HasPrefix(expected, "waiting_")) && s["status"] == expected {
+		if v["temporal_status"] == expected ||
+			(expected == "paused" || expected != "waiting_approval" &&
+				strings.HasPrefix(expected, "waiting_")) &&
+				s["status"] == expected {
 			return v
 		}
-		if time.Now().After(deadline) || strings.Contains(" failed completed canceled cancelled terminated timed_out ", " "+text(v, "temporal_status")+" ") {
-			c.t.Fatalf("run %s expected %s, observed %v / %v", id, expected, v["temporal_status"], s["status"])
+		if time.Now().After(deadline) ||
+			strings.Contains(
+				" failed completed canceled cancelled terminated timed_out ",
+				" "+text(v, "temporal_status")+" ",
+			) {
+			c.t.Fatalf(
+				"run %s expected %s, observed %v / %v",
+				id,
+				expected,
+				v["temporal_status"],
+				s["status"],
+			)
 		}
 		time.Sleep(300 * time.Millisecond)
 	}

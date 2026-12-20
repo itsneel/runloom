@@ -11,8 +11,10 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
-const MaxDataItems = 1000
-const MaxDataBytes = 256 * 1024
+const (
+	MaxDataItems = 1000
+	MaxDataBytes = 256 * 1024
+)
 
 func ValidateData(d *model.DataOperation, kind string) error {
 	if d == nil {
@@ -53,10 +55,13 @@ func ValidateData(d *model.DataOperation, kind string) error {
 	if d.Operation != "join" && d.OtherKey != "" {
 		return fmt.Errorf("other_key requires join")
 	}
-	if d.Operation != "join" && d.Operation != "append" && d.Operation != "compare" && d.Other != nil {
+	if d.Operation != "join" && d.Operation != "append" && d.Operation != "compare" &&
+		d.Other != nil {
 		return fmt.Errorf("other requires append, join or compare")
 	}
-	if (d.Operation == "join" || d.Operation == "sort" || d.Operation == "sum" || d.Operation == "split") && strings.TrimSpace(d.Key) == "" {
+	if (d.Operation == "join" || d.Operation == "sort" || d.Operation == "sum" ||
+		d.Operation == "split") &&
+		strings.TrimSpace(d.Key) == "" {
 		return fmt.Errorf("key is required")
 	}
 	if d.Operation == "join" && strings.TrimSpace(d.OtherKey) == "" {
@@ -353,7 +358,8 @@ func convertField(value any, kind string) (any, error) {
 				n, ok = parsed, err == nil
 			}
 		}
-		if !ok || math.IsNaN(n) || math.IsInf(n, 0) || (kind == "integer" && (math.Trunc(n) != n || math.Abs(n) > 9007199254740991)) {
+		if !ok || math.IsNaN(n) || math.IsInf(n, 0) ||
+			(kind == "integer" && (math.Trunc(n) != n || math.Abs(n) > 9007199254740991)) {
 			return nil, fmt.Errorf("cannot convert to %s", kind)
 		}
 		return n, nil
@@ -383,7 +389,7 @@ func marshalData(value any) ([]byte, error) {
 	if err := plainData(value, 0); err != nil {
 		return nil, err
 	}
-	//workflowcheck:ignore plainData rejects custom marshalers and non-JSON types; encoding/json v1 sorts string map keys and is deterministic for these values
+	//workflowcheck:ignore plainData rejects custom marshalers and JSON v1 sorts map keys
 	return json.Marshal(value)
 }
 

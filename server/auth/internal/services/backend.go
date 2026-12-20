@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+
 	"github.com/itsneel/runloom/auth/internal/model"
 )
 
@@ -15,6 +16,6 @@ func (b *Backend) Get(id string, v *int) (out model.Definition, err error) {
 		ID      string
 		Version *int
 	}{id, v}, &out)
-	return
+	return out, err
 }
 func (b *Backend) Close(context.Context) error { return nil }

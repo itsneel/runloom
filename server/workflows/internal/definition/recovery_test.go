@@ -6,13 +6,18 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/prompts"
-	"github.com/stretchr/testify/require"
 )
 
 func TestHeaderExpressionContract(t *testing.T) {
-	h := &model.HTTPRequest{URL: "https://api.example.com", Method: "GET", Headers: map[string]string{"Idempotency-Key": "${env.EVENT_ID}"}}
+	h := &model.HTTPRequest{
+		URL:     "https://api.example.com",
+		Method:  "GET",
+		Headers: map[string]string{"Idempotency-Key": "${env.EVENT_ID}"},
+	}
 	require.NoError(t, ValidateHTTP(h))
 	d := model.Definition{Steps: []model.Step{{ID: "call", Type: "http", HTTP: h}}}
 	require.Equal(t, []string{"env.EVENT_ID"}, EnvironmentRequest(d, nil).Paths)
@@ -26,10 +31,12 @@ func TestHeaderExpressionContract(t *testing.T) {
 }
 
 func TestRecoveryVariableScope(t *testing.T) {
-	d := model.Definition{Steps: []model.Step{{ID: "protect", Type: "guard", Branches: []model.Branch{
-		{ID: "body", Steps: []model.Step{{ID: "first", Type: "wait"}}},
-		{ID: "on_error", Steps: []model.Step{{ID: "notify", Type: "wait"}}},
-	}}, {ID: "after", Type: "wait"}}}
+	d := model.Definition{
+		Steps: []model.Step{{ID: "protect", Type: "guard", Branches: []model.Branch{
+			{ID: "body", Steps: []model.Step{{ID: "first", Type: "wait"}}},
+			{ID: "on_error", Steps: []model.Step{{ID: "notify", Type: "wait"}}},
+		}}, {ID: "after", Type: "wait"}},
+	}
 	for _, target := range []string{"first", "notify", "after"} {
 		hints, err := VariableHints(d, target)
 		require.NoError(t, err)
@@ -68,29 +75,61 @@ func TestRunVariableHintsAndPromptMappings(t *testing.T) {
 	}
 	valid := model.Definition{
 		SchemaVersion: "1.0", ID: "trace-prompt", Name: "Trace",
-		Steps: []model.Step{{
-			ID: "ask", Type: "llm", Model: "gpt-test", PromptTemplate: tmpl,
-			PromptInputs: map[string]any{"workflow_id": "${run.workflow_id}", "root_workflow_id": "${run.root_workflow_id}", "run_id": "${run.run_id}"},
-		}},
+		Steps: []model.Step{
+			{
+				ID:             "ask",
+				Type:           "llm",
+				Model:          "gpt-test",
+				PromptTemplate: tmpl,
+				PromptInputs: map[string]any{
+					"workflow_id":      "${run.workflow_id}",
+					"root_workflow_id": "${run.root_workflow_id}",
+					"run_id":           "${run.run_id}",
+				},
+			},
+		},
 	}
 	require.NoError(t, ValidatePromptMappings(valid))
 
 	invalid := valid
-	invalid.Steps = []model.Step{{
-		ID: "ask", Type: "llm", Model: "gpt-test", PromptTemplate: tmpl,
-		PromptInputs: map[string]any{"workflow_id": "${run.unknown}", "root_workflow_id": "${run.root_workflow_id}", "run_id": "${run.run_id}"},
-	}}
-	require.ErrorContains(t, ValidatePromptMappings(invalid), "unavailable prompt input reference run.unknown")
+	invalid.Steps = []model.Step{
+		{
+			ID:             "ask",
+			Type:           "llm",
+			Model:          "gpt-test",
+			PromptTemplate: tmpl,
+			PromptInputs: map[string]any{
+				"workflow_id":      "${run.unknown}",
+				"root_workflow_id": "${run.root_workflow_id}",
+				"run_id":           "${run.run_id}",
+			},
+		},
+	}
+	require.ErrorContains(
+		t,
+		ValidatePromptMappings(invalid),
+		"unavailable prompt input reference run.unknown",
+	)
 }
 
 func TestContinueOnErrorValidationAndVariableScope(t *testing.T) {
 	fe := model.Definition{
 		SchemaVersion: "1.0", ID: "fe-iso", Name: "ForEach",
-		Steps: []model.Step{{
-			ID: "fan", Type: "foreach", ContinueOnError: true,
-			ForEach:  &model.ForEach{Items: []any{"a", "b"}, Concurrency: 2, Output: "${loop.item}"},
-			Branches: []model.Branch{{ID: "body", Steps: []model.Step{{ID: "w", Type: "wait", Seconds: 1}}}},
-		}},
+		Steps: []model.Step{
+			{
+				ID:              "fan",
+				Type:            "foreach",
+				ContinueOnError: true,
+				ForEach: &model.ForEach{
+					Items:       []any{"a", "b"},
+					Concurrency: 2,
+					Output:      "${loop.item}",
+				},
+				Branches: []model.Branch{
+					{ID: "body", Steps: []model.Step{{ID: "w", Type: "wait", Seconds: 1}}},
+				},
+			},
+		},
 	}
 	normFE, err := Normalize(fe)
 	require.NoError(t, err)
@@ -137,16 +176,25 @@ func TestContinueOnErrorValidationAndVariableScope(t *testing.T) {
 func TestDynamicRepeatBoundsValidationAndEnvironmentScan(t *testing.T) {
 	d := model.Definition{
 		SchemaVersion: "1.0", ID: "dyn-repeat", Name: "DynamicRepeat",
-		Steps: []model.Step{{
-			ID: "poll", Type: "repeat",
-			Repeat: &model.Repeat{
-				Until:         &model.ConditionExpression{Left: "${loop.index}", Operator: "equals", Right: 1},
-				MaxIterations: "${env.POLL_MAX}",
-				WaitSeconds:   "${input.wait_seconds}",
-				Output:        "${loop.index}",
+		Steps: []model.Step{
+			{
+				ID:   "poll",
+				Type: "repeat",
+				Repeat: &model.Repeat{
+					Until: &model.ConditionExpression{
+						Left:     "${loop.index}",
+						Operator: "equals",
+						Right:    1,
+					},
+					MaxIterations: "${env.POLL_MAX}",
+					WaitSeconds:   "${input.wait_seconds}",
+					Output:        "${loop.index}",
+				},
+				Branches: []model.Branch{
+					{ID: "body", Steps: []model.Step{{ID: "w", Type: "wait", Seconds: 1}}},
+				},
 			},
-			Branches: []model.Branch{{ID: "body", Steps: []model.Step{{ID: "w", Type: "wait", Seconds: 1}}}},
-		}},
+		},
 	}
 	_, err := Normalize(d)
 	require.NoError(t, err)
@@ -156,30 +204,49 @@ func TestDynamicRepeatBoundsValidationAndEnvironmentScan(t *testing.T) {
 
 	for _, bad := range []any{"30", "prefix-${input.max}", 0, 101, 2.5, true, 1e300} {
 		invalid := d
-		invalid.Steps = []model.Step{{
-			ID: "poll", Type: "repeat",
-			Repeat: &model.Repeat{
-				Until:         &model.ConditionExpression{Left: "${loop.index}", Operator: "equals", Right: 1},
-				MaxIterations: bad,
-				WaitSeconds:   1,
+		invalid.Steps = []model.Step{
+			{
+				ID:   "poll",
+				Type: "repeat",
+				Repeat: &model.Repeat{
+					Until: &model.ConditionExpression{
+						Left:     "${loop.index}",
+						Operator: "equals",
+						Right:    1,
+					},
+					MaxIterations: bad,
+					WaitSeconds:   1,
+				},
+				Branches: []model.Branch{
+					{ID: "body", Steps: []model.Step{{ID: "w", Type: "wait", Seconds: 1}}},
+				},
 			},
-			Branches: []model.Branch{{ID: "body", Steps: []model.Step{{ID: "w", Type: "wait", Seconds: 1}}}},
-		}}
+		}
 		_, err := Normalize(invalid)
 		require.Error(t, err, bad)
 	}
 
-	// Omitted wait_seconds omits the key on raw marshal and normalizes to integer 0 (never JSON null).
+	// Omitted wait_seconds omits the key on raw marshal and normalizes to integer 0 (never JSON
+	// null).
 	omitted := model.Definition{
 		SchemaVersion: "1.0", ID: "omit-wait", Name: "OmitWait",
-		Steps: []model.Step{{
-			ID: "poll", Type: "repeat",
-			Repeat: &model.Repeat{
-				Until:         &model.ConditionExpression{Left: "${loop.index}", Operator: "equals", Right: 1},
-				MaxIterations: 3,
+		Steps: []model.Step{
+			{
+				ID:   "poll",
+				Type: "repeat",
+				Repeat: &model.Repeat{
+					Until: &model.ConditionExpression{
+						Left:     "${loop.index}",
+						Operator: "equals",
+						Right:    1,
+					},
+					MaxIterations: 3,
+				},
+				Branches: []model.Branch{
+					{ID: "body", Steps: []model.Step{{ID: "w", Type: "wait", Seconds: 1}}},
+				},
 			},
-			Branches: []model.Branch{{ID: "body", Steps: []model.Step{{ID: "w", Type: "wait", Seconds: 1}}}},
-		}},
+		},
 	}
 	rawOmitted, err := json.Marshal(omitted.Steps[0].Repeat)
 	require.NoError(t, err)
@@ -213,7 +280,8 @@ func TestRepeatWaitSecondsContract(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			data := []byte(`{"schema_version":"1.0","id":"demo","name":"Demo","steps":[{
 				"id":"poll","type":"repeat",
-				"repeat":{"until":{"left":"${loop.index}","operator":"equals","right":1},"max_iterations":3` + tc.field + `},
+				"repeat":{"until":{"left":"${loop.index}","operator":"equals","right":1},` +
+				`"max_iterations":3` + tc.field + `},
 				"branches":[{"id":"body","steps":[{"id":"pause","type":"wait","seconds":1}]}]
 			}]}`)
 			var doc any

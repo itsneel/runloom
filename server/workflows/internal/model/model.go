@@ -1,12 +1,13 @@
 package model
 
 import (
+	"time"
+
 	"github.com/itsneel/runloom/workflows/internal/budget"
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
 	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"github.com/itsneel/runloom/workflows/internal/llmcontract"
 	"github.com/itsneel/runloom/workflows/internal/prompts"
-	"time"
 )
 
 type Definition struct {
@@ -210,7 +211,8 @@ type RunInput struct {
 	Input                 map[string]any               `json:"input"`
 }
 
-// EnvironmentRequest pins the references a scheduled execution needs while allowing values to change between firings.
+// EnvironmentRequest pins the references a scheduled execution needs while allowing values to
+// change between firings.
 type EnvironmentRequest struct {
 	Paths         []string `json:"paths"`
 	OptionalPaths []string `json:"optional_paths,omitempty"`

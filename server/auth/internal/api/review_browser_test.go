@@ -20,7 +20,13 @@ func TestReviewGroupBrowser(t *testing.T) {
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "node", "../../../../studio/projects/management/tests/review-groups.browser.mjs", origin, server.URL)
+	cmd := exec.CommandContext(
+		ctx,
+		"node",
+		"../../../../studio/projects/management/tests/review-groups.browser.mjs",
+		origin,
+		server.URL,
+	)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("review group journey: %v\n%s", err, out)
 	}

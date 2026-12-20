@@ -9,8 +9,10 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
-const MaxBodyBytes = 256 * 1024
-const MaxRecipients = 50
+const (
+	MaxBodyBytes  = 256 * 1024
+	MaxRecipients = 50
+)
 
 func Address(value string) error {
 	if len(value) > 254 || strings.ContainsAny(value, "\r\n\x00") {
@@ -18,7 +20,9 @@ func Address(value string) error {
 	}
 	for _, r := range value {
 		if r <= 32 || r >= 127 {
-			return fmt.Errorf("email addresses must use ASCII without whitespace; use punycode for domains")
+			return fmt.Errorf(
+				"email addresses must use ASCII without whitespace; use punycode for domains",
+			)
 		}
 	}
 	a, err := mail.ParseAddress(value)
@@ -57,11 +61,18 @@ func Validate(message *model.EmailMessage, templates bool) error {
 			return err
 		}
 	}
-	if strings.TrimSpace(message.Subject) == "" || len(message.Subject) > 300 || strings.ContainsAny(message.Subject, "\r\n\x00") || !utf8.ValidString(message.Subject) {
+	if strings.TrimSpace(message.Subject) == "" || len(message.Subject) > 300 ||
+		strings.ContainsAny(message.Subject, "\r\n\x00") ||
+		!utf8.ValidString(message.Subject) {
 		return fmt.Errorf("email subject must be 1 to 300 UTF-8 bytes without newlines")
 	}
-	if strings.TrimSpace(message.Text) == "" || len(message.Text)+len(message.HTML) > MaxBodyBytes || !utf8.ValidString(message.Text) || !utf8.ValidString(message.HTML) {
-		return fmt.Errorf("email requires plain text; combined text and HTML must be at most 256 KiB of UTF-8")
+	if strings.TrimSpace(message.Text) == "" ||
+		len(message.Text)+len(message.HTML) > MaxBodyBytes ||
+		!utf8.ValidString(message.Text) ||
+		!utf8.ValidString(message.HTML) {
+		return fmt.Errorf(
+			"email requires plain text; combined text and HTML must be at most 256 KiB of UTF-8",
+		)
 	}
 	return nil
 }

@@ -12,24 +12,46 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/webhooks"
 )
 
-func (s *Server) prepareRun(r *http.Request, value model.Definition, input map[string]any) (model.RunInput, error) {
+func (s *Server) prepareRun(
+	r *http.Request,
+	value model.Definition,
+	input map[string]any,
+) (model.RunInput, error) {
 	if value.Kind == "child" {
-		return model.RunInput{}, fmt.Errorf("child workflows can only be started by a parent workflow")
+		return model.RunInput{}, fmt.Errorf(
+			"child workflows can only be started by a parent workflow",
+		)
 	}
 	return s.prepareRunSnapshots(r, value, input, false)
 }
 
-func (s *Server) prepareRunSnapshots(r *http.Request, value model.Definition, input map[string]any, scheduled bool) (model.RunInput, error) {
+func (s *Server) prepareRunSnapshots(
+	r *http.Request,
+	value model.Definition,
+	input map[string]any,
+	scheduled bool,
+) (model.RunInput, error) {
 	if len(value.ExternalSignals()) != 0 {
-		return model.RunInput{}, fmt.Errorf("external-only signals require a consumer API run started by a service account with runs:signal")
+		return model.RunInput{}, fmt.Errorf(
+			"external-only signals require a consumer API run started by a service account " +
+				"with runs:signal",
+		)
 	}
 	if value.RequiresCallbackFiles() {
-		return model.RunInput{}, fmt.Errorf("this workflow requires a file callback. Start it with a service account granted runs:callback through the consumer API")
+		return model.RunInput{}, fmt.Errorf(
+			"this workflow requires a file callback. Start it with a service account " +
+				"granted runs:callback through the consumer API",
+		)
 	}
 	return s.runSnapshots(r, value, input, scheduled, false)
 }
 
-func (s *Server) runSnapshots(r *http.Request, value model.Definition, input map[string]any, scheduled, draft bool) (model.RunInput, error) {
+func (s *Server) runSnapshots(
+	r *http.Request,
+	value model.Definition,
+	input map[string]any,
+	scheduled, draft bool,
+) (model.RunInput, error) {
 	retired, err := s.modules.Catalog.Retirements(r.Context())
 	if err != nil {
 		return model.RunInput{}, err
@@ -39,7 +61,11 @@ func (s *Server) runSnapshots(r *http.Request, value model.Definition, input map
 	}
 	var dependencies map[string]model.Definition
 	if draft {
-		dependencies, err = definition.ResolveDraftDependencies(value, s.draftChildLookup(r, nil), nil)
+		dependencies, err = definition.ResolveDraftDependencies(
+			value,
+			s.draftChildLookup(r, nil),
+			nil,
+		)
 	} else {
 		dependencies, err = definition.ResolveDependencies(value, s.modules.Catalog.Get)
 	}
@@ -55,7 +81,13 @@ func (s *Server) runSnapshots(r *http.Request, value model.Definition, input map
 			return model.RunInput{}, fmt.Errorf("%w: pinned child %s", store.ErrRetired, child.ID)
 		}
 	}
-	result := model.RunInput{Definition: value, Definitions: dependencies, Input: input, TeamID: r.Header.Get("X-Runloom-Team"), Actor: requestActor(r, "api-user")}
+	result := model.RunInput{
+		Definition:  value,
+		Definitions: dependencies,
+		Input:       input,
+		TeamID:      r.Header.Get("X-Runloom-Team"),
+		Actor:       requestActor(r, "api-user"),
+	}
 	if s.orgID != "" {
 		projects, err := s.modules.Projects.ProjectCatalog(r.Context())
 		if err != nil {
@@ -63,7 +95,16 @@ func (s *Server) runSnapshots(r *http.Request, value model.Definition, input map
 		}
 		metadata := func(d model.Definition) model.ExecutionMetadata {
 			raw, _ := json.Marshal(d)
-			return model.ExecutionMetadata{Namespace: s.namespace, OrgID: s.orgID, TeamID: result.TeamID, ProjectID: projects.WorkflowProject(d.ID), DefinitionID: d.ID, DefinitionVersion: d.Version, Source: "manual", SnapshotID: fmt.Sprintf("%x", sha256.Sum256(raw))}
+			return model.ExecutionMetadata{
+				Namespace:         s.namespace,
+				OrgID:             s.orgID,
+				TeamID:            result.TeamID,
+				ProjectID:         projects.WorkflowProject(d.ID),
+				DefinitionID:      d.ID,
+				DefinitionVersion: d.Version,
+				Source:            "manual",
+				SnapshotID:        fmt.Sprintf("%x", sha256.Sum256(raw)),
+			}
 		}
 		m := metadata(value)
 		result.Metadata = &m
@@ -105,9 +146,16 @@ func (s *Server) runSnapshots(r *http.Request, value model.Definition, input map
 	if draft {
 		// A team may test before its first publication. Provision terminal event
 		// reconciliation once, and check only the explicitly opted-in destinations.
-		groups := [][]model.Subscription{webhooks.Subscriptions(model.RunInput{Definition: value, IsTest: true})}
+		groups := [][]model.Subscription{
+			webhooks.Subscriptions(model.RunInput{Definition: value, IsTest: true}),
+		}
 		for _, child := range dependencies {
-			groups = append(groups, webhooks.Subscriptions(model.RunInput{Definition: child, IsTest: true, Source: "child"}))
+			groups = append(
+				groups,
+				webhooks.Subscriptions(
+					model.RunInput{Definition: child, IsTest: true, Source: "child"},
+				),
+			)
 		}
 		if err := s.checkHookTargets(r, groups...); err != nil {
 			return result, err

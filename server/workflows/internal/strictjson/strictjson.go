@@ -104,7 +104,11 @@ func walk(decoder *json.Decoder, t reflect.Type, path *[]string) error {
 			if named != nil {
 				field, ok := named.lookup(key)
 				if !ok && named.folds(key) {
-					return fmt.Errorf("%s: unknown key %q (property names are case-sensitive)", where(*path), key)
+					return fmt.Errorf(
+						"%s: unknown key %q (property names are case-sensitive)",
+						where(*path),
+						key,
+					)
 				}
 				if !ok {
 					return fmt.Errorf("%s: unknown key %q", where(*path), key)

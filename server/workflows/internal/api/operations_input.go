@@ -23,6 +23,7 @@ func compareInputs(original, replacement map[string]any) *inputChanges {
 	}
 	return result
 }
+
 func inputDigest(preview string, input map[string]any) string {
 	return recoveryHash([]any{preview, input})
 }

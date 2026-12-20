@@ -6,11 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
-	"go.temporal.io/sdk/client"
-	"go.temporal.io/sdk/worker"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -21,8 +16,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/google/uuid"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/worker"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
+
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/access"
 )
 
 type localTLS struct{ srv *httptest.Server }
@@ -35,19 +38,42 @@ func (l localTLS) RoundTrip(req *http.Request) (*http.Response, error) {
 
 func TestWebhookSignedHTTPSDelivery(t *testing.T) {
 	file := t.TempDir() + "/key"
-	require.NoError(t, os.WriteFile(file, make([]byte, 32), 0600))
+	require.NoError(t, os.WriteFile(file, make([]byte, 32), 0o600))
 	v, e := access.NewSecretVault(nil, file)
 	require.NoError(t, e)
-	target := Target{Destination: Destination{Name: "Finance", ID: "wh_test", Status: "active", URL: "https://example.org/events"}}
+	target := Target{
+		Destination: Destination{
+			Name:   "Finance",
+			ID:     "wh_test",
+			Status: "active",
+			URL:    "https://example.org/events",
+		},
+	}
 	_, e = target.Rotate(v, "team", "", 0)
 	require.NoError(t, e)
 	key, e := v.OpenWebhook("team", target.ID, target.Key)
 	require.NoError(t, e)
-	msg := Message{Team: "team", Event: "run.completed", Attempt: 1, ID: "event", Delivery: "delivery", Body: []byte(`{"status": "completed"}`)}
+	msg := Message{
+		Team:     "team",
+		Event:    "run.completed",
+		Attempt:  1,
+		ID:       "event",
+		Delivery: "delivery",
+		Body:     []byte(`{"status": "completed"}`),
+	}
 	for _, code := range []int{204, 302, 400, 401, 410, 429, 503} {
 		ts := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			b, _ := io.ReadAll(r.Body)
-			if string(b) != string(msg.Body) || r.Header.Get("Webhook-Signature") != sign(key, "event", r.Header.Get("Webhook-Timestamp"), b) || r.Header.Get("Idempotency-Key") != "delivery" {
+			if string(b) != string(msg.Body) ||
+				r.Header.Get(
+					"Webhook-Signature",
+				) != sign(
+					key,
+					"event",
+					r.Header.Get("Webhook-Timestamp"),
+					b,
+				) ||
+				r.Header.Get("Idempotency-Key") != "delivery" {
 				t.Error("invalid signed request")
 			}
 			w.Header().Set("Retry-After", "10")
@@ -82,20 +108,44 @@ func TestWebhookTemporalHTTPS(t *testing.T) {
 	b, err := store.New(t.TempDir())
 	require.NoError(t, err)
 	file := t.TempDir() + "/key"
-	require.NoError(t, os.WriteFile(file, make([]byte, 32), 0600))
+	require.NoError(t, os.WriteFile(file, make([]byte, 32), 0o600))
 	v, e := access.NewSecretVault(nil, file)
 	require.NoError(t, e)
-	target := Target{Destination: Destination{Name: "Finance", ID: "wh_test", Status: "active", URL: "https://example.org/events"}}
+	target := Target{
+		Destination: Destination{
+			Name:   "Finance",
+			ID:     "wh_test",
+			Status: "active",
+			URL:    "https://example.org/events",
+		},
+	}
 	_, e = target.Rotate(v, id, "", 0)
 	require.NoError(t, e)
 	key, e := v.OpenWebhook(id, target.ID, target.Key)
 	require.NoError(t, e)
 	require.NoError(t, Save(ctx, b, map[string]Target{target.ID: target}, 0))
-	j := Job{Team: id, At: time.Now(), EventID: "evt", RunID: id, Event: "run.completed", Destination: target.ID, Subscription: "test", Body: []byte(`{"done":true}`)}
+	j := Job{
+		Team:         id,
+		At:           time.Now(),
+		EventID:      "evt",
+		RunID:        id,
+		Event:        "run.completed",
+		Destination:  target.ID,
+		Subscription: "test",
+		Body:         []byte(`{"done":true}`),
+	}
 	var hits atomic.Int32
 	ts := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
-		if r.Header.Get("Webhook-Signature") != sign(key, j.EventID, r.Header.Get("Webhook-Timestamp"), raw) || r.Header.Get("Idempotency-Key") != j.ID() {
+		if r.Header.Get(
+			"Webhook-Signature",
+		) != sign(
+			key,
+			j.EventID,
+			r.Header.Get("Webhook-Timestamp"),
+			raw,
+		) ||
+			r.Header.Get("Idempotency-Key") != j.ID() {
 			t.Error("incorrect signature or delivery ID")
 		}
 		if hits.Add(1) < 3 {
@@ -105,7 +155,11 @@ func TestWebhookTemporalHTTPS(t *testing.T) {
 		w.WriteHeader(204)
 	}))
 	defer ts.Close()
-	a := &Activities{Client: c, Open: func(context.Context, string) (store.Backend, error) { return b, nil }, Sender: &Sender{Vault: v, transport: localTLS{ts}}}
+	a := &Activities{
+		Client: c,
+		Open:   func(context.Context, string) (store.Backend, error) { return b, nil },
+		Sender: &Sender{Vault: v, transport: localTLS{ts}},
+	}
 	w := worker.New(c, id, worker.Options{})
 	Register(w, a)
 	require.NoError(t, w.Start())
@@ -124,7 +178,7 @@ func TestWebhookTemporalHTTPS(t *testing.T) {
 
 func TestSignedDeveloperDeliveryAndRevocation(t *testing.T) {
 	file := t.TempDir() + "/key"
-	require.NoError(t, os.WriteFile(file, make([]byte, 32), 0600))
+	require.NoError(t, os.WriteFile(file, make([]byte, 32), 0o600))
 	vault, err := access.NewSecretVault(nil, file)
 	require.NoError(t, err)
 	var calls atomic.Int32
@@ -136,7 +190,15 @@ func TestSignedDeveloperDeliveryAndRevocation(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer receiver.Close()
-	target := Target{Destination: Destination{ID: "wh_test", Name: "Test receiver", URL: strings.Replace(receiver.URL, "127.0.0.1", "localhost", 1), Status: "active", Headers: map[string]string{"X-Source": "test"}}}
+	target := Target{
+		Destination: Destination{
+			ID:      "wh_test",
+			Name:    "Test receiver",
+			URL:     strings.Replace(receiver.URL, "127.0.0.1", "localhost", 1),
+			Status:  "active",
+			Headers: map[string]string{"X-Source": "test"},
+		},
+	}
 	_, err = target.Rotate(vault, "team", "", 0)
 	require.NoError(t, err)
 	t.Setenv("RUNLOOM_DEVELOPER_MODE", "false")
@@ -162,7 +224,12 @@ func TestSignedDeveloperDeliveryAndRevocation(t *testing.T) {
 }
 
 func TestWebhookRejectsDuplicateAPIKeyHeader(t *testing.T) {
-	d := Destination{Name: "Finance", Status: "active", URL: "https://example.org", Auth: Auth{Type: "api_key", Header: "X-Key", Secret: "key"}}
+	d := Destination{
+		Name:   "Finance",
+		Status: "active",
+		URL:    "https://example.org",
+		Auth:   Auth{Type: "api_key", Header: "X-Key", Secret: "key"},
+	}
 	require.NoError(t, d.Validate())
 	for _, name := range []string{"X-Key", "x-key"} {
 		d.SecretHeaders = map[string]model.SecretHeader{name: {Secret: "another"}}
@@ -172,13 +239,29 @@ func TestWebhookRejectsDuplicateAPIKeyHeader(t *testing.T) {
 
 func TestConfigurableSignatures(t *testing.T) {
 	file := t.TempDir() + "/key"
-	require.NoError(t, os.WriteFile(file, make([]byte, 32), 0600))
+	require.NoError(t, os.WriteFile(file, make([]byte, 32), 0o600))
 	v, err := access.NewSecretVault(nil, file)
 	require.NoError(t, err)
-	target := Target{Destination: Destination{ID: "wh_test", Name: "Receiver", Status: "active", URL: "https://example.org/events", Signing: DefaultSigning()}}
+	target := Target{
+		Destination: Destination{
+			ID:      "wh_test",
+			Name:    "Receiver",
+			Status:  "active",
+			URL:     "https://example.org/events",
+			Signing: DefaultSigning(),
+		},
+	}
 	secret, err := target.Rotate(v, "team", "", 0)
 	require.NoError(t, err)
-	msg := Message{Team: "team", ID: "evt_123", Event: "run.completed", Attempt: 1, Delivery: "del_1", Body: []byte("{ \"amount\": 500 }\n"), URL: target.URL}
+	msg := Message{
+		Team:     "team",
+		ID:       "evt_123",
+		Event:    "run.completed",
+		Attempt:  1,
+		Delivery: "del_1",
+		Body:     []byte("{ \"amount\": 500 }\n"),
+		URL:      target.URL,
+	}
 	for _, content := range []string{"id_timestamp_body", "timestamp_body", "body"} {
 		for _, encoding := range []string{"hex", "base64"} {
 			s := target.Signing
@@ -190,23 +273,31 @@ func TestConfigurableSignatures(t *testing.T) {
 				s.Header = "Webhook-Signature"
 				s.Prefix = "sha256="
 			}
-			ts := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				raw, e := io.ReadAll(r.Body)
-				if e != nil || string(raw) != string(msg.Body) {
-					t.Error("body changed")
-				}
-				stamp := r.Header.Get("Webhook-Timestamp")
-				parts := map[string]string{"id_timestamp_body": "evt_123." + stamp + ".", "timestamp_body": stamp + ".", "body": ""}
-				h := hmac.New(sha256.New, []byte(secret))
-				h.Write(append([]byte(parts[content]), raw...))
-				want := base64.StdEncoding.EncodeToString(h.Sum(nil))
-				if encoding == "hex" {
-					want = "sha256=" + hex.EncodeToString(h.Sum(nil))
-				}
-				if stamp == "" || len(r.Header.Values(s.Header)) != 1 || r.Header.Get(s.Header) != want || (encoding == "base64" && r.Header.Get("Webhook-Signature") != "") {
-					t.Errorf("incorrect signature for %s, %s", content, encoding)
-				}
-			}))
+			ts := httptest.NewTLSServer(
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					raw, e := io.ReadAll(r.Body)
+					if e != nil || string(raw) != string(msg.Body) {
+						t.Error("body changed")
+					}
+					stamp := r.Header.Get("Webhook-Timestamp")
+					parts := map[string]string{
+						"id_timestamp_body": "evt_123." + stamp + ".",
+						"timestamp_body":    stamp + ".",
+						"body":              "",
+					}
+					h := hmac.New(sha256.New, []byte(secret))
+					h.Write(append([]byte(parts[content]), raw...))
+					want := base64.StdEncoding.EncodeToString(h.Sum(nil))
+					if encoding == "hex" {
+						want = "sha256=" + hex.EncodeToString(h.Sum(nil))
+					}
+					if stamp == "" || len(r.Header.Values(s.Header)) != 1 ||
+						r.Header.Get(s.Header) != want ||
+						(encoding == "base64" && r.Header.Get("Webhook-Signature") != "") {
+						t.Errorf("incorrect signature for %s, %s", content, encoding)
+					}
+				}),
+			)
 			sender := Sender{Vault: v, transport: localTLS{ts}}
 			result := sender.Send(t.Context(), target, msg)
 			ts.Close()

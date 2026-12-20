@@ -28,7 +28,12 @@ func (e Executor) openMongo(c Connection) (*mongo.Client, error) {
 		host = c.Host
 		scheme = "mongodb+srv"
 	}
-	u := url.URL{Scheme: scheme, Host: host, Path: "/" + c.Database, User: url.UserPassword(c.Username, c.Password)}
+	u := url.URL{
+		Scheme: scheme,
+		Host:   host,
+		Path:   "/" + c.Database,
+		User:   url.UserPassword(c.Username, c.Password),
+	}
 	q := u.Query()
 	authSource := c.AuthSource
 	if authSource == "" {
@@ -36,7 +41,16 @@ func (e Executor) openMongo(c Connection) (*mongo.Client, error) {
 	}
 	q.Set("authSource", authSource)
 	u.RawQuery = q.Encode()
-	opts := options.Client().ApplyURI(u.String()).SetDialer(e.Network).SetMaxPoolSize(1).SetMinPoolSize(0).SetRetryWrites(false).SetRetryReads(false).SetConnectTimeout(5 * time.Second).SetServerSelectionTimeout(5 * time.Second).SetTimeout(20 * time.Second)
+	opts := options.Client().
+		ApplyURI(u.String()).
+		SetDialer(e.Network).
+		SetMaxPoolSize(1).
+		SetMinPoolSize(0).
+		SetRetryWrites(false).
+		SetRetryReads(false).
+		SetConnectTimeout(5 * time.Second).
+		SetServerSelectionTimeout(5 * time.Second).
+		SetTimeout(20 * time.Second)
 	if c.TLS {
 		opts.SetTLSConfig(&tls.Config{MinVersion: tls.VersionTLS12})
 	} else {
@@ -48,11 +62,13 @@ func (e Executor) openMongo(c Connection) (*mongo.Client, error) {
 	}
 	return client, nil
 }
+
 func closeMongo(c *mongo.Client) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_ = c.Disconnect(ctx)
 }
+
 func mongoFilter(filter map[string]any) bson.M {
 	m := bson.M{}
 	for k, v := range filter {
@@ -60,6 +76,7 @@ func mongoFilter(filter map[string]any) bson.M {
 	}
 	return m
 }
+
 func safePipeline(v any) bool {
 	switch t := v.(type) {
 	case map[string]any:
@@ -81,6 +98,7 @@ func safePipeline(v any) bool {
 	}
 	return true
 }
+
 func (e Executor) mongoExecute(ctx context.Context, c Connection, o Operation) (Result, error) {
 	result := Result{Rows: []map[string]any{}}
 	if o.Operation == "sql" {
@@ -91,7 +109,9 @@ func (e Executor) mongoExecute(ctx context.Context, c Connection, o Operation) (
 	}
 	for _, stage := range o.Pipeline {
 		if !safePipeline(stage) {
-			return result, fmt.Errorf("server-side code and write aggregation stages are not supported")
+			return result, fmt.Errorf(
+				"server-side code and write aggregation stages are not supported",
+			)
 		}
 	}
 	client, err := e.openMongo(c)
@@ -107,7 +127,11 @@ func (e Executor) mongoExecute(ctx context.Context, c Connection, o Operation) (
 	var cursor *mongo.Cursor
 	switch o.Operation {
 	case "select":
-		cursor, err = collection.Find(ctx, mongoFilter(o.Filter), options.Find().SetLimit(int64(limit+1)).SetBatchSize(50))
+		cursor, err = collection.Find(
+			ctx,
+			mongoFilter(o.Filter),
+			options.Find().SetLimit(int64(limit+1)).SetBatchSize(50),
+		)
 	case "aggregate":
 		pipeline := mongo.Pipeline{}
 		for _, s := range o.Pipeline {
@@ -116,7 +140,11 @@ func (e Executor) mongoExecute(ctx context.Context, c Connection, o Operation) (
 			}
 		}
 		pipeline = append(pipeline, bson.D{{Key: "$limit", Value: limit + 1}})
-		cursor, err = collection.Aggregate(ctx, pipeline, options.Aggregate().SetAllowDiskUse(false).SetBatchSize(50))
+		cursor, err = collection.Aggregate(
+			ctx,
+			pipeline,
+			options.Aggregate().SetAllowDiskUse(false).SetBatchSize(50),
+		)
 	case "insert":
 		_, err = collection.InsertOne(ctx, o.Values)
 		if err == nil {
@@ -136,7 +164,10 @@ func (e Executor) mongoExecute(ctx context.Context, c Connection, o Operation) (
 		}
 	}
 	if err != nil {
-		return result, fmt.Errorf("MongoDB operation failed; verify connection, input and permissions; a write may already have applied")
+		return result, fmt.Errorf(
+			"MongoDB operation failed; verify connection, input and permissions; a write " +
+				"may already have applied",
+		)
 	}
 	if cursor != nil {
 		defer cursor.Close(ctx)
@@ -152,7 +183,9 @@ func (e Executor) mongoExecute(ctx context.Context, c Connection, o Operation) (
 			result.Rows = append(result.Rows, row)
 			raw, err := json.Marshal(result)
 			if err != nil || len(raw) > 256*1024 {
-				return Result{}, fmt.Errorf("database result exceeds 256 KiB; select fewer rows or fields")
+				return Result{}, fmt.Errorf(
+					"database result exceeds 256 KiB; select fewer rows or fields",
+				)
 			}
 		}
 		if cursor.Err() != nil {
@@ -161,6 +194,7 @@ func (e Executor) mongoExecute(ctx context.Context, c Connection, o Operation) (
 	}
 	return result, nil
 }
+
 func (e Executor) mongoDiscover(ctx context.Context, c Connection) ([]Table, error) {
 	client, err := e.openMongo(c)
 	if err != nil {
@@ -232,6 +266,7 @@ func (e Executor) mongoDiscover(ctx context.Context, c Connection) ([]Table, err
 	sort.Slice(tables, func(i, j int) bool { return tables[i].Name < tables[j].Name })
 	return tables, nil
 }
+
 func (e Executor) Test(ctx context.Context, c Connection) error {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
@@ -263,6 +298,7 @@ func (e Executor) Test(ctx context.Context, c Connection) error {
 	}
 	return nil
 }
+
 func (e Executor) Discover(ctx context.Context, c Connection) ([]Table, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
@@ -278,6 +314,7 @@ func (e Executor) Discover(ctx context.Context, c Connection) ([]Table, error) {
 	}
 	return e.sqlDiscover(ctx, c)
 }
+
 func (e Executor) Execute(ctx context.Context, c Connection, o Operation) (Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()

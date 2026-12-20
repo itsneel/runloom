@@ -1,14 +1,16 @@
 package services
 
 import (
+	"net/http"
+	"strings"
+
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/tenancy"
 	"github.com/itsneel/runloom/workflows/internal/usage"
-	"net/http"
-	"strings"
 )
 
 type Internal struct {
@@ -82,7 +84,8 @@ func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	parts := strings.Split(path, "/")
-	if h.Role == "workflows" && len(parts) == 4 && parts[0] == "orgs" && parts[2] == "secrets" && parts[3] == "audit" {
+	if h.Role == "workflows" && len(parts) == 4 && parts[0] == "orgs" && parts[2] == "secrets" &&
+		parts[3] == "audit" {
 		if caller != "auth" {
 			reply(w, nil, access.ErrForbidden)
 			return
@@ -119,10 +122,14 @@ func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Operation permissions are independent of routing and database credentials.
 	allowed := false
 	if h.Role == "workflows" {
-		allowed = (caller == "auth" && op == "definition/get") || (caller == "management" && (op == "definition/get" || op == "definition/list" || op == "projects/get" || op == "audit/list" || op == "run/get"))
+		allowed = (caller == "auth" && op == "definition/get") ||
+			(caller == "management" && (op == "definition/get" || op == "definition/list" ||
+				op == "projects/get" || op == "audit/list" || op == "run/get"))
 	}
 	if h.Role == "management" {
-		allowed = (caller == "workflows" || caller == "worker") && (strings.HasPrefix(op, "prompts/") || op == "policies/get" || strings.HasPrefix(op, "usage/"))
+		allowed = (caller == "workflows" || caller == "worker") &&
+			(strings.HasPrefix(op, "prompts/") || op == "policies/get" ||
+				strings.HasPrefix(op, "usage/"))
 		if op == "usage/begin" || op == "usage/finish" {
 			allowed = caller == "worker"
 		}

@@ -32,21 +32,18 @@ KEYCLOAK_REALM ?= runloom
 RUNLOOM_LOCAL_ENV_FILE ?= deploy/local.env
 export RUNLOOM_LOCAL_ENV_FILE DOCKER
 
-# Gateway owns its formatting policy. Other Go modules still use gofmt.
-FORMAT_BASE ?= HEAD
-FORMAT_GO_PATHS = '*.go' ':!server/gateway/**' ':!**/vendor/**' ':!**/node_modules/**' ':!**/dist/**' ':!**/*.pb.go' ':!**/*.generated.go'
-.PHONY: format format-check format-go format-node format-go-check format-node-check
+GO_MODULES := $(dir $(wildcard server/*/go.mod tools/*/go.mod sdk/*/go.mod e2e/*/go.mod))
+.PHONY: format format-check format-go format-node format-go-check format-node-check lint-go
 format: format-go format-node
 format-check: format-go-check format-node-check
-format-go format-node format-go-check format-node-check: SHELL := /bin/bash
 format-go:
-	$(MAKE) -C server/gateway format
-	@set -o pipefail; git diff --name-only --diff-filter=ACMR -z "$(FORMAT_BASE)" -- $(FORMAT_GO_PATHS) | xargs -0 -r gofmt -w
+	@for dir in $(GO_MODULES); do $(MAKE) -C $$dir format || exit $$?; done
+format-go-check:
+	@for dir in $(GO_MODULES); do $(MAKE) -C $$dir format-check || exit $$?; done
+lint-go:
+	@for dir in $(GO_MODULES); do $(MAKE) -C $$dir lint || exit $$?; done
 format-node: node-quality-tools
 	$(NODE) tools/node-quality/run.mjs write
-format-go-check:
-	$(MAKE) -C server/gateway format-check
-	@set -o pipefail; git diff --name-only --diff-filter=ACMR -z "$(FORMAT_BASE)" -- $(FORMAT_GO_PATHS) | xargs -0 -r gofmt -d | diff -u /dev/null -
 format-node-check: node-quality-tools
 	$(NODE) tools/node-quality/run.mjs check
 

@@ -13,10 +13,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/access"
-	"github.com/itsneel/runloom/workflows/internal/engine"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/stretchr/testify/require"
 	common "go.temporal.io/api/common/v1"
 	enum "go.temporal.io/api/enums/v1"
@@ -26,6 +22,11 @@ import (
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/worker"
+
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/engine"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 type recoveryClient struct {
@@ -34,28 +35,70 @@ type recoveryClient struct {
 	expired bool
 }
 
-func (c *recoveryClient) GetWorkflowHistory(_ context.Context, id, rid string, _ bool, filter enum.HistoryEventFilterType) client.HistoryEventIterator {
+func (c *recoveryClient) GetWorkflowHistory(
+	_ context.Context,
+	id, rid string,
+	_ bool,
+	filter enum.HistoryEventFilterType,
+) client.HistoryEventIterator {
 	if c.expired || filter == enum.HISTORY_EVENT_FILTER_TYPE_CLOSE_EVENT {
 		return &closeHistory{}
 	}
 	raw, _ := converter.GetDefaultDataConverter().ToPayloads(c.input)
-	return &closeHistory{&history.HistoryEvent{Attributes: &history.HistoryEvent_WorkflowExecutionStartedEventAttributes{WorkflowExecutionStartedEventAttributes: &history.WorkflowExecutionStartedEventAttributes{WorkflowType: &common.WorkflowType{Name: "RunloomWorkflow"}, Input: raw}}}}
+	return &closeHistory{
+		&history.HistoryEvent{
+			Attributes: &history.HistoryEvent_WorkflowExecutionStartedEventAttributes{
+				WorkflowExecutionStartedEventAttributes: &history.
+					WorkflowExecutionStartedEventAttributes{
+					WorkflowType: &common.WorkflowType{Name: "RunloomWorkflow"},
+					Input:        raw,
+				},
+			},
+		},
+	}
 }
+
 func recoveryFixture(t *testing.T) (*consumerFixture, *recoveryClient, tenantServer) {
 	t.Helper()
-	c := &recoveryClient{executionClient: &executionClient{runs: map[string]enum.WorkflowExecutionStatus{"source": enum.WORKFLOW_EXECUTION_STATUS_FAILED}}}
+	c := &recoveryClient{
+		executionClient: &executionClient{
+			runs: map[string]enum.WorkflowExecutionStatus{
+				"source": enum.WORKFLOW_EXECUTION_STATUS_FAILED,
+			},
+		},
+	}
 	f := newConsumerFixtureClient(t, c, "queue")
 	tenant, e := f.g.tenant(t.Context(), f.team)
 	require.NoError(t, e)
 	v := 1
 	d, e := tenant.backend.Get("main", &v)
 	require.NoError(t, e)
-	c.input = model.RunInput{Definition: d, Source: "manual", TeamID: f.team, Input: map[string]any{"name": "hidden-input"}}
+	c.input = model.RunInput{
+		Definition: d,
+		Source:     "manual",
+		TeamID:     f.team,
+		Input:      map[string]any{"name": "hidden-input"},
+	}
 	secret := "private error"
-	_, e = tenant.backend.RecordRunStart(store.RunRecord{WorkflowID: "source", TemporalRunID: documentedRun{}.GetRunID(), DefinitionID: "main", DefinitionVersion: 1, TriggerType: "manual", Input: c.input.Input, TemporalStatus: "failed", State: &model.RunState{Error: &secret, CurrentStep: &model.CurrentStep{ID: "echo"}}})
+	_, e = tenant.backend.RecordRunStart(
+		store.RunRecord{
+			WorkflowID:        "source",
+			TemporalRunID:     documentedRun{}.GetRunID(),
+			DefinitionID:      "main",
+			DefinitionVersion: 1,
+			TriggerType:       "manual",
+			Input:             c.input.Input,
+			TemporalStatus:    "failed",
+			State: &model.RunState{
+				Error:       &secret,
+				CurrentStep: &model.CurrentStep{ID: "echo"},
+			},
+		},
+	)
 	require.NoError(t, e)
 	return f, c, tenant
 }
+
 func TestOperationsGrantsAndPreview(t *testing.T) {
 	f, c, tenant := recoveryFixture(t)
 	ctx := t.Context()
@@ -74,8 +117,28 @@ func TestOperationsGrantsAndPreview(t *testing.T) {
 	transferCall(t, f, "admin", f.team, "POST", "operations/source/policy", p, 200, &p)
 	transferCall(t, f, "operator", f.team, "POST", "operations/source/policy", p, 403, nil)
 	transferCall(t, f, "operator", f.team, "POST", "runs", nil, 403, nil)
-	transferCall(t, f, "operator", f.team, "POST", "operations/source/preview", recoveryRequest{Method: "correct", Input: map[string]any{"name": "new"}}, 403, nil)
-	transferCall(t, f, "operator", f.team, "POST", "operations/source/preview", map[string]any{"method": "restart", "input": map[string]any{}}, 422, nil)
+	transferCall(
+		t,
+		f,
+		"operator",
+		f.team,
+		"POST",
+		"operations/source/preview",
+		recoveryRequest{Method: "correct", Input: map[string]any{"name": "new"}},
+		403,
+		nil,
+	)
+	transferCall(
+		t,
+		f,
+		"operator",
+		f.team,
+		"POST",
+		"operations/source/preview",
+		map[string]any{"method": "restart", "input": map[string]any{}},
+		422,
+		nil,
+	)
 	var raw json.RawMessage
 	transferCall(t, f, "operator", f.team, "GET", "operations/source", nil, 200, &raw)
 	for _, private := range []string{"hidden-input", "private error", "operator@example.test"} {
@@ -91,18 +154,49 @@ func TestOperationsGrantsAndPreview(t *testing.T) {
 	p.Operators = nil
 	transferCall(t, f, "admin", f.team, "POST", "operations/source/policy", p, 200, nil)
 	transferCall(t, f, "operator", f.team, "POST", "operations/source/confirm", b, 404, nil)
-	transferCall(t, f, "admin", f.team, "POST", "operations/source/preview", recoveryRequest{Method: "restart"}, 200, &b)
+	transferCall(
+		t,
+		f,
+		"admin",
+		f.team,
+		"POST",
+		"operations/source/preview",
+		recoveryRequest{Method: "restart"},
+		200,
+		&b,
+	)
 	require.NoError(t, tenant.backend.RetirePublished(ctx, "main", 1))
 	transferCall(t, f, "admin", f.team, "POST", "operations/source/confirm", b, 409, nil)
 	require.Zero(t, c.starts)
 }
+
 func TestOperationsConcurrentLostReplyAndManualResolution(t *testing.T) {
 	f, c, tenant := recoveryFixture(t)
 	c.lostResponse = true
-	transferCall(t, f, "admin", f.team, "POST", "operations/source/policy", recoveryPolicy{Enabled: true, Max: 3, Days: 7}, 200, nil)
+	transferCall(
+		t,
+		f,
+		"admin",
+		f.team,
+		"POST",
+		"operations/source/policy",
+		recoveryPolicy{Enabled: true, Max: 3, Days: 7},
+		200,
+		nil,
+	)
 	var requests [2]recoveryRequest
 	for i := range requests {
-		transferCall(t, f, "admin", f.team, "POST", "operations/source/preview", recoveryRequest{Method: "restart"}, 200, &requests[i])
+		transferCall(
+			t,
+			f,
+			"admin",
+			f.team,
+			"POST",
+			"operations/source/preview",
+			recoveryRequest{Method: "restart"},
+			200,
+			&requests[i],
+		)
 		requests[i].Reason = "Infrastructure restored"
 	}
 	var wg sync.WaitGroup
@@ -112,7 +206,11 @@ func TestOperationsConcurrentLostReplyAndManualResolution(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			raw, _ := json.Marshal(b)
-			r := httptest.NewRequest("POST", "/api/v1/studio/operations/source/confirm", bytes.NewReader(raw))
+			r := httptest.NewRequest(
+				"POST",
+				"/api/v1/studio/operations/source/confirm",
+				bytes.NewReader(raw),
+			)
 			r.Header.Set("Authorization", "Bearer admin")
 			r.Header.Set("X-Runloom-Team", f.team)
 			w := httptest.NewRecorder()
@@ -147,7 +245,17 @@ func TestOperationsConcurrentLostReplyAndManualResolution(t *testing.T) {
 	require.Equal(t, "unresolved", detail.Status)
 	require.Equal(t, "failed", detail.History[0].Status)
 	b = recoveryRequest{Reason: "Confirmed the outcome externally"}
-	transferCall(t, f, "admin", f.team, "POST", "operations/source/preview", recoveryRequest{Method: "resolve"}, 200, &b)
+	transferCall(
+		t,
+		f,
+		"admin",
+		f.team,
+		"POST",
+		"operations/source/preview",
+		recoveryRequest{Method: "resolve"},
+		200,
+		&b,
+	)
 	transferCall(t, f, "admin", f.team, "POST", "operations/source/confirm", b, 422, nil)
 	b.Evidence = "receipt-42"
 	transferCall(t, f, "admin", f.team, "POST", "operations/source/confirm", b, 200, nil)
@@ -160,6 +268,7 @@ func TestOperationsConcurrentLostReplyAndManualResolution(t *testing.T) {
 	original, _ := tenant.backend.GetRun("source")
 	require.Equal(t, "failed", original.TemporalStatus)
 }
+
 func TestOperationsReconcileDurableReservation(t *testing.T) {
 	for _, found := range []bool{true, false} {
 		_, c, tenant := recoveryFixture(t)
@@ -167,7 +276,16 @@ func TestOperationsReconcileDurableReservation(t *testing.T) {
 		s := tenant.server
 		source, err := tenant.backend.GetRun("source")
 		require.NoError(t, err)
-		a := recoveryAttempt{ID: "attempt", Original: source.WorkflowID, OriginalRun: source.TemporalRunID, Definition: "main", Version: 1, Workflow: "recovery-123", Status: "dispatching", Created: time.Now().Add(-5 * time.Minute)}
+		a := recoveryAttempt{
+			ID:          "attempt",
+			Original:    source.WorkflowID,
+			OriginalRun: source.TemporalRunID,
+			Definition:  "main",
+			Version:     1,
+			Workflow:    "recovery-123",
+			Status:      "dispatching",
+			Created:     time.Now().Add(-5 * time.Minute),
+		}
 		j, rev, err := s.readJournal(ctx)
 		require.NoError(t, err)
 		j.Actions[a.ID] = a
@@ -204,12 +322,20 @@ func TestOperationsCorrectedInput(t *testing.T) {
 		t.Helper()
 		transferCall(t, f, "admin", f.team, "POST", path+action, body, status, result)
 	}
-	b := recoveryRequest{Method: "correct", Input: map[string]any{"name": "private-value", "private-field": false}}
+	b := recoveryRequest{
+		Method: "correct",
+		Input:  map[string]any{"name": "private-value", "private-field": false},
+	}
 	call("preview", b, 409, nil)
 	call("policy", recoveryPolicy{Max: 3, Days: 7, Correct: true}, 200, nil)
 	call("preview", recoveryRequest{Method: "correct"}, 422, nil)
 	call("preview", recoveryRequest{Method: "correct", Input: c.input.Input}, 422, nil)
-	call("preview", recoveryRequest{Method: "correct", Input: map[string]any{"invalid": true}}, 422, nil)
+	call(
+		"preview",
+		recoveryRequest{Method: "correct", Input: map[string]any{"invalid": true}},
+		422,
+		nil,
+	)
 	call("preview", recoveryRequest{Method: "restart", Input: b.Input}, 422, nil)
 	var raw json.RawMessage
 	call("preview", b, 200, &raw)
@@ -278,11 +404,31 @@ func TestOperationsBulkPolicyAndOverlap(t *testing.T) {
 }
 
 func TestOperationsUnsafePaths(t *testing.T) {
-	for _, kind := range []string{"http", "approval", "guard", "foreach", "parallel", "repeat", "subworkflow", "callback", "signal", "database", "email", "future"} {
-		require.NotEmpty(t, recoveryEffects(model.Definition{Steps: []model.Step{{ID: "effect", Type: kind}}}), kind)
+	for _, kind := range []string{
+		"http",
+		"approval",
+		"guard",
+		"foreach",
+		"parallel",
+		"repeat",
+		"subworkflow",
+		"callback",
+		"signal",
+		"database",
+		"email",
+		"future",
+	} {
+		require.NotEmpty(
+			t,
+			recoveryEffects(model.Definition{Steps: []model.Step{{ID: "effect", Type: kind}}}),
+			kind,
+		)
 	}
 	for _, status := range []string{"running", "terminated", "cancelled", "completed", "paused"} {
-		require.False(t, originalFailure(store.RunRecord{TemporalStatus: status, DefinitionVersion: 1}))
+		require.False(
+			t,
+			originalFailure(store.RunRecord{TemporalStatus: status, DefinitionVersion: 1}),
+		)
 	}
 }
 
@@ -306,41 +452,108 @@ func TestOperationsLive(t *testing.T) {
 	var echoes, payments atomic.Int32
 	w.RegisterActivityWithOptions(func(context.Context, map[string]any) (map[string]any, error) {
 		if echoes.Add(1)%2 == 1 {
-			return nil, temporal.NewNonRetryableApplicationError("temporary failure", "Synthetic", errors.New("private"))
+			return nil, temporal.NewNonRetryableApplicationError(
+				"temporary failure",
+				"Synthetic",
+				errors.New("private"),
+			)
 		}
 		return map[string]any{"ok": true}, nil
 	}, activity.RegisterOptions{Name: "runloom.echo"})
 	var charges, mails atomic.Int32
-	w.RegisterActivityWithOptions(func(_ context.Context, req model.EmailActivityInput) (map[string]any, error) {
-		if req.Message.Text != "receipt-42" {
-			return nil, temporal.NewNonRetryableApplicationError("lost output", "Invalid", nil)
-		}
-		if mails.Add(1) == 1 {
-			return nil, temporal.NewNonRetryableApplicationError("no data", "EmailError", nil, "rejected-before-data")
-		}
-		return map[string]any{"accepted": true}, nil
-	}, activity.RegisterOptions{Name: "runloom.internal.email"})
-	w.RegisterActivityWithOptions(func(ctx context.Context, in model.HTTPActivityInput) (map[string]any, error) {
-		if in.Request.URL == "https://payments.example.org/invoice" {
-			charges.Add(1)
-			return map[string]any{"status_code": 200, "body": "receipt-42"}, nil
-		}
-		payments.Add(1)
-		return nil, temporal.NewNonRetryableApplicationError("accepted before timeout", "HTTP_RESPONSE_TIMEOUT", nil)
-	}, activity.RegisterOptions{Name: "runloom.internal.http"})
+	w.RegisterActivityWithOptions(
+		func(_ context.Context, req model.EmailActivityInput) (map[string]any, error) {
+			if req.Message.Text != "receipt-42" {
+				return nil, temporal.NewNonRetryableApplicationError("lost output", "Invalid", nil)
+			}
+			if mails.Add(1) == 1 {
+				return nil, temporal.NewNonRetryableApplicationError(
+					"no data",
+					"EmailError",
+					nil,
+					"rejected-before-data",
+				)
+			}
+			return map[string]any{"accepted": true}, nil
+		},
+		activity.RegisterOptions{Name: "runloom.internal.email"},
+	)
+	w.RegisterActivityWithOptions(
+		func(ctx context.Context, in model.HTTPActivityInput) (map[string]any, error) {
+			if in.Request.URL == "https://payments.example.org/invoice" {
+				charges.Add(1)
+				return map[string]any{"status_code": 200, "body": "receipt-42"}, nil
+			}
+			payments.Add(1)
+			return nil, temporal.NewNonRetryableApplicationError(
+				"accepted before timeout",
+				"HTTP_RESPONSE_TIMEOUT",
+				nil,
+			)
+		},
+		activity.RegisterOptions{Name: "runloom.internal.http"},
+	)
 	require.NoError(t, w.Start())
 	defer w.Stop()
-	_, e = tenant.backend.SaveDraft(model.Definition{SchemaVersion: "1.0", ID: "payment", Name: "Charge", Kind: "main", Steps: []model.Step{{ID: "charge", Type: "http", HTTP: &model.HTTPRequest{URL: "https://payments.example.org/charge", Method: "POST"}}}})
+	_, e = tenant.backend.SaveDraft(
+		model.Definition{
+			SchemaVersion: "1.0",
+			ID:            "payment",
+			Name:          "Charge",
+			Kind:          "main",
+			Steps: []model.Step{
+				{
+					ID:   "charge",
+					Type: "http",
+					HTTP: &model.HTTPRequest{
+						URL:    "https://payments.example.org/charge",
+						Method: "POST",
+					},
+				},
+			},
+		},
+	)
 	require.NoError(t, e)
 	_, e = tenant.backend.Publish("payment")
 	require.NoError(t, e)
 	wait := func(id, status string) {
-		require.Eventually(t, func() bool { run, e := tenant.backend.GetRun(id); return e == nil && run.TemporalStatus == status }, 22*time.Second, 200*time.Millisecond)
+		require.Eventually(
+			t,
+			func() bool {
+				run, e := tenant.backend.GetRun(id)
+				return e == nil && run.TemporalStatus == status
+			},
+			22*time.Second,
+			200*time.Millisecond,
+		)
 	}
-	_, e = tenant.backend.SaveDraft(model.Definition{SchemaVersion: "1.0", ID: "invoice", Name: "Invoice", Kind: "main", Steps: []model.Step{
-		{ID: "charge", Type: "http", HTTP: &model.HTTPRequest{URL: "https://payments.example.org/invoice", Method: "POST"}},
-		{ID: "receipt", Type: "email", Email: &model.EmailMessage{To: []string{"billing@example.org"}, Subject: "Invoice", Text: "${steps.charge.output.body}"}},
-	}})
+	_, e = tenant.backend.SaveDraft(
+		model.Definition{
+			SchemaVersion: "1.0",
+			ID:            "invoice",
+			Name:          "Invoice",
+			Kind:          "main",
+			Steps: []model.Step{
+				{
+					ID:   "charge",
+					Type: "http",
+					HTTP: &model.HTTPRequest{
+						URL:    "https://payments.example.org/invoice",
+						Method: "POST",
+					},
+				},
+				{
+					ID:   "receipt",
+					Type: "email",
+					Email: &model.EmailMessage{
+						To:      []string{"billing@example.org"},
+						Subject: "Invoice",
+						Text:    "${steps.charge.output.body}",
+					},
+				},
+			},
+		},
+	)
 	require.NoError(t, e)
 	_, e = tenant.backend.Publish("invoice")
 	require.NoError(t, e)
@@ -352,10 +565,37 @@ func TestOperationsLive(t *testing.T) {
 		var start struct {
 			ID string `json:"workflow_id"`
 		}
-		transferCall(t, f, "admin", f.team, "POST", "runs", map[string]any{"definition_id": def, "input": map[string]any{"name": "Synthetic"}}, 201, &start)
+		transferCall(
+			t,
+			f,
+			"admin",
+			f.team,
+			"POST",
+			"runs",
+			map[string]any{"definition_id": def, "input": map[string]any{"name": "Synthetic"}},
+			201,
+			&start,
+		)
 		wait(start.ID, "failed")
 		path := "operations/" + start.ID
-		transferCall(t, f, "admin", f.team, "POST", path+"/policy", recoveryPolicy{Revision: map[bool]int{true: 1}[correct], Correct: true, Retry: true, Enabled: true, Max: 3, Days: 7}, 200, nil)
+		transferCall(
+			t,
+			f,
+			"admin",
+			f.team,
+			"POST",
+			path+"/policy",
+			recoveryPolicy{
+				Revision: map[bool]int{true: 1}[correct],
+				Correct:  true,
+				Retry:    true,
+				Enabled:  true,
+				Max:      3,
+				Days:     7,
+			},
+			200,
+			nil,
+		)
 		b := recoveryRequest{Method: "restart"}
 		if correct {
 			b.Method = "correct"
@@ -365,7 +605,17 @@ func TestOperationsLive(t *testing.T) {
 			b.Method = "retry"
 		}
 		if def == "payment" {
-			transferCall(t, f, "admin", f.team, "POST", path+"/preview", recoveryRequest{Method: "retry"}, 409, nil)
+			transferCall(
+				t,
+				f,
+				"admin",
+				f.team,
+				"POST",
+				path+"/preview",
+				recoveryRequest{Method: "retry"},
+				409,
+				nil,
+			)
 			transferCall(t, f, "admin", f.team, "POST", path+"/preview", b, 409, nil)
 			require.EqualValues(t, 1, payments.Load())
 			continue

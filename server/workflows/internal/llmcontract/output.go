@@ -23,7 +23,12 @@ func Properties() map[string]any {
 func Schema() map[string]any {
 	p := Properties()
 	p["content"] = map[string]any{"type": "string"}
-	return map[string]any{"type": "object", "additionalProperties": false, "required": []string{"content", "hitl_required", "hitl_reason"}, "properties": p}
+	return map[string]any{
+		"type":                 "object",
+		"additionalProperties": false,
+		"required":             []string{"content", "hitl_required", "hitl_reason"},
+		"properties":           p,
+	}
 }
 
 // Object rejects missing, unknown and duplicate fields as well as trailing data.
@@ -80,8 +85,12 @@ func ParseReview(fields map[string]json.RawMessage) (Review, error) {
 }
 
 func Validate(r Review) error {
-	if len(r.Reason) > 2000 || (r.Required && strings.TrimSpace(r.Reason) == "") || (!r.Required && r.Reason != "") {
-		return fmt.Errorf("hitl_reason must explain required review (1–2000 bytes), or be empty when review is not required")
+	if len(r.Reason) > 2000 || (r.Required && strings.TrimSpace(r.Reason) == "") ||
+		(!r.Required && r.Reason != "") {
+		return fmt.Errorf(
+			"hitl_reason must explain required review (1–2000 bytes), or be empty when " +
+				"review is not required",
+		)
 	}
 	return nil
 }

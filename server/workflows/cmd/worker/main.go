@@ -2,16 +2,24 @@ package main
 
 import (
 	"context"
-	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
-	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
-	observability "github.com/itsneel/runloom/sdk/go-observability"
-	"github.com/itsneel/runloom/workflows/internal/healthcheck"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/itsneel/runloom/sdk/go-auth/servicetls"
+	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
+	observability "github.com/itsneel/runloom/sdk/go-observability"
+	"github.com/itsneel/runloom/workflows/internal/healthcheck"
+
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/contrib/sysinfo"
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/worker"
+	"go.temporal.io/sdk/workflow"
 
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/activities"
@@ -30,12 +38,6 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/tenancy"
 	"github.com/itsneel/runloom/workflows/internal/usage"
 	"github.com/itsneel/runloom/workflows/internal/webhooks"
-	"go.temporal.io/sdk/activity"
-	"go.temporal.io/sdk/client"
-	"go.temporal.io/sdk/contrib/sysinfo"
-	"go.temporal.io/sdk/temporal"
-	"go.temporal.io/sdk/worker"
-	"go.temporal.io/sdk/workflow"
 )
 
 func main() {
@@ -53,7 +55,11 @@ func main() {
 		log.Fatal(err)
 	}
 	settings := config.FromEnv()
-	telemetry, telemetryErr := observability.Start(context.Background(), "worker", config.Value("RUNLOOM_TELEMETRY_ENDPOINT"))
+	telemetry, telemetryErr := observability.Start(
+		context.Background(),
+		"worker",
+		config.Value("RUNLOOM_TELEMETRY_ENDPOINT"),
+	)
 	if telemetryErr != nil {
 		log.Fatal("invalid telemetry configuration")
 	}
@@ -68,23 +74,42 @@ func main() {
 	}
 	defer temporalClient.Close()
 	databaseCtx, databaseCancel := context.WithTimeout(context.Background(), 10*time.Second)
-	database, err := store.Open(databaseCtx, settings.DatabaseDriver, settings.DatabaseURL, settings.DatabaseName, settings.DataDir)
+	database, err := store.Open(
+		databaseCtx,
+		settings.DatabaseDriver,
+		settings.DatabaseURL,
+		settings.DatabaseName,
+		settings.DataDir,
+	)
 	databaseCancel()
 	if err != nil {
 		log.Fatal("connect to workflow database failed; details withheld")
 	}
 	defer database.Close(context.Background())
 
-	directoryRepo, err := access.Open(context.Background(), settings.DatabaseDriver, settings.DatabaseURL, settings.DatabaseName, settings.DataDir)
+	directoryRepo, err := access.Open(
+		context.Background(),
+		settings.DatabaseDriver,
+		settings.DatabaseURL,
+		settings.DatabaseName,
+		settings.DataDir,
+	)
 	if err != nil {
 		log.Fatal("open workflow secret storage failed")
 	}
 	defer directoryRepo.Close(context.Background())
-	vault, err := access.NewSecretVault(&access.Directory{Repo: directoryRepo}, config.Value("RUNLOOM_SECRETS_KEY_FILE"))
+	vault, err := access.NewSecretVault(
+		&access.Directory{Repo: directoryRepo},
+		config.Value("RUNLOOM_SECRETS_KEY_FILE"),
+	)
 	if err != nil {
 		log.Fatal(err)
 	}
-	httpActivity := &activities.HTTP{OAuth: access.OAuthManager{Vault: vault}, Secrets: vault, SlackConnections: activities.SlackCredentials{Vault: vault}}
+	httpActivity := &activities.HTTP{
+		OAuth:            access.OAuthManager{Vault: vault},
+		Secrets:          vault,
+		SlackConnections: activities.SlackCredentials{Vault: vault},
+	}
 	databaseActivity := &activities.Database{Vault: vault, Executor: dbnode.Configured()}
 	emailConfig, err := mailnode.FromEnv()
 	if err != nil {
@@ -109,19 +134,30 @@ func main() {
 			log.Fatal(err)
 		}
 	}
-	teamStores := store.NewTeamPool(16, func(ctx context.Context, team string) (store.Backend, error) {
-		b, err := store.OpenTeam(ctx, settings.DatabaseDriver, settings.DatabaseURL, settings.DatabaseName, settings.DataDir, team)
-		if err != nil {
-			return nil, err
-		}
-		wrapped, err := services.WorkerBackend(b, team, credentials)
-		if err != nil {
-			_ = b.Close(ctx)
-		}
-		return wrapped, err
-	})
+	teamStores := store.NewTeamPool(
+		16,
+		func(ctx context.Context, team string) (store.Backend, error) {
+			b, err := store.OpenTeam(
+				ctx,
+				settings.DatabaseDriver,
+				settings.DatabaseURL,
+				settings.DatabaseName,
+				settings.DataDir,
+				team,
+			)
+			if err != nil {
+				return nil, err
+			}
+			wrapped, err := services.WorkerBackend(b, team, credentials)
+			if err != nil {
+				_ = b.Close(ctx)
+			}
+			return wrapped, err
+		},
+	)
 	defer teamStores.Close(context.Background())
-	httpActivity.PrivateVariableHost = func(ctx context.Context, team, name string) (string, error) {
+	httpActivity.
+		PrivateVariableHost = func(ctx context.Context, team, name string) (string, error) {
 		backend, err := teamStores.Acquire(ctx, team)
 		if err != nil {
 			return "", err
@@ -133,7 +169,9 @@ func main() {
 		}
 		return hosts[name], nil
 	}
-	loadEnvironment := func(ctx context.Context, team string, req model.EnvironmentRequest) (map[string]any, error) {
+	loadEnvironment := func(ctx context.
+		Context, team string, req model.EnvironmentRequest,
+	) (map[string]any, error) {
 		backend, err := teamStores.Acquire(ctx, team)
 		if err != nil {
 			return nil, err
@@ -145,13 +183,19 @@ func main() {
 		}
 		snapshot, err := definition.SnapshotEnvironment(req, values)
 		if err != nil {
-			return nil, temporal.NewNonRetryableApplicationError(err.Error(), "InvalidEnvironment", nil)
+			return nil, temporal.NewNonRetryableApplicationError(
+				err.Error(),
+				"InvalidEnvironment",
+				nil,
+			)
 		}
 		return snapshot, nil
 	}
-	recorder := &activities.RunRecorder{OpenTeam: func(ctx context.Context, team string) (activities.RecordingStore, error) {
-		return teamStores.Acquire(ctx, team)
-	}}
+	recorder := &activities.RunRecorder{
+		OpenTeam: func(ctx context.Context, team string) (activities.RecordingStore, error) {
+			return teamStores.Acquire(ctx, team)
+		},
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	pool, err := tenancy.New(temporalClient, settings)
@@ -160,7 +204,10 @@ func main() {
 	}
 	defer pool.Close()
 	hookOptions := webhooks.Settings()
-	hookSender := &webhooks.Sender{Vault: vault, Policy: outboundhttp.Policy{PrivateVariableHost: httpActivity.PrivateVariableHost}}
+	hookSender := &webhooks.Sender{
+		Vault:  vault,
+		Policy: outboundhttp.Policy{PrivateVariableHost: httpActivity.PrivateVariableHost},
+	}
 	mode := "both"
 	if len(os.Args) > 1 {
 		mode = os.Args[1]
@@ -173,38 +220,130 @@ func main() {
 			WorkerStopTimeout: 30 * time.Second,
 			SysInfoProvider:   sysinfo.SysInfoProvider(),
 		})
-		meteredLLM := &activities.MeteredLLM{Vault: vault, Prices: prices, Provider: provider, Ancestors: activities.LLMAncestors(c), OpenTeam: func(ctx context.Context, team string) (activities.MeteringStore, error) {
-			return teamStores.Acquire(ctx, team)
-		}}
-		w.RegisterActivityWithOptions(meteredLLM.Call, activity.RegisterOptions{Name: "runloom.llm"})
-		w.RegisterActivityWithOptions(meteredLLM.Check, activity.RegisterOptions{Name: "runloom.internal.check_llm_budget"})
-		w.RegisterActivityWithOptions(loadEnvironment, activity.RegisterOptions{Name: "runloom.internal.environment"})
-		w.RegisterActivityWithOptions(recorder.Record, activity.RegisterOptions{Name: "runloom.internal.record_run"})
-		w.RegisterActivityWithOptions(emailActivity.Send, activity.RegisterOptions{Name: "runloom.internal.email"})
-		w.RegisterActivityWithOptions(activities.Code, activity.RegisterOptions{Name: "runloom.internal.code"})
-		w.RegisterActivityWithOptions(activities.ValidateOutput, activity.RegisterOptions{Name: "runloom.internal.validate_output"})
-		w.RegisterActivityWithOptions(httpActivity.Call, activity.RegisterOptions{Name: "runloom.internal.http"})
-		w.RegisterActivityWithOptions(httpActivity.Integration, activity.RegisterOptions{Name: "runloom.internal.integration"})
-		w.RegisterActivityWithOptions((&activities.Files{MountRoot: filenode.MountRoot, MaxBytes: fileLimit, Directory: directoryRepo, Secrets: vault}).Execute, activity.RegisterOptions{Name: "runloom.internal.file"})
-		w.RegisterActivityWithOptions(databaseActivity.Execute, activity.RegisterOptions{Name: "runloom.internal.database"})
-		w.RegisterWorkflowWithOptions(engine.RunloomWorkflowWithExternalSignals, workflow.RegisterOptions{Name: "RunloomWorkflowWithExternalSignals"})
-		w.RegisterWorkflowWithOptions(engine.RunloomWorkflowWithCallbackFiles, workflow.RegisterOptions{Name: "RunloomWorkflowWithCallbackFiles"})
-		w.RegisterWorkflowWithOptions(engine.RunloomDraftTestWorkflowWithCallbackFiles, workflow.RegisterOptions{Name: "RunloomDraftTestWorkflowWithCallbackFiles"})
-		w.RegisterWorkflowWithOptions(engine.RunloomWorkflowWithSignalHandlers, workflow.RegisterOptions{Name: "RunloomWorkflowWithSignalHandlers"})
-		w.RegisterWorkflowWithOptions(engine.RunloomChildTestWorkflowWithSignalHandlers, workflow.RegisterOptions{Name: "RunloomChildTestWorkflowWithSignalHandlers"})
-		w.RegisterWorkflowWithOptions(engine.RunloomDraftTestWorkflowWithSignalHandlers, workflow.RegisterOptions{Name: "RunloomDraftTestWorkflowWithSignalHandlers"})
-		w.RegisterWorkflowWithOptions(engine.RunloomRetryWorkflow, workflow.RegisterOptions{Name: "RunloomRetryWorkflow"})
-		w.RegisterWorkflowWithOptions(engine.RunloomWorkflow, workflow.RegisterOptions{Name: "RunloomWorkflow"})
-		w.RegisterWorkflowWithOptions(engine.RunloomChildTestWorkflow, workflow.RegisterOptions{Name: "RunloomChildTestWorkflow"})
-		w.RegisterWorkflowWithOptions(engine.RunloomDraftTestWorkflow, workflow.RegisterOptions{Name: "RunloomDraftTestWorkflow"})
-		w.RegisterActivityWithOptions(activities.Echo, activity.RegisterOptions{Name: "runloom.echo"})
-		w.RegisterActivityWithOptions(activities.Compose, activity.RegisterOptions{Name: "runloom.compose"})
+		meteredLLM := &activities.MeteredLLM{
+			Vault:     vault,
+			Prices:    prices,
+			Provider:  provider,
+			Ancestors: activities.LLMAncestors(c),
+			OpenTeam: func(ctx context.Context, team string) (activities.MeteringStore, error) {
+				return teamStores.Acquire(ctx, team)
+			},
+		}
+		w.RegisterActivityWithOptions(
+			meteredLLM.Call,
+			activity.RegisterOptions{Name: "runloom.llm"},
+		)
+		w.RegisterActivityWithOptions(
+			meteredLLM.Check,
+			activity.RegisterOptions{Name: "runloom.internal.check_llm_budget"},
+		)
+		w.RegisterActivityWithOptions(
+			loadEnvironment,
+			activity.RegisterOptions{Name: "runloom.internal.environment"},
+		)
+		w.RegisterActivityWithOptions(
+			recorder.Record,
+			activity.RegisterOptions{Name: "runloom.internal.record_run"},
+		)
+		w.RegisterActivityWithOptions(
+			emailActivity.Send,
+			activity.RegisterOptions{Name: "runloom.internal.email"},
+		)
+		w.RegisterActivityWithOptions(
+			activities.Code,
+			activity.RegisterOptions{Name: "runloom.internal.code"},
+		)
+		w.RegisterActivityWithOptions(
+			activities.ValidateOutput,
+			activity.RegisterOptions{Name: "runloom.internal.validate_output"},
+		)
+		w.RegisterActivityWithOptions(
+			httpActivity.Call,
+			activity.RegisterOptions{Name: "runloom.internal.http"},
+		)
+		w.RegisterActivityWithOptions(
+			httpActivity.Integration,
+			activity.RegisterOptions{Name: "runloom.internal.integration"},
+		)
+		w.RegisterActivityWithOptions(
+			(&activities.Files{
+				MountRoot: filenode.MountRoot,
+				MaxBytes:  fileLimit,
+				Directory: directoryRepo,
+				Secrets:   vault,
+			}).Execute,
+			activity.RegisterOptions{Name: "runloom.internal.file"},
+		)
+		w.RegisterActivityWithOptions(
+			databaseActivity.Execute,
+			activity.RegisterOptions{Name: "runloom.internal.database"},
+		)
+		w.RegisterWorkflowWithOptions(
+			engine.RunloomWorkflowWithExternalSignals,
+			workflow.RegisterOptions{Name: "RunloomWorkflowWithExternalSignals"},
+		)
+		w.RegisterWorkflowWithOptions(
+			engine.RunloomWorkflowWithCallbackFiles,
+			workflow.RegisterOptions{Name: "RunloomWorkflowWithCallbackFiles"},
+		)
+		w.RegisterWorkflowWithOptions(
+			engine.RunloomDraftTestWorkflowWithCallbackFiles,
+			workflow.RegisterOptions{Name: "RunloomDraftTestWorkflowWithCallbackFiles"},
+		)
+		w.RegisterWorkflowWithOptions(
+			engine.RunloomWorkflowWithSignalHandlers,
+			workflow.RegisterOptions{Name: "RunloomWorkflowWithSignalHandlers"},
+		)
+		w.RegisterWorkflowWithOptions(
+			engine.RunloomChildTestWorkflowWithSignalHandlers,
+			workflow.RegisterOptions{Name: "RunloomChildTestWorkflowWithSignalHandlers"},
+		)
+		w.RegisterWorkflowWithOptions(
+			engine.RunloomDraftTestWorkflowWithSignalHandlers,
+			workflow.RegisterOptions{Name: "RunloomDraftTestWorkflowWithSignalHandlers"},
+		)
+		w.RegisterWorkflowWithOptions(
+			engine.RunloomRetryWorkflow,
+			workflow.RegisterOptions{Name: "RunloomRetryWorkflow"},
+		)
+		w.RegisterWorkflowWithOptions(
+			engine.RunloomWorkflow,
+			workflow.RegisterOptions{Name: "RunloomWorkflow"},
+		)
+		w.RegisterWorkflowWithOptions(
+			engine.RunloomChildTestWorkflow,
+			workflow.RegisterOptions{Name: "RunloomChildTestWorkflow"},
+		)
+		w.RegisterWorkflowWithOptions(
+			engine.RunloomDraftTestWorkflow,
+			workflow.RegisterOptions{Name: "RunloomDraftTestWorkflow"},
+		)
+		w.RegisterActivityWithOptions(
+			activities.Echo,
+			activity.RegisterOptions{Name: "runloom.echo"},
+		)
+		w.RegisterActivityWithOptions(
+			activities.Compose,
+			activity.RegisterOptions{Name: "runloom.compose"},
+		)
 		w.RegisterActivityWithOptions(activities.Sum, activity.RegisterOptions{Name: "runloom.sum"})
 		if !hookOptions.Enabled || mode == "--business-only" {
 			return w
 		}
-		h := worker.New(c, hookOptions.TaskQueue, worker.Options{WorkerStopTimeout: 30 * time.Second, MaxConcurrentActivityExecutionSize: hookOptions.MaxConcurrentActivities, MaxConcurrentWorkflowTaskExecutionSize: hookOptions.MaxConcurrentWorkflowTasks, SysInfoProvider: sysinfo.SysInfoProvider()})
-		webhooks.Register(h, &webhooks.Activities{Client: c, Open: teamStores.Acquire, Sender: hookSender})
+		h := worker.New(
+			c,
+			hookOptions.TaskQueue,
+			worker.Options{
+				WorkerStopTimeout:                      30 * time.Second,
+				MaxConcurrentActivityExecutionSize:     hookOptions.MaxConcurrentActivities,
+				MaxConcurrentWorkflowTaskExecutionSize: hookOptions.MaxConcurrentWorkflowTasks,
+				SysInfoProvider:                        sysinfo.SysInfoProvider(),
+			},
+		)
+		webhooks.Register(
+			h,
+			&webhooks.Activities{Client: c, Open: teamStores.Acquire, Sender: hookSender},
+		)
 		if mode == "--webhooks-only" {
 			return h
 		}
@@ -217,7 +356,10 @@ func main() {
 	if credentials != nil {
 		credentials.Register(ctx, mux)
 	}
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	mux.HandleFunc(
+		"GET /healthz",
+		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) },
+	)
 	ready := func(w http.ResponseWriter, r *http.Request) {
 		if !fleet.Ready() {
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -229,7 +371,10 @@ func main() {
 		}
 		checkCtx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
-		if _, err := temporalClient.CheckHealth(checkCtx, &client.CheckHealthRequest{}); err != nil {
+		if _, err := temporalClient.CheckHealth(
+			checkCtx,
+			&client.CheckHealthRequest{},
+		); err != nil {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
@@ -245,9 +390,15 @@ func main() {
 	if address == "" {
 		address = "127.0.0.1:8081"
 	}
-	server := &http.Server{Addr: address, Handler: telemetry.Wrap(mux), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{
+		Addr:              address,
+		Handler:           telemetry.Wrap(mux),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
 	go func() {
-		if err := servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME")).Serve(server); err != nil && err != http.ErrServerClosed {
+		if err := servicetls.Mounted(config.Value("RUNLOOM_INTERNAL_MTLS_NAME")).
+			Serve(server); err != nil &&
+			err != http.ErrServerClosed {
 			log.Printf("worker health server: %v", err)
 			stop()
 		}

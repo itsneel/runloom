@@ -2,13 +2,15 @@ package engine
 
 import (
 	"fmt"
+	"strings"
+	"time"
+
+	enumspb "go.temporal.io/api/enums/v1"
+	"go.temporal.io/sdk/workflow"
+
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/webhooks"
-	enumspb "go.temporal.io/api/enums/v1"
-	"go.temporal.io/sdk/workflow"
-	"strings"
-	"time"
 )
 
 type hookState struct {
@@ -27,7 +29,12 @@ func (r *interpreter) initHooks(ctx workflow.Context) {
 	if len(webhooks.Subscriptions(r.input)) == 0 {
 		return
 	}
-	if workflow.GetVersion(ctx, "outbound-webhooks-v1", workflow.DefaultVersion, 1) == workflow.DefaultVersion {
+	if workflow.GetVersion(
+		ctx,
+		"outbound-webhooks-v1",
+		workflow.DefaultVersion,
+		1,
+	) == workflow.DefaultVersion {
 		return
 	}
 	var q string
@@ -40,9 +47,14 @@ func (r *interpreter) initHooks(ctx workflow.Context) {
 	}).Get(&q)
 	if q != "" {
 		r.hooks = &hookState{queue: q}
-		r.notify(ctx, "run.started", webhooks.Event{Data: webhooks.Fields{"started_at": r.state.StartedAt}})
+		r.notify(
+			ctx,
+			"run.started",
+			webhooks.Event{Data: webhooks.Fields{"started_at": r.state.StartedAt}},
+		)
 	}
 }
+
 func (r *interpreter) notify(ctx workflow.Context, kind string, e webhooks.Event) {
 	if r.hooks == nil {
 		return
@@ -60,7 +72,8 @@ func (r *interpreter) notify(ctx workflow.Context, kind string, e webhooks.Event
 	if e.Data == nil {
 		e.Data = webhooks.Fields{}
 	}
-	if n, ok := ctx.Value(hookContextKey{}).(*occurrence); ok && !strings.HasPrefix(kind, "signal.handler") {
+	if n, ok := ctx.Value(hookContextKey{}).(*occurrence); ok &&
+		!strings.HasPrefix(kind, "signal.handler") {
 		e.Data["node"] = n.node
 		e.Node = n.id
 		e.NodeType = n.kind
@@ -77,18 +90,42 @@ func (r *interpreter) notify(ctx workflow.Context, kind string, e webhooks.Event
 		e.Data["error"] = webhooks.Fields{"type": e.Failure}
 	}
 	for _, j := range e.Jobs() {
-		child := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{WorkflowID: j.Key(), TaskQueue: r.hooks.queue, ParentClosePolicy: enumspb.PARENT_CLOSE_POLICY_ABANDON, WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE})
+		child := workflow.WithChildOptions(
+			ctx,
+			workflow.ChildWorkflowOptions{
+				WorkflowID:            j.Key(),
+				TaskQueue:             r.hooks.queue,
+				ParentClosePolicy:     enumspb.PARENT_CLOSE_POLICY_ABANDON,
+				WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE,
+			},
+		)
 		f := workflow.ExecuteChildWorkflow(child, webhooks.DeliveryName, j)
 		if err := f.GetChildWorkflowExecution().Get(child, nil); err != nil {
-			workflow.GetLogger(ctx).Warn("webhook handoff needs reconciliation", "delivery", j.Key())
+			workflow.GetLogger(ctx).
+				Warn("webhook handoff needs reconciliation", "delivery", j.Key())
 		}
 	}
 }
-func (r *interpreter) hookNode(ctx workflow.Context, s model.Step, c *definition.Context, prev webhooks.Fields) (workflow.Context, webhooks.Fields) {
+
+func (r *interpreter) hookNode(
+	ctx workflow.Context,
+	s model.Step,
+	c *definition.Context,
+	prev webhooks.Fields,
+) (workflow.Context, webhooks.Fields) {
 	if r.hooks == nil {
 		return ctx, nil
 	}
-	node := webhooks.Fields{"id": s.ID, "name": s.Name, "type": s.Type, "execution_id": fmt.Sprintf("%s-%d", workflow.GetInfo(ctx).WorkflowExecution.RunID, r.hooks.sequence+1)}
+	node := webhooks.Fields{
+		"id":   s.ID,
+		"name": s.Name,
+		"type": s.Type,
+		"execution_id": fmt.Sprintf(
+			"%s-%d",
+			workflow.GetInfo(ctx).WorkflowExecution.RunID,
+			r.hooks.sequence+1,
+		),
+	}
 	n := &occurrence{node, s.ID, s.Type, workflow.Now(ctx), c}
 	ctx = workflow.WithValue(ctx, hookContextKey{}, n)
 	from := []webhooks.Fields{}

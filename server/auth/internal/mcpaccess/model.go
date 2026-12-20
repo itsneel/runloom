@@ -10,7 +10,32 @@ import (
 	"time"
 )
 
-var Permissions = []string{"drafts:read", "drafts:write", "drafts:test", "workflows:publish", "workflows:read", "runs:start", "runs:read", "runs:cancel", "variables:read", "variables:create", "variables:update", "variables:delete", "secrets:read", "secrets:create", "secrets:update", "secrets:delete", "connections:read", "connections:create", "connections:update", "connections:delete", "webhooks:read", "webhooks:write", "webhooks:test", "webhooks:replay"}
+var Permissions = []string{
+	"drafts:read",
+	"drafts:write",
+	"drafts:test",
+	"workflows:publish",
+	"workflows:read",
+	"runs:start",
+	"runs:read",
+	"runs:cancel",
+	"variables:read",
+	"variables:create",
+	"variables:update",
+	"variables:delete",
+	"secrets:read",
+	"secrets:create",
+	"secrets:update",
+	"secrets:delete",
+	"connections:read",
+	"connections:create",
+	"connections:update",
+	"connections:delete",
+	"webhooks:read",
+	"webhooks:write",
+	"webhooks:test",
+	"webhooks:replay",
+}
 
 type Connection struct {
 	ID          string    `json:"id"`
@@ -41,11 +66,30 @@ func Allowed(role, permission string) bool {
 	if !slices.Contains(Permissions, permission) {
 		return false
 	}
-	return role == "admin" || role == "editor" && !slices.Contains([]string{"variables:update", "variables:delete", "secrets:update", "secrets:delete", "connections:update", "connections:delete"}, permission)
+	return role == "admin" ||
+		role == "editor" &&
+			!slices.Contains(
+				[]string{
+					"variables:update",
+					"variables:delete",
+					"secrets:update",
+					"secrets:delete",
+					"connections:update",
+					"connections:delete",
+				},
+				permission,
+			)
 }
+
 func NewToken() string {
 	var key [32]byte
 	rand.Read(key[:])
 	return "rlmcp_" + base64.RawURLEncoding.EncodeToString(key[:])
 }
-func Hash(token string) string { h := sha256.Sum256([]byte(token)); return hex.EncodeToString(h[:]) }
+
+func Hash(
+	token string,
+) string {
+	h := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(h[:])
+}

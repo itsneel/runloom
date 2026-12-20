@@ -9,22 +9,37 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/auth/internal/access"
 	"github.com/itsneel/runloom/auth/internal/config"
-	"github.com/stretchr/testify/require"
 )
 
 func TestLocalGuards(t *testing.T) {
-	settings := config.Settings{DatabaseDriver: "mongodb", DatabaseURL: "mongodb://mongodb:27017/runloom"}
+	settings := config.Settings{
+		DatabaseDriver: "mongodb",
+		DatabaseURL:    "mongodb://mongodb:27017/runloom",
+	}
 	require.NoError(t, Validate("local", "1", "http://keycloak:8080/auth", settings))
 	for _, env := range []string{"", "development", "staging", "production"} {
 		require.Error(t, Validate(env, "1", "http://keycloak:8080/auth", settings))
 	}
 	require.Error(t, Validate("local", "", "http://keycloak:8080/auth", settings))
-	for _, address := range []string{"http://example.com/auth", "https://keycloak/auth", "http://keycloak@evil/auth", "http://keycloak/auth?redirect=evil", "http://keycloak/auth#fragment"} {
+	for _, address := range []string{
+		"http://example.com/auth",
+		"https://keycloak/auth",
+		"http://keycloak@evil/auth",
+		"http://keycloak/auth?redirect=evil",
+		"http://keycloak/auth#fragment",
+	} {
 		require.Error(t, Validate("local", "1", address, settings))
 	}
-	for _, address := range []string{"mongodb+srv://mongodb/runloom", "mongodb://remote:27017/runloom", "mongodb://mongodb,remote/runloom", "mongodb://mongodb/runloom?replicaSet=remote"} {
+	for _, address := range []string{
+		"mongodb+srv://mongodb/runloom",
+		"mongodb://remote:27017/runloom",
+		"mongodb://mongodb,remote/runloom",
+		"mongodb://mongodb/runloom?replicaSet=remote",
+	} {
 		settings.DatabaseURL = address
 		require.Error(t, Validate("local", "1", "http://keycloak:8080/auth", settings))
 	}
@@ -38,29 +53,75 @@ func TestLocalGuards(t *testing.T) {
 }
 
 func TestKubernetesLocalGuards(t *testing.T) {
-	settings := config.Settings{DatabaseDriver: "mongodb", DatabaseURL: "mongodb://runloom-database:27017/runloom"}
-	require.NoError(t, ValidateKubernetes("local", "1", "http://runloom-keycloak:8080/auth", settings, "runloom"))
-	require.Error(t, ValidateKubernetes("production", "1", "http://runloom-keycloak:8080/auth", settings, "runloom"))
-	require.Error(t, ValidateKubernetes("local", "", "http://runloom-keycloak:8080/auth", settings, "runloom"))
+	settings := config.Settings{
+		DatabaseDriver: "mongodb",
+		DatabaseURL:    "mongodb://runloom-database:27017/runloom",
+	}
+	require.NoError(
+		t,
+		ValidateKubernetes("local", "1", "http://runloom-keycloak:8080/auth", settings, "runloom"),
+	)
+	require.Error(
+		t,
+		ValidateKubernetes(
+			"production",
+			"1",
+			"http://runloom-keycloak:8080/auth",
+			settings,
+			"runloom",
+		),
+	)
+	require.Error(
+		t,
+		ValidateKubernetes("local", "", "http://runloom-keycloak:8080/auth", settings, "runloom"),
+	)
 	require.Error(t, ValidateKubernetes("local", "1", "http://remote/auth", settings, "runloom"))
-	require.Error(t, ValidateKubernetes("local", "1", "http://runloom-keycloak:8080/auth", settings, "wrong"))
-	for _, address := range []string{"mongodb://remote/runloom", "mongodb://runloom-database,remote/runloom", "mongodb://runloom-database/runloom?replicaSet=other"} {
+	require.Error(
+		t,
+		ValidateKubernetes("local", "1", "http://runloom-keycloak:8080/auth", settings, "wrong"),
+	)
+	for _, address := range []string{
+		"mongodb://remote/runloom",
+		"mongodb://runloom-database,remote/runloom",
+		"mongodb://runloom-database/runloom?replicaSet=other",
+	} {
 		settings.DatabaseURL = address
-		require.Error(t, ValidateKubernetes("local", "1", "http://runloom-keycloak:8080/auth", settings, "runloom"))
+		require.Error(
+			t,
+			ValidateKubernetes(
+				"local",
+				"1",
+				"http://runloom-keycloak:8080/auth",
+				settings,
+				"runloom",
+			),
+		)
 	}
 	settings.DatabaseDriver = "postgres"
 	settings.DatabaseURL = "postgresql://runloom:runloom@runloom-database:5432/runloom"
-	require.NoError(t, ValidateKubernetes("local", "1", "http://runloom-keycloak:8080/auth", settings, "runloom"))
+	require.NoError(
+		t,
+		ValidateKubernetes("local", "1", "http://runloom-keycloak:8080/auth", settings, "runloom"),
+	)
 }
 
 func TestAuthenticatedServiceDatabases(t *testing.T) {
 	for _, tc := range []struct{ driver, uri string }{
-		{"mongodb", "mongodb://runloom_auth:example@mongodb:27017/runloom_auth?replicaSet=runloom&authSource=runloom_auth"},
+		{
+			"mongodb",
+			"mongodb://runloom_auth:example@mongodb:27017/" +
+				"runloom_auth?replicaSet=runloom&authSource=runloom_auth",
+		},
 		{"postgres", "postgres://runloom_auth:example@postgres:5432/runloom_auth?sslmode=disable"},
 	} {
 		s := config.Settings{DatabaseDriver: tc.driver, DatabaseURL: tc.uri}
 		require.NoError(t, Validate("local", "1", "http://keycloak:8080/auth", s))
-		for _, extra := range []string{"&host=remote", "&authSource=admin", "&sslmode=require", "&replicaSet=other"} {
+		for _, extra := range []string{
+			"&host=remote",
+			"&authSource=admin",
+			"&sslmode=require",
+			"&replicaSet=other",
+		} {
 			s.DatabaseURL = tc.uri + extra
 			require.Error(t, Validate("local", "1", "http://keycloak:8080/auth", s))
 		}
@@ -148,7 +209,11 @@ func TestIdentityCreatePreserveAndReset(t *testing.T) {
 	})
 }
 
-func testIdentityCreatePreserveAndReset(t *testing.T, email, password string, ensure func(context.Context, string, bool) (access.User, bool, error)) {
+func testIdentityCreatePreserveAndReset(
+	t *testing.T,
+	email, password string,
+	ensure func(context.Context, string, bool) (access.User, bool, error),
+) {
 	t.Helper()
 	var users []keycloakUser
 	creates, resets, logouts, updates := 0, 0, 0, 0
@@ -174,7 +239,9 @@ func testIdentityCreatePreserveAndReset(t *testing.T, email, password string, en
 			require.Equal(t, password, credentials["value"])
 			require.Equal(t, false, credentials["temporary"])
 			creates++
-			users = []keycloakUser{{ID: "subject", Username: email, Email: email, Enabled: true, Verified: true}}
+			users = []keycloakUser{
+				{ID: "subject", Username: email, Email: email, Enabled: true, Verified: true},
+			}
 			w.WriteHeader(201)
 		case strings.HasSuffix(r.URL.Path, "/reset-password"):
 			var body map[string]any
@@ -224,11 +291,13 @@ func testIdentityCreatePreserveAndReset(t *testing.T, email, password string, en
 func TestIdentityDoesNotLeakErrorsOrFollowRedirects(t *testing.T) {
 	for _, status := range []int{302, 401, 500} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Location", "http://example.invalid/token")
-				w.WriteHeader(status)
-				w.Write([]byte("sensitive-provider-response"))
-			}))
+			server := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.Header().Set("Location", "http://example.invalid/token")
+					w.WriteHeader(status)
+					w.Write([]byte("sensitive-provider-response"))
+				}),
+			)
 			defer server.Close()
 			_, _, err := EnsureIdentity(context.Background(), server.URL+"/auth", false)
 			require.Error(t, err)

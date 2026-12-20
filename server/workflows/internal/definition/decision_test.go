@@ -5,8 +5,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func TestDecisionExampleSchemaAndRuntime(t *testing.T) {
@@ -32,8 +33,31 @@ func TestDecisionExampleSchemaAndRuntime(t *testing.T) {
 }
 
 func decisionDefinition() model.Definition {
-	return model.Definition{SchemaVersion: "1.0", ID: "decision-test", Name: "Decision", Steps: []model.Step{{ID: "route", Type: "decision", Model: "default", Prompt: "Choose", Decision: &model.DecisionConfig{Mode: "agent"}, Branches: []model.Branch{{ID: "a", Description: "Action A", Steps: []model.Step{{ID: "echo", Type: "activity", Activity: "runloom.echo"}}}}}}}
+	return model.Definition{
+		SchemaVersion: "1.0",
+		ID:            "decision-test",
+		Name:          "Decision",
+		Steps: []model.Step{
+			{
+				ID:       "route",
+				Type:     "decision",
+				Model:    "default",
+				Prompt:   "Choose",
+				Decision: &model.DecisionConfig{Mode: "agent"},
+				Branches: []model.Branch{
+					{
+						ID:          "a",
+						Description: "Action A",
+						Steps: []model.Step{
+							{ID: "echo", Type: "activity", Activity: "runloom.echo"},
+						},
+					},
+				},
+			},
+		},
+	}
 }
+
 func TestDecisionDefinition(t *testing.T) {
 	d, err := Normalize(decisionDefinition())
 	require.NoError(t, err)
@@ -66,15 +90,25 @@ func TestDecisionDefinition(t *testing.T) {
 		require.Error(t, err)
 	}
 }
+
 func TestDecisionPinnedDependencies(t *testing.T) {
 	d := decisionDefinition()
-	d.Steps[0].Branches[0].Steps = []model.Step{{ID: "child-call", Type: "subworkflow", DefinitionID: "child", Version: 2}}
+	d.Steps[0].Branches[0].Steps = []model.Step{
+		{ID: "child-call", Type: "subworkflow", DefinitionID: "child", Version: 2},
+	}
 	calls := 0
 	get := func(id string, version *int) (model.Definition, error) {
 		calls++
 		require.Equal(t, "child", id)
 		require.Equal(t, 2, *version)
-		return model.Definition{SchemaVersion: "1.0", ID: "child", Name: "Child", Kind: "child", Version: 2, Steps: []model.Step{{ID: "done", Type: "end"}}}, nil
+		return model.Definition{
+			SchemaVersion: "1.0",
+			ID:            "child",
+			Name:          "Child",
+			Kind:          "child",
+			Version:       2,
+			Steps:         []model.Step{{ID: "done", Type: "end"}},
+		}, nil
 	}
 	deps, err := ResolveDependencies(d, get)
 	require.NoError(t, err)

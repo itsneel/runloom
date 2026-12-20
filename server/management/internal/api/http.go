@@ -4,9 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/itsneel/runloom/management/internal/store"
 	"io"
 	"net/http"
+
+	"github.com/itsneel/runloom/management/internal/store"
 )
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, target any) error {

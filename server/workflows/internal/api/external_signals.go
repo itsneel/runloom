@@ -7,12 +7,13 @@ import (
 	"sort"
 
 	"github.com/google/uuid"
+	"go.temporal.io/api/serviceerror"
+	"go.temporal.io/sdk/client"
+
 	"github.com/itsneel/runloom/workflows/internal/consumer"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"go.temporal.io/api/serviceerror"
-	"go.temporal.io/sdk/client"
 )
 
 type signalTarget struct {
@@ -39,7 +40,13 @@ func externalSignalTargets(state model.RunState) []signalTarget {
 	return targets
 }
 
-func consumerSignal(w http.ResponseWriter, r *http.Request, s *Server, run consumer.Run, name, clientID string) error {
+func consumerSignal(
+	w http.ResponseWriter,
+	r *http.Request,
+	s *Server,
+	run consumer.Run,
+	name, clientID string,
+) error {
 	var body struct {
 		EventID string          `json:"event_id"`
 		Payload json.RawMessage `json:"payload"`
@@ -77,7 +84,12 @@ func consumerSignal(w http.ResponseWriter, r *http.Request, s *Server, run consu
 	} else if !state.WaitingSignals[name].ExternalOnly {
 		return inactive
 	}
-	event := model.WorkflowEvent{Actor: "service-account:" + clientID, SignalName: name, EventID: body.EventID, Payload: payload}
+	event := model.WorkflowEvent{
+		Actor:      "service-account:" + clientID,
+		SignalName: name,
+		EventID:    body.EventID,
+		Payload:    payload,
+	}
 	handle, err := s.temporal.UpdateWorkflow(ctx, client.UpdateWorkflowOptions{
 		WorkflowID: run.ID, RunID: run.TemporalRunID, UpdateName: model.ExternalSignalUpdate,
 		Args: []any{event}, WaitForStage: client.WorkflowUpdateStageCompleted,
@@ -96,14 +108,27 @@ func consumerSignal(w http.ResponseWriter, r *http.Request, s *Server, run consu
 	switch outcome {
 	case "accepted", "duplicate":
 		if outcome == "accepted" {
-			s.audit(store.AuditEvent{WorkflowID: run.ID, DefinitionID: run.DefinitionID, EventType: "signal.received", StepID: name, Actor: event.Actor, Payload: map[string]any{"event_id": event.EventID}})
+			s.audit(
+				store.AuditEvent{
+					WorkflowID:   run.ID,
+					DefinitionID: run.DefinitionID,
+					EventType:    "signal.received",
+					StepID:       name,
+					Actor:        event.Actor,
+					Payload:      map[string]any{"event_id": event.EventID},
+				},
+			)
 		}
 		writeJSON(w, 202, map[string]bool{"accepted": true, "duplicate": outcome == "duplicate"})
 		return nil
 	case "forbidden":
 		return cerror(403, "forbidden", "Signal sender does not own this execution.")
 	case "conflict":
-		return cerror(409, "event_id_conflict", "Event ID already used with a different signal or payload.")
+		return cerror(
+			409,
+			"event_id_conflict",
+			"Event ID already used with a different signal or payload.",
+		)
 	case "limit":
 		return cerror(429, "signal_limit", "Run signal or pending handler limit reached.")
 	case "invalid":

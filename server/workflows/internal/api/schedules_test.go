@@ -8,12 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	commonpb "go.temporal.io/api/common/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/converter"
+
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 type scheduleTestClient struct {
@@ -28,7 +29,10 @@ type scheduleTestList struct {
 	items []*client.ScheduleListEntry
 }
 
-func (s scheduleTestList) List(context.Context, client.ScheduleListOptions) (client.ScheduleListIterator, error) {
+func (s scheduleTestList) List(
+	context.Context,
+	client.ScheduleListOptions,
+) (client.ScheduleListIterator, error) {
 	return &scheduleTestIterator{items: s.items}, nil
 }
 
@@ -44,15 +48,29 @@ func (i *scheduleTestIterator) Next() (*client.ScheduleListEntry, error) {
 func TestScheduleListingFiltersBeforeReadingMetadata(t *testing.T) {
 	team := uuid.NewString()
 	id := schedulePrefix(team) + uuid.NewString()
-	payload, err := converter.GetDefaultDataConverter().ToPayload(scheduleRequest{Name: "Own schedule", Version: 1, Input: map[string]any{"private": "own-data"}})
+	payload, err := converter.GetDefaultDataConverter().
+		ToPayload(scheduleRequest{
+			Name:    "Own schedule",
+			Version: 1,
+			Input:   map[string]any{"private": "own-data"},
+		})
 	require.NoError(t, err)
 	schedules := scheduleTestList{items: []*client.ScheduleListEntry{
-		{ID: schedulePrefix(uuid.NewString()) + uuid.NewString()}, // No valid memo: must be ignored, not decoded.
-		{ID: id, Memo: &commonpb.Memo{Fields: map[string]*commonpb.Payload{"runloom_schedule": payload}}},
+		{
+			ID: schedulePrefix(uuid.NewString()) + uuid.NewString(),
+		}, // No valid memo: must be ignored, not decoded.
+		{
+			ID:   id,
+			Memo: &commonpb.Memo{Fields: map[string]*commonpb.Payload{"runloom_schedule": payload}},
+		},
 	}}
 	b, err := store.New(t.TempDir())
 	require.NoError(t, err)
-	s := &Server{modules: store.Bind(b), temporal: scheduleTestClient{schedules: schedules}, mux: http.NewServeMux()}
+	s := &Server{
+		modules:  store.Bind(b),
+		temporal: scheduleTestClient{schedules: schedules},
+		mux:      http.NewServeMux(),
+	}
 	s.routes()
 	req := httptest.NewRequest("GET", "/api/v1/studio/schedules", nil)
 	req.Header.Set("X-Runloom-Team", team)

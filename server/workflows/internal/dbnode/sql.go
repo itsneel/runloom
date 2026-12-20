@@ -32,7 +32,8 @@ func parseRootCA(value string) (*x509.Certificate, error) {
 	const start = "-----BEGIN CERTIFICATE-----"
 	invalid := fmt.Errorf("provide one public PEM-encoded CA certificate (maximum 16 KiB)")
 	data := strings.TrimSpace(value)
-	if len(value) > 16384 || !strings.HasPrefix(data, start) || strings.Count(data, "-----BEGIN ") != 1 {
+	if len(value) > 16384 || !strings.HasPrefix(data, start) ||
+		strings.Count(data, "-----BEGIN ") != 1 {
 		return nil, invalid
 	}
 	block, rest := pem.Decode([]byte(data))
@@ -67,7 +68,8 @@ func configurePostgresTrust(c Connection, config *tls.Config) error {
 	}
 
 	host := strings.TrimSuffix(strings.ToLower(c.Host), ".")
-	if !strings.HasSuffix(host, ".supabase.co") && !strings.HasSuffix(host, ".pooler.supabase.com") {
+	if !strings.HasSuffix(host, ".supabase.co") &&
+		!strings.HasSuffix(host, ".pooler.supabase.com") {
 		return nil
 	}
 	// Preserve an operator-configured trust store. Otherwise extend system trust
@@ -118,7 +120,12 @@ func (e Executor) openSQL(c Connection) (*sql.DB, error) {
 		}
 		db = sql.OpenDB(connector)
 	} else {
-		u := url.URL{Scheme: "postgres", Host: net.JoinHostPort(c.Host, fmt.Sprint(c.Port)), Path: "/" + c.Database, User: url.UserPassword(c.Username, c.Password)}
+		u := url.URL{
+			Scheme: "postgres",
+			Host:   net.JoinHostPort(c.Host, fmt.Sprint(c.Port)),
+			Path:   "/" + c.Database,
+			User:   url.UserPassword(c.Username, c.Password),
+		}
 		q := u.Query()
 		q.Set("sslmode", "disable")
 		if c.TLS {
@@ -134,9 +141,14 @@ func (e Executor) openSQL(c Connection) (*sql.DB, error) {
 			return nil, err
 		}
 		cfg.DialFunc = e.Network.DialContext
-		cfg.LookupFunc = func(_ context.Context, host string) ([]string, error) { return []string{host}, nil }
+		cfg.LookupFunc = func(_ context.Context, host string) ([]string, error) {
+			return []string{host}, nil
+		}
 		cfg.DefaultQueryExecMode = pgx.QueryExecModeExec
-		cfg.RuntimeParams = map[string]string{"statement_timeout": "20000", "application_name": "runloom-database-node"}
+		cfg.RuntimeParams = map[string]string{
+			"statement_timeout": "20000",
+			"application_name":  "runloom-database-node",
+		}
 		cfg.Fallbacks = nil
 		db = stdlib.OpenDB(*cfg)
 	}
@@ -145,6 +157,7 @@ func (e Executor) openSQL(c Connection) (*sql.DB, error) {
 	db.SetConnMaxLifetime(time.Minute)
 	return db, nil
 }
+
 func keys(m map[string]any) []string {
 	k := make([]string, 0, len(m))
 	for s := range m {
@@ -153,6 +166,7 @@ func keys(m map[string]any) []string {
 	sort.Strings(k)
 	return k
 }
+
 func sqlStatement(c Connection, o Operation) (string, []any, error) {
 	if err := Validate(&o); err != nil {
 		return "", nil, err
@@ -164,8 +178,11 @@ func sqlStatement(c Connection, o Operation) (string, []any, error) {
 		if strings.Contains(o.Query, ";") {
 			return "", nil, fmt.Errorf("run one SQL statement per node; omit semicolons")
 		}
-		if c.Access != "schema" && !strings.HasPrefix(strings.ToUpper(strings.TrimSpace(o.Query)), "SELECT ") {
-			return "", nil, fmt.Errorf("raw writes and DDL require schema access; use mapped operations for writes")
+		if c.Access != "schema" &&
+			!strings.HasPrefix(strings.ToUpper(strings.TrimSpace(o.Query)), "SELECT ") {
+			return "", nil, fmt.Errorf(
+				"raw writes and DDL require schema access; use mapped operations for writes",
+			)
 		}
 		return o.Query, o.Parameters, nil
 	}
@@ -213,7 +230,13 @@ func sqlStatement(c Connection, o Operation) (string, []any, error) {
 			cols = append(cols, quote(k))
 			vals = append(vals, bind(o.Values[k]))
 		}
-		query = "INSERT INTO " + table + " (" + strings.Join(cols, ",") + ") VALUES (" + strings.Join(vals, ",") + ")"
+		query = "INSERT INTO " + table + " (" + strings.Join(
+			cols,
+			",",
+		) + ") VALUES (" + strings.Join(
+			vals,
+			",",
+		) + ")"
 	case "update":
 		sets := []string{}
 		for _, k := range keys(o.Values) {
@@ -225,6 +248,7 @@ func sqlStatement(c Connection, o Operation) (string, []any, error) {
 	}
 	return query, args, nil
 }
+
 func readRows(rows *sql.Rows, limit int) (Result, error) {
 	defer rows.Close()
 	result := Result{Rows: []map[string]any{}}
@@ -259,11 +283,14 @@ func readRows(rows *sql.Rows, limit int) (Result, error) {
 		result.Rows = append(result.Rows, row)
 		b, err := json.Marshal(result)
 		if err != nil || len(b) > 256*1024 {
-			return Result{}, fmt.Errorf("database result exceeds 256 KiB; select fewer rows or columns")
+			return Result{}, fmt.Errorf(
+				"database result exceeds 256 KiB; select fewer rows or columns",
+			)
 		}
 	}
 	return result, rows.Err()
 }
+
 func (e Executor) sqlExecute(ctx context.Context, c Connection, o Operation) (Result, error) {
 	query, args, err := sqlStatement(c, o)
 	if err != nil {
@@ -288,7 +315,9 @@ func (e Executor) sqlExecute(ctx context.Context, c Connection, o Operation) (Re
 	if o.Operation == "select" || o.Operation == "sql" {
 		rows, e := tx.QueryContext(ctx, query, args...)
 		if e != nil {
-			return result, fmt.Errorf("database query failed; verify syntax, parameters and database permissions")
+			return result, fmt.Errorf(
+				"database query failed; verify syntax, parameters and database permissions",
+			)
 		}
 		limit := o.Limit
 		if limit == 0 {
@@ -303,10 +332,14 @@ func (e Executor) sqlExecute(ctx context.Context, c Connection, o Operation) (Re
 		}
 	}
 	if err != nil {
-		return Result{}, fmt.Errorf("database operation failed or result exceeded limits; a write may already have applied")
+		return Result{}, fmt.Errorf(
+			"database operation failed or result exceeded limits; a write may already have applied",
+		)
 	}
 	if err = tx.Commit(); err != nil {
-		return Result{}, fmt.Errorf("database commit was not confirmed; verify the database before retrying")
+		return Result{}, fmt.Errorf(
+			"database commit was not confirmed; verify the database before retrying",
+		)
 	}
 	return result, nil
 }
@@ -317,10 +350,15 @@ func (e Executor) sqlDiscover(ctx context.Context, c Connection) ([]Table, error
 		return nil, err
 	}
 	defer db.Close()
-	query := `SELECT table_schema, table_name, column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema NOT IN ('pg_catalog','information_schema') ORDER BY table_schema,table_name,ordinal_position LIMIT 2001`
+	query := `SELECT table_schema, table_name, column_name, data_type, is_nullable FROM ` +
+		`information_schema.columns WHERE table_schema NOT IN ('pg_catalog',` +
+		`'information_schema') ORDER BY table_schema,table_name,ordinal_position LIMIT ` +
+		`2001`
 	args := []any{}
 	if c.Provider == "mysql" {
-		query = `SELECT table_schema, table_name, column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema = ? ORDER BY table_schema,table_name,ordinal_position LIMIT 2001`
+		query = `SELECT table_schema, table_name, column_name, data_type, is_nullable FROM ` +
+			`information_schema.columns WHERE table_schema = ? ORDER BY table_schema,` +
+			`table_name,ordinal_position LIMIT 2001`
 		args = append(args, c.Database)
 	}
 	rows, err := db.QueryContext(ctx, query, args...)
@@ -337,16 +375,23 @@ func (e Executor) sqlDiscover(ctx context.Context, c Connection) ([]Table, error
 		}
 		count++
 		if count > 2000 {
-			return nil, fmt.Errorf("schema exceeds 2000 columns; use a database role limited to relevant tables")
+			return nil, fmt.Errorf(
+				"schema exceeds 2000 columns; use a database role limited to relevant tables",
+			)
 		}
-		if !identifier.MatchString(schema) || !identifier.MatchString(table) || !identifier.MatchString(name) {
+		if !identifier.MatchString(schema) || !identifier.MatchString(table) ||
+			!identifier.MatchString(name) {
 			continue
 		}
-		if len(tables) == 0 || tables[len(tables)-1].Name != table || tables[len(tables)-1].Schema != schema {
+		if len(tables) == 0 || tables[len(tables)-1].Name != table ||
+			tables[len(tables)-1].Schema != schema {
 			tables = append(tables, Table{Schema: schema, Name: table, Columns: []Column{}})
 		}
 		i := len(tables) - 1
-		tables[i].Columns = append(tables[i].Columns, Column{Name: name, Type: typ, Nullable: nullable == "YES"})
+		tables[i].Columns = append(
+			tables[i].Columns,
+			Column{Name: name, Type: typ, Nullable: nullable == "YES"},
+		)
 	}
 	if rows.Err() != nil {
 		return nil, fmt.Errorf("schema discovery interrupted")

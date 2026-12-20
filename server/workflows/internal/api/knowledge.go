@@ -9,12 +9,18 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/configaccess"
 	"github.com/itsneel/runloom/workflows/internal/knowledge"
 )
 
-func (g *Gateway) knowledge(w http.ResponseWriter, r *http.Request, stored access.StoredConnection, role string) {
+func (g *Gateway) knowledge(
+	w http.ResponseWriter,
+	r *http.Request,
+	stored access.StoredConnection,
+	role string,
+) {
 	action := r.PathValue("action")
 	team, id, org := r.PathValue("team"), r.PathValue("connection"), r.PathValue("org")
 	actor := principal(r).ID
@@ -27,7 +33,10 @@ func (g *Gateway) knowledge(w http.ResponseWriter, r *http.Request, stored acces
 		for _, doc := range stored.Documents {
 			docs = append(docs, doc)
 		}
-		slices.SortFunc(docs, func(a, b access.KnowledgeDocument) int { return strings.Compare(a.Name, b.Name) })
+		slices.SortFunc(
+			docs,
+			func(a, b access.KnowledgeDocument) int { return strings.Compare(a.Name, b.Name) },
+		)
 		writeJSON(w, 200, map[string]any{"items": docs})
 		return
 	}
@@ -53,11 +62,25 @@ func (g *Gateway) knowledge(w http.ResponseWriter, r *http.Request, stored acces
 	if action == "index" {
 		chunks = knowledge.Split(input.Text)
 		name := strings.TrimSpace(input.Name)
-		if !stored.Connection.Enabled || name == "" || len(name) > 120 || len(chunks) == 0 || len(chunks) > 64 {
-			writeError(w, 400, errors.New("use an enabled connection, a name up to 120 bytes and plain text up to 64000 bytes"))
+		if !stored.Connection.Enabled || name == "" || len(name) > 120 || len(chunks) == 0 ||
+			len(chunks) > 64 {
+			writeError(
+				w,
+				400,
+				errors.New(
+					"use an enabled connection, a name up to 120 bytes and plain text up "+
+						"to 64000 bytes",
+				),
+			)
 			return
 		}
-		doc = access.KnowledgeDocument{ID: uuid.NewString(), Name: name, Count: len(chunks), State: "indexing", Updated: time.Now().UTC()}
+		doc = access.KnowledgeDocument{
+			ID:      uuid.NewString(),
+			Name:    name,
+			Count:   len(chunks),
+			State:   "indexing",
+			Updated: time.Now().UTC(),
+		}
 	}
 	key := team + "/" + id
 	// Never hold a directory transaction over a network call. Only ready
@@ -68,12 +91,15 @@ func (g *Gateway) knowledge(w http.ResponseWriter, r *http.Request, stored acces
 			return access.ErrForbidden
 		}
 		entry := s.Connections[key]
-		if entry.TeamID != team || !entry.Connection.Vector() || entry.Connection.UpdatedAt != stored.Connection.UpdatedAt {
+		if entry.TeamID != team || !entry.Connection.Vector() ||
+			entry.Connection.UpdatedAt != stored.Connection.UpdatedAt {
 			return access.ErrNotFound
 		}
 		if action == "index" {
 			if len(entry.Documents) >= 100 {
-				return &access.ValidationError{Message: "remove a document before adding another (limit 100)"}
+				return &access.ValidationError{
+					Message: "remove a document before adding another (limit 100)",
+				}
 			}
 			for _, existing := range entry.Documents {
 				if strings.EqualFold(doc.Name, existing.Name) {
@@ -97,7 +123,16 @@ func (g *Gateway) knowledge(w http.ResponseWriter, r *http.Request, stored acces
 		}
 		entry.Documents[doc.ID] = doc
 		s.Connections[key] = entry
-		s.Events = append(s.Events, access.Event{OrgID: org, Actor: actor, Action: "knowledge." + action, Target: key + "/" + doc.ID, CreatedAt: doc.Updated.Format(time.RFC3339Nano)})
+		s.Events = append(
+			s.Events,
+			access.Event{
+				OrgID:     org,
+				Actor:     actor,
+				Action:    "knowledge." + action,
+				Target:    key + "/" + doc.ID,
+				CreatedAt: doc.Updated.Format(time.RFC3339Nano),
+			},
+		)
 		return nil
 	})
 	if err != nil {
@@ -132,7 +167,14 @@ func (g *Gateway) knowledge(w http.ResponseWriter, r *http.Request, stored acces
 		return
 	}
 	if opErr != nil {
-		writeError(w, 502, errors.New("document unavailable. Check the knowledge-openai secret and vector permissions, then retry removal before reindexing"))
+		writeError(
+			w,
+			502,
+			errors.New(
+				"document unavailable. Check the knowledge-openai secret and vector "+
+					"permissions, then retry removal before reindexing",
+			),
+		)
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})

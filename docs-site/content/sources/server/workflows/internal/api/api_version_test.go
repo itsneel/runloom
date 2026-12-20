@@ -5,16 +5,21 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/stretchr/testify/require"
 )
 
 func TestAPIVersionRouting(t *testing.T) {
 	backend, err := store.New(t.TempDir())
 	require.NoError(t, err)
 	base := New(backend, healthClient{}, "queue")
-	g := &Gateway{Base: base, Config: access.Config{ClientID: "studio-client"}, Verifier: testVerifier{}}
+	g := &Gateway{
+		Base:     base,
+		Config:   access.Config{ClientID: "studio-client"},
+		Verifier: testVerifier{},
+	}
 	for _, tc := range []struct {
 		path   string
 		status int

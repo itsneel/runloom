@@ -2,8 +2,9 @@ package access
 
 import (
 	"context"
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestModuleOwnershipAndComposedAuditOrder(t *testing.T) {
@@ -21,7 +22,9 @@ func TestModuleOwnershipAndComposedAuditOrder(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, d.UpdateModule(ctx, "secrets", func(s *State) error {
 		require.Contains(t, s.Users, "owner", "authorization projection is available")
-		s.Secrets = map[string]StoredSecret{"team/key": {Name: "key", TeamID: "team", Ciphertext: "synthetic-ciphertext"}}
+		s.Secrets = map[string]StoredSecret{
+			"team/key": {Name: "key", TeamID: "team", Ciphertext: "synthetic-ciphertext"},
+		}
 		s.Events = append(s.Events, Event{Action: "secret", CreatedAt: "2026-10-02T11:00:00Z"})
 		return nil
 	}))
@@ -37,5 +40,9 @@ func TestModuleOwnershipAndComposedAuditOrder(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, combined.Secrets, "team/key")
 	require.Contains(t, combined.Users, "owner")
-	require.Equal(t, []string{"secret", "identity"}, []string{combined.Events[0].Action, combined.Events[1].Action})
+	require.Equal(
+		t,
+		[]string{"secret", "identity"},
+		[]string{combined.Events[0].Action, combined.Events[1].Action},
+	)
 }

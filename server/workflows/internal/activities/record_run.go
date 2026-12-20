@@ -7,12 +7,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/definition"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/google/uuid"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
+
+	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 // RunRecorder registers executions started by Temporal itself, before any user
@@ -33,13 +34,28 @@ func (a *RunRecorder) Record(ctx context.Context, input model.RunInput) error {
 	return a.recordExecution(ctx, input, activity.GetInfo(ctx))
 }
 
-func (a *RunRecorder) recordExecution(ctx context.Context, input model.RunInput, info activity.Info) error {
-	if input.Metadata != nil && (input.Metadata.Namespace != info.WorkflowNamespace || input.Metadata.TeamID != input.TeamID) {
-		return temporal.NewNonRetryableApplicationError("execution namespace identity mismatch", "InvalidNamespace", nil)
+func (a *RunRecorder) recordExecution(
+	ctx context.Context,
+	input model.RunInput,
+	info activity.Info,
+) error {
+	if input.Metadata != nil &&
+		(input.Metadata.Namespace != info.WorkflowNamespace ||
+			input.Metadata.TeamID != input.TeamID) {
+		return temporal.NewNonRetryableApplicationError(
+			"execution namespace identity mismatch",
+			"InvalidNamespace",
+			nil,
+		)
 	}
 	team, err := uuid.Parse(input.TeamID)
-	if err != nil || team.String() != input.TeamID || !strings.HasPrefix(info.WorkflowExecution.ID, input.TeamID+"-") {
-		return temporal.NewNonRetryableApplicationError("run team does not match execution identity", "InvalidTeam", nil)
+	if err != nil || team.String() != input.TeamID ||
+		!strings.HasPrefix(info.WorkflowExecution.ID, input.TeamID+"-") {
+		return temporal.NewNonRetryableApplicationError(
+			"run team does not match execution identity",
+			"InvalidTeam",
+			nil,
+		)
 	}
 	if input.Source != "schedule" && input.Source != "child" {
 		return temporal.NewNonRetryableApplicationError("invalid run source", "InvalidSource", nil)
@@ -69,13 +85,24 @@ func (a *RunRecorder) recordExecution(ctx context.Context, input model.RunInput,
 			}
 			for _, id := range append(input.ScheduledDependencies, input.Definition.ID) {
 				if at, ok := retired[id]; ok && !input.ScheduledStart.Before(at) {
-					return temporal.NewNonRetryableApplicationError(store.ErrRetired.Error(), "WorkflowRetired", nil)
+					return temporal.NewNonRetryableApplicationError(
+						store.ErrRetired.Error(),
+						"WorkflowRetired",
+						nil,
+					)
 				}
 			}
 		}
-		_, err = b.RecordRunStart(store.RunRecord{Metadata: input.Metadata, WorkflowID: id, TemporalRunID: info.WorkflowExecution.RunID,
-			DefinitionID: input.Definition.ID, DefinitionVersion: input.Definition.Version, TriggerType: triggerType,
-			Input: input.Input, TemporalStatus: "running"})
+		_, err = b.RecordRunStart(store.RunRecord{
+			Metadata:          input.Metadata,
+			WorkflowID:        id,
+			TemporalRunID:     info.WorkflowExecution.RunID,
+			DefinitionID:      input.Definition.ID,
+			DefinitionVersion: input.Definition.Version,
+			TriggerType:       triggerType,
+			Input:             input.Input,
+			TemporalStatus:    "running",
+		})
 		if err != nil {
 			previous, readErr = b.GetRun(id)
 			if readErr != nil {
@@ -88,12 +115,21 @@ func (a *RunRecorder) recordExecution(ctx context.Context, input model.RunInput,
 	if previous.TemporalRunID != info.WorkflowExecution.RunID {
 		return fmt.Errorf("workflow ID already belongs to another execution")
 	}
-	eventID := uuid.NewSHA1(uuid.NameSpaceOID, []byte(id+":"+info.WorkflowExecution.RunID+":started")).String()
-	_, err = b.AppendAudit(store.AuditEvent{EventID: eventID, WorkflowID: id, DefinitionID: input.Definition.ID,
+	eventID := uuid.NewSHA1(
+		uuid.NameSpaceOID,
+		[]byte(id+":"+info.WorkflowExecution.RunID+":started"),
+	).
+		String()
+	_, err = b.AppendAudit(store.AuditEvent{
+		EventID: eventID, WorkflowID: id, DefinitionID: input.Definition.ID,
 		EventType: "workflow.started", Actor: input.Actor, Payload: map[string]any{
-			"definition_version": input.Definition.Version, "trigger_type": triggerType, "is_test": input.IsTest,
-			"parent_workflow_id": input.ParentWorkflowID, "schedule_id": input.ScheduleID,
-		}})
+			"definition_version": input.Definition.Version,
+			"trigger_type":       triggerType,
+			"is_test":            input.IsTest,
+			"parent_workflow_id": input.ParentWorkflowID,
+			"schedule_id":        input.ScheduleID,
+		},
+	})
 	if err != nil {
 		events, readErr := b.ListAudit(id, "", 1000)
 		if readErr == nil {

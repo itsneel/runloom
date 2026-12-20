@@ -19,7 +19,12 @@ func openDriverRepo(t *testing.T, driver, dir string) Repository {
 	t.Helper()
 	connection := ""
 	if driver != "file" {
-		connection = os.Getenv("RUNLOOM_TEST_" + map[string]string{"postgres": "POSTGRES", "mongodb": "MONGODB"}[driver] + "_URL")
+		connection = os.Getenv(
+			"RUNLOOM_TEST_" + map[string]string{
+				"postgres": "POSTGRES",
+				"mongodb":  "MONGODB",
+			}[driver] + "_URL",
+		)
 		if connection == "" {
 			t.Skip("database integration not configured")
 		}
@@ -38,14 +43,21 @@ func TestAdmissionConformance(t *testing.T) {
 			r := openDriverRepo(t, driver, dir)
 			clientID := "client-" + uuid.NewString()
 
-			// 1. Reserve enforces quota concurrently across distinct keys and returns Existing for duplicate keys.
+			// 1. Reserve enforces quota concurrently across distinct keys and returns Existing for
+			// duplicate keys.
 			var wg sync.WaitGroup
 			var created, full atomic.Int32
 			for i := 0; i < 16; i++ {
 				wg.Add(1)
 				go func(i int) {
 					defer wg.Done()
-					run := Run{ID: fmt.Sprintf("run-c-%02d", i), Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"}
+					run := Run{
+						ID:           fmt.Sprintf("run-c-%02d", i),
+						Fingerprint:  "fp",
+						DefinitionID: "main",
+						Version:      1,
+						Status:       "pending",
+					}
 					_, res, err := r.Reserve(ctx, clientID, run, 5)
 					require.NoError(t, err)
 					switch res {
@@ -106,11 +118,33 @@ func TestAdmissionConformance(t *testing.T) {
 			require.Equal(t, int32(1), settledCount.Load())
 
 			// Exactly one slot is free now (active went from 5 -> 4).
-			r6, res, err := r.Reserve(ctx, clientID, Run{ID: "run-slot-6-" + clientID, Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"}, 5)
+			r6, res, err := r.Reserve(
+				ctx,
+				clientID,
+				Run{
+					ID:           "run-slot-6-" + clientID,
+					Fingerprint:  "fp",
+					DefinitionID: "main",
+					Version:      1,
+					Status:       "pending",
+				},
+				5,
+			)
 			require.NoError(t, err)
 			require.Equal(t, ReservationCreated, res)
 			require.Equal(t, int64(6), r6.Sequence)
-			_, res, err = r.Reserve(ctx, clientID, Run{ID: "run-slot-7", Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"}, 5)
+			_, res, err = r.Reserve(
+				ctx,
+				clientID,
+				Run{
+					ID:           "run-slot-7",
+					Fingerprint:  "fp",
+					DefinitionID: "main",
+					Version:      1,
+					Status:       "pending",
+				},
+				5,
+			)
 			require.NoError(t, err)
 			require.Equal(t, ReservationFull, res)
 
@@ -136,7 +170,8 @@ func TestAdmissionConformance(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, claimed)
 
-			// 7. Hit enforces rate limit atomically, rejects older skewed minutes, and resets on a newer minute.
+			// 7. Hit enforces rate limit atomically, rejects older skewed minutes, and resets on a
+			// newer minute.
 			const minute int64 = 123456
 			var allowed atomic.Int32
 			for i := 0; i < 12; i++ {
@@ -159,7 +194,8 @@ func TestAdmissionConformance(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, ok)
 
-			// 8. Prune removes terminal runs and payload_<id>, records tombstones, preserves active runs and monotonic sequences.
+			// 8. Prune removes terminal runs and payload_<id>, records tombstones, preserves
+			// active runs and monotonic sequences.
 			isPruned, err := r.IsPruned(ctx, clientID, listed[0].ID)
 			require.NoError(t, err)
 			require.False(t, isPruned)
@@ -186,8 +222,20 @@ func TestAdmissionConformance(t *testing.T) {
 			_, err = r.Read(ctx, "payload_"+listed[0].ID, &payload)
 			require.ErrorIs(t, err, ErrNotFound)
 
-			// Re-reserving a pruned key returns ReservationExpired atomically without creating a duplicate.
-			_, resExpired, err := r.Reserve(ctx, clientID, Run{ID: listed[0].ID, Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"}, 10)
+			// Re-reserving a pruned key returns ReservationExpired atomically without creating a
+			// duplicate.
+			_, resExpired, err := r.Reserve(
+				ctx,
+				clientID,
+				Run{
+					ID:           listed[0].ID,
+					Fingerprint:  "fp",
+					DefinitionID: "main",
+					Version:      1,
+					Status:       "pending",
+				},
+				10,
+			)
 			require.NoError(t, err)
 			require.Equal(t, ReservationExpired, resExpired)
 
@@ -200,7 +248,18 @@ func TestAdmissionConformance(t *testing.T) {
 			require.Equal(t, "active", payload["v"])
 
 			// Next sequence strictly exceeds prior max (7, never reuses 1).
-			r7, res, err := r.Reserve(ctx, clientID, Run{ID: "run-after-prune-" + clientID, Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"}, 10)
+			r7, res, err := r.Reserve(
+				ctx,
+				clientID,
+				Run{
+					ID:           "run-after-prune-" + clientID,
+					Fingerprint:  "fp",
+					DefinitionID: "main",
+					Version:      1,
+					Status:       "pending",
+				},
+				10,
+			)
 			require.NoError(t, err)
 			require.Equal(t, ReservationCreated, res)
 			require.Equal(t, int64(7), r7.Sequence)
@@ -211,7 +270,18 @@ func TestAdmissionConformance(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, found)
 			require.Equal(t, r7.Sequence, afterReopen.Sequence)
-			_, resExpiredAfterReopen, err := reopened.Reserve(ctx, clientID, Run{ID: listed[0].ID, Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"}, 10)
+			_, resExpiredAfterReopen, err := reopened.Reserve(
+				ctx,
+				clientID,
+				Run{
+					ID:           listed[0].ID,
+					Fingerprint:  "fp",
+					DefinitionID: "main",
+					Version:      1,
+					Status:       "pending",
+				},
+				10,
+			)
 			require.NoError(t, err)
 			require.Equal(t, ReservationExpired, resExpiredAfterReopen)
 			isPrunedAfterReopen, err := reopened.IsPruned(ctx, clientID, listed[0].ID)
@@ -230,9 +300,34 @@ func TestAdmissionLegacyMigration(t *testing.T) {
 			clientID := "legacy-" + uuid.NewString()
 
 			legacy := NewLedger()
-			legacy.Runs["run-a"] = Run{ID: "run-a", Fingerprint: "fp-a", DefinitionID: "main", Version: 1, Sequence: 3, Status: "completed", CreatedAt: time.Now().UTC().Add(-40 * 24 * time.Hour)}
-			legacy.Runs["run-b"] = Run{ID: "run-b", Fingerprint: "fp-b", DefinitionID: "main", Version: 1, Sequence: 9, Status: "running", TemporalRunID: "tr-b", CreatedAt: time.Now().UTC().Add(-time.Hour)}
-			legacy.Runs["run-dup"] = Run{ID: "run-dup", Fingerprint: "fp-dup", DefinitionID: "main", Version: 1, Sequence: 9, Status: "completed", CreatedAt: time.Now().UTC().Add(-time.Hour)}
+			legacy.Runs["run-a"] = Run{
+				ID:           "run-a",
+				Fingerprint:  "fp-a",
+				DefinitionID: "main",
+				Version:      1,
+				Sequence:     3,
+				Status:       "completed",
+				CreatedAt:    time.Now().UTC().Add(-40 * 24 * time.Hour),
+			}
+			legacy.Runs["run-b"] = Run{
+				ID:            "run-b",
+				Fingerprint:   "fp-b",
+				DefinitionID:  "main",
+				Version:       1,
+				Sequence:      9,
+				Status:        "running",
+				TemporalRunID: "tr-b",
+				CreatedAt:     time.Now().UTC().Add(-time.Hour),
+			}
+			legacy.Runs["run-dup"] = Run{
+				ID:           "run-dup",
+				Fingerprint:  "fp-dup",
+				DefinitionID: "main",
+				Version:      1,
+				Sequence:     9,
+				Status:       "completed",
+				CreatedAt:    time.Now().UTC().Add(-time.Hour),
+			}
 			ok, err := r.Swap(ctx, "ledger_"+clientID, -1, legacy)
 			require.NoError(t, err)
 			require.True(t, ok)
@@ -242,7 +337,8 @@ func TestAdmissionLegacyMigration(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, found)
 			require.Equal(t, int64(9), gotB.Sequence)
-			// Legacy terminal runs use migration time for terminal_at so old long-running runs are not pruned immediately.
+			// Legacy terminal runs use migration time for terminal_at so old long-running runs are
+			// not pruned immediately.
 			pruned, err := r.Prune(ctx, time.Now().UTC().Add(-24*time.Hour), 100)
 			require.NoError(t, err)
 			require.Equal(t, 0, pruned)
@@ -255,12 +351,34 @@ func TestAdmissionLegacyMigration(t *testing.T) {
 			require.Equal(t, int64(10), gotDup.Sequence)
 
 			// Limit of 1 rejects a new active run because run-b is active.
-			_, res, err := r.Reserve(ctx, clientID, Run{ID: "run-c", Fingerprint: "fp-c", DefinitionID: "main", Version: 1, Status: "pending"}, 1)
+			_, res, err := r.Reserve(
+				ctx,
+				clientID,
+				Run{
+					ID:           "run-c",
+					Fingerprint:  "fp-c",
+					DefinitionID: "main",
+					Version:      1,
+					Status:       "pending",
+				},
+				1,
+			)
 			require.NoError(t, err)
 			require.Equal(t, ReservationFull, res)
 
 			// Limit of 2 admits run-c with sequence 11 (strictly greater than migrated max 10).
-			gotC, res, err := r.Reserve(ctx, clientID, Run{ID: "run-c", Fingerprint: "fp-c", DefinitionID: "main", Version: 1, Status: "pending"}, 2)
+			gotC, res, err := r.Reserve(
+				ctx,
+				clientID,
+				Run{
+					ID:           "run-c",
+					Fingerprint:  "fp-c",
+					DefinitionID: "main",
+					Version:      1,
+					Status:       "pending",
+				},
+				2,
+			)
 			require.NoError(t, err)
 			require.Equal(t, ReservationCreated, res)
 			require.Equal(t, int64(11), gotC.Sequence)
@@ -269,7 +387,11 @@ func TestAdmissionLegacyMigration(t *testing.T) {
 			rows, err := r.List(ctx, clientID, 0, 10)
 			require.NoError(t, err)
 			require.Len(t, rows, 4)
-			require.Equal(t, []int64{3, 9, 10, 11}, []int64{rows[0].Sequence, rows[1].Sequence, rows[2].Sequence, rows[3].Sequence})
+			require.Equal(
+				t,
+				[]int64{3, 9, 10, 11},
+				[]int64{rows[0].Sequence, rows[1].Sequence, rows[2].Sequence, rows[3].Sequence},
+			)
 
 			// ActiveClients reports this client, ReleaseUnattempted frees unattempted reservations,
 			// and Hit tolerates replica clock skew without locking out normal replicas.
@@ -295,7 +417,8 @@ func TestAdmissionLegacyMigration(t *testing.T) {
 			okHit, err = r.Hit(ctx, clientID, 499, 2)
 			require.NoError(t, err)
 			require.False(t, okHit)
-			// Behind-clock replica (498 vs stored 500) counts against stored bucket instead of locking out normal replicas.
+			// Behind-clock replica (498 vs stored 500) counts against stored bucket instead of
+			// locking out normal replicas.
 			okHit, err = r.Hit(ctx, clientID, 498, 3)
 			require.NoError(t, err)
 			require.True(t, okHit)
@@ -312,41 +435,67 @@ func TestFileAdmissionHeadCrashRecovery(t *testing.T) {
 	dir := t.TempDir()
 	r := openDriverRepo(t, "file", dir)
 	clientID := "crash-client"
-	_, res, err := r.Reserve(ctx, clientID, Run{ID: "run-1", Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"}, 5)
+	_, res, err := r.Reserve(
+		ctx,
+		clientID,
+		Run{ID: "run-1", Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"},
+		5,
+	)
 	require.NoError(t, err)
 	require.Equal(t, ReservationCreated, res)
-	_, res, err = r.Reserve(ctx, clientID, Run{ID: "run-2", Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"}, 5)
+	_, res, err = r.Reserve(
+		ctx,
+		clientID,
+		Run{ID: "run-2", Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"},
+		5,
+	)
 	require.NoError(t, err)
 	require.Equal(t, ReservationCreated, res)
 	require.NoError(t, r.Close(ctx))
 
 	// Corrupt head.json to simulate a crash before updating active/next_sequence.
 	headPath := dir + "/_consumers/admission/" + clientID + "/head.json"
-	require.NoError(t, os.WriteFile(headPath, []byte(`{"active":0,"next_sequence":1}`), 0600))
+	require.NoError(t, os.WriteFile(headPath, []byte(`{"active":0,"next_sequence":1}`), 0o600))
 
 	reopened := openDriverRepo(t, "file", dir)
 	// Active must be rebuilt to 2, so limit 2 returns Full.
-	_, res, err = reopened.Reserve(ctx, clientID, Run{ID: "run-3", Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"}, 2)
+	_, res, err = reopened.Reserve(
+		ctx,
+		clientID,
+		Run{ID: "run-3", Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"},
+		2,
+	)
 	require.NoError(t, err)
 	require.Equal(t, ReservationFull, res)
 	// NextSequence must be rebuilt to 3 (not colliding with 1 or 2).
-	r3, res, err := reopened.Reserve(ctx, clientID, Run{ID: "run-3", Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"}, 3)
+	r3, res, err := reopened.Reserve(
+		ctx,
+		clientID,
+		Run{ID: "run-3", Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"},
+		3,
+	)
 	require.NoError(t, err)
 	require.Equal(t, ReservationCreated, res)
 	require.Equal(t, int64(3), r3.Sequence)
 	require.NoError(t, reopened.Close(ctx))
 
-	// Deleting head.json entirely must also rebuild from existing run files (never reset sequence to 1).
+	// Deleting head.json entirely must also rebuild from existing run files (never reset sequence
+	// to 1).
 	require.NoError(t, os.Remove(headPath))
 	rebuilt := openDriverRepo(t, "file", dir)
-	r4, res, err := rebuilt.Reserve(ctx, clientID, Run{ID: "run-4", Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"}, 4)
+	r4, res, err := rebuilt.Reserve(
+		ctx,
+		clientID,
+		Run{ID: "run-4", Fingerprint: "fp", DefinitionID: "main", Version: 1, Status: "pending"},
+		4,
+	)
 	require.NoError(t, err)
 	require.Equal(t, ReservationCreated, res)
 	require.Equal(t, int64(4), r4.Sequence)
 
 	// Corrupt rate.json must fail closed instead of resetting rate counts.
 	ratePath := dir + "/_consumers/admission/" + clientID + "/rate.json"
-	require.NoError(t, os.WriteFile(ratePath, []byte(`{corrupt`), 0600))
+	require.NoError(t, os.WriteFile(ratePath, []byte(`{corrupt`), 0o600))
 	allowed, err := rebuilt.Hit(ctx, clientID, 1000, 10)
 	require.Error(t, err)
 	require.False(t, allowed)
@@ -391,7 +540,7 @@ func TestFileAdmissionReserveRecoversAfterHeadWriteFailure(t *testing.T) {
 	// 1. Make head.json unwritable so the run file lands but the head update fails.
 	head := filepath.Join(dir, "_consumers", "admission", "account", "head.json")
 	require.NoError(t, os.Rename(head, head+".original"))
-	require.NoError(t, os.Mkdir(head, 0700))
+	require.NoError(t, os.Mkdir(head, 0o700))
 	_, _, err = r.Reserve(ctx, "account", Run{ID: "first", Status: "pending"}, 1)
 	require.Error(t, err)
 	require.FileExists(t, filepath.Join(filepath.Dir(head), "runs", "first.json"))
@@ -419,14 +568,23 @@ func TestFileAdmissionReserveRecoversAfterHeadWriteFailure(t *testing.T) {
 	require.NotEqual(t, rows[0].Sequence, rows[1].Sequence)
 }
 
-// dropMongoClient removes a test account and its legacy ledger, so its active runs and old terminal rows do not
+// dropMongoClient removes a test account and its legacy ledger, so its active runs and old
+// terminal rows do not
 // change what later tests in the shared database see from ActiveClients and Prune.
 func dropMongoClient(m *mongoAdmissions, clientID string) {
 	ctx := context.Background()
 	_, _ = m.runs.DeleteMany(ctx, bson.M{"client_id": clientID})
 	_, _ = m.heads.DeleteOne(ctx, bson.M{"_id": clientID})
 	_, _ = m.migrations.DeleteOne(ctx, bson.M{"_id": clientID})
-	_, _ = m.collection.DeleteMany(ctx, bson.M{"$or": []bson.M{{"scope": "ledger_" + clientID}, {"_id": "ledger_" + clientID + "/head"}}})
+	_, _ = m.collection.DeleteMany(
+		ctx,
+		bson.M{
+			"$or": []bson.M{
+				{"scope": "ledger_" + clientID},
+				{"_id": "ledger_" + clientID + "/head"},
+			},
+		},
+	)
 }
 
 // A migrator that read the legacy ledger before another one published the head must not
@@ -439,7 +597,15 @@ func TestMongoAdmissionLateMigratorCannotRestoreReleasedRun(t *testing.T) {
 	t.Cleanup(func() { dropMongoClient(m, clientID) })
 	createdAt := time.Now().UTC().Add(-time.Hour).Truncate(time.Millisecond)
 	legacy := NewLedger()
-	legacy.Runs["run-a"] = Run{ID: "run-a", Fingerprint: "fp-a", DefinitionID: "main", Version: 1, Sequence: 1, Status: "pending", CreatedAt: createdAt}
+	legacy.Runs["run-a"] = Run{
+		ID:           "run-a",
+		Fingerprint:  "fp-a",
+		DefinitionID: "main",
+		Version:      1,
+		Sequence:     1,
+		Status:       "pending",
+		CreatedAt:    createdAt,
+	}
 	ok, err := r.Swap(ctx, "ledger_"+clientID, -1, legacy)
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -460,7 +626,12 @@ func TestMongoAdmissionLateMigratorCannotRestoreReleasedRun(t *testing.T) {
 	_, found, err = r.Get(ctx, clientID, "run-a")
 	require.NoError(t, err)
 	require.False(t, found, "a released run came back")
-	_, res, err := r.Reserve(ctx, clientID, Run{ID: "run-b", Fingerprint: "fp-b", DefinitionID: "main", Version: 1, Status: "pending"}, 1)
+	_, res, err := r.Reserve(
+		ctx,
+		clientID,
+		Run{ID: "run-b", Fingerprint: "fp-b", DefinitionID: "main", Version: 1, Status: "pending"},
+		1,
+	)
 	require.NoError(t, err)
 	require.Equal(t, ReservationCreated, res)
 }
@@ -468,9 +639,14 @@ func TestMongoAdmissionLateMigratorCannotRestoreReleasedRun(t *testing.T) {
 // Replicas that migrate the same large legacy ledger at once converge on one complete copy.
 func TestMongoAdmissionConcurrentMigratorsConverge(t *testing.T) {
 	ctx := context.Background()
-	repos := []Repository{openDriverRepo(t, "mongodb", t.TempDir()), openDriverRepo(t, "mongodb", t.TempDir())}
+	repos := []Repository{
+		openDriverRepo(t, "mongodb", t.TempDir()),
+		openDriverRepo(t, "mongodb", t.TempDir()),
+	}
 	clientID := "concurrent-" + uuid.NewString()
-	t.Cleanup(func() { dropMongoClient(repos[0].(*repository).admissions.(*mongoAdmissions), clientID) })
+	t.Cleanup(
+		func() { dropMongoClient(repos[0].(*repository).admissions.(*mongoAdmissions), clientID) },
+	)
 	legacy := NewLedger()
 	active := 0
 	for i := 0; i < 2500; i++ {
@@ -479,7 +655,16 @@ func TestMongoAdmissionConcurrentMigratorsConverge(t *testing.T) {
 			status, active = "running", active+1
 		}
 		id := fmt.Sprintf("run-%04d", i)
-		legacy.Runs[id] = Run{ID: id, Fingerprint: "fp", DefinitionID: "main", Version: 1, Sequence: int64(i + 1), Status: status, TemporalRunID: "tr", CreatedAt: time.Now().UTC().Add(-time.Hour)}
+		legacy.Runs[id] = Run{
+			ID:            id,
+			Fingerprint:   "fp",
+			DefinitionID:  "main",
+			Version:       1,
+			Sequence:      int64(i + 1),
+			Status:        status,
+			TemporalRunID: "tr",
+			CreatedAt:     time.Now().UTC().Add(-time.Hour),
+		}
 	}
 	ok, err := repos[0].Swap(ctx, "ledger_"+clientID, -1, legacy)
 	require.NoError(t, err)
@@ -517,7 +702,8 @@ func TestAdmissionLegacyRateMigration(t *testing.T) {
 			ctx := t.Context()
 			minute := time.Now().Unix() / 60
 
-			// Case 1: Hit after Get with an exhausted legacy bucket rejects request 6 and resets next minute.
+			// Case 1: Hit after Get with an exhausted legacy bucket rejects request 6 and resets
+			// next minute.
 			idAfter := "rate-after-" + uuid.NewString()
 			seed := NewLedger()
 			seed.Minute = minute
@@ -593,10 +779,11 @@ func TestFileAdmissionInterruptedPruneCleansPayload(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, r.Close(ctx))
 
-	// Simulate an interrupted prune where tombstone exists and run file was removed before payload unlink.
+	// Simulate an interrupted prune where tombstone exists and run file was removed before payload
+	// unlink.
 	acc := filepath.Join(dir, "_consumers", "admission", "sample")
-	require.NoError(t, os.MkdirAll(filepath.Join(acc, "pruned"), 0700))
-	require.NoError(t, os.WriteFile(filepath.Join(acc, "pruned", "a"), nil, 0600))
+	require.NoError(t, os.MkdirAll(filepath.Join(acc, "pruned"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(acc, "pruned", "a"), nil, 0o600))
 	require.NoError(t, os.Remove(filepath.Join(acc, "runs", "a.json")))
 
 	fresh := openDriverRepo(t, "file", dir)
@@ -617,7 +804,7 @@ func TestFileAdmissionInterruptedPruneCleansPayload(t *testing.T) {
 	_, err = fresh.Swap(ctx, "payload_b", -1, map[string]string{"input": "b"})
 	require.NoError(t, err)
 	require.NoError(t, fresh.Close(ctx))
-	require.NoError(t, os.WriteFile(filepath.Join(acc, "pruned", "b"), nil, 0600))
+	require.NoError(t, os.WriteFile(filepath.Join(acc, "pruned", "b"), nil, 0o600))
 
 	fenced := openDriverRepo(t, "file", dir)
 	_, found, err := fenced.Get(ctx, "sample", "b")
@@ -643,8 +830,8 @@ func TestFileAdmissionLiveCacheAfterUnlinkFailure(t *testing.T) {
 		require.NoError(t, err)
 		payload := filepath.Join(dir, "_consumers", "payload_a.json")
 		fixture := filepath.Join(payload, "fixture")
-		require.NoError(t, os.MkdirAll(payload, 0700))
-		require.NoError(t, os.WriteFile(fixture, nil, 0600))
+		require.NoError(t, os.MkdirAll(payload, 0o700))
+		require.NoError(t, os.WriteFile(fixture, nil, 0o600))
 
 		_, err = repo.Prune(ctx, time.Now().Add(time.Hour), 100)
 		require.Error(t, err)
@@ -667,7 +854,8 @@ func TestFileAdmissionLiveCacheAfterUnlinkFailure(t *testing.T) {
 		_, err = repo.Prune(ctx, time.Now().Add(time.Hour), 100)
 		require.Error(t, err)
 
-		// Clearing the obstruction lets a later prune remove both the payload and leftover run file.
+		// Clearing the obstruction lets a later prune remove both the payload and leftover run
+		// file.
 		require.NoError(t, os.Remove(fixture))
 		_, err = repo.Prune(ctx, time.Now().Add(time.Hour), 100)
 		require.NoError(t, err)
@@ -689,9 +877,9 @@ func TestFileAdmissionLiveCacheAfterUnlinkFailure(t *testing.T) {
 
 		runPath := filepath.Join(dir, "_consumers", "admission", "sample", "runs", "b.json")
 		require.NoError(t, os.Remove(runPath))
-		require.NoError(t, os.MkdirAll(runPath, 0700))
+		require.NoError(t, os.MkdirAll(runPath, 0o700))
 		fixture := filepath.Join(runPath, "fixture")
-		require.NoError(t, os.WriteFile(fixture, nil, 0600))
+		require.NoError(t, os.WriteFile(fixture, nil, 0o600))
 
 		_, err = repo.Prune(ctx, time.Now().Add(time.Hour), 100)
 		require.Error(t, err)
@@ -710,7 +898,8 @@ func TestFileAdmissionLiveCacheAfterUnlinkFailure(t *testing.T) {
 		_, err = repo.Read(ctx, "payload_b", &payload)
 		require.ErrorIs(t, err, ErrNotFound)
 
-		// Retrying while obstructed still errors; clearing obstruction removes the leftover run entry.
+		// Retrying while obstructed still errors; clearing obstruction removes the leftover run
+		// entry.
 		_, err = repo.Prune(ctx, time.Now().Add(time.Hour), 100)
 		require.Error(t, err)
 		require.NoError(t, os.Remove(fixture))
@@ -725,12 +914,13 @@ func TestFileAdmissionLiveCacheAfterUnlinkFailure(t *testing.T) {
 func TestFileAdmissionPruneContinuesPastStuckPayload(t *testing.T) {
 	ctx, dir := t.Context(), t.TempDir()
 	r := openDriverRepo(t, "file", dir)
-	// 1. A payload that cannot be removed (a non-empty directory) fails the first prune after its tombstone.
+	// 1. A payload that cannot be removed (a non-empty directory) fails the first prune after its
+	// tombstone.
 	_, _, err := r.Reserve(ctx, "first-account", Run{ID: "first-run", Status: "completed"}, 1)
 	require.NoError(t, err)
 	stuck := filepath.Join(dir, "_consumers", "payload_first-run.json")
-	require.NoError(t, os.Mkdir(stuck, 0700))
-	require.NoError(t, os.WriteFile(filepath.Join(stuck, "obstruction"), nil, 0600))
+	require.NoError(t, os.Mkdir(stuck, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(stuck, "obstruction"), nil, 0o600))
 	cutoff := time.Now().Add(time.Hour)
 	_, err = r.Prune(ctx, cutoff, 100)
 	require.Error(t, err)
@@ -738,7 +928,8 @@ func TestFileAdmissionPruneContinuesPastStuckPayload(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, marked)
 
-	// 2. Later passes still prune other accounts, live and after reopening, and keep reporting the stuck file.
+	// 2. Later passes still prune other accounts, live and after reopening, and keep reporting the
+	// stuck file.
 	_, _, err = r.Reserve(ctx, "other-account", Run{ID: "other-run", Status: "completed"}, 1)
 	require.NoError(t, err)
 	_, _, err = r.Reserve(ctx, "third-account", Run{ID: "third-run", Status: "completed"}, 1)
@@ -751,7 +942,10 @@ func TestFileAdmissionPruneContinuesPastStuckPayload(t *testing.T) {
 	require.Error(t, err)
 	require.Zero(t, count)
 	for _, repo := range []Repository{r, reopened} {
-		for account, run := range map[string]string{"other-account": "other-run", "third-account": "third-run"} {
+		for account, run := range map[string]string{
+			"other-account": "other-run",
+			"third-account": "third-run",
+		} {
 			marked, err := repo.IsPruned(ctx, account, run)
 			require.NoError(t, err)
 			require.True(t, marked, account)
@@ -773,7 +967,7 @@ func TestFileAdmissionPruneAdvancesPastFailedMarkers(t *testing.T) {
 	for _, id := range []string{"a", "b"} {
 		_, _, err := r.Reserve(ctx, "first", Run{ID: id, Status: "completed"}, 2)
 		require.NoError(t, err)
-		require.NoError(t, os.MkdirAll(filepath.Join(blocked, id), 0700))
+		require.NoError(t, os.MkdirAll(filepath.Join(blocked, id), 0o700))
 	}
 	_, _, err := r.Reserve(ctx, "second", Run{ID: "later", Status: "completed"}, 1)
 	require.NoError(t, err)
@@ -817,20 +1011,36 @@ func TestFileAdmissionPruneSkipsBrokenAccount(t *testing.T) {
 	for _, id := range []string{"good-run", "shared-run"} {
 		_, _, err := r.Reserve(ctx, "good-account", Run{ID: id, Status: "completed"}, 2)
 		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(filepath.Join(consumers, "payload_"+id+".json"), []byte("{}"), 0600))
+		require.NoError(
+			t,
+			os.WriteFile(filepath.Join(consumers, "payload_"+id+".json"), []byte("{}"), 0o600),
+		)
 	}
 	// A corrupt run file makes one account fail to load. It still lists shared-run.
 	brokenRuns := filepath.Join(consumers, "admission", "broken-account", "runs")
-	require.NoError(t, os.MkdirAll(brokenRuns, 0700))
-	require.NoError(t, os.WriteFile(filepath.Join(brokenRuns, "shared-run.json"), []byte("{"), 0600))
-	require.NoError(t, os.WriteFile(filepath.Join(consumers, "admission", "broken-account", "head.json"), []byte("{}"), 0600))
+	require.NoError(t, os.MkdirAll(brokenRuns, 0o700))
+	require.NoError(
+		t,
+		os.WriteFile(filepath.Join(brokenRuns, "shared-run.json"), []byte("{"), 0o600),
+	)
+	require.NoError(
+		t,
+		os.WriteFile(
+			filepath.Join(consumers, "admission", "broken-account", "head.json"),
+			[]byte("{}"),
+			0o600,
+		),
+	)
 
 	// The healthy account is pruned in full; only the payload the broken account lists stays.
 	count, err := openDriverRepo(t, "file", dir).Prune(ctx, time.Now().Add(time.Hour), 100)
 	require.Error(t, err)
 	require.Equal(t, 2, count)
 	for _, id := range []string{"good-run", "shared-run"} {
-		require.NoFileExists(t, filepath.Join(consumers, "admission", "good-account", "runs", id+".json"))
+		require.NoFileExists(
+			t,
+			filepath.Join(consumers, "admission", "good-account", "runs", id+".json"),
+		)
 	}
 	require.NoFileExists(t, filepath.Join(consumers, "payload_good-run.json"))
 	require.FileExists(t, filepath.Join(consumers, "payload_shared-run.json"))
@@ -849,11 +1059,14 @@ func TestFileAdmissionPruneKeepsFilesWhenBrokenAccountIsUnlisted(t *testing.T) {
 	consumers := filepath.Join(dir, "_consumers")
 	_, _, err := r.Reserve(ctx, "good-account", Run{ID: "good-run", Status: "completed"}, 1)
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(consumers, "payload_good-run.json"), []byte("{}"), 0600))
+	require.NoError(
+		t,
+		os.WriteFile(filepath.Join(consumers, "payload_good-run.json"), []byte("{}"), 0o600),
+	)
 	// A runs path that is a file cannot be listed.
 	brokenDir := filepath.Join(consumers, "admission", "broken-account")
-	require.NoError(t, os.MkdirAll(brokenDir, 0700))
-	require.NoError(t, os.WriteFile(filepath.Join(brokenDir, "runs"), nil, 0600))
+	require.NoError(t, os.MkdirAll(brokenDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(brokenDir, "runs"), nil, 0o600))
 
 	_, err = openDriverRepo(t, "file", dir).Prune(ctx, time.Now().Add(time.Hour), 100)
 	require.Error(t, err)
@@ -867,5 +1080,8 @@ func TestFileAdmissionPruneKeepsFilesWhenBrokenAccountIsUnlisted(t *testing.T) {
 	_, err = openDriverRepo(t, "file", dir).Prune(ctx, time.Now().Add(time.Hour), 100)
 	require.NoError(t, err)
 	require.NoFileExists(t, filepath.Join(consumers, "payload_good-run.json"))
-	require.NoFileExists(t, filepath.Join(consumers, "admission", "good-account", "runs", "good-run.json"))
+	require.NoFileExists(
+		t,
+		filepath.Join(consumers, "admission", "good-account", "runs", "good-run.json"),
+	)
 }

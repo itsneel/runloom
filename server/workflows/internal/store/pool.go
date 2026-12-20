@@ -50,7 +50,8 @@ func (p *TeamPool) Acquire(ctx context.Context, team string) (Backend, error) {
 		if len(p.entries) >= p.limit {
 			oldest := ""
 			for id, candidate := range p.entries {
-				if candidate.users == 0 && (oldest == "" || candidate.touched.Before(p.entries[oldest].touched)) {
+				if candidate.users == 0 &&
+					(oldest == "" || candidate.touched.Before(p.entries[oldest].touched)) {
 					oldest = id
 				}
 			}

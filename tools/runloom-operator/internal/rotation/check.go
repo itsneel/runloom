@@ -32,7 +32,8 @@ type fleet struct {
 // hit a healthy replica while another still uses the old token.
 func (f fleet) confirm(bundles map[string][]byte) error {
 	const component = "app.kubernetes.io/component"
-	selector := "app.kubernetes.io/instance=" + f.release + "," + component + " in (auth,workflows,management,worker,webhook-worker)"
+	selector := "app.kubernetes.io/instance=" + f.release + "," + component + " in (auth," +
+		"workflows,management,worker,webhook-worker)"
 	pods, err := f.pods(selector)
 	if err != nil {
 		return err
@@ -53,7 +54,9 @@ func (f fleet) confirm(bundles map[string][]byte) error {
 				ready = true
 			}
 		}
-		if !ready || pod.Metadata.DeletionTimestamp != nil || net.ParseIP(pod.Status.PodIP) == nil || bundles[role] == nil {
+		if !ready || pod.Metadata.DeletionTimestamp != nil ||
+			net.ParseIP(pod.Status.PodIP) == nil ||
+			bundles[role] == nil {
 			return fmt.Errorf("rotation blocked: replica %s not ready", pod.Metadata.Name)
 		}
 		port := "8080"
@@ -61,7 +64,10 @@ func (f fleet) confirm(bundles map[string][]byte) error {
 			port = "8081"
 		}
 		if !f.matches(net.JoinHostPort(pod.Status.PodIP, port), role, bundles[role]) {
-			return fmt.Errorf("rotation blocked: replica %s has not confirmed credentials", pod.Metadata.Name)
+			return fmt.Errorf(
+				"rotation blocked: replica %s has not confirmed credentials",
+				pod.Metadata.Name,
+			)
 		}
 		seen[name] = true
 	}
@@ -85,7 +91,13 @@ func (f fleet) matches(addr, role string, bundle []byte) bool {
 		tr.TLSClientConfig.ServerName = f.prefix + "-" + role
 		scheme = "https"
 	}
-	client := http.Client{Transport: tr, Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := http.Client{
+		Transport: tr,
+		Timeout:   3 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 	req, err := http.NewRequest(http.MethodGet, scheme+"://"+addr+servicetoken.ProbePath, nil)
 	if err != nil {
 		return false
@@ -100,7 +112,8 @@ func (f fleet) matches(addr, role string, bundle []byte) bool {
 	}
 	defer res.Body.Close()
 	expected := servicetoken.Proof(sha256.Sum256(bundle), nonce)
-	return res.StatusCode == http.StatusNoContent && hmac.Equal([]byte(expected), []byte(res.Header.Get("X-Runloom-Proof")))
+	return res.StatusCode == http.StatusNoContent &&
+		hmac.Equal([]byte(expected), []byte(res.Header.Get("X-Runloom-Proof")))
 }
 
 func Run(action string, args []string) error {
@@ -128,7 +141,13 @@ func Run(action string, args []string) error {
 	if (p.rotateNow && p.retireNow) || ((p.rotateNow || p.retireNow) && p.bootstrap != "") {
 		return errors.New("conflicting rotation actions")
 	}
-	if flags.NArg() != 0 || p.prefix == "" || f.release == "" || strings.ContainsAny(p.prefix+f.release, " /?#,") || *interval > 36500 || *window < 1 || *interval <= *window || *grace < 1 || *grace >= 24*(*window) {
+	if flags.NArg() != 0 || p.prefix == "" || f.release == "" ||
+		strings.ContainsAny(p.prefix+f.release, " /?#,") ||
+		*interval > 36500 ||
+		*window < 1 ||
+		*interval <= *window ||
+		*grace < 1 ||
+		*grace >= 24*(*window) {
 		return errors.New("invalid service token rotation configuration")
 	}
 	p.due = time.Duration(*interval-*window) * 24 * time.Hour
@@ -148,7 +167,11 @@ func Run(action string, args []string) error {
 		if err != nil || !roots.AppendCertsFromPEM(ca) {
 			return errors.New("invalid rotation trust bundle")
 		}
-		f.clientTLS = &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: roots, Certificates: []tls.Certificate{pair}}
+		f.clientTLS = &tls.Config{
+			MinVersion:   tls.VersionTLS13,
+			RootCAs:      roots,
+			Certificates: []tls.Certificate{pair},
+		}
 	}
 	f.pods = k.Pods
 	f.prefix = p.prefix

@@ -2,8 +2,11 @@ package engine
 
 import (
 	"context"
+	"os"
+	"testing"
+	"time"
+
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/stretchr/testify/require"
 	enumspb "go.temporal.io/api/enums/v1"
 	historypb "go.temporal.io/api/history/v1"
@@ -11,26 +14,55 @@ import (
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
-	"os"
-	"testing"
-	"time"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
 func reviewInput() model.RunInput {
-	return model.RunInput{Definition: model.Definition{ID: "claims", Name: "Claims", Version: 1, Steps: []model.Step{{ID: "check", Type: "approval", ReviewGroup: "claims", ReviewEvidence: "Receipt", Prompt: "Approve?"}}}}
+	return model.RunInput{
+		Definition: model.Definition{
+			ID:      "claims",
+			Name:    "Claims",
+			Version: 1,
+			Steps: []model.Step{
+				{
+					ID:             "check",
+					Type:           "approval",
+					ReviewGroup:    "claims",
+					ReviewEvidence: "Receipt",
+					Prompt:         "Approve?",
+				},
+			},
+		},
+	}
 }
+
 func TestReviewClaimsAndExpiry(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	e := suite.NewTestWorkflowEnvironment()
 	completed := 0
 	send := func(delay time.Duration, actor, group, task, op string, want bool) {
 		e.RegisterDelayedCallback(func() {
-			cmd := model.ReviewCommand{Actor: actor, Group: group, TaskID: task, Operation: op, Reason: "Verified receipt"}
-			e.UpdateWorkflow("review-task", uuid.NewString(), &testsuite.TestUpdateCallback{OnReject: func(err error) { t.Error(err) }, OnComplete: func(v any, err error) {
-				require.NoError(t, err)
-				require.Equal(t, want, v.(model.ReviewResult).Applied)
-				completed++
-			}}, cmd)
+			cmd := model.ReviewCommand{
+				Actor:     actor,
+				Group:     group,
+				TaskID:    task,
+				Operation: op,
+				Reason:    "Verified receipt",
+			}
+			e.UpdateWorkflow(
+				"review-task",
+				uuid.NewString(),
+				&testsuite.TestUpdateCallback{
+					OnReject: func(err error) { t.Error(err) },
+					OnComplete: func(v any, err error) {
+						require.NoError(t, err)
+						require.Equal(t, want, v.(model.ReviewResult).Applied)
+						completed++
+					},
+				},
+				cmd,
+			)
 		}, delay)
 	}
 	send(time.Second, "a", "different", "check:1", "claim", false)
@@ -69,7 +101,8 @@ func TestReviewLogTimeoutAndLegacy(t *testing.T) {
 		var suite testsuite.WorkflowTestSuite
 		e := suite.NewTestWorkflowEnvironment()
 		if legacy {
-			e.OnGetVersion("review-activity-v1", workflow.DefaultVersion, 1).Return(workflow.DefaultVersion)
+			e.OnGetVersion("review-activity-v1", workflow.DefaultVersion, 1).
+				Return(workflow.DefaultVersion)
 		}
 		input := reviewInput()
 		seconds := 10
@@ -108,9 +141,17 @@ func testReviewLiveWorker(t *testing.T, withDeadline bool) {
 	defer w.Stop()
 	input := reviewInput()
 	if withDeadline {
-		input.Definition.Steps[0].ReviewDeadline = &model.ReviewDeadline{DueSeconds: 3, EscalateTo: "leads"}
+		input.Definition.Steps[0].ReviewDeadline = &model.ReviewDeadline{
+			DueSeconds: 3,
+			EscalateTo: "leads",
+		}
 	}
-	run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{TaskQueue: queue}, RunloomWorkflow, input)
+	run, err := c.ExecuteWorkflow(
+		ctx,
+		client.StartWorkflowOptions{TaskQueue: queue},
+		RunloomWorkflow,
+		input,
+	)
 	require.NoError(t, err)
 	var gate model.ApprovalGate
 	require.Eventually(t, func() bool {
@@ -127,7 +168,25 @@ func testReviewLiveWorker(t *testing.T, withDeadline bool) {
 	}, 8*time.Second, 100*time.Millisecond)
 	require.Equal(t, "Receipt", gate.Evidence)
 	update := func(id, op, actor string, want bool) {
-		h, err := c.UpdateWorkflow(ctx, client.UpdateWorkflowOptions{WorkflowID: run.GetID(), RunID: run.GetRunID(), UpdateID: id, UpdateName: "review-task", Args: []any{model.ReviewCommand{TaskID: gate.TaskID, Group: gate.Group, Actor: actor, Operation: op, Reason: "Verified receipt"}}, WaitForStage: client.WorkflowUpdateStageCompleted})
+		h, err := c.UpdateWorkflow(
+			ctx,
+			client.UpdateWorkflowOptions{
+				WorkflowID: run.GetID(),
+				RunID:      run.GetRunID(),
+				UpdateID:   id,
+				UpdateName: "review-task",
+				Args: []any{
+					model.ReviewCommand{
+						TaskID:    gate.TaskID,
+						Group:     gate.Group,
+						Actor:     actor,
+						Operation: op,
+						Reason:    "Verified receipt",
+					},
+				},
+				WaitForStage: client.WorkflowUpdateStageCompleted,
+			},
+		)
 		require.NoError(t, err)
 		var result model.ReviewResult
 		require.NoError(t, h.Get(ctx, &result))
@@ -139,7 +198,8 @@ func testReviewLiveWorker(t *testing.T, withDeadline bool) {
 		require.Eventually(t, func() bool {
 			result, err := c.QueryWorkflow(ctx, run.GetID(), run.GetRunID(), "status")
 			var state model.RunState
-			return err == nil && result.Get(&state) == nil && state.WaitingApproval != nil && state.WaitingApproval.Group == "leads"
+			return err == nil && result.Get(&state) == nil && state.WaitingApproval != nil &&
+				state.WaitingApproval.Group == "leads"
 		}, 8*time.Second, 100*time.Millisecond)
 		update("stale", "approve", "one", false)
 		gate.Group = "leads"
@@ -164,7 +224,13 @@ func testReviewLiveWorker(t *testing.T, withDeadline bool) {
 		require.Equal(t, []string{"open", "claim", "approve"}, actions)
 	}
 	history := &historypb.History{}
-	events := c.GetWorkflowHistory(ctx, run.GetID(), run.GetRunID(), false, enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+	events := c.GetWorkflowHistory(
+		ctx,
+		run.GetID(),
+		run.GetRunID(),
+		false,
+		enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT,
+	)
 	for events.HasNext() {
 		event, err := events.Next()
 		require.NoError(t, err)

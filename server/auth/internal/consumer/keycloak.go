@@ -28,9 +28,16 @@ type Keycloak struct {
 }
 
 var (
-	errProvisionerAuth       = errors.New("Keycloak rejected the Runloom provisioner credential; verify the mounted secret and client ID")
-	errProvisionerForbidden  = errors.New("Keycloak denied the Runloom provisioner access; verify its realm-management client roles")
-	errProvisionerCredential = errors.New("Auth could not read the Runloom provisioner credential; verify its mounted secret")
+	errProvisionerAuth = errors.New(
+		"Keycloak rejected the Runloom provisioner credential; verify the mounted " +
+			"secret and client ID",
+	)
+	errProvisionerForbidden = errors.New(
+		"Keycloak denied the Runloom provisioner access; verify its realm-management client roles",
+	)
+	errProvisionerCredential = errors.New(
+		"Auth could not read the Runloom provisioner credential; verify its mounted secret",
+	)
 )
 
 type providerStatus int
@@ -50,7 +57,11 @@ func (s provisioningStage) Unwrap() error { return s.cause }
 type missingScope string
 
 func (s missingScope) Error() string {
-	return fmt.Sprintf("Keycloak is missing the %q client scope; ask the operator to synchronize the Runloom scopes", string(s))
+	return fmt.Sprintf(
+		"Keycloak is missing the %q client scope; ask the operator to synchronize the "+
+			"Runloom scopes",
+		string(s),
+	)
 }
 
 // Only return diagnostics derived from known configuration or HTTP status.
@@ -69,7 +80,11 @@ func ProvisioningDetail(err error) string {
 	if errors.As(err, &status) {
 		return prefix + status.Error()
 	}
-	for _, known := range []error{errProvisionerAuth, errProvisionerForbidden, errProvisionerCredential} {
+	for _, known := range []error{
+		errProvisionerAuth,
+		errProvisionerForbidden,
+		errProvisionerCredential,
+	} {
 		if errors.Is(err, known) {
 			return prefix + known.Error()
 		}
@@ -81,15 +96,35 @@ func (k *Keycloak) httpClient() *http.Client {
 	if k.HTTP != nil {
 		return k.HTTP
 	}
-	return &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return &http.Client{
+		Timeout: 8 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 }
+
 func (k *Keycloak) token(ctx context.Context) (string, error) {
 	raw, err := os.ReadFile(k.SecretFile)
 	if err != nil {
 		return "", errProvisionerCredential
 	}
-	form := url.Values{"grant_type": {"client_credentials"}, "client_id": {k.ClientID}, "client_secret": {strings.TrimSpace(string(raw))}}
-	req, err := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(k.BaseURL, "/")+"/realms/"+url.PathEscape(k.Realm)+"/protocol/openid-connect/token", strings.NewReader(form.Encode()))
+	form := url.Values{
+		"grant_type":    {"client_credentials"},
+		"client_id":     {k.ClientID},
+		"client_secret": {strings.TrimSpace(string(raw))},
+	}
+	req, err := http.NewRequestWithContext(
+		ctx,
+		"POST",
+		strings.TrimRight(
+			k.BaseURL,
+			"/",
+		)+"/realms/"+url.PathEscape(
+			k.Realm,
+		)+"/protocol/openid-connect/token",
+		strings.NewReader(form.Encode()),
+	)
 	if err != nil {
 		return "", fmt.Errorf("invalid identity configuration")
 	}
@@ -105,19 +140,31 @@ func (k *Keycloak) token(ctx context.Context) (string, error) {
 	if resp.StatusCode == 400 || resp.StatusCode == 401 || resp.StatusCode == 403 {
 		return "", errProvisionerAuth
 	}
-	if resp.StatusCode != 200 || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result) != nil || result.AccessToken == "" {
+	if resp.StatusCode != 200 ||
+		json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result) != nil ||
+		result.AccessToken == "" {
 		return "", fmt.Errorf("identity provisioning authentication failed")
 	}
 	return result.AccessToken, nil
 }
-func (k *Keycloak) call(ctx context.Context, method, path string, body any, out any) (http.Header, error) {
+
+func (k *Keycloak) call(
+	ctx context.Context,
+	method, path string,
+	body, out any,
+) (http.Header, error) {
 	token, err := k.token(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return k.authorizedCall(ctx, token, method, path, body, out)
 }
-func (k *Keycloak) authorizedCall(ctx context.Context, token, method, path string, body, out any) (http.Header, error) {
+
+func (k *Keycloak) authorizedCall(
+	ctx context.Context,
+	token, method, path string,
+	body, out any,
+) (http.Header, error) {
 	var err error
 	var data []byte
 	if body != nil {
@@ -126,7 +173,12 @@ func (k *Keycloak) authorizedCall(ctx context.Context, token, method, path strin
 			return nil, err
 		}
 	}
-	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(k.BaseURL, "/")+"/admin/realms/"+url.PathEscape(k.Realm)+path, bytes.NewReader(data))
+	req, err := http.NewRequestWithContext(
+		ctx,
+		method,
+		strings.TrimRight(k.BaseURL, "/")+"/admin/realms/"+url.PathEscape(k.Realm)+path,
+		bytes.NewReader(data),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("invalid identity configuration")
 	}
@@ -151,13 +203,44 @@ func (k *Keycloak) authorizedCall(ctx context.Context, token, method, path strin
 	}
 	return resp.Header, nil
 }
+
 func (k *Keycloak) mappers(generation string) []map[string]any {
 	hard := func(name, value string) map[string]any {
-		return map[string]any{"name": name, "protocol": "openid-connect", "protocolMapper": "oidc-hardcoded-claim-mapper", "config": map[string]string{"claim.name": name, "claim.value": value, "jsonType.label": "String", "access.token.claim": "true", "id.token.claim": "false", "userinfo.token.claim": "false"}}
+		return map[string]any{
+			"name":           name,
+			"protocol":       "openid-connect",
+			"protocolMapper": "oidc-hardcoded-claim-mapper",
+			"config": map[string]string{
+				"claim.name":           name,
+				"claim.value":          value,
+				"jsonType.label":       "String",
+				"access.token.claim":   "true",
+				"id.token.claim":       "false",
+				"userinfo.token.claim": "false",
+			},
+		}
 	}
-	return []map[string]any{{"name": "execution-audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "config": map[string]string{"included.custom.audience": k.Audience, "access.token.claim": "true", "id.token.claim": "false"}}, hard("runloom_identity", "service_account"), hard("runloom_generation", generation)}
+	return []map[string]any{
+		{
+			"name":           "execution-audience",
+			"protocol":       "openid-connect",
+			"protocolMapper": "oidc-audience-mapper",
+			"config": map[string]string{
+				"included.custom.audience": k.Audience,
+				"access.token.claim":       "true",
+				"id.token.claim":           "false",
+			},
+		},
+		hard("runloom_identity", "service_account"),
+		hard("runloom_generation", generation),
+	}
 }
-func (k *Keycloak) Create(ctx context.Context, id, generation, secret string, scopes []string) (string, string, error) {
+
+func (k *Keycloak) Create(
+	ctx context.Context,
+	id, generation, secret string,
+	scopes []string,
+) (string, string, error) {
 	// Scopes are created by the operator, not by arbitrary consumer requests.
 	token, err := k.token(ctx)
 	if err != nil {
@@ -166,7 +249,14 @@ func (k *Keycloak) Create(ctx context.Context, id, generation, secret string, sc
 	var available []struct {
 		Name string `json:"name"`
 	}
-	if _, err := k.authorizedCall(ctx, token, "GET", "/client-scopes", nil, &available); err != nil {
+	if _, err := k.authorizedCall(
+		ctx,
+		token,
+		"GET",
+		"/client-scopes",
+		nil,
+		&available,
+	); err != nil {
 		return "", "", provisioningStage{"List realm client scopes", err}
 	}
 	for _, scope := range scopes {
@@ -180,7 +270,26 @@ func (k *Keycloak) Create(ctx context.Context, id, generation, secret string, sc
 			return "", "", missingScope(scope)
 		}
 	}
-	body := map[string]any{"clientId": id, "enabled": true, "protocol": "openid-connect", "publicClient": false, "clientAuthenticatorType": "client-secret", "secret": secret, "serviceAccountsEnabled": true, "standardFlowEnabled": false, "implicitFlowEnabled": false, "directAccessGrantsEnabled": false, "fullScopeAllowed": false, "defaultClientScopes": append([]string{"basic"}, scopes...), "optionalClientScopes": []string{}, "protocolMappers": k.mappers(generation), "attributes": map[string]string{"access.token.lifespan": "300", "client_credentials.use_refresh_token": "false"}}
+	body := map[string]any{
+		"clientId":                  id,
+		"enabled":                   true,
+		"protocol":                  "openid-connect",
+		"publicClient":              false,
+		"clientAuthenticatorType":   "client-secret",
+		"secret":                    secret,
+		"serviceAccountsEnabled":    true,
+		"standardFlowEnabled":       false,
+		"implicitFlowEnabled":       false,
+		"directAccessGrantsEnabled": false,
+		"fullScopeAllowed":          false,
+		"defaultClientScopes":       append([]string{"basic"}, scopes...),
+		"optionalClientScopes":      []string{},
+		"protocolMappers":           k.mappers(generation),
+		"attributes": map[string]string{
+			"access.token.lifespan":                "300",
+			"client_credentials.use_refresh_token": "false",
+		},
+	}
 	headers, err := k.authorizedCall(ctx, token, "POST", "/clients", body, nil)
 	if err != nil {
 		return "", "", provisioningStage{"Create Keycloak client", err}
@@ -194,7 +303,14 @@ func (k *Keycloak) Create(ctx context.Context, id, generation, secret string, sc
 	var user struct {
 		ID string `json:"id"`
 	}
-	_, err = k.authorizedCall(ctx, token, "GET", "/clients/"+url.PathEscape(providerID)+"/service-account-user", nil, &user)
+	_, err = k.authorizedCall(
+		ctx,
+		token,
+		"GET",
+		"/clients/"+url.PathEscape(providerID)+"/service-account-user",
+		nil,
+		&user,
+	)
 	if err != nil {
 		return providerID, "", provisioningStage{"Read service-account identity", err}
 	}
@@ -203,9 +319,20 @@ func (k *Keycloak) Create(ctx context.Context, id, generation, secret string, sc
 	}
 	return providerID, user.ID, nil
 }
-func (k *Keycloak) Rotate(ctx context.Context, id, generation, secret string, scopes []string) error {
+
+func (k *Keycloak) Rotate(
+	ctx context.Context,
+	id, generation, secret string,
+	scopes []string,
+) error {
 	path := "/clients/" + url.PathEscape(id)
-	if _, err := k.call(ctx, "PUT", path, map[string]any{"secret": secret, "enabled": true}, nil); err != nil {
+	if _, err := k.call(
+		ctx,
+		"PUT",
+		path,
+		map[string]any{"secret": secret, "enabled": true},
+		nil,
+	); err != nil {
 		return err
 	}
 	var mappers []map[string]any
@@ -220,13 +347,26 @@ func (k *Keycloak) Rotate(ctx context.Context, id, generation, secret string, sc
 			}
 			replacement := k.mappers(generation)[2]
 			replacement["id"] = mapperID
-			_, err := k.call(ctx, "PUT", path+"/protocol-mappers/models/"+url.PathEscape(mapperID), replacement, nil)
+			_, err := k.call(
+				ctx,
+				"PUT",
+				path+"/protocol-mappers/models/"+url.PathEscape(mapperID),
+				replacement,
+				nil,
+			)
 			return err
 		}
 	}
 	return fmt.Errorf("identity generation mapper missing")
 }
+
 func (k *Keycloak) Disable(ctx context.Context, id string) error {
-	_, err := k.call(ctx, "PUT", "/clients/"+url.PathEscape(id), map[string]any{"enabled": false}, nil)
+	_, err := k.call(
+		ctx,
+		"PUT",
+		"/clients/"+url.PathEscape(id),
+		map[string]any{"enabled": false},
+		nil,
+	)
 	return err
 }

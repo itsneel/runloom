@@ -69,7 +69,13 @@ func (g *Gateway) systemWorkflows(w http.ResponseWriter, r *http.Request) {
 		var before, since *time.Time
 		window := r.URL.Query().Get("window")
 		if window != "all" {
-			duration, valid := map[string]time.Duration{"": time.Hour, "1h": time.Hour, "6h": 6 * time.Hour, "24h": 24 * time.Hour, "7d": 7 * 24 * time.Hour}[window]
+			duration, valid := map[string]time.Duration{
+				"":    time.Hour,
+				"1h":  time.Hour,
+				"6h":  6 * time.Hour,
+				"24h": 24 * time.Hour,
+				"7d":  7 * 24 * time.Hour,
+			}[window]
 			if !valid {
 				writeError(w, 400, fmt.Errorf("invalid history window"))
 				return
@@ -90,7 +96,11 @@ func (g *Gateway) systemWorkflows(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			var history systemHistory
-			err := g.SystemWorkflows(ctx, SystemQuery{Org: id, Team: team, History: true, Before: before, Since: since}, &history)
+			err := g.SystemWorkflows(
+				ctx,
+				SystemQuery{Org: id, Team: team, History: true, Before: before, Since: since},
+				&history,
+			)
 			if errors.Is(err, store.ErrNotFound) {
 				break
 			}
@@ -169,5 +179,15 @@ func (g *Gateway) systemWorkflows(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, fmt.Errorf("system workflows unavailable"))
 		return
 	}
-	writeJSON(w, 200, map[string]any{"items": result, "offset": offset, "limit": limit, "total_teams": total, "unavailable": unavailable})
+	writeJSON(
+		w,
+		200,
+		map[string]any{
+			"items":       result,
+			"offset":      offset,
+			"limit":       limit,
+			"total_teams": total,
+			"unavailable": unavailable,
+		},
+	)
 }

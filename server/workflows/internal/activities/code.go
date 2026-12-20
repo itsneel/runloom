@@ -4,9 +4,10 @@ import (
 	"context"
 	"errors"
 
+	"go.temporal.io/sdk/temporal"
+
 	"github.com/itsneel/runloom/workflows/internal/codeexec"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"go.temporal.io/sdk/temporal"
 )
 
 func Code(ctx context.Context, input model.CodeActivityInput) (any, error) {

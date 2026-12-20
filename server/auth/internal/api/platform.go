@@ -33,12 +33,25 @@ func (g *Gateway) registerPlatformRoutes() {
 	g.management.HandleFunc("GET /api/v1/platform/system-workflows/{team}/runs", g.systemWorkflows)
 	g.management.HandleFunc("GET /api/v1/platform/organization-settings", g.organizationSettings)
 	g.management.HandleFunc("PUT /api/v1/platform/organization-settings", g.organizationSettings)
-	g.management.HandleFunc("GET /api/v1/platform/organizations/{org}/child-limit", g.organizationChildLimit)
-	g.management.HandleFunc("PUT /api/v1/platform/organizations/{org}/child-limit", g.organizationChildLimit)
-	g.management.HandleFunc("DELETE /api/v1/platform/organizations/{org}/child-limit", g.organizationChildLimit)
+	g.management.HandleFunc(
+		"GET /api/v1/platform/organizations/{org}/child-limit",
+		g.organizationChildLimit,
+	)
+	g.management.HandleFunc(
+		"PUT /api/v1/platform/organizations/{org}/child-limit",
+		g.organizationChildLimit,
+	)
+	g.management.HandleFunc(
+		"DELETE /api/v1/platform/organizations/{org}/child-limit",
+		g.organizationChildLimit,
+	)
 }
 
-func (g *Gateway) platformState(w http.ResponseWriter, r *http.Request, permission string) (access.State, bool) {
+func (g *Gateway) platformState(
+	w http.ResponseWriter,
+	r *http.Request,
+	permission string,
+) (access.State, bool) {
 	// No role cache: revocation takes effect on the next request.
 	s, _, err := g.Directory.Repo.Module("identity").ReadOwned(r.Context())
 	if err != nil {
@@ -103,7 +116,16 @@ func platformPage[T any](w http.ResponseWriter, r *http.Request, items []T) {
 	if end > total {
 		end = total
 	}
-	writeJSON(w, 200, map[string]any{"items": items[offset:end], "total": total, "offset": offset, "limit": limit})
+	writeJSON(
+		w,
+		200,
+		map[string]any{
+			"items":  items[offset:end],
+			"total":  total,
+			"offset": offset,
+			"limit":  limit,
+		},
+	)
 }
 
 func (g *Gateway) platformOrganizations(w http.ResponseWriter, r *http.Request) {
@@ -128,7 +150,14 @@ func (g *Gateway) platformOrganizations(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	for _, org := range s.Orgs {
-		item := metadata{ID: org.ID, Name: org.Name, Teams: len(org.Teams), Members: len(org.Members), ParentID: org.ParentID, Children: counts[org.ID]}
+		item := metadata{
+			ID:       org.ID,
+			Name:     org.Name,
+			Teams:    len(org.Teams),
+			Members:  len(org.Members),
+			ParentID: org.ParentID,
+			Children: counts[org.ID],
+		}
 		if org.ParentID == "" {
 			policy, _ := access.ChildOrganizationPolicy(s, org.ID)
 			item.ChildLimit = &policy
@@ -169,7 +198,13 @@ func (g *Gateway) platformSetRole(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, err)
 		return
 	}
-	if err := g.Directory.SetPlatformRole(r.Context(), principal(r), input.Email, input.Role, input.Reason); err != nil {
+	if err := g.Directory.SetPlatformRole(
+		r.Context(),
+		principal(r),
+		input.Email,
+		input.Role,
+		input.Reason,
+	); err != nil {
 		accessError(w, err)
 		return
 	}
@@ -192,9 +227,15 @@ func (g *Gateway) platformHealth(w http.ResponseWriter, r *http.Request) {
 	if _, ok := g.platformState(w, r, "platform.health.read"); !ok {
 		return
 	}
-	items := []ServiceStatus{{Service: "auth", Status: "healthy", Detail: "Identity database responded"}}
+	items := []ServiceStatus{
+		{Service: "auth", Status: "healthy", Detail: "Identity database responded"},
+	}
 	if g.PlatformHealth != nil {
 		items = append(items, g.PlatformHealth(r.Context())...)
 	}
-	writeJSON(w, 200, map[string]any{"items": items, "checked_at": time.Now().UTC().Format(time.RFC3339Nano)})
+	writeJSON(
+		w,
+		200,
+		map[string]any{"items": items, "checked_at": time.Now().UTC().Format(time.RFC3339Nano)},
+	)
 }

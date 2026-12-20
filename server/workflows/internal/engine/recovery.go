@@ -6,14 +6,20 @@ import (
 	"maps"
 	"time"
 
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/workflow"
+
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/runfailure"
-	"go.temporal.io/sdk/temporal"
-	"go.temporal.io/sdk/workflow"
 )
 
-func (r *interpreter) executeGuard(ctx workflow.Context, step model.Step, values *definition.Context, track bool) (any, error) {
+func (r *interpreter) executeGuard(
+	ctx workflow.Context,
+	step model.Step,
+	values *definition.Context,
+	track bool,
+) (any, error) {
 	if len(step.Branches) != 2 {
 		return nil, fmt.Errorf("failure handler requires body and on_error paths")
 	}
@@ -39,26 +45,47 @@ func (r *interpreter) executeGuard(ctx workflow.Context, step model.Step, values
 	recovery := *values
 	recovery.Failure = map[string]any{"type": kind}
 	// Both paths appear in the node trace. Preserve the first failure even if notifying also fails.
-	if cleanupErr := r.executeSteps(ctx, step.Branches[1].Steps, &recovery, track); cleanupErr != nil {
+	if cleanupErr := r.executeSteps(
+		ctx,
+		step.Branches[1].Steps,
+		&recovery,
+		track,
+	); cleanupErr != nil {
 		workflow.GetLogger(ctx).Warn("Workflow failure handler also failed", "guard", step.ID)
 	}
 	return nil, err
 }
 
-func (r *interpreter) executeRepeat(ctx workflow.Context, step model.Step, values *definition.Context) (any, error) {
+func (r *interpreter) executeRepeat(
+	ctx workflow.Context,
+	step model.Step,
+	values *definition.Context,
+) (any, error) {
 	c := step.Repeat
 	if c == nil || len(step.Branches) != 1 {
 		return nil, fmt.Errorf("invalid Repeat until configuration")
 	}
 	resolvedCtx := values.Value()
-	maxIterations, maxExpr, err := definition.ResolveRepeatBound(c.MaxIterations, resolvedCtx, 1, 100, false)
+	maxIterations, maxExpr, err := definition.ResolveRepeatBound(
+		c.MaxIterations,
+		resolvedCtx,
+		1,
+		100,
+		false,
+	)
 	if err != nil {
 		if errors.Is(err, definition.ErrRepeatBound) {
 			return nil, temporal.NewNonRetryableApplicationError(err.Error(), "IterationLimit", nil)
 		}
 		return nil, err
 	}
-	waitSeconds, waitExpr, err := definition.ResolveRepeatBound(c.WaitSeconds, resolvedCtx, 0, 86400, true)
+	waitSeconds, waitExpr, err := definition.ResolveRepeatBound(
+		c.WaitSeconds,
+		resolvedCtx,
+		0,
+		86400,
+		true,
+	)
 	if err != nil {
 		if errors.Is(err, definition.ErrRepeatBound) {
 			return nil, temporal.NewNonRetryableApplicationError(err.Error(), "IterationLimit", nil)
@@ -66,11 +93,18 @@ func (r *interpreter) executeRepeat(ctx workflow.Context, step model.Step, value
 		return nil, err
 	}
 	if maxExpr || waitExpr {
-		r.recordInput(ctx, map[string]any{"max_iterations": maxIterations, "wait_seconds": waitSeconds})
+		r.recordInput(
+			ctx,
+			map[string]any{"max_iterations": maxIterations, "wait_seconds": waitSeconds},
+		)
 	}
 	body := step.Branches[0].Steps
 	if countIterationSteps(body)*maxIterations > 1000 {
-		return nil, temporal.NewNonRetryableApplicationError("Repeat until exceeds 1000 body-node executions", "IterationLimit", nil)
+		return nil, temporal.NewNonRetryableApplicationError(
+			"Repeat until exceeds 1000 body-node executions",
+			"IterationLimit",
+			nil,
+		)
 	}
 	for i := 0; i < maxIterations; i++ {
 		child := *r
@@ -99,5 +133,9 @@ func (r *interpreter) executeRepeat(ctx workflow.Context, step model.Step, value
 			}
 		}
 	}
-	return nil, temporal.NewNonRetryableApplicationError("Repeat until exhausted its maximum iterations", "IterationLimit", nil)
+	return nil, temporal.NewNonRetryableApplicationError(
+		"Repeat until exhausted its maximum iterations",
+		"IterationLimit",
+		nil,
+	)
 }

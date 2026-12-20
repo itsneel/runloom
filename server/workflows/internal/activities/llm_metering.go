@@ -5,21 +5,23 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/access"
-	"github.com/itsneel/runloom/workflows/internal/dbnode"
-	"github.com/itsneel/runloom/workflows/internal/knowledge"
 	"log"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/dbnode"
+	"github.com/itsneel/runloom/workflows/internal/knowledge"
+
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/budget"
-	"github.com/itsneel/runloom/workflows/internal/store"
-	"github.com/itsneel/runloom/workflows/internal/usage"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
+
+	"github.com/itsneel/runloom/workflows/internal/budget"
+	"github.com/itsneel/runloom/workflows/internal/store"
+	"github.com/itsneel/runloom/workflows/internal/usage"
 )
 
 type MeteredLLM struct {
@@ -44,19 +46,32 @@ func (a *MeteredLLM) Call(ctx context.Context, payload map[string]any) (map[stri
 	if raw, ok := payload["_runloom_search"]; ok {
 		sources, err := a.search(ctx, info.WorkflowExecution.ID, raw)
 		if err != nil {
-			return nil, temporal.NewNonRetryableApplicationError("vector retrieval failed, check connection, scope and dimensions", "VectorSearch", nil)
+			return nil, temporal.NewNonRetryableApplicationError(
+				"vector retrieval failed, check connection, scope and dimensions",
+				"VectorSearch",
+				nil,
+			)
 		}
 		payload["_runloom_sources"] = sources
 	}
-	output, err := callLLM(ctx, payload, func(ctx context.Context, model string) (func(llmObservation) bool, error) {
-		finish, err := a.begin(ctx, payload, model, info)
-		var appErr *temporal.ApplicationError
-		if err != nil && payload["_runloom_budget_v1"] == true && !errors.As(err, &appErr) {
-			d := budget.Unavailable("")
-			return nil, temporal.NewNonRetryableApplicationError(d.Message, budget.PauseError, nil, d)
-		}
-		return finish, err
-	})
+	output, err := callLLM(
+		ctx,
+		payload,
+		func(ctx context.Context, model string) (func(llmObservation) bool, error) {
+			finish, err := a.begin(ctx, payload, model, info)
+			var appErr *temporal.ApplicationError
+			if err != nil && payload["_runloom_budget_v1"] == true && !errors.As(err, &appErr) {
+				d := budget.Unavailable("")
+				return nil, temporal.NewNonRetryableApplicationError(
+					d.Message,
+					budget.PauseError,
+					nil,
+					d,
+				)
+			}
+			return finish, err
+		},
+	)
 	if sources, ok := payload["_runloom_sources"]; ok && output != nil {
 		output["sources"] = sources
 	}
@@ -68,15 +83,28 @@ func (a *MeteredLLM) Call(ctx context.Context, payload map[string]any) (map[stri
 	return output, err
 }
 
-func (a *MeteredLLM) begin(ctx context.Context, payload map[string]any, model string, info activity.Info) (func(llmObservation) bool, error) {
+func (a *MeteredLLM) begin(
+	ctx context.Context,
+	payload map[string]any,
+	model string,
+	info activity.Info,
+) (func(llmObservation) bool, error) {
 	id := info.WorkflowExecution.ID
 	if len(id) < 37 || id[36] != '-' {
-		return nil, temporal.NewNonRetryableApplicationError("LLM execution has no valid team identity", "InvalidTeam", nil)
+		return nil, temporal.NewNonRetryableApplicationError(
+			"LLM execution has no valid team identity",
+			"InvalidTeam",
+			nil,
+		)
 	}
 	team := id[:36]
 	parsed, err := uuid.Parse(team)
 	if err != nil || parsed.String() != team {
-		return nil, temporal.NewNonRetryableApplicationError("invalid LLM team identity", "InvalidTeam", nil)
+		return nil, temporal.NewNonRetryableApplicationError(
+			"invalid LLM team identity",
+			"InvalidTeam",
+			nil,
+		)
 	}
 	b, err := a.OpenTeam(ctx, team)
 	if err != nil {
@@ -111,26 +139,73 @@ func (a *MeteredLLM) begin(ctx context.Context, payload map[string]any, model st
 		if err != nil {
 			closeStore()
 			d := budget.Unavailable(project)
-			return nil, temporal.NewNonRetryableApplicationError(d.Message, budget.PauseError, nil, d)
+			return nil, temporal.NewNonRetryableApplicationError(
+				d.Message,
+				budget.PauseError,
+				nil,
+				d,
+			)
 		}
 		for _, d := range decisions {
 			a.logBudget(b, id, run.DefinitionID, step, d)
 			if d.Reason == "hard_limit_reached" {
 				closeStore()
-				return nil, temporal.NewNonRetryableApplicationError(d.Message, budget.PauseError, nil, d)
+				return nil, temporal.NewNonRetryableApplicationError(
+					d.Message,
+					budget.PauseError,
+					nil,
+					d,
+				)
 			}
 		}
 	}
-	entry := usage.Entry{ID: uuid.NewSHA1(uuid.NameSpaceOID, []byte(fmt.Sprintf("%s:%s:%s:%d", info.WorkflowNamespace, info.WorkflowExecution.RunID, info.ActivityID, info.Attempt))).String(), TeamID: team, WorkflowID: id, TemporalRunID: info.WorkflowExecution.RunID, Ancestors: ancestors, DefinitionID: run.DefinitionID, DefinitionVersion: run.DefinitionVersion, StepID: step, ActivityID: info.ActivityID, Attempt: info.Attempt, IsTest: run.TriggerType == "child_test" || run.TriggerType == "draft_test" || (run.State != nil && run.State.IsTest), Provider: a.Provider, RequestedModel: model, Model: model, StartedAt: started.Format(time.RFC3339Nano), Status: "pending", Accounting: "pending"}
+	entry := usage.Entry{
+		ID: uuid.NewSHA1(
+			uuid.NameSpaceOID,
+			[]byte(
+				fmt.Sprintf(
+					"%s:%s:%s:%d",
+					info.WorkflowNamespace,
+					info.WorkflowExecution.RunID,
+					info.ActivityID,
+					info.Attempt,
+				),
+			),
+		).
+			String(),
+		TeamID:            team,
+		WorkflowID:        id,
+		TemporalRunID:     info.WorkflowExecution.RunID,
+		Ancestors:         ancestors,
+		DefinitionID:      run.DefinitionID,
+		DefinitionVersion: run.DefinitionVersion,
+		StepID:            step,
+		ActivityID:        info.ActivityID,
+		Attempt:           info.Attempt,
+		IsTest: run.TriggerType == "child_test" || run.TriggerType == "draft_test" ||
+			(run.State != nil && run.State.IsTest),
+		Provider:       a.Provider,
+		RequestedModel: model,
+		Model:          model,
+		StartedAt:      started.Format(time.RFC3339Nano),
+		Status:         "pending",
+		Accounting:     "pending",
+	}
 	entry.ProjectID = project
 	created, err := b.BeginUsage(ctx, entry)
 	if err != nil {
 		closeStore()
-		return nil, fmt.Errorf("LLM accounting could not record request intent; provider was not called")
+		return nil, fmt.Errorf(
+			"LLM accounting could not record request intent; provider was not called",
+		)
 	}
 	if !created {
 		closeStore()
-		return nil, temporal.NewNonRetryableApplicationError("LLM attempt already recorded; not repeating a potentially paid request", "DuplicateLLMAttempt", nil)
+		return nil, temporal.NewNonRetryableApplicationError(
+			"LLM attempt already recorded; not repeating a potentially paid request",
+			"DuplicateLLMAttempt",
+			nil,
+		)
 	}
 	return func(observation llmObservation) bool {
 		defer closeStore()
@@ -151,20 +226,46 @@ func (a *MeteredLLM) begin(ctx context.Context, payload map[string]any, model st
 		writeCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		if err := b.FinishUsage(writeCtx, entry); err != nil {
-			log.Print("LLM usage completion could not be persisted; pending accounting needs reconciliation")
+			log.Print(
+				"LLM usage completion could not be persisted; pending accounting needs " +
+					"reconciliation",
+			)
 			return false
 		}
 		if observation.Decision != nil {
-			_, err := b.AppendAudit(store.AuditEvent{EventID: uuid.NewSHA1(uuid.NameSpaceOID, []byte(entry.ID+":decision")).String(), WorkflowID: id, DefinitionID: run.DefinitionID, StepID: step, EventType: "llm.decision_selected", Actor: "system:ai-decision", Payload: map[string]any{"usage_id": entry.ID, "activity_id": info.ActivityID, "attempt": info.Attempt, "decision": *observation.Decision}})
+			_, err := b.AppendAudit(
+				store.AuditEvent{
+					EventID: uuid.NewSHA1(uuid.NameSpaceOID, []byte(entry.ID+":decision")).
+						String(),
+					WorkflowID:   id,
+					DefinitionID: run.DefinitionID,
+					StepID:       step,
+					EventType:    "llm.decision_selected",
+					Actor:        "system:ai-decision",
+					Payload: map[string]any{
+						"usage_id":    entry.ID,
+						"activity_id": info.ActivityID,
+						"attempt":     info.Attempt,
+						"decision":    *observation.Decision,
+					},
+				},
+			)
 			if err != nil {
-				log.Print("Decision audit persistence unavailable; decision remains in Temporal history")
+				log.Print(
+					"Decision audit persistence unavailable; decision remains in Temporal history",
+				)
 			}
 		}
 		// Record threshold crossings even when this is the run's last LLM request.
 		// This check never retries or discards the provider's completed response.
 		if payload["_runloom_budget_v1"] == true {
 			checkCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-			_, decisions, checkErr := store.CheckLLMBudget(checkCtx, b, run.DefinitionID, time.Now().UTC())
+			_, decisions, checkErr := store.CheckLLMBudget(
+				checkCtx,
+				b,
+				run.DefinitionID,
+				time.Now().UTC(),
+			)
 			cancel()
 			if checkErr == nil {
 				for _, d := range decisions {
@@ -216,9 +317,27 @@ func (a *MeteredLLM) Check(ctx context.Context) (*budget.Decision, error) {
 }
 
 func (a *MeteredLLM) logBudget(b store.Audits, run, definition, step string, d budget.Decision) {
-	log.Printf("LLM budget policy event: reason=%s policy=%s project=%s workflow=%s", d.Reason, d.PolicyID, d.ProjectID, run)
-	if _, err := b.AppendAudit(store.AuditEvent{WorkflowID: run, DefinitionID: definition, StepID: step, EventType: "llm_budget." + d.Reason, Actor: "system:llm-budget", Payload: d}); err != nil {
-		log.Print("LLM budget audit persistence unavailable; consult worker logs and active budget checkpoints")
+	log.Printf(
+		"LLM budget policy event: reason=%s policy=%s project=%s workflow=%s",
+		d.Reason,
+		d.PolicyID,
+		d.ProjectID,
+		run,
+	)
+	if _, err := b.AppendAudit(
+		store.AuditEvent{
+			WorkflowID:   run,
+			DefinitionID: definition,
+			StepID:       step,
+			EventType:    "llm_budget." + d.Reason,
+			Actor:        "system:llm-budget",
+			Payload:      d,
+		},
+	); err != nil {
+		log.Print(
+			"LLM budget audit persistence unavailable; consult worker logs and active " +
+				"budget checkpoints",
+		)
 	}
 }
 
@@ -276,7 +395,8 @@ func (a *MeteredLLM) search(ctx context.Context, id string, raw any) ([]dbnode.P
 	}
 	b, err := json.Marshal(raw)
 	fail := errors.New("invalid vector query")
-	if err != nil || json.Unmarshal(b, &in) != nil || len(id) < 37 || id[36] != '-' || in.Query.Validate() != nil {
+	if err != nil || json.Unmarshal(b, &in) != nil || len(id) < 37 || id[36] != '-' ||
+		in.Query.Validate() != nil {
 		return nil, fail
 	}
 	team := id[:36]
@@ -285,7 +405,14 @@ func (a *MeteredLLM) search(ctx context.Context, id string, raw any) ([]dbnode.P
 		return nil, fail
 	}
 	if in.Query.Question != "" {
-		return knowledge.Retrieve(ctx, a.Vault, team, in.Query.ConnectionID, in.Question, in.Query.Limit)
+		return knowledge.Retrieve(
+			ctx,
+			a.Vault,
+			team,
+			in.Query.ConnectionID,
+			in.Question,
+			in.Query.Limit,
+		)
 	}
 	c, err := a.Vault.ResolveConnection(ctx, team, in.Query.ConnectionID)
 	if err != nil {

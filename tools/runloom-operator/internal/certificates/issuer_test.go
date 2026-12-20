@@ -29,6 +29,7 @@ func (m *memory) read(name string) (secret, error) {
 	err := json.Unmarshal(b, &copy)
 	return copy, err
 }
+
 func (m *memory) patch(name string, v secret) error {
 	if m.fail == name {
 		return errors.New("simulated interrupted job")
@@ -38,6 +39,7 @@ func (m *memory) patch(name string, v secret) error {
 	m.items[name] = v
 	return nil
 }
+
 func TestRotation(t *testing.T) {
 	s := &memory{items: map[string]secret{}}
 	p := policy{"demo", 150, 90, 30, []string{"auth", "workflows", "worker"}}
@@ -64,7 +66,8 @@ func TestRotation(t *testing.T) {
 	s.fail = ""
 	run(31)
 	both := s.items["demo-mtls-auth"].Data
-	if !bytes.Equal(original["tls.crt"], both["tls.crt"]) || bytes.Count(both["ca.crt"], []byte("BEGIN CERTIFICATE")) != 2 {
+	if !bytes.Equal(original["tls.crt"], both["tls.crt"]) ||
+		bytes.Count(both["ca.crt"], []byte("BEGIN CERTIFICATE")) != 2 {
 		t.Fatal("missing overlap")
 	}
 	run(32)
@@ -109,7 +112,7 @@ func TestMutualTLS(t *testing.T) {
 	}
 	mount := func(dir, role string) {
 		for k, v := range s.items["demo-mtls-"+role].Data {
-			if err := os.WriteFile(filepath.Join(dir, k), v, 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, k), v, 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -124,7 +127,12 @@ func TestMutualTLS(t *testing.T) {
 	}
 	addr := ln.Addr().String()
 	ln.Close()
-	srv := http.Server{Addr: addr, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })}
+	srv := http.Server{
+		Addr: addr,
+		Handler: http.HandlerFunc(
+			func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) },
+		),
+	}
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(&srv) }()
 	defer func() { srv.Close(); <-done }()
@@ -153,13 +161,19 @@ func TestMutualTLS(t *testing.T) {
 		cfg := &tls.Config{ServerName: server.Name, RootCAs: x509.NewCertPool()}
 		cfg.RootCAs.AddCert(roots.Leaf)
 		if withCert {
-			pair, err := tls.LoadX509KeyPair(filepath.Join(client.Dir, "tls.crt"), filepath.Join(client.Dir, "tls.key"))
+			pair, err := tls.LoadX509KeyPair(
+				filepath.Join(client.Dir, "tls.crt"),
+				filepath.Join(client.Dir, "tls.key"),
+			)
 			if err != nil {
 				t.Fatal(err)
 			}
 			cfg.Certificates = []tls.Certificate{pair}
 		}
-		c := http.Client{Transport: &http.Transport{TLSClientConfig: cfg, DisableKeepAlives: true}, Timeout: time.Second}
+		c := http.Client{
+			Transport: &http.Transport{TLSClientConfig: cfg, DisableKeepAlives: true},
+			Timeout:   time.Second,
+		}
 		r, _ := http.NewRequest("GET", "https://"+addr+"/internal/v1/test", nil)
 		r.Header.Set("X-Runloom-Service", role)
 		res, err := c.Do(r)
@@ -169,7 +183,8 @@ func TestMutualTLS(t *testing.T) {
 		res.Body.Close()
 		return res.StatusCode
 	}
-	if call("workflows", false) != 0 || call("auth", true) != 403 || call("workflows", true) != 204 {
+	if call("workflows", false) != 0 || call("auth", true) != 403 ||
+		call("workflows", true) != 204 {
 		t.Fatal("incorrect peer authentication")
 	}
 	s.items = map[string]secret{}

@@ -5,16 +5,18 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/protection"
-	"github.com/itsneel/runloom/workflows/internal/runfailure"
+	"strings"
+	"time"
+
 	enum "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
-	"strings"
-	"time"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/protection"
+	"github.com/itsneel/runloom/workflows/internal/runfailure"
 )
 
 const ReconcileName = "RunloomWebhookReconciliation"
@@ -24,15 +26,41 @@ func ScheduleID(team string) string { return "webhook-reconciliation-" + team }
 func EnsureSchedule(ctx context.Context, c client.Client, team string) error {
 	o := Settings()
 	name := ScheduleID(team)
-	_, err := c.ScheduleClient().Create(ctx, client.ScheduleOptions{ID: name, Spec: client.ScheduleSpec{Intervals: []client.ScheduleIntervalSpec{{Every: time.Duration(o.IntervalSeconds) * time.Second}}}, Overlap: enum.SCHEDULE_OVERLAP_POLICY_SKIP, Action: &client.ScheduleWorkflowAction{ID: name, Workflow: ReconcileName, TaskQueue: o.TaskQueue, Args: []any{team, time.Now().UTC()}}})
+	_, err := c.ScheduleClient().
+		Create(
+			ctx,
+			client.ScheduleOptions{
+				ID: name,
+				Spec: client.ScheduleSpec{
+					Intervals: []client.ScheduleIntervalSpec{
+						{Every: time.Duration(o.IntervalSeconds) * time.Second},
+					},
+				},
+				Overlap: enum.SCHEDULE_OVERLAP_POLICY_SKIP,
+				Action: &client.ScheduleWorkflowAction{
+					ID:        name,
+					Workflow:  ReconcileName,
+					TaskQueue: o.TaskQueue,
+					Args:      []any{team, time.Now().UTC()},
+				},
+			},
+		)
 	if err != nil && !errors.Is(err, temporal.ErrScheduleAlreadyRunning) {
 		return errors.New("cannot provision the Temporal webhook reconciliation schedule")
 	}
 	return nil
 }
+
 func Reconcile(ctx workflow.Context, team string, start time.Time) error {
-	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 10 * time.Minute, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 3}})
-	return workflow.ExecuteActivity(ctx, "hooks.sweep", team, start, workflow.Now(ctx)).Get(ctx, nil)
+	ctx = workflow.WithActivityOptions(
+		ctx,
+		workflow.ActivityOptions{
+			StartToCloseTimeout: 10 * time.Minute,
+			RetryPolicy:         &temporal.RetryPolicy{MaximumAttempts: 3},
+		},
+	)
+	return workflow.ExecuteActivity(ctx, "hooks.sweep", team, start, workflow.Now(ctx)).
+		Get(ctx, nil)
 }
 
 // SweepCounts describes closed workflow executions examined by the successful
@@ -45,14 +73,23 @@ type SweepCounts struct {
 
 // Existing workflows wait for hooks.sweep without decoding its result.
 // Returning only aggregate counts keeps the workflow command sequence unchanged.
-func (a *Activities) Sweep(ctx context.Context, team string, start, end time.Time) (SweepCounts, error) {
+func (a *Activities) Sweep(
+	ctx context.Context,
+	team string,
+	start, end time.Time,
+) (SweepCounts, error) {
 	var counts SweepCounts
 	err := a.sweep(ctx, team, start, end, &counts)
 	counts.Skipped = counts.Scanned - counts.Reconciled
 	return counts, err
 }
 
-func (a *Activities) sweep(ctx context.Context, team string, start, end time.Time, counts *SweepCounts) error {
+func (a *Activities) sweep(
+	ctx context.Context,
+	team string,
+	start, end time.Time,
+	counts *SweepCounts,
+) error {
 	if !Settings().Enabled {
 		return nil
 	}
@@ -76,7 +113,12 @@ func (a *Activities) sweep(ctx context.Context, team string, start, end time.Tim
 		return nil
 	}
 	// Overlap the visibility index. IDs and protected rows absorb duplicates.
-	q := fmt.Sprintf("CloseTime >= '%s' AND CloseTime < '%s' AND (WorkflowType STARTS_WITH 'RunloomWorkflow' OR WorkflowType STARTS_WITH 'RunloomDraftTestWorkflow')", last.Add(-2*time.Minute).UTC().Format(time.RFC3339Nano), end.UTC().Format(time.RFC3339Nano))
+	q := fmt.Sprintf(
+		"CloseTime >= '%s' AND CloseTime < '%s' AND (WorkflowType STARTS_WITH "+
+			"'RunloomWorkflow' OR WorkflowType STARTS_WITH 'RunloomDraftTestWorkflow')",
+		last.Add(-2*time.Minute).UTC().Format(time.RFC3339Nano),
+		end.UTC().Format(time.RFC3339Nano),
+	)
 	if strings.ContainsAny(team, "'\\") {
 		return errors.New("invalid webhook team")
 	}
@@ -91,7 +133,13 @@ func (a *Activities) sweep(ctx context.Context, team string, start, end time.Tim
 		}
 		for _, x := range page.Executions {
 			counts.Scanned++
-			if err = a.recoverRun(ctx, team, x.Execution.GetWorkflowId(), x.Execution.GetRunId(), counts); err != nil {
+			if err = a.recoverRun(
+				ctx,
+				team,
+				x.Execution.GetWorkflowId(),
+				x.Execution.GetRunId(),
+				counts,
+			); err != nil {
 				return err
 			}
 		}
@@ -109,10 +157,12 @@ func (a *Activities) sweep(ctx context.Context, team string, start, end time.Tim
 	_, err = repo.Swap(ctx, v, rows)
 	return err
 }
+
 func (a *Activities) Launch(ctx context.Context, j Job) error {
 	_, err := a.launch(ctx, j)
 	return err
 }
+
 func (a *Activities) launch(ctx context.Context, j Job) (bool, error) {
 	_, err := a.Client.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
 		ID: j.Key(), TaskQueue: Settings().TaskQueue,
@@ -125,7 +175,12 @@ func (a *Activities) launch(ctx context.Context, j Job) (bool, error) {
 	}
 	return err == nil, err
 }
-func (a *Activities) recoverRun(ctx context.Context, team, wid, rid string, counts *SweepCounts) error {
+
+func (a *Activities) recoverRun(
+	ctx context.Context,
+	team, wid, rid string,
+	counts *SweepCounts,
+) error {
 	reconciled := false
 	launch := func(j Job) error {
 		created, err := a.launch(ctx, j)
@@ -139,7 +194,13 @@ func (a *Activities) recoverRun(ctx context.Context, team, wid, rid string, coun
 	if err != nil {
 		return err
 	}
-	it := a.Client.GetWorkflowHistory(ctx, wid, rid, false, enum.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+	it := a.Client.GetWorkflowHistory(
+		ctx,
+		wid,
+		rid,
+		false,
+		enum.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT,
+	)
 	event := Event{Workflow: wid, Run: rid, Sequence: 1 << 52, Data: Fields{}}
 	var start time.Time
 	pending := map[string]Job{}
@@ -163,7 +224,8 @@ func (a *Activities) recoverRun(ctx context.Context, team, wid, rid string, coun
 			}
 			continue
 		}
-		if x := h.GetStartChildWorkflowExecutionInitiatedEventAttributes(); x != nil && x.WorkflowType.GetName() == DeliveryName {
+		if x := h.GetStartChildWorkflowExecutionInitiatedEventAttributes(); x != nil &&
+			x.WorkflowType.GetName() == DeliveryName {
 			var j Job
 			if err = dc.FromPayloads(x.Input, &j); err != nil {
 				return err
@@ -180,7 +242,10 @@ func (a *Activities) recoverRun(ctx context.Context, team, wid, rid string, coun
 		case enum.EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED:
 			event.Status = "completed"
 			var result model.RunResult
-			if err = dc.FromPayloads(h.GetWorkflowExecutionCompletedEventAttributes().Result, &result); err != nil {
+			if err = dc.FromPayloads(
+				h.GetWorkflowExecutionCompletedEventAttributes().Result,
+				&result,
+			); err != nil {
 				return err
 			}
 			event.Output = result.Output
@@ -191,7 +256,10 @@ func (a *Activities) recoverRun(ctx context.Context, team, wid, rid string, coun
 		case enum.EVENT_TYPE_WORKFLOW_EXECUTION_FAILED:
 			event.Status = "failed"
 			event.Failure = "WorkflowFailure"
-			event.Data["failure"] = runfailure.Read(h.GetWorkflowExecutionFailedEventAttributes().GetFailure(), dc)
+			event.Data["failure"] = runfailure.Read(
+				h.GetWorkflowExecutionFailedEventAttributes().GetFailure(),
+				dc,
+			)
 		case enum.EVENT_TYPE_WORKFLOW_EXECUTION_TERMINATED:
 			event.Status = "terminated"
 		case enum.EVENT_TYPE_WORKFLOW_EXECUTION_TIMED_OUT:

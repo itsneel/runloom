@@ -1,13 +1,15 @@
 package services
 
 import (
+	"net/http"
+	"strings"
+
 	"github.com/google/uuid"
+
 	"github.com/itsneel/runloom/management/internal/access"
 	"github.com/itsneel/runloom/management/internal/store"
 	"github.com/itsneel/runloom/management/internal/usage"
 	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
-	"net/http"
-	"strings"
 )
 
 type Internal struct {
@@ -43,7 +45,9 @@ func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	allowed := false
 
 	{
-		allowed = (caller == "workflows" || caller == "worker") && (strings.HasPrefix(op, "prompts/") || op == "policies/get" || strings.HasPrefix(op, "usage/"))
+		allowed = (caller == "workflows" || caller == "worker") &&
+			(strings.HasPrefix(op, "prompts/") || op == "policies/get" ||
+				strings.HasPrefix(op, "usage/"))
 		if op == "usage/begin" || op == "usage/finish" {
 			allowed = caller == "worker"
 		}

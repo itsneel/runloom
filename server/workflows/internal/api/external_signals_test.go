@@ -9,13 +9,14 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/stretchr/testify/require"
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/converter"
+
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
 type externalClient struct {
@@ -25,28 +26,63 @@ type externalClient struct {
 	updates []client.UpdateWorkflowOptions
 }
 
-func (c *externalClient) ExecuteWorkflow(ctx context.Context, o client.StartWorkflowOptions, kind any, args ...any) (client.WorkflowRun, error) {
+func (c *externalClient) ExecuteWorkflow(
+	ctx context.Context,
+	o client.StartWorkflowOptions,
+	kind any,
+	args ...any,
+) (client.WorkflowRun, error) {
 	c.input = args[0].(model.RunInput)
 	c.kind = kind
 	return c.executionClient.ExecuteWorkflow(ctx, o, kind, args...)
 }
-func (c *externalClient) QueryWorkflow(context.Context, string, string, string, ...any) (converter.EncodedValue, error) {
+
+func (c *externalClient) QueryWorkflow(
+	context.Context,
+	string,
+	string,
+	string,
+	...any,
+) (converter.EncodedValue, error) {
 	p, err := converter.GetDefaultDataConverter().ToPayload(model.RunState{
-		WaitingSignals: map[string]model.SignalGate{"payment.received": {ExternalOnly: true, StepID: "payment", Prompt: "private text"}, "manual": {}},
-		SignalHandlers: map[string]model.SignalHandlerState{"order.updated": {ID: "updates", ExternalOnly: true, Accepting: true, InputSchema: map[string]any{"type": "object", "required": []any{"order"}}}},
+		WaitingSignals: map[string]model.SignalGate{
+			"payment.received": {ExternalOnly: true, StepID: "payment", Prompt: "private text"},
+			"manual":           {},
+		},
+		SignalHandlers: map[string]model.SignalHandlerState{
+			"order.updated": {
+				ID:           "updates",
+				ExternalOnly: true,
+				Accepting:    true,
+				InputSchema:  map[string]any{"type": "object", "required": []any{"order"}},
+			},
+		},
 	})
 	return executionValue{payload: p}, err
 }
 
 type externalHandle struct{ client.WorkflowUpdateHandle }
 
-func (externalHandle) Get(_ context.Context, out any) error { *out.(*string) = "accepted"; return nil }
-func (c *externalClient) UpdateWorkflow(_ context.Context, opts client.UpdateWorkflowOptions) (client.WorkflowUpdateHandle, error) {
+func (externalHandle) Get(
+	_ context.Context,
+	out any,
+) error {
+	*out.(*string) = "accepted"
+	return nil
+}
+
+func (c *externalClient) UpdateWorkflow(
+	_ context.Context,
+	opts client.UpdateWorkflowOptions,
+) (client.WorkflowUpdateHandle, error) {
 	c.updates = append(c.updates, opts)
 	return externalHandle{}, nil
 }
+
 func TestExternalSignalAccountAndExecution(t *testing.T) {
-	c := &externalClient{executionClient: &executionClient{runs: map[string]enumspb.WorkflowExecutionStatus{}}}
+	c := &externalClient{
+		executionClient: &executionClient{runs: map[string]enumspb.WorkflowExecutionStatus{}},
+	}
 	f := newConsumerFixtureClient(t, c, "queue")
 	tenant, err := f.g.tenant(context.Background(), f.team)
 	require.NoError(t, err)
@@ -98,7 +134,11 @@ func TestExternalSignalAccountAndExecution(t *testing.T) {
 	restricted.Scopes = []string{"runs:read"}
 	f.verifier[a.ClientID] = restricted
 	send(a.ClientID, "payment.received", 403)
-	require.NotContains(t, f.call("GET", path, a.ClientID, "", nil).Body.String(), "external_signals")
+	require.NotContains(
+		t,
+		f.call("GET", path, a.ClientID, "", nil).Body.String(),
+		"external_signals",
+	)
 	f.verifier[a.ClientID] = original
 	send(a.ClientID, "manual", 409)
 	send(a.ClientID, "unknown", 409)
@@ -123,14 +163,24 @@ func TestExternalSignalAccountAndExecution(t *testing.T) {
 	send(a.ClientID, "payment.received", 404)
 	require.Len(t, c.updates, 2)
 }
+
 func TestStudioRejectsExternalSignalsBeforeWaitAndWithoutEventID(t *testing.T) {
 	b, err := store.New(t.TempDir())
 	require.NoError(t, err)
-	c := &handlerTestClient{documentedClient: &documentedClient{}, state: model.RunState{ExternalSignals: []string{"payment.received", "order.updated"}}}
+	c := &handlerTestClient{
+		documentedClient: &documentedClient{},
+		state: model.RunState{
+			ExternalSignals: []string{"payment.received", "order.updated"},
+		},
+	}
 	s := New(b, c, "queue")
 	defer s.Close()
 	for _, name := range []string{"payment.received", "order.updated"} {
-		r := httptest.NewRequest("POST", "/api/v1/studio/runs/run/signals/"+name, strings.NewReader(`{"payload":{}}`))
+		r := httptest.NewRequest(
+			"POST",
+			"/api/v1/studio/runs/run/signals/"+name,
+			strings.NewReader(`{"payload":{}}`),
+		)
 		w := httptest.NewRecorder()
 		s.Handler().ServeHTTP(w, r)
 		require.Equal(t, 403, w.Code, w.Body.String())
