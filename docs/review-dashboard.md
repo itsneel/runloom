@@ -123,6 +123,27 @@ If the sample is running at **Review invoice discrepancy** and **Available** is 
 
 A review manager can select **Available for automatic assignment** when adding or editing a reviewer. Set a preferred number of concurrent tasks (1–100, initially 5) and optionally enter up to 20 comma-separated skills. Use lowercase letters, digits and hyphens, starting with a letter. A skill matches an exact run tag. The reviewer needs to have signed in so the assignment can identify their account.
 
-The workflow service checks waiting tasks every 30 seconds. It considers available reviewers in the task group, preferring a matching skill, then generalists, then other available members. Within a tier it favors fewer active tasks across groups. If everyone is at capacity, it assigns the least loaded available reviewer anyway. With nobody available in that group, the task remains open for manual claiming.
+Every 30 seconds, the workflow service checks for waiting tasks without an active claim. It considers only available reviewers in the task’s review group. The diagram shows how it chooses a reviewer and when it can exceed preferred capacity.
+
+```mermaid
+flowchart TD
+    A[Unclaimed group task] --> B{Anyone available?}
+    B -->|No| C[Leave open for manual claim]
+    B -->|Yes| D{Anyone below capacity?}
+    D -->|No| E[Consider all available reviewers for overflow]
+    D -->|Yes| F[Consider only reviewers below capacity]
+    F --> G{Any skill matches?}
+    G -->|Yes| H[Matching reviewers]
+    G -->|No| I{Any generalists?}
+    I -->|Yes| J[Generalists]
+    I -->|No| K[Other reviewers below capacity]
+    E --> L[Pick the reviewer with the fewest active claims]
+    H --> L
+    J --> L
+    K --> L
+    L --> M[Assign a 15-minute claim]
+```
+
+A generalist has no skills listed. Workload includes active claims across all of the reviewer’s groups in the team. When everyone is at or above capacity, the reviewer with the fewest active claims gets the task regardless of skill match.
 
 Availability is set by the manager, independent of browser activity. Turning it off stops new assignments. Existing claims last until the reviewer finishes or the 15-minute lease expires. A new owner cannot access the previous owner's draft.
