@@ -7,12 +7,18 @@ const source = readFileSync(new URL('../src/app/routing/workspace-paths.ts', imp
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText;
 const { managementPaths, managementUrl } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 
-test('every management section has a unique canonical URL beneath its own base', () => {
+test('standard management sections have unique URLs beneath the management base', () => {
   assert.deepEqual(Object.keys(managementPaths).sort(), ['accounts', 'analytics', 'budgets', 'connections', 'organization', 'prompts', 'runs', 'schedules', 'secrets', 'teams', 'webhooks']);
   const paths = Object.keys(managementPaths).map(managementUrl);
   assert.equal(new Set(paths).size, 11);
   for (const path of paths) assert.match(path, /^\/management\/[a-z-]+$/);
   assert.equal(managementUrl('accounts'), '/management/service-accounts');
+});
+
+test('Operations keeps its public URL and mounts the guarded Management workspace', () => {
+  assert.equal(managementUrl('operations'), '/operations');
+  const routes = readFileSync(new URL('../src/app/routing/app.routes.ts', import.meta.url), 'utf8');
+  assert.match(routes, /path: 'operations', component: WorkspacePage,\s*data: \{ application: 'management', section: 'operations' \}, canDeactivate: \[confirmWorkspaceExit\]/);
 });
 
 test('projects have a direct, guarded URL separate from the workflow dashboard', () => {

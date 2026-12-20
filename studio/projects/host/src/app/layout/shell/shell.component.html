@@ -89,8 +89,8 @@
       <nav class="primary-navigation" aria-labelledby="workspace-heading">
         <h2 id="workspace-heading" class="section-heading nav-label">Workspace</h2>
         <button
-          [class.active]="!manage && !accountView && !mcpView && !operationsView && !projectsView && auth.team()"
-          [attr.aria-current]="!manage && !accountView && !mcpView && !operationsView && !projectsView && auth.team() ? 'page' : null"
+          [class.active]="!manage && !accountView && !mcpView && !projectsView && auth.team()"
+          [attr.aria-current]="!manage && !accountView && !mcpView && !projectsView && auth.team() ? 'page' : null"
           aria-label="Workflows"
           [disabled]="busy || !auth.team()"
           (click)="openWorkflowDashboard()"
@@ -114,7 +114,7 @@
         <h3 id="management-workflows-heading" class="nav-label management-group-heading">Workflow operations</h3>
         <button aria-label="Schedules" [class.active]="manage && managementSection === 'schedules'" [attr.aria-current]="manage && managementSection === 'schedules' ? 'page' : null" [disabled]="busy || !auth.team()" (click)="openManagement('schedules')"><runloom-icon name="calendar" /><span class="nav-text">Schedules</span></button>
         <button aria-label="Prompt library" [class.active]="manage && managementSection === 'prompts'" [attr.aria-current]="manage && managementSection === 'prompts' ? 'page' : null" [disabled]="busy || !auth.team()" (click)="openManagement('prompts')"><runloom-icon name="edit" /><span class="nav-text">Prompt library</span></button>
-        <button aria-label="Operations" [class.active]="operationsView" [attr.aria-current]="operationsView ? 'page' : null" [disabled]="busy || !auth.team()" (click)="openOperations()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4M5 4h2m10 16h2"/></svg><span class="nav-text">Operations</span></button>
+        <button aria-label="Operations" [class.active]="manage && managementSection === 'operations'" [attr.aria-current]="manage && managementSection === 'operations' ? 'page' : null" [disabled]="busy || !auth.team()" (click)="openManagement('operations')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4M5 4h2m10 16h2"/></svg><span class="nav-text">Operations</span></button>
         <button aria-label="Run history" [class.active]="manage && managementSection === 'runs'" [attr.aria-current]="manage && managementSection === 'runs' ? 'page' : null" [disabled]="busy || !auth.team()" (click)="openManagement('runs')"><runloom-icon name="runs" /><span class="nav-text">Run history</span></button>
         </div>
         <div class="management-group" role="group" aria-labelledby="management-costs-heading">

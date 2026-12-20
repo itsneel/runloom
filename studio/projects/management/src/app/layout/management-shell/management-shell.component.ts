@@ -31,6 +31,7 @@ import { Connections } from '../../features/connections/connections.component';
 import { CostAnalytics } from '../../features/analytics/cost-analytics.component';
 import { BudgetPolicies } from '../../features/budgets/budget-policies.component';
 import { PromptLibrary } from '../../features/prompts/prompt-library.component';
+import { OperationsComponent } from '../../features/operations/operations.component';
 import { RunHistoryDashboard } from '../../features/runs/run-history.component';
 import { Schedules } from '../../features/schedules/schedules.component';
 import { Organizations } from '../../features/organizations/organizations.component';
@@ -52,6 +53,7 @@ type TeamMember = Member & { inherited?: boolean };
     Notice,
     UiIcon,
     PromptLibrary,
+    OperationsComponent,
     RunHistoryDashboard,
     Schedules,
     Organizations,
@@ -60,7 +62,7 @@ type TeamMember = Member & { inherited?: boolean };
   styleUrl: './management-shell.component.scss',
 })
 export class Management implements OnChanges, OnDestroy {
-  @Input() managementSection: ManagementSection | 'webhooks' = 'teams';
+  @Input() managementSection: ManagementSection | 'webhooks' | 'operations' = 'teams';
   @Input() orgId = '';
   @Input() teamId = '';
   readonly teamTabs = [
@@ -113,6 +115,7 @@ export class Management implements OnChanges, OnDestroy {
       analytics: 'Cost analytics',
       budgets: 'Soft and Hard Limit Policies',
       prompts: 'Prompt library',
+      operations: 'Operations',
       runs: 'Workflow run history',
       schedules: 'Workflow schedules',
     }[this.managementSection];
@@ -229,7 +232,7 @@ export class Management implements OnChanges, OnDestroy {
     this.candidateError = '';
     if (
       this.manage &&
-      ['analytics', 'budgets', 'prompts', 'runs', 'schedules', 'connections', 'webhooks'].includes(
+      ['analytics', 'budgets', 'prompts', 'operations', 'runs', 'schedules', 'connections', 'webhooks'].includes(
         this.managementSection,
       )
     ) {

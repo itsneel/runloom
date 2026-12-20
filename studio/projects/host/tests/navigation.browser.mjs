@@ -54,6 +54,10 @@ try {
     await assertSection(section);
     await assertPath('/management/' + path);
   }
+  await page.getByRole('button', { name: 'Operations', exact: true }).click();
+  await assertPath('/operations');
+  await assertSection('operations');
+  await page.locator('runloom-management runloom-operations').waitFor();
   await page.getByRole('button', { name: 'Teams & members', exact: true }).click();
   await assertSection('teams');
   await page.getByRole('button', { name: 'Secrets and variables', exact: true }).click();
@@ -80,7 +84,7 @@ try {
   await assertPath('/workflows');
   const management = page.getByRole('heading', { name: 'Management', exact: true });
   for (const [heading, labels] of [
-    ['Workflow operations', ['Schedules', 'Prompt library', 'Run history']],
+    ['Workflow operations', ['Schedules', 'Prompt library', 'Operations', 'Run history']],
     ['Costs', ['Cost analytics', 'LLM budgets']],
     ['Organization', ['Teams & members', 'Organization']],
     ['Secrets & access', ['Service accounts', 'Secrets and variables', 'Connections']],

@@ -14,6 +14,9 @@ export const managementPaths: Record<ManagementSection | 'webhooks', string> = {
   schedules: 'schedules',
 };
 
-export function managementUrl(section: ManagementSection | 'webhooks'): string {
+export type HostedManagementSection = keyof typeof managementPaths | 'operations';
+
+export function managementUrl(section: HostedManagementSection): string {
+  if (section === 'operations') return '/operations';
   return '/management/' + managementPaths[section];
 }
