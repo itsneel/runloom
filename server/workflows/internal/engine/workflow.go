@@ -831,6 +831,13 @@ func (r *interpreter) executeStep(ctx workflow.Context, step model.Step, nodeID 
 			return nil, err
 		}
 		r.recordInput(ctx, payload)
+		if q := step.VectorSearch; q != nil {
+			v, err := definition.Resolve(q.Embedding, values.Value())
+			if err != nil {
+				return nil, err
+			}
+			payload.(map[string]any)["_runloom_search"] = map[string]any{"query": q, "vector": v}
+		}
 		if step.LLMTask != nil {
 			payload.(map[string]any)["_runloom_llm_task"] = step.LLMTask
 		}

@@ -43,6 +43,9 @@ func EnvironmentRequest(root model.Definition, children map[string]model.Definit
 			for _, field := range s.ReviewFields {
 				scan(field.Source, false)
 			}
+			if s.VectorSearch != nil {
+				scan(s.VectorSearch.Embedding, false)
+			}
 			for _, v := range []any{s.With, s.PromptInputs, s.Prompt, s.ReviewEvidence, s.SystemPrompt, s.Model} {
 				scan(v, false)
 			}

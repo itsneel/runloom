@@ -119,7 +119,15 @@ func (g *Gateway) connections(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 404, fmt.Errorf("connection is unavailable"))
 			return
 		}
-		if r.PathValue("action") == "test" && r.Method == "POST" {
+		if c.Vector() {
+			if r.Method != "POST" || r.PathValue("action") != "test" {
+				http.NotFound(w, r)
+				return
+			}
+			ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+			defer cancel()
+			err = dbnode.Configured().TestVector(ctx, c)
+		} else if r.PathValue("action") == "test" && r.Method == "POST" {
 			err = dbnode.Configured().Test(r.Context(), c)
 		} else if r.Method == "GET" {
 			var tables []dbnode.Table

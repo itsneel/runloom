@@ -94,7 +94,7 @@ export class DatabaseEditor implements OnChanges, OnDestroy {
     try {
       const r = await firstValueFrom(this.http.get<{ items: Connection[] }>(this.endpoint));
       if (g === this.generation) {
-        this.connections = r.items.filter(c => c.provider !== 'slack');
+        this.connections = r.items.filter(c => ['postgres','mysql','mongodb','supabase'].includes(c.provider));
       }
     } catch {
       if (g === this.generation)

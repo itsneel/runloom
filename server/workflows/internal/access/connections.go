@@ -34,6 +34,12 @@ func (v *SecretVault) PutConnection(ctx context.Context, u User, org, team strin
 		if actual != org || (role != "admin" && (role != "editor" || exists)) {
 			return ErrForbidden
 		}
+		if exists && (previous.Connection.Vector() || c.Vector()) {
+			old := previous.Connection
+			if old.Provider != c.Provider || old.Host != c.Host || old.Port != c.Port || old.Database != c.Database || old.Username != c.Username {
+				return invalid("create a new connection to change a vector destination")
+			}
+		}
 		if exists && (previous.Connection.Provider == "slack") != (c.Provider == "slack") {
 			return invalid("create a new connection to switch between Slack and a database")
 		}
