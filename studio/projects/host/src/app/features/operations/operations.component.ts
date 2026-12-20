@@ -16,6 +16,8 @@ import { AuthService } from '@runloom/studio-platform';
 import { firstValueFrom } from 'rxjs';
 
 interface Failure {
+  can_correct?: boolean;
+  input_changes?: { added: number; removed: number; changed: number };
   workflow_id: string;
   run_id: string;
   definition_id: string;
@@ -34,6 +36,7 @@ interface Failure {
   attempt_count: number;
 }
 interface Policy {
+  corrected_enabled?: boolean;
   bulk_enabled?: boolean;
   retry_enabled?: boolean;
   enabled: boolean;
@@ -65,7 +68,7 @@ interface Detail extends Failure {
   children?: Record<string, string>;
   can_resolve: boolean;
 }
-type Method = 'retry' | 'restart' | 'resolve';
+type Method = 'correct' | 'retry' | 'restart' | 'resolve';
 interface Preview {
   method: Method;
   preview: string;
@@ -277,6 +280,7 @@ export class OperationsComponent {
 
   private clearDetail() {
     this.resetBatch();
+    this.resetCorrection();
     clearTimeout(this.poll);
     this.selection++;
     this.dialog?.nativeElement.close();
@@ -444,6 +448,11 @@ export class OperationsComponent {
       if (this.preview) {
         this.stale = e instanceof HttpErrorResponse && [403, 404, 409].includes(e.status);
         this.confirmationError = this.message(e);
+      } else if (this.correcting) {
+        this.correctionError =
+          e instanceof HttpErrorResponse && e.status === 422
+            ? 'Provide a different complete input matching this published version’s schema.'
+            : this.message(e);
       } else this.detailError = this.message(e);
     } finally {
       if (key === this.selection) {
@@ -462,6 +471,38 @@ export class OperationsComponent {
       void this.inspect(this.detail!.workflow_id);
     });
   }
+  correcting = false;
+  replacement = '';
+  correctionError = '';
+  private corrected?: Record<string, unknown>;
+  private resetCorrection() {
+    this.correcting = false;
+    this.corrected = undefined;
+    this.replacement = this.correctionError = '';
+  }
+  openCorrection() {
+    this.resetCorrection();
+    this.discard = this.stale = false;
+    this.correcting = true;
+    this.reason = this.evidence = this.confirmationError = '';
+    this.cd.detectChanges();
+    this.dialog.nativeElement.showModal();
+  }
+  previewCorrection() {
+    this.correctionError = '';
+    try {
+      const input: unknown = JSON.parse(this.replacement);
+      if (input === null || typeof input !== 'object' || Array.isArray(input)) throw new Error();
+      this.corrected = input as Record<string, unknown>;
+    } catch {
+      this.correctionError = 'Enter a complete JSON object.';
+      return;
+    }
+    this.action<Preview>('preview', { method: 'correct', input: this.corrected }, (plan) => {
+      this.preview = plan;
+      this.correcting = false;
+    });
+  }
   review(method: Method) {
     void this.action<Preview>('preview', { method }, (plan) => {
       this.preview = plan;
@@ -473,17 +514,19 @@ export class OperationsComponent {
   }
   dismiss(force = false) {
     if (this.submitting) return;
-    if (!force && (this.reason || this.evidence)) {
+    if (!force && (this.reason || this.evidence || this.replacement)) {
       this.discard = true;
       return;
     }
     this.dialog.nativeElement.close();
     this.preview = undefined;
+    this.resetCorrection();
     if (this.stale) this.refresh();
   }
   confirm(plan: Preview) {
     const body = {
       method: plan.method,
+      ...(plan.method === 'correct' ? { input: this.corrected } : {}),
       preview: plan.preview,
       reason: this.reason.trim(),
       evidence: this.evidence.trim(),
@@ -491,6 +534,7 @@ export class OperationsComponent {
     void this.action<Attempt>('confirm', body, () => {
       this.dialog.nativeElement.close();
       this.preview = undefined;
+      this.resetCorrection();
       this.notice =
         plan.method !== 'resolve'
           ? 'Attempt recorded. Follow its progress below.'

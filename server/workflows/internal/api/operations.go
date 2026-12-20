@@ -19,21 +19,23 @@ import (
 
 type operationMembersKey struct{}
 type failureItem struct {
-	ID         string   `json:"workflow_id"`
-	Run        string   `json:"run_id"`
-	Definition string   `json:"definition_id"`
-	Name       string   `json:"name"`
-	Version    int      `json:"version"`
-	Step       string   `json:"step"`
-	Error      string   `json:"error"`
-	FailedAt   string   `json:"failed_at"`
-	Status     string   `json:"status"`
-	Block      string   `json:"blocked,omitempty"`
-	First      string   `json:"first,omitempty"`
-	Effects    []string `json:"effects"`
-	RetryBlock string   `json:"retry_blocked,omitempty"`
-	Reused     []string `json:"reused,omitempty"`
-	EmailRetry bool     `json:"email_retry,omitempty"`
+	CanCorrect bool          `json:"can_correct,omitempty"`
+	Changes    *inputChanges `json:"input_changes,omitempty"`
+	ID         string        `json:"workflow_id"`
+	Run        string        `json:"run_id"`
+	Definition string        `json:"definition_id"`
+	Name       string        `json:"name"`
+	Version    int           `json:"version"`
+	Step       string        `json:"step"`
+	Error      string        `json:"error"`
+	FailedAt   string        `json:"failed_at"`
+	Status     string        `json:"status"`
+	Block      string        `json:"blocked,omitempty"`
+	First      string        `json:"first,omitempty"`
+	Effects    []string      `json:"effects"`
+	RetryBlock string        `json:"retry_blocked,omitempty"`
+	Reused     []string      `json:"reused,omitempty"`
+	EmailRetry bool          `json:"email_retry,omitempty"`
 	checkpoint *model.RetryCheckpoint
 	Count      int `json:"attempt_count"`
 }
@@ -149,9 +151,10 @@ func (s *Server) failure(r *http.Request, j recoveryJournal, run store.RunRecord
 		item.Block = "The original variable snapshot cannot be guaranteed."
 	case definition.ValidateInput(d.InputSchema, run.Input) != nil:
 		item.Block = "The original input no longer validates."
-	case inspect && (p.Enabled || p.Retry) && !s.verifiedHistory(r, run, d):
+	case inspect && (p.Enabled || p.Retry || p.Correct) && !s.verifiedHistory(r, run, d):
 		item.Block = "Original Temporal history is unavailable, changed or incompatible."
 	}
+	item.CanCorrect = inspect && operationsStaff(r) && p.Correct && item.Block == "" && len(item.Effects) == 0
 	item.RetryBlock = item.Block
 	if item.Block == "" {
 		if len(item.Effects) > 0 {
@@ -182,21 +185,29 @@ func (s *Server) verifiedHistory(r *http.Request, run store.RunRecord, d model.D
 	if info.GetExecution().GetRunId() != run.TemporalRunID || info.GetStatus() != enum.WORKFLOW_EXECUTION_STATUS_FAILED {
 		return false
 	}
-	it := s.temporal.GetWorkflowHistory(ctx, run.WorkflowID, run.TemporalRunID, false, enum.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
-	if !it.HasNext() {
-		return false
-	}
-	event, err := it.Next()
-	if err != nil {
-		return false
-	}
-	start := event.GetWorkflowExecutionStartedEventAttributes()
-	dc, err := protection.DataConverter()
-	var input model.RunInput
-	if err != nil || start.GetWorkflowType().GetName() != "RunloomWorkflow" || dc.FromPayloads(start.GetInput(), &input) != nil {
+	input, ok := s.recoveryStart(ctx, run.WorkflowID, run.TemporalRunID)
+	if !ok {
 		return false
 	}
 	return input.TeamID == r.Header.Get("X-Runloom-Team") && input.Source == "manual" && !input.IsTest && input.ParentWorkflowID == "" && len(input.InheritedHooks) == 0 && len(input.Definitions) == 0 && recoveryHash(input.Input) == recoveryHash(run.Input) && recoveryHash(input.Definition) == recoveryHash(d)
+}
+
+func (s *Server) recoveryStart(ctx context.Context, workflowID, runID string) (input model.RunInput, ok bool) {
+	it := s.temporal.GetWorkflowHistory(ctx, workflowID, runID, false, enum.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+	if !it.HasNext() {
+		return input, false
+	}
+	event, err := it.Next()
+	if err != nil {
+		return input, false
+	}
+	start := event.GetWorkflowExecutionStartedEventAttributes()
+	dc, err := protection.DataConverter()
+
+	if err != nil || start.GetWorkflowType().GetName() != "RunloomWorkflow" || dc.FromPayloads(start.GetInput(), &input) != nil {
+		return input, false
+	}
+	return input, true
 }
 
 func operationsError(w http.ResponseWriter, err error) {

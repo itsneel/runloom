@@ -12,7 +12,9 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => {
   if (m.type() === 'error' && m.text().startsWith('ERROR')) errors.push(m.text());
 });
+const corrected = process.env.RUNLOOM_TEST_CORRECT === '1';
 const sample = {
+  can_correct: true,
   workflow_id: 'run-2201',
   run_id: '9e9838e3-12b1-4225-b601-204819acd621',
   definition_id: 'invoice',
@@ -78,7 +80,10 @@ await page.route('**/api/**', (route) => {
   }
   if (path.endsWith('/preview'))
     return reply({
-      plan: sample,
+      plan:
+        req.postDataJSON().method === 'correct'
+          ? { ...sample, input_changes: { added: 0, changed: 1, removed: 0 } }
+          : sample,
       method: req.postDataJSON().method,
       preview: 'plan',
       expires: '2026-12-19T10:00:00Z',
@@ -93,6 +98,10 @@ await page.route('**/api/**', (route) => {
       batchConfirmations++;
       if (batchConfirmations === 1) return route.abort();
       return reply({ status: 'running' });
+    }
+    if (corrected) {
+      assert.equal(body.method, 'correct');
+      assert.deepEqual(body.input, { name: 'fixed-value' });
     }
     submissions++;
     sample.attempt_count = 1;
@@ -159,7 +168,17 @@ try {
     });
   await page.getByText('Original run ↗').click();
   await page.getByRole('dialog').getByText('Operations', { exact: true }).click();
-  await button(/^Preview restart$/).click();
+  if (corrected) {
+    await button('Restart with corrected input').click();
+    const field = page.getByLabel('Replacement input');
+    await field.fill('[]');
+    await button('Preview changes').click();
+    await page.getByText('Enter a complete JSON object.').waitFor();
+    await field.fill('{"name":"fixed-value"}');
+    await button('Preview changes').click();
+    await page.getByText(/1 changed/).waitFor();
+    assert.equal(await page.getByText('fixed-value').count(), 0);
+  } else await button(/^Preview restart$/).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByText(/No outputs are reused/).waitFor();
   assert.ok(await button('Restart workflow').isDisabled());

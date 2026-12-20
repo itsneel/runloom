@@ -15,6 +15,7 @@ import (
 // The reservation is itself the durable audit intent. It must exist before
 // Temporal is called, even if exporting a secondary audit event fails.
 type recoveryPolicy struct {
+	Correct   bool     `json:"corrected_enabled"`
 	Bulk      bool     `json:"bulk_enabled"`
 	Retry     bool     `json:"retry_enabled"`
 	Enabled   bool     `json:"enabled"`
@@ -49,6 +50,7 @@ type recoveryPreview struct {
 	Until                                     time.Time
 }
 type recoveryJournal struct {
+	Digests  map[string]string          `json:"digests"`
 	Policies map[string]recoveryPolicy  `json:"policies"`
 	Actions  map[string]recoveryAttempt `json:"actions"`
 	Previews map[string]recoveryPreview `json:"previews"`
@@ -86,7 +88,7 @@ func (a recoveryAttempt) active() bool { return a.Status == "dispatching" || a.S
 func (a recoveryAttempt) closed() bool { return a.Status == "completed" || a.Status == "manual" }
 
 func (s *Server) readJournal(ctx context.Context) (recoveryJournal, int64, error) {
-	j := recoveryJournal{Policies: map[string]recoveryPolicy{}, Actions: map[string]recoveryAttempt{}, Previews: map[string]recoveryPreview{}, Chains: map[string][]string{}, Links: map[string]string{}}
+	j := recoveryJournal{Digests: map[string]string{}, Policies: map[string]recoveryPolicy{}, Actions: map[string]recoveryAttempt{}, Previews: map[string]recoveryPreview{}, Chains: map[string][]string{}, Links: map[string]string{}}
 	rows, rev, err := s.modules.Operations().Read(ctx)
 	if err == nil && len(rows) > 0 {
 		err = recordset.Decode(rows, &j)

@@ -322,3 +322,17 @@ dialog h2 {
 .bulk {
   align-items: center;
 }
+
+textarea {
+  box-sizing: border-box;
+  padding: 12px;
+  width: 100%;
+  resize: vertical;
+  font:
+    13px/1.5 ui-monospace,
+    monospace;
+  color: var(--rl-ink);
+  background: var(--rl-soft);
+  border: 1px solid var(--rl-border);
+  border-radius: 8px;
+}

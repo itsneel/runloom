@@ -74,6 +74,7 @@ func TestOperationsGrantsAndPreview(t *testing.T) {
 	transferCall(t, f, "admin", f.team, "POST", "operations/source/policy", p, 200, &p)
 	transferCall(t, f, "operator", f.team, "POST", "operations/source/policy", p, 403, nil)
 	transferCall(t, f, "operator", f.team, "POST", "runs", nil, 403, nil)
+	transferCall(t, f, "operator", f.team, "POST", "operations/source/preview", recoveryRequest{Method: "correct", Input: map[string]any{"name": "new"}}, 403, nil)
 	transferCall(t, f, "operator", f.team, "POST", "operations/source/preview", map[string]any{"method": "restart", "input": map[string]any{}}, 422, nil)
 	var raw json.RawMessage
 	transferCall(t, f, "operator", f.team, "GET", "operations/source", nil, 200, &raw)
@@ -196,6 +197,56 @@ func TestOperationsReconcileDurableReservation(t *testing.T) {
 	}
 }
 
+func TestOperationsCorrectedInput(t *testing.T) {
+	f, c, tenant := recoveryFixture(t)
+	const path = "operations/source/"
+	call := func(action string, body any, status int, result any) {
+		t.Helper()
+		transferCall(t, f, "admin", f.team, "POST", path+action, body, status, result)
+	}
+	b := recoveryRequest{Method: "correct", Input: map[string]any{"name": "private-value", "private-field": false}}
+	call("preview", b, 409, nil)
+	call("policy", recoveryPolicy{Max: 3, Days: 7, Correct: true}, 200, nil)
+	call("preview", recoveryRequest{Method: "correct"}, 422, nil)
+	call("preview", recoveryRequest{Method: "correct", Input: c.input.Input}, 422, nil)
+	call("preview", recoveryRequest{Method: "correct", Input: map[string]any{"invalid": true}}, 422, nil)
+	call("preview", recoveryRequest{Method: "restart", Input: b.Input}, 422, nil)
+	var raw json.RawMessage
+	call("preview", b, 200, &raw)
+	require.NotContains(t, string(raw), "private-value")
+	require.NotContains(t, string(raw), "private-field")
+	require.Contains(t, string(raw), `"changed":1`)
+	require.Contains(t, string(raw), `"added":1`)
+	require.NoError(t, json.Unmarshal(raw, &b))
+	b.Reason = "Corrected field"
+	other := b
+	other.Input = map[string]any{"name": "something else"}
+	call("confirm", other, 409, nil)
+	require.Zero(t, c.starts)
+	c.lostResponse = true
+	call("confirm", b, 202, nil)
+	// The stub initially supplies the original history. Do not project wrong input.
+	_, err := tenant.backend.GetRun(c.options.ID)
+	require.Error(t, err)
+	c.input.Input = b.Input
+	c.input.Source = "recovery"
+	tenant.server.reconcileOperations(t.Context())
+	run, err := tenant.backend.GetRun(c.options.ID)
+	require.NoError(t, err)
+	require.Equal(t, b.Input, run.Input)
+	original, err := tenant.backend.GetRun("source")
+	require.NoError(t, err)
+	require.Equal(t, "hidden-input", original.Input["name"])
+	call("confirm", b, 200, nil)
+	call("confirm", other, 409, nil)
+	require.Equal(t, 1, c.starts)
+	j, _, err := tenant.server.readJournal(t.Context())
+	require.NoError(t, err)
+	journal, _ := json.Marshal(j)
+	require.NotContains(t, string(journal), "private-value")
+	require.NotContains(t, string(journal), "private-field")
+}
+
 func TestOperationsBulkPolicyAndOverlap(t *testing.T) {
 	f, c, _ := recoveryFixture(t)
 	const path = "operations/source/"
@@ -254,7 +305,7 @@ func TestOperationsLive(t *testing.T) {
 	w.RegisterWorkflow(engine.RunloomRetryWorkflow)
 	var echoes, payments atomic.Int32
 	w.RegisterActivityWithOptions(func(context.Context, map[string]any) (map[string]any, error) {
-		if echoes.Add(1) == 1 {
+		if echoes.Add(1)%2 == 1 {
 			return nil, temporal.NewNonRetryableApplicationError("temporary failure", "Synthetic", errors.New("private"))
 		}
 		return map[string]any{"ok": true}, nil
@@ -293,15 +344,23 @@ func TestOperationsLive(t *testing.T) {
 	require.NoError(t, e)
 	_, e = tenant.backend.Publish("invoice")
 	require.NoError(t, e)
-	for _, def := range []string{"main", "payment", "invoice"} {
+	for _, def := range []string{"main", "payment", "invoice", "correct"} {
+		correct := def == "correct"
+		if correct {
+			def = "main"
+		}
 		var start struct {
 			ID string `json:"workflow_id"`
 		}
 		transferCall(t, f, "admin", f.team, "POST", "runs", map[string]any{"definition_id": def, "input": map[string]any{"name": "Synthetic"}}, 201, &start)
 		wait(start.ID, "failed")
 		path := "operations/" + start.ID
-		transferCall(t, f, "admin", f.team, "POST", path+"/policy", recoveryPolicy{Retry: true, Enabled: true, Max: 3, Days: 7}, 200, nil)
+		transferCall(t, f, "admin", f.team, "POST", path+"/policy", recoveryPolicy{Revision: map[bool]int{true: 1}[correct], Correct: true, Retry: true, Enabled: true, Max: 3, Days: 7}, 200, nil)
 		b := recoveryRequest{Method: "restart"}
+		if correct {
+			b.Method = "correct"
+			b.Input = map[string]any{"name": "Fixed"}
+		}
 		if def == "invoice" {
 			b.Method = "retry"
 		}
@@ -322,6 +381,12 @@ func TestOperationsLive(t *testing.T) {
 		original, _ := tenant.backend.GetRun(start.ID)
 		require.Equal(t, "failed", original.TemporalStatus)
 		require.NotEqual(t, original.TemporalRunID, a.Run)
+		if correct {
+			replacement, err := tenant.backend.GetRun(a.Workflow)
+			require.NoError(t, err)
+			require.Equal(t, "Fixed", replacement.Input["name"])
+			require.Equal(t, "Synthetic", original.Input["name"])
+		}
 		if def == "invoice" {
 			require.Equal(t, []string{"charge"}, a.Reused)
 			require.EqualValues(t, 1, charges.Load())
