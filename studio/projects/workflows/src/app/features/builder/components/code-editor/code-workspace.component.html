@@ -1,0 +1,307 @@
+<dialog
+  #dialog
+  class="code-workspace"
+  [class.maximized]="wide"
+  aria-label="Custom Code editor"
+  (keydown)="shortcut($event)"
+  (cancel)="$event.preventDefault(); $event.stopPropagation(); close()"
+>
+  <header>
+    <span class="symbol">&lt;/&gt;</span><strong>{{ step.name || step.id }}</strong
+    ><small>{{ editable ? 'Custom Code' : 'Read-only' }}</small>
+    <span class="space"></span>
+    <button
+      type="button"
+      [disabled]="!writable || testing"
+      (click)="test()"
+      [title]="'Test code · ' + key + ' + Enter'"
+    >
+      <runloom-icon name="play" />{{ testing ? 'Testing…' : failed ? 'Retry test' : 'Test code' }}
+    </button>
+    <button
+      class="primary"
+      type="button"
+      [disabled]="!writable || formatting"
+      (click)="save()"
+      [title]="'Save draft · ' + key + ' + S'"
+    >
+      {{ saving ? 'Saving…' : 'Save' }}
+    </button>
+    <button
+      class="icon"
+      type="button"
+      (mousedown)="$event.preventDefault()"
+      [title]="wide ? 'Restore' : 'Maximize'"
+      [attr.aria-label]="wide ? 'Restore' : 'Maximize'"
+      (click)="wide = !wide"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          [attr.d]="
+            wide ? 'M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6' : 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6'
+          "
+        />
+      </svg>
+    </button>
+    <button
+      class="icon"
+      type="button"
+      title="Close · Esc"
+      aria-label="Close editor"
+      (click)="close()"
+      [disabled]="saving"
+    >
+      <runloom-icon name="close" />
+    </button>
+  </header>
+  <main [style.--split]="split + '%'" [style.--rows]="rows + '%'">
+    <section class="source">
+      <nav aria-label="Code actions">
+        <b>JS</b><strong>JavaScript</strong><span class="space"></span>
+        <button
+          type="button"
+          title="Beautify code · Shift + Alt + F"
+          (click)="format()"
+          [disabled]="!writable || formatting"
+        >
+          ✧ Beautify code
+        </button>
+        <button
+          type="button"
+          class="icon"
+          [title]="'Find and replace · ' + key + ' + F'"
+          aria-label="Find and replace"
+          (click)="command('find')"
+        >
+          <runloom-icon name="search" />
+        </button>
+        <button
+          type="button"
+          class="icon"
+          [title]="'Undo · ' + key + ' + Z'"
+          aria-label="Undo"
+          [disabled]="!writable"
+          (click)="command('undo')"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="icon"
+          [title]="'Redo · ' + key + ' + Shift + Z'"
+          aria-label="Redo"
+          [disabled]="!writable"
+          (click)="command('redo')"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 5l6 6-6 6m6-6H10a6 6 0 0 0-6 6v2" />
+          </svg>
+        </button>
+      </nav>
+      <div class="pane" #source></div>
+    </section>
+    <div
+      class="handle vertical"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize code pane"
+      tabindex="0"
+      [attr.aria-valuenow]="split"
+      aria-valuemin="32"
+      aria-valuemax="72"
+      (pointerdown)="resize($event, true)"
+      (keydown)="resizeKey($event, true)"
+    ></div>
+    <div class="samples">
+      <section>
+        <nav aria-label="Sample input actions">
+          <strong>Sample input</strong><span class="space"></span>
+          <button
+            type="button"
+            [disabled]="!writable"
+            (click)="history()"
+            title="Load a previous node output"
+          >
+            Load output
+          </button>
+          <button
+            type="button"
+            [disabled]="!writable"
+            title="Format JSON"
+            aria-label="Format JSON"
+            (click)="formatInput()"
+          >
+            {{ '{ }' }}
+          </button>
+          <button type="button" title="Copy sample" aria-label="Copy sample" (click)="copy(sample)">
+            <runloom-icon name="copy" />
+          </button>
+        </nav>
+        <div class="pane" #input></div>
+        <aside [title]="origin">{{ origin || 'Temporary JSON · passed directly to input' }}</aside>
+      </section>
+      <div
+        class="handle horizontal"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize input pane"
+        tabindex="0"
+        [attr.aria-valuenow]="rows"
+        aria-valuemin="25"
+        aria-valuemax="75"
+        (pointerdown)="resize($event, false)"
+        (keydown)="resizeKey($event, false)"
+      ></div>
+      <section>
+        <nav aria-label="Output actions">
+          <strong>Output</strong>
+          <span role="status" class="badge" [class.failed]="failed">{{
+            testing ? 'Testing…' : outcome
+          }}</span>
+          @if (errorLine) {
+            <button type="button" (click)="jump()">Line {{ errorLine }}</button>
+          }
+          <span class="space"></span>
+          <button
+            type="button"
+            aria-label="Copy output"
+            title="Copy output"
+            (click)="copyResult()"
+            [disabled]="!outcome"
+          >
+            <runloom-icon name="copy" />
+          </button>
+        </nav>
+        @if (!outcome && !testing) {
+          <p class="placeholder">Test code to see the result here.</p>
+        }
+        <div #output class="pane" [class.failed]="failed"></div>
+      </section>
+    </div>
+  </main>
+  <footer>
+    @if (issues) {
+      <button class="failed" type="button" (click)="command('issue')">
+        {{ issues }} syntax {{ issues === 1 ? 'issue' : 'issues' }}
+      </button>
+    }
+    <span role="status" [title]="status">{{
+      status || (dirty ? 'Unsaved changes' : 'Sandboxed JavaScript · 5s limit')
+    }}</span>
+    <span class="space"></span><span class="position">{{ position }}</span>
+    <kbd>{{ key }} + Enter</kbd> Test code
+    <button type="button" (click)="openPanel('Ask Lumi')" [disabled]="!writable">✦ Lumi</button>
+  </footer>
+  <dialog
+    #aux
+    class="secondary"
+    [attr.aria-label]="panel"
+    (cancel)="$event.preventDefault(); $event.stopPropagation(); closePanel()"
+    (keydown)="$event.stopPropagation()"
+  >
+    <h3>{{ panel }}</h3>
+    @if (panel === 'Close editor') {
+      <p>Save the workflow draft before closing? Sample data is temporary and will not be saved.</p>
+      <div class="actions">
+        <button type="button" (click)="closePanel()">Keep editing</button>
+        <button type="button" class="failed" (click)="discard()">Discard</button>
+        <button type="button" class="primary" (click)="save()" [disabled]="!writable || formatting">
+          Save draft
+        </button>
+      </div>
+    } @else if (panel === 'Load previous output') {
+      <p>
+        Choose a completed node from a recent run of this workflow. Only available JSON objects are
+        shown.
+      </p>
+      @if (runs.length) {
+        <label
+          >Run<select [ngModel]="run" (ngModelChange)="inspect($event)">
+            <option value="">Select a run</option>
+            @for (r of runs; track r.workflow_id) {
+              <option [value]="r.workflow_id">{{ r.created_at }} · {{ r.workflow_id }}</option>
+            }
+          </select></label
+        >
+      } @else if (!loading && !modalError) {
+        <p>No recent runs for this workflow.</p>
+      }
+      @if (options.length) {
+        <label
+          >Node output<select [(ngModel)]="choice">
+            @for (o of options; track $index) {
+              <option [ngValue]="$index">{{ o.label }}</option>
+            }
+          </select></label
+        >
+        <pre>{{ options[choice].text }}</pre>
+        <p>This will replace the current sample input.</p>
+      } @else if (run && !loading && !modalError) {
+        <p>No compatible node outputs in this run.</p>
+      }
+      <div class="actions">
+        <button type="button" (click)="closePanel()">Cancel</button>
+        <button
+          type="button"
+          class="primary"
+          (click)="loadSample()"
+          [disabled]="!options.length || !writable"
+        >
+          Replace sample
+        </button>
+      </div>
+    } @else {
+      <label
+        >Action<select
+          [(ngModel)]="task"
+          [disabled]="loading"
+          (ngModelChange)="answer = ''; suggestion = undefined"
+        >
+          <option>Generate</option>
+          <option>Explain</option>
+          <option>Fix</option>
+        </select></label
+      >
+      <label
+        >Instructions<textarea
+          rows="3"
+          [(ngModel)]="instruction"
+          [disabled]="loading"
+          (ngModelChange)="answer = ''; suggestion = undefined"
+          placeholder="Describe the desired result or error"
+        ></textarea>
+      </label>
+      <p>
+        Send instructions, input field names{{ task === 'Generate' ? '' : ' and current source' }}
+        to the configured model. This creates a private Lumi chat. Review for sensitive data first.
+        Sample values are excluded.
+      </p>
+      @if (answer) {
+        <pre>{{ suggestion || answer }}</pre>
+      }
+      <div class="actions">
+        <button type="button" (click)="closePanel()">Close</button>
+        <button
+          type="button"
+          (click)="ask()"
+          [disabled]="!writable || loading || (task === 'Generate' && !instruction.trim())"
+        >
+          Ask Lumi
+        </button>
+        @if (suggestion) {
+          <button class="primary" type="button" (click)="apply()" [disabled]="!writable">
+            Apply suggestion
+          </button>
+        }
+      </div>
+    }
+    @if (loading) {
+      <p role="status">Loading…</p>
+    }
+    @if (modalError) {
+      <p role="alert" class="failed">{{ modalError }}</p>
+    }
+  </dialog>
+</dialog>

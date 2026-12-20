@@ -262,3 +262,11 @@
     font-size: 16px;
   }
 }
+// Keep the inspector mounted so the same node and scroll position survive expansion.
+.node-settings-panel:has(.code-workspace[open]) {
+  visibility: hidden;
+  &::backdrop {
+    background: transparent;
+    backdrop-filter: none;
+  }
+}

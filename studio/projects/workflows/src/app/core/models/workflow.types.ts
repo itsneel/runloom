@@ -299,6 +299,7 @@ export interface DefinitionHistory {
 }
 
 export interface RunState {
+  steps?: Record<string, { status: string; output?: unknown }>;
   is_test?: boolean;
   child_workflows?: Record<string, string>;
   parent_workflow_id?: string;
@@ -465,6 +466,9 @@ export interface AuditEvent {
 }
 
 export interface RunHistory {
+  trace?: {
+    nodes: { step_id: string; status: string; output?: unknown; output_omitted?: boolean }[];
+  };
   run: WorkflowRunRecord;
   events: AuditEvent[];
 }

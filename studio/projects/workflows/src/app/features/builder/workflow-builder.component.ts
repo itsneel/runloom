@@ -159,6 +159,7 @@ export class App implements OnInit, OnDestroy {
     );
   }
 
+  @ViewChild(CodeEditor) private codeEditor?: CodeEditor;
   @ViewChild(WorkflowGraph) private graph?: WorkflowGraph;
   public annotationsHidden = false;
 
@@ -251,6 +252,27 @@ export class App implements OnInit, OnDestroy {
     this.editor.closeInspector();
     this.autosave.changed();
   }
+
+  public readonly saveCodeDraft = async (step: WorkflowStep, source: string): Promise<void> => {
+    if (this.editor.selectedStep !== step || !this.edit.canEditWorkflow || this.versions.saving)
+      throw new Error('Editing access changed. Keep a copy of your code before closing.');
+    const previous = step.code;
+    const generation = this.documentGeneration;
+    const submitted = { runtime: 'quickjs-ng-0.11.0-v1' as const, source };
+    step.code = submitted;
+    // Keep transient overlays and rejected writes out of canvas undo and autosave.
+    const saved = await this.versions.save(false, true);
+    if (this.destroyed || generation !== this.documentGeneration) return;
+    if (saved) {
+      this.history.record(this.definitionSnapshot());
+      this.keepNodeInputs();
+      return;
+    }
+    if (this.editor.selectedStep === step && step.code === submitted) step.code = previous;
+    throw new Error(
+      this.message || 'Could not save the draft. Check your editing access and try again.',
+    );
+  };
 
   public async saveNodeInputs(): Promise<void> {
     if (!this.editor.inspectorOpen || this.versions.saving || !this.edit.canEditWorkflow) return;
@@ -721,6 +743,10 @@ export class App implements OnInit, OnDestroy {
   }
 
   public async confirmDiscardChanges(): Promise<boolean> {
+    if (this.codeEditor?.expanded) {
+      this.codeEditor.requestClose();
+      return false;
+    }
     if (this.projectBusy || this.versions.saving || this.edit.acquiringEdit) return false;
     if (!this.hasUnsavedChanges) return true;
     const snapshot = this.editSnapshot();

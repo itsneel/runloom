@@ -777,6 +777,36 @@
               This node’s configuration is incomplete. Your draft can still be saved. Open JSON to
               complete its configuration, or replace the node from the node library.
             </p>
+          </fieldset>
+          <div *ngIf="step.type === 'code' && editor.nodeConfigurationReady(step)">
+            <label class="field"
+              ><span>Mapped workflow input (JSON)</span
+              ><textarea
+                class="code"
+                aria-label="JavaScript mapped input"
+                [disabled]="!edit.canEditWorkflow || versions.saving"
+                rows="5"
+                [ngModel]="editor.stepDataText(step)"
+                (ngModelChange)="editor.setObjectField('with', $event)"
+              ></textarea>
+            </label>
+            <runloom-code-editor
+              [step]="step"
+              [definitionId]="definition.id"
+              [saveDraft]="saveCodeDraft"
+              [editable]="edit.canEditWorkflow"
+              (changed)="markChanged()"
+            />
+            <div class="rule-note blue">
+              <strong>Use the result in later nodes</strong>
+              <p>
+                Reference this node through steps.&lt;node-id&gt;.output. Code and mapped inputs are
+                saved and versioned with the workflow. Never paste credentials here: workflow inputs
+                and outputs can appear in history.
+              </p>
+            </div>
+          </div>
+          <fieldset class="edit-fields" [disabled]="!edit.canEditWorkflow || versions.saving">
             <ng-container *ngIf="editor.nodeConfigurationReady(step)"
               ><ng-container [ngSwitch]="step.type">
                 <runloom-integration-editor
@@ -956,31 +986,6 @@
                       BCC is hidden from recipients but remains visible in workflow definitions and
                       history. Do not include secrets in messages. HTML values are not automatically
                       escaped; prefer plain text for untrusted input.
-                    </p>
-                  </div>
-                </div>
-                <div *ngSwitchCase="'code'">
-                  <label class="field"
-                    ><span>Mapped workflow input (JSON)</span
-                    ><textarea
-                      class="code"
-                      aria-label="JavaScript mapped input"
-                      rows="5"
-                      [ngModel]="editor.stepDataText(step)"
-                      (ngModelChange)="editor.setObjectField('with', $event)"
-                    ></textarea>
-                  </label>
-                  <runloom-code-editor
-                    [step]="step"
-                    [editable]="edit.canEditWorkflow"
-                    (changed)="markChanged()"
-                  />
-                  <div class="rule-note blue">
-                    <strong>Use the result in later nodes</strong>
-                    <p>
-                      Reference this node through steps.&lt;node-id&gt;.output. Code and mapped
-                      inputs are saved and versioned with the workflow. Never paste credentials
-                      here: workflow inputs and outputs can appear in history.
                     </p>
                   </div>
                 </div>
