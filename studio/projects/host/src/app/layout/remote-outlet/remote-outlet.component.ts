@@ -33,6 +33,7 @@ export class RemoteOutlet implements OnChanges, OnDestroy {
   @Input() public section: HostedManagementSection = 'teams';
   @Input() public projectsView = false;
   @Input() public projectId = '';
+  @Input() public focusKey = '';
   @Input() public workflowId = '';
   @Input() public navigationExpanded = true;
   @Input() public showNavigationToggle = false;
@@ -50,7 +51,7 @@ export class RemoteOutlet implements OnChanges, OnDestroy {
     const key =
       this.kind === 'workflows'
         ? JSON.stringify([this.kind, this.orgId, this.teamId, this.projectId, this.workflowId])
-        : this.kind;
+        : this.kind + this.focusKey;
     if (key !== this.key) {
       this.key = key;
       void this.mount();

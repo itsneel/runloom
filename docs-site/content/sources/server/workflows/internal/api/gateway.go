@@ -253,6 +253,7 @@ func (g *Gateway) tenant(ctx context.Context, id string) (tenantServer, error) {
 	}
 	t := tenantServer{server: New(b, c, g.queue), backend: b}
 	t.server.orgID, t.server.namespace = orgID, namespace
+	t.server.spotlightDirectory = g.Directory.Repo
 	t.server.fileStorage = &runFileStorage{
 		repo:  g.Directory.Repo,
 		vault: g.Secrets,

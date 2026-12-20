@@ -30,6 +30,20 @@ export class WorkspacePage {
     return this.route.snapshot.paramMap.get('workflowId') ?? '';
   }
 
+  private readonly router = inject(Router);
+
+  public get focusKey(): string {
+    const params = this.route.snapshot.queryParamMap;
+    return this.management && params.has('focus')
+      ? JSON.stringify([
+          this.router.lastSuccessfulNavigation()?.id,
+          this.section,
+          params.get('kind'),
+          params.get('focus'),
+        ])
+      : '';
+  }
+
   public get section(): HostedManagementSection {
     const route = this.route.snapshot;
     return (route.firstChild ?? route).data['section'] ?? 'teams';
@@ -37,7 +51,7 @@ export class WorkspacePage {
 
   public constructor() {
     const cd = inject(ChangeDetectorRef);
-    const subscription = inject(Router).events.subscribe((event) => {
+    const subscription = this.router.events.subscribe((event) => {
       if (event instanceof NavigationEnd) cd.markForCheck();
     });
     inject(DestroyRef).onDestroy(() => subscription.unsubscribe());

@@ -1,3 +1,4 @@
+import { SpotlightFocus } from '../../shared/spotlight-target';
 import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import { CommonModule } from '@angular/common';
 import {
@@ -30,6 +31,7 @@ import { parsePromptTags, promptTagsError } from './models/prompt-tags';
 export class PromptLibrary implements OnChanges, OnDestroy {
   @Input() public teamId = '';
   public readonly auth = inject(AuthService);
+  private readonly focus = inject(SpotlightFocus, { optional: true });
   private readonly api = inject(DashboardApi);
   private readonly cd = inject(ChangeDetectorRef);
   private readonly dialogs = injectDialogs();
@@ -202,6 +204,8 @@ export class PromptLibrary implements OnChanges, OnDestroy {
       const entries = await this.api.get<PromptEntry[]>(this.teamId, 'prompts');
       if (generation === this.generation) {
         this.entries = entries;
+        const target = this.focus?.take('prompt');
+        if (target && entries.some((e) => e.id === target)) void this.open(target);
         this.page = Math.min(this.page, this.pages - 1);
       }
     } catch (e) {

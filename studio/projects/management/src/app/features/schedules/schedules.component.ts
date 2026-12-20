@@ -1,3 +1,4 @@
+import { SpotlightTarget, SpotlightFocus } from '../../shared/spotlight-target';
 import { FieldValidation } from '../../shared/forms/field-validation.directive';
 import { CommonModule } from '@angular/common';
 import {
@@ -28,7 +29,7 @@ import type {
 
 @Component({
   selector: 'runloom-schedules',
-  imports: [FieldValidation, CommonModule, FormsModule, Notice],
+  imports: [SpotlightTarget, FieldValidation, CommonModule, FormsModule, Notice],
   templateUrl: './schedules.component.html',
   styleUrls: ['../../shared/styles/dashboard.scss', './schedules.component.scss'],
 })
@@ -37,6 +38,7 @@ export class Schedules implements OnChanges, OnDestroy {
   @Output() public viewRun = new EventEmitter<string>();
   @ViewChild('editorPanel') private editorPanel?: ElementRef<HTMLElement>;
   public readonly auth = inject(AuthService);
+  private readonly focus = inject(SpotlightFocus, { optional: true });
   private readonly api = inject(DashboardApi);
   private readonly dialogs = injectDialogs();
   private readonly cd = inject(ChangeDetectorRef);
@@ -98,7 +100,7 @@ export class Schedules implements OnChanges, OnDestroy {
     this.loading = false;
     this.error = '';
     this.notice = '';
-    this.search = '';
+    this.search = this.focus?.id('schedule') || '';
     this.status = '';
     this.page = 0;
     void this.load();

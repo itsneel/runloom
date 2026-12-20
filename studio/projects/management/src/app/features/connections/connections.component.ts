@@ -1,3 +1,4 @@
+import { SpotlightTarget } from '../../shared/spotlight-target';
 import {
   CredentialUsage,
   CredentialUsageComponent,
@@ -77,6 +78,7 @@ const blank = (): Connection => ({
 @Component({
   selector: 'runloom-connections',
   imports: [
+    SpotlightTarget,
     CredentialUsageComponent,
     StorageConnections,
     FieldValidation,

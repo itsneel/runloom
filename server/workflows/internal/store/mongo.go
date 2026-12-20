@@ -354,33 +354,15 @@ func (s *MongoStore) VisitDefinitions(
 	ctx context.Context,
 	visit func(model.Definition) error,
 ) error {
-	cursor, err := s.definitions.Find(
-		ctx,
-		bson.M{},
-		options.Find().
-			SetSort(bson.D{{Key: "definition_id", Value: 1}, {Key: "version", Value: 1}}),
-	)
-	if err != nil {
-		return err
-	}
-	defer cursor.Close(ctx)
+	return s.visitDefinitions(ctx, false, visit)
+}
 
-	for cursor.Next(ctx) {
-		var document bson.M
-		if err := cursor.Decode(&document); err != nil {
-			return err
-		}
-		var value model.Definition
-		if err := fromJSONValue(document["body"], &value); err != nil {
-			return err
-		}
-		value.ID = document["definition_id"].(string)
-		value.Version = intValue(document["version"])
-		if err := visit(value); err != nil {
-			return err
-		}
-	}
-	return cursor.Err()
+// VisitCurrentDefinitions visits each draft or its latest publication when no draft exists.
+func (s *MongoStore) VisitCurrentDefinitions(
+	ctx context.Context,
+	visit func(model.Definition) error,
+) error {
+	return s.visitDefinitions(ctx, true, visit)
 }
 
 func (s *MongoStore) insertCommit(
@@ -886,4 +868,76 @@ func statesEqual(left, right *model.RunState) bool {
 	leftJSON, _ := json.Marshal(left)
 	rightJSON, _ := json.Marshal(right)
 	return string(leftJSON) == string(rightJSON)
+}
+
+func (s *MongoStore) visitDefinitions(
+	ctx context.Context,
+	current bool,
+	visit func(model.Definition) error,
+) (resultErr error) {
+	order := bson.D{{Key: "definition_id", Value: 1}, {Key: "version", Value: 1}}
+	var cursor *mongo.Cursor
+	var err error
+	if current {
+		// Group only IDs in index order. Fetch bodies for the selected revisions.
+		cursor, err = s.definitions.Aggregate(ctx, bson.A{
+			bson.M{"$sort": order},
+			bson.M{
+				"$group": bson.M{
+					"_id":   "$definition_id",
+					"min":   bson.M{"$first": "$version"},
+					"first": bson.M{"$first": "$_id"},
+					"last":  bson.M{"$last": "$_id"},
+				},
+			},
+			bson.M{
+				"$project": bson.M{
+					"selected": bson.M{
+						"$cond": bson.A{bson.M{"$eq": bson.A{"$min", 0}}, "$first", "$last"},
+					},
+				},
+			},
+			bson.M{
+				"$lookup": bson.M{
+					"from":         s.definitions.Name(),
+					"localField":   "selected",
+					"foreignField": "_id",
+					"as":           "doc",
+				},
+			},
+			bson.M{"$unwind": "$doc"},
+			bson.M{"$replaceRoot": bson.M{"newRoot": "$doc"}},
+		})
+	} else {
+		cursor, err = s.definitions.Find(ctx, bson.M{}, options.Find().SetSort(order))
+	}
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if closeErr := cursor.Close(ctx); resultErr == nil {
+			resultErr = closeErr
+		}
+	}()
+
+	for cursor.Next(ctx) {
+		var document bson.M
+		if err := cursor.Decode(&document); err != nil {
+			return err
+		}
+		var value model.Definition
+		if err := fromJSONValue(document["body"], &value); err != nil {
+			return err
+		}
+		id, ok := document["definition_id"].(string)
+		if !ok {
+			return errors.New("invalid definition ID in stored workflow")
+		}
+		value.ID = id
+		value.Version = intValue(document["version"])
+		if err := visit(value); err != nil {
+			return err
+		}
+	}
+	return cursor.Err()
 }

@@ -1,3 +1,4 @@
+import { SpotlightFocus } from '../../shared/spotlight-target';
 import { ReviewGroups } from '../../features/review-groups/review-groups.component';
 import { Webhooks } from '../../features/webhooks/webhooks.component';
 import { FieldValidation } from '../../shared/forms/field-validation.directive';
@@ -40,6 +41,7 @@ type TeamMember = Member & { inherited?: boolean };
 
 @Component({
   selector: 'runloom-management',
+  providers: [SpotlightFocus],
   imports: [
     FieldValidation,
     ReviewGroups,
@@ -74,7 +76,9 @@ export class Management implements OnChanges, OnDestroy {
     { id: 'review-members', label: 'Review members' },
   ] as const;
   public teamTab: 'studio-members' | 'review-groups' | 'review-members' = 'studio-members';
-  public configurationView: 'secrets' | 'variables' = 'secrets';
+  public configurationView: 'secrets' | 'variables' = inject(SpotlightFocus).id?.('variable')
+    ? 'variables'
+    : 'secrets';
   @ViewChild(WorkflowSecrets) private secrets?: WorkflowSecrets;
   @ViewChild(Connections) private connections?: Connections;
   @ViewChild(BudgetPolicies) private budgets?: BudgetPolicies;

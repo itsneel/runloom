@@ -91,7 +91,7 @@ try {
     assert.equal(await composer.evaluate((e) => document.activeElement === e && !e.disabled), true);
     await composer.press('Escape');
     await panel.waitFor({ state: 'detached' });
-    await page.keyboard.press('Control+k');
+    await page.keyboard.press('Control+Shift+k');
     await panel.waitFor();
     assert.equal(await composer.inputValue(), 'Next message remains editable');
     await page.reload();

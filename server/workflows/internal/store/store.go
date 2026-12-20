@@ -336,43 +336,15 @@ func (s *Store) listSnapshots() ([]Summary, error) {
 }
 
 func (s *Store) VisitDefinitions(ctx context.Context, visit func(model.Definition) error) error {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	entries, err := os.ReadDir(s.root)
-	if err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		if !entry.IsDir() || strings.HasPrefix(entry.Name(), "_") {
-			continue
-		}
-		id := entry.Name()
-		versions, err := s.versions(id)
-		if err != nil {
-			return err
-		}
-		for _, version := range append([]int{0}, versions...) {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			path := s.draftPath(id)
-			if version != 0 {
-				path = filepath.Join(s.definitionDir(id), fmt.Sprintf("v%d.json", version))
-			}
-			value, err := s.read(path)
-			if version == 0 && errors.Is(err, ErrNotFound) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			value.ID, value.Version = id, version
-			if err := visit(value); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	return s.visitDefinitions(ctx, false, visit)
+}
+
+// VisitCurrentDefinitions visits each draft or its latest publication when no draft exists.
+func (s *Store) VisitCurrentDefinitions(
+	ctx context.Context,
+	visit func(model.Definition) error,
+) error {
+	return s.visitDefinitions(ctx, true, visit)
 }
 
 func (s *Store) ListCommits(definitionID string, limit int) ([]DefinitionCommit, error) {
@@ -858,4 +830,54 @@ func (meta CommitMeta) normalizePublication(value model.Definition) (model.Defin
 		}
 	}
 	return definition.Normalize(value)
+}
+
+func (s *Store) visitDefinitions(
+	ctx context.Context,
+	current bool,
+	visit func(model.Definition) error,
+) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	entries, err := os.ReadDir(s.root)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() || strings.HasPrefix(entry.Name(), "_") {
+			continue
+		}
+		id := entry.Name()
+		versions, err := s.versions(id)
+		if err != nil {
+			return err
+		}
+		if current && len(versions) > 0 {
+			versions = versions[len(versions)-1:]
+		}
+		for _, version := range append([]int{0}, versions...) {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			path := s.draftPath(id)
+			if version != 0 {
+				path = filepath.Join(s.definitionDir(id), fmt.Sprintf("v%d.json", version))
+			}
+			value, err := s.read(path)
+			if version == 0 && errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			value.ID, value.Version = id, version
+			if err := visit(value); err != nil {
+				return err
+			}
+			if current {
+				break
+			}
+		}
+	}
+	return nil
 }

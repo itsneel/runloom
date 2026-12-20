@@ -1,3 +1,4 @@
+import { SpotlightTarget } from '../../shared/spotlight-target';
 import {
   CredentialUsage,
   CredentialUsageComponent,
@@ -24,7 +25,15 @@ import { secretNameError, secretValueError } from './secret-validation';
 
 @Component({
   selector: 'runloom-workflow-secrets',
-  imports: [CredentialUsageComponent, CommonModule, FormsModule, Notice, UiIcon, TableAction],
+  imports: [
+    SpotlightTarget,
+    CredentialUsageComponent,
+    CommonModule,
+    FormsModule,
+    Notice,
+    UiIcon,
+    TableAction,
+  ],
   styleUrls: [
     '../../shared/styles/management-forms.scss',
     './workflow-secrets.component.scss',

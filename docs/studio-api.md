@@ -4,6 +4,14 @@ This guide covers the APIs used by the Angular host, workflow builder and manage
 
 Verified against repository routes on 2026-10-02. Deployment availability depends on rebuilding and upgrading your installation. Only `v1` is implemented; unversioned application endpoints and unsupported versions are not aliases for the latest API.
 
+## Spotlight
+
+Verified against the Spotlight handler on 2026-12-20. Send a Studio bearer token and `X-Runloom-Team` with `GET /api/v1/studio/spotlight`. The default `scope=catalog` returns projects, workflows, nodes, prompts and permitted configuration metadata. Editors and admins can search connection metadata, secret and variable names and webhook destination hosts. Only admins can search service accounts. Webhook paths and query strings, variable values, credentials, workflow configuration and run payloads stay out of results.
+
+Use `scope=schedules` for roles permitted to read schedules. Other team roles receive an empty list. Use `scope=runs&status=failed&custom_tag=invoice-123` to search run history. Optional `search` matches IDs and partial tags. Use `project_id` and inclusive UTC days `from` and `to` to narrow results. Pages contain up to 40 runs. Pass `next` as `cursor` with the same filters. To refresh recent links, use `scope=recent` and repeat `workflow_id` for up to eight run identifiers. Missing runs are omitted.
+
+A successful response contains `items` with `type`, `id` and `name` plus relevant metadata. An optional `unavailable` array identifies incomplete catalog groups. Retry a failed read after resolving invalid filters (400), a missing session (401), denied team access (403) or an unavailable service (503). Searches are read-only.
+
 ## Entry points
 
 | Interface | Base path | Authentication | Intended use |

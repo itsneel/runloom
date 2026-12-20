@@ -447,3 +447,9 @@ runloom-icon {
     }
   }
 }
+
+.canvas-node.spotlight-target {
+  outline: 3px solid var(--rl-accent);
+  outline-offset: 5px;
+  box-shadow: 0 0 0 11px var(--rl-accent-line);
+}

@@ -28,6 +28,7 @@ import { Notice } from '@runloom/studio-platform';
 import { UiIcon } from '@runloom/studio-platform';
 import { ThemePicker } from '@runloom/studio-platform';
 import { ThemeService } from '@runloom/studio-platform';
+import { Spotlight } from '../../features/spotlight/spotlight.component';
 import { AssistantComponent } from '../../features/assistant/assistant.component';
 import { PlatformAccess } from '../../core/api/platform-access.service';
 import { loginLanding } from '../../routing/login-landing';
@@ -45,6 +46,7 @@ import { organizationOptions } from './organization-options';
     ThemePicker,
     RouterOutlet,
     AssistantComponent,
+    Spotlight,
   ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
@@ -414,6 +416,13 @@ export class Shell implements OnInit {
       await this.auth.initialize();
       if (this.auth.signedIn()) {
         const identity = await this.platformAccess.refresh().catch(() => undefined);
+        // A second tab may have changed the persisted team since Spotlight opened.
+        const team = this.router.parseUrl(this.location.path()).queryParamMap.get('spotlight_team');
+        if (team && team !== this.auth.teamId()) {
+          if (this.auth.organization()?.teams.some((t) => t.id === team))
+            this.auth.teamId.set(team);
+          else this.location.replaceState('/workflows');
+        }
         const landing = loginLanding(this.location.path(), identity?.role || '');
         if (landing) this.location.replaceState(landing);
       }

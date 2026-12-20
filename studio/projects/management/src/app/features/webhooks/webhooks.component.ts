@@ -1,3 +1,4 @@
+import { SpotlightTarget, SpotlightFocus } from '../../shared/spotlight-target';
 import { CopyValue } from '../../shared/components/copy-value/copy-value.component';
 import { Component, ElementRef, Input, OnChanges, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -57,7 +58,7 @@ type List = {
 };
 @Component({
   selector: 'runloom-webhooks',
-  imports: [CopyValue, FormsModule, TableAction, KeyValuePipe, UiIcon],
+  imports: [SpotlightTarget, CopyValue, FormsModule, TableAction, KeyValuePipe, UiIcon],
   templateUrl: './webhooks.component.html',
   styleUrls: [
     '../../shared/styles/management-forms.scss',
@@ -131,7 +132,7 @@ export class Webhooks implements OnChanges {
       return 'Use up to 32 printable characters without spaces in the signature prefix.';
     return '';
   }
-  public query = '';
+  public query = inject(SpotlightFocus, { optional: true })?.id('webhook') || '';
   public status = '';
   public page = 0;
   public desc = false;

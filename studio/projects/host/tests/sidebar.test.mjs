@@ -127,6 +127,7 @@ function shell({
       management: () => undefined,
     },
     router: {
+      parseUrl: (path) => ({ queryParamMap: new URL(path, 'https://studio.invalid').searchParams }),
       url: manage ? '/management/teams' : projectsView ? '/workflows/projects' : '/workflows',
       navigateByUrl: async (url) => {
         calls.push(url);
@@ -272,4 +273,26 @@ test('Webhooks is grouped with Secrets & access and remains visible to read-only
     /@if \(auth.canEdit\(\)\)[^]*aria-label="Connections"[^]*\}\s*<button\s+aria-label="Webhooks"/,
   );
   assert.equal(html.match(/aria-label="Webhooks"/g)?.length, 1);
+});
+
+test('a Spotlight tab uses only a team the user can access, independently of the persisted team', async () => {
+  for (const team of ['sales', 'unknown']) {
+    const { app, calls } = shell();
+    const teamId = Object.assign(() => 'general', { set: (id) => calls.push(id) });
+    app.auth = {
+      initialize: async () => {},
+      signedIn: () => true,
+      teamId,
+      organization: () => ({ teams: [{ id: 'sales' }] }),
+    };
+    app.platformAccess = { refresh: async () => undefined };
+    app.location = {
+      path: () => '/workflows/definitions/sample?spotlight_team=' + team,
+      replaceState: (path) => calls.push(path),
+    };
+    app.startupReady = { set: (value) => calls.push(value) };
+    app.cd = { markForCheck: () => {} };
+    await app.ngOnInit();
+    assert.deepEqual(calls, [team === 'sales' ? team : '/workflows', true]);
+  }
 });

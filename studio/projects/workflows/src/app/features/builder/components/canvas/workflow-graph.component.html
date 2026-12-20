@@ -160,6 +160,7 @@
       *ngFor="let node of view.nodes; trackBy: trackNode"
       #nodeCard
       class="canvas-node"
+      [class.spotlight-target]="highlighted === node.key"
       [class.synthetic-node]="node.kind === 'finish' || node.kind === 'join'"
       (mouseenter)="showAttribution(nodeCard, false)"
       (mouseleave)="leaveAttribution(nodeCard, false, $event)"

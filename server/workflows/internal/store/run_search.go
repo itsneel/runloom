@@ -211,6 +211,7 @@ func (f RunFilter) matches(r RunRecord) bool {
 	}
 	q := strings.ToLower(f.Search)
 	if q == "" || strings.Contains(strings.ToLower(r.WorkflowID), q) ||
+		strings.Contains(strings.ToLower(r.TemporalRunID), q) ||
 		strings.Contains(strings.ToLower(r.DefinitionID), q) {
 		return true
 	}
@@ -473,7 +474,8 @@ func (f RunFilter) postgresWhere(query runQuery, after *RunCursor, args *[]any) 
 	if f.Search != "" {
 		search := arg(strings.ToLower(f.Search))
 		parts := []string{}
-		for _, field := range append([]string{"workflow_id", "definition_id"}, runTagFields()...) {
+		fields := []string{"workflow_id", "temporal_run_id", "definition_id"}
+		for _, field := range append(fields, runTagFields()...) {
 			parts = append(parts, "strpos(lower(COALESCE("+field+",'')), "+search+") > 0")
 		}
 		parts = append(
@@ -647,6 +649,7 @@ func (f RunFilter) mongoFilter(query runQuery, after *RunCursor) bson.M {
 		pattern := bson.Regex{Pattern: regexp.QuoteMeta(f.Search), Options: "i"}
 		parts := bson.A{
 			bson.M{"workflow_id": pattern},
+			bson.M{"temporal_run_id": pattern},
 			bson.M{"definition_id": pattern},
 			bson.M{"tags": pattern},
 		}
