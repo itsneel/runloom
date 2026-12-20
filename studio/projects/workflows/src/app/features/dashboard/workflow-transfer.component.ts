@@ -241,7 +241,10 @@ export class WorkflowTransfer {
     );
     this.existingWorkflows = workflows.filter(
       (workflow) =>
-        this.mode !== 'duplicate' || this.team !== this.sourceTeam || workflow.id !== this.item?.id,
+        !workflow.retired &&
+        (this.mode !== 'duplicate' ||
+          this.team !== this.sourceTeam ||
+          workflow.id !== this.item?.id),
     );
   }
 

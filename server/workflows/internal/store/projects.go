@@ -103,6 +103,9 @@ var ErrReleaseTargetConflict = errors.New(
 // Reserve the stable destination before the first import writes a draft. A retry
 // after a failed draft write reuses the same ID. Set lastHash after assignment.
 func (s *projectStore) LinkRelease(ctx context.Context, source, target, lastHash string) error {
+	if err := s.requireActive(ctx, target); err != nil {
+		return err
+	}
 	return s.updateProjects(ctx, func(c *ProjectCatalog) error {
 		link := c.ReleaseTargets[source]
 		if link.DefinitionID != "" && link.DefinitionID != target {
@@ -127,10 +130,11 @@ type projectDocument struct {
 }
 
 type projectStore struct {
-	read           func(context.Context, string) (ProjectCatalog, int64, error)
-	swap           func(context.Context, string, int64, ProjectCatalog) (bool, error)
-	getDefinition  func(string, *int) (model.Definition, error)
-	policyProjects func(context.Context) (ProjectCatalog, error)
+	read             func(context.Context, string) (ProjectCatalog, int64, error)
+	swap             func(context.Context, string, int64, ProjectCatalog) (bool, error)
+	visitDefinitions func(context.Context, func(model.Definition) error) error
+	getDefinition    func(string, *int) (model.Definition, error)
+	policyProjects   func(context.Context) (ProjectCatalog, error)
 }
 
 // ConfigurePolicyReferences supplies read-only workflow references to Management.
@@ -147,8 +151,9 @@ func newProjectStore(
 	read func(context.Context, string) (ProjectCatalog, int64, error),
 	swap func(context.Context, string, int64, ProjectCatalog) (bool, error),
 	get func(string, *int) (model.Definition, error),
+	visit func(context.Context, func(model.Definition) error) error,
 ) *projectStore {
-	return &projectStore{read: read, swap: swap, getDefinition: get}
+	return &projectStore{read: read, swap: swap, getDefinition: get, visitDefinitions: visit}
 }
 
 func (s *projectStore) ProjectCatalog(ctx context.Context) (ProjectCatalog, error) {
@@ -274,6 +279,9 @@ func (s *projectStore) DeleteProject(ctx context.Context, id string) error {
 }
 
 func (s *projectStore) AssignProject(ctx context.Context, id, projectID string) error {
+	if err := s.requireActive(ctx, id); err != nil {
+		return err
+	}
 	if !projectDefinitionID.MatchString(id) {
 		return ErrNotFound
 	}

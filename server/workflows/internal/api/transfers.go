@@ -423,6 +423,17 @@ func (g *Gateway) transfer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 422, err)
 		return
 	}
+	if !apply {
+		retired, err := s.modules.Catalog.Retirements(r.Context())
+		if err != nil {
+			writeStoreError(w, err)
+			return
+		}
+		if _, blocked := retired[b.ID]; blocked {
+			writeStoreError(w, store.ErrRetired)
+			return
+		}
+	}
 	if apply {
 		finish, ok := s.guardDefinitionWrite(w, r, b.ID)
 		if !ok {

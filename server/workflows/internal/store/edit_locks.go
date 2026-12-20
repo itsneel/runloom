@@ -69,6 +69,11 @@ func (s *projectStore) ChangeEditLock(
 	if _, err := uuid.Parse(token); err != nil || owner == "" {
 		return EditLockStatus{}, ErrEditLease
 	}
+	if action != "release" {
+		if err := s.requireActive(ctx, id); err != nil {
+			return EditLockStatus{}, err
+		}
+	}
 	var result EditLockStatus
 	err := s.updateScope(ctx, "leases", func(c *ProjectCatalog) error {
 		l := c.EditLocks[id]
@@ -144,7 +149,7 @@ func (s *projectStore) BeginConfigurationDelete(ctx context.Context) (func() err
 	if err != nil {
 		return nil, err
 	}
-	return s.finishOperation(configurationDeleteID, op), nil
+	return s.finishOperation(ctx, configurationDeleteID, op), nil
 }
 
 // Reserve the whole mutation with CAS, not a check-then-write. A reservation
@@ -156,6 +161,23 @@ func (s *projectStore) BeginConfigurationDelete(ctx context.Context) (func() err
 func (s *projectStore) BeginDefinitionWrite(
 	ctx context.Context,
 	id, owner, token string,
+) (func() error, error) {
+	return s.reserveWrite(ctx, id, owner, token, false)
+}
+
+// Hold a team-wide write barrier only while checking dependencies and marking
+// retirement. Otherwise a parent could be published between the scan and commit.
+func (s *projectStore) BeginRetirement(
+	ctx context.Context,
+	id, owner, token string,
+) (func() error, error) {
+	return s.reserveWrite(ctx, id, owner, token, true)
+}
+
+func (s *projectStore) reserveWrite(
+	ctx context.Context,
+	id, owner, token string,
+	exclusive bool,
 ) (func() error, error) {
 	if !projectDefinitionID.MatchString(id) {
 		return nil, ErrNotFound
@@ -188,6 +210,14 @@ func (s *projectStore) BeginDefinitionWrite(
 		if c.EditLocks == nil {
 			c.EditLocks = map[string]EditLease{}
 		}
+		if exclusive {
+			for _, other := range c.EditLocks {
+				if other.Operation != "" {
+					return ErrConfigurationBusy
+				}
+			}
+			c.EditLocks[configurationDeleteID] = EditLease{Operation: op, Ephemeral: true}
+		}
 		l.Operation = op
 		c.EditLocks[id] = l
 		return nil
@@ -195,17 +225,24 @@ func (s *projectStore) BeginDefinitionWrite(
 	if err != nil {
 		return nil, err
 	}
-	return s.finishOperation(id, op), nil
+	finish := s.finishOperation(ctx, id, op)
+	if err := s.requireActive(ctx, id); err != nil {
+		return nil, errors.Join(err, finish())
+	}
+	return finish, nil
 }
 
-func (s *projectStore) finishOperation(id, op string) func() error {
+func (s *projectStore) finishOperation(ctx context.Context, id, op string) func() error {
 	return func() error {
-		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		return s.updateScope(cleanup, "leases", func(c *ProjectCatalog) error {
 			l := c.EditLocks[id]
 			if l.Operation != op {
 				return ErrEditLease
+			}
+			if c.EditLocks[configurationDeleteID].Operation == op {
+				delete(c.EditLocks, configurationDeleteID)
 			}
 			if l.Ephemeral {
 				delete(c.EditLocks, id)

@@ -66,7 +66,12 @@ func NewMongoTeam(ctx context.Context, url, databaseName, prefix string) (*Mongo
 		client.Disconnect(context.Background())
 		return nil, err
 	}
-	store.projectStore = newProjectStore(store.readProjects, store.swapProjects, store.Get)
+	store.projectStore = newProjectStore(
+		store.readProjects,
+		store.swapProjects,
+		store.Get,
+		store.VisitDefinitions,
+	)
 	store.promptStore = &promptStore{repo: recordset.Mongo(store.client, store.projects, "prompts")}
 	if err := store.createIndexes(ctx); err != nil {
 		client.Disconnect(context.Background())
@@ -157,6 +162,9 @@ func (s *MongoStore) CommitDraft(
 	value model.Definition,
 	meta CommitMeta,
 ) (model.Definition, DefinitionCommit, error) {
+	if err := s.requireActive(context.Background(), value.ID); err != nil {
+		return model.Definition{}, DefinitionCommit{}, err
+	}
 	normalized, err := definition.Draft(value)
 	if err != nil {
 		return normalized, DefinitionCommit{}, err
@@ -204,6 +212,9 @@ func (s *MongoStore) Publish(id string) (model.Definition, error) {
 }
 
 func (s *MongoStore) PublishWithCommit(id string, meta CommitMeta) (model.Definition, bool, error) {
+	if err := s.requireActive(context.Background(), id); err != nil {
+		return model.Definition{}, false, err
+	}
 	var value model.Definition
 	var created bool
 	err := s.transaction(func(ctx context.Context) error {
@@ -490,6 +501,9 @@ func (s *MongoStore) RestoreCommit(
 	definitionID, commitID string,
 	meta CommitMeta,
 ) (model.Definition, DefinitionCommit, error) {
+	if err := s.requireActive(context.Background(), definitionID); err != nil {
+		return model.Definition{}, DefinitionCommit{}, err
+	}
 	source, err := s.GetCommit(definitionID, commitID)
 	if err != nil {
 		return model.Definition{}, DefinitionCommit{}, err

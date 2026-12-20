@@ -144,7 +144,7 @@ func New(root string) (*Store, error) {
 	}
 	s := &Store{root: root}
 	s.promptStore = &promptStore{repo: entityFile{s, "_prompts", "library.json"}}
-	s.projectStore = newProjectStore(s.readProjects, s.swapProjects, s.Get)
+	s.projectStore = newProjectStore(s.readProjects, s.swapProjects, s.Get, s.VisitDefinitions)
 	return s, nil
 }
 
@@ -159,6 +159,9 @@ func (s *Store) CommitDraft(
 	value model.Definition,
 	meta CommitMeta,
 ) (model.Definition, DefinitionCommit, error) {
+	if err := s.requireActive(context.Background(), value.ID); err != nil {
+		return model.Definition{}, DefinitionCommit{}, err
+	}
 	normalized, err := definition.Draft(value)
 	if err != nil {
 		return normalized, DefinitionCommit{}, err
@@ -184,6 +187,9 @@ func (s *Store) Publish(id string) (model.Definition, error) {
 }
 
 func (s *Store) PublishWithCommit(id string, meta CommitMeta) (model.Definition, bool, error) {
+	if err := s.requireActive(context.Background(), id); err != nil {
+		return model.Definition{}, false, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	draft, err := s.read(s.draftPath(id))
@@ -425,6 +431,9 @@ func (s *Store) RestoreCommit(
 	definitionID, commitID string,
 	meta CommitMeta,
 ) (model.Definition, DefinitionCommit, error) {
+	if err := s.requireActive(context.Background(), definitionID); err != nil {
+		return model.Definition{}, DefinitionCommit{}, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	source, err := s.getCommitLocked(definitionID, commitID)

@@ -3,8 +3,8 @@
     "post": {
       "operationId": "retireWorkflow",
       "tags": ["Definitions"],
-      "summary": "Retire a workflow from new execution",
-      "description": "Required access: team editor/admin. Pass the latest published version reviewed, or zero for a saved draft with no published versions. A changed version or conflicting edit returns 409. Retirement covers all versions, including later publications and draft tests. Existing runs keep their snapshots. Repeating the request reconciles schedule pauses.",
+      "summary": "Permanently retire a workflow",
+      "description": "Required access: team editor or admin. This action is permanent and cannot be undone. The saved draft and every published version become read-only. No new runs or draft tests can start. Existing runs continue. Children remain independent. An active parent reference returns 409 with parents containing id, name and version (0 means saved draft). Resolve those references before retrying. Supply the latest version reviewed or zero for an unpublished draft. A stale version returns 409. Only retries on a workflow already retired may omit confirmation and reason to reconcile schedule pauses.",
       "x-required-role": "team editor/admin",
       "parameters": [
         {
@@ -76,6 +76,16 @@
             "schema": {
               "type": "object",
               "properties": {
+                "confirmation": {
+                  "type": "string",
+                  "description": "Required for initial retirement. Type retire/ followed by the exact saved workflow name.",
+                  "example": "retire/Invoice review"
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "Required for initial retirement. Single line of 1–500 UTF-8 bytes, recorded in audit history.",
+                  "maxLength": 500
+                },
                 "through_version": {
                   "type": "integer",
                   "minimum": 0

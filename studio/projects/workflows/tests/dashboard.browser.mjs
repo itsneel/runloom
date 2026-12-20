@@ -126,6 +126,7 @@ try {
           : [];
       return reply({
         definition_id: id,
+        retired: !!summaries.find((item) => item.id === id)?.retired,
         latest_version: publishes.length,
         published_versions: publishes.map((c) => c.published_version),
         commits: [],
@@ -492,6 +493,87 @@ try {
       (el) => el.getBoundingClientRect().right <= innerWidth,
     ),
     'Details must remain visible on mobile',
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await enter();
+  const requests = [];
+  await page.route('**/api/v1/studio/definitions/billing/retire', (route) => {
+    requests.push(route.request().postDataJSON());
+    if (requests.length === 1)
+      return route.fulfill({
+        status: 409,
+        json: {
+          parents: [
+            { id: 'invoices', name: 'Invoices', version: 1 },
+            { id: 'reconcile', name: 'Reconcile', version: 0 },
+          ],
+        },
+      });
+    summaries[0].retired = true;
+    return route.fulfill({ status: 204 });
+  });
+  await details('Billing approval').click();
+  await toolbar.getByRole('button', { name: 'Edit workflow' }).click();
+  await retire.click();
+  const dialog = page.getByRole('dialog', { name: 'Permanently retire this workflow?' });
+  const submit = dialog.getByRole('button', { name: 'Retire permanently' });
+  const consent = {
+    confirmation: 'retire/Billing approval',
+    reason: 'Replaced by invoice review',
+    through_version: 3,
+  };
+  await dialog.locator('#retire-confirm').fill(consent.confirmation);
+  assert(await submit.isDisabled());
+  await dialog.locator('#retire-reason').fill(consent.reason);
+  await dialog.locator('#retire-confirm').fill(consent.confirmation.toLowerCase());
+  await dialog.getByRole('status').waitFor();
+  assert(await submit.isDisabled());
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(requests.length, 0);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await retire.click();
+    await dialog.locator('#retire-reason').fill(consent.reason);
+    await dialog.locator('#retire-confirm').fill(consent.confirmation);
+    if (!attempt && process.env.RUNLOOM_SCREENSHOT_DIR)
+      await dialog.screenshot({
+        path: process.env.RUNLOOM_SCREENSHOT_DIR + '/permanent-retirement.png',
+        animations: 'disabled',
+      });
+    await submit.click();
+    if (!attempt) {
+      const blocked = page.getByRole('dialog', { name: 'Cannot retire this workflow' });
+      await blocked.getByText('Invoices', { exact: true }).waitFor();
+      assert.match(await blocked.innerText(), /Published v1/);
+      assert.match(await blocked.innerText(), /Reconcile.*Saved draft/);
+      await blocked.getByRole('button', { name: 'Close' }).click();
+    }
+  }
+  const banner = page.locator('.edit-lock-banner').getByText('Permanently retired · Read-only');
+  await banner.waitFor();
+  assert.deepEqual(requests, [consent, consent]);
+  await page.getByRole('button', { name: 'Back to workflows', exact: true }).click();
+  await details('Customer onboarding').waitFor();
+  assert.equal(await details('Billing approval').count(), 0);
+  await dashboard.getByRole('button', { name: /^Retired/ }).click();
+  await details('Billing approval').waitFor();
+  assert.equal(await details('Customer onboarding').count(), 0);
+  await dashboard.getByText('Retired · v3').waitFor();
+  await dashboard.getByRole('button', { name: /Duplicate to.*Billing approval/ }).waitFor();
+  await dashboard.getByRole('button', { name: /Export release for Billing approval/ }).waitFor();
+  assert.equal(await dashboard.getByRole('button', { name: /Delete/ }).count(), 0);
+  if (process.env.RUNLOOM_SCREENSHOT_DIR)
+    await dashboard.screenshot({
+      path: process.env.RUNLOOM_SCREENSHOT_DIR + '/retired-workflows.png',
+      animations: 'disabled',
+    });
+  await details('Billing approval').click();
+  await banner.waitFor();
+  assert.equal(
+    await toolbar
+      .getByRole('button', { name: /^(Edit workflow|Publish|Save|Retire workflow)$/ })
+      .count(),
+    0,
   );
   assert.deepEqual(errors, []);
   console.log(

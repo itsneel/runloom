@@ -1,6 +1,7 @@
 <!-- Empty compatibility slot for the platform v1 contract; navigation belongs to the host. -->
 <ng-template #workflowNavigation></ng-template>
 <runloom-publish-dialog />
+<runloom-retire-dialog />
 @if (routeLoading || routeError) {
   <main class="route-status" [attr.aria-busy]="routeLoading">
     <h1>{{ routeLoading ? 'Opening workspace…' : 'Unable to open this page' }}</h1>
@@ -130,8 +131,12 @@
           }
         </div>
         <div class="header-actions" role="group" aria-label="Workflow actions">
-          @if (lockedByAnother || !auth.canEdit()) {
-            <span class="view-only" role="status" [title]="edit.editMessage">
+          @if (workflowRetired || lockedByAnother || !auth.canEdit()) {
+            <span
+              class="view-only"
+              role="status"
+              [title]="workflowRetired ? 'Permanently retired' : edit.editMessage"
+            >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="5" y="10" width="14" height="11" rx="2" />
                 <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" />
@@ -236,6 +241,7 @@
           }
           <span class="tool-divider" aria-hidden="true"></span>
           <button
+            [disabled]="workflowRetired"
             class="tool test"
             type="button"
             aria-keyshortcuts="T"
@@ -266,7 +272,7 @@
               </svg>
               Publish
             </button>
-          } @else if (auth.canEdit() && !lockedByAnother && !isNewWorkflow) {
+          } @else if (!workflowRetired && auth.canEdit() && !lockedByAnother && !isNewWorkflow) {
             <button
               class="tool primary"
               type="button"
@@ -282,7 +288,14 @@
         </div>
       </header>
 
-      @if (edit.editingInterrupted) {
+      @if (workflowRetired) {
+        <div class="edit-lock-banner interrupted" role="status">
+          <span class="edit-lock-copy"
+            ><strong>Permanently retired · Read-only</strong>Retirement cannot be undone. Existing
+            runs can finish. Duplicate this workflow from the Retired tab to edit a new copy.</span
+          >
+        </div>
+      } @else if (edit.editingInterrupted) {
         <div class="edit-lock-banner interrupted" role="alert">
           <span class="edit-lock-copy"><strong>Editing paused</strong>{{ edit.editMessage }}</span>
           <button class="plain-button" type="button" (click)="openJson()">View unsaved JSON</button>
@@ -746,9 +759,11 @@
         <div class="inspector-session-status" role="status">
           {{
             !edit.canEditWorkflow
-              ? auth.canEdit()
-                ? edit.editMessage
-                : 'Read-only · editing access is required to change this node.'
+              ? workflowRetired
+                ? 'Permanently retired · Read-only'
+                : auth.canEdit()
+                  ? edit.editMessage
+                  : 'Read-only · editing access is required to change this node.'
               : editor.inspectorChanged
                 ? 'Unsaved changes'
                 : 'Autosave resumes after closing.'
@@ -2138,9 +2153,11 @@
         <div class="inspector-session-status" role="status">
           {{
             !edit.canEditWorkflow
-              ? auth.canEdit()
-                ? edit.editMessage
-                : 'Read-only · editing access is required to change this node.'
+              ? workflowRetired
+                ? 'Permanently retired · Read-only'
+                : auth.canEdit()
+                  ? edit.editMessage
+                  : 'Read-only · editing access is required to change this node.'
               : editor.inspectorChanged
                 ? 'Unsaved changes'
                 : 'Autosave resumes after closing.'
@@ -2314,41 +2331,47 @@
         dismissLabel="Dismiss message"
         (dismissed)="message = ''"
       />
-      <div class="trigger-summary">
-        <span>⌁</span>
+      @if (workflowRetired) {
         <p>
-          <strong>Safe workflow history</strong
-          ><small
-            >Saving creates a draft commit. Publishing creates an immutable numbered version.
-            Restoring always creates another draft commit.</small
-          >
+          Permanently retired. You can inspect versions, but you cannot restore, edit or republish
+          this workflow.
         </p>
-      </div>
-      <label class="field"
-        ><span>Commit message</span
-        ><input
-          maxlength="500"
-          [(ngModel)]="versions.commitMessage"
-          placeholder="Describe what changed"
-      /></label>
-      <div class="version-actions">
-        <button
-          class="plain-button"
-          type="button"
-          [disabled]="versions.saving || !edit.canEditWorkflow"
-          (click)="versions.save()"
-        >
-          Commit draft</button
-        ><button
-          [disabled]="!edit.canEditWorkflow || versions.saving"
-          class="publish-button"
-          type="button"
-          (click)="versions.publish()"
-        >
-          Commit and publish
-        </button>
-      </div>
-
+      } @else {
+        <div class="trigger-summary">
+          <span>⌁</span>
+          <p>
+            <strong>Safe workflow history</strong
+            ><small
+              >Saving creates a draft commit. Publishing creates an immutable numbered version.
+              Restoring always creates another draft commit.</small
+            >
+          </p>
+        </div>
+        <label class="field"
+          ><span>Commit message</span
+          ><input
+            maxlength="500"
+            [(ngModel)]="versions.commitMessage"
+            placeholder="Describe what changed"
+        /></label>
+        <div class="version-actions">
+          <button
+            class="plain-button"
+            type="button"
+            [disabled]="versions.saving || !edit.canEditWorkflow"
+            (click)="versions.save()"
+          >
+            Commit draft</button
+          ><button
+            [disabled]="!edit.canEditWorkflow || versions.saving"
+            class="publish-button"
+            type="button"
+            (click)="versions.publish()"
+          >
+            Commit and publish
+          </button>
+        </div>
+      }
       @if (versions.definitionHistory; as history) {
         @if (
           versions.versionOpen &&
@@ -2356,14 +2379,23 @@
           !isNewWorkflow &&
           (!history.retired || history.schedule_pause_pending)
         ) {
-          @if (edit.canEditWorkflow) {
+          @if (history.retired) {
+            <button
+              type="button"
+              class="plain-button"
+              [disabled]="versions.saving || projectBusy"
+              (click)="versions.retire(history.definition_id, history.latest_version ?? 0, true)"
+            >
+              Retry schedule pause
+            </button>
+          } @else if (edit.canEditWorkflow) {
             <button
               type="button"
               class="plain-button danger-link"
               [disabled]="versions.saving || projectBusy"
               (click)="versions.retire(history.definition_id, history.latest_version ?? 0)"
             >
-              {{ history.retired ? 'Retry schedule pause' : 'Retire workflow' }}
+              Retire workflow
             </button>
           } @else {
             <button
@@ -2372,7 +2404,7 @@
               [disabled]="edit.acquiringEdit || versions.saving || projectBusy"
               (click)="edit.editWorkflow()"
             >
-              {{ history.retired ? 'Edit to retry schedule pause' : 'Edit to retire workflow' }}
+              Edit to retire workflow
             </button>
           }
         }
@@ -2399,6 +2431,7 @@
           <button
             type="button"
             [disabled]="!edit.canEditWorkflow || !edit.ownsEdit || versions.saving"
+            *ngIf="!workflowRetired"
             (click)="versions.restoreCommit(commit)"
           >
             Restore

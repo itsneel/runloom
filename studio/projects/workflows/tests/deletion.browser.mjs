@@ -165,10 +165,28 @@ try {
     'shortcut must not publish',
   );
   assert.deepEqual(await page.evaluate(() => window.saveKeys), [true, true, true]);
+  // No Temporal server in this fixture. The committed retirement must still lock
+  // the UI immediately, even when the schedule pause needs a separate retry.
+  await page.locator('.editor-header').getByRole('button', { name: 'Retire workflow' }).click();
+  const retirement = page.getByRole('dialog', { name: 'Permanently retire this workflow?' });
+  await retirement.locator('#retire-reason').fill('Test schedule reconciliation');
+  await retirement.locator('#retire-confirm').fill('retire/Saved with keyboard');
+  const response = page.waitForResponse((r) => r.url().endsWith('/editable/retire'));
+  await retirement.getByRole('button', { name: 'Retire permanently' }).click();
+  assert.equal((await response).status(), 503);
+  await page.locator('.edit-lock-banner').getByText('Permanently retired · Read-only').waitFor();
+  const history = await (await fetch(api + '/api/v1/studio/definitions/editable/history')).json();
+  assert.equal(history.retired, true);
+  assert.equal(history.schedule_pause_pending, true);
+  await page.getByRole('button', { name: 'Back to workflows', exact: true }).click();
+  await page.getByRole('button', { name: /^Retired/ }).click();
+  await page.getByRole('button', { name: 'Details for Saved with keyboard' }).click();
+  await page.locator('.edit-lock-banner').getByText('Permanently retired · Read-only').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Edit workflow', exact: true }).count(), 0);
   assert.deepEqual(errors, []);
   assert.deepEqual(downloads, []);
   console.log(
-    'PASS real Go + browser: draft/project deletion, cancel, published/stale safeguards, and Ctrl/Cmd+S without HTML download.',
+    'PASS real Go + browser: draft/project deletion, cancel, published/stale safeguards, Ctrl/Cmd+S, and permanent retirement with a pending schedule pause.',
   );
 } finally {
   await browser.close();

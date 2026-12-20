@@ -6,6 +6,12 @@ Hover over an action or focus it with the keyboard to see its label. Choose **Pu
 
 [Workflow row actions](docs/images/workflow-row-actions.png) · [Publish history](docs/images/workflow-publish-history.png)
 
+**Active** is the default tab. To permanently retire a saved workflow, open **Details → Edit workflow → Retire workflow**. Save pending edits first. Enter an audit reason and type `retire/` followed by the exact saved name. This cannot be undone. Any active parent that references the child in its saved draft or any published version blocks retirement. Retiring a parent leaves children active.
+
+The **Retired** tab keeps read-only access to the workflow and history. You can duplicate a retired workflow into a new draft and export its published releases. Existing runs can finish. See [the retirement rules](../../../docs/json-contract.md#permanently-retire-a-workflow).
+
+[Confirmation dialog](docs/images/permanent-retirement.png) · [Retired workflows](docs/images/retired-workflows.png)
+
 Dashboard regression checks live in `tests/workflow-dashboard.test.mjs` and `tests/dashboard.browser.mjs`. `npm test` runs the filtering checks. Run the browser script against a federated development host using `RUNLOOM_UI_URL`, `RUNLOOM_PLAYWRIGHT_MODULE` and optionally `RUNLOOM_CHROME`; the repository's `make test-ui-browser` includes it. With `RUNLOOM_DASHBOARD_LIVE_LOGIN=1`, it can also verify a local production build using the public local admin defaults, then mock workflow APIs for isolated interaction checks. It never saves definitions or starts runs.
 
 Independent Angular application for workflow authoring, versions, schedules and run inspection. This directory is a complete repository boundary: it owns its dependencies, lockfile, tests, Angular/TypeScript/Webpack configuration, Dockerfile and output directory. It imports no host or management source.

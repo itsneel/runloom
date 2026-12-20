@@ -49,19 +49,44 @@ export class WorkflowDashboard {
   @Output() public deleteWorkflow = new EventEmitter<string>();
 
   public draftOnly(item: DefinitionSummary): boolean {
-    return item.has_draft && !(item.latest_version > 0) && !item.published_versions?.length;
+    return (
+      !item.retired &&
+      item.has_draft &&
+      !(item.latest_version > 0) &&
+      !item.published_versions?.length
+    );
   }
   public historyWorkflow?: DefinitionSummary;
   public search = '';
   @Output() public invoice = new EventEmitter<{ group: string; matched: boolean }>();
   public status: WorkflowStatusFilter = 'all';
+  public retired = false;
+
+  public get retiredCount(): number {
+    return this.workflows.filter((item) => item.retired).length;
+  }
+
+  public get tabCount(): number {
+    return this.retired ? this.retiredCount : this.workflows.length - this.retiredCount;
+  }
+
+  public selectTab(retired: boolean): void {
+    if (this.retired !== retired) {
+      this.retired = retired;
+      this.clearFilters();
+    }
+  }
 
   public get hasSharedProject(): boolean {
     return this.projects.some((p) => p.name.toLowerCase() === 'shared');
   }
 
   public get visibleWorkflows(): DefinitionSummary[] {
-    return filterWorkflows(this.workflows, this.search, this.status);
+    return filterWorkflows(
+      this.workflows.filter((item) => !!item.retired === this.retired),
+      this.search,
+      this.status,
+    );
   }
 
   public get publishedCount(): number {

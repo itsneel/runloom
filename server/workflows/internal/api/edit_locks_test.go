@@ -158,3 +158,82 @@ func TestConcurrentWorkflowPublish(t *testing.T) {
 	require.Equal(t, "alice", publishes[0].Actor)
 	require.Equal(t, "承認フロー", publishes[0].Message)
 }
+
+func TestRetirementRequiresExactConsentAndLocksAllWrites(t *testing.T) {
+	b, err := store.New(t.TempDir())
+	require.NoError(t, err)
+	s := New(b, nil, "test")
+	defer s.Close()
+	token := uuid.NewString()
+	const defs = "/api/v1/studio/definitions"
+	const path = defs + "/retire-me"
+	call := func(method, route, body string, code int) string {
+		t.Helper()
+		r := httptest.NewRequestWithContext(t.Context(), method, route, strings.NewReader(body))
+		r.Header.Set("X-Runloom-Actor", "alice")
+		r.Header.Set(editTokenHeader, token)
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		require.Equal(t, code, w.Code, w.Body.String())
+		return w.Body.String()
+	}
+	d := model.Definition{
+		ID:            "retire-me",
+		Name:          "Invoice review",
+		SchemaVersion: "1.0",
+		Steps:         []model.Step{{ID: "finish", Type: "end"}},
+	}
+	_, err = b.SaveDraft(d)
+	require.NoError(t, err)
+	commits, err := b.ListCommits(d.ID, 1)
+	require.NoError(t, err)
+	call("POST", path+"/edit-lock", "", 200)
+	const body = `{"through_version":0,"confirmation":"retire/Invoice review","reason":"Replaced"}`
+	call("POST", path+"/retire", `{"through_version":0}`, 422)
+	call("POST", path+"/retire", strings.Replace(body, "Invoice", "invoice", 1), 422)
+	call("POST", path+"/retire", strings.Replace(body, "Replaced", "  ", 1), 422)
+	call("POST", path+"/retire", strings.Replace(body, "review", "review ", 1), 422)
+	parent := model.Definition{
+		ID:            "active-parent",
+		Name:          "Active parent",
+		SchemaVersion: "1.0",
+		Steps: []model.Step{
+			{ID: "invoke", Type: "subworkflow", DefinitionID: d.ID, Version: 1},
+		},
+	}
+	_, err = b.SaveDraft(parent)
+	require.NoError(t, err)
+	response := call("POST", path+"/retire", body, 409)
+	var conflict struct{ Parents []store.ParentReference }
+	require.NoError(t, json.Unmarshal([]byte(response), &conflict))
+	require.Equal(t, []store.ParentReference{{ID: parent.ID, Name: parent.Name}}, conflict.Parents)
+	require.NoError(t, b.DeleteDraft(t.Context(), parent.ID))
+	// No Temporal fixture here. The retirement must still take effect, even
+	// though schedule reconciliation returns a retryable error.
+	call("POST", path+"/retire", body, 503)
+	call("GET", path+"?version=0", "", 200)
+	require.Contains(t, call("GET", path+"/history", "", 200), `"schedule_pause_pending":true`)
+	raw, err := json.Marshal(d)
+	require.NoError(t, err)
+	call("POST", defs, string(raw), 409)
+	call("POST", path+"/publish", "{}", 409)
+	call("POST", path+"/project", `{"project_id":"default"}`, 409)
+	call("POST", path+"/commits/"+commits[0].CommitID+"/restore", "{}", 409)
+	call("DELETE", path, "", 409)
+	call("PUT", path+"/edit-lock", "", 409)
+	call("DELETE", path+"/edit-lock", "", 200)
+	call("POST", path+"/edit-lock", "", 409)
+	call("POST", path+"/retire", `{"through_version":0}`, 503)
+	events, err := b.ListAudit("", d.ID, 100)
+	require.NoError(t, err)
+	var seen int
+	for _, event := range events {
+		if event.EventType == "definition.retired" {
+			seen++
+			require.Equal(t, "alice", event.Actor)
+			require.NotZero(t, event.CreatedAt)
+			require.Contains(t, event.Payload, "reason")
+		}
+	}
+	require.Equal(t, 1, seen)
+}

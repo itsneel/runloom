@@ -493,3 +493,42 @@ func TestReleaseRequirementsIncludeAllowedSecretsNotExpression(t *testing.T) {
 	require.Contains(t, release.Requirements, "secret orders-key")
 	require.NotContains(t, release.Requirements, "secret ${input.secret_name}")
 }
+
+func TestRetiredSourceCanExportAndDuplicateButCannotBeOverwritten(t *testing.T) {
+	f := newConsumerFixture(t)
+	tenant, err := f.g.tenant(t.Context(), f.team)
+	require.NoError(t, err)
+	latest, err := tenant.backend.Get("main", nil)
+	require.NoError(t, err)
+	require.NoError(t, tenant.backend.RetirePublished(t.Context(), "main", latest.Version))
+	var release workflowRelease
+	transferCall(
+		t,
+		f,
+		"admin",
+		f.team,
+		"GET",
+		"definitions/main/release?version=1",
+		nil,
+		200,
+		&release,
+	)
+	require.Equal(t, "main", release.Root.ID)
+	b := transferRequest{
+		Mode:              "duplicate",
+		SourceID:          "main",
+		Version:           1,
+		ID:                "new-copy",
+		Name:              "Copy",
+		Team:              f.team,
+		Project:           "default",
+		DestinationAction: "create",
+	}
+	var p struct{ Expected string }
+	transferCall(t, f, "admin", f.team, "POST", "transfers/preview", b, 200, &p)
+	b.Expected = p.Expected
+	transferCall(t, f, "admin", f.team, "POST", "transfers/apply", b, 200, nil)
+	b.ID, b.SourceID, b.Version, b.DestinationAction = "main", "new-copy", 0, "upgrade"
+	transferCall(t, f, "admin", f.team, "POST", "transfers/preview", b, 409, nil)
+	transferCall(t, f, "admin", f.team, "POST", "transfers/apply", b, 409, nil)
+}

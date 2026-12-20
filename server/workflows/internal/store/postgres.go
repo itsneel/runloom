@@ -144,7 +144,7 @@ func initializePostgres(ctx context.Context, db *sql.DB) (*PostgresStore, error)
 		return nil, err
 	}
 	s := &PostgresStore{db: db}
-	s.projectStore = newProjectStore(s.readProjects, s.swapProjects, s.Get)
+	s.projectStore = newProjectStore(s.readProjects, s.swapProjects, s.Get, s.VisitDefinitions)
 	s.promptStore = &promptStore{repo: recordset.Postgres(s.db, "prompts")}
 	return s, nil
 }
@@ -160,6 +160,9 @@ func (s *PostgresStore) CommitDraft(
 	value model.Definition,
 	meta CommitMeta,
 ) (model.Definition, DefinitionCommit, error) {
+	if err := s.requireActive(context.Background(), value.ID); err != nil {
+		return model.Definition{}, DefinitionCommit{}, err
+	}
 	normalized, err := definition.Draft(value)
 	if err != nil {
 		return normalized, DefinitionCommit{}, err
@@ -208,6 +211,9 @@ func (s *PostgresStore) PublishWithCommit(
 	id string,
 	meta CommitMeta,
 ) (model.Definition, bool, error) {
+	if err := s.requireActive(context.Background(), id); err != nil {
+		return model.Definition{}, false, err
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return model.Definition{}, false, err
@@ -407,6 +413,9 @@ func (s *PostgresStore) RestoreCommit(
 	definitionID, commitID string,
 	meta CommitMeta,
 ) (model.Definition, DefinitionCommit, error) {
+	if err := s.requireActive(context.Background(), definitionID); err != nil {
+		return model.Definition{}, DefinitionCommit{}, err
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return model.Definition{}, DefinitionCommit{}, err

@@ -578,8 +578,14 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 			return err == nil && q.Get(&state) == nil && len(state.WaitingCallbacks) == 1
 		}, 10*time.Second, 100*time.Millisecond)
 		path := "/api/v1/studio/definitions/" + gate.ID
-		call("POST", path+"/retire", map[string]int{"through_version": 1}, 409)
-		call("POST", path+"/retire", map[string]int{"through_version": 2}, 204)
+		retire := map[string]any{
+			"through_version": 1,
+			"reason":          "Replace legacy review",
+			"confirmation":    "retire/" + gate.Name,
+		}
+		call("POST", path+"/retire", retire, 409)
+		retire["through_version"] = 2
+		call("POST", path+"/retire", retire, 204)
 		call("POST", path+"/retire", map[string]int{"through_version": 2}, 204)
 		desc, err := c.ScheduleClient().GetHandle(ctx, queued.ID).Describe(ctx)
 		require.NoError(t, err)
@@ -588,8 +594,9 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 			call("POST", "/api/v1/studio/schedules/"+queued.ID+"/"+action, nil, 409)
 		}
 		gate.Name = "Retirement review v3"
-		publish(gate)
-		for _, v := range []int{1, 2, 3} {
+		call("POST", "/api/v1/studio/definitions", gate, 409)
+		call("POST", path+"/publish", map[string]any{}, 409)
+		for _, v := range []int{1, 2} {
 			result := call(
 				"POST",
 				"/api/v1/studio/runs",
@@ -611,7 +618,7 @@ func TestSchedulesAndChildrenLive(t *testing.T) {
 		}
 		require.NoError(t, json.Unmarshal(result.Body.Bytes(), &history))
 		require.True(t, history.Retired)
-		require.Len(t, history.Publishes, 3)
+		require.Len(t, history.Publishes, 2)
 		require.Len(t, history.Commits, 1)
 		call(
 			"POST",

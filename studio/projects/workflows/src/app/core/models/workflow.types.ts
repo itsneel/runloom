@@ -288,6 +288,16 @@ export interface DefinitionCommit {
   body?: WorkflowDefinition;
 }
 
+export interface RetirementConsent {
+  confirmation: string;
+  reason: string;
+}
+export interface ParentReference {
+  id: string;
+  name: string;
+  version: number;
+}
+
 export interface DefinitionHistory {
   schedule_pause_pending?: boolean;
   retired?: boolean;

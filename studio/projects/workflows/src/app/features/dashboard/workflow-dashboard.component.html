@@ -90,12 +90,20 @@
   </section>
 
   <section class="library" aria-label="Workflows in this project">
+    <div class="lifecycle-tabs" role="group" aria-label="Workflow lifecycle">
+      <button type="button" [attr.aria-pressed]="!retired" (click)="selectTab(false)">
+        Active <span>{{ workflows.length - retiredCount }}</span>
+      </button>
+      <button type="button" [attr.aria-pressed]="retired" (click)="selectTab(true)">
+        Retired <span>{{ retiredCount }}</span>
+      </button>
+    </div>
     <div class="toolbar">
       <label class="search"
         ><runloom-icon name="search" /><input
           aria-label="Search workflows"
           [(ngModel)]="search"
-          placeholder="Search by name or ID"
+          [placeholder]="retired ? 'Search retired workflows' : 'Search by name or ID'"
           type="search"
       /></label>
       <label class="status-filter"
@@ -115,6 +123,12 @@
         Refresh
       </button>
     </div>
+    @if (retired) {
+      <div class="retired-info">
+        Retirement is permanent and cannot be undone. View history, export a published release or
+        duplicate a workflow to edit a new copy.
+      </div>
+    }
     <div class="empty" role="status" *ngIf="loading">
       <h2>Loading workflows…</h2>
       <p>Getting the latest details for this project.</p>
@@ -136,7 +150,7 @@
               <tr>
                 <th scope="col">Workflow</th>
                 <th scope="col">Published version</th>
-                <th scope="col">Saved draft</th>
+                <th scope="col">{{ retired ? 'Access' : 'Saved draft' }}</th>
                 <th scope="col" class="actions-heading">Actions</th>
               </tr>
             </thead>
@@ -151,9 +165,13 @@
                   </div>
                 </td>
                 <td>
-                  <span class="badge" [class.published]="!item.retired && item.latest_version > 0">
+                  <span
+                    class="badge"
+                    [class.is-retired]="item.retired"
+                    [class.published]="!item.retired && item.latest_version > 0"
+                  >
                     @if (item.retired) {
-                      Retired
+                      Retired {{ item.latest_version ? '· v' + item.latest_version : '· Draft' }}
                     } @else if (item.latest_version > 0) {
                       <span [attr.title]="'Latest published version is v' + item.latest_version"
                         >latest → v{{ item.latest_version }}</span
@@ -168,7 +186,11 @@
                 </td>
                 <td>
                   <span class="draft-label">{{
-                    item.has_draft ? 'Draft available' : 'No saved draft'
+                    item.retired
+                      ? 'Read-only'
+                      : item.has_draft
+                        ? 'Draft available'
+                        : 'No saved draft'
                   }}</span>
                 </td>
                 <td class="actions">
@@ -217,25 +239,35 @@
         </div>
         <div class="empty" *ngIf="!rows.length">
           <span class="empty-icon"><runloom-icon name="workflow" /></span>
-          <h2>{{ workflows.length ? 'No matching workflows' : 'Your project starts here' }}</h2>
+          <h2>
+            {{
+              tabCount
+                ? 'No matching workflows'
+                : retired
+                  ? 'No retired workflows'
+                  : workflows.length
+                    ? 'No active workflows'
+                    : 'Your project starts here'
+            }}
+          </h2>
           <p>
             {{
-              workflows.length
+              tabCount
                 ? 'Try another name, ID or status.'
-                : canCreate && picker?.hasGreeting
-                  ? 'Create a workflow or download the greeting example from GitHub.'
-                  : 'Workflows created in this project will appear here.'
+                : retired
+                  ? 'Retired workflows in this project will appear here.'
+                  : canCreate && picker?.hasGreeting
+                    ? 'Create a workflow or download the greeting example from GitHub.'
+                    : 'Workflows created in this project will appear here.'
             }}
           </p>
-          <button type="button" *ngIf="workflows.length" (click)="clearFilters()">
-            Clear filters
-          </button>
-          <button type="button" *ngIf="!workflows.length && canCreate" (click)="create.emit()">
+          <button type="button" *ngIf="tabCount" (click)="clearFilters()">Clear filters</button>
+          <button type="button" *ngIf="!retired && !tabCount && canCreate" (click)="create.emit()">
             Create workflow
           </button>
           <button
             type="button"
-            *ngIf="!workflows.length && canCreate && picker?.hasGreeting"
+            *ngIf="!retired && !tabCount && canCreate && picker?.hasGreeting"
             [disabled]="picker?.downloading()"
             (click)="picker?.tryGreeting()"
           >
@@ -243,7 +275,7 @@
           </button>
         </div>
         <footer *ngIf="rows.length">
-          {{ rows.length }} of {{ workflows.length }} workflows · {{ projectName }}
+          {{ rows.length }} of {{ tabCount }} workflows · {{ projectName }}
         </footer>
       </ng-container>
     </ng-container>

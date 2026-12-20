@@ -22,6 +22,7 @@ import {
   WorkflowRunRecord,
   WorkflowDefinition,
   WorkflowProject,
+  RetirementConsent,
 } from '../models/workflow.types';
 
 @Injectable()
@@ -304,11 +305,11 @@ export class WorkflowApiService {
     );
   }
 
-  public retire(id: string, throughVersion: number): Promise<void> {
+  public retire(id: string, throughVersion: number, consent?: RetirementConsent): Promise<void> {
     return firstValueFrom(
       this.http.post<void>(
         `/api/v1/studio/definitions/${encodeURIComponent(id)}/retire`,
-        { through_version: throughVersion },
+        { through_version: throughVersion, ...consent },
         { headers: this.editHeaders(id) },
       ),
     );
