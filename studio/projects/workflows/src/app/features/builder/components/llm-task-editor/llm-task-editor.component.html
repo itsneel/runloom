@@ -25,10 +25,20 @@
 </label>
 @if(unavailable()){<small>Vector connections could not be loaded.</small>}
 @if(step.vector_search; as query){
+  <label class="field">Retrieval mode<select [disabled]="!editable" [ngModel]="query.question!==undefined" (ngModelChange)="setMode($event)">
+    <option [ngValue]="false">Existing vectors</option><option [ngValue]="true">Knowledge base</option>
+  </select></label>
+  @if(query.question!==undefined){
+    <label class="field">Search question<input [disabled]="!editable" [(ngModel)]="query.question" (ngModelChange)="changed.emit()" /></label>
+    <small>OpenAI embeds the question. The model receives matching team documents. Both calls may incur charges.</small>
+  } @else {
   <label class="field">Embedding expression<input [disabled]="!editable" [(ngModel)]="query.embedding" (ngModelChange)="changed.emit()" /></label>
+  }
   <label class="field">Passages<input type="number" min="1" max="10" [disabled]="!editable" [(ngModel)]="query.limit" (ngModelChange)="changed.emit()" /></label>
+  @if(query.question===undefined){
   @if(!query.filter || filterCount()<=1){
     <label class="field">Metadata key (optional)<input #field [disabled]="!editable" [value]="filterRow()?.[0] ?? ''" (input)="filter(field.value,filterRow()?.[1] ?? '')" /></label>
     <label class="field">Equals<input #val [disabled]="!editable || !field.value" [value]="filterRow()?.[1] ?? ''" (input)="filter(field.value,val.value)" /></label>
   } @else {<small>Multiple metadata filters configured. Edit them in JSON.</small>}
+}
 }

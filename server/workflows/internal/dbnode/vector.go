@@ -17,7 +17,8 @@ import (
 
 type VectorSearch struct {
 	ConnectionID string            `json:"connection_id"`
-	Embedding    string            `json:"embedding"`
+	Embedding    string            `json:"embedding,omitempty"`
+	Question     string            `json:"question,omitempty"`
 	Limit        int               `json:"limit"`
 	Filter       map[string]string `json:"filter,omitempty"`
 }
@@ -32,7 +33,14 @@ var fieldName = regexp.MustCompile("^[a-z][a-z0-9_-]{0,63}$")
 var embeddingRef = regexp.MustCompile(`^\$\{[^{}]+\}$`)
 
 func (q VectorSearch) Validate() error {
-	if !ID.MatchString(q.ConnectionID) || !embeddingRef.MatchString(q.Embedding) || q.Limit < 1 || q.Limit > 10 || len(q.Filter) > 10 {
+	if q.Question != "" {
+		if strings.TrimSpace(q.Question) == "" || len(q.Question) > 6000 || q.Embedding != "" || q.Filter != nil {
+			return errVector
+		}
+	} else if !embeddingRef.MatchString(q.Embedding) {
+		return errVector
+	}
+	if !ID.MatchString(q.ConnectionID) || q.Limit < 1 || q.Limit > 10 || len(q.Filter) > 10 {
 		return errVector
 	}
 	for k, v := range q.Filter {

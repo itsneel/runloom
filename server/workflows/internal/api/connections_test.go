@@ -57,6 +57,20 @@ func TestConnectionPermissionsEncryptionAndRotation(t *testing.T) {
 		g.ServeHTTP(w, r)
 		return w
 	}
+	t.Run("knowledge documents fail closed when embeddings are unavailable", func(t *testing.T) {
+		path := endpoint + "/search"
+		require.Equal(t, 200, call("PUT", path, "admin", `{"provider":"qdrant","database":"docs","host":"vectors.example.org","port":443,"tls":true,"access":"read","enabled":true,"password":"synthetic","name":"Search"}`).Code)
+		body := `{"name":"Guide","text":"Private example text"}`
+		require.Equal(t, 403, call("POST", path+"/index", "editor", body).Code)
+		require.Equal(t, 403, call("POST", path+"/documents", "outsider", "").Code)
+		require.Equal(t, 502, call("POST", path+"/index", "admin", body).Code)
+		items := call("POST", path+"/documents", "editor", "")
+		require.Equal(t, 200, items.Code)
+		require.Contains(t, items.Body.String(), "cleanup-required")
+		require.NotContains(t, items.Body.String(), "Private example")
+		require.Equal(t, 400, call("DELETE", path, "admin", "").Code)
+		require.NoError(t, d.UpdateModule(ctx, "secrets", func(s *access.State) error { delete(s.Connections, team+"/search"); return nil }))
+	})
 	t.Run("storage name is independent of the workflow reference", func(t *testing.T) {
 		collection := strings.TrimSuffix(endpoint, "/connections") + "/storage-connections"
 		path := collection + "/archive"

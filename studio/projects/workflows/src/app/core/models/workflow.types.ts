@@ -36,7 +36,7 @@ export interface RetryPolicy {
 
 export interface WorkflowStep {
   integration?: { operation: string; secret?: string; connection_id?: string; parameters: Record<string, unknown> };
-  vector_search?: {connection_id:string; embedding:string; limit:number; filter?:Record<string,string>};
+  vector_search?: {connection_id:string; embedding?:string; question?:string; limit:number; filter?:Record<string,string>};
   llm_task?: {
     kind: 'extract' | 'classify' | 'summarize' | 'sentiment';
     labels?: string[];

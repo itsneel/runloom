@@ -1072,7 +1072,6 @@
           "additionalProperties": false,
           "required": [
             "connection_id",
-            "embedding",
             "limit"
           ],
           "properties": {
@@ -1105,8 +1104,44 @@
                 "type": "string",
                 "maxLength": 200
               }
+            },
+            "question": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 6000
             }
-          }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "question"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "filter"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "embedding"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "required": [
+                "embedding"
+              ],
+              "not": {
+                "required": [
+                  "question"
+                ]
+              }
+            }
+          ]
         },
         "llm_task": {
           "type": "object",

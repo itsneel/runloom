@@ -20160,8 +20160,29 @@
         "tags": [
           "Connections"
         ],
-        "summary": "Test database or vector access or verify a Slack bot token with auth.test",
-        "description": "Required access: team editor/admin. Team-scoped. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
+        "summary": "Test connections or manage team knowledge documents",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "description": "Required access: team editor/admin for test and documents. Team admin for index (name and text) and remove-document (id). Team-scoped. Human Studio tokens only. Passwords are encrypted in the existing workflow vault and never returned. Disable or delete prevents future use; editing affects future node invocations, including published workflows. No automatic retry.",
         "x-required-role": "team editor/admin",
         "parameters": [
           {
@@ -20193,7 +20214,12 @@
             "in": "path",
             "required": true,
             "schema": {
-              "const": "test"
+              "enum": [
+                "test",
+                "documents",
+                "index",
+                "remove-document"
+              ]
             }
           }
         ],
@@ -20207,6 +20233,12 @@
                   "properties": {
                     "ok": {
                       "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
                     }
                   }
                 }
@@ -22130,7 +22162,6 @@
                 "additionalProperties": false,
                 "required": [
                   "connection_id",
-                  "embedding",
                   "limit"
                 ],
                 "properties": {
@@ -22163,8 +22194,44 @@
                       "type": "string",
                       "maxLength": 200
                     }
+                  },
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 6000
                   }
-                }
+                },
+                "oneOf": [
+                  {
+                    "required": [
+                      "question"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "filter"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "embedding"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "required": [
+                      "embedding"
+                    ],
+                    "not": {
+                      "required": [
+                        "question"
+                      ]
+                    }
+                  }
+                ]
               },
               "llm_task": {
                 "type": "object",
