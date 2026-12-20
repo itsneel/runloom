@@ -103,6 +103,7 @@ func NewServiceGateway(role string, base *Server, d *access.Directory, v access.
 		go g.reconcileTeams()
 		if role == "workflows" {
 			go g.scheduleReviewReports()
+			go g.scheduleRouting()
 		}
 	}
 	return g

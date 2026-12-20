@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"errors"
 	"io"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -201,6 +202,16 @@ func ManageReview(s *State, u User, studioOrg, team, op string, rows []ReviewMem
 			return nil, nil, err
 		}
 		seen := map[string]bool{}
+		if cfg := m.Routing; cfg != nil {
+			if m.Role != "reviewer" || cfg.Capacity < 1 || cfg.Capacity > 100 || len(cfg.Skills) > 20 {
+				return nil, nil, invalid("reviewers can have capacity 1–100 and up to 20 skills")
+			}
+			for _, skill := range cfg.Skills {
+				if !reviewGroup.MatchString(skill) {
+					return nil, nil, invalid("skills must start with a lowercase letter and use up to 64 lowercase letters, digits or hyphens")
+				}
+			}
+		}
 		previous := old.Groups()
 		for _, id := range m.Groups() {
 			group, exists := t.ReviewGroups[id]
@@ -225,6 +236,9 @@ func ManageReview(s *State, u User, studioOrg, team, op string, rows []ReviewMem
 		if ok {
 			action = "updated"
 			m.Subject = old.Subject
+			if !old.Disabled && m.Role == old.Role && (op != "update" || m.Routing == nil) {
+				m.Routing = old.Routing
+			}
 			if op != "update" && !old.Disabled && m.Group == old.Group {
 				m.AdditionalGroups = old.AdditionalGroups
 			}
@@ -234,7 +248,7 @@ func ManageReview(s *State, u User, studioOrg, team, op string, rows []ReviewMem
 			m.Disabled = true
 			action = "removed"
 		}
-		if ok && m.Disabled == old.Disabled && m.Role == old.Role && m.Group == old.Group && slices.Equal(m.AdditionalGroups, old.AdditionalGroups) {
+		if ok && reflect.DeepEqual(m.Routing, old.Routing) && m.Disabled == old.Disabled && m.Role == old.Role && m.Group == old.Group && slices.Equal(m.AdditionalGroups, old.AdditionalGroups) {
 			action = "unchanged"
 		}
 		changes = append(changes, ReviewChange{m.Email, action})

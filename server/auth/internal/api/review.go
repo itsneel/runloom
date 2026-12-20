@@ -32,10 +32,11 @@ func (g *Gateway) reviewMembers(w http.ResponseWriter, r *http.Request) {
 		rows = []access.ReviewMember{{Email: strings.ToLower(r.PathValue("email"))}}
 	case r.Method == http.MethodPost && (op == "add" || op == "update"):
 		var body struct {
-			Email      string   `json:"email"`
-			Role       string   `json:"role"`
-			Group      string   `json:"group"`
-			Additional []string `json:"additional_groups"`
+			Email      string                `json:"email"`
+			Routing    *access.ReviewRouting `json:"routing"`
+			Role       string                `json:"role"`
+			Group      string                `json:"group"`
+			Additional []string              `json:"additional_groups"`
 		}
 		if err := decodeJSON(w, r, &body); err != nil {
 			writeError(w, 400, err)
@@ -47,6 +48,7 @@ func (g *Gateway) reviewMembers(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		member.AdditionalGroups = body.Additional
+		member.Routing = body.Routing
 		rows = []access.ReviewMember{member}
 	default:
 		if op != "preview" && op != "import" {

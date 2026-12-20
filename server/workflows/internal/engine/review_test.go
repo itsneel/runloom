@@ -35,6 +35,8 @@ func TestReviewClaimsAndExpiry(t *testing.T) {
 	}
 	send(time.Second, "a", "different", "check:1", "claim", false)
 	send(2*time.Second, "a", "claims", "check:1", "claim", true)
+	send(2500*time.Millisecond, "a", "claims", "check:1", "route", false)
+	send(16500*time.Millisecond*60, "b", "claims", "check:1", "route", false)
 	send(3*time.Second, "b", "claims", "check:1", "claim", false)
 	send(4*time.Second, "b", "claims", "check:1", "approve", false)
 	send(16*time.Minute, "a", "claims", "check:1", "approve", false)
@@ -43,7 +45,7 @@ func TestReviewClaimsAndExpiry(t *testing.T) {
 	send(19*time.Minute, "b", "claims", "check:1", "approve", true)
 	e.ExecuteWorkflow(RunloomWorkflow, reviewInput())
 	require.NoError(t, e.GetWorkflowError())
-	require.Equal(t, 8, completed)
+	require.Equal(t, 10, completed)
 	state := reviewSnapshot(t, e)
 	require.Len(t, state.ReviewActivity, 4)
 	require.Equal(t, "open", state.ReviewActivity[0].Action)

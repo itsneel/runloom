@@ -481,7 +481,8 @@
                     manager':'Reviewer'}}</span
                   >
                 </td>
-                <td class="group-ids">{{ [m.group].concat(m.additional_groups ?? []).join(', ') }}</td>
+                <td class="group-ids">{{ [m.group].concat(m.additional_groups ?? []).join(', ') }}
+                 @if(m.routing?.available){<small> · Auto · Capacity {{m.routing?.capacity}}</small>}</td>
                 <td>
                   @if(m.role==='reviewer'){
                   <button class="icon-button" [disabled]="busy()" [attr.aria-label]="'Edit '+m.email"
@@ -540,6 +541,12 @@
               <input #email name="email" type="email" required autocomplete="off"
                 [readOnly]="!!editing()" [value]="editing()?.email ?? newEmail()" (input)="newEmail.set(email.value)" />
             </label>
+            <label><span><input type="checkbox" #auto [checked]="available()" (change)="available.set(auto.checked)" /> Available for automatic assignment</span></label>
+            @if(available()){
+              <label>Preferred active tasks<input type="number" #limit required min="1" max="100" [value]="capacity()" (input)="capacity.set(limit.valueAsNumber)" /></label>
+              <label>Skills (optional)<input #tags placeholder="invoices, billing" [value]="skills()" (input)="skills.set(tags.value)" /></label>
+              <small>Match run tags, separated by commas. When everyone is busy or no skill matches, tasks go to another available reviewer in the same group, even above capacity.</small>
+            }
             <fieldset class="group-checks" [disabled]="busy()">
               <legend>Review groups</legend>
               @for(id of retainedGroups();track id){

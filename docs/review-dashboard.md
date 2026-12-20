@@ -118,3 +118,32 @@ If the sample is running at **Review invoice discrepancy** and **Available** is 
 2. Optionally set **Remind before due** and choose the recipient. A reminder appears under **Tasks** in **Reminders** until the task is due or completed. The claimant option falls back to the group when the claim expires. Delivery is in-app.
 3. Set **Hand off at deadline to review group** to a different group within the team. Ensure someone belongs to that group. An open task moves once, including when it has an active claim. The new group claims it and supplies its own answers and attachment. The previous claimant’s draft and file receipt cannot be submitted after handoff.
 4. A review manager can open **Unassigned**, **Due soon** (the next 24 hours) or **Overdue** on **Tasks** to see task IDs, responsible groups, claim status and due times across the team. These queues expose operational metadata. Evidence and decisions still require membership in the responsible group. Approval timeout and cancellation follow the node’s existing rules.
+
+## Automatic assignment
+
+A review manager can select **Available for automatic assignment** when adding or editing a reviewer. Set a preferred number of concurrent tasks (1–100, initially 5) and optionally enter up to 20 comma-separated skills. Use lowercase letters, digits and hyphens, starting with a letter. A skill matches an exact run tag. The reviewer needs to have signed in so the assignment can identify their account.
+
+Every 30 seconds, the workflow service checks for waiting tasks without an active claim. It considers only available reviewers in the task’s review group. The diagram shows how it chooses a reviewer and when it can exceed preferred capacity.
+
+```mermaid
+flowchart TD
+    A[Unclaimed group task] --> B{Anyone available?}
+    B -->|No| C[Leave open for manual claim]
+    B -->|Yes| D{Anyone below capacity?}
+    D -->|No| E[Consider all available reviewers for overflow]
+    D -->|Yes| F[Consider only reviewers below capacity]
+    F --> G{Any skill matches?}
+    G -->|Yes| H[Matching reviewers]
+    G -->|No| I{Any generalists?}
+    I -->|Yes| J[Generalists]
+    I -->|No| K[Other reviewers below capacity]
+    E --> L[Pick the reviewer with the fewest active claims]
+    H --> L
+    J --> L
+    K --> L
+    L --> M[Assign a 15-minute claim]
+```
+
+A generalist has no skills listed. Workload includes active claims across all of the reviewer’s groups in the team. When everyone is at or above capacity, the reviewer with the fewest active claims gets the task regardless of skill match.
+
+Availability is set by the manager, independent of browser activity. Turning it off stops new assignments. Existing claims last until the reviewer finishes or the 15-minute lease expires. A new owner cannot access the previous owner's draft.
