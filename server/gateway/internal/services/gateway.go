@@ -58,7 +58,9 @@ func NewGateway() (http.Handler, error) {
 			response.Header.Del(observability.RequestIDHeader)
 			return nil
 		}
-		proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) { reply(w, nil, ErrUnavailable) }
+		proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+			reply(w, nil, ErrUnavailable)
+		}
 		proxies[role] = proxy
 		if role == "workflows" {
 			archive := *proxy
@@ -88,9 +90,11 @@ func NewGateway() (http.Handler, error) {
 			defer cancel()
 			for endpoint := range probes {
 				client := &http.Client{
-					Timeout:       2 * time.Second,
-					Transport:     probes[endpoint],
-					CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+					Timeout:   2 * time.Second,
+					Transport: probes[endpoint],
+					CheckRedirect: func(*http.Request, []*http.Request) error {
+						return http.ErrUseLastResponse
+					},
 				}
 				req, _ := http.NewRequestWithContext(ctx, "GET", endpoint+"/readyz", nil)
 				resp, err := client.Do(req)

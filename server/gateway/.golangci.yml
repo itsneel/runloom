@@ -64,7 +64,7 @@ linters:
 
   settings:
     lll:
-      line-length: 120
+      line-length: 100
       tab-width: 4
     funcorder:
       constructor: true
