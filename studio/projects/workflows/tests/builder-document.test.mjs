@@ -46,6 +46,7 @@ function builder(overrides = {}, confirm = async () => true) {
       modules: {
         '@angular/core': core,
         '@angular/common': {},
+        './services/debug-api': { DebugApi: 'debugApi' },
         '@angular/forms': {},
         '@angular/router': { Router: 'router' },
         '@runloom/studio-platform': {

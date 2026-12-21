@@ -89,6 +89,7 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) Close() { s.closeOnce.Do(func() { close(s.done) }) }
 
 func (s *Server) routes() {
+	s.mux.HandleFunc("POST /api/v1/studio/definitions/checks", s.debugChecks)
 	s.mux.HandleFunc("GET /api/v1/studio/webhook-deliveries", s.deliveries)
 	s.mux.HandleFunc("POST /api/v1/studio/webhook-deliveries", s.deliveries)
 	s.mux.HandleFunc("GET /api/v1/studio/webhook-destinations", s.destinations)
