@@ -1,3 +1,6 @@
+import { DebugApi } from './services/debug-api';
+import { DebugChecks } from './state/debug-checks';
+import { PublishChecks } from './components/publish-checks/publish-checks.component';
 import { WorkflowSwitcher } from './components/workflow-switcher/workflow-switcher.component';
 import { ReviewFormEditor } from './review-form-editor.component';
 import { injectOAuthChoices, injectTeamStorage } from './state/team-storage';
@@ -73,6 +76,7 @@ import {
   imports: [
     ReviewFormEditor,
     PublishDialog,
+    PublishChecks,
     RetireDialog,
     PublishHistoryComponent,
     SignalHandlers,
@@ -97,7 +101,7 @@ import {
     WorkflowDashboard,
     ProjectsDashboard,
   ],
-  providers: [WorkflowApiService],
+  providers: [WorkflowApiService, DebugApi],
   selector: 'runloom-studio',
   styleUrls: [
     './workflow-builder.component.scss',
@@ -445,23 +449,6 @@ export class App implements OnInit, OnDestroy {
     if (!button || button.disabled) return;
     event.preventDefault();
 
-    if (key === 'V') {
-      const target = document.activeElement;
-      const generation = this.documentGeneration;
-      if (
-        !(await this.validate()) &&
-        !this.destroyed &&
-        generation === this.documentGeneration &&
-        target === document.activeElement
-      ) {
-        this.changeDetector.detectChanges();
-        const issue =
-          root.querySelector<HTMLElement>('.node-select[aria-invalid="true"]') ??
-          root.querySelector<HTMLElement>('.validation-summary, .builder-notice');
-        issue?.focus();
-      }
-      return;
-    }
     button.click();
     const focusSelector =
       key === 'A'
@@ -730,6 +717,7 @@ export class App implements OnInit, OnDestroy {
   }
 
   public ngOnDestroy(): void {
+    this.checks.close();
     this.destroyed = true;
     clearTimeout(this.validationTimer);
     this.autosave.dispose();
@@ -820,6 +808,7 @@ export class App implements OnInit, OnDestroy {
     projectId = this.workflowProjectId,
     preserveHistory = false,
   ): void {
+    this.checks.close();
     this.documentGeneration++;
     this.editor.closeInspector();
     this.autosave.reset();
@@ -1138,34 +1127,26 @@ export class App implements OnInit, OnDestroy {
     }
   }
 
-  public async validate(): Promise<boolean> {
-    if (!this.edit.canEditWorkflow) return false;
-    if (!this.canSaveEditors()) return false;
-    const generation = this.documentGeneration;
-    const snapshot = this.editSnapshot();
-    try {
-      const response = await this.api.validate(structuredClone(this.definition));
-      if (!this.canApplyResponse(generation, snapshot)) return false;
-      this.definition = response.definition;
-      this.syncJson();
-      this.draftValidationError = '';
-      this.recordNodeErrors();
-      this.notify('Everything looks good. This workflow is ready to publish.');
-      return true;
-    } catch (error) {
-      if (
-        !this.destroyed &&
-        generation === this.documentGeneration &&
-        snapshot === this.editSnapshot()
-      ) {
-        this.draftValidationError = this.errorText(error);
-        this.recordNodeErrors(error);
-      }
-      this.handleError(error);
-      return false;
-    } finally {
-      this.changeDetector.markForCheck();
-    }
+  private readonly debugApi = inject(DebugApi);
+  public readonly checks = new DebugChecks(
+    (definition) => this.debugApi.checks(definition),
+    () => this.debugScope(),
+    () => this.changeDetector.markForCheck(),
+  );
+
+  private debugScope(): string {
+    return !this.destroyed && this.builderOpen && this.edit.canEditWorkflow
+      ? JSON.stringify([
+          this.auth.profile()?.user.id,
+          this.auth.teamId(),
+          this.documentGeneration,
+          this.editSnapshot(),
+        ])
+      : '';
+  }
+
+  public async validate(): Promise<void> {
+    if (this.edit.canEditWorkflow && this.canSaveEditors()) await this.checks.run(this.definition);
   }
 
   public openJson(): void {

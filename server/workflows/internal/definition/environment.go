@@ -19,9 +19,71 @@ func EnvironmentRequest(
 	root model.Definition,
 	children map[string]model.Definition,
 ) *model.EnvironmentRequest {
+	return inspectMappings(root, children, nil)
+}
+
+// InspectMappings visits executable template strings, excluding literal code, SQL and schemas.
+func InspectMappings(d model.Definition, visit func(string)) { inspectMappings(d, nil, visit) }
+
+// SnapshotEnvironment captures only referenced values within the run payload budget.
+func SnapshotEnvironment(
+	req model.EnvironmentRequest,
+	values map[string]any,
+) (map[string]any, error) {
+	if values == nil {
+		values = map[string]any{}
+	}
+	context := map[string]any{"env": values}
+	for _, path := range req.Paths {
+		if _, err := Lookup(path, context); err != nil {
+			return nil, fmt.Errorf("%w %s", ErrMissingEnvironment, path)
+		}
+	}
+	for _, path := range req.URLBases {
+		v, err := Lookup(path, context)
+		if err != nil {
+			return nil, err
+		}
+		base, ok := v.(string)
+		if !ok || strings.ContainsAny(base, "{}") {
+			return nil, fmt.Errorf("%s must be a literal HTTPS base URL", path)
+		}
+		if _, err := HTTPOrigin(base); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	snapshot := map[string]any{}
+	for _, path := range slices.Concat(req.Paths, req.OptionalPaths) {
+		if path == "env" {
+			snapshot = values
+			break
+		}
+		key, _, _ := strings.Cut(strings.TrimPrefix(path, "env."), ".")
+		if value, ok := values[key]; ok {
+			snapshot[key] = value
+		}
+	}
+	raw, err := json.Marshal(snapshot)
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > req.MaxBytes {
+		return nil, fmt.Errorf("run input, workflow variables and pinned definitions exceed 1 MiB")
+	}
+	return snapshot, nil
+}
+
+func inspectMappings(
+	root model.Definition,
+	children map[string]model.Definition,
+	inspect func(string),
+) *model.EnvironmentRequest {
 	paths, optionalPaths, bases := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	scan := func(value any, optional bool) {
 		for _, text := range promptMappingStrings(value) {
+			if inspect != nil {
+				inspect(text)
+			}
 			for _, m := range referencePattern.FindAllStringSubmatch(text, -1) {
 				if m[1] == "env" || strings.HasPrefix(m[1], "env.") {
 					if optional {
@@ -151,48 +213,4 @@ func EnvironmentRequest(
 		OptionalPaths: slices.Sorted(maps.Keys(optionalPaths)),
 		URLBases:      slices.Sorted(maps.Keys(bases)),
 	}
-}
-
-func SnapshotEnvironment(
-	req model.EnvironmentRequest,
-	values map[string]any,
-) (map[string]any, error) {
-	if values == nil {
-		values = map[string]any{}
-	}
-	context := map[string]any{"env": values}
-	for _, path := range req.Paths {
-		if _, err := Lookup(path, context); err != nil {
-			return nil, fmt.Errorf("%w %s", ErrMissingEnvironment, path)
-		}
-	}
-	for _, path := range req.URLBases {
-		v, _ := Lookup(path, context)
-		base, ok := v.(string)
-		if !ok || strings.ContainsAny(base, "{}") {
-			return nil, fmt.Errorf("%s must be a literal HTTPS base URL", path)
-		}
-		if _, err := HTTPOrigin(base); err != nil {
-			return nil, fmt.Errorf("%s: %w", path, err)
-		}
-	}
-	snapshot := map[string]any{}
-	for _, path := range slices.Concat(req.Paths, req.OptionalPaths) {
-		if path == "env" {
-			snapshot = values
-			break
-		}
-		key, _, _ := strings.Cut(strings.TrimPrefix(path, "env."), ".")
-		if value, ok := values[key]; ok {
-			snapshot[key] = value
-		}
-	}
-	raw, err := json.Marshal(snapshot)
-	if err != nil {
-		return nil, err
-	}
-	if len(raw) > req.MaxBytes {
-		return nil, fmt.Errorf("run input, workflow variables and pinned definitions exceed 1 MiB")
-	}
-	return snapshot, nil
 }
