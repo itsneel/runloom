@@ -43,10 +43,10 @@ make local-down SERVICES_DATABASE=mongodb
 
 ## Independent development and verification
 
-Run `make build`, `make test`, `make race`, `make vet` or `make docker-build` within `server/auth`, `server/workflows`, `server/management` or `server/gateway`. Each has its own module, vendored dependencies and binary output directory. The SDK in `sdk/go-auth` has its own build and tests. See [service architecture](service-split.md) for HTTP boundaries, native configuration and Helm prerequisites.
+Run `make build`, `make test`, `make race`, `make vet` or `make docker-build` within `server/auth`, `server/workflows`, `server/management` or `server/gateway`. Each has its own module, vendored dependencies and binary output directory. The authentication and application storage SDKs in `sdk/go-auth` and `sdk/go-storage` have independent builds and tests. See [service architecture](service-split.md) for HTTP boundaries, native configuration and Helm prerequisites.
 
 ```sh
-make build-server test-server test-auth-sdk
+make build-server test-server test-auth-sdk test-storage-sdk
 make check-service-boundaries
 make test-services-live SERVICES_DATABASE=mongodb
 make test-services-live SERVICES_DATABASE=postgres

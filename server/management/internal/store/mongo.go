@@ -2,14 +2,13 @@ package store
 
 import (
 	"context"
-	"errors"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/itsneel/runloom/management/internal/config"
 	"github.com/itsneel/runloom/management/internal/recordset"
+	"github.com/itsneel/runloom/sdk/go-storage/mongodb"
 )
 
 type MongoStore struct {
@@ -27,22 +26,16 @@ func NewMongo(ctx context.Context, url, databaseName string) (*MongoStore, error
 }
 
 func NewMongoTeam(ctx context.Context, url, databaseName, prefix string) (*MongoStore, error) {
-	opts := options.Client().ApplyURI(url)
-	if opts.AppName == nil {
-		opts.SetAppName("runloom-management")
-	}
-	opts.SetMaxPoolSize(config.MongoPoolSize(opts.MaxPoolSize))
-	opts.SetMaxConnIdleTime(config.MongoIdleTime(opts.MaxConnIdleTime))
-	client, err := mongo.Connect(opts)
+	client, err := mongodb.Connect(url, "runloom-management", config.Value)
 	if err != nil {
 		return nil, err
 	}
 	if err := client.Ping(ctx, nil); err != nil {
-		return nil, errors.Join(err, client.Disconnect(context.WithoutCancel(ctx)))
+		return nil, mongodb.CloseOnError(ctx, client, err)
 	}
 	store, err := bindMongo(ctx, client.Database(databaseName), prefix)
 	if err != nil {
-		return nil, errors.Join(err, client.Disconnect(context.WithoutCancel(ctx)))
+		return nil, mongodb.CloseOnError(ctx, client, err)
 	}
 	store.ownsClient = true
 	return store, nil

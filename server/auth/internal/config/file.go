@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 
 	yaml "gopkg.in/yaml.v3"
+
+	"github.com/itsneel/runloom/sdk/go-storage/mongodb"
 )
 
 // A startup snapshot: configuration changes require a restart, not a mid-run reload.
@@ -46,7 +48,9 @@ func Initialize() error {
 	path := os.Getenv("RUNLOOM_CONFIG_FILE")
 	if path == "" {
 		mounted.Store(nil)
-		if err := validateMongoPool(os.Getenv(mongoPoolKey), os.Getenv(mongoIdleKey)); err != nil {
+		if err := mongodb.Validate(
+			os.Getenv(mongodb.MaxPoolSizeKey), os.Getenv(mongodb.MaxIdleTimeKey),
+		); err != nil {
 			return err
 		}
 		return validateTeamLimits(os.Getenv)
@@ -78,7 +82,9 @@ func Initialize() error {
 	if err := validateTeamLimits(func(key string) string { return values[key] }); err != nil {
 		return err
 	}
-	if err := validateMongoPool(values[mongoPoolKey], values[mongoIdleKey]); err != nil {
+	if err := mongodb.Validate(
+		values[mongodb.MaxPoolSizeKey], values[mongodb.MaxIdleTimeKey],
+	); err != nil {
 		return err
 	}
 	mounted.Store(&values)

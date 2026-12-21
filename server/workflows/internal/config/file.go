@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/itsneel/runloom/sdk/go-storage/mongodb"
 )
 
 var mounted atomic.Pointer[snapshot]
@@ -65,7 +67,9 @@ func Initialize() error {
 		if _, err := selfHTTPHosts(os.Getenv); err != nil {
 			return err
 		}
-		if err := validateMongoPool(os.Getenv(mongoPoolKey), os.Getenv(mongoIdleKey)); err != nil {
+		if err := mongodb.Validate(
+			os.Getenv(mongodb.MaxPoolSizeKey), os.Getenv(mongodb.MaxIdleTimeKey),
+		); err != nil {
 			return err
 		}
 		if err := validateTeamLimits(os.Getenv); err != nil {
@@ -105,7 +109,9 @@ func Initialize() error {
 	); err != nil {
 		return err
 	}
-	if err := validateMongoPool(values[mongoPoolKey], values[mongoIdleKey]); err != nil {
+	if err := mongodb.Validate(
+		values[mongodb.MaxPoolSizeKey], values[mongodb.MaxIdleTimeKey],
+	); err != nil {
 		return err
 	}
 	reserved, err := selfHTTPHosts(func(key string) string { return values[key] })
