@@ -36,6 +36,11 @@ export class DebugFixtures {
     return true;
   }
 
+  public source(scope: string, input: string, fingerprint: string): Pin | undefined {
+    const pin = this.current;
+    return pin && this.read({ ...pin, scope, input, fingerprint });
+  }
+
   public read(binding: PinBinding): Pin | undefined {
     const pin = this.current;
     if (!pin) return;

@@ -315,6 +315,9 @@
     },
     "/definitions/checks": {
       "$ref": "./paths/debugger.json#/~1definitions~1checks"
+    },
+    "/definitions/test-node": {
+      "$ref": "./paths/debugger.json#/~1definitions~1test-node"
     }
   },
   "tags": [

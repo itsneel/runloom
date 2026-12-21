@@ -277,3 +277,9 @@ A report includes a snapshot fingerprint and diagnostics with the node path, fie
 ### Temporary fixtures
 
 A pin is a sanitized sample result in the current builder. Its lifetime is at most 15 minutes. A change of editor, team, draft, occurrence, sample input or dependency fingerprint invalidates it. Supply a synthetic replacement if a value was masked or truncated. Pins never travel in a published definition, export or duplicate.
+
+### Test node
+
+Select a node and choose **Test node**. Supply synthetic workflow input and any upstream step values. Choose Dry run to inspect resolved fields or Mocked to supply a response. Use **Pin output** for a downstream test. An approved mock can coexist with a blocked destination. The mock says nothing about network reachability.
+
+`POST /api/v1/studio/definitions/test-node` accepts a definition, node ID, input, upstream steps, mode and optional mock. It evaluates supported pure operations and previews requests without running the preceding or following nodes. Integration effects require a synthetic response. The response keeps the worker policy decision separate from the simulated output. Use synthetic values only. Sample material may enter debug execution history.

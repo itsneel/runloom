@@ -1,0 +1,142 @@
+@let selected = state.selection;
+@let step = selected.node;
+@let response = state.response;
+<dialog #dialog aria-labelledby="node-title" (cancel)="$event.preventDefault(); close()">
+  <header>
+    <span class="symbol"><runloom-workflow-node-icon [type]="step.type" /></span>
+    <div class="grow">
+      <h2 id="node-title">Test node · {{ step.name || step.id }}</h2>
+      {{ selected.definition.name }} / {{ label(step) }}
+    </div>
+    <span class="badge">{{ state.choice === 'Dry run' ? 'Dry run' : 'Mocked' }}</span>
+    <button
+      type="button"
+      class="primary"
+      [disabled]="state.busy"
+      (click)="state.run(); pane = 'Output'"
+    >
+      <runloom-icon name="play" />Run node
+    </button>
+    <button type="button" class="plain" aria-label="Close node test" (click)="close()">×</button>
+  </header>
+  <nav aria-label="Node test panes">
+    @for (name of ['Sample input', 'Preview', 'Output']; track name) {
+      <button type="button" [attr.aria-pressed]="pane === name" (click)="pane = name">
+        {{ name }}
+      </button>
+    }
+  </nav>
+  <main>
+    <section [class.shown]="pane === 'Sample input'">
+      <h3>Sample input<button type="button" (click)="state.reset()">Reset</button></h3>
+      <div>
+        <label
+          >From {{ selected.origin }}
+          <textarea
+            aria-label="Sample input"
+            spellcheck="false"
+            [ngModel]="state.sample"
+            (ngModelChange)="state.edit($event)"
+          ></textarea>
+        </label>
+        Change the sample to preview the request. Other nodes stay idle. Use synthetic data only.
+        <button type="button" [disabled]="!response" (click)="loadPin.emit()">
+          Use upstream pin
+        </button>
+        <details>
+          <summary>Upstream outputs by node ID</summary>
+          <textarea
+            aria-label="Upstream outputs"
+            spellcheck="false"
+            [(ngModel)]="state.upstream"
+            (ngModelChange)="state.edit(state.sample)"
+          ></textarea>
+        </details>
+      </div>
+    </section>
+    <section [class.shown]="pane === 'Preview'">
+      <h3>
+        {{ step.type === 'http' ? 'Resolved request' : 'Resolved input' }}
+        <span class="badge">Preview</span>
+      </h3>
+      <div>
+        @if (response?.preview; as preview) {
+          @if (preview['method']) {
+            <code
+              ><b>{{ preview['method'] }}</b> {{ preview['url'] || preview['destination'] }}</code
+            >
+            <h4>Headers · Secrets masked</h4>
+            <pre>{{ preview['headers'] || {} | json }}</pre>
+            <h4>Request body</h4>
+            <pre>{{ preview['body'] ?? null | json }}</pre>
+            @if (preview['variable']) {
+              Base URL from <strong>{{ preview['variable'] }}</strong>
+            }
+          } @else {
+            <pre>{{ preview | json }}</pre>
+          }
+          @if (preview['truncated']) {
+            <p>Preview truncated</p>
+          }
+        } @else {
+          {{ state.busy ? 'Resolving…' : 'Provide the missing inputs to preview this node.' }}
+        }
+      </div>
+    </section>
+    <section [class.shown]="pane === 'Output'">
+      <h3>
+        Output
+        @if (state.output) {
+          <span class="badge"
+            >{{ state.output['status_code'] }} {{ response?.simulated ? 'Simulated' : 'Dry run' }} ·
+            {{ state.elapsed }} ms</span
+          >
+        }
+        <button type="button" [disabled]="!state.output && !pinned" (click)="pin.emit()">
+          {{ pinned ? 'Unpin' : 'Pin output' }}
+        </button>
+      </h3>
+      <div>
+        <label class="response"
+          >Mock response
+          <select [ngModel]="state.choice" (ngModelChange)="state.select($event)">
+            <option>Dry run</option>
+            @if (step.type === 'http') {
+              <option>Approved</option>
+              <option>Declined</option>
+              <option>Timeout</option>
+            }
+            <option>Custom</option>
+          </select>
+        </label>
+        @if (state.choice === 'Custom') {
+          <textarea
+            aria-label="Custom mock"
+            [(ngModel)]="state.custom"
+            (ngModelChange)="state.edit(state.sample)"
+          ></textarea>
+        }
+        @if (state.output) {
+          <pre>{{ state.output | json }}</pre>
+        }
+        <article>No live requests. Only this node is tested.</article>
+        @if (response?.policy; as policy) {
+          <article [class.danger]="policy.status !== 'passed'">
+            Destination {{ policy.status }} · {{ policy.message }}
+          </article>
+        }
+      </div>
+    </section>
+  </main>
+  <footer>
+    <span class="grow" aria-live="polite" [class.danger]="state.error">{{
+      state.error ||
+        (pinned
+          ? 'Output pinned to this editor session.'
+          : 'Pin a response to test downstream nodes without calling the API.')
+    }}</span>
+    <button type="button" (click)="close()">
+      ← Back to {{ selected.occurrence ? 'debugger' : 'node' }}
+    </button>
+  </footer>
+</dialog>

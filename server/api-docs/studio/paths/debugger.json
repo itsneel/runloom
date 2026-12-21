@@ -96,5 +96,113 @@
         }
       }
     }
+  },
+  "/definitions/test-node": {
+    "post": {
+      "operationId": "testNode",
+      "tags": ["Debugger"],
+      "summary": "Preview one node or supply a synthetic response",
+      "x-required-role": "team editor/admin",
+      "description": "Required access: team editor/admin. Debug sessions are private to their creator.",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "preview": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "policy": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string"
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "result": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "simulated": {
+                    "type": "boolean"
+                  },
+                  "error": {
+                    "type": "string"
+                  },
+                  "fingerprint": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "default": {
+          "description": "Invalid, denied, stale or unavailable"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "definition": {
+                  "$ref": "../openapi.json#/components/schemas/WorkflowDefinition"
+                },
+                "input": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "steps": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "node_id": {
+                  "type": "string"
+                },
+                "mode": {
+                  "enum": ["dry_run", "mocked"]
+                },
+                "mock": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              },
+              "required": ["definition", "node_id"]
+            }
+          }
+        }
+      }
+    }
   }
 }
