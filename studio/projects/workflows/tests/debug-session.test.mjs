@@ -101,3 +101,55 @@ test('unsafe retry, scope loss and keyboard resizing', async () => {
   assert.equal(calls.length, 1);
   assert.equal(session.state, undefined);
 });
+
+test('step into targets a selected sibling and waits accept one valid synthetic payload', async () => {
+  const sibling = {
+    id: 's/branch/right/wait#1',
+    node_id: 'wait',
+    type: 'approval',
+    status: 'pending',
+  };
+  const waiting = {
+    ...paused,
+    current: sibling.id,
+    current_node: sibling.node_id,
+    ready: [sibling],
+    status: 'waiting',
+    waiting_for: 'approval',
+    history: [{ ...sibling, status: 'waiting', preview: { prompt: 'Approve?' } }],
+  };
+  const { session, calls } = harness({
+    start: async () => ({ ...paused, ready: [step, sibling] }),
+    session: async () =>
+      calls.length === 1 ? waiting : { ...paused, status: 'completed', current: '', ready: [] },
+  });
+  await session.start(definition);
+  session.selected = session.path[1];
+  await session.send('step_into');
+  assert.equal(calls[0].occurrence, sibling.id);
+  assert.equal(session.selected.status, 'waiting');
+  assert.equal(session.selected.preview.prompt, 'Approve?');
+  await session.provide('{"approved":"true"}');
+  assert.equal(calls.length, 1);
+  await Promise.all([session.provide('{"approved":false}'), session.provide('{"approved":true}')]);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].action, 'provide');
+  assert.equal(calls[1].value.approved, false);
+  await session.provide('{}');
+  assert.equal(calls.length, 2);
+  session.dispose();
+});
+
+test('advancing simulated time always sends an empty event and stops dispatch after Stop', async () => {
+  const { session, calls } = harness({
+    start: async () => ({ ...paused, status: 'waiting', waiting_for: 'wait' }),
+    session: async () => ({ ...paused, status: calls.length === 1 ? 'paused' : 'stopped' }),
+  });
+  await session.start(definition);
+  await session.provide('ignored');
+  assert.equal(JSON.stringify(calls[0].value), '{}');
+  await session.send('stop');
+  await session.send('step_over');
+  assert.equal(calls.length, 2);
+  session.dispose();
+});
