@@ -64,6 +64,14 @@
     (dismissed)="message = ''"
   />
 } @else {
+  @if (checks.open && edit.canEditWorkflow) {
+    <runloom-publish-checks
+      [checks]="checks"
+      [definition]="definition"
+      (openNode)="openNodeSettings($event)"
+      (refresh)="validate()"
+    />
+  }
   <div class="builder-workspace">
     <div class="studio-shell" [inert]="editor.inspectorOpen">
       <header class="editor-header">

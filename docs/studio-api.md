@@ -267,3 +267,9 @@ The checked implementation is in [Studio routes](../server/workflows/internal/ap
 ## Outgoing notifications
 
 The [outgoing webhook API](outgoing-webhooks.md) manages shared destinations and delivery history. The inbound trigger endpoint remains separate.
+
+## Draft debugger
+
+Team editors and administrators can select **Check** in the workflow builder. Studio sends the snapshot and optional sample input to `POST /api/v1/studio/definitions/checks`. This action does not save a draft or start a business run. It checks executable expressions, team references, nested nodes and pinned children. An isolated worker checks destination policy using its own DNS resolver without contacting the HTTP endpoint.
+
+A report includes a snapshot fingerprint and diagnostics with the node path, field, code and severity. A private address requires an approved team URL variable. A successful check cannot establish that the destination will accept credentials or be reachable later. Runtime checks still apply. An unavailable worker, unresolved destination or exhausted check budget produces an unverified result. The preview budget is 20 distinct origins or variables and 12 seconds per report.

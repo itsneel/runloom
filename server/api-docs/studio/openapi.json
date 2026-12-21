@@ -312,6 +312,9 @@
     },
     "/projects/{project}": {
       "$ref": "./paths/projects.json#/~1projects~1{project}"
+    },
+    "/definitions/checks": {
+      "$ref": "./paths/debugger.json#/~1definitions~1checks"
     }
   },
   "tags": [

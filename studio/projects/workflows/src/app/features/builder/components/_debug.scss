@@ -1,0 +1,120 @@
+:host {
+  display: contents;
+}
+dialog {
+  box-sizing: border-box;
+  width: min(48.5rem, 96vw);
+  max-height: 92dvh;
+  padding: 0;
+  border: 1px solid var(--rl-border);
+  border-radius: 16px;
+  background: var(--rl-surface);
+  color: var(--rl-ink);
+  box-shadow: var(--rl-shadow-overlay);
+  font-size: 13px;
+  line-height: 1.55;
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog::backdrop {
+  background: var(--rl-scrim);
+  backdrop-filter: blur(3px);
+}
+header,
+footer,
+article {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header,
+footer {
+  padding: 14px 22px;
+  color: var(--rl-secondary);
+}
+header {
+  border-bottom: 1px solid var(--rl-divider);
+}
+footer {
+  border-top: 1px solid var(--rl-divider);
+  background: var(--rl-soft);
+  flex-wrap: wrap;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 18px;
+  letter-spacing: -0.03em;
+  color: var(--rl-ink);
+  margin: 0;
+}
+button,
+select {
+  border: 1px solid var(--rl-border);
+  border-radius: 7px;
+  color: var(--rl-ink);
+  background: var(--rl-surface);
+  font: inherit;
+  font-weight: 550;
+  padding: 6px 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button:enabled:hover {
+  border-color: var(--rl-accent);
+}
+button.plain {
+  font-size: 21px;
+  background: none;
+  border-color: transparent;
+  padding: 0 8px;
+}
+button.primary {
+  background: var(--rl-accent);
+  color: var(--rl-on-accent);
+  border-color: var(--rl-accent);
+}
+.symbol,
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 12px;
+  font-weight: 550;
+  background: var(--rl-accent-soft);
+  color: var(--rl-accent);
+}
+.symbol {
+  padding: 10px;
+  border-radius: 10px;
+}
+.danger {
+  color: var(--rl-danger);
+  background: var(--rl-danger-soft);
+}
+@media (max-width: 640px) {
+  header,
+  footer {
+    padding: 10px;
+    gap: 6px;
+  }
+  .symbol {
+    display: none;
+  }
+  h2 {
+    font-size: 15px;
+  }
+}

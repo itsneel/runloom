@@ -16,6 +16,8 @@ import (
 )
 
 type Policy struct {
+	LookupNetIP func(context.Context, string, string) ([]netip.Addr, error)
+	dialContext func(context.Context, string, string) (net.Conn, error)
 	// Only set from the current admin-approved webhook record, never from run input.
 	ApprovedWebhookHost string
 	PrivateVariableHost func(context.Context, string, string) (string, error)
@@ -63,30 +65,48 @@ func (a Policy) Dial(
 	input model.HTTPActivityInput,
 	network, address string,
 ) (net.Conn, error) {
+	target, err := a.ResolveDestination(ctx, input, address)
+	if err != nil {
+		return nil, err
+	}
+	dial := a.dialContext
+	if dial == nil {
+		dial = (&net.Dialer{Timeout: 10 * time.Second}).DialContext
+	}
+	// Dial the validated address directly, without another DNS lookup.
+	return dial(ctx, network, target)
+}
+
+// ResolveDestination applies the same address policy for preview and dispatch.
+// Its return value is for immediate dialing only. Never cache or expose it.
+func (a Policy) ResolveDestination(
+	ctx context.Context,
+	input model.HTTPActivityInput,
+	address string,
+) (string, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
-		return nil, fmt.Errorf("invalid API address")
+		return "", fmt.Errorf("invalid API address")
 	}
 	if u, err := url.Parse(input.Request.URL); err == nil && u.Scheme == "http" {
 		pinned, ok := privatehttp.DeveloperHTTP(u)
 		if !ok || !strings.EqualFold(address, u.Host) {
-			return nil, ErrPrivateDestination
+			return "", ErrPrivateDestination
 		}
-		return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, network, pinned)
+		return pinned, nil
 	}
-	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	lookup := a.LookupNetIP
+	if lookup == nil {
+		lookup = net.DefaultResolver.LookupNetIP
+	}
+	ips, err := lookup(ctx, "ip", host)
 	if err != nil || len(ips) == 0 {
-		return nil, ErrDNSLookup
+		return "", ErrDNSLookup
 	}
 	if err := a.CheckDestination(ctx, input, host, ips); err != nil {
-		return nil, err
+		return "", err
 	}
-	// Dial the validated address directly: no second DNS lookup / rebinding window.
-	return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(
-		ctx,
-		network,
-		net.JoinHostPort(ips[0].String(), port),
-	)
+	return net.JoinHostPort(ips[0].String(), port), nil
 }
 
 // Authorize the resolved addresses before dialing any of them. A URL-variable

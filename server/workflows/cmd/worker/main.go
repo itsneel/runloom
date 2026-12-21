@@ -212,8 +212,10 @@ func main() {
 	if len(os.Args) > 1 {
 		mode = os.Args[1]
 	}
-	if hookOptions.Enabled && hookOptions.TaskQueue == settings.TaskQueue {
-		log.Fatal("webhook and business queues must differ")
+	debugQueue := activities.DebugTaskQueue(settings.TaskQueue)
+	if hookOptions.Enabled && (hookOptions.TaskQueue == settings.TaskQueue ||
+		hookOptions.TaskQueue == debugQueue) {
+		log.Fatal("webhook, debug and business queues must differ")
 	}
 	fleet := &tenancy.Workers{Pool: pool, Build: func(c client.Client) worker.Worker {
 		w := worker.New(c, settings.TaskQueue, worker.Options{
@@ -327,6 +329,27 @@ func main() {
 			activity.RegisterOptions{Name: "runloom.compose"},
 		)
 		w.RegisterActivityWithOptions(activities.Sum, activity.RegisterOptions{Name: "runloom.sum"})
+		if mode != "--webhooks-only" {
+			debug := worker.New(c, debugQueue, worker.Options{
+				WorkerStopTimeout:                      15 * time.Second,
+				MaxConcurrentActivityExecutionSize:     8,
+				MaxConcurrentWorkflowTaskExecutionSize: 8,
+			})
+			preview := activities.DebugPreview{
+				LoadEnvironment: loadEnvironment,
+				Policy: outboundhttp.Policy{
+					PrivateVariableHost: httpActivity.PrivateVariableHost,
+				},
+			}
+			debug.RegisterActivityWithOptions(
+				preview.Run, activity.RegisterOptions{Name: activities.DebugPreviewName},
+			)
+			debug.RegisterWorkflowWithOptions(
+				engine.RunloomDebugPreviewWorkflow,
+				workflow.RegisterOptions{Name: "RunloomDebugPreviewWorkflow"},
+			)
+			w = &pairedWorker{Worker: w, other: debug}
+		}
 		if !hookOptions.Enabled || mode == "--business-only" {
 			return w
 		}
