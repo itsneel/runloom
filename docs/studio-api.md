@@ -273,3 +273,7 @@ The [outgoing webhook API](outgoing-webhooks.md) manages shared destinations and
 Team editors and administrators can select **Check** in the workflow builder. Studio sends the snapshot and optional sample input to `POST /api/v1/studio/definitions/checks`. This action does not save a draft or start a business run. It checks executable expressions, team references, nested nodes and pinned children. An isolated worker checks destination policy using its own DNS resolver without contacting the HTTP endpoint.
 
 A report includes a snapshot fingerprint and diagnostics with the node path, field, code and severity. A private address requires an approved team URL variable. A successful check cannot establish that the destination will accept credentials or be reachable later. Runtime checks still apply. An unavailable worker, unresolved destination or exhausted check budget produces an unverified result. The preview budget is 20 distinct origins or variables and 12 seconds per report.
+
+### Temporary fixtures
+
+A pin is a sanitized sample result in the current builder. Its lifetime is at most 15 minutes. A change of editor, team, draft, occurrence, sample input or dependency fingerprint invalidates it. Supply a synthetic replacement if a value was masked or truncated. Pins never travel in a published definition, export or duplicate.
