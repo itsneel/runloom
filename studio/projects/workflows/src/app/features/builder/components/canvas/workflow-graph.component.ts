@@ -1,3 +1,4 @@
+import type { DebugSession } from '../../state/debug-session';
 import { CommonModule } from '@angular/common';
 import {
   AfterViewInit,
@@ -53,6 +54,35 @@ export class WorkflowGraph implements DoCheck, AfterViewInit, OnDestroy {
   @Input() public handlers: WorkflowSignalHandler[] = [];
   @Output() public handlerSelected = new EventEmitter<string>();
   @Input() public steps: WorkflowStep[] = [];
+  @Input() public debug?: DebugSession;
+  private debugView?: Point;
+
+  public focusDebugNode(id: string): void {
+    const node = this.view.nodes.find((item) => item.key === id);
+    const el = this.viewport?.nativeElement;
+    if (!node || !el) return;
+    this.debugView ??= { ...this.pan };
+    this.pan = {
+      x: el.clientWidth / 2 - (node.x + NODE_WIDTH / 2) * this.zoom,
+      y: el.clientHeight / 2 - (node.y + NODE_HEIGHT / 2) * this.zoom,
+    };
+  }
+
+  public restoreDebugView(): void {
+    if (this.debugView) this.pan = this.debugView;
+    this.debugView = undefined;
+  }
+
+  public debugLabel(id: string): string {
+    if (this.debug?.state?.current_node === id) return '▷ ' + this.debug.state.status;
+    const latest = this.debug?.state?.history
+      ?.slice()
+      .reverse()
+      .find((step) => step.node_id === id);
+    if (latest?.stale) return '↻ Stale';
+    return latest?.status === 'completed' ? '✓ Completed' : latest?.status || '○ Pending';
+  }
+
   @Input() public nodeErrors: Record<string, string> = {};
   @Input() public positions: Record<string, Point> = {};
   @Input() public workflowKey = '';
