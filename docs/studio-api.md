@@ -291,3 +291,12 @@ Select a node and choose **Test node**. Supply synthetic workflow input and any 
 `POST /api/v1/studio/debug-sessions` starts a private session. `GET /api/v1/studio/debug-sessions/{id}` reads the confirmed state after reconnect. Post commands to `/api/v1/studio/debug-sessions/{id}/commands` with a unique command ID, expected revision and selected occurrence. Refresh state after a lost acknowledgement. Never automatically resend a step. Commands and reads require the original team editor and edit lease. Losing the lease prevents further evaluation.
 
 The debugger uses the organization namespace and a dedicated task queue derived by appending `-debug`. Upgrade workers before enabling the builder. Sessions have a 15-minute idle limit, one-hour lifetime, 128 KiB initial snapshot, 16 KiB command and occurrence limits, 128 occurrences and 256 commands. Sanitized workflow snapshots and test data enter Temporal history and follow namespace retention. Use synthetic inputs only.
+
+### Nested debug paths
+
+Step into follows a child, branch or iteration. Step over pauses at an inner breakpoint. Continue
+can settle multiple parallel branches. Each occurrence is recorded separately. Use a simulated
+event for an approval, callback, signal or pause, and advance simulated time for a wait. These
+commands target only the selected debug session. They never post a production signal or review.
+Foreach is inspected sequentially. Unsupported control paths and continue-on-error loops or
+parallel branches stop with a diagnostic.

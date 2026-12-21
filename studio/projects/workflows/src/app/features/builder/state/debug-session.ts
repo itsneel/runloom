@@ -29,6 +29,7 @@ export interface DebugState {
   status: string;
   current?: string;
   current_node?: string;
+  waiting_for?: 'approval' | 'wait' | 'callback' | 'signal' | 'pause';
   error?: string;
   history?: Occurrence[];
   ready?: Occurrence[];
@@ -44,7 +45,16 @@ export interface StartRequest {
 }
 
 export interface Command {
-  action: 'step_over' | 'continue' | 'retry' | 'stop' | 'mock' | 'override' | 'breakpoints';
+  action:
+    | 'provide'
+    | 'step_into'
+    | 'step_over'
+    | 'continue'
+    | 'retry'
+    | 'stop'
+    | 'mock'
+    | 'override'
+    | 'breakpoints';
   command_id: string;
   expected_revision: number;
   occurrence?: string;
@@ -86,7 +96,7 @@ export class DebugSession {
   public get path(): Occurrence[] {
     const entries = new Map<string, Occurrence>();
     for (const step of [...(this.state?.history ?? []), ...(this.state?.ready ?? [])]) {
-      entries.set(step.id, { ...entries.get(step.id), ...step });
+      entries.set(step.id, { ...step, ...entries.get(step.id) });
     }
     return [...entries.values()];
   }
@@ -160,6 +170,17 @@ export class DebugSession {
     if (id) await this.request(() => this.api.session(id, this.token()));
   }
 
+  public async provide(payload: string): Promise<void> {
+    const state = this.state;
+    if (!state?.waiting_for || state.status !== 'waiting' || this.busy) return;
+    const value = state.waiting_for === 'wait' ? {} : parseObject(payload);
+    if (!value || (state.waiting_for === 'approval' && typeof value['approved'] !== 'boolean')) {
+      this.error = 'Provide a JSON object with the expected event fields.';
+      return;
+    }
+    await this.send('provide', value, state.current);
+  }
+
   public async send(
     action: Command['action'],
     value?: unknown,
@@ -169,7 +190,17 @@ export class DebugSession {
     if (!state || this.disconnected || this.busy || this.terminal) return;
     if (action === 'retry' && (!this.selected?.retryable || this.selected.id !== occurrence))
       return;
-    if ((action === 'continue' || action === 'step_over') && !this.canStep) return;
+    if (action === 'step_over' || action === 'step_into' || action === 'continue') {
+      if (!this.canStep) return;
+      if (
+        action !== 'continue' &&
+        this.selected &&
+        state.ready?.some((step) => step.id === this.selected?.id)
+      ) {
+        occurrence = this.selected.id;
+      }
+    }
+    if (action === 'provide' && state.status !== 'waiting') return;
     const body = {
       action,
       occurrence,
