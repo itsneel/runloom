@@ -1,3 +1,5 @@
+import { DebugNode } from './components/debug-node/debug-node.component';
+import { DebugNodeState, parseObject, type DebugSelection } from './state/debug-node';
 import { DebugFixtures } from './state/debug-fixtures';
 import { DebugApi } from './services/debug-api';
 import { DebugChecks } from './state/debug-checks';
@@ -78,6 +80,7 @@ import {
     ReviewFormEditor,
     PublishDialog,
     PublishChecks,
+    DebugNode,
     RetireDialog,
     PublishHistoryComponent,
     SignalHandlers,
@@ -719,6 +722,8 @@ export class App implements OnInit, OnDestroy {
 
   public ngOnDestroy(): void {
     this.pins.clear();
+    this.nodeTest?.dispose();
+    this.nodeTest = undefined;
     this.checks.close();
     this.destroyed = true;
     clearTimeout(this.validationTimer);
@@ -811,6 +816,8 @@ export class App implements OnInit, OnDestroy {
     preserveHistory = false,
   ): void {
     this.pins.clear();
+    this.nodeTest?.dispose();
+    this.nodeTest = undefined;
     this.checks.close();
     this.documentGeneration++;
     this.editor.closeInspector();
@@ -1132,6 +1139,70 @@ export class App implements OnInit, OnDestroy {
   }
 
   private readonly debugApi = inject(DebugApi);
+  public nodeTest?: DebugNodeState;
+  public pinned = false;
+
+  public testNode(node: WorkflowStep, selection?: DebugSelection): void {
+    if (!this.edit.canEditWorkflow || !this.canSaveEditors(true)) return;
+    this.pinned = false;
+    this.nodeTest = new DebugNodeState(
+      selection ?? {
+        definition: structuredClone(this.definition),
+        node,
+        sample: this.testRun.runInput || '{}',
+        origin: 'Workflow input',
+      },
+      (body, signal) => this.debugApi.testNode(body, signal),
+      () => this.changeDetector.markForCheck(),
+    );
+  }
+
+  public loadPinnedOutput(): void {
+    const test = this.nodeTest;
+    if (!test?.response) return;
+    const pin = this.pins.source(
+      this.debugScope(),
+      JSON.stringify(parseObject(test.sample)),
+      test.response.fingerprint,
+    );
+    if (!pin || pin.nodeId === test.selection.node.id || pin.occurrence !== pin.nodeId) {
+      test.error =
+        'No compatible upstream pin for this sample. Test and pin the upstream node first.';
+      return;
+    }
+    test.upstream = JSON.stringify(
+      { ...parseObject(test.upstream), [pin.nodeId]: pin.result },
+      null,
+      2,
+    );
+    test.selection.origin = 'Pin · ' + pin.nodeId + ' · ' + pin.source;
+    test.edit(test.sample);
+  }
+
+  public pinOutput(): void {
+    const test = this.nodeTest;
+    if (!test) return;
+    if (this.pinned) {
+      this.pins.clear();
+      this.pinned = false;
+      return;
+    }
+    if (!test.output || !test.response) return;
+    const nodeId = test.selection.node.id;
+    this.pinned = this.pins.pin(
+      {
+        scope: this.debugScope(),
+        nodeId,
+        occurrence: test.selection.occurrence ?? nodeId,
+        input: JSON.stringify(parseObject(test.sample)),
+        fingerprint: test.response.fingerprint,
+      },
+      test.output,
+      test.choice,
+    );
+    if (!this.pinned) test.error = 'Use a complete synthetic response without masked fields.';
+  }
+
   public readonly pins = new DebugFixtures();
   public readonly checks = new DebugChecks(
     (definition) => this.debugApi.checks(definition),
@@ -1151,7 +1222,16 @@ export class App implements OnInit, OnDestroy {
   }
 
   public async validate(): Promise<void> {
-    if (this.edit.canEditWorkflow && this.canSaveEditors()) await this.checks.run(this.definition);
+    if (!this.edit.canEditWorkflow || !this.canSaveEditors()) return;
+    await this.checks.run(this.definition);
+    if (this.checks.report) {
+      this.nodeValidationErrors = Object.create(null);
+      for (const issue of this.checks.report.diagnostics ?? []) {
+        if (issue.severity === 'error' && issue.node_path)
+          this.nodeValidationErrors[issue.node_path] = issue.message;
+      }
+      this.changeDetector.markForCheck();
+    }
   }
 
   public openJson(): void {
