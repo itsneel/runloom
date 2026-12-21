@@ -68,8 +68,7 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 		}
 		owned, err := bindMongo(ctx, c.Database(database))
 		if err != nil {
-			c.Disconnect(context.Background())
-			return nil, err
+			return nil, errors.Join(err, c.Disconnect(context.WithoutCancel(ctx)))
 		}
 		owned.ownsClient = true
 		return owned, nil

@@ -44,6 +44,8 @@ Each Auth, Management, Workflows, Worker and Assistant process owns one client. 
 
 The [MongoDB Go driver](https://www.mongodb.com/docs/drivers/go/current/connect/connection-options/connection-pools/) applies the limit per server and opens additional monitoring sockets. With two Workflows replicas and a limit of 5, up to 10 application connections can target the primary. Operations wait for an available connection up to their deadline. A smaller positive `maxPoolSize` in the database URL takes precedence. Keep `minPoolSize` at or below the effective limit.
 
+Set `database.mongodb.maxIdleTimeSeconds` in Helm or `RUNLOOM_MONGODB_MAX_IDLE_TIME_SECONDS` in the service configuration to a whole number from 1 through 86400. The default is 60 seconds. A shorter positive `maxIdleTimeMS` in the database URL takes precedence. The driver retires unused connections during pool maintenance or checkout and opens replacements on demand. Active operations continue. Monitoring sockets stay open. Leave `minPoolSize` at zero so an idle pool can drain without immediately opening replacements.
+
 For connection attribution, the services set MongoDB application names such as `runloom-auth`, `runloom-management`, `runloom-workflows` and `runloom-assistant`. Workers with a configured health address use `runloom-worker`. An explicit `appName` in the database URL takes precedence.
 
 ## Filesystem development mode

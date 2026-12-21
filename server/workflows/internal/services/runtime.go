@@ -59,17 +59,6 @@ func OpenDirectory(
 	return access.Open(ctx, cfg.DatabaseDriver, cfg.DatabaseURL, cfg.DatabaseName, cfg.DataDir)
 }
 
-func openLedger(
-	ctx context.Context,
-	root store.Backend,
-	cfg config.Settings,
-) (consumer.Repository, error) {
-	if m, ok := root.(*store.MongoStore); ok {
-		return consumer.OpenMongo(ctx, m.Database())
-	}
-	return consumer.Open(ctx, cfg.DatabaseDriver, cfg.DatabaseURL, cfg.DatabaseName, cfg.DataDir)
-}
-
 func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	if role != "workflows" {
 		return nil, fmt.Errorf("invalid service role")
@@ -369,4 +358,15 @@ func Serve(ctx context.Context, handler http.Handler) error {
 		return nil
 	}
 	return err
+}
+
+func openLedger(
+	ctx context.Context,
+	root store.Backend,
+	cfg config.Settings,
+) (consumer.Repository, error) {
+	if m, ok := root.(*store.MongoStore); ok {
+		return consumer.OpenMongo(ctx, m.Database())
+	}
+	return consumer.Open(ctx, cfg.DatabaseDriver, cfg.DatabaseURL, cfg.DatabaseName, cfg.DataDir)
 }

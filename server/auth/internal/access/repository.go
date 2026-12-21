@@ -66,7 +66,9 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 		if opts.AppName == nil {
 			opts.SetAppName("runloom-auth")
 		}
-		c, err := mongo.Connect(opts.SetMaxPoolSize(config.MongoPoolSize(opts.MaxPoolSize)))
+		opts.SetMaxPoolSize(config.MongoPoolSize(opts.MaxPoolSize))
+		opts.SetMaxConnIdleTime(config.MongoIdleTime(opts.MaxConnIdleTime))
+		c, err := mongo.Connect(opts)
 		if err != nil {
 			return nil, err
 		}

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -30,18 +31,18 @@ func NewMongoTeam(ctx context.Context, url, databaseName, prefix string) (*Mongo
 	if opts.AppName == nil {
 		opts.SetAppName("runloom-management")
 	}
-	client, err := mongo.Connect(opts.SetMaxPoolSize(config.MongoPoolSize(opts.MaxPoolSize)))
+	opts.SetMaxPoolSize(config.MongoPoolSize(opts.MaxPoolSize))
+	opts.SetMaxConnIdleTime(config.MongoIdleTime(opts.MaxConnIdleTime))
+	client, err := mongo.Connect(opts)
 	if err != nil {
 		return nil, err
 	}
 	if err := client.Ping(ctx, nil); err != nil {
-		client.Disconnect(context.Background())
-		return nil, err
+		return nil, errors.Join(err, client.Disconnect(context.WithoutCancel(ctx)))
 	}
 	store, err := bindMongo(ctx, client.Database(databaseName), prefix)
 	if err != nil {
-		client.Disconnect(context.Background())
-		return nil, err
+		return nil, errors.Join(err, client.Disconnect(context.WithoutCancel(ctx)))
 	}
 	store.ownsClient = true
 	return store, nil
@@ -94,6 +95,7 @@ func (s *MongoStore) Driver() string { return "mongodb" }
 
 func (s *MongoStore) Health(ctx context.Context) bool { return s.client.Ping(ctx, nil) == nil }
 
+// Close disconnects the client only for the store that opened it.
 func (s *MongoStore) Close(ctx context.Context) error {
 	if s.ownsClient {
 		return s.client.Disconnect(ctx)
