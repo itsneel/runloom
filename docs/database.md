@@ -17,6 +17,8 @@ Prompt-library storage has its own `Prompts` port and `prompts` persistence scop
 
 ## PostgreSQL
 
+The shared `sdk/go-storage/postgres` package sets the maximum open connections per pool to 20 for the application store, 4 per team schema, 4 for access records and 16 for the consumer ledger. Application and team stores retire idle connections after five minutes and keep at most 5 and 1 idle connections respectively. Assistant uses native pgx pool settings. MongoDB limits do not apply to PostgreSQL.
+
 The API creates `runloom_definitions`, `runloom_definition_commits`, `runloom_runs`, and `runloom_audit_events`, plus indexes for definition and workflow history queries. JSON values use `JSONB`. Saving, publishing, and restoring serialize changes per definition and commit their related records in one transaction.
 
 ```bash
@@ -35,6 +37,18 @@ export RUNLOOM_DATABASE_DRIVER=mongodb
 export RUNLOOM_DATABASE_URL=mongodb://localhost:27017/runloom
 export RUNLOOM_DATABASE_NAME=runloom
 ```
+
+### MongoDB connection pools
+
+For Runloom application storage, set `database.mongodb.maxPoolSize` in Helm or `RUNLOOM_MONGODB_MAX_POOL_SIZE` in the service configuration. The default and maximum are 5. Values from 1 through 5 are valid. Use matching service images and chart versions. Older binaries reject unknown mounted configuration keys. Restart the affected services to apply a changed limit. No database migration is needed.
+
+Each Auth, Management, Workflows, Worker and Assistant process owns one client. The shared `sdk/go-storage/mongodb` package applies the same pool settings to each client. Teams share the client and retain separate collection prefixes. The Workflows vault and consumer ledger share the application client too. Workflow database nodes use their own destination credentials and are outside this limit.
+
+The [MongoDB Go driver](https://www.mongodb.com/docs/drivers/go/current/connect/connection-options/connection-pools/) applies the limit per server and opens additional monitoring sockets. With two Workflows replicas and a limit of 5, up to 10 application connections can target the primary. Operations wait for an available connection up to their deadline. A smaller positive `maxPoolSize` in the database URL takes precedence. Keep `minPoolSize` at or below the effective limit.
+
+Set `database.mongodb.maxIdleTimeSeconds` in Helm or `RUNLOOM_MONGODB_MAX_IDLE_TIME_SECONDS` in the service configuration to a whole number from 1 through 86400. The default is 60 seconds. A shorter positive `maxIdleTimeMS` in the database URL takes precedence. The driver retires unused connections during pool maintenance or checkout and opens replacements on demand. Active operations continue. Monitoring sockets stay open. Leave `minPoolSize` at zero so an idle pool can drain without immediately opening replacements.
+
+For connection attribution, the services set MongoDB application names such as `runloom-auth`, `runloom-management`, `runloom-workflows` and `runloom-assistant`. Workers with a configured health address use `runloom-worker`. An explicit `appName` in the database URL takes precedence.
 
 ## Filesystem development mode
 

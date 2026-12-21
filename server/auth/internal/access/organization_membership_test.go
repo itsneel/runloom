@@ -116,3 +116,49 @@ func TestFamilyValidationCoversSubjectChangesAndAllowsRepair(t *testing.T) {
 	repaired.Orgs["b"] = Organization{ID: "b", Members: map[string]Member{}}
 	require.NoError(t, validateOrganizationMembershipChanges(next, repaired))
 }
+
+func TestOrganizationTeamLimit(t *testing.T) {
+	const key = "RUNLOOM_MAX_TEAMS_PER_ORGANIZATION"
+	t.Setenv(key, "")
+	ctx := t.Context()
+	repo, err := Open(ctx, "file", "", "", t.TempDir())
+	require.NoError(t, err)
+	defer func() { require.NoError(t, repo.Close(ctx)) }()
+	d := &Directory{Repo: repo}
+	owner := User{ID: "owner", Email: "owner@example.test"}
+	root, err := d.CreateOrg(ctx, owner, "Root")
+	require.NoError(t, err)
+	for _, name := range []string{"Finance", "Engineering", "Support"} {
+		_, err = d.CreateTeam(ctx, owner, root, name)
+		require.NoError(t, err)
+	}
+	// General and three additional teams leave exactly one slot.
+	results := make(chan error, 2)
+	for _, name := range []string{"Sales", "Operations"} {
+		go func() {
+			_, err := d.CreateTeam(ctx, owner, root, name)
+			results <- err
+		}()
+	}
+	first, second := <-results, <-results
+	if first != nil {
+		first, second = second, first
+	}
+	require.NoError(t, first)
+	require.ErrorContains(t, second, "maximum 5")
+	child, err := d.CreateOrganization(ctx, owner, "Child", root)
+	require.NoError(t, err)
+	_, err = d.CreateTeam(ctx, owner, child, "Sales")
+	require.NoError(t, err)
+	t.Setenv(key, "6")
+	id, err := d.CreateTeam(ctx, owner, root, "Legal")
+	require.NoError(t, err)
+	t.Setenv(key, "1")
+	require.NoError(t, d.RenameTeam(ctx, owner, root, id, "Counsel"))
+	_, err = d.CreateTeam(ctx, owner, root, "Another")
+	require.ErrorContains(t, err, "maximum 1")
+	s, _, err := repo.Read(ctx)
+	require.NoError(t, err)
+	require.Len(t, s.Orgs[root].Teams, 6)
+	require.Equal(t, "Counsel", s.Orgs[root].Teams[id].Name)
+}

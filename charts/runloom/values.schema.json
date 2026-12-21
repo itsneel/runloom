@@ -311,6 +311,14 @@
         "keyringSecretKey": {"type":"string","minLength":1}
       }
     },
+    "organizationLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxTeams"],
+      "properties": {
+        "maxTeams": { "type": "integer", "minimum": 1, "default": 5 }
+      }
+    },
     "credentialLimits": {
       "type": "object",
       "additionalProperties": false,
@@ -597,6 +605,15 @@
         "driver"
       ],
       "properties": {
+        "mongodb": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["maxPoolSize"],
+          "properties": {
+            "maxPoolSize": { "type": "integer", "minimum": 1, "maximum": 5 },
+            "maxIdleTimeSeconds": { "type": "integer", "minimum": 1, "maximum": 86400 }
+          }
+        },
         "driver": {
           "enum": [
             "postgres",

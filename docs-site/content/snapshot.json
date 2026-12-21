@@ -85,7 +85,7 @@
   },
   "docs/local-development.md": {
     "destination": "content/imported/local-development.md",
-    "sha256": "910f21c76e22739a2a5bf80df9f36ccf93e4c683dbadfb36505b291537858b1b"
+    "sha256": "e603ed3141f1c221b6310d1393a633c50a8a2495fd407beaa680aa6d8b19012b"
   },
   "docs/service-split.md": {
     "destination": "content/imported/service-split.md",
@@ -93,7 +93,7 @@
   },
   "docs/database.md": {
     "destination": "content/imported/database.md",
-    "sha256": "671cda5d777eeb126c21c13dd09a63d27ebd45c7570f472888ec356e5ce0c891"
+    "sha256": "26186b9e801119c4d4864e71093480cd6019c3a9ab4095388957d5819d7f030d"
   },
   "docs/temporal-organizations.md": {
     "destination": "content/imported/temporal-organizations.md",
@@ -189,7 +189,7 @@
   },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "3a91e3f4f4a389f06031dfa520fa3965aa82aa41d5461da7f526efdf08a0794d"
+    "sha256": "cb1a94101e6958db5b68303b744ce5a8ee6e4b13294d0008297659dcd6141ec6"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
@@ -201,7 +201,7 @@
   },
   "charts/runloom/values.yaml": {
     "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "f310ed3bc25d9fc81c8bcea4591d5e96c0606f416e04a0bc40756acc653d923a"
+    "sha256": "10ebd51d8f600b657b127db5555aee06f930502b2c9a3535e4c63b2c6e94cccf"
   },
   "sdk/go-webhooks/verify.go": {
     "destination": "content/sources/sdk/go-webhooks/verify.go",
@@ -237,7 +237,7 @@
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
-    "sha256": "a807cc5fb3db5b3fcc410408f80e794ae5cb662ccfe7556f3e04e331dba3c6c8"
+    "sha256": "4e5eb160fcf5da490ab10dc6abe17d15581ae6a52c5a499922209a081d677712"
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
@@ -289,7 +289,7 @@
   },
   "docs/helm-values.md": {
     "destination": "content/sources/docs/helm-values.md",
-    "sha256": "6ada7d77bae5f0a308a72dca18e5b14e853fa20a870d74b9a7946b60b0d3c02f"
+    "sha256": "6eb6de524716fe0bb5a263bb37163e9ca0504aacb8cab1fbcfd672d70e8ff4e6"
   },
   "compose/compose.yaml": {
     "destination": "content/sources/compose/compose.yaml",

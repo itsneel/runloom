@@ -41,6 +41,7 @@
 {{- end -}}
 {{- end -}}
 {{- if eq $component "auth" -}}
+{{- $_ := set $c "RUNLOOM_MAX_TEAMS_PER_ORGANIZATION" (toString (default 5 ($.Values.organizationLimits | default dict).maxTeams)) -}}
 {{- $_ := set $c "RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM" (toString $.Values.credentialLimits.serviceAccounts) -}}
 {{- end -}}
 {{- if eq $component "workflows" -}}{{- $_ := set $c "RUNLOOM_REVIEW_UPLOAD_MAX_MB" (toString $.Values.reviewDashboard.uploads.maxSizeMB) -}}{{- end -}}

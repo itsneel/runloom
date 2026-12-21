@@ -12,12 +12,13 @@ import (
 	"sync"
 	"time"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/itsneel/runloom/auth/internal/config"
 	"github.com/itsneel/runloom/auth/internal/recordset"
+	"github.com/itsneel/runloom/sdk/go-storage/mongodb"
+	"github.com/itsneel/runloom/sdk/go-storage/postgres"
 )
 
 // Repository uses compare-and-swap so membership changes are atomic across API replicas.
@@ -49,19 +50,18 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 	initial, _ := json.Marshal(NewState())
 	switch driver {
 	case "postgres", "postgresql":
-		db, err := sql.Open("pgx", url)
+		db, err := postgres.OpenAccess(url)
 		if err != nil {
 			return nil, err
 		}
 		r.db = db
-		db.SetMaxOpenConns(4)
 		if _, err = db.ExecContext(ctx, recordset.Schema); err != nil {
 			db.Close()
 			return nil, err
 		}
 		r.entities = recordset.Postgres(db, "identity")
 	case "mongodb", "mongo":
-		c, err := mongo.Connect(options.Client().ApplyURI(url).SetMaxPoolSize(4))
+		c, err := mongodb.Connect(url, "runloom-auth", config.Value)
 		if err != nil {
 			return nil, err
 		}
@@ -74,8 +74,7 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 					Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}},
 				})
 			if err != nil {
-				c.Disconnect(ctx)
-				return nil, err
+				return nil, mongodb.CloseOnError(ctx, c, err)
 			}
 		}
 		r.entities = recordset.Mongo(c, r.collection, "identity")

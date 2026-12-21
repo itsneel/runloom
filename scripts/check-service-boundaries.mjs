@@ -40,6 +40,7 @@ for (const project of projects) {
               [
                 'github.com/itsneel/runloom/sdk/go-auth',
                 'github.com/itsneel/runloom/sdk/go-observability',
+                'github.com/itsneel/runloom/sdk/go-storage',
               ].some((sdk) => match[1] === sdk || match[1].startsWith(sdk + '/')),
             `${project}: sibling import ${match[1]}`,
           );

@@ -29,6 +29,10 @@ github.com/itsneel/runloom/sdk/go-auth/servicetls
 # github.com/itsneel/runloom/sdk/go-observability v0.2.4
 ## explicit; go 1.27.5
 github.com/itsneel/runloom/sdk/go-observability
+# github.com/itsneel/runloom/sdk/go-storage v0.1.0
+## explicit; go 1.27.5
+github.com/itsneel/runloom/sdk/go-storage/mongodb
+github.com/itsneel/runloom/sdk/go-storage/postgres
 # github.com/jackc/pgpassfile v1.0.0
 ## explicit; go 1.12
 github.com/jackc/pgpassfile
@@ -48,6 +52,7 @@ github.com/jackc/pgx/v5/pgconn/internal/bgreader
 github.com/jackc/pgx/v5/pgproto3
 github.com/jackc/pgx/v5/pgtype
 github.com/jackc/pgx/v5/pgxpool
+github.com/jackc/pgx/v5/stdlib
 # github.com/jackc/puddle/v2 v2.2.2
 ## explicit; go 1.19
 github.com/jackc/puddle/v2

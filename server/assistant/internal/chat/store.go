@@ -11,6 +11,10 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/itsneel/runloom/assistant/internal/config"
+	"github.com/itsneel/runloom/sdk/go-storage/mongodb"
+	"github.com/itsneel/runloom/sdk/go-storage/postgres"
 )
 
 var (
@@ -39,7 +43,7 @@ func Open(ctx context.Context, driver, uri, name string) (*Store, error) {
 	var err error
 	switch driver {
 	case "postgres":
-		s.pg, err = pgxpool.New(ctx, uri)
+		s.pg, err = postgres.OpenNative(ctx, uri)
 		if err != nil {
 			return nil, err
 		}
@@ -56,7 +60,7 @@ func Open(ctx context.Context, driver, uri, name string) (*Store, error) {
 				`assistant_conversations(active) WHERE active`,
 		)
 	case "mongodb":
-		s.mongo, err = mongo.Connect(options.Client().ApplyURI(uri))
+		s.mongo, err = mongodb.Connect(uri, "runloom-assistant", config.Value)
 		if err != nil {
 			return nil, err
 		}

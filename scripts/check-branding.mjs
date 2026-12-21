@@ -72,6 +72,7 @@ for (const folder of [
   'tools/database-setup',
   'tools/runloom-operator',
   'sdk/go-auth',
+  'sdk/go-storage',
   'Website',
   'docs-site',
   'charts/runloom',

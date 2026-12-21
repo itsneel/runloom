@@ -10,9 +10,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/stdlib"
 
+	"github.com/itsneel/runloom/sdk/go-storage/postgres"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/protection"
@@ -100,41 +99,22 @@ type PostgresStore struct {
 }
 
 func NewPostgres(ctx context.Context, url string) (*PostgresStore, error) {
-	db, err := sql.Open("pgx", url)
+	db, err := postgres.OpenStore(url)
 	if err != nil {
 		return nil, err
 	}
 	return initializePostgres(ctx, db)
 }
 
-// Each team uses its own schema. search_path intentionally excludes public.
 func NewPostgresTeam(ctx context.Context, url, schema string) (*PostgresStore, error) {
-	cfg, err := pgx.ParseConfig(url)
+	db, err := postgres.OpenTeam(ctx, url, schema)
 	if err != nil {
 		return nil, err
 	}
-	admin := stdlib.OpenDB(*cfg)
-	defer admin.Close()
-	if _, err = admin.ExecContext(
-		ctx,
-		"CREATE SCHEMA IF NOT EXISTS "+pgx.Identifier{schema}.Sanitize(),
-	); err != nil {
-		return nil, err
-	}
-	cfg.RuntimeParams["search_path"] = schema
-	db := stdlib.OpenDB(*cfg)
-	result, err := initializePostgres(ctx, db)
-	if err == nil {
-		db.SetMaxIdleConns(1)
-		db.SetMaxOpenConns(4)
-	}
-	return result, err
+	return initializePostgres(ctx, db)
 }
 
 func initializePostgres(ctx context.Context, db *sql.DB) (*PostgresStore, error) {
-	db.SetConnMaxIdleTime(5 * time.Minute)
-	db.SetMaxIdleConns(5)
-	db.SetMaxOpenConns(20)
 	if err := db.PingContext(ctx); err != nil {
 		db.Close()
 		return nil, err

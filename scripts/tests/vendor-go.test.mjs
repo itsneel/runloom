@@ -79,3 +79,19 @@ test('vendored coverage.go files are not ignored', () => {
     assert.equal(result.status, 1, result.stdout);
   }
 });
+
+test('each application storage consumer vendors the shared client without a local replacement', async () => {
+  const root = new URL('../../', import.meta.url);
+  const sdk = 'github.com/itsneel/runloom/sdk/go-storage';
+  for (const service of ['auth', 'assistant', 'management', 'workflows']) {
+    const vendor = new URL(`server/${service}/vendor/`, root);
+    const modules = await readFile(new URL('modules.txt', vendor), 'utf8');
+    const entries = modules.split('\n').filter((line) => line.startsWith(`# ${sdk} `));
+    assert.equal(entries.length, 1, service);
+    assert.ok(!entries[0].includes('=>'), service);
+    for (const file of ['mongodb/client.go', 'postgres/pool.go']) {
+      const source = await readFile(new URL(`sdk/go-storage/${file}`, root));
+      assert.deepEqual(await readFile(new URL(`${sdk}/${file}`, vendor)), source, service);
+    }
+  }
+});

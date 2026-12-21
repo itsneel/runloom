@@ -2,7 +2,7 @@
 {{- if and .Values.databaseSetup.enabled (ne .Values.assistant.databaseName "runloom_assistant") }}{{ fail "databaseSetup requires assistant.databaseName=runloom_assistant" }}{{ end }}
 {{- $component := "assistant" }}
 {{- $base := fromYaml (include "runloom.runtimeConfig" (dict "root" . "component" "api")) }}
-{{- $cfg := pick $base "RUNLOOM_OIDC_ISSUER" "RUNLOOM_OIDC_JWKS_URL" "RUNLOOM_OIDC_CLIENT_ID" "RUNLOOM_OIDC_REQUIRED_ACR" "RUNLOOM_OIDC_MAX_AUTH_AGE" }}
+{{- $cfg := pick $base "RUNLOOM_MONGODB_MAX_POOL_SIZE" "RUNLOOM_MONGODB_MAX_IDLE_TIME_SECONDS" "RUNLOOM_OIDC_ISSUER" "RUNLOOM_OIDC_JWKS_URL" "RUNLOOM_OIDC_CLIENT_ID" "RUNLOOM_OIDC_REQUIRED_ACR" "RUNLOOM_OIDC_MAX_AUTH_AGE" }}
 {{- $_ := set $cfg "RUNLOOM_API_ADDRESS" "0.0.0.0:8080" }}
 {{- if ((.Values.internalMTLS | default dict).enabled | default false) }}
 {{- $_ := set $cfg "RUNLOOM_INTERNAL_MTLS_NAME" (printf "%s-assistant" (include "runloom.fullname" .)) }}

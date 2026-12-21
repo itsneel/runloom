@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 
-SDK_DIRS = ("sdk/go-auth", "sdk/go-observability")
+SDK_DIRS = ("sdk/go-auth", "sdk/go-observability", "sdk/go-storage")
 
 
 def git(*args):
@@ -72,7 +72,7 @@ def main():
         if push.returncode == 0:
             return
         # Another release can win the same immutable tags between lookup and push.
-        # Re-read both tags after rejection before treating that race as success.
+        # Re-read all tags after rejection before treating that race as success.
         still_missing = missing_refs(tags, commit)
         if not set(still_missing) < set(missing):
             sys.exit("SDK tags could not be published. Resolve the Git error and retry the release job.")

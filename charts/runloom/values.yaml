@@ -280,6 +280,11 @@ temporal:
 
 database:
   driver: postgres
+  mongodb:
+    # Each service replica shares one pool across teams (1–5 per MongoDB server).
+    maxPoolSize: 5
+    # Retire unused data connections after 1–86400 seconds.
+    maxIdleTimeSeconds: 60
   # Connection URLs and database names belong to splitServices.databases above.
   # Application databases are externally provisioned, including in development.
 
@@ -346,6 +351,10 @@ executionSecurity:
   # domain-separated key is derived from the persistent workflow vault key.
   existingKeyringSecret: ""
   keyringSecretKey: keyring.json
+
+organizationLimits:
+  # Includes General. Each parent and child organization has its own allowance.
+  maxTeams: 5
 
 # Independent per-team limits for new credentials. Fully revoked service accounts free a slot.
 credentialLimits:
