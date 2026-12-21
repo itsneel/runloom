@@ -62,7 +62,9 @@ func Open(ctx context.Context, driver, uri, name string) (*Store, error) {
 		if opts.AppName == nil {
 			opts.SetAppName("runloom-assistant")
 		}
-		s.mongo, err = mongo.Connect(opts.SetMaxPoolSize(config.MongoPoolSize(opts.MaxPoolSize)))
+		opts.SetMaxPoolSize(config.MongoPoolSize(opts.MaxPoolSize))
+		opts.SetMaxConnIdleTime(config.MongoIdleTime(opts.MaxConnIdleTime))
+		s.mongo, err = mongo.Connect(opts)
 		if err != nil {
 			return nil, err
 		}

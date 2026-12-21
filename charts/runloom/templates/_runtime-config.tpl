@@ -7,6 +7,7 @@ RUNLOOM_TASK_QUEUE: {{ $.Values.temporal.taskQueue | quote }}
 RUNLOOM_DATABASE_DRIVER: {{ $.Values.database.driver | quote }}
 {{ if eq $.Values.database.driver "mongodb" -}}
 RUNLOOM_MONGODB_MAX_POOL_SIZE: {{ ($.Values.database.mongodb | default dict).maxPoolSize | default 5 | quote }}
+RUNLOOM_MONGODB_MAX_IDLE_TIME_SECONDS: {{ ($.Values.database.mongodb | default dict).maxIdleTimeSeconds | default 60 | quote }}
 {{ end -}}
 RUNLOOM_DATABASE_URL_FILE: /var/run/runloom-database/url
 {{ if include "runloom.workflowSecret" $ -}}

@@ -22,25 +22,31 @@ func TestApplicationMongoLifecycle(t *testing.T) {
 	name := "app_pool_" + uuid.NewString()
 	root, err := store.Open(ctx, "mongodb", uri, name, "")
 	require.NoError(t, err)
-	defer root.Close(context.Background())
-	db := root.(*store.MongoStore).Database()
+	owner, ok := root.(*store.MongoStore)
+	require.True(t, ok)
+	db := owner.Database()
+	closed := false
 	defer func() {
-		if t.Failed() {
-			_ = db.Drop(ctx)
+		if !closed {
+			require.NoError(t, root.Close(context.Background()))
+		}
+	}()
+	defer func() {
+		if !closed {
+			require.NoError(t, db.Drop(context.Background()))
 		}
 	}()
 	// No separate credentials are available to the borrowers.
 	cfg := config.Settings{DatabaseDriver: "mongodb", DatabaseName: name}
 	vault, err := OpenDirectory(ctx, root, cfg)
 	require.NoError(t, err)
-	defer vault.Close(ctx)
 	ledger, err := openLedger(ctx, root, cfg)
 	require.NoError(t, err)
-	defer ledger.Close(ctx)
 	require.NoError(t, vault.Close(ctx))
 	require.NoError(t, ledger.Close(ctx))
 	require.True(t, root.Health(ctx))
 	require.NoError(t, db.Drop(ctx))
 	require.NoError(t, root.Close(ctx))
+	closed = true
 	require.ErrorIs(t, db.Client().Ping(ctx, nil), mongo.ErrClientDisconnected)
 }

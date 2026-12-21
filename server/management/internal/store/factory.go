@@ -46,14 +46,6 @@ func TeamOpener(
 	}
 }
 
-func teamPrefix(team string) (string, error) {
-	id, err := uuid.Parse(team)
-	if err != nil || id.String() != team {
-		return "", fmt.Errorf("invalid team identifier")
-	}
-	return "runloom_team_" + strings.ReplaceAll(team, "-", ""), nil
-}
-
 func OpenTeam(
 	ctx context.Context,
 	driver, url, databaseName, dataDir, team string,
@@ -72,4 +64,12 @@ func OpenTeam(
 	default:
 		return nil, fmt.Errorf("invalid database driver")
 	}
+}
+
+func teamPrefix(team string) (string, error) {
+	id, err := uuid.Parse(team)
+	if err != nil || id.String() != team {
+		return "", fmt.Errorf("invalid team identifier")
+	}
+	return "runloom_team_" + strings.ReplaceAll(team, "-", ""), nil
 }

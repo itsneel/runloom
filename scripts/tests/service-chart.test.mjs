@@ -60,17 +60,27 @@ test('development Temporal uses the same pinned CLI image as Compose and accepts
 test('MongoDB pool limit is per application, defaults to five and can only be lowered', () => {
   const mongo = ['--set', 'database.driver=mongodb'];
   const key = 'RUNLOOM_MONGODB_MAX_POOL_SIZE';
+  const idleKey = 'RUNLOOM_MONGODB_MAX_IDLE_TIME_SECONDS';
   for (const size of [5, 1, 3]) {
     const args = size === 5 ? mongo : [...mongo, '--set', `database.mongodb.maxPoolSize=${size}`];
+    const seconds = size === 5 ? 60 : 15;
+    if (size !== 5) args.push('--set', `database.mongodb.maxIdleTimeSeconds=${seconds}`);
     const manifest = render(args);
     for (const role of ['auth', 'management', 'workflows', 'worker']) {
       assert.ok(config(manifest, role).includes(`${key}: "${size}"`), role);
+      assert.ok(config(manifest, role).includes(`${idleKey}: "${seconds}"`), role);
     }
     assert.ok(!config(manifest, 'api').includes(key));
     const assistant = manifest
       .split('---')
       .find((doc) => doc.includes('RUNLOOM_ASSISTANT_PROVIDER:'));
     assert.ok(assistant?.includes(`${key}: "${size}"`));
+    assert.ok(assistant?.includes(`${idleKey}: "${seconds}"`));
+    assert.ok(!config(manifest, 'api').includes(idleKey));
+  }
+  assert.ok(!render().includes(idleKey));
+  for (const seconds of [0, 86401, 1.5]) {
+    render([...mongo, '--set', `database.mongodb.maxIdleTimeSeconds=${seconds}`], false);
   }
   for (const size of [0, 6, 1.5]) {
     render([...mongo, '--set', `database.mongodb.maxPoolSize=${size}`], false);

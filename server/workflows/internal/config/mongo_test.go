@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestMongoPoolLimit(t *testing.T) {
@@ -38,6 +39,41 @@ func TestMongoPoolLimit(t *testing.T) {
 		}
 		if raw == "3" && MongoPoolSize(nil) != 3 {
 			t.Fatal("mounted limit must take precedence")
+		}
+	}
+}
+
+func TestMongoIdleTime(t *testing.T) {
+	const key = "RUNLOOM_MONGODB_MAX_IDLE_TIME_SECONDS"
+	t.Setenv("RUNLOOM_CONFIG_FILE", "")
+	t.Cleanup(func() { mounted.Store(nil) })
+	for _, raw := range []string{"0", "-1", "1.2", "86401", "bad"} {
+		t.Setenv(key, raw)
+		if Initialize() == nil {
+			t.Fatalf("accepted invalid idle time %q", raw)
+		}
+	}
+	for raw, want := range map[string]time.Duration{
+		"": time.Minute, "1": time.Second, "86400": 24 * time.Hour,
+	} {
+		t.Setenv(key, raw)
+		if err := Initialize(); err != nil || MongoIdleTime(nil) != want {
+			t.Fatalf("idle time %q: got %s, err %v", raw, MongoIdleTime(nil), err)
+		}
+	}
+	file := filepath.Join(t.TempDir(), "config.yaml")
+	t.Setenv("RUNLOOM_CONFIG_FILE", file)
+	if err := os.WriteFile(file, []byte(key+": 30\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Initialize(); err != nil {
+		t.Fatal(err)
+	}
+	for uri, want := range map[time.Duration]time.Duration{
+		0: 30 * time.Second, time.Second: time.Second, time.Minute: 30 * time.Second,
+	} {
+		if got := MongoIdleTime(&uri); got != want {
+			t.Fatalf("URI idle time %s: got %s, want %s", uri, got, want)
 		}
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/config"
 )
 
+// Options configures the shared application client for Workflows or Worker.
 func Options(uri string) *options.ClientOptions {
 	opts := options.Client().ApplyURI(uri)
 	if opts.AppName == nil {
@@ -16,5 +17,6 @@ func Options(uri string) *options.ClientOptions {
 		}
 		opts.SetAppName(name)
 	}
+	opts.SetMaxConnIdleTime(config.MongoIdleTime(opts.MaxConnIdleTime))
 	return opts.SetMaxPoolSize(config.MongoPoolSize(opts.MaxPoolSize))
 }

@@ -18,6 +18,7 @@ var mounted atomic.Pointer[map[string]string]
 var allowed = strings.Fields(`TEMPORAL_ADDRESS TEMPORAL_NAMESPACE RUNLOOM_TASK_QUEUE
 RUNLOOM_TELEMETRY_ENDPOINT RUNLOOM_DATA_DIR RUNLOOM_API_ADDRESS RUNLOOM_API_PORT ` +
 	`RUNLOOM_DATABASE_DRIVER RUNLOOM_MONGODB_MAX_POOL_SIZE
+RUNLOOM_MONGODB_MAX_IDLE_TIME_SECONDS
 RUNLOOM_DATABASE_NAME RUNLOOM_DATABASE_URL_FILE RUNLOOM_WORKER_HEALTH_ADDRESS
 RUNLOOM_OIDC_URL RUNLOOM_OIDC_ISSUER RUNLOOM_OIDC_JWKS_URL RUNLOOM_OIDC_CLIENT_ID
 RUNLOOM_OIDC_REALM RUNLOOM_GOOGLE_LOGIN_ENABLED RUNLOOM_EXECUTION_AUDIENCE
@@ -38,7 +39,7 @@ func Initialize() error {
 	path := os.Getenv("RUNLOOM_CONFIG_FILE")
 	if path == "" {
 		mounted.Store(nil)
-		if err := validateMongoPoolSize(os.Getenv(mongoPoolKey)); err != nil {
+		if err := validateMongoPool(os.Getenv(mongoPoolKey), os.Getenv(mongoIdleKey)); err != nil {
 			return err
 		}
 		return nil
@@ -67,7 +68,7 @@ func Initialize() error {
 		values["RUNLOOM_DATABASE_URL"] == "" {
 		return errors.New("database configuration requires RUNLOOM_DATABASE_URL_FILE")
 	}
-	if err := validateMongoPoolSize(values[mongoPoolKey]); err != nil {
+	if err := validateMongoPool(values[mongoPoolKey], values[mongoIdleKey]); err != nil {
 		return err
 	}
 	mounted.Store(&values)
@@ -117,25 +118,4 @@ func Value(name string) string {
 		return (*values)[name]
 	}
 	return os.Getenv(name)
-}
-
-const mongoPoolKey = "RUNLOOM_MONGODB_MAX_POOL_SIZE"
-
-func validateMongoPoolSize(raw string) error {
-	if raw != "" && (len(raw) != 1 || raw[0] < '1' || raw[0] > '5') {
-		return errors.New(mongoPoolKey + " must be between 1 and 5")
-	}
-	return nil
-}
-
-// MongoPoolSize bounds the driver pool, preserving a stricter limit in the database URL.
-func MongoPoolSize(uriLimit *uint64) uint64 {
-	limit := uint64(5)
-	if raw := Value(mongoPoolKey); raw != "" && validateMongoPoolSize(raw) == nil {
-		limit = uint64(raw[0] - '0')
-	}
-	if uriLimit != nil && *uriLimit > 0 {
-		return min(limit, *uriLimit)
-	}
-	return limit
 }
