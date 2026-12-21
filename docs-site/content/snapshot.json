@@ -73,7 +73,7 @@
   },
   "docs/studio-api.md": {
     "destination": "content/imported/studio-api.md",
-    "sha256": "eb9c2ff3780a8356fadcb4f5c14c0647fa7512d47975930fb4f1b05d794dcf8b"
+    "sha256": "fbbc1daa4f209489fdcfe30508f0e36952c7adb52dcc112efe40d8c74665b46a"
   },
   "docs/workflow-api.md": {
     "destination": "content/imported/workflow-api.md",
