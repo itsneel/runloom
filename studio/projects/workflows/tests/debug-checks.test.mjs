@@ -52,3 +52,52 @@ test('Changed scope and dismissed reports discard in-flight results', async () =
   await retry;
   assert.equal(state.report, undefined);
 });
+
+test('publish checks gate a saved draft independently of simulated test results', async () => {
+  let scope = 'same draft';
+  const issue = { category: 'destinations', severity: 'error', message: 'Denied' };
+  const suite = { category: 'suites', severity: 'info', message: '3 passed · Mocked' };
+  let report = { status: 'blocked', fingerprint: 'one', diagnostics: [suite, issue] };
+  const state = new DebugChecks(
+    async () => report,
+    () => scope,
+    () => {},
+  );
+  const confirmation = state.confirm(definition);
+  assert.equal(state.canPublish, false);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(state.canPublish, false);
+  assert.ok(state.groups.some((group) => group.issues.includes(suite)));
+  report = { ...report, status: 'passed', diagnostics: [] };
+  await state.refresh(definition);
+  assert.equal(state.canPublish, true);
+  scope = 'changed before confirmation';
+  assert.equal(state.canPublish, false);
+  state.close();
+  assert.equal(await confirmation, false);
+});
+
+test('required missing suite evidence blocks publication but advisory warnings can proceed', async () => {
+  let report = {
+    status: 'blocked',
+    fingerprint: 'two',
+    diagnostics: [{ category: 'suites', severity: 'error', message: 'Unavailable' }],
+  };
+  const state = new DebugChecks(
+    async () => report,
+    () => 'same',
+    () => {},
+  );
+  const confirmation = state.confirm(definition);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(state.canPublish, false);
+  report = {
+    status: 'unverified',
+    fingerprint: 'three',
+    diagnostics: [{ category: 'destinations', severity: 'warning', message: 'Unknown' }],
+  };
+  await state.refresh(definition);
+  assert.equal(state.canPublish, true);
+  state.approve();
+  assert.equal(await confirmation, true);
+});

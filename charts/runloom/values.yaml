@@ -6,6 +6,9 @@ global:
   developerMode: false
   # Optional literal private IP:port pairs reachable from the API and worker.
   developerHttpAddresses: []
+debugger:
+  # Use required after upgrading all workers and API replicas.
+  publishPolicy: advisory
 # Private Go service traffic only. No additional ingress or public DNS.
 internalMTLS:
   enabled: false

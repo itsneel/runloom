@@ -31,6 +31,10 @@ type documentedRun struct {
 func (r documentedRun) GetID() string    { return r.id }
 func (r documentedRun) GetRunID() string { return "22222222-2222-4222-8222-222222222222" }
 
+func (r documentedRun) Get(context.Context, any) error {
+	return errors.New("no preview worker in this fixture")
+}
+
 type documentedClient struct {
 	client.Client
 	id           string
@@ -48,6 +52,9 @@ func (c *documentedClient) ExecuteWorkflow(
 	_ any,
 	args ...any,
 ) (client.WorkflowRun, error) {
+	if strings.HasPrefix(options.ID, "debug-preview-") {
+		return nil, errors.New("preview worker offline")
+	}
 	c.id, c.input = options.ID, args[0].(model.RunInput)
 	return documentedRun{id: c.id}, nil
 }

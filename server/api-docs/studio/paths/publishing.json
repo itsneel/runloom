@@ -123,6 +123,13 @@
           "description": "Editor session UUID. Required to write while its lease is held; never bypasses role checks."
         },
         {
+          "name": "X-Runloom-Check-Fingerprint",
+          "in": "header",
+          "required": false,
+          "schema": { "type": "string" },
+          "description": "Fingerprint of the reviewed saved draft without sample input. A stale value returns 409. The server repeats checks independently."
+        },
+        {
           "name": "X-Runloom-Commit-Message",
           "in": "header",
           "required": false,

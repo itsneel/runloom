@@ -34,6 +34,9 @@ interface WorkflowVersionsContext extends BuilderFeedback {
     message: string,
     options: { title: string; confirmText: string; danger: boolean },
   ): Promise<boolean>;
+  confirmChecks(): Promise<boolean>;
+  readonly checkFingerprint?: string;
+  refreshChecks(): void;
   promptPublish(initial: string): Promise<string | null>;
   advanceGeneration(): number;
   canApplyResponse(generation: number, snapshot: string): boolean;
@@ -170,9 +173,23 @@ export class WorkflowVersions {
     }
     const generation = this.context.documentGeneration;
     const snapshot = this.context.editSnapshot();
+    if (
+      !(await this.context.confirmChecks()) ||
+      this.context.destroyed ||
+      !this.context.canEditWorkflow ||
+      generation !== this.context.documentGeneration ||
+      snapshot !== this.context.editSnapshot() ||
+      this.context.hasUnsavedChanges ||
+      this.saving
+    )
+      return;
     this.saving = true;
     try {
-      const published = await this.api.publish(this.context.definition.id, message);
+      const published = await this.api.publish(
+        this.context.definition.id,
+        message,
+        this.context.checkFingerprint,
+      );
       if (this.context.destroyed || generation !== this.context.documentGeneration) return;
       this.context.acceptSaved(published, snapshot);
       await this.context.loadDefinitions();
@@ -183,6 +200,13 @@ export class WorkflowVersions {
       );
     } catch (error) {
       this.context.handleError(error);
+      if (
+        !this.context.destroyed &&
+        generation === this.context.documentGeneration &&
+        [409, 422].includes((error as { status?: number }).status ?? 0)
+      ) {
+        this.context.refreshChecks();
+      }
     } finally {
       this.saving = false;
       this.context.markForCheck();
