@@ -24,7 +24,7 @@ export class PublishChecks implements AfterViewInit {
   @Input() public checks!: DebugChecks;
   @Input() public definition!: WorkflowDefinition;
   @Output() public openNode = new EventEmitter<StepLocation>();
-  @Output() public refresh = new EventEmitter<void>();
+  @Output() public debug = new EventEmitter<void>();
   public readonly locate = diagnosticLocation;
 
   @ViewChild('dialog') private dialog!: ElementRef<HTMLDialogElement>;

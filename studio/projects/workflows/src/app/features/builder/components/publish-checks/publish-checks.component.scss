@@ -16,3 +16,25 @@ p {
   margin: 4px 0 0;
   color: var(--rl-ink);
 }
+.row {
+  display: flex;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rl-divider);
+  color: var(--rl-secondary);
+}
+.row strong {
+  color: var(--rl-ink);
+}
+.row.blocked,
+.row.blocked strong {
+  color: var(--rl-danger);
+}
+article,
+details {
+  margin-top: 10px;
+}
+summary {
+  cursor: pointer;
+  color: var(--rl-accent);
+}

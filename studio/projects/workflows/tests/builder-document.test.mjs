@@ -74,6 +74,7 @@ function builder(overrides = {}, confirm = async () => true) {
   );
   const app = new App();
   app.publishDialog = { ask: async (initial) => initial };
+  app.checks.confirm = async () => true;
   app.edit.ensureNewDraftLock = async () => true;
   return { app, api, timers };
 }
@@ -837,4 +838,22 @@ test('annotation edits use document history and survive positioning, renames and
   assert.equal(app.definition.layout.notes[0].position.y, 240);
   app.restoreHistory();
   assert.equal(app.definition.layout.notes[0].pin, 'renamed');
+});
+
+test('publish is withheld when a saved report is refused or edits supersede the report', async () => {
+  for (const refused of [true, false]) {
+    const { app } = builder({
+      publish: async () => assert.fail('published a stale or refused report'),
+    });
+    let reviewed = false;
+    app.checks.confirm = async (definition) => {
+      reviewed = true;
+      assert.equal(app.hasUnsavedChanges, false);
+      if (!refused) definition.name = 'Changed after checking';
+      return !refused;
+    };
+    app.definition.name = 'Before';
+    await app.versions.publish();
+    assert.equal(reviewed, true);
+  }
 });

@@ -315,7 +315,7 @@ export class WorkflowApiService {
     );
   }
 
-  public publish(id: string, message: string): Promise<WorkflowDefinition> {
+  public publish(id: string, message: string, fingerprint?: string): Promise<WorkflowDefinition> {
     return firstValueFrom(
       this.http.post<WorkflowDefinition>(
         `/api/v1/studio/definitions/${encodeURIComponent(id)}/publish`,
@@ -324,6 +324,7 @@ export class WorkflowApiService {
           headers: {
             ...this.editHeaders(id),
             'X-Runloom-Actor': 'studio-user',
+            ...(fingerprint ? { 'X-Runloom-Check-Fingerprint': fingerprint } : {}),
             ...(/^[\x20-\x7e]+$/.test(message) ? { 'X-Runloom-Commit-Message': message } : {}),
           },
         },
