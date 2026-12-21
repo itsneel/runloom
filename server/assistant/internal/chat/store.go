@@ -11,6 +11,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/itsneel/runloom/assistant/internal/config"
 )
 
 var (
@@ -56,7 +58,11 @@ func Open(ctx context.Context, driver, uri, name string) (*Store, error) {
 				`assistant_conversations(active) WHERE active`,
 		)
 	case "mongodb":
-		s.mongo, err = mongo.Connect(options.Client().ApplyURI(uri))
+		opts := options.Client().ApplyURI(uri)
+		if opts.AppName == nil {
+			opts.SetAppName("runloom-assistant")
+		}
+		s.mongo, err = mongo.Connect(opts.SetMaxPoolSize(config.MongoPoolSize(opts.MaxPoolSize)))
 		if err != nil {
 			return nil, err
 		}

@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/internal/recordset"
-
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/itsneel/runloom/workflows/internal/mongopool"
+	"github.com/itsneel/runloom/workflows/internal/recordset"
 )
 
 // Repository uses compare-and-swap so membership changes are atomic across API replicas.
@@ -35,6 +35,7 @@ type document struct {
 	Body     string `bson:"body" json:"body"`
 }
 type repository struct {
+	ownsClient bool
 	scope      string
 	entities   recordset.Repository
 	db         *sql.DB
@@ -61,24 +62,17 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 		}
 		r.entities = recordset.Postgres(db, "identity")
 	case "mongodb", "mongo":
-		c, err := mongo.Connect(options.Client().ApplyURI(url).SetMaxPoolSize(4))
+		c, err := mongo.Connect(mongopool.Options(url))
 		if err != nil {
 			return nil, err
 		}
-		r.mongo = c
-		r.collection = c.Database(database).Collection("runloom_identity_entities")
-		for _, scope := range []string{"identity", "secrets", "consumers"} {
-			collection := c.Database(database).Collection("runloom_" + scope + "_entities")
-			_, err = collection.Indexes().
-				CreateOne(ctx, mongo.IndexModel{
-					Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}},
-				})
-			if err != nil {
-				c.Disconnect(ctx)
-				return nil, err
-			}
+		owned, err := bindMongo(ctx, c.Database(database))
+		if err != nil {
+			c.Disconnect(context.Background())
+			return nil, err
 		}
-		r.entities = recordset.Mongo(c, r.collection, "identity")
+		owned.ownsClient = true
+		return owned, nil
 	case "", "file":
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return nil, err
@@ -97,11 +91,41 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 	return r, nil
 }
 
+// OpenMongo borrows the application client. Closing this view leaves sibling stores usable.
+func OpenMongo(ctx context.Context, db *mongo.Database) (Repository, error) {
+	r, err := bindMongo(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+func bindMongo(ctx context.Context, db *mongo.Database) (*repository, error) {
+	r := &repository{scope: "identity", mu: &sync.Mutex{}}
+	c := db.Client()
+	r.mongo = c
+	r.collection = db.Collection("runloom_identity_entities")
+	for _, scope := range []string{"identity", "secrets", "consumers"} {
+		collection := db.Collection("runloom_" + scope + "_entities")
+		_, err := collection.Indexes().
+			CreateOne(ctx, mongo.IndexModel{
+				Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}},
+			})
+		if err != nil {
+			return nil, err
+		}
+	}
+	r.entities = recordset.Mongo(c, r.collection, "identity")
+
+	return r, nil
+}
+
 func (r *repository) Module(scope string) Repository {
 	if scope != "identity" && scope != "secrets" && scope != "consumers" {
 		panic("unknown account module")
 	}
 	copy := *r
+	copy.ownsClient = false
 	copy.scope = scope
 	if r.db != nil {
 		copy.entities = recordset.Postgres(r.db, scope)
@@ -231,7 +255,7 @@ func (r *repository) Close(ctx context.Context) error {
 	if r.db != nil {
 		return r.db.Close()
 	}
-	if r.mongo != nil {
+	if r.ownsClient {
 		return r.mongo.Disconnect(ctx)
 	}
 	return nil

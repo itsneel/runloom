@@ -57,6 +57,27 @@ test('development Temporal uses the same pinned CLI image as Compose and accepts
   assert.equal(temporalImage(['-f', 'charts/runloom/values-production.yaml']), undefined);
 });
 
+test('MongoDB pool limit is per application, defaults to five and can only be lowered', () => {
+  const mongo = ['--set', 'database.driver=mongodb'];
+  const key = 'RUNLOOM_MONGODB_MAX_POOL_SIZE';
+  for (const size of [5, 1, 3]) {
+    const args = size === 5 ? mongo : [...mongo, '--set', `database.mongodb.maxPoolSize=${size}`];
+    const manifest = render(args);
+    for (const role of ['auth', 'management', 'workflows', 'worker']) {
+      assert.ok(config(manifest, role).includes(`${key}: "${size}"`), role);
+    }
+    assert.ok(!config(manifest, 'api').includes(key));
+    const assistant = manifest
+      .split('---')
+      .find((doc) => doc.includes('RUNLOOM_ASSISTANT_PROVIDER:'));
+    assert.ok(assistant?.includes(`${key}: "${size}"`));
+  }
+  for (const size of [0, 6, 1.5]) {
+    render([...mongo, '--set', `database.mongodb.maxPoolSize=${size}`], false);
+  }
+  assert.ok(!render().includes(key));
+});
+
 test('both database drivers render independently owned deployments and credential mounts', () => {
   for (const driver of ['mongodb', 'postgres']) {
     const manifest = render([

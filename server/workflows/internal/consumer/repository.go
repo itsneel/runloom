@@ -16,8 +16,8 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/itsneel/runloom/workflows/internal/mongopool"
 	"github.com/itsneel/runloom/workflows/internal/protection"
 	"github.com/itsneel/runloom/workflows/internal/recordset"
 )
@@ -42,6 +42,7 @@ type document struct {
 }
 
 type repository struct {
+	ownsClient   bool
 	db           *sql.DB
 	mongo        *mongo.Client
 	collection   *mongo.Collection
@@ -77,29 +78,17 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 		}
 		r.admissions = &pgAdmissions{r}
 	case "mongo", "mongodb":
-		c, err := mongo.Connect(options.Client().ApplyURI(url).SetMaxPoolSize(16))
+		c, err := mongo.Connect(mongopool.Options(url))
 		if err != nil {
 			return nil, err
 		}
-		r.mongo = c
-		db := c.Database(database)
-		r.collection = db.Collection("runloom_admission_entities")
-		if err = c.Ping(ctx, nil); err != nil {
-			c.Disconnect(ctx)
+		owned, err := bindMongo(ctx, c.Database(database))
+		if err != nil {
+			c.Disconnect(context.Background())
 			return nil, err
 		}
-		if _, err = r.collection.Indexes().
-			CreateOne(ctx, mongo.IndexModel{
-				Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}},
-			}); err != nil {
-			c.Disconnect(ctx)
-			return nil, err
-		}
-		if err = r.initMongoAdmissions(ctx, db); err != nil {
-			c.Disconnect(ctx)
-			return nil, err
-		}
-		r.admissions = &mongoAdmissions{r}
+		owned.ownsClient = true
+		return owned, nil
 	case "", "file":
 		r.dir = filepath.Join(dir, "_consumers")
 		if err := os.MkdirAll(r.dir, 0o700); err != nil {
@@ -110,6 +99,36 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 	default:
 		return nil, fmt.Errorf("unsupported consumer storage")
 	}
+	return r, nil
+}
+
+// OpenMongo borrows the application client. Closing this view leaves sibling stores usable.
+func OpenMongo(ctx context.Context, db *mongo.Database) (Repository, error) {
+	r, err := bindMongo(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+func bindMongo(ctx context.Context, db *mongo.Database) (*repository, error) {
+	r := &repository{}
+	c := db.Client()
+	r.mongo = c
+
+	r.collection = db.Collection("runloom_admission_entities")
+
+	if _, err := r.collection.Indexes().
+		CreateOne(ctx, mongo.IndexModel{
+			Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}},
+		}); err != nil {
+		return nil, err
+	}
+	if err := r.initMongoAdmissions(ctx, db); err != nil {
+		return nil, err
+	}
+	r.admissions = &mongoAdmissions{r}
+
 	return r, nil
 }
 
@@ -331,7 +350,7 @@ func (r *repository) Close(ctx context.Context) error {
 	if r.db != nil {
 		return r.db.Close()
 	}
-	if r.mongo != nil {
+	if r.ownsClient {
 		return r.mongo.Disconnect(ctx)
 	}
 	return nil

@@ -87,13 +87,7 @@ func main() {
 	}
 	defer database.Close(context.Background())
 
-	directoryRepo, err := access.Open(
-		context.Background(),
-		settings.DatabaseDriver,
-		settings.DatabaseURL,
-		settings.DatabaseName,
-		settings.DataDir,
-	)
+	directoryRepo, err := services.OpenDirectory(context.Background(), database, settings)
 	if err != nil {
 		log.Fatal("open workflow secret storage failed")
 	}
@@ -134,17 +128,12 @@ func main() {
 			log.Fatal(err)
 		}
 	}
+	openTeam := store.TeamOpener(database, settings.DatabaseDriver, settings.DatabaseURL,
+		settings.DatabaseName, settings.DataDir)
 	teamStores := store.NewTeamPool(
 		16,
 		func(ctx context.Context, team string) (store.Backend, error) {
-			b, err := store.OpenTeam(
-				ctx,
-				settings.DatabaseDriver,
-				settings.DatabaseURL,
-				settings.DatabaseName,
-				settings.DataDir,
-				team,
-			)
+			b, err := openTeam(ctx, team)
 			if err != nil {
 				return nil, err
 			}

@@ -597,6 +597,14 @@
         "driver"
       ],
       "properties": {
+        "mongodb": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["maxPoolSize"],
+          "properties": {
+            "maxPoolSize": { "type": "integer", "minimum": 1, "maximum": 5 }
+          }
+        },
         "driver": {
           "enum": [
             "postgres",

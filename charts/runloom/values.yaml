@@ -280,6 +280,9 @@ temporal:
 
 database:
   driver: postgres
+  mongodb:
+    # Each service replica shares one pool across teams (1–5 per MongoDB server).
+    maxPoolSize: 5
   # Connection URLs and database names belong to splitServices.databases above.
   # Application databases are externally provisioned, including in development.
 

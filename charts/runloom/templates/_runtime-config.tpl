@@ -5,6 +5,9 @@ TEMPORAL_ADDRESS: {{ include "runloom.temporalAddress" $ | quote }}
 TEMPORAL_NAMESPACE: {{ $.Values.temporal.namespace | quote }}
 RUNLOOM_TASK_QUEUE: {{ $.Values.temporal.taskQueue | quote }}
 RUNLOOM_DATABASE_DRIVER: {{ $.Values.database.driver | quote }}
+{{ if eq $.Values.database.driver "mongodb" -}}
+RUNLOOM_MONGODB_MAX_POOL_SIZE: {{ ($.Values.database.mongodb | default dict).maxPoolSize | default 5 | quote }}
+{{ end -}}
 RUNLOOM_DATABASE_URL_FILE: /var/run/runloom-database/url
 {{ if include "runloom.workflowSecret" $ -}}
 RUNLOOM_SECRETS_KEY_FILE: /var/run/runloom-workflow-secrets/encryption-key

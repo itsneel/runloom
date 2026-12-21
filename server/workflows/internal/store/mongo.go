@@ -16,10 +16,12 @@ import (
 
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/mongopool"
 	"github.com/itsneel/runloom/workflows/internal/recordset"
 )
 
 type MongoStore struct {
+	ownsClient bool
 	*promptStore
 	*projectStore
 	projects    *mongo.Collection
@@ -33,12 +35,15 @@ type MongoStore struct {
 	usage       *mongo.Collection
 }
 
+// Database exposes the application-owned database for vault and admission views.
+func (s *MongoStore) Database() *mongo.Database { return s.database }
+
 func NewMongo(ctx context.Context, url, databaseName string) (*MongoStore, error) {
 	return NewMongoTeam(ctx, url, databaseName, "")
 }
 
 func NewMongoTeam(ctx context.Context, url, databaseName, prefix string) (*MongoStore, error) {
-	client, err := mongo.Connect(options.Client().ApplyURI(url).SetMaxPoolSize(4))
+	client, err := mongo.Connect(mongopool.Options(url))
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +51,18 @@ func NewMongoTeam(ctx context.Context, url, databaseName, prefix string) (*Mongo
 		client.Disconnect(context.Background())
 		return nil, err
 	}
-	database := client.Database(databaseName)
+	store, err := bindMongo(ctx, client.Database(databaseName), prefix)
+	if err != nil {
+		client.Disconnect(context.Background())
+		return nil, err
+	}
+	store.ownsClient = true
+	return store, nil
+}
+
+// bindMongo creates a collection view. Only the application store owns the driver client.
+func bindMongo(ctx context.Context, database *mongo.Database, prefix string) (*MongoStore, error) {
+	client := database.Client()
 	store := &MongoStore{
 		projects:    database.Collection(prefix + "metadata_entities"),
 		client:      client,
@@ -58,12 +74,11 @@ func NewMongoTeam(ctx context.Context, url, databaseName, prefix string) (*Mongo
 		audits:      database.Collection(prefix + "audit_events"),
 		usage:       database.Collection(prefix + "llm_usage"),
 	}
-	_, err = store.projects.Indexes().
+	_, err := store.projects.Indexes().
 		CreateOne(ctx, mongo.IndexModel{
 			Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}},
 		})
 	if err != nil {
-		client.Disconnect(context.Background())
 		return nil, err
 	}
 	store.projectStore = newProjectStore(
@@ -74,7 +89,6 @@ func NewMongoTeam(ctx context.Context, url, databaseName, prefix string) (*Mongo
 	)
 	store.promptStore = &promptStore{repo: recordset.Mongo(store.client, store.projects, "prompts")}
 	if err := store.createIndexes(ctx); err != nil {
-		client.Disconnect(context.Background())
 		return nil, err
 	}
 	return store, nil
@@ -793,7 +807,12 @@ func (s *MongoStore) ListAudit(workflowID, definitionID string, limit int) ([]Au
 }
 
 func (s *MongoStore) Health(ctx context.Context) bool { return s.client.Ping(ctx, nil) == nil }
-func (s *MongoStore) Close(ctx context.Context) error { return s.client.Disconnect(ctx) }
+func (s *MongoStore) Close(ctx context.Context) error {
+	if s.ownsClient {
+		return s.client.Disconnect(ctx)
+	}
+	return nil
+}
 
 func mongoContext() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), 10*time.Second)

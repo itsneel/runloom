@@ -47,6 +47,29 @@ func WorkerBackend(
 	return &Backend{Backend: local, Role: "worker", Team: team, Management: m}, nil
 }
 
+// OpenDirectory shares application storage with the Workflows API or worker.
+func OpenDirectory(
+	ctx context.Context,
+	root store.Backend,
+	cfg config.Settings,
+) (access.Repository, error) {
+	if m, ok := root.(*store.MongoStore); ok {
+		return access.OpenMongo(ctx, m.Database())
+	}
+	return access.Open(ctx, cfg.DatabaseDriver, cfg.DatabaseURL, cfg.DatabaseName, cfg.DataDir)
+}
+
+func openLedger(
+	ctx context.Context,
+	root store.Backend,
+	cfg config.Settings,
+) (consumer.Repository, error) {
+	if m, ok := root.(*store.MongoStore); ok {
+		return consumer.OpenMongo(ctx, m.Database())
+	}
+	return consumer.Open(ctx, cfg.DatabaseDriver, cfg.DatabaseURL, cfg.DatabaseName, cfg.DataDir)
+}
+
 func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	if role != "workflows" {
 		return nil, fmt.Errorf("invalid service role")
@@ -92,7 +115,7 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 			return nil, err
 		}
 	}
-	repo, e := access.Open(ctx, cfg.DatabaseDriver, cfg.DatabaseURL, cfg.DatabaseName, cfg.DataDir)
+	repo, e := OpenDirectory(ctx, local, cfg)
 	if e != nil {
 		return nil, fmt.Errorf("vault database unavailable")
 	}
@@ -110,16 +133,13 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		}
 		cleanups = append(cleanups, temporal.Close)
 	}
-	rawOpen := func(ctx context.Context, team string) (store.Backend, error) {
-		return store.OpenTeam(
-			ctx,
-			cfg.DatabaseDriver,
-			cfg.DatabaseURL,
-			cfg.DatabaseName,
-			cfg.DataDir,
-			team,
-		)
-	}
+	rawOpen := store.TeamOpener(
+		local,
+		cfg.DatabaseDriver,
+		cfg.DatabaseURL,
+		cfg.DatabaseName,
+		cfg.DataDir,
+	)
 	pool := store.NewTeamPool(16, rawOpen)
 	cleanups = append(cleanups, func() { _ = pool.Close(context.Background()) })
 	open := func(ctx context.Context, team string) (store.Backend, error) {
@@ -164,13 +184,7 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		if err != nil {
 			return nil, err
 		}
-		ledger, e := consumer.Open(
-			ctx,
-			cfg.DatabaseDriver,
-			cfg.DatabaseURL,
-			cfg.DatabaseName,
-			cfg.DataDir,
-		)
+		ledger, e := openLedger(ctx, local, cfg)
 		if e != nil {
 			return nil, fmt.Errorf("execution admission storage unavailable")
 		}
