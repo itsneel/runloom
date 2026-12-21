@@ -311,6 +311,14 @@
         "keyringSecretKey": {"type":"string","minLength":1}
       }
     },
+    "organizationLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxTeams"],
+      "properties": {
+        "maxTeams": { "type": "integer", "minimum": 1, "default": 5 }
+      }
+    },
     "credentialLimits": {
       "type": "object",
       "additionalProperties": false,

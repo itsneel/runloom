@@ -352,6 +352,10 @@ executionSecurity:
   existingKeyringSecret: ""
   keyringSecretKey: keyring.json
 
+organizationLimits:
+  # Includes General. Each parent and child organization has its own allowance.
+  maxTeams: 5
+
 # Independent per-team limits for new credentials. Fully revoked service accounts free a slot.
 credentialLimits:
   secrets: 512

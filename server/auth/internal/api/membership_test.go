@@ -416,3 +416,15 @@ func TestBulkTeamInvitations(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, state.TeamInvitations, 1)
 }
+
+func TestOrganizationTeamLimitResponse(t *testing.T) {
+	g := membershipGateway(t)
+	t.Setenv("RUNLOOM_MAX_TEAMS_PER_ORGANIZATION", "3")
+	const path = "/api/v1/studio/orgs/org/teams"
+	const body = `{"name":"Support"}`
+	require.Equal(t, 201, rosterRequest(g, "org-admin", "POST", path, body).Code)
+	require.Equal(t, 403, rosterRequest(g, "team-admin", "POST", path, body).Code)
+	response := rosterRequest(g, "owner", "POST", path, body)
+	require.Equal(t, 400, response.Code)
+	require.Contains(t, response.Body.String(), "maximum 3")
+}

@@ -559,3 +559,17 @@ test('consumer.runRetentionDays is omitted by default and renders RUNLOOM_CONSUM
     render(['--set', invalid], false);
   }
 });
+
+test('Auth receives the per-organization team limit including the default team', () => {
+  const key = 'RUNLOOM_MAX_TEAMS_PER_ORGANIZATION';
+  for (const limit of [5, 1, 12]) {
+    const manifest = render(limit === 5 ? [] : ['--set', `organizationLimits.maxTeams=${limit}`]);
+    assert.ok(config(manifest, 'auth').includes(`${key}: "${limit}"`));
+    for (const other of ['api', 'management', 'worker', 'workflows']) {
+      assert.ok(!config(manifest, other).includes(key));
+    }
+  }
+  for (const invalid of [0, -1, 1.5, 'bad']) {
+    render(['--set', `organizationLimits.maxTeams=${invalid}`], false);
+  }
+});

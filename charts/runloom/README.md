@@ -372,6 +372,12 @@ Set `reviewDashboard.enabled: false` to disable the review dashboard at `/review
 
 Set `fileOperations.maxSizeMB` to the maximum decoded size per file read or write. The default is 100 decimal MB. Individual File operation nodes can set a lower limit. The Workflows API and worker both use the mount’s `readOnly` setting. Set it to `false` for NFS connections used by Approval nodes to store reviewer uploads. For multi-node clusters use a claim whose access mode supports mounting from both pods. The API stages ZIP downloads and incoming connection-backed uploads on its temporary disk. Allow enough temporary space for the complete archive plus its largest entry and configure the external proxy timeout for your transfer sizes. See [File operations](../../docs/file-operations.md).
 
+## Teams per organization
+
+Set `organizationLimits.maxTeams` to a positive integer. The default is 5 teams per organization, including General. Each child organization has its own allowance. Lowering the limit preserves existing teams and their memberships. Admins can create another team only when the organization has fewer teams than the configured limit.
+
+For native deployments, set `RUNLOOM_MAX_TEAMS_PER_ORGANIZATION` in Auth and restart Auth. Upgrade the chart and Auth image together because older Auth versions reject unknown configuration keys.
+
 ## Team credential limits
 
 Runloom Studio shows the team’s used slots and configured limit beside each credential section in Management. Searching connections filters the rows and keeps the team total visible. Each team has five independent limits. Set a positive integer in the Helm values file for each category you want to change. For native deployments, set the corresponding key in the owning service’s configuration and restart that service.
