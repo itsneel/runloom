@@ -318,6 +318,15 @@
     },
     "/definitions/test-node": {
       "$ref": "./paths/debugger.json#/~1definitions~1test-node"
+    },
+    "/debug-sessions": {
+      "$ref": "./paths/debugger.json#/~1debug-sessions"
+    },
+    "/debug-sessions/{id}": {
+      "$ref": "./paths/debugger.json#/~1debug-sessions~1{id}"
+    },
+    "/debug-sessions/{id}/commands": {
+      "$ref": "./paths/debugger.json#/~1debug-sessions~1{id}~1commands"
     }
   },
   "tags": [

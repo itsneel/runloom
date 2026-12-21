@@ -453,3 +453,37 @@ runloom-icon {
   outline-offset: 5px;
   box-shadow: 0 0 0 11px var(--rl-accent-line);
 }
+.workflow-node.debugging {
+  overflow: visible;
+}
+.workflow-node.debug-current {
+  outline: 2px solid var(--rl-accent);
+  outline-offset: 2px;
+}
+.breakpoint,
+.debug-label {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  white-space: nowrap;
+  color: var(--rl-secondary);
+  border-radius: 6px;
+  font:
+    550 11px/1.4 system-ui,
+    sans-serif;
+  padding: 3px 7px;
+}
+.breakpoint {
+  top: -27px;
+  cursor: pointer;
+  border: 1px solid var(--rl-border);
+  background: var(--rl-surface);
+}
+.breakpoint[aria-pressed='true'] {
+  background: var(--rl-danger-soft);
+  color: var(--rl-danger);
+}
+.debug-label {
+  bottom: -25px;
+  background: var(--rl-soft);
+}

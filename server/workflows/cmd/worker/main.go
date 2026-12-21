@@ -25,6 +25,7 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/activities"
 	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
+	"github.com/itsneel/runloom/workflows/internal/debugger"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/engine"
 	"github.com/itsneel/runloom/workflows/internal/filenode"
@@ -347,6 +348,12 @@ func main() {
 			debug.RegisterWorkflowWithOptions(
 				engine.RunloomDebugPreviewWorkflow,
 				workflow.RegisterOptions{Name: "RunloomDebugPreviewWorkflow"},
+			)
+			evaluator := debugger.Evaluator{Teams: teamStores, Preview: preview}
+			debug.RegisterWorkflow(engine.RunloomDebugWorkflow)
+			debug.RegisterActivityWithOptions(
+				evaluator.Evaluate,
+				activity.RegisterOptions{Name: engine.DebugActivity},
 			)
 			w = &pairedWorker{Worker: w, other: debug}
 		}
