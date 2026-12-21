@@ -3,14 +3,16 @@ package store
 import (
 	"context"
 
-	"github.com/itsneel/runloom/management/internal/recordset"
-
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/itsneel/runloom/management/internal/config"
+	"github.com/itsneel/runloom/management/internal/recordset"
 )
 
 type MongoStore struct {
+	ownsClient bool
 	*promptStore
 	*projectStore
 	projects *mongo.Collection
@@ -24,7 +26,11 @@ func NewMongo(ctx context.Context, url, databaseName string) (*MongoStore, error
 }
 
 func NewMongoTeam(ctx context.Context, url, databaseName, prefix string) (*MongoStore, error) {
-	client, err := mongo.Connect(options.Client().ApplyURI(url).SetMaxPoolSize(4))
+	opts := options.Client().ApplyURI(url)
+	if opts.AppName == nil {
+		opts.SetAppName("runloom-management")
+	}
+	client, err := mongo.Connect(opts.SetMaxPoolSize(config.MongoPoolSize(opts.MaxPoolSize)))
 	if err != nil {
 		return nil, err
 	}
@@ -32,25 +38,34 @@ func NewMongoTeam(ctx context.Context, url, databaseName, prefix string) (*Mongo
 		client.Disconnect(context.Background())
 		return nil, err
 	}
-	database := client.Database(databaseName)
+	store, err := bindMongo(ctx, client.Database(databaseName), prefix)
+	if err != nil {
+		client.Disconnect(context.Background())
+		return nil, err
+	}
+	store.ownsClient = true
+	return store, nil
+}
+
+// bindMongo creates a collection view. Only the application store owns the driver client.
+func bindMongo(ctx context.Context, database *mongo.Database, prefix string) (*MongoStore, error) {
+	client := database.Client()
 	store := &MongoStore{
 		projects: database.Collection(prefix + "metadata_entities"),
 		client:   client,
 		database: database,
 		usage:    database.Collection(prefix + "llm_usage"),
 	}
-	_, err = store.projects.Indexes().
+	_, err := store.projects.Indexes().
 		CreateOne(ctx, mongo.IndexModel{
 			Keys: bson.D{{Key: "scope", Value: 1}, {Key: "key", Value: 1}},
 		})
 	if err != nil {
-		client.Disconnect(context.Background())
 		return nil, err
 	}
 	store.projectStore = newProjectStore(store.readProjects, store.swapProjects, nil)
 	store.promptStore = &promptStore{repo: recordset.Mongo(store.client, store.projects, "prompts")}
 	if err := store.createIndexes(ctx); err != nil {
-		client.Disconnect(context.Background())
 		return nil, err
 	}
 	return store, nil
@@ -79,4 +94,9 @@ func (s *MongoStore) Driver() string { return "mongodb" }
 
 func (s *MongoStore) Health(ctx context.Context) bool { return s.client.Ping(ctx, nil) == nil }
 
-func (s *MongoStore) Close(ctx context.Context) error { return s.client.Disconnect(ctx) }
+func (s *MongoStore) Close(ctx context.Context) error {
+	if s.ownsClient {
+		return s.client.Disconnect(ctx)
+	}
+	return nil
+}

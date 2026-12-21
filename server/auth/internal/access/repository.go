@@ -17,6 +17,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/itsneel/runloom/auth/internal/config"
 	"github.com/itsneel/runloom/auth/internal/recordset"
 )
 
@@ -61,7 +62,11 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 		}
 		r.entities = recordset.Postgres(db, "identity")
 	case "mongodb", "mongo":
-		c, err := mongo.Connect(options.Client().ApplyURI(url).SetMaxPoolSize(4))
+		opts := options.Client().ApplyURI(url)
+		if opts.AppName == nil {
+			opts.SetAppName("runloom-auth")
+		}
+		c, err := mongo.Connect(opts.SetMaxPoolSize(config.MongoPoolSize(opts.MaxPoolSize)))
 		if err != nil {
 			return nil, err
 		}
