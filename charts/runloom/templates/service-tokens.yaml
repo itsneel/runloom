@@ -48,13 +48,14 @@ subjects:
   - kind: ServiceAccount
     name: {{ $base }}-tokens
     namespace: {{ .Release.Namespace }}
+{{- $job := include "runloom.tokenJob" (dict "root" . "bootstrap" true) }}
 ---
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ $base }}-tokens-{{ .Release.Revision }}
+  name: {{ include "runloom.bootstrapJobName" (dict "base" $base "component" "tokens" "revision" .Release.Revision "spec" $job) }}
 spec:
-  {{- include "runloom.tokenJob" (dict "root" . "bootstrap" true) | nindent 2 }}
+  {{- $job | nindent 2 }}
 ---
 apiVersion: batch/v1
 kind: CronJob

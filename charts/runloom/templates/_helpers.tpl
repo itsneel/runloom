@@ -76,3 +76,11 @@ image: {{ printf "%s:%s" $image.repository $image.tag | quote }}
 imagePullPolicy: {{ $image.pullPolicy }}
 command: ["/runloom-operator"]
 {{- end -}}
+
+{{/* GitOps renders can keep revision 1 across upgrades. Preserve the suffix
+     when shortening the release prefix to fit the Job name limit. */}}
+{{- define "runloom.bootstrapJobName" -}}
+{{- $suffix := printf "-%s-%v-%s" .component .revision (sha256sum .spec | trunc 12) -}}
+{{- $prefix := trunc (int (sub 63 (len $suffix))) .base | trimSuffix "-" -}}
+{{- printf "%s%s" $prefix $suffix -}}
+{{- end -}}
