@@ -53,6 +53,8 @@ Run `make e2e-api` to exercise the deployed APIs without launching a browser. Fo
 
 The API suite tracks runs, schedules, projects, secrets, variables, webhook destinations, service accounts and personal MCP access. Test cleanup runs first. The suite retries pending removals and revocations, cancels unfinished test runs and restores personal access if the test enabled it. The journal contains identifiers, never credentials.
 
+The consumer case (`API-CON-02`) starts a run with two tags. It uses the Studio session to check that Spotlight returns the same execution ID for a matching tag and excludes the run for an unrelated tag.
+
 Tests use Go, Resty and Testify. They start real runs, publish versions, create temporary service accounts and personal MCP credentials, and exercise authorization boundaries. Revoked credentials and retired versions may remain visible. The webhook checks exercise configuration without sending to a remote destination. Connection listing does not probe cloud providers.
 
 The extended suite uses [workflow authoring scenarios](api/authoring.mjs), [HTTP and MCP cases](api/interfaces.mjs) and [executed draft snapshots](api/execution.mjs). The authoring tests submit one definition per case to the deployed validator and check its response. They cover node fields, boundaries, references and branching. They do not establish delivery to a live provider. The execution cases start distinct Temporal runs, verify the terminal status and compare persisted outputs and execution IDs. The API runner limits parallel checks to four. Variable and MCP mutations use isolated names and restore test-team access on completion.
@@ -67,7 +69,9 @@ The default Chromium project uses Google Chrome at `/usr/bin/google-chrome-stabl
 
 The main journeys sign in through Keycloak in isolated browser contexts. The [browser catalog](ui/catalog.mjs) groups related cases by editor or management screen and signs in once per group. Each group restores the controls it changes or discards its test page. Two workers run concurrently. The [editor tests](ui/catalog.spec.ts) seed synthetic drafts through Studio APIs and use real browser controls to edit and publish. Tests also exercise run detail links, the review team screen and [management forms](ui/management.ts). The MCP group temporarily enables personal access for the synthetic team if necessary. The variable tests write synthetic values and remove them through the API. They leave external webhook delivery, real invitations, provider credentials and CSV imports untouched.
 
-Browser teardown releases edit leases and closes pages, even if restoring a form fails. The suite tracks synthetic variables, the run started from Run history tests and changes to personal MCP access for recovery.
+For a loading failure, run `make e2e TEST_ID=UI-LGN-02` to check the Studio manifest, remote entries and rendered Workflows and Connections pages. The Spotlight smoke case (`UI-WFL-27`) previews a node and opens it on the canvas. The quick profile also checks run links, the Lumi shortcut, retired workflows, Operations and canvas annotations. Use `make e2e TEST_ID=UI-BLD-250` to run JavaScript in the expanded Custom Code editor and verify that discarding the edit restores the original source.
+
+Browser teardown releases edit leases and closes pages, even if restoring a form fails. The suite tracks synthetic variables, runs started for Run history and Spotlight and changes to personal MCP access for recovery.
 
 On a failure after team selection, the runner attempts to capture a screenshot of Studio with input fields masked. Reports can still contain account details and test data. Keep them private. API credentials and browser login state are held in memory. Traces and video are off.
 

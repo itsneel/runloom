@@ -246,6 +246,8 @@ UI-BLD-245 Node_wait_Change_Wait_time_in_seconds
 UI-BLD-246 Node_wait_Json
 UI-BLD-247 Node_wait_Library_Wait
 UI-BLD-248 Node_wait_Insert_Wait
+UI-BLD-249 CanvasAnnotations
+UI-BLD-250 Node_code_Workspace
 UI-CNN-01 ConnectionTypes
 UI-CNN-02 Database_Defaults_postgres
 UI-CNN-03 Database_Access_postgres_read
@@ -306,6 +308,7 @@ UI-FIL-13 Storage_Form_nfs
 UI-FIL-14 Storage_Path_nfs
 UI-FIL-15 Storage_Writes_nfs
 UI-LGN-01 TeamSession
+UI-LGN-02 StudioAssets
 UI-MCP-01 PersonalAccess
 UI-MCP-02 Personal_Permission_drafts_read
 UI-MCP-03 Personal_Permission_drafts_write
@@ -349,6 +352,7 @@ UI-MGT-12 Environment_Invalid_Array
 UI-MGT-13 Environment_Invalid_TrailingComma
 UI-MGT-14 Environment_Invalid_BareText
 UI-MGT-15 Environment_Invalid_BrokenString
+UI-MGT-16 ManagementOperations
 UI-REV-01 ReviewTeam
 UI-REV-02 Review_Role_reviewer
 UI-REV-03 Review_Role_review_manager
@@ -396,6 +400,9 @@ UI-WFL-23 History_Tag_team_id
 UI-WFL-24 History_Tag_root_execution_id
 UI-WFL-25 History_Tag_snapshot_id
 UI-WFL-26 History_Tag_namespace
+UI-WFL-27 SpotlightNode
+UI-WFL-28 SpotlightRun
+UI-WFL-29 RetiredReadOnly
 UI-WHK-01 WebhookDialog
 UI-WHK-02 Hooks_Option_Method_none
 UI-WHK-03 Hooks_Option_Method_bearer

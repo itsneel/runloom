@@ -3,6 +3,12 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { email, password } from '../session.mjs';
 
 export const tests = [
+  ['StudioAssets', 'auth', true],
+  ['SpotlightNode', 'workflows', true],
+  ['SpotlightRun', 'workflows'],
+  ['RetiredReadOnly', 'workflows'],
+  ['ManagementOperations', 'management'],
+  ['CanvasAnnotations', 'workflow-builder'],
   ['ReviewTeam', 'reviews'],
   ['TeamSession', 'auth', true],
   ['FilterWorkflows', 'workflows'],

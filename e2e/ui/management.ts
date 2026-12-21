@@ -41,6 +41,7 @@ export async function openArea(p: Page, section: string) {
     await box(p, 'Team').selectOption(process.env.E2E_TEAM!);
     await button(p, 'Team members').click();
     await expect(p.getByRole('heading', { name: 'Review team' })).toBeVisible();
+    await p.getByRole('tab', { name: 'Add members' }).click();
     return;
   }
   await button(p, pages[section]).click();
@@ -336,9 +337,24 @@ async function schedule(p: Page, { kind, label }: Row) {
 
 async function review(p: Page, { label, kind }: Row) {
   if (kind === 'Role') {
-    await box(p, 'Review role').selectOption(label);
-    await expect(box(p, 'Review role')).toHaveValue(label);
-    await expect(field(p, 'Review group')).toBeEditable();
+    if (label === 'review_manager') {
+      await expect(
+        p.getByText(/Only Studio editors and admins can create groups or assign review managers/),
+      ).toBeVisible();
+      await expect(box(p, 'Review role')).toHaveCount(0);
+      await expect(button(p, 'Add reviewer')).toBeDisabled();
+      return;
+    }
+    const available = check(p, 'Available for automatic assignment');
+    await expect(available).not.toBeChecked();
+    await available.check();
+    const capacity = p.getByRole('spinbutton', { name: 'Preferred active tasks' });
+    await expect(capacity).toHaveValue('5');
+    await capacity.fill('3');
+    await field(p, 'Skills (optional)').fill('invoices, billing');
+    await available.uncheck();
+    await expect(capacity).toBeHidden();
+    await expect(field(p, 'Skills (optional)')).toBeHidden();
   } else if (kind === 'Email') {
     const email = field(p, 'Verified sign-in email');
     await email.fill(label === 'empty' ? '' : label === 'invalid' ? 'broken' : 'demo@example.org');

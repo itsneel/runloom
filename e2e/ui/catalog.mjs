@@ -154,6 +154,7 @@ for (const [type, title] of Object.entries(types)) {
   add(key, 'DiscardId');
   add(key, 'Rename');
   for (const [field, value] of Object.entries(fields[type] ?? {})) add(key, 'Change', field, value);
+  if (type === 'code') add(key, 'Workspace');
   add(key, 'Json');
   add(key, 'Library', title);
   // A terminal node ends the path. Exercise its insertion on a fresh open path.
