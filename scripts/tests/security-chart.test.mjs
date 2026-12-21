@@ -187,6 +187,58 @@ test('credential Jobs use the operator image and distinct identities on install 
   }
 });
 
+test('credential bootstrap names track each Job spec even at a fixed GitOps revision', () => {
+  function names(...args) {
+    const result = render([
+      '--set',
+      'internalMTLS.enabled=true,serviceTokenRotation.enabled=true',
+      ...args,
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    const docs = result.stdout.split(/\n---\n/).filter((doc) => doc.includes('/runloom-operator'));
+    assert.equal(docs.length, 4);
+
+    const name = (kind, action) => {
+      const doc = docs.find(
+        (d) => d.includes('kind: ' + kind + '\n') && d.includes('- ' + action + '\n'),
+      );
+      assert.ok(doc);
+      const value = doc.match(/^  name: (.+)$/m)[1];
+      assert.ok(value.length <= 63, value);
+      return value;
+    };
+    return {
+      mtls: name('Job', 'certificates'),
+      tokens: name('Job', 'tokens'),
+      tlsSchedule: name('CronJob', 'certificates'),
+      tokenSchedule: name('CronJob', 'tokens'),
+    };
+  }
+
+  const original = names();
+  assert.deepEqual(names(), original);
+  const image = names('--set-string', 'images.operator.tag=release-two');
+  assert.notEqual(image.mtls, original.mtls);
+  assert.notEqual(image.tokens, original.tokens);
+  assert.equal(image.tlsSchedule, original.tlsSchedule);
+  assert.equal(image.tokenSchedule, original.tokenSchedule);
+  assert.match(original.mtls, /^security-runloom-mtls-1-[a-f0-9]{12}$/);
+  assert.match(original.tokens, /^security-runloom-tokens-1-[a-f0-9]{12}$/);
+  const certs = names('--set', 'internalMTLS.renewBeforeDays=25');
+  assert.notEqual(certs.mtls, original.mtls);
+  assert.equal(certs.tokens, original.tokens);
+  const tokens = names('--set', 'serviceTokenRotation.gracePeriodHours=12');
+  assert.notEqual(tokens.tokens, original.tokens);
+  assert.equal(tokens.mtls, original.mtls);
+  assert.deepEqual(names('--set', 'serviceTokenRotation.suspend=true'), original);
+  const upgrade = names('--is-upgrade');
+  assert.equal(upgrade.mtls, original.mtls);
+  assert.notEqual(upgrade.tokens, original.tokens);
+  const long = names('--set-string', 'fullnameOverride=' + 'a'.repeat(48));
+  assert.match(long.mtls, /-mtls-1-[a-f0-9]{12}$/);
+  assert.match(long.tokens, /-tokens-1-[a-f0-9]{12}$/);
+});
+
 test('service token bootstrap separates managed bundles from immutable legacy credentials', () => {
   const plain = render();
   assert.equal(plain.status, 0);

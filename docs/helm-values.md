@@ -42,6 +42,10 @@ A default Secret name tells a workload where to read its credentials. Create the
 
 Helm runs `runloom-operator` in short-lived Jobs for installation and upgrade and in CronJobs for scheduled checks. Use the operator image shipped with the chart. If you mirror images, include `runloom-operator` and configure `images.operator.repository`, `tag` and `pullPolicy`. When upgrading from a gateway-based issuer, use the new chart defaults with your installation values so that Helm picks up the operator image. Existing Secret names, issuing authority and rotation state stay in place.
 
+Bootstrap Job names include the Helm revision and a short hash of the rendered Job specification. For example, a release named `runloom` can create `runloom-mtls-1-<hash>` and `runloom-tokens-1-<hash>`. This lets GitOps tools create a new Job when the operator image or bootstrap settings change even if they always render revision 1. Reapplying the same revision and specification keeps the same name. The rotation CronJobs keep their existing names.
+
+When upgrading, check for an old `images.operator.tag` override if the rendered image still points to the previous version. Monitor the new Jobs by their rendered names. A GitOps controller without pruning may retain earlier completed Jobs. Leave the credential Secrets in place.
+
 The certificate issuer and token rotator use distinct Kubernetes service accounts. Only the issuer can read the certificate authority's signing key. Only the rotator can change managed service tokens. Application pods reload mounted credentials and verify peers. They need no Kubernetes write permissions. With both automatic certificate generation and managed token rotation disabled, Helm starts no operator Jobs.
 
 ## Service token rotation

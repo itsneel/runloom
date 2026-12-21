@@ -47,13 +47,14 @@ subjects:
   - kind: ServiceAccount
     name: {{ $base }}-mtls
     namespace: {{ .Release.Namespace }}
+{{- $job := include "runloom.mtlsJob" (dict "root" . "bootstrap" true) }}
 ---
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ $base }}-mtls-{{ .Release.Revision }}
+  name: {{ include "runloom.bootstrapJobName" (dict "base" $base "component" "mtls" "revision" .Release.Revision "spec" $job) }}
 spec:
-  {{- include "runloom.mtlsJob" (dict "root" . "bootstrap" true) | nindent 2 }}
+  {{- $job | nindent 2 }}
 {{- if $cfg.autoRotate }}
 ---
 apiVersion: batch/v1

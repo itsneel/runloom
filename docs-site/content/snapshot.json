@@ -289,7 +289,7 @@
   },
   "docs/helm-values.md": {
     "destination": "content/sources/docs/helm-values.md",
-    "sha256": "5981f5bea4b181f7b24f3c2e6a65de1faf2424d1adad6b88a7f2976199565bcd"
+    "sha256": "6ada7d77bae5f0a308a72dca18e5b14e853fa20a870d74b9a7946b60b0d3c02f"
   },
   "compose/compose.yaml": {
     "destination": "content/sources/compose/compose.yaml",
