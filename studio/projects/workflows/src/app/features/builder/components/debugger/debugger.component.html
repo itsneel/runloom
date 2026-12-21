@@ -31,12 +31,18 @@
       <select aria-label="Execution mode" [(ngModel)]="session.mode" [disabled]="session.busy">
         <option value="dry_run">Dry run</option>
         <option value="mocked">Mocked</option>
+        @if (session.liveEnabled) {
+          <option value="hybrid">Hybrid</option>
+          <option value="live">Live</option>
+        }
       </select>
     } @else {
-      <span class="badge">{{ session.mode === 'dry_run' ? 'Dry run' : 'Mocked' }}</span>
+      <span class="badge">{{ session.mode === 'dry_run' ? 'Dry run' : session.mode }}</span>
     }
     <span class="grow" role="status"
-      >{{ state?.status || 'No live requests' }}
+      >{{
+        state?.status || (session.realMode ? 'Real actions require consent' : 'No live requests')
+      }}
       {{ state?.current_node ? '· ' + name(state.current_node) : '' }}</span
     >
     @if (!session.collapsed && state) {
@@ -47,7 +53,7 @@
       } @else {
         <button
           type="button"
-          [disabled]="session.busy || state.status === 'uncertain'"
+          [disabled]="session.busy || session.uncertain"
           (click)="session.start(definition)"
         >
           ↻ Restart
@@ -114,8 +120,13 @@
         <div>
           <h3>Pause before the first step</h3>
           <p>
-            Use synthetic JSON. Add breakpoints above to stop before specific nodes. External
-            requests and notifications stay off.
+            Use synthetic JSON. Add breakpoints above to stop before specific nodes.
+            @if (session.realMode) {
+              Each real HTTP request requires a separate confirmation. Other actions remain
+              simulated.
+            } @else {
+              External requests and notifications stay off.
+            }
           </p>
           <button type="submit" class="primary" [disabled]="session.busy">
             {{ session.busy ? 'Preparing…' : 'Start debugging' }}
@@ -162,7 +173,7 @@
         <section [class.shown]="pane === 'Preview'">
           <h3>
             {{ selected?.type === 'http' ? 'Resolved request' : 'Resolved input' }}
-            @if (selected) {
+            @if (selected && selected.path === state.id + '/' + selected.node_id) {
               <button type="button" (click)="testNode.emit(false)">▷ Test node</button>
             }
           </h3>
@@ -174,6 +185,22 @@
           }
         </section>
         <section [class.shown]="pane === 'Output'">
+          @if (state.pending_live; as pending) {
+            <article class="danger" role="alert">
+              Live requests blocked for this workflow. Verify {{ pending.node }} at
+              {{ pending.since }} with the destination before continuing. Reconciliation is
+              available after two minutes.
+              <button type="button" [disabled]="session.busy" (click)="reconcile()">
+                Reconcile request
+              </button>
+            </article>
+          }
+          @if (session.uncertain) {
+            <article class="danger" role="alert">
+              The request may have completed. Reconcile with the destination before attempting
+              another write. Automatic retries are off.
+            </article>
+          }
           <h3>
             Output
             <span class="badge">{{ selected?.origin || selected?.status || state.status }}</span>
@@ -206,7 +233,26 @@
             }
           }
           @if (selected?.type === 'http') {
-            <p>HTTP request · Not sent</p>
+            @if (selected.origin === 'live' || (session.realMode && state.status === 'uncertain')) {
+              <p>Real HTTP request · {{ selected.status }}</p>
+            } @else if (!session.realMode) {
+              <p>HTTP request · Not sent</p>
+            }
+            @if (liveRequest; as request) {
+              <article class="danger">
+                <strong>Real request · {{ request.method }} {{ request.url }}</strong>
+                <p>May write data or incur charges. One attempt, no automatic retries.</p>
+                <button
+                  type="button"
+                  [disabled]="
+                    session.busy || session.disconnected || session.finding?.severity === 'error'
+                  "
+                  (click)="confirmLive()"
+                >
+                  Review live request
+                </button>
+              </article>
+            }
           }
           @if (selected?.retryable) {
             <button type="button" [disabled]="session.busy" (click)="session.send('retry')">
@@ -261,7 +307,19 @@
             selected.id === state.current &&
             (state.status === 'paused' || state.status === 'blocked')
           ) {
-            @if (pin) {
+            @if (selected.path !== state.id + '/' + selected.node_id) {
+              <label
+                >Mock output for {{ selected.path }}
+                <textarea aria-label="Nested mock JSON" [(ngModel)]="override"></textarea>
+              </label>
+              <button
+                type="button"
+                [disabled]="session.busy || session.disconnected"
+                (click)="mockNested()"
+              >
+                Step with mock
+              </button>
+            } @else if (pin) {
               <button
                 type="button"
                 class="primary"

@@ -349,7 +349,12 @@ func main() {
 				engine.RunloomDebugPreviewWorkflow,
 				workflow.RegisterOptions{Name: "RunloomDebugPreviewWorkflow"},
 			)
-			evaluator := debugger.Evaluator{Teams: teamStores, Preview: preview}
+			evaluator := debugger.Evaluator{
+				Admin:   services.DebugAdmin(credentials),
+				Teams:   teamStores,
+				Preview: preview,
+				HTTP:    httpActivity,
+			}
 			debug.RegisterWorkflow(engine.RunloomDebugWorkflow)
 			debug.RegisterActivityWithOptions(
 				evaluator.Evaluate,

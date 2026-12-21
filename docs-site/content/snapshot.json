@@ -73,7 +73,7 @@
   },
   "docs/studio-api.md": {
     "destination": "content/imported/studio-api.md",
-    "sha256": "76504b5996cfc51176714414c2df3810f60f22655cf20e7ffbdd6411b998fc49"
+    "sha256": "4d3cec4c3c7ecc23d4baff1bb5eb9ca8a6269938b45c4a8778f2547988b232bf"
   },
   "docs/workflow-api.md": {
     "destination": "content/imported/workflow-api.md",
@@ -105,7 +105,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "7241b954176d4538bd880f5bedad8c28d402ca74c5d91d298e440bf1973e567b"
+    "sha256": "5d7fd27695e9c027641b758005b75f116f2eb99fd92f36e68d8c140121b8e03d"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
@@ -201,7 +201,7 @@
   },
   "charts/runloom/values.yaml": {
     "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "aacdd26d6f2b30da5b5f00cd9ca9818c647949900b9e7c9e2b31828deea59113"
+    "sha256": "6854378a094a53e64bde057ce5e5b4156bf6e43f43accab2347a9cf4b88e1a30"
   },
   "sdk/go-webhooks/verify.go": {
     "destination": "content/sources/sdk/go-webhooks/verify.go",
@@ -261,7 +261,7 @@
   },
   "server/workflows/internal/api/server.go": {
     "destination": "content/sources/server/workflows/internal/api/server.go",
-    "sha256": "39e5f4c45a808d8e08f09bffa81ff421d3eb3d058074fd2f0c14c277906deb33"
+    "sha256": "25fb42e4bb07ec3ad0095dc5e94df098a7b51af9125627bd03746373f4aae077"
   },
   "server/workflows/internal/api/gateway_test.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway_test.go",

@@ -15,6 +15,7 @@ import (
 
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/activities"
+	"github.com/itsneel/runloom/workflows/internal/debugger"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 )
@@ -55,10 +56,11 @@ type debugSnapshot struct {
 
 type checkedGraph struct {
 	debugReport
-	root        model.Definition
-	children    map[string]model.Definition
-	environment map[string]any
-	valid       bool
+	root              model.Definition
+	children          map[string]model.Definition
+	environmentDigest string
+	environment       map[string]any
+	valid             bool
 }
 
 func (g *checkedGraph) add(category, code, node, field, message string) {
@@ -192,6 +194,7 @@ func (s *Server) readDebugGraph(r *http.Request, req debugSnapshot, probe bool) 
 	}
 	environment, hosts, envErr := s.modules.Projects.EnvironmentSettings(ctx)
 	g.environment = environment
+	g.environmentDigest = debugger.EnvironmentDigest(environment, hosts)
 	if envErr != nil {
 		g.add("resources", "unavailable", "", "env", "Team variables unavailable.")
 	}

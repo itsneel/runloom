@@ -33,6 +33,16 @@ func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/internal/v1/")
+	if h.Role == "workflows" && path == "debug/admin" && caller == "worker" {
+		var q struct{ Team, Actor string }
+		if !decode(w, r, &q) {
+			return
+		}
+		state, _, err := h.Directory.Repo.Module("identity").ReadOwned(r.Context())
+		_, role := access.TeamRole(state, q.Team, q.Actor)
+		reply(w, role == "admin", err)
+		return
+	}
 	if h.Role == "workflows" && path == "system-workflows" {
 		if caller != "auth" {
 			reply(w, nil, access.ErrForbidden)

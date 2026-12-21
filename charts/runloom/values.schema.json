@@ -5,6 +5,7 @@
     "debugger": {
       "type": "object", "additionalProperties": false, "required": ["publishPolicy"],
       "properties": {
+        "liveHTTP": {"type": "boolean"},
         "publishPolicy": {"enum": ["advisory", "required"]}
       }
     },

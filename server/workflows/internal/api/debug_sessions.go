@@ -13,6 +13,7 @@ import (
 
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/activities"
+	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/debugger"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/engine"
@@ -29,8 +30,23 @@ type debugStart struct {
 
 type sessionResponse struct {
 	engine.DebugState
-	Fingerprint string `json:"fingerprint"`
-	Mode        string `json:"mode"`
+	Pending     *debugger.Pending `json:"pending_live,omitempty"`
+	Fingerprint string            `json:"fingerprint"`
+	Mode        string            `json:"mode"`
+}
+
+func liveAdmin(r *http.Request) bool {
+	return debugEditor(r) && r.Context().Value(teamRoleKey{}) == "admin" &&
+		config.Value(debugger.LiveKey) == "true"
+}
+
+func (s *Server) debugCapabilities(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !debugEditor(r) {
+		writeError(w, 403, access.ErrForbidden)
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"live_http": liveAdmin(r)})
 }
 
 func sessionKey(r *http.Request) string {
@@ -94,7 +110,8 @@ func (s *Server) startDebug(w http.ResponseWriter, r *http.Request) {
 	if b.Mode == "" {
 		b.Mode = "dry_run"
 	}
-	if b.Mode != "dry_run" && b.Mode != "mocked" {
+	if b.Mode != "dry_run" && b.Mode != "mocked" &&
+		(b.Mode != "live" && b.Mode != "hybrid" || !liveAdmin(r)) {
 		writeError(w, 403, access.ErrForbidden)
 		return
 	}
@@ -108,14 +125,15 @@ func (s *Server) startDebug(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if b.Fingerprint != "" && b.Fingerprint != g.Fingerprint ||
-		len(b.Mocks) > 0 && (b.Fingerprint == "" || b.Mode != "mocked") {
+		len(b.Mocks) > 0 && (b.Fingerprint == "" || (b.Mode != "mocked" && b.Mode != "hybrid")) {
 		writeError(w, 409, errors.New("stale or incompatible debug fixture"))
 		return
 	}
 	in := engine.DebugInput{
-		ID:    sessionKey(r) + uuid.NewString(),
-		Owner: requestActor(r, ""),
-		OrgID: s.orgID,
+		ID:                sessionKey(r) + uuid.NewString(),
+		Owner:             requestActor(r, ""),
+		EnvironmentDigest: g.environmentDigest,
+		OrgID:             s.orgID,
 		TeamID: r.Header.Get(
 			"X-Runloom-Team",
 		),
@@ -188,11 +206,63 @@ func (s *Server) commandDebug(w http.ResponseWriter, r *http.Request, in engine.
 		writeError(w, 422, err)
 		return false
 	}
-	if cmd.Action == "authorize" {
-		writeError(w, 403, access.ErrForbidden)
-		return false
+	if cmd.Action == "reconcile" {
+		marker, ok := cmd.Value.(string)
+		if !liveAdmin(r) || !ok || marker == "" || (in.Mode != "hybrid" && in.Mode != "live") {
+			writeError(w, 403, access.ErrForbidden)
+			return false
+		}
+		if err := debugger.Reconcile(
+			r.Context(),
+			s.modules.DebugEffects(),
+			in.Definition.ID,
+			marker,
+			time.Now(),
+		); err != nil {
+			writeError(w, 409, errors.New("refresh the pending action or wait two minutes"))
+			return false
+		}
+		s.audit(
+			store.AuditEvent{
+				DefinitionID: in.Definition.ID,
+				Actor:        in.Owner,
+				EventType:    "debug.reconciled",
+				Payload:      map[string]string{"marker": marker},
+			},
+		)
+		return true
 	}
-	if cmd.Value != nil {
+	if cmd.Action != "stop" {
+		env, hosts, err := s.modules.Projects.EnvironmentSettings(r.Context())
+		if err != nil || debugger.EnvironmentDigest(env, hosts) != in.EnvironmentDigest {
+			writeError(w, 409, errors.New("team variables changed, start a new debug session"))
+			return false
+		}
+	}
+	if cmd.Action == "authorize" {
+		consent, ok := cmd.Value.(map[string]any)
+		method, hasMethod := consent["method"].(string)
+		url, hasURL := consent["url"].(string)
+		if !liveAdmin(r) || !ok || !hasMethod || !hasURL || consent["confirm"] != true ||
+			len(consent) != 3 {
+			writeError(w, 403, access.ErrForbidden)
+			return false
+		}
+		grant, err := debugger.GrantEffect(
+			in,
+			cmd.Occurrence,
+			cmd.ExpectedRevision,
+			method,
+			url,
+			time.Now(),
+		)
+		if err != nil {
+			writeError(w, 403, err)
+			return false
+		}
+		// The workflow update compares the revision and occurrence atomically.
+		cmd.Value = grant
+	} else if cmd.Value != nil {
 		safe, err := debugger.Sanitize(map[string]any{"value": cmd.Value})
 		if err != nil {
 			writeError(w, 422, err)
@@ -225,9 +295,10 @@ func (s *Server) commandDebug(w http.ResponseWriter, r *http.Request, in engine.
 			Actor:        in.Owner,
 			EventType:    "debug.command",
 			Payload: map[string]any{
-				"session":  in.ID,
-				"action":   cmd.Action,
-				"revision": receipt.Revision,
+				"session":    in.ID,
+				"action":     cmd.Action,
+				"occurrence": cmd.Occurrence,
+				"revision":   receipt.Revision,
 			},
 		},
 	)
@@ -240,6 +311,17 @@ func (s *Server) respondDebug(w http.ResponseWriter, r *http.Request, in engine.
 	if err != nil || state.Get(&out.DebugState) != nil {
 		writeError(w, 503, errors.New("session temporarily unavailable"))
 		return
+	}
+	if liveAdmin(r) && (in.Mode == "hybrid" || in.Mode == "live") {
+		out.Pending, err = debugger.PendingEffect(
+			r.Context(),
+			s.modules.DebugEffects(),
+			in.Definition.ID,
+		)
+		if err != nil {
+			writeError(w, 503, errors.New("cannot check pending live actions"))
+			return
+		}
 	}
 	writeJSON(w, 200, out)
 }

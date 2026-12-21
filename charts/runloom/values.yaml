@@ -9,6 +9,8 @@ global:
 debugger:
   # Use required after upgrading all workers and API replicas.
   publishPolicy: advisory
+  # Permit team administrators to confirm individual literal HTTPS requests.
+  liveHTTP: false
 # Private Go service traffic only. No additional ingress or public DNS.
 internalMTLS:
   enabled: false
