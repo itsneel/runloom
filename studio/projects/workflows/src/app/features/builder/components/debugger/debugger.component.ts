@@ -34,6 +34,7 @@ export class DebuggerDock implements AfterViewInit {
   @Output() public focusNode = new EventEmitter<string>();
   @Output() public usePin = new EventEmitter<void>();
   @Output() public unpin = new EventEmitter<void>();
+  public eventPayload = '{}';
   public pane = 'Path';
   public override = '';
   private drag?: { y: number; height: number };
@@ -64,6 +65,7 @@ export class DebuggerDock implements AfterViewInit {
 
   public inspect(step: Occurrence): void {
     this.override = '';
+    this.eventPayload = '{}';
     this.session.selected = step;
     this.pane = 'Output';
     this.focusNode.emit(step.node_id);

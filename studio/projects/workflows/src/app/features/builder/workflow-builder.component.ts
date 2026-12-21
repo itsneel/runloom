@@ -1245,7 +1245,9 @@ export class App implements OnInit, OnDestroy {
       pin &&
       pin.nodeId === step.node_id &&
       (pin.occurrence === step.id ||
-        (pin.occurrence === step.node_id && step.attempt === 1 && !step.path?.includes('[')))
+        (pin.occurrence === step.node_id &&
+          step.attempt === 1 &&
+          step.path === state.id + '/' + step.node_id))
     )
       return pin;
     return undefined;

@@ -109,6 +109,9 @@ type DebugEvaluation struct {
 }
 
 type debugCursor struct {
+	group  *debugGroup
+	branch string
+	end    any
 	steps  []model.Step
 	index  int
 	path   string
@@ -117,6 +120,8 @@ type debugCursor struct {
 }
 
 type debugSession struct {
+	nested    bool
+	ready     []*debugCursor
 	input     DebugInput
 	state     DebugState
 	cursor    *debugCursor
@@ -156,6 +161,15 @@ func RunloomDebugWorkflow(ctx workflow.Context, in DebugInput) (DebugState, erro
 		deadline:  workflow.Now(ctx).Add(time.Hour),
 		remaining: 16 << 20,
 	}
+	// Earlier sessions dispatched every step to one evaluation activity.
+	// Preserve those command sequences when a worker upgrades mid-session.
+	s.nested = workflow.GetVersion(
+		ctx,
+		"debug-paths",
+		workflow.DefaultVersion,
+		1,
+	) != workflow.DefaultVersion
+	s.ready = []*debugCursor{s.cursor}
 	s.pause()
 	if err := workflow.SetQueryHandler(
 		ctx,
@@ -218,11 +232,21 @@ func (s *debugSession) finish(status, reason string) {
 }
 
 func (s *debugSession) pause() {
-	c := s.cursor
-	if c.index >= len(c.steps) {
-		s.finish("completed", "")
-		return
+	s.prepare(s.cursor)
+	s.selectCursor(s.cursor)
+}
+
+func (s *debugSession) selectCursor(c *debugCursor) {
+	s.cursor = c
+	s.state.Current, s.state.CurrentNode = c.next.ID, c.next.NodeID
+	s.state.Status, s.state.Error, s.state.WaitingFor = "paused", "", ""
+	s.state.Ready = []DebugOccurrence{}
+	for _, r := range s.ready {
+		s.state.Ready = append(s.state.Ready, r.next)
 	}
+}
+
+func (s *debugSession) prepare(c *debugCursor) {
 	step := c.steps[c.index]
 	path := c.path + "/" + step.ID
 	s.attempts[path]++
@@ -235,9 +259,6 @@ func (s *debugSession) pause() {
 		Attempt: attempt,
 		Status:  "pending",
 	}
-	s.state.Current, s.state.CurrentNode = c.next.ID, step.ID
-	s.state.Ready = []DebugOccurrence{c.next}
-	s.state.Status, s.state.Error = "paused", ""
 }
 
 func (s *debugSession) accept(_ workflow.Context, c DebugCommand) (DebugReceipt, error) {
@@ -292,20 +313,38 @@ func (s *debugSession) schedule(c DebugCommand) bool {
 	case "override":
 		return hasValue && s.override(c.Occurrence, value)
 	}
+	target := s.cursor
 	if c.Occurrence != s.state.Current {
-		return false
+		if s.state.Status != "paused" || (c.Action != "step_into" && c.Action != "step_over") {
+			return false
+		}
+		idx := slices.IndexFunc(
+			s.ready,
+			func(r *debugCursor) bool { return r.next.ID == c.Occurrence },
+		)
+		if idx < 0 {
+			return false
+		}
+		target = s.ready[idx]
 	}
 	switch c.Action {
 	case "step_over", "step_into", "continue":
 		if s.state.Status != "paused" {
 			return false
 		}
+	case "provide":
+		if s.state.Status != "waiting" || !hasValue || !validDebugEvent(s.state.WaitingFor, value) {
+			return false
+		}
 	case "retry":
-		if s.state.Status != "failed" || !s.state.History[len(s.state.History)-1].Retryable {
+		if s.state.Status != "failed" || !s.cursor.next.Retryable {
 			return false
 		}
 		s.pause()
 	case "mock", "authorize":
+		if s.boundary(target.next.Type) {
+			return false
+		}
 		if s.state.Status != "paused" && s.state.Status != "blocked" {
 			return false
 		}
@@ -317,6 +356,7 @@ func (s *debugSession) schedule(c DebugCommand) bool {
 	default:
 		return false
 	}
+	s.selectCursor(target)
 	s.pending = &c
 	s.state.Status, s.state.Error = "running", ""
 	return true
@@ -325,7 +365,7 @@ func (s *debugSession) schedule(c DebugCommand) bool {
 // Rewind only a simulated, linear checkpoint. Never schedule completed live
 // work a second time. Retain the original inspection result alongside edits.
 func (s *debugSession) override(id string, value map[string]any) bool {
-	if s.state.Status != "paused" {
+	if s.state.Status != "paused" || s.cursor.group != nil {
 		return false
 	}
 	history := s.state.History
@@ -334,7 +374,7 @@ func (s *debugSession) override(id string, value map[string]any) bool {
 		if h.Stale {
 			continue
 		}
-		if h.Origin == "live" {
+		if h.Origin == "live" || s.boundary(h.Type) {
 			return false
 		}
 		if h.ID != id {
@@ -364,88 +404,47 @@ func (s *debugSession) override(id string, value map[string]any) bool {
 	return false
 }
 
-func (s *debugSession) advance(ctx workflow.Context, cmd DebugCommand) {
-	for {
-		c := s.cursor
-		step := c.steps[c.index]
-		e := DebugEval{
-			Session: s.input, Step: step, Occurrence: c.next.ID, Values: c.values.Value(),
-			Mock: s.input.Mocks[step.ID],
-		}
-		if cmd.Action == "mock" {
-			if mock, ok := cmd.Value.(map[string]any); ok {
-				e.Mock = mock
-			}
-		}
-		if cmd.Action == "authorize" {
-			if token, ok := cmd.Value.(string); ok {
-				e.Authorization = token
-			}
-		}
-		outcome := s.evaluate(ctx, e)
-		s.record(c.next, outcome)
-		if s.terminal() {
-			return
-		}
-		if outcome.Status != "completed" {
-			s.state.Status, s.state.Error = outcome.Status, outcome.Error
-			return
-		}
-		output := outcome.Output
-		if output == nil {
-			output = outcome.Result
-		}
-		c.values.Steps[step.ID] = map[string]any{"output": output}
-		c.index++
-		if step.Type == "end" {
-			c.index = len(c.steps)
-		}
-		s.pause()
-		if s.terminal() || cmd.Action != "continue" ||
-			slices.Contains(s.state.Breakpoints, s.state.CurrentNode) ||
-			slices.Contains(s.state.Breakpoints, s.state.Current) {
-			return
-		}
-		s.state.Status = "running"
-	}
-}
-
-func (s *debugSession) evaluate(ctx workflow.Context, e DebugEval) DebugEvaluation {
+func (s *debugSession) dispatch(ctx workflow.Context, e DebugEval) func() DebugEvaluation {
 	budget := s.deadline.Sub(workflow.Now(ctx))
 	data, err := json.Marshal(e)
 	s.remaining -= len(data)
 	if budget <= 0 || s.remaining < 0 || len(s.state.History) >= 128 || err != nil {
 		s.finish("expired", "session_limit")
-		return DebugEvaluation{Status: "blocked", Error: "session_limit"}
+		return func() DebugEvaluation {
+			return DebugEvaluation{Status: "blocked", Error: "session_limit"}
+		}
 	}
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		ScheduleToCloseTimeout: min(time.Minute, budget),
 		RetryPolicy:            &temporal.RetryPolicy{MaximumAttempts: 1},
 	})
-	var result DebugEvaluation
-	err = workflow.ExecuteActivity(ctx, DebugActivity, e).Get(ctx, &result)
-	if err != nil || !debugBounded(result, DebugValueLimit) {
-		if e.Authorization != "" {
-			return DebugEvaluation{Status: "uncertain", Error: "outcome_unknown"}
+	future := workflow.ExecuteActivity(ctx, DebugActivity, e)
+	return func() DebugEvaluation {
+		var result DebugEvaluation
+		err := future.Get(ctx, &result)
+		if err != nil || !debugBounded(result, DebugValueLimit) {
+			if e.Authorization != "" {
+				return DebugEvaluation{Status: "uncertain", Error: "outcome_unknown"}
+			}
+			return DebugEvaluation{
+				Status:    "failed",
+				Error:     "evaluation_unavailable",
+				Retryable: err != nil,
+			}
 		}
-		return DebugEvaluation{
-			Status:    "failed",
-			Error:     "evaluation_unavailable",
-			Retryable: err != nil,
+		if result.Status == "" && result.Error == "" {
+			result.Status = "completed"
 		}
+		switch result.Status {
+		case "completed", "blocked", "uncertain", "failed":
+		default:
+			result.Status = "failed"
+		}
+		if result.Error != "" && result.Status == "completed" {
+			result.Status = "failed"
+		}
+		return result
 	}
-	if result.Status == "" && result.Error == "" {
-		result.Status = "completed"
-	}
-	switch result.Status {
-	case "completed", "blocked", "uncertain", "failed":
-	default:
-		result.Status = "failed"
-	}
-	if result.Error != "" && result.Status == "completed" {
-		result.Status = "failed"
-	}
-	return result
 }
 
 func (s *debugSession) record(h DebugOccurrence, out DebugEvaluation) {
@@ -453,15 +452,17 @@ func (s *debugSession) record(h DebugOccurrence, out DebugEvaluation) {
 	h.Preview, h.Result = out.Preview, out.Result
 	h.Retryable = out.Retryable && out.Status == "failed" && out.Origin != "live"
 	history := s.state.History
-	if len(history) > 0 && history[len(history)-1].ID == h.ID {
-		history[len(history)-1] = h
+	index := slices.IndexFunc(history, func(entry DebugOccurrence) bool { return entry.ID == h.ID })
+	if index >= 0 {
+		history[index] = h
 	} else {
+		index = len(history)
 		s.state.History = append(s.state.History, h)
 	}
 	if !debugBounded(s.state, 512<<10) {
 		h.Preview, h.Result = nil, nil
 		h.Error = "inspection_limit"
-		s.state.History[len(s.state.History)-1] = h
+		s.state.History[index] = h
 		s.finish("expired", "inspection_limit")
 	}
 }
