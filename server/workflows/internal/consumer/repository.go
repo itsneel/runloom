@@ -13,11 +13,12 @@ import (
 	"sync"
 	"time"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
-	"github.com/itsneel/runloom/workflows/internal/mongopool"
+	"github.com/itsneel/runloom/sdk/go-storage/mongodb"
+	"github.com/itsneel/runloom/sdk/go-storage/postgres"
+	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/protection"
 	"github.com/itsneel/runloom/workflows/internal/recordset"
 )
@@ -62,12 +63,11 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 	r := &repository{}
 	switch driver {
 	case "postgres", "postgresql":
-		db, err := sql.Open("pgx", url)
+		db, err := postgres.OpenConsumer(url)
 		if err != nil {
 			return nil, err
 		}
 		r.db = db
-		db.SetMaxOpenConns(16)
 		if _, err = db.ExecContext(ctx, recordset.Schema); err != nil {
 			db.Close()
 			return nil, err
@@ -78,13 +78,13 @@ func Open(ctx context.Context, driver, url, database, dir string) (Repository, e
 		}
 		r.admissions = &pgAdmissions{r}
 	case "mongo", "mongodb":
-		c, err := mongo.Connect(mongopool.Options(url))
+		c, err := mongodb.Connect(url, config.MongoAppName(), config.Value)
 		if err != nil {
 			return nil, err
 		}
 		owned, err := bindMongo(ctx, c.Database(database))
 		if err != nil {
-			return nil, errors.Join(err, c.Disconnect(context.WithoutCancel(ctx)))
+			return nil, mongodb.CloseOnError(ctx, c, err)
 		}
 		owned.ownsClient = true
 		return owned, nil

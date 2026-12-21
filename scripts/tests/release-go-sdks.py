@@ -58,7 +58,7 @@ def exercise(temp):
     hook.write_text('#!/bin/sh\ncase "$1" in refs/tags/sdk/go-observability/*) exit 1;; esac\n')
     hook.chmod(0o755)
     publish("publish", ok=False)
-    assert refs() == {}, "a rejected tag must leave both SDKs unpublished"
+    assert refs() == {}, "a rejected tag must leave all SDKs unpublished"
     hook.unlink()
 
     # Interleave a second release immediately before our first push. Its commit
@@ -88,12 +88,12 @@ exec "$REAL_GIT" "$@"
     publish("publish")
     assert not marker.exists()
     initial = refs()
-    assert len(initial) == 2
+    assert len(initial) == 3
     head = run("git", "rev-parse", "HEAD")
     for tag, sha in initial.items():
         assert sha == (first_commit if tag.startswith("sdk/go-auth/") else head)
     consumers = [path for root in ("server", "tools") for path in sorted((work / root).glob("*/go.mod"))]
-    for directory in ("sdk/go-auth", "sdk/go-observability"):
+    for directory in ("sdk/go-auth", "sdk/go-observability", "sdk/go-storage"):
         tag, = [name for name in initial if name.startswith(directory + "/")]
         module = f"github.com/itsneel/runloom/{directory}"
         version = tag.rsplit("/", 1)[1]

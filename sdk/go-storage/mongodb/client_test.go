@@ -1,4 +1,4 @@
-package mongopool
+package mongodb
 
 import (
 	"context"
@@ -18,7 +18,8 @@ func TestApplicationPoolWaitsAtLimit(t *testing.T) {
 		t.Skip("set RUNLOOM_TEST_MONGODB_URL for live MongoDB")
 	}
 	t.Setenv("RUNLOOM_MONGODB_MAX_POOL_SIZE", "5")
-	opts := Options(uri)
+	opts, err := clientOptions(uri, "runloom-test", os.Getenv)
+	require.NoError(t, err)
 	require.Equal(t, uint64(5), *opts.MaxPoolSize)
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
@@ -79,26 +80,14 @@ func TestApplicationPoolWaitsAtLimit(t *testing.T) {
 	}
 }
 
-func TestApplicationPoolOptions(t *testing.T) {
-	t.Setenv("RUNLOOM_WORKER_HEALTH_ADDRESS", "")
-	t.Setenv("RUNLOOM_MONGODB_MAX_POOL_SIZE", "3")
-	opts := Options("mongodb://localhost/?maxPoolSize=100")
-	require.Equal(t, "runloom-workflows", *opts.AppName)
-	require.Equal(t, uint64(3), *opts.MaxPoolSize)
-	t.Setenv("RUNLOOM_WORKER_HEALTH_ADDRESS", ":8081")
-	require.Equal(t, "runloom-worker", *Options("mongodb://localhost").AppName)
-	opts = Options("mongodb://localhost/?appName=operator&maxPoolSize=1")
-	require.Equal(t, "operator", *opts.AppName)
-	require.Equal(t, uint64(1), *opts.MaxPoolSize)
-}
-
 func TestApplicationPoolReopensAfterIdle(t *testing.T) {
 	uri := os.Getenv("RUNLOOM_TEST_MONGODB_URL")
 	if uri == "" {
 		t.Skip("set RUNLOOM_TEST_MONGODB_URL for live MongoDB")
 	}
 	t.Setenv("RUNLOOM_MONGODB_MAX_IDLE_TIME_SECONDS", "1")
-	opts := Options(uri)
+	opts, err := clientOptions(uri, "runloom-test", os.Getenv)
+	require.NoError(t, err)
 	created := make(chan int64, 4)
 	idle := make(chan int64, 4)
 	opts.SetPoolMonitor(&event.PoolMonitor{Event: func(e *event.PoolEvent) {
@@ -131,4 +120,61 @@ func TestApplicationPoolReopensAfterIdle(t *testing.T) {
 	require.Equal(t, first, next(idle))
 	require.NoError(t, client.Ping(ctx, nil))
 	require.NotEqual(t, first, next(created))
+}
+
+func TestClientOptions(t *testing.T) {
+	t.Setenv(MaxPoolSizeKey, "")
+	t.Setenv(MaxIdleTimeKey, "")
+	opts, err := clientOptions("mongodb://localhost", "runloom-auth", os.Getenv)
+	require.NoError(t, err)
+	require.Equal(t, "runloom-auth", *opts.AppName)
+	require.Equal(t, uint64(5), *opts.MaxPoolSize)
+	require.Equal(t, time.Minute, *opts.MaxConnIdleTime)
+
+	t.Setenv(MaxPoolSizeKey, "3")
+	t.Setenv(MaxIdleTimeKey, "30")
+	for _, suffix := range []string{
+		"maxPoolSize=100&maxIdleTimeMS=60000",
+		"maxPoolSize=0&maxIdleTimeMS=0",
+	} {
+		opts, err = clientOptions("mongodb://localhost/?"+suffix, "test", os.Getenv)
+		require.NoError(t, err)
+		require.Equal(t, uint64(3), *opts.MaxPoolSize)
+		require.Equal(t, 30*time.Second, *opts.MaxConnIdleTime)
+	}
+	uri := "mongodb://localhost/?appName=operator&maxPoolSize=1&maxIdleTimeMS=500"
+	opts, err = clientOptions(uri, "runloom-worker", os.Getenv)
+	require.NoError(t, err)
+	require.Equal(t, "operator", *opts.AppName)
+	require.Equal(t, uint64(1), *opts.MaxPoolSize)
+	require.Equal(t, 500*time.Millisecond, *opts.MaxConnIdleTime)
+}
+
+func TestPoolLimits(t *testing.T) {
+	for _, size := range []string{"", "1", "3", "5"} {
+		for _, idle := range []string{"", "1", "86400"} {
+			require.NoError(t, Validate(size, idle))
+		}
+	}
+	for _, size := range []string{"-1", "0", "6", "1.5", "invalid"} {
+		require.ErrorContains(t, Validate(size, ""), MaxPoolSizeKey)
+	}
+	for _, idle := range []string{"-1", "0", "86401", "1.5", "invalid"} {
+		require.ErrorContains(t, Validate("", idle), MaxIdleTimeKey)
+	}
+	t.Setenv(MaxPoolSizeKey, "6")
+	_, err := Connect("mongodb://localhost", "test", os.Getenv)
+	require.ErrorContains(t, err, MaxPoolSizeKey)
+}
+
+func TestCloseOnErrorDisconnectsAfterCancellation(t *testing.T) {
+	t.Setenv(MaxPoolSizeKey, "")
+	t.Setenv(MaxIdleTimeKey, "")
+	client, err := Connect("mongodb://localhost", "test", os.Getenv)
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	cause := context.DeadlineExceeded
+	require.ErrorIs(t, CloseOnError(ctx, client, cause), cause)
+	require.ErrorIs(t, client.Ping(t.Context(), nil), mongo.ErrClientDisconnected)
 }

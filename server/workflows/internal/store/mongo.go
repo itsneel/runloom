@@ -14,9 +14,10 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/readconcern"
 	"go.mongodb.org/mongo-driver/v2/mongo/writeconcern"
 
+	"github.com/itsneel/runloom/sdk/go-storage/mongodb"
+	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/mongopool"
 	"github.com/itsneel/runloom/workflows/internal/recordset"
 )
 
@@ -43,16 +44,16 @@ func NewMongo(ctx context.Context, url, databaseName string) (*MongoStore, error
 }
 
 func NewMongoTeam(ctx context.Context, url, databaseName, prefix string) (*MongoStore, error) {
-	client, err := mongo.Connect(mongopool.Options(url))
+	client, err := mongodb.Connect(url, config.MongoAppName(), config.Value)
 	if err != nil {
 		return nil, err
 	}
 	if err := client.Ping(ctx, nil); err != nil {
-		return nil, errors.Join(err, client.Disconnect(context.WithoutCancel(ctx)))
+		return nil, mongodb.CloseOnError(ctx, client, err)
 	}
 	store, err := bindMongo(ctx, client.Database(databaseName), prefix)
 	if err != nil {
-		return nil, errors.Join(err, client.Disconnect(context.WithoutCancel(ctx)))
+		return nil, mongodb.CloseOnError(ctx, client, err)
 	}
 	store.ownsClient = true
 	return store, nil

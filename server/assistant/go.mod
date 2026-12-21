@@ -6,6 +6,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/itsneel/runloom/sdk/go-auth v0.1.6
 	github.com/itsneel/runloom/sdk/go-observability v0.2.4
+	github.com/itsneel/runloom/sdk/go-storage v0.1.0
 	github.com/jackc/pgx/v5 v5.9.2
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	go.mongodb.org/mongo-driver/v2 v2.9.1

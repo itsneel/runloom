@@ -84,6 +84,9 @@ local-services-down:
 	$(NODE) scripts/local-services.mjs down
 test-auth-sdk:
 	cd sdk/go-auth && go test -race ./...
+.PHONY: test-storage-sdk
+test-storage-sdk:
+	$(MAKE) -C sdk/go-storage test
 .PHONY: test-observability-sdk test-observability-live
 test-observability-sdk:
 	cd sdk/go-observability && go test -race ./...
