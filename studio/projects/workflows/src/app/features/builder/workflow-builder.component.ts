@@ -2015,6 +2015,11 @@ export class App implements OnInit, OnDestroy {
       checkDraftValidation: (definition) => app.checkDraftValidation(definition),
       confirmDiscardChanges: () => app.confirmDiscardChanges(),
       confirm: (message, options) => app.dialogs.confirm(message, options),
+      confirmChecks: () => app.checks.confirm(app.definition),
+      get checkFingerprint() {
+        return app.checks.approvedFingerprint;
+      },
+      refreshChecks: () => void app.validate(),
       promptPublish: (initial) => app.publishDialog.ask(initial),
       promptRetirement: (name) => app.retireDialog.ask(name),
       showParents: (refs) => app.retireDialog.blocked(refs),

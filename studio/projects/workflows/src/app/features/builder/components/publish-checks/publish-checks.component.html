@@ -2,8 +2,8 @@
   <header>
     <span class="symbol"><runloom-icon name="check" /></span>
     <div class="grow">
-      <h2 id="checks-title">Workflow checks</h2>
-      {{ definition.name }} / Draft preview
+      <h2 id="checks-title">{{ checks.publishing ? 'Publish checks' : 'Workflow checks' }}</h2>
+      {{ definition.name }} / {{ checks.publishing ? 'Saved draft' : 'Draft preview' }}
     </div>
     <span role="status" class="badge" [class.danger]="checks.report?.status === 'blocked'">{{
       checks.report?.status || (checks.error ? 'Unavailable' : 'Checking…')
@@ -14,44 +14,76 @@
   </header>
   <section aria-live="polite">
     @if (checks.report; as report) {
-      @for (issue of report.diagnostics; track $index) {
-        @let location = locate(definition, issue.node_path);
-        <article [class.danger]="issue.severity === 'error'">
-          <div class="grow">
-            <strong
-              >{{
-                location
-                  ? location.steps[location.index].name
-                  : issue.node_path || issue.category || issue.code
-              }}
-              · {{ issue.severity }}</strong
-            >
-            <p>{{ issue.field }} {{ issue.message }}</p>
-            @if (issue.action) {
-              <p>{{ issue.action }}</p>
+      @for (group of checks.groups; track group.category) {
+        <div class="row" [class.blocked]="group.blocked">
+          <strong class="grow">{{ group.label }}</strong> {{ group.status }}
+        </div>
+        @if (group.category === 'suites') {
+          <details>
+            <summary>Saved test details</summary>
+            @if (!group.issues.length) {
+              No suite evidence available. Manual debug results do not count as saved tests.
             }
-          </div>
-          @if (location) {
-            <button type="button" (click)="checks.close(); openNode.emit(location)">
-              Open node
-            </button>
+            @for (issue of group.issues; track $index) {
+              <p>{{ issue.message }} {{ issue.action }}</p>
+            }
+          </details>
+        } @else {
+          @for (issue of group.issues; track $index) {
+            @let location = locate(definition, issue.node_path);
+            <article [class.danger]="issue.severity === 'error'">
+              <div class="grow">
+                <strong
+                  >{{
+                    location
+                      ? location.steps[location.index].name || issue.node_path
+                      : issue.node_path || issue.code
+                  }}
+                  · {{ issue.severity }}</strong
+                >
+                <p>{{ issue.field }} {{ issue.message }}</p>
+                @if (issue.action && issue.action !== 'Open node') {
+                  <p>{{ issue.action }}</p>
+                }
+              </div>
+              @if (location) {
+                <button type="button" (click)="checks.close(); openNode.emit(location)">
+                  Open node
+                </button>
+              }
+            </article>
           }
-        </article>
-      } @empty {
-        {{
-          report.status === 'passed'
-            ? 'No problems found in this preview.'
-            : 'This draft could not be verified.'
-        }}
+        }
       }
     } @else {
       {{ checks.error || 'Checking this draft and its dependencies…' }}
     }
   </section>
   <footer>
-    <span class="grow">Draft changes are not saved by this check.</span>
-    <button type="button" [disabled]="!checks.report && !checks.error" (click)="refresh.emit()">
+    <span class="grow">{{
+      checks.report?.status === 'blocked'
+        ? 'Resolve blockers before publishing.'
+        : checks.publishing
+          ? 'Publication rechecks the saved draft.'
+          : 'Preview only. No changes saved.'
+    }}</span>
+    <button
+      type="button"
+      [disabled]="!checks.report && !checks.error"
+      (click)="checks.refresh(definition)"
+    >
       Check again
     </button>
+    <button type="button" (click)="checks.close(); debug.emit()">Debug workflow</button>
+    @if (checks.publishing) {
+      <button
+        type="button"
+        class="primary"
+        [disabled]="!checks.canPublish"
+        (click)="checks.approve()"
+      >
+        Publish
+      </button>
+    }
   </footer>
 </dialog>

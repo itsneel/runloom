@@ -11,6 +11,9 @@ privateAccess:
   allowedHosts: []
   # Extra aliases and dedicated ingress IPs to block in addition to the chart's own hosts.
   additionalRunloomHosts: []
+debugger:
+  # Use required after upgrading all workers and API replicas.
+  publishPolicy: advisory
 # Private Go service traffic only. No additional ingress or public DNS.
 internalMTLS:
   enabled: false

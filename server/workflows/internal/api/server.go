@@ -799,6 +799,11 @@ func (s *Server) confirmRetirement(
 }
 
 func (s *Server) publishDefinition(w http.ResponseWriter, r *http.Request) {
+	evidence, err := s.publicationChecks(r, true)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
 	finish, ok := s.guardDefinitionWrite(w, r, r.PathValue("id"))
 	if !ok {
 		return
@@ -827,7 +832,7 @@ func (s *Server) publishDefinition(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	s.publishDraftGraph(w, r, draft, message)
+	s.publishDraftGraph(w, r, draft, message, evidence)
 }
 
 func (s *Server) publishDraftGraph(
@@ -835,6 +840,7 @@ func (s *Server) publishDraftGraph(
 	r *http.Request,
 	draft model.Definition,
 	message string,
+	evidence publishEvidence,
 ) {
 	// The root is reserved by publishDefinition. Reserve each mutable child
 	// before reading it and keep the reservations until the parent is durable.
@@ -911,6 +917,9 @@ func (s *Server) publishDraftGraph(
 		ActorName:          actorDisplayName(r),
 		Message:            message,
 		DraftChildVersions: map[string]int{},
+	}
+	if !s.verifyPublication(w, r, evidence) {
+		return
 	}
 	var value model.Definition
 	for _, d := range append(children, draft) {
