@@ -2,7 +2,10 @@ package debugger
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 
 	"github.com/itsneel/runloom/workflows/internal/activities"
@@ -14,13 +17,23 @@ import (
 
 // Evaluator is registered exclusively on the debug queue.
 type Evaluator struct {
+	Admin   func(context.Context, string, string) bool
 	Preview activities.DebugPreview
 	Teams   *store.TeamPool
+	HTTP    *activities.HTTP
 }
 
 // PrepareSnapshot removes authoring-only data and projects simulated effects
 // down to the fields the inspector and control-flow interpreter actually need.
 func PrepareSnapshot(in *engine.DebugInput) error {
+	in.LiveTargets = nil
+	if in.Mode == "hybrid" || in.Mode == "live" {
+		for _, n := range in.Definition.Steps {
+			if liveTarget(n) {
+				in.LiveTargets = append(in.LiveTargets, n.ID)
+			}
+		}
+	}
 	strip := func(d *model.Definition) error {
 		d.Webhooks = nil
 		d.Layout = nil
@@ -42,7 +55,7 @@ func PrepareSnapshot(in *engine.DebugInput) error {
 	return nil
 }
 
-// Evaluate cannot dispatch ordinary activities, even for an unknown type.
+// Evaluate isolates simulations and routes only confirmed HTTP effects to the live sender.
 func (a Evaluator) Evaluate(
 	ctx context.Context,
 	e engine.DebugEval,
@@ -56,11 +69,20 @@ func (a Evaluator) Evaluate(
 		return blocked("team_unavailable")
 	}
 	lock, err := backend.EditLock(ctx, in.Definition.ID)
-	if closeErr := backend.Close(ctx); closeErr != nil {
-		return blocked("team_unavailable")
-	}
+	defer func() {
+		if closeErr := backend.Close(ctx); closeErr != nil {
+			return
+		}
+	}()
 	if err != nil || !lock.Locked || lock.Owner != in.Owner || lock.DebugLease != in.LockToken {
 		return blocked("edit_lock_lost")
+	}
+	values, hosts, err := backend.EnvironmentSettings(ctx)
+	if err != nil || in.EnvironmentDigest != EnvironmentDigest(values, hosts) {
+		return blocked("team_variables_changed")
+	}
+	if e.Authorization != "" {
+		return a.send(ctx, backend, e)
 	}
 	req := NodeRequest{Step: e.Step, Values: maps.Clone(e.Values), Mock: e.Mock}
 	single := model.Definition{Steps: []model.Step{e.Step}}
@@ -102,6 +124,15 @@ func (a Evaluator) Evaluate(
 		}
 	}
 	return out, nil
+}
+
+// EnvironmentDigest freezes the variable revision without recording values.
+func EnvironmentDigest(values map[string]any, hosts map[string]string) string {
+	raw, err := json.Marshal([]any{values, hosts})
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }
 
 func prepareSteps(steps []model.Step) error {

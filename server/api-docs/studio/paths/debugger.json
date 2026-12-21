@@ -215,6 +215,15 @@
       "parameters": [
         {
           "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "X-Runloom-Edit-Token",
+          "required": true,
+          "in": "header",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
         }
       ],
       "responses": {
@@ -265,6 +274,26 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "fingerprint": {
+                    "type": "string"
+                  },
+                  "mode": {
+                    "type": "string"
+                  },
+                  "pending_live": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "node": {
+                        "type": "string"
+                      },
+                      "since": {
+                        "type": "string"
+                      }
+                    }
                   }
                 }
               }
@@ -285,6 +314,12 @@
         },
         "503": {
           "$ref": "../responses.json#/503"
+        },
+        "409": {
+          "description": "Stale command, fixture or reconciliation"
+        },
+        "423": {
+          "description": "Missing or changed edit lease"
         }
       },
       "requestBody": {
@@ -343,6 +378,15 @@
           "schema": {
             "type": "string"
           }
+        },
+        {
+          "name": "X-Runloom-Edit-Token",
+          "required": true,
+          "in": "header",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
         }
       ],
       "responses": {
@@ -393,6 +437,26 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "fingerprint": {
+                    "type": "string"
+                  },
+                  "mode": {
+                    "type": "string"
+                  },
+                  "pending_live": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "node": {
+                        "type": "string"
+                      },
+                      "since": {
+                        "type": "string"
+                      }
+                    }
                   }
                 }
               }
@@ -413,6 +477,12 @@
         },
         "503": {
           "$ref": "../responses.json#/503"
+        },
+        "409": {
+          "description": "Stale command, fixture or reconciliation"
+        },
+        "423": {
+          "description": "Missing or changed edit lease"
         }
       }
     }
@@ -423,7 +493,7 @@
       "tags": ["Debugger"],
       "summary": "Advance, inspect or stop a debug session",
       "x-required-role": "team editor/admin",
-      "description": "Required access: team editor/admin. Debug sessions are private to their creator.",
+      "description": "Required access: team editor/admin. Debug sessions are private to their creator. Only opted-in team administrators can authorize a live action or reconcile the reviewed pending marker. Use the exact occurrence and revision. Never retry an uncertain write.",
       "parameters": [
         {
           "$ref": "../parameters.json#/teamHeader"
@@ -435,6 +505,15 @@
           "schema": {
             "type": "string"
           }
+        },
+        {
+          "name": "X-Runloom-Edit-Token",
+          "required": true,
+          "in": "header",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
         }
       ],
       "responses": {
@@ -485,6 +564,26 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "fingerprint": {
+                    "type": "string"
+                  },
+                  "mode": {
+                    "type": "string"
+                  },
+                  "pending_live": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "node": {
+                        "type": "string"
+                      },
+                      "since": {
+                        "type": "string"
+                      }
+                    }
                   }
                 }
               }
@@ -505,6 +604,12 @@
         },
         "503": {
           "$ref": "../responses.json#/503"
+        },
+        "409": {
+          "description": "Stale command, fixture or reconciliation"
+        },
+        "423": {
+          "description": "Missing or changed edit lease"
         }
       },
       "requestBody": {
@@ -531,6 +636,52 @@
               "required": ["command_id", "expected_revision", "action"]
             }
           }
+        }
+      }
+    }
+  },
+  "/debug-capabilities": {
+    "get": {
+      "operationId": "debugCapabilities",
+      "tags": ["Debugger"],
+      "summary": "Check availability of live debugging",
+      "x-required-role": "team editor/admin",
+      "description": "Required access: team editor/admin. Debug sessions are private to their creator.",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "live_http": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "default": {
+          "description": "Invalid, denied, stale or unavailable"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
         }
       }
     }

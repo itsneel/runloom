@@ -109,7 +109,7 @@ func (s *debugSession) evaluateBatch(ctx workflow.Context, cmd DebugCommand) {
 	for _, c := range batch {
 		step := c.steps[c.index]
 		mock := s.input.Mocks[c.next.ID]
-		if mock == nil {
+		if mock == nil && c.next.Path == s.input.ID+"/"+step.ID && c.next.Attempt == 1 {
 			mock = s.input.Mocks[step.ID]
 		}
 		e := DebugEval{
@@ -127,6 +127,7 @@ func (s *debugSession) evaluateBatch(ctx workflow.Context, cmd DebugCommand) {
 		if cmd.Action == "authorize" {
 			if token, ok := cmd.Value.(string); ok {
 				e.Authorization = token
+				e.Revision = cmd.ExpectedRevision
 			}
 		}
 		futures = append(futures, s.dispatch(ctx, e))

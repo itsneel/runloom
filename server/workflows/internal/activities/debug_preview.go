@@ -211,11 +211,7 @@ func previewRequest(h model.HTTPRequest, values, preview map[string]any) (string
 	}
 	// Never render from the environment-bearing context, including references
 	// nested in arrays or interpolated into otherwise innocuous strings.
-	safe := maps.Clone(values)
-	delete(safe, "env")
-	for key, value := range safe {
-		safe[key] = maskDebugBody(value)
-	}
+	safe := safeDebugValues(values)
 	display, err := definition.Resolve(maskDebugBody(h.Body), safe)
 	if err != nil || len(raw) > 16*1024 {
 		preview["body"] = debugMask
@@ -224,6 +220,15 @@ func previewRequest(h model.HTTPRequest, values, preview map[string]any) (string
 		preview["body"] = maskDebugBody(display)
 	}
 	return "passed", "", ""
+}
+
+func safeDebugValues(values map[string]any) map[string]any {
+	safe := maps.Clone(values)
+	delete(safe, "env")
+	for key, value := range safe {
+		safe[key] = maskDebugBody(value)
+	}
+	return safe
 }
 
 func maskDebugBody(value any) any {

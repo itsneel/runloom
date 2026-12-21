@@ -54,6 +54,7 @@ export class DebugNode implements OnDestroy, AfterViewInit {
       }))
     )
       return;
+    this.element?.close();
     this.dismiss.emit();
   }
 

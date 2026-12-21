@@ -20,6 +20,14 @@ export class DebugApi {
     return { 'X-Runloom-Team': this.team, ...(token ? { 'X-Runloom-Edit-Token': token } : {}) };
   }
 
+  public capabilities(): Promise<{ live_http: boolean }> {
+    return firstValueFrom(
+      this.http.get<{ live_http: boolean }>(this.root + '/debug-capabilities', {
+        headers: this.headers(),
+      }),
+    );
+  }
+
   public checks(
     definition: WorkflowDefinition,
     input?: Record<string, unknown>,

@@ -24,6 +24,7 @@
 {{- end -}}
 {{- if not (has $component (list "workflows" "worker")) }}{{- $_ := unset $c "RUNLOOM_SECRETS_KEY_FILE" }}{{- end -}}
 {{- if has $component (list "workflows" "worker") -}}
+{{- $_ := set $c "RUNLOOM_DEBUG_LIVE_HTTP" (toString $.Values.debugger.liveHTTP) -}}
 {{- $_ := set $c "RUNLOOM_DEBUG_PUBLISH_POLICY" $.Values.debugger.publishPolicy -}}
 {{- $_ := set $c "RUNLOOM_DEVELOPER_MODE" (toString $.Values.global.developerMode) -}}
 {{- $_ := set $c "RUNLOOM_DEVELOPER_HTTP_ADDRESSES" (toJson $.Values.global.developerHttpAddresses) -}}
