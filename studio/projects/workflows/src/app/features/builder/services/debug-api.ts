@@ -1,3 +1,4 @@
+import type { Command, DebugState, StartRequest } from '../state/debug-session';
 import type { NodeRequest, NodeResponse } from '../state/debug-node';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
@@ -38,5 +39,44 @@ export class DebugApi {
         .post<NodeResponse>(this.root + '/definitions/test-node', body, { headers: this.headers() })
         .pipe(takeUntil(fromEvent(signal, 'abort'))),
     );
+  }
+
+  private readonly sessions = this.root + '/debug-sessions';
+
+  public start(body: StartRequest, token: string): Promise<DebugState> {
+    return firstValueFrom(
+      this.http.post<DebugState>(this.sessions, body, { headers: this.headers(token) }),
+    );
+  }
+
+  public session(id: string, token: string): Promise<DebugState> {
+    return firstValueFrom(
+      this.http.get<DebugState>(this.sessions + '/' + encodeURIComponent(id), {
+        headers: this.headers(token),
+      }),
+    );
+  }
+
+  public command(id: string, body: Command, token: string): Promise<DebugState> {
+    return firstValueFrom(
+      this.http.post<DebugState>(this.sessions + '/' + encodeURIComponent(id) + '/commands', body, {
+        headers: this.headers(token),
+      }),
+    );
+  }
+}
+
+// Store only an opaque pointer. Recovery still requires authenticated GET and a matching snapshot.
+export function debugPointer(user: string, team: string, definition: string, id?: string): string {
+  if (!user || !team || !definition) return '';
+  const key = 'runloom.debug.' + JSON.stringify([user, team, definition]);
+  try {
+    if (id !== undefined) {
+      if (id) sessionStorage.setItem(key, id);
+      else sessionStorage.removeItem(key);
+    }
+    return sessionStorage.getItem(key) ?? '';
+  } catch {
+    return '';
   }
 }
