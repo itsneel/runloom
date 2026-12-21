@@ -87,3 +87,23 @@ func TestDebugSessionScopeAndLock(t *testing.T) {
 	require.NoError(t, err)
 	call("GET", "/"+c.in.ID, "a", "", 423)
 }
+
+func TestDebugCapabilitiesAreOptInAndAdminOnly(t *testing.T) {
+	f := newConsumerFixture(t)
+	var response map[string]bool
+	check := func(want bool) {
+		transferCall(t, f, "admin", f.team, "GET", "debug-capabilities", nil, 200, &response)
+		require.Equal(t, want, response["live_http"])
+	}
+	t.Setenv("RUNLOOM_DEBUG_LIVE_HTTP", "false")
+	check(false)
+	t.Setenv("RUNLOOM_DEBUG_LIVE_HTTP", "true")
+	check(true)
+	r := httptest.NewRequestWithContext(t.Context(), "GET", "/", nil)
+	r.Header.Set("X-Runloom-Team", f.team)
+	r.Header.Set("X-Runloom-Actor", "someone")
+	require.False(
+		t,
+		liveAdmin(r.WithContext(context.WithValue(t.Context(), teamRoleKey{}, "editor"))),
+	)
+}

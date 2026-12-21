@@ -731,7 +731,7 @@ export class App implements OnInit, OnDestroy {
     this.changeDetector.markForCheck();
   }
 
-  public ngOnDestroy(): void {
+  private clearDebug(): void {
     this.pins.clear();
     this.debug.dispose();
     this.debug.visible = false;
@@ -741,6 +741,13 @@ export class App implements OnInit, OnDestroy {
     this.nodeTest?.dispose();
     this.nodeTest = undefined;
     this.checks.close();
+    this.pinned = false;
+    this.resumeId = '';
+    this.debug.error = '';
+  }
+
+  public ngOnDestroy(): void {
+    this.clearDebug();
     this.destroyed = true;
     clearTimeout(this.validationTimer);
     this.autosave.dispose();
@@ -831,15 +838,7 @@ export class App implements OnInit, OnDestroy {
     projectId = this.workflowProjectId,
     preserveHistory = false,
   ): void {
-    this.pins.clear();
-    this.debug.dispose();
-    this.debug.visible = false;
-    this.debug.sample = '{}';
-    this.debug.breakpoints = [];
-    this.debug.mode = 'dry_run';
-    this.nodeTest?.dispose();
-    this.nodeTest = undefined;
-    this.checks.close();
+    this.clearDebug();
     this.documentGeneration++;
     this.editor.closeInspector();
     this.autosave.reset();
@@ -1180,17 +1179,21 @@ export class App implements OnInit, OnDestroy {
     );
   }
 
-  public openDebug(): void {
+  public async openDebug(): Promise<void> {
     if (!this.edit.canEditWorkflow || !this.canSaveEditors()) return;
+    if (!this.edit.ownsEdit && !(await this.edit.ensureNewDraftLock())) return;
+    if (this.destroyed || !this.builderOpen || !this.edit.canEditWorkflow) return;
     if (!this.debug.visible) {
       this.debugFocus =
         document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
       this.rememberDebug();
+      if (this.auth.teamAdmin()) void this.debug.capabilities();
       if (!this.debug.state && this.debug.sample === '{}')
         this.debug.sample = this.testRun.runInput || '{}';
     }
     this.debug.visible = true;
     this.debug.collapsed = false;
+    this.changeDetector.markForCheck();
   }
 
   public hideDebug(): void {
@@ -1207,7 +1210,7 @@ export class App implements OnInit, OnDestroy {
   public testSelected(mock: boolean): void {
     const selected = this.debug.selected;
     const location = diagnosticLocation(this.definition, selected?.node_id);
-    if (!location || !selected) {
+    if (!location || !selected || selected.path !== this.debug.state?.id + '/' + selected.node_id) {
       this.debug.error = 'Open the child workflow to test this occurrence in isolation.';
       return;
     }
@@ -1217,8 +1220,8 @@ export class App implements OnInit, OnDestroy {
           0,
           this.debug.path.findIndex((s) => s.id === selected.id),
         )
-        .filter((s) => s.result && !s.stale)
-        .map((s) => [s.node_id, s.override ?? s.result!]),
+        .filter((s) => s.result && !s.stale && s.path === this.debug.state?.id + '/' + s.node_id)
+        .map((s) => [s.node_id, { output: s.override ?? s.result! }]),
     );
     const node = location.steps[location.index];
     this.testNode(node, {
@@ -1291,7 +1294,7 @@ export class App implements OnInit, OnDestroy {
       return;
     }
     test.upstream = JSON.stringify(
-      { ...parseObject(test.upstream), [pin.nodeId]: pin.result },
+      { ...parseObject(test.upstream), [pin.nodeId]: { output: pin.result } },
       null,
       2,
     );
@@ -1308,6 +1311,15 @@ export class App implements OnInit, OnDestroy {
       return;
     }
     if (!test.output || !test.response) return;
+    if (
+      test.selection.occurrence &&
+      (JSON.stringify(parseObject(test.sample)) !==
+        JSON.stringify(parseObject(test.selection.sample)) ||
+        JSON.stringify(parseObject(test.upstream)) !== JSON.stringify(test.selection.steps ?? {}))
+    ) {
+      test.error = 'Reset the sample and upstream values before pinning to this session.';
+      return;
+    }
     const nodeId = test.selection.node.id;
     this.pinned = this.pins.pin(
       {
@@ -2081,6 +2093,10 @@ export class App implements OnInit, OnDestroy {
     });
     this.edit = new WorkflowEditLock(this.api, {
       ...feedback,
+      markForCheck: () => {
+        if (app.edit.editingInterrupted || !app.auth.canEdit()) app.clearDebug();
+        app.changeDetector.markForCheck();
+      },
       get definition() {
         return app.definition;
       },

@@ -316,3 +316,35 @@ errors. After all workers and API replicas are upgraded, set `required` to also 
 or unverified checks for every client. The equivalent service setting is
 `RUNLOOM_DEBUG_PUBLISH_POLICY`. Saved test suites are unavailable until a suite runner is installed.
 Debugging a node with a mock cannot satisfy a mandatory publication check.
+
+### Live debugger access and recovery
+
+Dry run is the default. Use synthetic samples. Temporal retains debug histories according to the
+namespace policy. Treat sample data as retained even after closing the dock. Stop cancels further
+stepping. It cannot undo a request accepted by another system.
+
+1. Upgrade all workers, the Workflows API and Studio before opting in. Set Helm
+   `debugger.liveHTTP: true` or configure `RUNLOOM_DEBUG_LIVE_HTTP=true` on the Workflows API
+   and worker. Workers need an authenticated route to the Workflows service to recheck team
+   administration. Unavailable authorization blocks delivery. To disable, turn off the setting
+   on workers and API. Reconcile unresolved actions before retiring the debug queue.
+2. As a team admin with the edit lock, explicitly choose Hybrid or Live. Hybrid allows synthetic
+   responses alongside real calls. Start, Step, Continue, checks and publication never authorize
+   real effects. Review and confirm a single request. Consent lasts 30 seconds and applies only
+   to one session, revision and first attempt. Only top-level literal HTTPS requests with a
+   single attempt are eligible. Queries, custom headers, credentials, interpolation, private
+   destinations and other integrations are excluded. Response bodies are masked. A real write
+   can change data or incur charges.
+3. If delivery is uncertain, verify the outcome at the destination. A durable marker blocks
+   live sends for that workflow across sessions. After two minutes an admin can use
+   **Reconcile request** and confirm that the outcome was checked. This clears the reviewed
+   marker without sending anything. If disconnected, reopen the workflow in Hybrid mode and
+   inspect Output. Start a fresh session after reconciliation. Never assume a timeout means
+   the provider rejected the request.
+
+The editor sends `authorize` with the exact method, URL and confirmation. The server supplies the
+bound authorization to the worker. The `reconcile` command takes the opaque pending marker ID.
+Stale or premature reconciliation returns 409. A team variable change invalidates further steps.
+Session state is private to the creator and requires the same edit lease. A worker processes
+at most eight evaluation activities concurrently. Session input is bounded to 128 KiB and a
+result to 16 KiB. Sessions expire after 15 minutes idle or an hour total.

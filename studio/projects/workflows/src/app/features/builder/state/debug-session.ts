@@ -1,4 +1,4 @@
-import type { Diagnostic } from './debug-checks';
+import { diagnosticLocation, type Diagnostic } from './debug-checks';
 import type { WorkflowDefinition } from '../../../core/models/workflow.types';
 import type { DebugApi } from '../services/debug-api';
 import { testFields, fieldError } from '../model/test-input';
@@ -23,10 +23,11 @@ export interface Occurrence {
 
 export interface DebugState {
   id: string;
-  mode: 'dry_run' | 'mocked';
+  mode: 'dry_run' | 'mocked' | 'hybrid' | 'live';
   fingerprint: string;
   revision: number;
   status: string;
+  pending_live?: { id: string; node: string; since: string };
   current?: string;
   current_node?: string;
   waiting_for?: 'approval' | 'wait' | 'callback' | 'signal' | 'pause';
@@ -46,6 +47,8 @@ export interface StartRequest {
 
 export interface Command {
   action:
+    | 'reconcile'
+    | 'authorize'
     | 'provide'
     | 'step_into'
     | 'step_over'
@@ -61,7 +64,117 @@ export interface Command {
   value?: unknown;
 }
 
+interface LiveReview {
+  session: string;
+  revision: number;
+  occurrence: string;
+  url: string;
+  method: string;
+  expires: number;
+}
+
+// The server rechecks the actual destination and access at dispatch. Never derive a
+// grant from a mock, a free-form request preview, or a nested node with the same ID.
+export function liveCandidate(
+  definition: WorkflowDefinition,
+  state: DebugState | undefined,
+  occurrence: Occurrence | undefined,
+  enabled: boolean,
+): LiveReview | undefined {
+  if (
+    !enabled ||
+    !state ||
+    !occurrence ||
+    state.pending_live ||
+    !['hybrid', 'live'].includes(state.mode) ||
+    !['paused', 'blocked'].includes(state.status) ||
+    state.current !== occurrence.id ||
+    occurrence.path !== state.id + '/' + occurrence.node_id ||
+    occurrence.type !== 'http' ||
+    occurrence.attempt !== 1 ||
+    occurrence.stale
+  )
+    return;
+  const location = diagnosticLocation(definition, occurrence.node_id);
+  const node = location?.steps[location.index];
+  const http = node?.http;
+  if (
+    !http ||
+    (node?.retry && node.retry.maximum_attempts !== 1) ||
+    Object.keys(http.headers ?? {}).length ||
+    http.unredacted_keys?.length ||
+    http.oauth_connection ||
+    Object.keys(http.secret_headers ?? {}).length ||
+    /[{}$]/.test(http.url) ||
+    JSON.stringify(http).includes('${') ||
+    !['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'].includes(http.method)
+  )
+    return;
+  try {
+    const target = new URL(http.url);
+    if (
+      target.protocol !== 'https:' ||
+      target.username ||
+      target.password ||
+      target.search ||
+      target.hash
+    )
+      return;
+  } catch {
+    return;
+  }
+  return {
+    session: state.id,
+    revision: state.revision,
+    occurrence: occurrence.id,
+    url: http.url,
+    method: http.method,
+    expires: Date.now() + 30_000,
+  };
+}
+
 export class DebugSession {
+  public liveEnabled = false;
+
+  public async capabilities(): Promise<void> {
+    this.liveEnabled = false;
+    const scope = this.scope();
+    if (!scope) return;
+    try {
+      const result = await this.api.capabilities();
+      this.liveEnabled = scope === this.scope() && result?.live_http === true;
+    } catch {
+      this.liveEnabled = false;
+    }
+    this.changed();
+  }
+
+  public async authorize(review: LiveReview, definition: WorkflowDefinition): Promise<void> {
+    const current = liveCandidate(definition, this.state, this.selected, this.liveEnabled);
+    if (
+      !current ||
+      review.expires <= Date.now() ||
+      current.session !== review.session ||
+      current.revision !== review.revision ||
+      current.occurrence !== review.occurrence ||
+      current.url !== review.url ||
+      current.method !== review.method ||
+      this.finding?.severity === 'error'
+    ) {
+      this.error = 'The request or permission changed. Review this action again.';
+      return;
+    }
+    await this.send(
+      'authorize',
+      { method: review.method, url: review.url, confirm: true },
+      review.occurrence,
+    );
+  }
+
+  public get realMode(): boolean {
+    return this.mode === 'hybrid' || this.mode === 'live';
+  }
+
   public state?: DebugState;
   public diagnostics: Diagnostic[] = [];
 
@@ -101,6 +214,13 @@ export class DebugSession {
     return [...entries.values()];
   }
 
+  public get uncertain(): boolean {
+    return (
+      this.state?.status === 'uncertain' ||
+      !!this.state?.history?.some((entry) => entry.status === 'uncertain')
+    );
+  }
+
   public get terminal(): boolean {
     return (
       !!this.state && ['stopped', 'completed', 'expired', 'uncertain'].includes(this.state.status)
@@ -126,6 +246,10 @@ export class DebugSession {
 
   public async start(definition: WorkflowDefinition, resumeId = ''): Promise<void> {
     if (this.busy) return;
+    if (this.uncertain || (this.realMode && !this.liveEnabled)) {
+      this.error = 'Live actions unavailable. Verify access and reconcile any uncertain requests.';
+      return;
+    }
     const input = parseObject(this.sample);
     if (!input) {
       this.error = 'Enter a JSON object for the workflow input.';
@@ -187,7 +311,8 @@ export class DebugSession {
     occurrence = this.state?.current,
   ): Promise<void> {
     const state = this.state;
-    if (!state || this.disconnected || this.busy || this.terminal) return;
+    if (!state || this.disconnected || this.busy || (this.terminal && action !== 'reconcile'))
+      return;
     if (action === 'retry' && (!this.selected?.retryable || this.selected.id !== occurrence))
       return;
     if (action === 'step_over' || action === 'step_into' || action === 'continue') {
@@ -237,7 +362,7 @@ export class DebugSession {
       this.breakpoints = state.breakpoints ?? [];
       this.selected = this.path.find((step) => step.id === state.current) ?? this.path.at(-1);
       this.disconnected = false;
-      this.remember(this.terminal ? '' : state.id);
+      this.remember(this.terminal && !state.pending_live && !this.uncertain ? '' : state.id);
       if (state.status === 'running') this.timer = setTimeout(() => void this.reconnect(), 1000);
     } catch (error) {
       if (generation !== this.generation) return;
@@ -269,6 +394,8 @@ export class DebugSession {
     this.busy = false;
     this.disconnected = false;
     this.state = undefined;
+    this.mode = 'dry_run';
+    this.liveEnabled = false;
     this.selected = undefined;
     this.diagnostics = [];
   }

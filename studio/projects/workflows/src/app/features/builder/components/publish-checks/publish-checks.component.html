@@ -1,4 +1,4 @@
-<dialog #dialog aria-labelledby="checks-title" (cancel)="checks.close()">
+<dialog #dialog aria-labelledby="checks-title" (cancel)="close()">
   <header>
     <span class="symbol"><runloom-icon name="check" /></span>
     <div class="grow">
@@ -8,9 +8,7 @@
     <span role="status" class="badge" [class.danger]="checks.report?.status === 'blocked'">{{
       checks.report?.status || (checks.error ? 'Unavailable' : 'Checking…')
     }}</span>
-    <button type="button" class="plain" aria-label="Close checks" (click)="checks.close()">
-      ×
-    </button>
+    <button type="button" class="plain" aria-label="Close checks" (click)="close()">×</button>
   </header>
   <section aria-live="polite">
     @if (checks.report; as report) {
@@ -47,9 +45,7 @@
                 }
               </div>
               @if (location) {
-                <button type="button" (click)="checks.close(); openNode.emit(location)">
-                  Open node
-                </button>
+                <button type="button" (click)="close(); openNode.emit(location)">Open node</button>
               }
             </article>
           }
@@ -74,14 +70,9 @@
     >
       Check again
     </button>
-    <button type="button" (click)="checks.close(); debug.emit()">Debug workflow</button>
+    <button type="button" (click)="close(); debug.emit()">Debug workflow</button>
     @if (checks.publishing) {
-      <button
-        type="button"
-        class="primary"
-        [disabled]="!checks.canPublish"
-        (click)="checks.approve()"
-      >
+      <button type="button" class="primary" [disabled]="!checks.canPublish" (click)="approve()">
         Publish
       </button>
     }

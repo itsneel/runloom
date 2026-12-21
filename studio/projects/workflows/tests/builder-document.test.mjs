@@ -857,3 +857,83 @@ test('publish is withheld when a saved report is refused or edits supersede the 
     assert.equal(reviewed, true);
   }
 });
+
+test('debugging an unsaved workflow acquires the edit reservation without saving it', async () => {
+  const { app } = builder({ save: async () => assert.fail('debug saved the draft') });
+  app.builderOpen = true;
+  app.definition.name = 'Uncommitted';
+  let attempts = 0;
+  app.edit.ensureNewDraftLock = async () => {
+    attempts++;
+    return false;
+  };
+  await app.openDebug();
+  assert.equal(attempts, 1);
+  assert.equal(app.debug.visible, false);
+  assert.equal(app.definition.name, 'Uncommitted');
+});
+
+test('a lost edit reservation clears restricted debug data and leaves the draft intact', async () => {
+  const { app } = builder({
+    editLock: async () => {
+      throw { status: 423 };
+    },
+  });
+  app.builderOpen = true;
+  app.edit.editingId = app.definition.id;
+  app.edit.editingToken = 'synthetic';
+  app.edit.editUntil = Date.now() + 30_000;
+  app.debug.visible = true;
+  app.debug.state = { id: 'private' };
+  app.debug.sample = '{"amount":100}';
+  app.definition.name = 'Uncommitted';
+  await app.edit.refreshEditLock();
+  assert.equal(app.debug.state, undefined);
+  assert.equal(app.debug.visible, false);
+  assert.equal(app.debug.sample, '{}');
+  assert.equal(app.definition.name, 'Uncommitted');
+});
+
+test('a debugger pin cannot replace an occurrence after changing upstream values', () => {
+  const { app } = builder();
+  app.nodeTest = {
+    selection: {
+      node: { id: 'charge' },
+      sample: '{}',
+      steps: { build: { amount: 10 } },
+      occurrence: 'session/charge#1',
+    },
+    sample: '{}',
+    upstream: '{"build":{"amount":200}}',
+    output: { ok: true },
+    response: { fingerprint: 'one' },
+  };
+  app.pinOutput();
+  assert.equal(app.pinned, false);
+  assert.match(app.nodeTest.error, /Reset/);
+});
+
+test('a downstream test sees steps.charge.output.body.status and never opens a child as a root node', () => {
+  const { app } = builder({});
+  const charge = {
+    id: 's/charge#1',
+    path: 's/charge',
+    node_id: 'charge',
+    status: 'completed',
+    result: { body: { status: 'paid' } },
+  };
+  const next = { id: 's/next#1', path: 's/next', node_id: 'next', status: 'paused' };
+  app.definition.steps = [{ id: 'next', type: 'activity', activity: 'runloom.echo' }];
+  app.debug.state = { id: 's', history: [charge], ready: [next] };
+  app.debug.selected = next;
+  let seen;
+  app.testNode = (_, selection) => {
+    seen = selection;
+  };
+  app.testSelected(false);
+  assert.equal(seen.steps.charge.output.body.status, 'paid');
+  seen = undefined;
+  app.debug.selected = { ...next, path: 's/call/child@2/next' };
+  app.testSelected(true);
+  assert.equal(seen, undefined);
+});

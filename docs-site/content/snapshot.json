@@ -73,7 +73,7 @@
   },
   "docs/studio-api.md": {
     "destination": "content/imported/studio-api.md",
-    "sha256": "327378500e88f73d06cc1d66fd052e23ca74501b8cf7893e7fe6d49bc785cd9e"
+    "sha256": "52e52022123dba33bbabab98d0e4dd82ec12871f251f3357a2b514c5281007fa"
   },
   "docs/workflow-api.md": {
     "destination": "content/imported/workflow-api.md",
@@ -105,7 +105,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "c43d7be29e7a49ae7b20a29ef979cc50432087e07f640a4c69063d6ddef05cb0"
+    "sha256": "6518ba480dcd38a087c1093c75d19048c7df573d4752cf0beffc9425989f217a"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
@@ -213,7 +213,7 @@
   },
   "charts/runloom/values.yaml": {
     "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "06f1ec15ce654683aedf122349282658e23fe32a696e5ef2b75bcce6f89e0adb"
+    "sha256": "26c473d00caa731a029b8e39727019fc94d73626246061c6cf3e9607c474fce6"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
@@ -273,7 +273,7 @@
   },
   "server/workflows/internal/api/server.go": {
     "destination": "content/sources/server/workflows/internal/api/server.go",
-    "sha256": "41bea6e83fb9f9c9984bb72b548019cf4977250813cd6d1e87ec618c33913e37"
+    "sha256": "43432d15b516995c60dd8b6f06cb67793b5d81da458615b54ab9d5134412a913"
   },
   "server/workflows/internal/api/gateway_test.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway_test.go",
