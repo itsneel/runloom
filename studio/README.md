@@ -88,7 +88,7 @@ Browser exit dialogs use browser-controlled wording and require prior user inter
 
 For browser regression checks, start the development servers with `make run-ui` from the repository root, then run `node scripts/unsaved-changes-smoke.mjs`. The script requires Playwright (resolvable as `playwright`, or via `RUNLOOM_PLAYWRIGHT_MODULE` pointing to its module). Set `RUNLOOM_CHROME` for a system Chrome executable and `RUNLOOM_UI_URL` for a non-default development URL. It uses development-only Angular debug APIs and mocked API responses; no backend, real login, or database is required. It covers canceled and confirmed navigation, native exit dialogs, JSON edits, failed saves, and edits made during asynchronous requests. Do not point it at a production build.
 
-The included Docker image builds the application and serves it with Nginx. Nginx proxies `/api` to the `api` container and `/auth` to Keycloak in the repository Compose stack. Hosted Helm uses its configured external identity URL instead.
+The included Docker image builds the application and serves it with Nginx. Nginx proxies `/api` to the `api` container and `/auth` to Keycloak in the repository Compose stack. Compose binds Studio to loopback and retains the local Keycloak admin console. Use a loopback host for the browser URL and keep this development proxy private. Helm mounts [its own configuration](../charts/runloom/README.md#keep-bundled-keycloak-administration-private) for bundled identity or uses the configured external identity URL.
 
 The image runs as UID 101 and listens on port 8080 inside the container. Root Compose publishes it on localhost:4200; the Helm chart supplies the release-specific API upstream through a ConfigMap. See [the deployment guide](../docs/deployment.md).
 

@@ -108,6 +108,16 @@ The bundle starts Keycloak with `start --import-realm`, uses a persistent Postgr
 
 Omitting `keycloak.enabled` preserves the previous choice of bundled identity in development and external identity in hosted deployments. Upgrades in bundled database mode reuse the existing identity PVC and realm. Keycloak skips an already imported realm, so changes to import settings, SMTP or bootstrap passwords must be applied to that realm explicitly. Switching providers requires migrating users, clients and organization identities before directing Studio to the new issuer.
 
+#### Keep bundled Keycloak administration private
+
+Studio exposes the bundled Runloom realm's OpenID Connect sign-in, registration, token, logout, discovery and session endpoints, login actions, identity-provider callbacks, account settings and theme resources. Keycloak still controls which users can register and which account actions they may take. Public requests for the admin console, Admin REST API, master realm, other realms, dynamic client registration and management endpoints return HTTP 404. See the [proxy configuration](templates/configmap.yaml) and [Keycloak proxy guidance](https://www.keycloak.org/server/reverseproxy).
+
+Before upgrading, move administrative automation to a trusted private connection. Auth and the provisioning Job already use the internal service at `http://<fullname>-keycloak:8080/auth`. Keep that service reachable only by trusted workloads. Do not publish its HTTP or management ports. If administrators need a browser console, arrange private access to the configured hostname and realm sign-in routes before removing public access. Only the development setup with a loopback Studio origin, a ClusterIP UI and ingress disabled permits the admin console through a port-forward connected to the UI pod's loopback interface.
+
+Terminate TLS at the trusted edge and set `auth.publicURL` to the exact browser origin, including any nonstandard port. The Studio proxy obtains the forwarded host, scheme and port from this value. It replaces the forwarded client address with its immediate peer, which may be the ingress controller. Apply client-address controls at the trusted edge and keep authorization codes and action tokens out of ingress logs.
+
+On upgrade the configuration checksum triggers a Studio rollout. Wait for all old replicas to exit. From the public origin verify that `/auth/admin/` and `/auth/realms/master/.well-known/openid-configuration` return 404, `/auth/realms/runloom/.well-known/openid-configuration` returns the configured issuer, and Studio sign-in, account settings and logout work. A rollback can reopen administration. Keep equivalent edge restrictions in place during mixed-version operation or rollback. For external Keycloak, the identity operator manages this boundary.
+
 #### Use hosted PostgreSQL for chart-managed Keycloak
 
 To use an existing PostgreSQL service such as Amazon RDS, replace the `keycloak` section in the preceding example. Keep the public URL and provisioner settings. This selects the identity database independently of the Runloom application databases.
