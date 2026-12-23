@@ -10,6 +10,12 @@ import (
 // HostsKey holds the operator-configured JSON array of approved names.
 const HostsKey = "RUNLOOM_PRIVATE_HTTP_HOSTS"
 
+// Credential stores only a team secret reference, never its contents.
+type Credential struct {
+	Method string `json:"method"`
+	Secret string `json:"secret"`
+}
+
 // Protected reserves an exact HTTPS origin even if split DNS currently returns
 // a public address. Neither a stored team flag nor a DNS answer can grant access.
 func Protected(value any) bool {
@@ -27,12 +33,6 @@ func Protected(value any) bool {
 		}
 	}
 	return false
-}
-
-// Credential stores only a team secret reference, never its contents.
-type Credential struct {
-	Method string `json:"method"`
-	Secret string `json:"secret"`
 }
 
 // Valid checks the authentication method and presence of a secret reference.
