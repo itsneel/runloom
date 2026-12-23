@@ -15,6 +15,7 @@ func exerciseDirectory(t *testing.T, r Repository) {
 	if _, err := d.Bind(ctx, owner); err != nil {
 		t.Fatal(err)
 	}
+	enableOpenCreation(t, d.Repo)
 	org, err := d.CreateOrg(ctx, owner, "Example")
 	if err != nil {
 		t.Fatal(err)
@@ -126,6 +127,7 @@ func TestInvitationBindsOnlyCurrentVerifiedEmail(t *testing.T) {
 	if _, err = d.Bind(ctx, old); err != nil {
 		t.Fatal(err)
 	}
+	enableOpenCreation(t, d.Repo)
 	org, err := d.CreateOrg(ctx, owner, "Example")
 	if err != nil {
 		t.Fatal(err)

@@ -180,6 +180,9 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	if err != nil {
 		return nil, err
 	}
+	if config.Value("RUNLOOM_PROVISION_INVITED_USERS") == "true" {
+		mail.PrepareAccount = keycloak.PrepareTeamInvite
+	}
 	mailCtx, stopMail := context.WithCancel(ctx)
 	trust.Register(mailCtx, mux)
 	mailDone := make(chan struct{})

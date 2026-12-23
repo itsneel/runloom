@@ -103,6 +103,8 @@ type State struct {
 
 	IdentityLease *IdentityLease `json:"identity_lease,omitempty"`
 
+	CreationPolicy string `json:"organization_creation_policy,omitempty"`
+
 	MaxChildOrganizations *int `json:"max_child_organizations,omitempty"`
 
 	ChildOrganizationOverrides map[string]int `json:"child_organization_overrides,omitempty"`
@@ -226,23 +228,6 @@ func memberRole(members map[string]Member, user string) string {
 }
 func OrgRole(s State, org, user string) string { return memberRole(s.Orgs[org].Members, user) }
 func IsOrgAdmin(role string) bool              { return role == "owner" || role == "admin" }
-
-// A user may bootstrap their first organization, or create children as a root
-// owner/admin. Membership alone must not grant organization-creation privileges.
-func CanCreateOrganization(s State, user string) bool {
-	if user == "" {
-		return false
-	}
-	hasMembership := false
-	for id := range s.Orgs {
-		role := OrgRole(s, id, user)
-		if IsOrgAdmin(role) && s.Orgs[id].ParentID == "" {
-			return true
-		}
-		hasMembership = hasMembership || role != ""
-	}
-	return !hasMembership
-}
 
 func TeamRole(s State, team, user string) (string, string) {
 	for id, o := range s.Orgs {
@@ -384,16 +369,34 @@ func (d *Directory) CreateOrganization(
 	u User,
 	name, parent string,
 ) (string, error) {
+	return d.CreateStudioOrganization(ctx, u, name, parent, false)
+}
+
+func (d *Directory) CreateStudioOrganization(
+	ctx context.Context,
+	u User,
+	name, parent string,
+	platformSession bool,
+) (string, error) {
 	name, err := cleanName(name)
 	if err != nil {
 		return "", err
 	}
-	id, tid := uuid.NewString(), uuid.NewString()
+	id := uuid.NewString()
 	err = d.Update(ctx, func(s *State) error {
-		if !CanCreateOrganization(*s, u.ID) {
+		policy := OrganizationCreationPolicy(*s)
+		if u.ID == "" || policy == CreationLocked {
 			return ErrForbidden
 		}
-		if parent != "" {
+		if parent == "" {
+			if policy != CreationOpen &&
+				(!platformSession || s.PlatformRoles[u.ID] != PlatformAdmin) {
+				return ErrForbidden
+			}
+			if !availableForRoot(*s, u) {
+				return invalid("a user can belong to only one organization family")
+			}
+		} else {
 			p, ok := s.Orgs[parent]
 			if !ok || !IsOrgAdmin(OrgRole(*s, parent, u.ID)) {
 				return ErrForbidden
@@ -401,32 +404,21 @@ func (d *Directory) CreateOrganization(
 			if p.ParentID != "" {
 				return invalid("child organizations cannot contain another child organization")
 			}
-			count := 0
-			for _, child := range s.Orgs {
-				if child.ParentID == parent {
-					count++
-				}
-			}
-			if count >= OrganizationChildLimit(*s, parent) {
+			if !HasChildCapacity(*s, parent) {
 				return invalid(
-					fmt.Sprintf(
-						"this parent has reached its limit of %d child organizations",
-						OrganizationChildLimit(*s, parent),
-					),
+					fmt.Sprintf("this parent has reached its limit of %d child organizations",
+						OrganizationChildLimit(*s, parent)),
 				)
 			}
 		}
-		s.Orgs[id] = Organization{
-			ID:        id,
-			Name:      name,
-			ParentID:  parent,
-			CreatedBy: u.ID,
-			Members:   map[string]Member{u.Email: {Email: u.Email, UserID: u.ID, Role: "owner"}},
-			Teams: map[string]Team{
-				tid: {ID: tid, Name: "General", Members: map[string]Member{}},
-			},
-		}
-		audit(s, id, u.ID, "organization.created", id)
+		addOrganization(
+			s,
+			id,
+			u.ID,
+			name,
+			parent,
+			Member{Email: u.Email, UserID: u.ID, Role: "owner"},
+		)
 		return nil
 	})
 	return id, err

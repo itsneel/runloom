@@ -29,7 +29,9 @@
         </button>
       }
       <div class="account-links">
-        <button [disabled]="busy || !auth.config" (click)="register()">Create an account</button>
+        @if (accountSettings.selfRegistration()) {
+          <button [disabled]="busy || !auth.config" (click)="register()">Create an account</button>
+        }
         @if (accountSettings.emailRecovery()) {
           <button [disabled]="!auth.config" (click)="auth.forgotPassword()">
             Forgot password?

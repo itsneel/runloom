@@ -65,8 +65,10 @@ try {
   await page.locator('#lastName').fill('Smoke');
   await page.locator('input[type=submit], button[type=submit]').click();
   await page.goto(await emailLink('verif'));
-  await page.getByRole('button', { name: 'Set up organization', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Organization name', exact: true }).waitFor();
+  const field = page.getByRole('textbox', { name: 'Organization name', exact: true });
+  const restricted = page.getByRole('heading', { name: 'Invitation required' });
+  await field.or(restricted).first().waitFor();
+  assert(await field.isVisible(), 'This smoke requires Open creation on a disposable local stack');
   console.log('PASS registration, email verification, and PKCE sign-in');
   await page
     .getByRole('textbox', { name: 'Organization name', exact: true })

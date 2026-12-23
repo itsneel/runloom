@@ -24,6 +24,7 @@ metadata:
 data:
   runloom-realm.json: |
     {{- $realm := .Files.Get "files/runloom-realm.json" | fromJson }}
+    {{- $_ := set $realm "registrationAllowed" (eq (include "runloom.selfRegistration" .) "true") }}
     {{- if not .Values.development.enabled }}
     {{- $_ := set $realm "organizationsEnabled" true }}
     {{- $_ := unset $realm "smtpServer" }}

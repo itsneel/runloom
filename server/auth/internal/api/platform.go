@@ -25,6 +25,7 @@ type ServiceStatus struct {
 func (g *Gateway) registerPlatformRoutes() {
 	g.management.HandleFunc("GET /api/v1/platform/me", g.platformMe)
 	g.management.HandleFunc("GET /api/v1/platform/organizations", g.platformOrganizations)
+	g.management.HandleFunc("POST /api/v1/platform/organizations", g.provisionOrganization)
 	g.management.HandleFunc("GET /api/v1/platform/staff", g.platformStaff)
 	g.management.HandleFunc("PUT /api/v1/platform/staff", g.platformSetRole)
 	g.management.HandleFunc("GET /api/v1/platform/audit", g.platformAudit)

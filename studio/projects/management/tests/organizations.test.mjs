@@ -13,11 +13,11 @@ const compiled = ts.transpileModule(source, {
 const exports = {};
 runInNewContext(compiled, { exports });
 
-function fixture({ allowed = true, role = 'owner', request } = {}) {
+function fixture({ allowed = true, role = 'owner', unassigned = false, request } = {}) {
   const calls = [],
     org = { id: 'root', name: 'Root', role };
   const state = new exports.OrganizationWorkspace({
-    organization: () => org,
+    organization: () => (unassigned ? undefined : org),
     request: async (path, body, method) => {
       calls.push([path, body, method]);
       if (request) return request(path, body, method);
@@ -103,4 +103,14 @@ test('existing members default to their parent and cannot submit an independent 
   await state.create();
   assert.match(state.error, /Select a parent/);
   assert.ok(!calls.some((call) => call[0] === '/api/v1/studio/orgs'));
+});
+
+test('invitation required only after an unassigned user receives a creation denial', async () => {
+  const { state } = fixture({ allowed: false, role: 'member' });
+  assert.equal(state.invitationRequired, false);
+  await state.load();
+  assert.equal(state.invitationRequired, false);
+  const denied = fixture({ allowed: false, unassigned: true }).state;
+  await denied.load();
+  assert.equal(denied.invitationRequired, true);
 });

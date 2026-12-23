@@ -73,8 +73,8 @@
       "operationId": "createOrganization",
       "tags": ["Teams"],
       "summary": "Create organization",
-      "description": "Required access: organization owner/admin, or verified human with no organization memberships. Creates a Keycloak-backed organization with a General team. Omit parent_id for an independent root, or specify a root organization the caller owns/administers. Only one child level is allowed. Child limits default to two per parent and can be configured by platform admins up to ten. Keycloak administrators can override Runloom constraints. Membership and org roles do not inherit. Users with only member roles receive 403.",
-      "x-required-role": "organization owner/admin, or verified human with no organization memberships",
+      "description": "Creates an organization with a General team. Restricted (default) allows independent roots only for platform administrators with platform authentication. Open allows a verified user to create a first independent root. Root creation requires no memberships or pending invitations. Both modes allow a parent owner or administrator to add a child using parent_id, subject to the effective limit. Locked blocks all creation. Membership and organization roles do not inherit.",
+      "x-required-role": "verified user eligible under the organization creation policy",
       "parameters": [],
       "responses": {
         "201": {
@@ -174,7 +174,20 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "additionalProperties": true
+                "properties": {
+                  "creation_policy": { "type": "string", "enum": ["open", "restricted", "locked"] },
+                  "can_create": { "type": "boolean" },
+                  "can_create_root": { "type": "boolean" },
+                  "max_children": { "type": "integer", "minimum": 0, "maximum": 10 },
+                  "parents": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+                    }
+                  }
+                },
+                "additionalProperties": false
               }
             }
           }

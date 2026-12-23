@@ -276,7 +276,9 @@ func (g *Gateway) createOrg(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, err)
 		return
 	}
-	id, err := g.Directory.CreateOrganization(r.Context(), principal(r), b.Name, b.ParentID)
+	id, err := g.Directory.CreateStudioOrganization(
+		r.Context(), principal(r), b.Name, b.ParentID, b.ParentID == "" && g.platformSession(r),
+	)
 	if err != nil {
 		accessError(w, err)
 		return

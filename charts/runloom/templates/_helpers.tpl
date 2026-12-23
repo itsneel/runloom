@@ -54,12 +54,20 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
 {{- if dig "enabled" .Values.development.enabled (.Values.keycloak | default dict) -}}true{{- end -}}
 {{- end -}}
 
+{{- define "runloom.selfRegistration" -}}
+{{- $enabled := .Values.auth.selfRegistrationEnabled -}}
+{{- if eq $enabled nil -}}
+  {{- $enabled = and .Values.development.enabled (not (empty (include "runloom.bundledKeycloak" .))) -}}
+{{- end -}}
+{{- $enabled -}}
+{{- end -}}
+
 {{- define "runloom.accountSettings" -}}
 {{- $recovery := .Values.auth.passwordRecoveryEnabled -}}
 {{- if eq $recovery nil -}}
   {{- $recovery = and (not (empty (include "runloom.bundledKeycloak" .))) (or .Values.development.enabled (not (empty .Values.email.host))) -}}
 {{- end -}}
-{{- dict "emailRecovery" $recovery | toJson -}}
+{{- dict "emailRecovery" $recovery "selfRegistration" (eq (include "runloom.selfRegistration" .) "true") | toJson -}}
 {{- end -}}
 
 {{- define "runloom.consumerApiSettings" -}}

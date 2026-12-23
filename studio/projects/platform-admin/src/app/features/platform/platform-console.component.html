@@ -108,13 +108,29 @@
             @if (section() === 'organizations') {
               @if (access.can('platform.organizations.configure') && state.organizationSettings()) {
                 <section class="panel">
-                  <h2>Default organization creation policy</h2>
+                  <h2>Organization creation policy</h2>
                   <p>
-                    Applies to parents without an organization override. Choose 0–10 children per
-                    parent. Child organizations cannot contain another child. Keycloak
-                    administrators can override this Runloom policy.
+                    Restricted lets only platform administrators create independent organizations.
+                    Open lets any verified user without a membership or invitation create their
+                    first organization. Both let parent owners and administrators add children.
+                    Locked stops all organization creation in Runloom.
+                  </p>
+                  <p>
+                    The default child limit applies to parents without an override. Existing
+                    organizations are preserved.
                   </p>
                   <form (ngSubmit)="saveOrganizationSettings()" class="toolbar">
+                    <label
+                      >Creation policy<select
+                        name="creationPolicy"
+                        [(ngModel)]="creationPolicy"
+                        [disabled]="saving() || state.busy()"
+                      >
+                        <option value="restricted">Restricted</option>
+                        <option value="open">Open</option>
+                        <option value="locked">Locked</option>
+                      </select></label
+                    >
                     <label
                       >Maximum children per parent<input
                         aria-label="Maximum child organizations"
@@ -127,10 +143,54 @@
                         [disabled]="saving() || state.busy()"
                     /></label>
                     <button type="submit" [disabled]="saving() || state.busy()">
-                      Save organization limit
+                      Save organization policy
                     </button>
                   </form>
                 </section>
+                @if (
+                  state.organizationSettings()?.creation_policy &&
+                  state.organizationSettings()?.creation_policy !== 'locked'
+                ) {
+                  <section class="panel">
+                    <h2>Create an independent organization</h2>
+                    <p>
+                      Choose someone who has signed in to Studio and has no memberships or pending
+                      invitations. They receive ownership when they return with this verified email.
+                      Creating an organization for someone else gives you no access to it.
+                    </p>
+                    <form
+                      (ngSubmit)="provision.valid && provisionOrganization()"
+                      #provision="ngForm"
+                      class="toolbar"
+                    >
+                      <label
+                        >Organization name<input
+                          name="organizationName"
+                          [(ngModel)]="organizationName"
+                          required
+                          maxlength="120"
+                          pattern=".*\S.*"
+                          [disabled]="saving() || state.busy()"
+                      /></label>
+                      <label
+                        >Owner email<input
+                          name="ownerEmail"
+                          type="email"
+                          email
+                          required
+                          [(ngModel)]="ownerEmail"
+                          [disabled]="saving() || state.busy()"
+                      /></label>
+                      <button
+                        class="primary"
+                        type="submit"
+                        [disabled]="saving() || state.busy() || !provision.valid"
+                      >
+                        Create organization
+                      </button>
+                    </form>
+                  </section>
+                }
               }
               <section class="panel">
                 <h2>Organization directory</h2>

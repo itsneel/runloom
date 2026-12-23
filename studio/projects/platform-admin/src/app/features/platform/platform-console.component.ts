@@ -3,7 +3,7 @@ import { Component, DestroyRef, ElementRef, ViewChild, inject, Input, signal } f
 import { FormsModule } from '@angular/forms';
 import { AuthService, Notice } from '@runloom/studio-platform';
 import { PlatformAccess } from '../../core/api/platform-access.service';
-import { PlatformApi } from './services/platform-api';
+import { OrganizationSettings, PlatformApi } from './services/platform-api';
 import { PlatformConsoleState } from './state/platform-console';
 import { OrganizationLimit } from './components/organization-limit/organization-limit.component';
 import { SystemWorkflows } from './components/system-workflows/system-workflows.component';
@@ -51,6 +51,9 @@ export class PlatformConsole {
   public role = 'platform_staff';
   public reason = '';
   public maxChildren = 2;
+  public creationPolicy: OrganizationSettings['creation_policy'] = 'restricted';
+  public organizationName = '';
+  public ownerEmail = '';
   private generation = 0;
   public readonly sections = [
     { id: 'health', label: 'System health', permission: 'platform.health.read', icon: 'monitor' },
@@ -104,8 +107,11 @@ export class PlatformConsole {
           offset,
           this.access.can('platform.organizations.configure'),
         );
-        if (generation === this.generation && this.state.organizationSettings())
-          this.maxChildren = this.state.organizationSettings()!.max_children;
+        const settings = this.state.organizationSettings();
+        if (generation === this.generation && settings) {
+          this.maxChildren = settings.max_children;
+          this.creationPolicy = settings.creation_policy;
+        }
       } else this.state.clear();
     } catch (error) {
       if (generation === this.generation) {
@@ -143,10 +149,37 @@ export class PlatformConsole {
     try {
       if (!Number.isInteger(this.maxChildren) || this.maxChildren < 0 || this.maxChildren > 10)
         throw new Error('Choose a whole number from 0 to 10 children per parent.');
-      const settings = await this.api.organizationSettings(this.maxChildren);
+      const settings = await this.api.organizationSettings({
+        max_children: this.maxChildren,
+        creation_policy: this.creationPolicy,
+      });
       this.state.organizationSettings.set(settings);
-      this.state.notice.set('Platform default saved. Organization overrides are preserved.');
+      this.state.notice.set('Organization policy saved. Organization overrides are preserved.');
       await this.refresh(this.state.offset());
+    } catch (error) {
+      this.state.error.set((error as Error).message);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  public async provisionOrganization(): Promise<void> {
+    if (
+      this.saving() ||
+      !this.access.can('platform.organizations.configure') ||
+      !this.state.organizationSettings() ||
+      this.state.organizationSettings()?.creation_policy === 'locked'
+    )
+      return;
+    this.saving.set(true);
+    this.state.error.set('');
+    this.state.notice.set('');
+    try {
+      await this.api.provisionOrganization(this.organizationName.trim(), this.ownerEmail.trim());
+      this.organizationName = '';
+      this.ownerEmail = '';
+      this.state.notice.set('Organization created. The owner can refresh Studio to see it.');
+      await this.refresh();
     } catch (error) {
       this.state.error.set((error as Error).message);
     } finally {

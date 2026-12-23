@@ -100,6 +100,10 @@ func TestOrganizationLimitRequiresPlatformAdministrator(t *testing.T) {
 func TestOrganizationCreationOptionsStayWithinSelectedFamily(t *testing.T) {
 	g := membershipGateway(t)
 	u := access.User{ID: "owner", Email: "owner@example.test"}
+	require.NoError(t, g.Directory.Update(t.Context(), func(s *access.State) error {
+		s.CreationPolicy = access.CreationOpen
+		return nil
+	}))
 	unrelated, err := g.Directory.CreateOrganization(
 		t.Context(),
 		access.User{ID: "new-user", Email: "new-user@example.test"},
@@ -178,5 +182,5 @@ func TestCrossFamilyInvitationsRejected(t *testing.T) {
 	require.NotContains(t, response.Body.String(), "other-org")
 	response = rosterRequest(g, "new-user", "GET", "/api/v1/studio/orgs/creation", "")
 	require.Equal(t, 200, response.Code)
-	require.Contains(t, response.Body.String(), `"can_create_root":true`)
+	require.Contains(t, response.Body.String(), `"can_create_root":false`)
 }

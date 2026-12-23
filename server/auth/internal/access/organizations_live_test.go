@@ -128,6 +128,7 @@ func TestKeycloakOrganizationDirectoryLive(t *testing.T) {
 			legacy := &Directory{Repo: base}
 			_, err = legacy.Bind(ctx, owner)
 			require.NoError(t, err)
+			enableOpenCreation(t, legacy.Repo)
 			root, err := legacy.CreateOrg(ctx, owner, prefix+" root")
 			require.NoError(t, err)
 			require.NoError(
@@ -206,9 +207,9 @@ func TestKeycloakOrganizationDirectoryLive(t *testing.T) {
 			state, _, err = d.Repo.Read(ctx)
 			require.NoError(t, err)
 			require.Equal(t, nativeOrg.Name, state.Orgs[root].Name)
-			require.ErrorIs(t, d.SetChildOrganizationLimit(ctx, member, 10), ErrForbidden)
-			require.Error(t, d.SetChildOrganizationLimit(ctx, owner, 11))
-			require.NoError(t, d.SetChildOrganizationLimit(ctx, owner, 10))
+			require.ErrorIs(t, d.SetOrganizationSettings(ctx, member, 10, nil), ErrForbidden)
+			require.Error(t, d.SetOrganizationSettings(ctx, owner, 11, nil))
+			require.NoError(t, d.SetOrganizationSettings(ctx, owner, 10, nil))
 			for i := 2; i < 10; i++ {
 				_, err = d.CreateOrganization(
 					ctx,
@@ -220,7 +221,7 @@ func TestKeycloakOrganizationDirectoryLive(t *testing.T) {
 			}
 			_, err = d.CreateOrganization(ctx, owner, prefix+" eleventh child", root)
 			require.ErrorContains(t, err, "limit", "Ten children plus the parent are allowed")
-			require.NoError(t, d.SetChildOrganizationLimit(ctx, owner, 1))
+			require.NoError(t, d.SetOrganizationSettings(ctx, owner, 1, nil))
 			state, _, err = d.Repo.Read(ctx)
 			require.NoError(t, err)
 			hierarchy, err = Hierarchy(state, owner.ID, root)
@@ -259,7 +260,7 @@ func TestKeycloakOrganizationDirectoryLive(t *testing.T) {
 				"one organization family",
 			)
 			require.NoError(t, d.SetOrganizationChildLimit(ctx, owner, other, &three))
-			require.NoError(t, d.SetChildOrganizationLimit(ctx, owner, 0))
+			require.NoError(t, d.SetOrganizationSettings(ctx, owner, 0, nil))
 			for i := 0; i < 3; i++ {
 				_, e = d.CreateOrganization(
 					ctx,
