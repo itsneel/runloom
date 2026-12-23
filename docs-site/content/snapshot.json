@@ -189,11 +189,11 @@
   },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "8ee982c823e8a31d70f475b2d978771eab4abdc65189bea392f94d4036c3676c"
+    "sha256": "c25ef3238bbe1f2958d9b15160453df8bc849d8c4dc444cd1af0e652c3056d35"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
-    "sha256": "867c13190065074573b3fae69135a28e6652599356ad90d8d0d4619c8a994c0d"
+    "sha256": "28d1178c154c4749632bcaa9df1d066c9c38b60f638956be00a63bc70f6f2b07"
   },
   "docs/helm-values.md": {
     "destination": "content/sources/docs/helm-values.md",
@@ -213,7 +213,7 @@
   },
   "charts/runloom/values.yaml": {
     "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "0c51c7edfde44625c20078c8b1e55e26eb77ac943b62fea7288e47c72bf0fd70"
+    "sha256": "8c8594dca242ad6db24be1eee823facd39d3e31e5e137a8cd1ce14d6bd345d04"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
