@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -23,7 +24,6 @@ type ServiceStatus struct {
 }
 
 func (g *Gateway) registerPlatformRoutes() {
-	g.management.HandleFunc("GET /api/v1/platform/me", g.platformMe)
 	g.management.HandleFunc("GET /api/v1/platform/organizations", g.platformOrganizations)
 	g.management.HandleFunc("POST /api/v1/platform/organizations", g.provisionOrganization)
 	g.management.HandleFunc("GET /api/v1/platform/staff", g.platformStaff)
@@ -66,29 +66,52 @@ func (g *Gateway) platformState(
 	return s, true
 }
 
-// Studio requests its platform identity at sign-in. Discovery is available
-// without step-up, but creating an assignment requires full platform assurance.
-func (g *Gateway) tryPlatformBootstrap(ctx context.Context, token string, user access.User) error {
-	if g.PlatformVerifier == nil || g.HasBootstrapRole == nil {
-		return nil
+func (g *Gateway) platformAuthenticated(ctx context.Context, token, subject string) bool {
+	if g.PlatformVerifier == nil {
+		return false
 	}
 	verified, err := g.PlatformVerifier.Verify(ctx, token)
-	if err != nil || verified.ID != user.ID {
-		return nil
-	}
-	mapped, err := g.HasBootstrapRole(ctx, user.ID, g.Config.ClientID)
-	if err != nil || !mapped {
-		return err
-	}
-	return g.Directory.BootstrapMappedPlatformAdmin(ctx, user)
+	return err == nil && verified.ID == subject
 }
 
-func (g *Gateway) platformMe(w http.ResponseWriter, r *http.Request) {
-	s, ok := g.platformState(w, r, "")
-	if !ok {
+// Discovery may offer MFA to the directly mapped first administrator. Only a
+// fresh, independently verified token can create an assignment or use it.
+func (g *Gateway) platformMe(
+	ctx context.Context, w http.ResponseWriter, token string, user access.User, s access.State,
+) {
+	role := s.PlatformRoles[user.ID]
+	mapped := false
+	var err error
+	if s.KeycloakBootstrapOpen() && g.HasBootstrapRole != nil && g.PlatformVerifier != nil {
+		mapped, err = g.HasBootstrapRole(ctx, user.ID, g.Config.ClientID)
+		if err != nil {
+			writeError(w, 503, fmt.Errorf("platform setup unavailable"))
+			return
+		}
+	}
+	if (role != "" || mapped) && !g.platformAuthenticated(ctx, token, user.ID) {
+		writeJSON(w, 200, map[string]any{
+			"role": role, "permissions": []string{}, "step_up_acr": access.PlatformACR(),
+		})
 		return
 	}
-	role := s.PlatformRoles[principal(r).ID]
+	if mapped {
+		if err = g.Directory.BootstrapMappedPlatformAdmin(ctx, user); err != nil {
+			if errors.Is(err, access.ErrForbidden) {
+				accessError(w, err)
+				return
+			}
+			writeError(w, 503, fmt.Errorf("platform setup unavailable"))
+			return
+		}
+		// A concurrent bootstrap may have won the assignment.
+		s, _, err = g.Directory.Repo.Module("identity").ReadOwned(ctx)
+		if err != nil {
+			writeError(w, 503, fmt.Errorf("directory unavailable"))
+			return
+		}
+		role = s.PlatformRoles[user.ID]
+	}
 	writeJSON(w, 200, map[string]any{"role": role, "permissions": access.PlatformPermissions(role)})
 }
 

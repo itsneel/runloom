@@ -3,6 +3,7 @@ import { AuthService } from '@runloom/studio-platform';
 
 export interface PlatformIdentity {
   role: string;
+  step_up_acr?: string;
   permissions: string[];
 }
 

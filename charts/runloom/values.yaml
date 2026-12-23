@@ -201,7 +201,9 @@ images:
     pullPolicy: IfNotPresent
 
 platformAccess:
-  requiredACR: ""
+  # Disable only for operator-managed browser flows. API verification remains mandatory.
+  manageBrowserFlow: true
+  requiredACR: "2"
   maxAuthAge: "15m"
 
 api:

@@ -31,6 +31,7 @@ func TestKeycloakBootstrapOnlyAtVerifiedPlatformDiscovery(t *testing.T) {
 		require.NoError(t, json.Unmarshal(res.Body.Bytes(), &result))
 		return result.Role
 	}
+	g.PlatformVerifier = nil
 	require.Empty(t, discover(), "missing platform verifier")
 	g.PlatformVerifier = rosterVerifier{}
 	require.Empty(t, discover(), "missing or stale MFA")
@@ -40,7 +41,7 @@ func TestKeycloakBootstrapOnlyAtVerifiedPlatformDiscovery(t *testing.T) {
 	require.Equal(t, 401, rosterRequest(g, "machine", "GET", platformMePath, "").Code)
 	require.Equal(t, 200, rosterRequest(g, "org-admin", "GET", "/api/v1/studio/me", "").Code)
 	require.Equal(t, 403, rosterRequest(g, "org-admin", "GET", "/api/v1/platform/staff", "").Code)
-	require.Zero(t, lookupCount)
+	require.Equal(t, 2, lookupCount, "discover mapped candidates before enrollment")
 
 	before, _, err := g.Directory.Repo.ReadOwned(t.Context())
 	require.NoError(t, err)
@@ -78,7 +79,7 @@ func TestKeycloakBootstrapOnlyAtVerifiedPlatformDiscovery(t *testing.T) {
 		),
 	)
 	require.Empty(t, discover(), "continued Keycloak mapping must not restore access")
-	require.Equal(t, 1, lookupCount)
+	require.Equal(t, 3, lookupCount)
 }
 
 func TestKeycloakBootstrapDeniesSpoofingAndLookupErrors(t *testing.T) {
@@ -177,4 +178,46 @@ func TestConcurrentKeycloakBootstrapGrantsOneAdministrator(t *testing.T) {
 	require.Len(t, state.PlatformRoles, 1)
 	require.Len(t, state.PlatformEvents, 1)
 	require.Equal(t, access.PlatformAdmin, state.PlatformRoles[state.PlatformEvents[0].Target])
+}
+
+func TestPlatformRequiresSameSubjectAndMFAForExistingAssignments(t *testing.T) {
+	g := membershipGateway(t)
+	require.NoError(t, g.Directory.BootstrapPlatformAdmin(t.Context(), access.User{ID: "owner"}))
+	for _, verifier := range []access.Verifier{
+		nil, rosterVerifier{}, rosterVerifier{"owner": {ID: "viewer"}},
+	} {
+		g.PlatformVerifier = verifier
+		discovery := rosterRequest(g, "owner", "GET", platformMePath, "")
+		require.Equal(t, 200, discovery.Code)
+		require.JSONEq(
+			t,
+			`{"role":"platform_admin","permissions":[],"step_up_acr":"2"}`,
+			discovery.Body.String(),
+		)
+		require.Equal(t, 403, rosterRequest(g, "owner", "GET", "/api/v1/platform/staff", "").Code)
+		require.Equal(t, 200, rosterRequest(g, "owner", "GET", "/api/v1/studio/me", "").Code)
+	}
+	g.PlatformVerifier = g.Verifier
+	require.Equal(t, 200, rosterRequest(g, "owner", "GET", "/api/v1/platform/staff", "").Code)
+}
+
+func TestPlatformBootstrapOffersStepUpWithoutGrant(t *testing.T) {
+	t.Setenv("RUNLOOM_PLATFORM_REQUIRED_ACR", "external-mfa")
+	g := membershipGateway(t)
+	g.PlatformVerifier = rosterVerifier{}
+	g.HasBootstrapRole = func(_ context.Context, id, _ string) (bool, error) {
+		return id == "owner", nil
+	}
+	discovery := rosterRequest(g, "owner", "GET", platformMePath, "")
+	require.JSONEq(
+		t,
+		`{"role":"","permissions":[],"step_up_acr":"external-mfa"}`,
+		discovery.Body.String(),
+	)
+	other := rosterRequest(g, "viewer", "GET", platformMePath, "")
+	require.JSONEq(t, `{"role":"","permissions":[]}`, other.Body.String())
+	state, _, err := g.Directory.Repo.ReadOwned(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, state.PlatformRoles)
+	require.Empty(t, state.PlatformEvents)
 }

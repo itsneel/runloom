@@ -57,7 +57,7 @@
   },
   "docs/platform-administration.md": {
     "destination": "content/imported/platform-administration.md",
-    "sha256": "021d594bd38d31d7a69b6ec901a5100b1074b24809284399ba475514b04c20de"
+    "sha256": "f8679ea39f6409cc02197bbaf0b1563d58c9321301e297d6955bad812e052f04"
   },
   "docs/api.md": {
     "destination": "content/imported/api.md",
@@ -81,7 +81,7 @@
   },
   "docs/deployment.md": {
     "destination": "content/imported/deployment.md",
-    "sha256": "997635f2374a92f28f1dba5c384106c1ce2e45e2a2ac086814df38066591847b"
+    "sha256": "a3e477d59ca9fb6a68ce8b937567cb1a063036005d6240bceb7e8a88fb7b0953"
   },
   "docs/local-development.md": {
     "destination": "content/imported/local-development.md",
@@ -113,7 +113,7 @@
   },
   "server/auth/internal/api/platform.openapi.json": {
     "destination": "content/contracts/platform.json",
-    "sha256": "9a5e871912a52b1f1d871d0b23ab08967fb801a00621fe78608954edf7595fd9"
+    "sha256": "cdfc153496c2f54ad22688d017fd4bf0176a255384c43449e678d02dcc389392"
   },
   "spec/workflow.schema.json": {
     "destination": "content/contracts/workflow.schema.json",
@@ -189,7 +189,7 @@
   },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "c6d7623e27d525f305ceba3bfb5a3c778139a39e3dfe1cf47df19e728d2ad5ee"
+    "sha256": "defe65ea6b97913065a9e0db9351bcc71318bae0b70e548ab9855532e28efc7c"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
@@ -213,7 +213,7 @@
   },
   "charts/runloom/values.yaml": {
     "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "3433586b48962d33a8ff1699bb413b4d869c07ac8931c655f0f6537c1c63a7da"
+    "sha256": "21dfcf37f71fe553017736b01e585d8f2a573d6bab075d0ed2a9bfd6c6f0b607"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
@@ -237,7 +237,7 @@
   },
   "server/api-docs/platform-spec.mjs": {
     "destination": "content/sources/server/api-docs/platform-spec.mjs",
-    "sha256": "76e3733302b02c3fb1c6d6da5ae0aee981bf6c7c1347d7e3fd8a5975d381ef40"
+    "sha256": "8429fdf2ad592e501bbd3e481c5458f5c868c282aa4b7340b9ca86e6872586f6"
   },
   "server/api-docs/studio/paths/organizations.json": {
     "destination": "content/sources/server/api-docs/studio/paths/organizations.json",
@@ -261,7 +261,7 @@
   },
   "server/workflows/internal/api/gateway.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway.go",
-    "sha256": "35aba5205bb366d28b352722d0c6b52f35494da344c4642d298cc487c75be4ea"
+    "sha256": "384329d114af917f688b392d563dd245bb3392615328b39abcb2a19a786b3f86"
   },
   "server/auth/internal/api/service_accounts.go": {
     "destination": "content/sources/server/auth/internal/api/service_accounts.go",

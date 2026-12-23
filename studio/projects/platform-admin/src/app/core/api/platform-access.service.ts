@@ -1,8 +1,10 @@
 import { inject, Injectable, signal } from '@angular/core';
+import Keycloak from 'keycloak-js';
 import { AuthService } from '@runloom/studio-platform';
 
 export interface PlatformIdentity {
   role: string;
+  step_up_acr?: string;
   permissions: string[];
 }
 
@@ -20,6 +22,20 @@ export class PlatformAccess {
       this.identity.set({ role: '', permissions: [] });
       throw error;
     }
+  }
+
+  public async verify(): Promise<void> {
+    const acr = this.identity().step_up_acr;
+    if (!acr || !this.auth.config) throw new Error('Reload the platform console and try again.');
+    // Start a redirect only. Host's normal startup handles the callback and
+    // redeems the shared Keycloak state, nonce and PKCE verifier.
+    const client = new Keycloak(this.auth.config);
+    await client.init({ pkceMethod: 'S256', checkLoginIframe: false, responseMode: 'query' });
+    await client.login({
+      redirectUri: window.location.origin + window.location.pathname,
+      prompt: 'login',
+      acr: { essential: true, values: [acr] },
+    });
   }
 
   public can(permission: string): boolean {

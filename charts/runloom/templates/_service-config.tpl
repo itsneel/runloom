@@ -87,6 +87,14 @@
 {{- $_ := set $c "RUNLOOM_AUTH_URL" (printf "http://%s-auth:8080" (include "runloom.fullname" $)) -}}
 {{- $_ := set $c "RUNLOOM_WORKFLOWS_URL" (printf "http://%s-workflows:8080" (include "runloom.fullname" $)) -}}
 {{- $_ := set $c "RUNLOOM_MANAGEMENT_URL" (printf "http://%s-management:8080" (include "runloom.fullname" $)) -}}
+{{- if has $component (list "auth" "workflows") -}}
+{{- $acr := default "2" $.Values.platformAccess.requiredACR -}}
+{{- if or (has $acr (list "0" "1")) (and (include "runloom.bundledKeycloak" $) (dig "manageBrowserFlow" true $.Values.platformAccess) (ne $acr "2")) -}}
+{{- fail "platformAccess.requiredACR must require MFA. Bundled Keycloak uses level 2." -}}
+{{- end -}}
+{{- $_ := set $c "RUNLOOM_PLATFORM_REQUIRED_ACR" $acr -}}
+{{- $_ := set $c "RUNLOOM_PLATFORM_MAX_AUTH_AGE" $.Values.platformAccess.maxAuthAge -}}
+{{- end -}}
 {{- if eq $component "auth" -}}
 {{- if and (include "runloom.bundledKeycloak" $) (eq (include "runloom.selfRegistration" $) "false") -}}
 {{- $_ := set $c "RUNLOOM_PROVISION_INVITED_USERS" "true" -}}
@@ -95,9 +103,6 @@
 {{- $c = mergeOverwrite $c (fromYaml (include "runloom.smtpConfig" $)) -}}
 {{- $_ := set $c "RUNLOOM_STUDIO_PUBLIC_URL" $.Values.auth.publicURL -}}
 {{- end -}}
-{{- $_ := set $c "RUNLOOM_PLATFORM_ALLOW_PASSWORD_ONLY" (toString $.Values.development.enabled) -}}
-{{- $_ := set $c "RUNLOOM_PLATFORM_REQUIRED_ACR" $.Values.platformAccess.requiredACR -}}
-{{- $_ := set $c "RUNLOOM_PLATFORM_MAX_AUTH_AGE" $.Values.platformAccess.maxAuthAge -}}
 {{- $_ := set $c "RUNLOOM_GATEWAY_URL" (printf "http://%s-api:8080" (include "runloom.fullname" $)) -}}
 {{- $_ := set $c "RUNLOOM_WORKER_URL" (printf "http://%s-worker:8081" (include "runloom.fullname" $)) -}}
 {{- if $.Values.assistant.enabled -}}

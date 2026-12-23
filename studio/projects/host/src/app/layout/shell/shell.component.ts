@@ -182,7 +182,8 @@ export class Shell implements OnInit {
   private readonly reviewMembership = signal<{ user: string; team: string } | undefined>(undefined);
 
   public get showPlatformResource(): boolean {
-    return this.auth.orgAdmin() || !!this.platformAccess.identity().role;
+    const identity = this.platformAccess.identity();
+    return this.auth.orgAdmin() || !!identity.role || !!identity.step_up_acr;
   }
 
   private get reviewAdmin(): boolean {
@@ -427,6 +428,7 @@ export class Shell implements OnInit {
           this.location.path(),
           identity?.role || '',
           this.auth.organizations().length > 0,
+          !!identity?.step_up_acr,
         );
         if (landing) this.location.replaceState(landing);
       }
