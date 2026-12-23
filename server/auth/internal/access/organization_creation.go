@@ -7,13 +7,14 @@ import (
 	"github.com/google/uuid"
 )
 
+// Organization creation policies control independent roots and child organizations.
 const (
 	CreationOpen       = "open"
 	CreationRestricted = "restricted"
 	CreationLocked     = "locked"
 )
 
-// Missing settings on new and upgraded installations have identical behavior.
+// OrganizationCreationPolicy defaults to restricted on new and upgraded installations.
 // Treat an unrecognized stored policy as locked until an administrator repairs it.
 func OrganizationCreationPolicy(s State) string {
 	switch s.CreationPolicy {
@@ -26,6 +27,7 @@ func OrganizationCreationPolicy(s State) string {
 	}
 }
 
+// HasChildCapacity reports whether another child fits under the effective limit.
 func HasChildCapacity(s State, parent string) bool {
 	remaining := OrganizationChildLimit(s, parent)
 	for _, child := range s.Orgs {
@@ -51,6 +53,7 @@ func addOrganization(s *State, id, actor, name, parent string, owner Member) {
 	audit(s, id, actor, "organization.created", id)
 }
 
+// ProvisionOrganization lets a platform administrator create a root for an existing user.
 func (d *Directory) ProvisionOrganization(
 	ctx context.Context, actor User, name, ownerEmail string,
 ) (string, error) {
