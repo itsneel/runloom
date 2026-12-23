@@ -47,7 +47,18 @@
               (dismissed)="state.notice.set('')"
             />
           }
-          @if (!allowed()) {
+          @if (access.identity().step_up_acr) {
+            <section class="panel">
+              <h2>Verify your identity</h2>
+              <p>
+                Platform access requires a recent sign-in with a second factor. Follow the prompts
+                to set up an authenticator if this is your first time.
+              </p>
+              <button type="button" class="primary" [disabled]="saving()" (click)="verify()">
+                Verify with Keycloak
+              </button>
+            </section>
+          } @else if (!allowed()) {
             <section class="panel">
               <h2>Access restricted</h2>
               <p>

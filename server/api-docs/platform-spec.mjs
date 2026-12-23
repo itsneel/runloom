@@ -140,10 +140,10 @@ export function platformSpec() {
     'getPlatformIdentity',
     'Read own role and permissions',
     'any verified human',
-    object({ role, permissions: { type: 'array', items: string } }),
+    object({ role, permissions: { type: 'array', items: string }, step_up_acr: string }),
   );
   identity.description =
-    'Any verified Studio user can discover their role. Before the first platform administrator exists, this sign-in lookup can grant and audit the first assignment for the authenticated subject with a direct runloom-bootstrap-platform-admin mapping on the Studio client. The grant requires full platform authentication including recent MFA on hosted installations. Later lookups use Runloom assignments only. Platform roles do not grant tenant-content access.';
+    'Any verified Studio user can discover their role. Before the first platform administrator exists, this sign-in lookup can grant and audit the first assignment for the authenticated subject with a direct runloom-bootstrap-platform-admin mapping on the Studio client. A step_up_acr response requests fresh multi-factor authentication before granting access. Permissions remain empty until verification. Later lookups use Runloom assignments only. Platform roles do not grant tenant-content access.';
   identity.responses[503] = {
     description: 'Identity directory or initial Keycloak role lookup unavailable',
   };
@@ -210,7 +210,7 @@ export function platformSpec() {
       title: 'Runloom Platform API',
       version: '1.0.0',
       description:
-        'Separate platform administration. No team header is required. Existing users only; role changes are audited atomically and checked on every request. Hosted access requires operator-configured MFA. Password-only access is local opt-in.',
+        'Separate platform administration. No team header is required. Existing users only; role changes are audited atomically and checked on every request. Platform access requires recent multi-factor authentication.',
     },
     servers: [{ url: '/api/v1/platform' }],
     components: {

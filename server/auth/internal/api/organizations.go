@@ -130,15 +130,8 @@ func (g *Gateway) organizationSettings(w http.ResponseWriter, r *http.Request) {
 // The Studio endpoint also needs platform assurance when it uses the
 // administrator exception to the restricted policy.
 func (g *Gateway) platformSession(r *http.Request) bool {
-	if g.PlatformVerifier == nil {
-		return false
-	}
 	token, err := runloomauth.Bearer(r)
-	if err != nil {
-		return false
-	}
-	verified, err := g.PlatformVerifier.Verify(r.Context(), token)
-	return err == nil && verified.ID == principal(r).ID
+	return err == nil && g.platformAuthenticated(r.Context(), token, principal(r).ID)
 }
 
 func (g *Gateway) provisionOrganization(w http.ResponseWriter, r *http.Request) {

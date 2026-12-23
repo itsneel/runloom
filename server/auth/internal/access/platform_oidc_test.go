@@ -16,10 +16,10 @@ import (
 
 func TestPlatformAuthenticationFailsClosedWithoutMFA(t *testing.T) {
 	t.Setenv("RUNLOOM_PLATFORM_ALLOW_PASSWORD_ONLY", "")
-	t.Setenv("RUNLOOM_PLATFORM_REQUIRED_ACR", "")
+	t.Setenv("RUNLOOM_PLATFORM_REQUIRED_ACR", "1")
 	verifier := NewPlatformOIDC(t.Context(), Config{})
 	if _, err := verifier.Verify(t.Context(), "token"); err == nil {
-		t.Fatal("unconfigured hosted platform authentication must reject access")
+		t.Fatal("ordinary password context must reject access")
 	}
 	t.Setenv("RUNLOOM_PLATFORM_REQUIRED_ACR", "mfa")
 	t.Setenv("RUNLOOM_PLATFORM_MAX_AUTH_AGE", "invalid")
@@ -53,7 +53,7 @@ func TestPlatformRequiresSignedMFAAndRecentAuthentication(t *testing.T) {
 		),
 	)
 	defer server.Close()
-	t.Setenv("RUNLOOM_PLATFORM_ALLOW_PASSWORD_ONLY", "false")
+	t.Setenv("RUNLOOM_PLATFORM_ALLOW_PASSWORD_ONLY", "true")
 	t.Setenv("RUNLOOM_PLATFORM_REQUIRED_ACR", "mfa")
 	t.Setenv("RUNLOOM_PLATFORM_MAX_AUTH_AGE", "15m")
 	verifier := NewPlatformOIDC(
@@ -66,7 +66,9 @@ func TestPlatformRequiresSignedMFAAndRecentAuthentication(t *testing.T) {
 		valid     bool
 	}{
 		{"recent MFA", "mfa", time.Minute, true},
-		{"password only", "0", time.Minute, false},
+		{"password only", "1", time.Minute, false},
+		{"SSO", "0", time.Minute, false},
+		{"missing time", "mfa", 0, false},
 		{"missing context", "", time.Minute, false},
 		{"old MFA", "mfa", time.Hour, false},
 		{"future authentication", "mfa", -time.Hour, false},
@@ -84,6 +86,12 @@ func TestPlatformRequiresSignedMFAAndRecentAuthentication(t *testing.T) {
 				"email_verified": true,
 				"acr":            tc.acr,
 				"auth_time":      time.Now().Add(-tc.age).Unix(),
+			}
+			if tc.age == 0 {
+				delete(claims, "auth_time")
+			}
+			if tc.acr == "" {
+				delete(claims, "acr")
 			}
 			header, _ := json.Marshal(map[string]string{"alg": "RS256", "kid": "platform-test"})
 			body, _ := json.Marshal(claims)

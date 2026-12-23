@@ -104,6 +104,7 @@ func membershipGateway(t *testing.T) *Gateway {
 		return nil
 	}))
 	gateway := NewServiceGateway(directory, users, access.Config{ClientID: "studio"}, nil)
+	gateway.PlatformVerifier = users
 	t.Cleanup(gateway.Close)
 	return gateway
 }

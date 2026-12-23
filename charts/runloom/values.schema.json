@@ -516,7 +516,11 @@
     },
     "platformAccess": {
       "type": "object", "additionalProperties": false,
-      "properties": {"requiredACR": {"type": "string"}, "maxAuthAge": {"type": "string", "minLength": 2}}
+      "properties": {
+        "manageBrowserFlow": {"type": "boolean"},
+        "requiredACR": {"type": "string"},
+        "maxAuthAge": {"type": "string", "minLength": 2}
+      }
     },
     "api": {
       "type": "object",

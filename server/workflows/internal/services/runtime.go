@@ -155,6 +155,7 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		cfg.TaskQueue,
 		namespaces,
 	)
+	gateway.PlatformVerifier = access.NewPlatformOIDC(ctx, oidc)
 	cleanups = append(cleanups, gateway.Close)
 	if role == "workflows" {
 		gateway.Secrets, err = access.NewSecretVault(

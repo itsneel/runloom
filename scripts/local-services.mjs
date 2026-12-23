@@ -207,7 +207,6 @@ async function main() {
       );
       Object.assign(cfg, smtp, await readJSON('consumer'), {
         RUNLOOM_STUDIO_PUBLIC_URL: env.RUNLOOM_PUBLIC_URL,
-        RUNLOOM_PLATFORM_ALLOW_PASSWORD_ONLY: 'true',
         RUNLOOM_ASSISTANT_URL: 'http://assistant:8080',
         RUNLOOM_WORKER_URL: 'http://worker:8081',
         RUNLOOM_GATEWAY_URL: 'http://api:8080',
@@ -288,6 +287,29 @@ async function main() {
     secretFile: env.RUNLOOM_PROVISIONER_SECRET_PATH,
     organizations: true,
   });
+  // The same client-only flow is installed on fresh and retained local realms.
+  const mfa = await readFile(resolve(root, 'charts/runloom/files/platform-mfa.sh'), 'utf8');
+  if (env.RUNLOOM_LOCAL_MANAGE_BROWSER_FLOW !== 'false')
+    run(
+      [
+        ...args,
+        'exec',
+        '-T',
+        'keycloak',
+        '/bin/bash',
+        '-ec',
+        `umask 077
+       config=/tmp/runloom-platform-$$.config
+       trap 'rm -f "$config"' EXIT
+       kc() { /opt/keycloak/bin/kcadm.sh "$@" --config "$config"; }
+       kc config credentials --server http://localhost:8080/auth --realm master \
+         --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"
+       studio=$(kc get clients -r runloom -q clientId=runloom --fields id --format csv --noquotes)
+       [[ "$studio" =~ ^[a-zA-Z0-9_-]+$ ]]
+       ${mfa}`,
+      ],
+      true,
+    );
   const accounts = JSON.parse(
     run(
       [

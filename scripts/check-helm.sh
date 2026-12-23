@@ -6,7 +6,7 @@ node --test scripts/tests/ingress-chart.test.mjs
 helm lint --strict charts/runloom-ingress
 helm lint --strict charts/runloom-ingress --set nginx.enabled=true
 node --test scripts/tests/workflow-key-chart.test.mjs
-node --test scripts/tests/service-chart.test.mjs
+node --test scripts/tests/service-chart.test.mjs scripts/tests/realm-security.test.mjs scripts/tests/platform-mfa.test.mjs
 node --test scripts/tests/assistant-chart.test.mjs
 node --test scripts/tests/docs-deployment.test.mjs
 node --test scripts/tests/scaling-chart.test.mjs

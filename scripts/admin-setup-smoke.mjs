@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { plan } from './local-services.mjs';
+import { submitLogin, verifyPlatform } from './platform-login.mjs';
 import { configuration, execute } from './local-k8s.mjs';
 import { ensureLocalAdmin } from './local-k8s-open.mjs';
 
@@ -53,14 +54,20 @@ try {
         await page.locator('#password').fill(password);
         const profile = page.waitForResponse(
           (r) => new URL(r.url()).pathname === '/api/v1/studio/me' && r.ok(),
+          { timeout: 90000 },
         );
-        await page.locator('#kc-login').click();
+        const secret = expectedRole
+          ? process.env['RUNLOOM_TEST_' + expectedRole.toUpperCase() + '_TOTP_SECRET']
+          : email === 'member@runloom.test'
+            ? process.env.RUNLOOM_TEST_MEMBER_TOTP_SECRET
+            : undefined;
+        await submitLogin(page, secret);
         const response = await profile,
           me = await response.json();
         assert.equal(me.user.email, email);
         assert.equal(typeof me.user.id, 'string');
         assert(me.user.id.length > 0, 'Persistent user identity is required');
-        const authorization = (await response.request().allHeaders()).authorization;
+        let authorization = (await response.request().allHeaders()).authorization;
         const platformResponse = await page.request.get(base + '/api/v1/platform/me', {
           headers: { Authorization: authorization },
         });
@@ -75,6 +82,19 @@ try {
             'Platform defaults must not inherit tenant memberships',
           );
           await page.waitForURL((url) => url.pathname === '/platform/health');
+          assert.equal(platform.step_up_acr, '2');
+          assert.deepEqual(platform.permissions, []);
+          const denied = await page.request.get(base + '/api/v1/platform/health', {
+            headers: { Authorization: authorization },
+          });
+          assert.equal(denied.status(), 403);
+          await page.getByRole('button', { name: 'Verify with Keycloak' }).waitFor();
+          // A fresh demo account belongs to the developer. Never enroll it during a smoke check.
+          if (!secret) {
+            result.push({ user: me.user.id, platformRole: platform.role, organizations: [] });
+            continue;
+          }
+          authorization = await verifyPlatform(page, email, password, secret);
           await page.getByRole('heading', { name: 'Service health', exact: true }).waitFor();
           await page.getByRole('link', { name: 'Back to Studio' }).click();
           const resources = page.getByRole('button', { name: 'Resources', exact: true });
@@ -204,7 +224,7 @@ try {
     'Setup changed existing identities, memberships or workflow catalog',
   );
   console.log(
-    'PASS: all four local account browser logins before and after repeated setup; platform staff restrictions, tenant isolation, identities, roles and workflow catalog preserved.',
+    'PASS: all four local account browser logins before and after repeated setup; platform MFA challenge, tenant isolation, identities, roles and workflow catalog preserved.',
   );
 } catch (error) {
   console.error(

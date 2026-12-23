@@ -31,6 +31,12 @@ func TestPlatformStorageIsolationAndDefaults(t *testing.T) {
 		s.PlatformRoles = map[string]string{"admin": "platform_admin"}
 		return nil
 	}))
+	request("GET", "platform-storage", nil, 403)
+	f.g.PlatformVerifier = testVerifier{"admin": {ID: "another-user"}}
+	request("GET", "platform-storage", nil, 403)
+	f.g.PlatformVerifier = testVerifier{}
+	request("PUT", "platform-storage/example", nil, 403)
+	f.g.PlatformVerifier = f.g.Verifier
 	makeRecord := func(team string) access.StoredStorageConnection {
 		return access.StoredStorageConnection{
 			TeamID: team,
