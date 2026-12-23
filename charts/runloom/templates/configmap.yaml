@@ -30,6 +30,34 @@ metadata:
     {{- include "runloom.labels" . | nindent 4 }}
 data:
   default.conf: |
+    {{- if include "runloom.bundledKeycloak" . }}
+    {{- $local := and .Values.development.enabled (not .Values.ingress.enabled) (eq .Values.service.uiType "ClusterIP") (has (urlParse .Values.auth.publicURL).hostname (list "localhost" "127.0.0.1" "::1")) }}
+    {{- if $local }}
+    # kubectl port-forward connects from the pod loopback. Never use forwarding
+    # headers to authorize the local development console.
+    map $remote_addr $keycloak_local_admin {
+      default 0;
+      127.0.0.1 1;
+      ::1 1;
+    }
+    {{- end }}
+    # Match the normalized path only. Exclude ambiguous path bytes (including
+    # residual percent escapes, backslashes and matrix parameters).
+    map $uri $keycloak_allowed {
+      default 0;
+      ~^/auth/resources/[a-zA-Z0-9_./@+-]+$ 1;
+      ~^/auth/realms/runloom/\.well-known/openid-configuration$ 1;
+      ~^/auth/realms/runloom/protocol/openid-connect/(auth|registrations|token|certs|userinfo|revoke|logout(/logout-confirm)?)$ 1;
+      ~^/auth/realms/runloom/protocol/openid-connect/(3p-cookies/step[12]\.html|login-status-iframe\.html(/init)?)$ 1;
+      ~^/auth/realms/runloom/login-actions/[a-zA-Z0-9_/-]+$ 1;
+      ~^/auth/realms/runloom/broker/[a-zA-Z0-9_.-]+/(login|endpoint|link)$ 1;
+      # Studio's profile, credentials, session management and account console.
+      ~^/auth/realms/runloom/account(/[a-zA-Z0-9_./@+-]*)?$ 1;
+      {{- if $local }}
+      ~^/auth/(admin|realms/master)(/|$) $keycloak_local_admin;
+      {{- end }}
+    }
+    {{- end }}
     server {
       listen 8080;
       server_name _;
@@ -39,12 +67,21 @@ data:
       location = /documentation.json { add_header Cache-Control "no-store"; }
       {{- if include "runloom.bundledKeycloak" . }}
       location /auth/ {
-        proxy_pass http://{{ include "runloom.fullname" . }}-keycloak:8080;
+        if ($keycloak_allowed = 0) { return 404; }
+        # The URI suffix makes NGINX forward the normalized path it just checked.
+        proxy_pass http://{{ include "runloom.fullname" . }}-keycloak:8080/auth/;
+        # Authentication URLs can contain authorization codes and action tokens.
+        access_log off;
         # Keep Keycloak's upstream framing/CSP policy. Local header directives
         # prevent inheriting Studio's DENY, which blocks Keycloak's session iframes.
         add_header X-Content-Type-Options nosniff always;
         add_header Referrer-Policy no-referrer always;
-        # Canonical operator-configured origin; never trust caller-supplied forwarding headers.
+        # Only the direct peer is known. Never append caller-provided addresses.
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-Prefix "";
+        proxy_set_header X-Forwarded-Ssl "";
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header Host {{ (urlParse .Values.auth.publicURL).host }};
         proxy_set_header X-Forwarded-Host {{ (urlParse .Values.auth.publicURL).host }};
         proxy_set_header X-Forwarded-Proto {{ (urlParse .Values.auth.publicURL).scheme }};

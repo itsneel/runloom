@@ -123,3 +123,106 @@ test('invalid public origins and mismatched ingress auth/TLS configuration fail 
     render('runloom', ['--set-string', `auth.publicURL=${url}`], false);
   }
 });
+
+const hostedBundle = [
+  '-f',
+  'charts/runloom/values-production.yaml',
+  '--set',
+  'keycloak.enabled=true,keycloak.existingSecret=kc-passwords',
+];
+
+function studioProxy(args) {
+  return render('runloom', args).split('  default.conf: |\n')[1].split('\n---')[0];
+}
+
+test('public Keycloak routes serve Studio and consumers without exposing administrative APIs', () => {
+  for (const args of [
+    [],
+    hostedBundle,
+    ['-f', 'charts/runloom/values-ingress-local.yaml'],
+    ['--set', 'service.uiType=LoadBalancer'],
+  ]) {
+    const proxy = studioProxy(args);
+    const routes = proxy.match(/map \$uri \$keycloak_allowed \{([^}]+)\}/)?.[1];
+    assert.ok(routes, 'Keycloak needs an explicit route policy');
+    assert.match(routes, /default 0;/);
+    assert.match(proxy, /if \(\$keycloak_allowed = 0\) \{ return 404; \}/);
+    assert.match(proxy, /proxy_pass http:\/\/runloom-keycloak:8080\/auth\/;/);
+    const allowed = [...routes.matchAll(/~(\S+) 1;/g)].map(([, path]) => new RegExp(path));
+    const realm = '/auth/realms/runloom/';
+    for (const path of [
+      '/auth/resources/hash/login/runloom/css/login.css',
+      realm + '.well-known/openid-configuration',
+      realm + 'broker/google/endpoint',
+      realm + 'login-actions/reset-credentials',
+      realm + 'login-actions/action-token',
+      realm + 'account/',
+      realm + 'account/sessions/devices',
+      realm + 'account/credentials',
+      ...['auth', 'token', 'certs', 'logout', 'registrations', '3p-cookies/step1.html'].map(
+        (path) => realm + 'protocol/openid-connect/' + path,
+      ),
+    ]) {
+      assert.ok(
+        allowed.some((rule) => rule.test(path)),
+        path,
+      );
+    }
+    for (const path of [
+      '/auth/',
+      '/auth/admin/master/console/',
+      '/auth/admin/realms/runloom/users',
+      '/auth/realms/master/protocol/openid-connect/token',
+      '/auth/realms/other/protocol/openid-connect/token',
+      '/auth/metrics',
+      '/auth/health/ready',
+      realm + 'clients-registrations/openid-connect',
+      realm + 'protocol/openid-connect/token/introspect',
+      realm + 'account/..;/admin',
+      realm + 'login-actions/%2e%2e/other',
+    ]) {
+      assert.ok(!allowed.some((rule) => rule.test(path)), path);
+    }
+    if (args.length) assert.doesNotMatch(proxy, /keycloak_local_admin/);
+    else
+      assert.match(
+        proxy,
+        /map \$remote_addr \$keycloak_local_admin \{\s*default 0;\s*127.0.0.1 1;/,
+      );
+  }
+});
+
+test('bundled Keycloak gets the configured origin and only the immediate peer address', () => {
+  for (const [args, origin, port] of [
+    [[], 'http://localhost:4200', '4200'],
+    [hostedBundle, 'https://runloom.example.com', '443'],
+    [
+      [...hostedBundle, '--set', 'auth.publicURL=https://runloom.example.com:8443'],
+      'https://runloom.example.com:8443',
+      '8443',
+    ],
+  ]) {
+    const proxy = studioProxy(args).split('location /auth/ {')[1].split('\n      }')[0];
+    const headers = Object.fromEntries(
+      [...proxy.matchAll(/proxy_set_header (\S+) ([^;]+);/g)].map(([, key, value]) => [key, value]),
+    );
+    const url = new URL(origin);
+    assert.equal(headers.Host, url.host);
+    assert.equal(headers['X-Forwarded-Host'], url.host);
+    assert.equal(headers['X-Forwarded-Port'], port);
+    assert.equal(headers['X-Forwarded-Proto'], url.protocol.slice(0, -1));
+    for (const key of ['X-Real-IP', 'X-Forwarded-For']) assert.equal(headers[key], '$remote_addr');
+    for (const key of ['Forwarded', 'X-Forwarded-Prefix', 'X-Forwarded-Ssl'])
+      assert.equal(headers[key], '""');
+  }
+});
+
+test('an upgrade that changes only the proxy exposure rolls the Studio pod', () => {
+  function checksum(args) {
+    const ui = render('runloom', ['--is-upgrade', ...args])
+      .split('\n---\n')
+      .find((doc) => doc.includes('kind: Deployment\n') && doc.includes('  name: runloom-ui\n'));
+    return ui.match(/checksum\/config: ([a-f0-9]+)/)[1];
+  }
+  assert.notEqual(checksum([]), checksum(['--set', 'service.uiType=LoadBalancer']));
+});
