@@ -31,14 +31,19 @@ func TestPrepareTeamInvite(t *testing.T) {
 				}
 				if r.Method == http.MethodGet && r.URL.Query().Get("email") == email &&
 					r.URL.Query().Get("exact") == "true" {
-					_, _ = w.Write([]byte(tc.users))
+					if _, err := w.Write([]byte(tc.users)); err != nil {
+						t.Errorf("write users: %v", err)
+					}
 					return
 				}
 				if r.Method != http.MethodPost || tc.createCode == 0 {
 					http.Error(w, "unexpected write", 400)
 					return
 				}
-				_ = json.NewDecoder(r.Body).Decode(&created)
+				if err := json.NewDecoder(r.Body).Decode(&created); err != nil {
+					http.Error(w, "invalid user", http.StatusBadRequest)
+					return
+				}
 				w.WriteHeader(tc.createCode)
 			}))
 			k := &KeycloakDirectory{

@@ -372,6 +372,8 @@ func (d *Directory) CreateOrganization(
 	return d.CreateStudioOrganization(ctx, u, name, parent, false)
 }
 
+// CreateStudioOrganization checks the current creation policy and the caller's
+// platform session before applying the administrator exception for roots.
 func (d *Directory) CreateStudioOrganization(
 	ctx context.Context,
 	u User,

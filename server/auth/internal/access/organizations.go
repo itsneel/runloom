@@ -23,6 +23,7 @@ func ChildOrganizationLimit(s State) int {
 	return *s.MaxChildOrganizations
 }
 
+// SetOrganizationSettings updates the child limit and optionally the creation policy atomically.
 func (d *Directory) SetOrganizationSettings(
 	ctx context.Context, actor User, limit int, policy *string,
 ) error {
