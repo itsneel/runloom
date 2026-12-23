@@ -141,7 +141,11 @@ function shell({
 
 test('platform identity resolves after authentication but before initial navigation is released', async () => {
   const { app, calls } = shell();
-  app.auth = { initialize: async () => calls.push('auth'), signedIn: () => true };
+  app.auth = {
+    initialize: async () => calls.push('auth'),
+    signedIn: () => true,
+    organizations: () => [],
+  };
   app.platformAccess = {
     refresh: async () => {
       calls.push('identity');
@@ -157,7 +161,11 @@ test('platform identity resolves after authentication but before initial navigat
 
 test('platform lookup failures do not invent access or block ordinary login', async () => {
   const { app, calls } = shell();
-  app.auth = { initialize: async () => {}, signedIn: () => true };
+  app.auth = {
+    initialize: async () => {},
+    signedIn: () => true,
+    organizations: () => [{ id: 'root' }],
+  };
   app.platformAccess = {
     refresh: async () => {
       throw new Error('Unavailable');
@@ -282,6 +290,7 @@ test('a Spotlight tab uses only a team the user can access, independently of the
     app.auth = {
       initialize: async () => {},
       signedIn: () => true,
+      organizations: () => [{ id: 'root' }],
       teamId,
       organization: () => ({ teams: [{ id: 'sales' }] }),
     };

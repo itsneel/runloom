@@ -88,6 +88,9 @@
 {{- $_ := set $c "RUNLOOM_WORKFLOWS_URL" (printf "http://%s-workflows:8080" (include "runloom.fullname" $)) -}}
 {{- $_ := set $c "RUNLOOM_MANAGEMENT_URL" (printf "http://%s-management:8080" (include "runloom.fullname" $)) -}}
 {{- if eq $component "auth" -}}
+{{- if and (include "runloom.bundledKeycloak" $) (eq (include "runloom.selfRegistration" $) "false") -}}
+{{- $_ := set $c "RUNLOOM_PROVISION_INVITED_USERS" "true" -}}
+{{- end -}}
 {{- if $.Values.email.enabled -}}
 {{- $c = mergeOverwrite $c (fromYaml (include "runloom.smtpConfig" $)) -}}
 {{- $_ := set $c "RUNLOOM_STUDIO_PUBLIC_URL" $.Values.auth.publicURL -}}

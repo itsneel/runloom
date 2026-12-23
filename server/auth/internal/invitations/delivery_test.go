@@ -87,7 +87,12 @@ func TestInvitationDeliveryAndRetry(t *testing.T) {
 			fmt.Fprint(conn, "250 OK\r\n")
 		}
 	}()
+	var prepared string
 	config := Config{
+		PrepareAccount: func(_ context.Context, email string) error {
+			prepared = email
+			return nil
+		},
 		Host:      "127.0.0.1",
 		Port:      listener.Addr().(*net.TCPAddr).Port,
 		TLS:       "none",
@@ -105,7 +110,21 @@ func TestInvitationDeliveryAndRetry(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(b), "Design team in Example")
 	require.Contains(t, string(b), config.StudioURL)
+	require.Equal(t, invite.Email, prepared)
+	require.Contains(t, string(b), "Forgot password")
 	more, err = dispatch(ctx, repo, nil)
 	require.NoError(t, err)
 	require.False(t, more)
+}
+
+func TestInvitationDomainCheckPrecedesAccountCreation(t *testing.T) {
+	config := Config{
+		AllowedDomains: []string{"example.org"},
+		PrepareAccount: func(_ context.Context, _ string) error {
+			t.Fatal("attempted account creation outside the allowed domain")
+			return nil
+		},
+	}
+	err := config.Send(t.Context(), access.TeamInvitation{Email: "another@example.net"})
+	require.ErrorContains(t, err, "domain")
 }

@@ -45,10 +45,26 @@ try {
   );
   assert.equal(profile.organizations.length, 0, 'Fresh test identity has no existing memberships');
   const rootName = identity.prefix;
-  const initial = await page.request.post(base + '/api/v1/studio/orgs', {
+  const admin = await login(
+    'platform-admin@runloom.test',
+    'RunloomPlatformAdmin!123',
+    '/platform/organizations',
+  );
+  await page.getByRole('heading', { name: 'Invitation required' }).waitFor();
+  const denied = await page.request.post(base + '/api/v1/studio/orgs', {
     headers,
     data: { name: rootName },
   });
+  assert.equal(denied.status(), 403);
+  await admin.page.getByLabel('Organization name', { exact: true }).fill(rootName);
+  await admin.page.getByLabel('Owner email', { exact: true }).fill(identity.owner.email);
+  const provisioned = admin.page.waitForResponse(
+    (r) =>
+      new URL(r.url()).pathname === '/api/v1/platform/organizations' &&
+      r.request().method() === 'POST',
+  );
+  await admin.page.getByRole('button', { name: 'Create organization', exact: true }).click();
+  const initial = await provisioned;
   assert.equal(initial.status(), 201);
   const { id: root } = await initial.json();
   await page.reload();
@@ -72,23 +88,24 @@ try {
         document.querySelector('runloom-organizations code')?.textContent === id,
       id,
     );
-    await component.getByLabel('Parent organization', { exact: true }).waitFor();
+    await component.locator('.org-row.current').waitFor();
     return id;
   }
   const child = await create(rootName + ' · Child one', root);
-  const sibling = await create(rootName + ' · Child two', root);
-  assert.equal(await component.locator('.org-row').count(), 3);
   const values = await component
     .getByLabel('Parent organization', { exact: true })
     .locator('option')
     .evaluateAll((options) => options.map((o) => o.value));
   assert.ok(values.includes(root));
   assert.deepEqual(values, [root], 'Only the selected family root; no second independent family');
+  const sibling = await create(rootName + ' · Child two', root);
+  assert.equal(await component.locator('.org-row').count(), 3);
+  assert.equal(await component.getByLabel('Parent organization', { exact: true }).count(), 0);
   const deniedRoot = await page.request.post(base + '/api/v1/studio/orgs', {
     headers,
     data: { name: 'Rejected second root' },
   });
-  assert.equal(deniedRoot.status(), 400);
+  assert.equal(deniedRoot.status(), 403);
   assert.ok(!values.includes(child) && !values.includes(sibling));
   for (const parent of [root, child]) {
     const result = await page.request.post(base + '/api/v1/studio/orgs', {
@@ -195,11 +212,6 @@ try {
     ).status(),
     403,
   );
-  const admin = await login(
-    'platform-admin@runloom.test',
-    'RunloomPlatformAdmin!123',
-    '/platform/organizations',
-  );
   const settings = admin.page.getByLabel('Maximum child organizations', { exact: true });
   await settings.waitFor();
   const previous = await settings.inputValue();
@@ -210,7 +222,7 @@ try {
         new URL(r.url()).pathname === '/api/v1/platform/organization-settings' &&
         r.request().method() === 'PUT',
     );
-    await admin.page.getByRole('button', { name: 'Save organization limit', exact: true }).click();
+    await admin.page.getByRole('button', { name: 'Save organization policy', exact: true }).click();
     assert.equal((await saved).status(), 200);
     assert.equal(
       (

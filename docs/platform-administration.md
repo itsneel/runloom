@@ -6,11 +6,11 @@ Platform administration is separate from organization and team membership. Keycl
 
 | Role | Allowed operations |
 | --- | --- |
-| Platform admin | Read service status and organization metadata; assign/revoke platform roles; read platform access audit and system workflow history |
+| Platform admin | View health and organization metadata, provision organizations, configure creation policy, manage platform roles, read platform audit and system workflow history |
 | Platform staff | Read service status and organization metadata only |
 | Organization/team owner or admin | No platform access unless separately assigned |
 
-Organization metadata contains only ID, name, team count and member count. Neither platform role grants access to customer workflow definitions, prompts, chats, secrets or run payloads. Existing tenant memberships still apply independently. There is no impersonation or database editor. Service accounts cannot use platform APIs.
+Organization metadata includes ID, name, parent ID, counts of teams, members and children, and the effective child limit for each parent. Neither platform role grants access to customer workflow definitions, prompts, chats, secrets or run payloads. Existing tenant memberships still apply independently. There is no impersonation or database editor. Service accounts cannot use platform APIs.
 
 ## Separate Angular application
 
@@ -19,6 +19,22 @@ Organization metadata contains only ID, name, team count and member count. Neith
 Open `/platform` or the Platform console navigation button. Canonical pages are `/platform/health`, `/platform/system-workflows`, `/platform/organizations`, `/platform/staff` and `/platform/audit`. Unauthorized direct links show an access-restricted page, while APIs independently return 403. The console does not require selecting an organization/team and does not mount Lumi.
 
 Platform staff and administrators signing in from `/` or the default `/workflows` landing page go directly to `/platform/health`. Explicit deep links are preserved. Initial workspace rendering waits for the platform identity lookup to avoid briefly showing the workflow dashboard. The Platform console entry uses the same sidebar rows, collapsed icons and tooltips as Workflows and Projects.
+
+## Organization creation
+
+Open **Platform console → Organizations**, choose **Creation policy** and the default maximum number of children per parent, then select **Save organization policy**. Only a platform administrator can save changes. Existing organizations, memberships and per-parent overrides remain in place.
+
+| Policy | Independent organizations | Child organizations |
+| --- | --- | --- |
+| Restricted (default) | Platform administrators only | Parent owners and administrators within the effective limit |
+| Open | Verified Studio users without memberships or pending invitations can also create their first organization | Same as Restricted |
+| Locked | Disabled, including platform provisioning | Disabled, including parents with an override |
+
+To provision an independent organization under Restricted or Open, enter **Organization name** and **Owner email** in **Create an independent organization**, then select **Create organization**. The owner must have signed in to Studio with a verified address, have no membership or pending invitation and match exactly one account. For a new installation, the [first platform administrator](#assign-the-first-platform-administrator-in-keycloak) can enter their own verified email. Creating an organization for another person grants the administrator no membership. Ask that person to refresh Studio with the designated verified address to accept ownership. Provisioning does not send a team invitation email. Check the directory before retrying an interrupted request.
+
+Auth enforces this policy on Studio creation requests and audits changes. Platform administrators use `GET` and `PUT /api/v1/platform/organization-settings` with `max_children` (0–10) and optional `creation_policy` (`restricted`, `open`, `locked`). Older limit-only requests preserve the stored mode. To provision a root, `POST /api/v1/platform/organizations` with `name` and `owner_email` returns HTTP 201 with the new `id`. See the [platform contract](../server/api-docs/platform-spec.mjs) and [Studio organization routes](../server/api-docs/studio/paths/organizations.json).
+
+New and existing installations with no stored policy use Restricted without a data migration. Upgrade all Auth replicas before relying on enforcement or changing policy. Older replicas and rollback versions may allow first-organization creation and discard policy writes. Direct Keycloak administration and explicit local development bootstrap remain separate from Runloom API policy. See [organization roles and limits](authentication.md#roles-and-isolation).
 
 ## Setup and authentication
 

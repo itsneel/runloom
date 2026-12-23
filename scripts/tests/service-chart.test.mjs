@@ -340,6 +340,27 @@ test('Keycloak selection controls its realm, database, proxy and issuer independ
   assert.match(config(external, 'auth'), /RUNLOOM_OIDC_ISSUER: https:\/\/accounts.example.com/);
 });
 
+test('hosted registration follows the same policy on install and upgrade', () => {
+  const hosted = [
+    '-f',
+    'charts/runloom/values-production.yaml',
+    '--set',
+    'keycloak.enabled=true,keycloak.existingSecret=kc-passwords',
+  ];
+  for (const enabled of [false, true]) {
+    const settings = enabled ? [...hosted, '--set', 'auth.selfRegistrationEnabled=true'] : hosted;
+    const manifest = render([...settings, '--is-upgrade']);
+    assert.equal(importedRealm(manifest).registrationAllowed, enabled);
+    const settingsJson = manifest.match(/account-settings\.json: (.+)/)[1];
+    assert.equal(JSON.parse(JSON.parse(settingsJson)).selfRegistration, enabled);
+    assert.ok(manifest.includes(`-s registrationAllowed=${enabled}`));
+    assert.equal(config(manifest, 'auth').includes('RUNLOOM_PROVISION_INVITED_USERS'), !enabled);
+  }
+  assert.equal(importedRealm(render()).registrationAllowed, true);
+  const external = render(['-f', 'charts/runloom/values-production.yaml']);
+  assert.ok(!external.includes('RUNLOOM_PROVISION_INVITED_USERS'));
+});
+
 test('bundled Keycloak reconciles only the Studio bootstrap role on provisioned Helm upgrades', () => {
   const hosted = ['-f', 'charts/runloom/values-production.yaml'];
   const local = [

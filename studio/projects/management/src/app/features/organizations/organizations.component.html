@@ -109,11 +109,25 @@
     This parent has reached its child limit. A platform administrator can adjust the limit.
   </p>
 </section>
+<section class="panel" role="status" *ngIf="state.invitationRequired">
+  <h2>Invitation required</h2>
+  <p>
+    Ask an organization owner or administrator to invite your verified email address. Then refresh
+    this page to see your organization.
+  </p>
+</section>
+<p class="notice" *ngIf="state.current && state.options?.creation_policy === 'locked'">
+  A platform administrator has disabled organization creation.
+</p>
 <section class="panel create-panel" *ngIf="state.options?.can_create">
   <h2>Create an organization</h2>
   <p class="muted">
-    Each account belongs to one organization family. Create your first organization or add a child
-    beneath your parent organization. You become its owner with a General team.
+    {{
+      state.options?.can_create_root
+        ? 'Create your first independent organization.'
+        : 'Add a child to the parent you administer.'
+    }}
+    You become its owner with a General team.
   </p>
   <form
     rlValidate

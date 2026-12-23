@@ -1,1 +1,1 @@
-{ "emailRecovery": true }
+{ "emailRecovery": true, "selfRegistration": true }

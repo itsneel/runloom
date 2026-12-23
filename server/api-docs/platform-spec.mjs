@@ -11,6 +11,17 @@ export function platformSpec() {
       offset: { type: 'integer' },
       limit: { type: 'integer' },
     });
+  const creationPolicy = {
+    type: 'string',
+    enum: ['restricted', 'open', 'locked'],
+    description:
+      'Restricted is the default on new and upgraded installations. Open allows first roots for verified users. Locked blocks all creation. Omitting this field on PUT preserves the stored policy.',
+  };
+  const settings = object({
+    max_children: { type: 'integer', minimum: 0, maximum: 10 },
+    maximum: { type: 'integer', const: 10 },
+    creation_policy: creationPolicy,
+  });
   const childPolicy = object({
     max_children: { type: 'integer', minimum: 0, maximum: 10 },
     default_max_children: { type: 'integer', minimum: 0, maximum: 10 },
@@ -136,6 +147,28 @@ export function platformSpec() {
   identity.responses[503] = {
     description: 'Identity directory or initial Keycloak role lookup unavailable',
   };
+  const provision = get(
+    'provisionOrganization',
+    'Create an independent organization for an existing Studio user without memberships or invitations. Locked policy blocks creation. Ownership for another person binds on their next verified Studio request.',
+    'platform.organizations.configure',
+    object({ id: string }),
+  );
+  provision.responses[201] = provision.responses[200];
+  delete provision.responses[200];
+  provision.requestBody = {
+    required: true,
+    content: {
+      'application/json': {
+        schema: {
+          ...object({
+            name: { type: 'string', minLength: 1, maxLength: 120 },
+            owner_email: { type: 'string', format: 'email' },
+          }),
+          required: ['name', 'owner_email'],
+        },
+      },
+    },
+  };
   const assign = {
     ...get(
       'setPlatformRole',
@@ -186,6 +219,7 @@ export function platformSpec() {
     paths: {
       '/me': { get: identity },
       '/organizations': {
+        post: provision,
         get: get(
           'listPlatformOrganizations',
           'List organization metadata',
@@ -197,26 +231,26 @@ export function platformSpec() {
       '/organization-settings': {
         get: get(
           'getOrganizationSettings',
-          'Read child organization creation policy',
+          'Read organization creation policy and default child limit',
           'platform.organizations.configure',
-          object({
-            max_children: { type: 'integer', minimum: 0, maximum: 10 },
-            maximum: { type: 'integer' },
-          }),
+          settings,
         ),
         put: {
           ...get(
             'setOrganizationSettings',
-            'Set child organization limit; preserve existing organizations',
+            'Set organization creation policy and default child limit, preserving existing organizations',
             'platform.organizations.configure',
-            object({ max_children: { type: 'integer' }, maximum: { type: 'integer' } }),
+            settings,
           ),
           requestBody: {
             required: true,
             content: {
               'application/json': {
                 schema: {
-                  ...object({ max_children: { type: 'integer', minimum: 0, maximum: 10 } }),
+                  ...object({
+                    max_children: { type: 'integer', minimum: 0, maximum: 10 },
+                    creation_policy: creationPolicy,
+                  }),
                   required: ['max_children'],
                 },
               },

@@ -27,3 +27,12 @@ test('tenant roles and explicit deep links are not redirected', () => {
     assert.equal(loginLanding(path, 'platform_staff'), undefined);
   }
 });
+
+test('users without memberships land on organization access from generic entry points', () => {
+  for (const path of ['/', '/workflows', '/?welcome=true']) {
+    assert.equal(loginLanding(path, '', false), '/management/organization');
+    assert.equal(loginLanding(path, 'platform_admin', false), '/platform/health');
+    assert.equal(loginLanding(path, '', true), undefined);
+  }
+  assert.equal(loginLanding('/management/teams', '', false), undefined);
+});

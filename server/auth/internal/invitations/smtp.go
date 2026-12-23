@@ -26,6 +26,11 @@ func (c Config) Send(ctx context.Context, invite access.TeamInvitation) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
+	if c.PrepareAccount != nil {
+		if err := c.PrepareAccount(ctx, invite.Email); err != nil {
+			return err
+		}
+	}
 	conn, err := (&net.Dialer{}).DialContext(
 		ctx,
 		"tcp",
@@ -84,6 +89,10 @@ func (c Config) Send(ctx context.Context, invite access.TeamInvitation) error {
 		invite.OrgName,
 		invite.Email,
 	)
+	if c.PrepareAccount != nil {
+		body += "\n\nFirst time signing in? Choose Forgot password on the sign-in page " +
+			"and use this email address to set your password."
+	}
 	if c.StudioURL != "" {
 		body += "\n\nOpen Runloom Studio: " + strings.TrimRight(c.StudioURL, "/") + "/"
 	}
