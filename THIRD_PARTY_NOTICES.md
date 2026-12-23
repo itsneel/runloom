@@ -62,7 +62,7 @@ The optional independent `charts/runloom-ingress` chart vendors the unmodified F
 
 PostgreSQL uses the [PostgreSQL License](https://www.postgresql.org/about/licence/).
 
-Keycloak is Apache-2.0 licensed; see its [license](https://github.com/keycloak/keycloak/blob/26.8.3/LICENSE.txt). Mailpit uses the [MIT license](https://github.com/axllent/mailpit/blob/v1.27.0/LICENSE). Their container dependencies retain their own notices.
+Keycloak is Apache-2.0 licensed; see its [license](https://github.com/keycloak/keycloak/blob/26.8.4/LICENSE.txt). Mailpit uses the [MIT license](https://github.com/axllent/mailpit/blob/v1.27.0/LICENSE). Their container dependencies retain their own notices.
 
 MongoDB Community Server uses [SSPL-1.0](https://www.mongodb.com/legal/licensing/server-side-public-license), which is [not an OSI-approved open-source license](https://opensource.org/blog/the-sspl-is-not-an-open-source-license). This differs from the Apache-2.0 license of the MongoDB Go driver. See [MongoDB's licensing explanation](https://www.mongodb.com/legal/licensing/community-edition) for the server and driver distinction. The Compose file currently starts both database services, even when PostgreSQL is selected for application storage.
 

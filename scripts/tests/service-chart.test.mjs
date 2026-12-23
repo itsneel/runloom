@@ -252,7 +252,7 @@ test('bundled Keycloak defaults to the Compose image and accepts a Helm override
   const image = compose.match(
     /^  keycloak:\s*\n    image: (quay\.io\/keycloak\/keycloak:\d+\.\d+\.\d+(?:-\d+)?)$/m,
   )?.[1];
-  assert.ok(image, 'Pin the Compose Keycloak image to a release');
+  assert.equal(image, 'quay.io/keycloak/keycloak:26.8.4');
 
   const keycloakImage = (settings) =>
     deployment(render(settings), 'keycloak').match(/image: "([^"]+)"/)?.[1];
