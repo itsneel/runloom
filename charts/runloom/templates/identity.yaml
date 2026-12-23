@@ -27,6 +27,13 @@ data:
     {{- $_ := set $realm "registrationAllowed" (eq (include "runloom.selfRegistration" .) "true") }}
     {{- if not .Values.development.enabled }}
     {{- $_ := set $realm "organizationsEnabled" true }}
+    {{- $_ := set $realm "passwordPolicy" "length(15) and notUsername(undefined) and notEmail(undefined) and passwordHistory(5)" }}
+    {{- $_ := set $realm "ssoSessionMaxLifespan" 28800 }}
+    {{- $_ := set $realm "rememberMe" false }}
+    {{- $_ := set $realm "eventsEnabled" true }}
+    {{- $_ := set $realm "eventsExpiration" 2592000 }}
+    {{- $_ := set $realm "adminEventsEnabled" true }}
+    {{- $_ := set $realm "adminEventsDetailsEnabled" false }}
     {{- $_ := unset $realm "smtpServer" }}
     {{- with .Values.email.host }}
     {{- $smtp := dict "host" . "port" (toString $.Values.email.port) "from" $.Values.email.from "starttls" (toString (eq $.Values.email.tls "starttls")) "ssl" (toString (eq $.Values.email.tls "tls")) "auth" (toString (ne $.Values.email.username "")) }}

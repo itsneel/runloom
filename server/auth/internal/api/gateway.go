@@ -211,18 +211,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx = access.WithBearer(ctx, token)
 	if strings.HasPrefix(r.URL.Path, "/api/v1/platform/") && r.URL.Path != "/api/v1/platform/me" &&
-		g.PlatformVerifier != nil {
-		if _, err := g.PlatformVerifier.Verify(ctx, token); err != nil {
-			writeError(
-				w,
-				403,
-				fmt.Errorf(
-					"platform access requires a recent MFA session; ask the operator to "+
-						"configure platform authentication and sign in again",
-				),
-			)
-			return
-		}
+		!g.platformAuthenticated(ctx, token, u.ID) {
+		writeError(w, 403, fmt.Errorf("verify your identity again in the platform console"))
+		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/v1/review/") {
 		g.management.ServeHTTP(w, r.WithContext(context.WithValue(ctx, principalKey{}, u)))
@@ -237,16 +228,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, fmt.Errorf("account directory unavailable"))
 		return
 	}
-	if r.Method == http.MethodGet && r.URL.Path == "/api/v1/platform/me" &&
-		bound.KeycloakBootstrapOpen() {
-		if err := g.tryPlatformBootstrap(ctx, token, u); err != nil {
-			if errors.Is(err, access.ErrForbidden) {
-				accessError(w, err)
-				return
-			}
-			writeError(w, http.StatusServiceUnavailable, fmt.Errorf("platform setup unavailable"))
-			return
-		}
+	if r.Method == http.MethodGet && r.URL.Path == "/api/v1/platform/me" {
+		g.platformMe(ctx, w, token, u, bound)
+		return
 	}
 	r = r.WithContext(context.WithValue(r.Context(), principalKey{}, u))
 	g.management.ServeHTTP(w, r)

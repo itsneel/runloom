@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/itsneel/runloom/auth/internal/config"
-	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
 )
 
 type unavailablePlatformVerifier struct{}
@@ -15,14 +14,19 @@ func (unavailablePlatformVerifier) Verify(context.Context, string) (User, error)
 	return User{}, errors.New("platform MFA not configured")
 }
 
-// Password-only access is an explicit local-setup opt-in. Hosted deployments
-// must map the required ACR to an MFA authentication flow in their identity provider.
-func NewPlatformOIDC(ctx context.Context, c Config) Verifier {
-	if config.Value("RUNLOOM_PLATFORM_ALLOW_PASSWORD_ONLY") == "true" {
-		return NewOIDC(ctx, c)
+// PlatformACR is the context requested by Studio and required on signed access tokens.
+func PlatformACR() string {
+	if acr := config.Value("RUNLOOM_PLATFORM_REQUIRED_ACR"); acr != "" {
+		return acr
 	}
-	acr := config.Value("RUNLOOM_PLATFORM_REQUIRED_ACR")
-	if acr == "" {
+	return "2"
+}
+
+// NewPlatformOIDC verifies a recent multi-factor sign-in for privileged platform operations.
+func NewPlatformOIDC(ctx context.Context, c Config) Verifier {
+	acr := PlatformACR()
+	// Keycloak reserves zero for SSO and one for ordinary authentication.
+	if acr == "0" || acr == "1" {
 		return unavailablePlatformVerifier{}
 	}
 	age := 15 * time.Minute
@@ -33,19 +37,5 @@ func NewPlatformOIDC(ctx context.Context, c Config) Verifier {
 			return unavailablePlatformVerifier{}
 		}
 	}
-	return &OIDC{
-		ClientID: c.ClientID,
-		verifier: runloomauth.New(
-			ctx,
-			runloomauth.Config{
-				Issuer:      c.Issuer,
-				JWKSURL:     c.JWKSURL,
-				Audience:    c.ClientID,
-				ClientID:    c.ClientID,
-				Kind:        runloomauth.Human,
-				RequiredACR: acr,
-				MaxAuthAge:  age,
-			},
-		),
-	}
+	return newOIDC(ctx, c, acr, age)
 }

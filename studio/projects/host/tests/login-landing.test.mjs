@@ -36,3 +36,9 @@ test('users without memberships land on organization access from generic entry p
   }
   assert.equal(loginLanding('/management/teams', '', false), undefined);
 });
+
+test('a mapped bootstrap user can reach verification before receiving a platform role', () => {
+  assert.equal(loginLanding('/', '', false, true), '/platform/health');
+  assert.equal(loginLanding('/workflows', '', true, true), '/platform/health');
+  assert.equal(loginLanding('/management/teams', '', false, true), undefined);
+});
