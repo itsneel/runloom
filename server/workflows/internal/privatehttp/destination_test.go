@@ -44,3 +44,18 @@ func TestPermittedPrivateIP(t *testing.T) {
 		require.False(t, PermittedIP(netip.MustParseAddr(raw)), raw)
 	}
 }
+
+func TestPrivateOriginIgnoresPathAndRejectsInvalidCredentials(t *testing.T) {
+	t.Setenv(HostsKey, `["orders.example.test"]`)
+	for _, url := range []string{
+		"https://orders.example.test/invoice items",
+		"https://orders.example.test:443/orders#",
+		"https://ORDERS.example.test./orders",
+	} {
+		require.True(t, Protected(url), url)
+	}
+	for _, token := range []string{"", " ", "token ", "\ttoken", "token\r\nextra"} {
+		require.False(t, ValidToken(token))
+	}
+	require.True(t, ValidToken("example-token"))
+}

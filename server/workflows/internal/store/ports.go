@@ -6,6 +6,7 @@ import (
 
 	"github.com/itsneel/runloom/workflows/internal/budget"
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 	"github.com/itsneel/runloom/workflows/internal/prompts"
 	"github.com/itsneel/runloom/workflows/internal/recordset"
 	"github.com/itsneel/runloom/workflows/internal/usage"
@@ -43,8 +44,8 @@ type Prompts interface {
 
 type Projects interface {
 	LinkRelease(context.Context, string, string, string) error
-	EnvironmentSettings(context.Context) (map[string]any, map[string]string, error)
-	SetPrivateHTTPHost(context.Context, string, string, bool) error
+	EnvironmentSettings(context.Context) (map[string]any, map[string]privatehttp.Credential, error)
+	SetEnvironmentCredential(context.Context, string, any, privatehttp.Credential) error
 	Environment(context.Context) (map[string]any, error)
 	SetEnvironmentVariable(context.Context, string, any, bool) error
 	DeleteEnvironmentVariable(context.Context, string) error

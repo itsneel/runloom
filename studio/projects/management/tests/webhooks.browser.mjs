@@ -47,6 +47,8 @@ const errors = [],
 page.on('pageerror', (error) => errors.push(error.message));
 await page.route('**/api/**', (route) => {
   const path = new URL(route.request().url()).pathname;
+  if (path.endsWith('/environment/check-url'))
+    return route.fulfill({ json: { requires_auth: true } });
   if (route.request().method() !== 'GET') writes.push(path);
   if (path.endsWith('/auth/config')) return route.fulfill({ status: 503, json: {} });
   if (path.endsWith('/webhook-destinations') && route.request().method() === 'POST') {
@@ -260,7 +262,11 @@ try {
   await format.waitFor({ state: 'detached' });
   await editor.getByLabel('Sign with HMAC-SHA256').check();
   assert.equal(await format.inputValue(), 'body');
-  await editor.getByLabel('Allow private network access', { exact: false }).check();
+  await editor.getByText(/Private destination/).waitFor();
+  assert.equal(await editor.locator('input[name="private"]').count(), 0);
+  assert.ok(await button('Save').isDisabled());
+  await editor.locator('select[name="authentication"]').selectOption('bearer');
+  await editor.locator('select[name="secret"]').selectOption({ label: 'identity' });
   await button('+ Add header').click();
   await editor.getByPlaceholder('X-Source').fill('x-event-mac');
   await editor.getByText(/Runloom sets X-Event-MAC/).waitFor();
@@ -300,7 +306,8 @@ try {
   await button('Done').click();
   await page.getByText('example-one-time-key', { exact: true }).waitFor({ state: 'detached' });
   await editor.waitFor({ state: 'hidden' });
-  assert.equal(created.private, true);
+  assert.equal(created.private, undefined);
+  assert.deepEqual(created.authentication, { type: 'bearer', secret: 'identity' });
   assert.deepEqual(created.signing, {
     content: 'body',
     encoding: 'base64',

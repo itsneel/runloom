@@ -36,15 +36,10 @@ func TestWebhookDestinations(t *testing.T) {
 		s.Handler().ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), teamRoleKey{}, role)))
 		return w
 	}
-	private := `{"name":"Private","url":"https://events.internal.example/receive","private":true}`
+	t.Setenv("RUNLOOM_PRIVATE_HTTP_HOSTS", `["events.internal.example"]`)
+	private := `{"name":"Private","url":"https://events.internal.example/receive"}`
 	require.Equal(t, 403, call("POST", "", "editor", private).Code)
-	require.Equal(t, 200, call("POST", "", "admin", private).Code)
-	require.Contains(t, call("GET", "", "admin", "").Body.String(), `"private":true`)
-	require.Equal(
-		t,
-		422,
-		call("POST", "", "admin", `{"name":"Bad","url":"https://127.0.0.1/","private":true}`).Code,
-	)
+	require.Equal(t, 422, call("POST", "", "admin", private).Code)
 	body := `{"name":"Invoices","url":"https://example.org/events",` +
 		`"delivery":{"maximum_attempts":7,"retry_conflict":true}}`
 	require.Equal(t, 403, call("POST", "", "viewer", body).Code)

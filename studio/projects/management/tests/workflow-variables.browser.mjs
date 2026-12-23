@@ -15,26 +15,30 @@ try {
     EMPTY_TEXT: '',
     ZERO: 0,
   };
-  const privateHosts = {};
+  const privateHosts = { ORDERS_API_URL: 'sandbox.example.com' };
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/api/**', async (route) => {
     const request = route.request(),
       path = new URL(request.url()).pathname;
     if (path.endsWith('/auth/config')) return route.fulfill({ status: 503, json: {} });
-    if (path.endsWith('/secrets')) return route.fulfill({ json: { configured: true, items: [] } });
+    if (path.endsWith('/secrets'))
+      return route.fulfill({ json: { configured: true, items: [{ name: 'orders-token' }] } });
     if (path.includes('/studio/environment')) {
       assert.equal(request.headers()['x-runloom-team'], 'team');
       if (request.method() === 'GET')
         return route.fulfill({
           json: { $version: 1, values: variables, private_http_hosts: privateHosts },
         });
-      if (path.endsWith('/private-access')) {
-        const { host, enabled } = request.postDataJSON();
-        assert.equal(host, 'sandbox.example.com');
-        if (enabled) privateHosts.ORDERS_API_URL = host;
-        else delete privateHosts.ORDERS_API_URL;
-        return route.fulfill({ json: { enabled } });
+      if (path.endsWith('/check-url')) {
+        assert.equal(request.postDataJSON().url, 'https://sandbox.example.com');
+        return route.fulfill({ json: { requires_auth: true } });
+      }
+      if (request.method() === 'PUT' && path.endsWith('/ORDERS_API_URL')) {
+        assert.deepEqual(request.postDataJSON().private_auth, {
+          method: 'bearer',
+          secret: 'orders-token',
+        });
       }
       const name = decodeURIComponent(path.split('/').at(-1));
       if (request.method() === 'PUT') variables[name] = request.postDataJSON().value;
@@ -86,17 +90,8 @@ try {
   })) {
     assert.equal(await row(key).locator('pre').textContent(), display);
   }
-  const toggle = row('ORDERS_API_URL').getByRole('checkbox', {
-    name: 'Private access for ORDERS_API_URL',
-  });
-  assert.equal(await toggle.isChecked(), false);
-  assert.equal(await row('SETTINGS').getByRole('checkbox').count(), 0);
-  await toggle.click();
-  await panel.getByText('Private access enabled for ORDERS_API_URL.').waitFor();
-  assert.equal(await toggle.isChecked(), true);
-  await toggle.click();
-  await panel.getByText('Private access disabled for ORDERS_API_URL.').waitFor();
-  assert.equal(await toggle.isChecked(), false);
+  assert.equal(await table.getByRole('checkbox').count(), 0);
+  await row('ORDERS_API_URL').getByText('Private', { exact: true }).waitFor();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     if (process.env.RUNLOOM_SCREENSHOT_DIR) {
@@ -121,7 +116,12 @@ try {
     (expected) => document.querySelector('dialog[open] textarea')?.value === expected,
     variables.ORDERS_API_URL,
   );
-  await editor.getByRole('button', { name: 'Cancel' }).click();
+  await editor.getByText(/Private destination/).waitFor();
+  assert.equal(await page.locator('select[name="authentication"]').count(), 1);
+  assert.ok(await editor.getByRole('button', { name: 'Save variable' }).isDisabled());
+  await editor.getByLabel('Team secret').selectOption('orders-token');
+  await editor.getByRole('button', { name: 'Save variable' }).click();
+  await editor.waitFor({ state: 'hidden' });
   await panel.getByRole('button', { name: 'Add variable', exact: true }).click();
   await editor.getByLabel('Name', { exact: true }).fill('BATCH_SIZE');
   await editor.getByLabel('Value format').selectOption('json');

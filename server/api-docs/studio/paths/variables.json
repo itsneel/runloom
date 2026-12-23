@@ -4,7 +4,7 @@
       "operationId": "listEnvironment",
       "tags": ["Definitions"],
       "summary": "Read team workflow variables",
-      "description": "Required access: team viewer/editor/admin. The default response is a map of variable values. With include_private_access=true the response contains $version (1), values, and private_http_hosts. The latter two fields are maps keyed by variable name.",
+      "description": "Required access: team viewer/editor/admin. The default response is a map of variable values. With include_private_access=true the response contains $version (1), values, and private_http_hosts. The latter two fields are maps keyed by variable name. Admins also receive private_auth with authentication methods and team secret names only.",
       "x-required-role": "team viewer/editor/admin",
       "parameters": [
         {
@@ -17,7 +17,7 @@
           "schema": {
             "type": "boolean"
           },
-          "description": "Include saved private HTTPS hostname approvals for the Variables table."
+          "description": "Include the detected private host policy for the Variables table."
         }
       ],
       "responses": {
@@ -68,17 +68,14 @@
       }
     }
   },
-  "/environment/{name}/private-access": {
-    "put": {
-      "operationId": "setVariablePrivateAccess",
+  "/environment/check-url": {
+    "post": {
+      "operationId": "checkPrivateURL",
       "tags": ["Definitions"],
-      "summary": "Set private HTTPS access for a team URL variable",
-      "description": "Required access: effective team admin. The hostname must match the saved HTTPS URL. Team admins control approval for this variable directly in Studio. A stale hostname returns 409.",
-      "x-required-role": "effective team admin",
+      "summary": "Check whether a URL requires private authentication",
+      "description": "Required access: team editor/admin. Accepts an HTTPS URL or team URL variable expression. False means public addresses only. DNS is checked at connection time.",
+      "x-required-role": "team editor/admin",
       "parameters": [
-        {
-          "$ref": "../parameters.json#/name"
-        },
         {
           "$ref": "../parameters.json#/teamHeader"
         }
@@ -91,7 +88,7 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "enabled": {
+                  "requires_auth": {
                     "type": "boolean"
                   }
                 },
@@ -141,14 +138,11 @@
             "schema": {
               "type": "object",
               "properties": {
-                "host": {
+                "url": {
                   "type": "string"
-                },
-                "enabled": {
-                  "type": "boolean"
                 }
               },
-              "required": ["host", "enabled"],
+              "required": ["url"],
               "additionalProperties": false
             }
           }
@@ -161,7 +155,7 @@
       "operationId": "setEnvironmentVariable",
       "tags": ["Definitions"],
       "summary": "Create or replace a team workflow variable",
-      "description": "Required access: team editor or admin to create, effective team admin to replace. Accepts ordinary JSON values. Up to 1,000 keys per team.",
+      "description": "Required access: team editor or admin to create, effective team admin to replace. Accepts ordinary JSON values. Private HTTPS hosts require an admin and private_auth. Up to 1,000 keys per team.",
       "x-required-role": "team editor or admin to create, effective team admin to replace",
       "parameters": [
         {
@@ -229,7 +223,16 @@
             "schema": {
               "type": "object",
               "properties": {
-                "value": {}
+                "value": {},
+                "private_auth": {
+                  "type": "object",
+                  "required": ["method", "secret"],
+                  "properties": {
+                    "method": { "enum": ["bearer", "api_key"] },
+                    "secret": { "type": "string", "description": "Team secret name" }
+                  },
+                  "additionalProperties": false
+                }
               },
               "required": ["value"],
               "additionalProperties": false

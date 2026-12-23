@@ -1111,10 +1111,11 @@
                     <p>
                       One attempt by default. Use the provider's idempotency mechanism before
                       enabling retries. Use HTTPS for public URLs and approved private URL
-                      variables. Developer mode also allows local HTTP. Redirects are blocked. URL
-                      paths, plain header values and JSON body can reference input or earlier steps.
-                      Set handled_statuses in the request configuration to return selected HTTP
-                      errors as data. Read status_code and body from this node's output.
+                      variables. Private URLs require a team credential on the variable. Redirects
+                      are blocked. URL paths, plain header values and JSON body can reference input
+                      or earlier steps. Set handled_statuses in the request configuration to return
+                      selected HTTP errors as data. Read status_code and body from this node's
+                      output.
                     </p>
                     <p>
                       Named team credentials are inserted only by the worker. There is no per-secret

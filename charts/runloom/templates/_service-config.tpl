@@ -24,6 +24,7 @@
 {{- end -}}
 {{- if not (has $component (list "workflows" "worker")) }}{{- $_ := unset $c "RUNLOOM_SECRETS_KEY_FILE" }}{{- end -}}
 {{- if has $component (list "workflows" "worker") -}}
+{{- $_ := set $c "RUNLOOM_PRIVATE_HTTP_HOSTS" (toJson (default (list) ($.Values.privateAccess | default dict).allowedHosts)) -}}
 {{- $_ := set $c "RUNLOOM_DEVELOPER_MODE" (toString $.Values.global.developerMode) -}}
 {{- $_ := set $c "RUNLOOM_DEVELOPER_HTTP_ADDRESSES" (toJson $.Values.global.developerHttpAddresses) -}}
 {{- $_ := set $c "RUNLOOM_WEBHOOK_OPTIONS" (toJson (merge (dict "enabled" $.Values.webhooks.enabled) $.Values.webhooks.limits $.Values.webhooks.worker $.Values.webhooks.delivery $.Values.webhooks.signing $.Values.webhooks.retention $.Values.webhooks.reconciliation)) -}}

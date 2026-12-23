@@ -21,6 +21,7 @@ import (
 
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/outboundhttp"
+	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 )
 
 type httpTransport func(*http.Request) (*http.Response, error)
@@ -270,48 +271,46 @@ func TestSlackConnectionTestAndSendUseFixedEndpoints(t *testing.T) {
 }
 
 func TestPrivateHTTPRequiresTeamVariableAndExactHostname(t *testing.T) {
-	a := HTTP{PrivateVariableHost: func(_ context.Context, team, name string) (string, error) {
-		if team == "team" && name == "ORDERS" {
-			return "orders.example.test", nil
+	t.Setenv(privatehttp.HostsKey, `["orders.example.test"]`)
+	status := 200
+	calls := 0
+	a := HTTP{Secrets: testSecretResolver{}, PrivateCredential: func(
+		_ context.Context, team, name, host string,
+	) (privatehttp.Credential, error) {
+		if team == "team-a" && name == "ORDERS" && host == "orders.example.test" {
+			return privatehttp.Credential{Method: "bearer", Secret: "api-key"}, nil
 		}
-		return "", nil
+		return privatehttp.Credential{}, nil
 	}}
-	check := func(team, variable, host string, ips ...string) error {
-		input := model.HTTPActivityInput{
-			TeamID:       team,
-			BaseVariable: variable,
-			Request:      model.HTTPRequest{URL: "https://" + host + "/orders"},
-		}
-		var addresses []netip.Addr
-		for _, raw := range ips {
-			addresses = append(addresses, netip.MustParseAddr(raw))
-		}
-		return a.checkDestination(t.Context(), input, host, addresses)
-	}
-	require.NoError(t, check("team", "ORDERS", "orders.example.test", "10.20.0.8", "10.20.0.7"))
-	require.NoError(t, check("team", "", "public.example.test", "8.8.8.8"))
-	require.ErrorIs(t, check("team", "", "orders.example.test", "10.20.0.8"), errPrivateDestination)
-	require.ErrorIs(
-		t,
-		check("other", "ORDERS", "orders.example.test", "10.20.0.8"),
-		errPrivateDestination,
-	)
-	require.ErrorIs(
-		t,
-		check("team", "UNMARKED", "orders.example.test", "10.20.0.8"),
-		errPrivateDestination,
-	)
-	require.ErrorIs(
-		t,
-		check("team", "ORDERS", "other.example.test", "10.20.0.8"),
-		errPrivateDestination,
-	)
-	require.NoError(t, check("team", "ORDERS", "orders.example.test", "10.20.0.8", "10.20.1.1"))
-	require.ErrorIs(
-		t,
-		check("team", "ORDERS", "orders.example.test", "10.20.0.8", "169.254.169.254"),
-		errPrivateDestination,
-	)
+	a.client = &http.Client{Transport: httpTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		require.Equal(t, "Bearer synthetic-test-value", r.Header.Get("Authorization"))
+		return &http.Response{
+			StatusCode: status,
+			Body:       io.NopCloser(strings.NewReader(`{"echo":"synthetic-test-value"}`)),
+		}, nil
+	})}
+	in := model.HTTPActivityInput{TeamID: "team-a", Request: model.HTTPRequest{
+		Method: "GET", URL: "https://orders.example.test/api", HandledStatuses: []int{401},
+	}}
+	_, err := a.Call(t.Context(), in)
+	require.Error(t, err)
+	in.BaseVariable = "ORDERS"
+	in.TeamID = "other"
+	_, err = a.Call(t.Context(), in)
+	require.Error(t, err)
+	require.Zero(t, calls)
+	in.TeamID = "team-a"
+	out, err := a.Call(t.Context(), in)
+	require.NoError(t, err)
+	body, ok := out["body"].(map[string]any)
+	require.True(t, ok)
+	require.Contains(t, body, "echo")
+	require.NotContains(t, body["echo"], "synthetic-test-value")
+	status = 401
+	_, err = a.Call(t.Context(), in)
+	require.ErrorContains(t, err, "rejected authentication")
+	require.Equal(t, 2, calls)
 }
 
 func TestHTTPResponseHeadersAllowlistAndEncodedSecretScrubbing(t *testing.T) {
@@ -978,9 +977,9 @@ func TestDeveloperHTTPActivity(t *testing.T) {
 	_, err := a.Call(t.Context(), input)
 	require.Error(t, err)
 	t.Setenv("RUNLOOM_DEVELOPER_MODE", "true")
-	result, err := a.Call(t.Context(), input)
-	require.NoError(t, err)
-	require.Contains(t, result, "body")
+	_, err = a.Call(t.Context(), input)
+
+	require.ErrorContains(t, err, "not a public address")
 	input.Request.SecretHeaders = map[string]model.SecretHeader{"X-Key": {Secret: "test-key"}}
 	_, err = a.Call(t.Context(), input)
 	require.ErrorContains(t, err, "require HTTPS")

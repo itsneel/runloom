@@ -28,12 +28,12 @@ func (s *projectStore) Environment(ctx context.Context) (map[string]any, error) 
 
 func (s *projectStore) EnvironmentSettings(
 	ctx context.Context,
-) (map[string]any, map[string]string, error) {
+) (map[string]any, map[string]privatehttp.Credential, error) {
 	catalog, _, err := s.read(ctx, "environment")
 	if catalog.Environment == nil {
 		catalog.Environment = map[string]any{}
 	}
-	return catalog.Environment, catalog.PrivateHTTPHosts, err
+	return catalog.Environment, catalog.PrivateHTTPAuth, err
 }
 
 func (s *projectStore) SetEnvironmentVariable(
@@ -41,6 +41,18 @@ func (s *projectStore) SetEnvironmentVariable(
 	name string,
 	value any,
 	allowReplace bool,
+) error {
+	return s.setVariable(ctx, name, value, allowReplace, privatehttp.Credential{})
+}
+
+func (s *projectStore) SetEnvironmentCredential(
+	ctx context.Context, name string, value any, auth privatehttp.Credential,
+) error {
+	return s.setVariable(ctx, name, value, true, auth)
+}
+
+func (s *projectStore) setVariable(
+	ctx context.Context, name string, value any, allowReplace bool, auth privatehttp.Credential,
 ) error {
 	if !environmentName.MatchString(name) {
 		return ErrEnvironmentName
@@ -59,8 +71,12 @@ func (s *projectStore) SetEnvironmentVariable(
 		if !exists && len(c.Environment) >= MaxEnvironmentVariables {
 			return ErrEnvironmentLimit
 		}
-		if host, approved := c.PrivateHTTPHosts[name]; approved && host != privatehttp.Host(value) {
-			delete(c.PrivateHTTPHosts, name)
+		delete(c.PrivateHTTPAuth, name)
+		if auth.Valid() {
+			if c.PrivateHTTPAuth == nil {
+				c.PrivateHTTPAuth = make(map[string]privatehttp.Credential)
+			}
+			c.PrivateHTTPAuth[name] = auth
 		}
 		c.Environment[name] = value
 		return nil
@@ -72,35 +88,8 @@ func (s *projectStore) DeleteEnvironmentVariable(ctx context.Context, name strin
 		if _, exists := c.Environment[name]; !exists {
 			return ErrNotFound
 		}
-		delete(c.PrivateHTTPHosts, name)
+		delete(c.PrivateHTTPAuth, name)
 		delete(c.Environment, name)
-		return nil
-	})
-}
-
-var ErrEnvironmentHostChanged = errors.New("the variable URL has changed; refresh the table")
-
-func (s *projectStore) SetPrivateHTTPHost(
-	ctx context.Context,
-	name, host string,
-	enabled bool,
-) error {
-	return s.updateScope(ctx, "environment", func(c *ProjectCatalog) error {
-		value, ok := c.Environment[name]
-		if !ok {
-			return ErrNotFound
-		}
-		if host == "" || privatehttp.Host(value) != host {
-			return ErrEnvironmentHostChanged
-		}
-		if enabled {
-			if c.PrivateHTTPHosts == nil {
-				c.PrivateHTTPHosts = map[string]string{}
-			}
-			c.PrivateHTTPHosts[name] = host
-		} else {
-			delete(c.PrivateHTTPHosts, name)
-		}
 		return nil
 	})
 }

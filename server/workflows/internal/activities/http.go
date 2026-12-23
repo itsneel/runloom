@@ -12,7 +12,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"slices"
 	"sort"
@@ -23,6 +22,7 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/outboundhttp"
+	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 )
 
 // Never wrap the transport error. It can include the entire request URL.
@@ -71,7 +71,9 @@ type HTTP struct {
 		Token(context.Context, string, string, string) (string, error)
 		Rejected(context.Context, string, string, string)
 	}
-	PrivateVariableHost func(context.Context, string, string) (string, error)
+	PrivateCredential func(
+		context.Context, string, string, string,
+	) (privatehttp.Credential, error)
 
 	Secrets          SecretResolver
 	SlackConnections SecretResolver
@@ -83,27 +85,8 @@ var (
 	errPrivateDestination = outboundhttp.ErrPrivateDestination
 )
 
-func (a *HTTP) checkDestination(
-	ctx context.Context,
-	input model.HTTPActivityInput,
-	host string,
-	ips []netip.Addr,
-) error {
-	return (outboundhttp.Policy{PrivateVariableHost: a.PrivateVariableHost}).CheckDestination(
-		ctx,
-		input,
-		host,
-		ips,
-	)
-}
-
 func (a *HTTP) Call(ctx context.Context, input model.HTTPActivityInput) (map[string]any, error) {
-	if a.client != nil {
-		return a.call(ctx, input, a.client)
-	}
-	client := (outboundhttp.Policy{PrivateVariableHost: a.PrivateVariableHost}).Client(input)
-	defer client.CloseIdleConnections()
-	return a.call(ctx, input, client)
+	return a.call(ctx, input, a.client)
 }
 
 func (a *HTTP) call(
@@ -164,6 +147,36 @@ func (a *HTTP) call(
 		request.Header.Set("Authorization", "Bearer "+token)
 		redactions = append(redactions, secretRedactionVariants(token)...)
 	}
+	policy := outboundhttp.Policy{}
+	if privatehttp.Protected(h.URL) {
+		host := privatehttp.Host(h.URL)
+		if input.BaseVariable == "" || a.PrivateCredential == nil || a.Secrets == nil {
+			return fail("private API requires a URL variable with team authentication")
+		}
+		ref, e := a.PrivateCredential(ctx, input.TeamID, input.BaseVariable, host)
+		if e != nil || !ref.Valid() {
+			return fail("private API credential unavailable for this host and team")
+		}
+		if request.Header.Values("Authorization") != nil ||
+			request.Header.Values("X-API-Key") != nil {
+			return fail("configure private authentication on the URL variable only")
+		}
+		value, e := a.Secrets.Resolve(ctx, input.TeamID, ref.Secret)
+		if e != nil || !privatehttp.ValidToken(value) {
+			return fail("private API secret missing or contains invalid whitespace")
+		}
+		if ref.Method == "bearer" {
+			request.Header.Set("Authorization", "Bearer "+value)
+		} else {
+			request.Header.Set("X-API-Key", value)
+		}
+		redactions = append(redactions, secretRedactionVariants(value)...)
+		policy.AuthenticatedHost = host
+	}
+	if client == nil {
+		client = policy.Client(input)
+		defer client.CloseIdleConnections()
+	}
 	replacer := newSecretReplacer(redactions)
 	response, err := client.Do(request)
 	if errors.Is(err, errPrivateDestination) {
@@ -173,6 +186,10 @@ func (a *HTTP) call(
 		return nil, requestError(ctx, err)
 	}
 	defer response.Body.Close()
+	if policy.AuthenticatedHost != "" &&
+		(response.StatusCode == 401 || response.StatusCode == 403) {
+		return fail("private API rejected authentication or access")
+	}
 	if response.StatusCode == 401 && token != "" {
 		a.OAuth.Rejected(ctx, input.TeamID, h.OAuthConnection, token)
 	}
@@ -918,7 +935,7 @@ func (a *HTTP) dial(
 	input model.HTTPActivityInput,
 	n, addr string,
 ) (net.Conn, error) {
-	return (outboundhttp.Policy{PrivateVariableHost: a.PrivateVariableHost}).Dial(
+	return (outboundhttp.Policy{}).Dial(
 		ctx,
 		input,
 		n,

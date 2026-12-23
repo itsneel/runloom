@@ -61,6 +61,12 @@ func TestWebhookSignedHTTPSDelivery(t *testing.T) {
 		Delivery: "delivery",
 		Body:     []byte(`{"status": "completed"}`),
 	}
+	t.Setenv("RUNLOOM_PRIVATE_HTTP_HOSTS", `["example.org"]`)
+	msg.URL = target.URL
+	// A valid signing key is never a substitute for receiver authentication.
+	denied := (&Sender{Vault: v}).Send(t.Context(), target, msg)
+	require.Equal(t, "invalid destination or credentials", denied.Error)
+	t.Setenv("RUNLOOM_PRIVATE_HTTP_HOSTS", "[]")
 	for _, code := range []int{204, 302, 400, 401, 410, 429, 503} {
 		ts := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			b, _ := io.ReadAll(r.Body)
@@ -211,10 +217,10 @@ func TestSignedDeveloperDeliveryAndRevocation(t *testing.T) {
 	msg.ID = "test"
 	msg.Body = []byte("{}")
 	sender := &Sender{Vault: vault}
-	require.Equal(t, 204, sender.Send(t.Context(), target, msg).Status)
+	require.NotEmpty(t, sender.Send(t.Context(), target, msg).Error)
 	t.Setenv("RUNLOOM_DEVELOPER_MODE", "false")
 	require.NotEmpty(t, sender.Send(t.Context(), target, msg).Error)
-	require.Equal(t, int32(1), calls.Load())
+	require.Zero(t, calls.Load())
 	t.Setenv("RUNLOOM_DEVELOPER_MODE", "true")
 	target.Auth = Auth{Type: "bearer", Secret: "token"}
 	require.Error(t, target.Validate())

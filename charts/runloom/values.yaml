@@ -1,11 +1,14 @@
 # Independent owner services. Local Make commands provision dependencies.
 # Direct Helm/hosted installs supply database/Secret references; databaseSetup
 # optionally creates owner databases before application deployment.
-# Developer mode allows HTTP to loopback on an explicit port. Use only in isolated installations.
+# Legacy developer settings cannot bypass the outbound HTTPS policy.
 global:
   developerMode: false
-  # Optional literal private IP:port pairs reachable from the API and worker.
+  # Legacy IP:port settings are retained for compatibility with existing definitions.
   developerHttpAddresses: []
+# Only exact HTTPS hosts on port 443. Empty means public destinations only.
+privateAccess:
+  allowedHosts: []
 # Private Go service traffic only. No additional ingress or public DNS.
 internalMTLS:
   enabled: false
