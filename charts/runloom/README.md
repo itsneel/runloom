@@ -108,6 +108,8 @@ The bundle starts Keycloak with `start --import-realm`, uses a persistent Postgr
 
 Omitting `keycloak.enabled` preserves the previous choice of bundled identity in development and external identity in hosted deployments. Upgrades in bundled database mode reuse the existing identity PVC and realm. Keycloak skips an already imported realm, so changes to import settings, SMTP or bootstrap passwords must be applied to that realm explicitly. Switching providers requires migrating users, clients and organization identities before directing Studio to the new issuer.
 
+Hosted bundled installations disable public signup on install and upgrade. Review the [invitation and bootstrap prerequisites](../../docs/authentication.md#hosted-signup-and-invitations) before upgrading. The `auth.selfRegistrationEnabled` setting is independent of the [organization creation policy](../../docs/platform-administration.md#organization-creation). For external providers it controls only the Studio link.
+
 #### Keep bundled Keycloak administration private
 
 Studio exposes the bundled Runloom realm's OpenID Connect sign-in, registration, token, logout, discovery and session endpoints, login actions, identity-provider callbacks, account settings and theme resources. Keycloak still controls which users can register and which account actions they may take. Public requests for the admin console, Admin REST API, master realm, other realms, dynamic client registration and management endpoints return HTTP 404. See the [proxy configuration](templates/configmap.yaml) and [Keycloak proxy guidance](https://www.keycloak.org/server/reverseproxy).

@@ -460,6 +460,7 @@
           "type": "string",
           "minLength": 1
         },
+        "selfRegistrationEnabled": { "type": ["boolean", "null"] },
         "passwordRecoveryEnabled": { "type": ["boolean", "null"] },
         "googleEnabled": {
           "type": "boolean"

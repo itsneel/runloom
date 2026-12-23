@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import {
   Health,
   OrganizationMetadata,
+  OrganizationSettings,
   PlatformApi,
   PlatformEvent,
   StaffMember,
@@ -17,9 +18,7 @@ export class PlatformConsoleState {
   public readonly health = signal<Health | undefined>(undefined);
   public readonly total = signal(0);
   public readonly offset = signal(0);
-  public readonly organizationSettings = signal<
-    { max_children: number; maximum: number } | undefined
-  >(undefined);
+  public readonly organizationSettings = signal<OrganizationSettings | undefined>(undefined);
   private generation = 0;
 
   public constructor(private readonly api: PlatformApi) {}
@@ -68,6 +67,7 @@ export class PlatformConsoleState {
       this.staff.set([]);
       this.events.set([]);
       this.health.set(undefined);
+      this.organizationSettings.set(undefined);
       this.error.set((error as Error).message || 'Unable to load platform information.');
     } finally {
       if (generation === this.generation) this.busy.set(false);

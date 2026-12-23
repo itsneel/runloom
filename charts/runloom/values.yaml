@@ -338,6 +338,9 @@ auth:
   googleEnabled: false
   # Set true when your external realm supports password recovery and has working SMTP.
   passwordRecoveryEnabled: null
+  # Hosted signup is closed by default. Development keeps local registration.
+  # For external identity this controls the Studio link only.
+  selfRegistrationEnabled: null
   # Used with external identity. Include /auth in the Keycloak base URL if configured.
   url: ""
   issuer: ""

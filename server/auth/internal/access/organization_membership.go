@@ -43,8 +43,14 @@ func validateOrganizationMembershipChanges(previous, next State) error {
 	return nil
 }
 
-// Only users without memberships or pending invitations may create a root.
 func CanCreateRootOrganization(s State, user User) bool {
+	policy := OrganizationCreationPolicy(s)
+	return (policy == CreationOpen || policy == CreationRestricted &&
+		s.PlatformRoles[user.ID] == PlatformAdmin) && availableForRoot(s, user)
+}
+
+// Memberships and pending invitations both reserve an organization family.
+func availableForRoot(s State, user User) bool {
 	if user.ID == "" {
 		return false
 	}

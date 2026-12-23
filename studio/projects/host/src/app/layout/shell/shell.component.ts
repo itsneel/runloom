@@ -423,7 +423,11 @@ export class Shell implements OnInit {
             this.auth.teamId.set(team);
           else this.location.replaceState('/workflows');
         }
-        const landing = loginLanding(this.location.path(), identity?.role || '');
+        const landing = loginLanding(
+          this.location.path(),
+          identity?.role || '',
+          this.auth.organizations().length > 0,
+        );
         if (landing) this.location.replaceState(landing);
       }
     } catch (error) {

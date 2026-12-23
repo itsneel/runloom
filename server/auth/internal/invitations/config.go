@@ -1,6 +1,7 @@
 package invitations
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"net/mail"
@@ -12,6 +13,7 @@ import (
 )
 
 type Config struct {
+	PrepareAccount func(context.Context, string) error
 	StudioURL      string
 	Host           string
 	Port           int

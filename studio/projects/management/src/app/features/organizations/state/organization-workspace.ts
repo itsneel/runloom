@@ -10,6 +10,7 @@ export interface Hierarchy {
   max_children: number;
 }
 interface CreationOptions {
+  creation_policy: 'open' | 'restricted' | 'locked';
   can_create: boolean;
   can_create_root: boolean;
   max_children: number;
@@ -41,6 +42,10 @@ export class OrganizationWorkspace {
 
   public get dirty(): boolean {
     return this.busy || !!this.name.trim() || this.rename !== this.baseline;
+  }
+
+  public get invitationRequired(): boolean {
+    return !this.current && this.options?.can_create === false;
   }
 
   public get current(): OrganizationSummary | undefined {

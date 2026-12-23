@@ -16,6 +16,11 @@ export interface OrganizationMetadata {
   child_count: number;
   child_limit?: OrganizationChildPolicy;
 }
+export interface OrganizationSettings {
+  max_children: number;
+  maximum: number;
+  creation_policy: 'restricted' | 'open' | 'locked';
+}
 export interface OrganizationChildPolicy {
   max_children: number;
   default_max_children: number;
@@ -108,12 +113,20 @@ export class PlatformApi {
   }
 
   public organizationSettings(
-    maxChildren?: number,
-  ): Promise<{ max_children: number; maximum: number }> {
+    settings?: Omit<OrganizationSettings, 'maximum'>,
+  ): Promise<OrganizationSettings> {
     return this.auth.request(
       '/api/v1/platform/organization-settings',
-      maxChildren === undefined ? undefined : { max_children: maxChildren },
-      maxChildren === undefined ? 'GET' : 'PUT',
+      settings,
+      settings === undefined ? 'GET' : 'PUT',
+    );
+  }
+
+  public provisionOrganization(name: string, ownerEmail: string): Promise<{ id: string }> {
+    return this.auth.request(
+      '/api/v1/platform/organizations',
+      { name, owner_email: ownerEmail },
+      'POST',
     );
   }
 

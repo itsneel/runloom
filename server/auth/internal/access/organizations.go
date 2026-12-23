@@ -23,7 +23,14 @@ func ChildOrganizationLimit(s State) int {
 	return *s.MaxChildOrganizations
 }
 
-func (d *Directory) SetChildOrganizationLimit(ctx context.Context, actor User, limit int) error {
+// SetOrganizationSettings updates the child limit and optionally the creation policy atomically.
+func (d *Directory) SetOrganizationSettings(
+	ctx context.Context, actor User, limit int, policy *string,
+) error {
+	if policy != nil && *policy != CreationOpen && *policy != CreationRestricted &&
+		*policy != CreationLocked {
+		return invalid("creation_policy must be open, restricted or locked")
+	}
 	if limit < 0 || limit > 10 {
 		return invalid("child organization limit must be between 0 and 10")
 	}
@@ -32,14 +39,24 @@ func (d *Directory) SetChildOrganizationLimit(ctx context.Context, actor User, l
 			return ErrForbidden
 		}
 		previous := ChildOrganizationLimit(*s)
+		old := OrganizationCreationPolicy(*s)
+		if policy != nil {
+			s.CreationPolicy = *policy
+		}
 		s.MaxChildOrganizations = &limit
 		s.PlatformEvents = append(
 			s.PlatformEvents,
 			PlatformEvent{
-				Actor:     actor.ID,
-				Target:    "organization_child_limit",
-				Action:    "organization.child_limit.changed",
-				Reason:    fmt.Sprintf("Child limit changed from %d to %d", previous, limit),
+				Actor:  actor.ID,
+				Target: "organization_settings",
+				Action: "organization.settings.changed",
+				Reason: fmt.Sprintf(
+					"Creation policy changed from %s to %s. Child limit changed from %d to %d",
+					old,
+					OrganizationCreationPolicy(*s),
+					previous,
+					limit,
+				),
 				CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
 			},
 		)
