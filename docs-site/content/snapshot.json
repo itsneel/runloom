@@ -105,7 +105,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "7bbb1afcb8faa893139223f0fff10eb1786dab77f35a7d6a2aaa85d54c8d23c9"
+    "sha256": "5e35173e492cc27d5aaefa55df8a7f050064e279c6307dfa600be5e5390bc3a7"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
@@ -241,7 +241,7 @@
   },
   "server/api-docs/studio/paths/organizations.json": {
     "destination": "content/sources/server/api-docs/studio/paths/organizations.json",
-    "sha256": "a469ecb5a1ec220d0c18d9f75e29fda5506d504a8ef84998364f84ecdf76dd9f"
+    "sha256": "219dad09866f4a1ce53f0f167544de8d3cd80008bf32de28442fe5581c450542"
   },
   "examples/order-signals.json": {
     "destination": "content/sources/examples/order-signals.json",
