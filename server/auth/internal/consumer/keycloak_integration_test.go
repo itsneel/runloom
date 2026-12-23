@@ -40,7 +40,7 @@ func TestKeycloakProvisioningLive(t *testing.T) {
 		"KC_BOOTSTRAP_ADMIN_USERNAME=bootstrap",
 		"--env",
 		"KC_BOOTSTRAP_ADMIN_PASSWORD="+password,
-		"quay.io/keycloak/keycloak:26.8.3",
+		"quay.io/keycloak/keycloak:26.8.4",
 		"start-dev",
 	).
 		Run()
