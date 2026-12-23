@@ -33,11 +33,11 @@
   },
   "docs/api-nodes-and-secrets.md": {
     "destination": "content/imported/api-nodes-and-secrets.md",
-    "sha256": "b90d3d526842ba0173230665f2f8497c7be075eb843ec5439b1316f5c44c2748"
+    "sha256": "94f1f1e96938f6605a48001c84ee5bdd3bbebf8604c63cffe55ce65bf9684a09"
   },
   "docs/outgoing-webhooks.md": {
     "destination": "content/imported/outgoing-webhooks.md",
-    "sha256": "702ed781010ec7b5cc292fdf8a879907f91a971220941913b5a001efcd966b6a"
+    "sha256": "6d431bce3b8bd80203d366f4b5b24fe06cd0d1c94e5cda3811c62a17f94f2d90"
   },
   "docs/email-node.md": {
     "destination": "content/imported/email-node.md",
@@ -105,7 +105,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "fc148b1a4ed427eec6ff094785a7b2c172414541cab52832d4a92dd24c46c3ac"
+    "sha256": "fe87d554ca9fea05c1564c94146dbf6fa3ba94fe3956177400dac250930c791c"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
@@ -189,19 +189,19 @@
   },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "3a91e3f4f4a389f06031dfa520fa3965aa82aa41d5461da7f526efdf08a0794d"
+    "sha256": "5754e44ebbf95acf2332472512fdbaac447faac8624035604d59f5b388493f97"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
     "sha256": "867c13190065074573b3fae69135a28e6652599356ad90d8d0d4619c8a994c0d"
   },
+  "docs/helm-values.md": {
+    "destination": "content/sources/docs/helm-values.md",
+    "sha256": "864fb0c2b16cceec4f0a073713384d86683edd7b44f53777945b5f6ecb074885"
+  },
   "examples/outgoing-webhook.json": {
     "destination": "content/sources/examples/outgoing-webhook.json",
     "sha256": "481ffc7a2621c18615ec6d339a20c255d7f1aa080af05016375c02a906005aea"
-  },
-  "charts/runloom/values.yaml": {
-    "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "f310ed3bc25d9fc81c8bcea4591d5e96c0606f416e04a0bc40756acc653d923a"
   },
   "sdk/go-webhooks/verify.go": {
     "destination": "content/sources/sdk/go-webhooks/verify.go",
@@ -210,6 +210,10 @@
   "sdk/node-webhooks/verify.mjs": {
     "destination": "content/sources/sdk/node-webhooks/verify.mjs",
     "sha256": "3c8e0c298187af4a8abcd9a79b54ceba2e79f162b8bb120409f060a2e221b4e6"
+  },
+  "charts/runloom/values.yaml": {
+    "destination": "content/sources/charts/runloom/values.yaml",
+    "sha256": "25972f2a58199c40651f201a33b51f47659f9f1b5bde1deacdff24782af3615b"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
@@ -261,7 +265,7 @@
   },
   "server/workflows/internal/api/server.go": {
     "destination": "content/sources/server/workflows/internal/api/server.go",
-    "sha256": "f9c07130c7dd929567ef0f41518793e286a547636a7728cf3cb93184a768f92a"
+    "sha256": "a529b5447a3a5fb429922636c33e897f208ea400397328e9386130cb6658c236"
   },
   "server/workflows/internal/api/gateway_test.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway_test.go",
@@ -286,10 +290,6 @@
   "deploy/config.example.yaml": {
     "destination": "content/sources/deploy/config.example.yaml",
     "sha256": "4ac4545e6222db9ea9029421cb23221f99429dd13ee58e836e7a2adfc767d792"
-  },
-  "docs/helm-values.md": {
-    "destination": "content/sources/docs/helm-values.md",
-    "sha256": "6ada7d77bae5f0a308a72dca18e5b14e853fa20a870d74b9a7946b60b0d3c02f"
   },
   "compose/compose.yaml": {
     "destination": "content/sources/compose/compose.yaml",

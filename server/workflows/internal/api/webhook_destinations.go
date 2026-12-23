@@ -12,7 +12,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/privatehttp"
@@ -105,7 +104,7 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 			"events":             model.WebhookEvents,
 			"fields":             model.WebhookFields,
 			"limit":              opts.MaxDestinationsPerTeam,
-			"developer_mode":     config.Value("RUNLOOM_DEVELOPER_MODE") == "true",
+			"developer_mode":     false,
 			"signing_required":   opts.Required,
 			"signing_default":    opts.Required || opts.EnabledByDefault,
 			"subscription_limit": min(opts.MaxSubscriptionsPerWorkflow, 20),
@@ -155,10 +154,6 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		d := input.Destination
-		if d.Private && role != "admin" {
-			fail(403, "only team admins can approve private webhook destinations")
-			return
-		}
 		d.ID = id
 		d.Revision = t.Revision
 		d.RotatingUntil = t.RotatingUntil
@@ -195,12 +190,31 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 422, err)
 			return
 		}
-		if _, err := webhooks.Resolve(d, env); err != nil {
+		resolved, err := webhooks.Resolve(d, env)
+		if err != nil {
 			writeError(w, 422, err)
 			return
 		}
+		if privatehttp.Protected(resolved.TokenURL) {
+			fail(422, "OAuth token endpoints must use public HTTPS")
+			return
+		}
+		if !strings.HasPrefix(strings.ToLower(resolved.URL), "https://") {
+			fail(422, "webhook delivery requires HTTPS")
+			return
+		}
+		protected := privatehttp.Protected(resolved.URL)
+		if protected && role != "admin" {
+			fail(403, "only team admins can configure private webhook destinations")
+			return
+		}
+		if protected && !d.HasTokenAuth() {
+			fail(422, "private webhooks require bearer, API key or OAuth authentication")
+			return
+		}
 		for _, ref := range d.References() {
-			if _, e = vault.Resolve(ctx, team, ref.Secret); e != nil {
+			value, e := vault.Resolve(ctx, team, ref.Secret)
+			if e != nil || (protected && !privatehttp.ValidToken(value)) {
 				fail(422, "team secret unavailable")
 				return
 			}
@@ -307,7 +321,7 @@ func (s *Server) testDestination(
 	t webhooks.Target,
 	team string,
 ) {
-	values, hosts, err := s.modules.Projects.EnvironmentSettings(r.Context())
+	values, err := s.modules.Projects.Environment(r.Context())
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -337,12 +351,6 @@ func (s *Server) testDestination(
 		},
 	)
 	sender := webhooks.Sender{Vault: s.fileStorage.vault}
-	sender.Policy.PrivateVariableHost = func(_ context.Context, _, name string) (string, error) {
-		if privatehttp.Host(values[name]) == hosts[name] {
-			return hosts[name], nil
-		}
-		return "", nil
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 	s.audit(

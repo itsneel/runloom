@@ -43,8 +43,8 @@
     "/environment": {
       "$ref": "./paths/variables.json#/~1environment"
     },
-    "/environment/{name}/private-access": {
-      "$ref": "./paths/variables.json#/~1environment~1{name}~1private-access"
+    "/environment/check-url": {
+      "$ref": "./paths/variables.json#/~1environment~1check-url"
     },
     "/environment/{name}": {
       "$ref": "./paths/variables.json#/~1environment~1{name}"

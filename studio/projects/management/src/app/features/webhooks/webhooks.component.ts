@@ -1,3 +1,4 @@
+import { DestinationPolicy } from '../../shared/destination-policy';
 import { SpotlightTarget, SpotlightFocus } from '../../shared/spotlight-target';
 import { CopyValue } from '../../shared/components/copy-value/copy-value.component';
 import { Component, ElementRef, Input, OnChanges, ViewChild, inject, signal } from '@angular/core';
@@ -13,7 +14,6 @@ interface HeaderRow {
   prefix?: string;
 }
 interface Target {
-  private?: boolean;
   id?: string;
   name: string;
   url: string;
@@ -101,8 +101,20 @@ export class Webhooks implements OnChanges {
   public headers: HeaderRow[] = [];
   public secretHeaders: HeaderRow[] = [];
 
-  public get variableURL() {
-    return this.draft.url.startsWith('${env.');
+  public readonly policy = new DestinationPolicy();
+
+  public tokenMethod(method: string) {
+    return ['api_key', 'bearer', 'oauth2'].includes(method);
+  }
+
+  public get invalidDestination() {
+    return (
+      this.usingHTTP ||
+      this.policy.state() === 'checking' ||
+      this.policy.state() === 'error' ||
+      (this.policy.state() === 'private' &&
+        (!this.auth.teamAdmin() || !this.tokenMethod(this.draft.authentication.type)))
+    );
   }
 
   public get usingHTTP() {
@@ -215,6 +227,8 @@ export class Webhooks implements OnChanges {
       ? structuredClone(d)
       : { ...blank(), unsigned: this.list().signing_default === false };
     if (this.list().signing_required) this.draft.unsigned = false;
+    this.policy.check('', this.teamId);
+    this.policy.check(this.draft.url, this.teamId, true);
     this.legacy = !!d && !d.signing;
     if (!d) this.draft.signing = defaultSigning();
     this.preview();
@@ -231,7 +245,7 @@ export class Webhooks implements OnChanges {
   }
 
   public async save() {
-    if (this.headerError || this.busy()) return;
+    if (this.invalidDestination || this.headerError || this.busy()) return;
     const team = this.teamId,
       draft = this.draft;
     this.draft.headers = Object.fromEntries(this.headers.map((h) => [h.key.trim(), h.value]));

@@ -35,6 +35,21 @@ func (s *Server) guardConfigurationDelete(
 			)
 		}
 	}
+	if kind == "secret" {
+		_, auth, e := s.modules.Projects.EnvironmentSettings(r.Context())
+		if e != nil {
+			release()
+			writeStoreError(w, e)
+			return nil, false
+		}
+		for variable, ref := range auth {
+			if ref.Secret == name {
+				release()
+				writeError(w, 409, fmt.Errorf("referenced by variable %s", variable))
+				return nil, false
+			}
+		}
+	}
 	if (kind == "secret" || kind == "variable") && s.modules.HookStorage != nil {
 		targets, _, e := webhooks.Targets(r.Context(), s.modules)
 		if e != nil {

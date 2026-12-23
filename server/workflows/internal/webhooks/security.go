@@ -35,7 +35,6 @@ type Auth struct {
 	Scopes   string `json:"scopes,omitempty"`
 }
 type Destination struct {
-	Private       bool                          `json:"private,omitempty"`
 	ID            string                        `json:"id"`
 	Name          string                        `json:"name"`
 	Description   string                        `json:"description,omitempty"`
@@ -98,6 +97,15 @@ func sign(key []byte, id, ts string, body []byte) string {
 	return "v1," + base64.StdEncoding.EncodeToString(mac.Sum(nil))
 }
 
+// HasTokenAuth requires receiver authentication independent of webhook signing.
+func (d Destination) HasTokenAuth() bool {
+	switch d.Auth.Type {
+	case "bearer", "api_key", "oauth2":
+		return d.Auth.Secret != ""
+	}
+	return false
+}
+
 func (d Destination) References() map[string]model.SecretHeader {
 	m := map[string]model.SecretHeader{}
 	for k, v := range d.SecretHeaders {
@@ -120,12 +128,6 @@ func (d Destination) Validate() error {
 	if strings.TrimSpace(d.Name) == "" || len(d.Name) > 120 || len(d.Description) > 2000 ||
 		!d.Policy.Valid() {
 		return errors.New("invalid name, description or delivery settings")
-	}
-	if d.Private && privatehttp.Host(d.URL) == "" {
-		return errors.New(
-			"private access requires a literal HTTPS hostname; for URL variables, manage " +
-				"private access on the variable",
-		)
 	}
 	switch d.Status {
 	case "active", "suspended", "disabled":
@@ -203,31 +205,12 @@ type Result struct {
 }
 type Sender struct {
 	Vault     *access.SecretVault
-	Policy    outboundhttp.Policy
 	tokens    sync.Map
 	transport http.RoundTripper
 }
 type token struct {
 	Value string
 	Until time.Time
-}
-
-func (s *Sender) client(team, variable, endpoint string) *http.Client {
-	if s.transport != nil {
-		return &http.Client{
-			Transport: s.transport,
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		}
-	}
-	return s.Policy.Client(
-		model.HTTPActivityInput{
-			TeamID:       team,
-			BaseVariable: variable,
-			Request:      model.HTTPRequest{URL: endpoint},
-		},
-	)
 }
 
 func (s *Sender) oauth(
@@ -261,7 +244,7 @@ func (s *Sender) oauth(
 	}
 	req.SetBasicAuth(user, secret)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	c := s.client(m.Team, m.TokenVariable, m.TokenURL)
+	c := s.client(m.Team, m.TokenVariable, m.TokenURL, "")
 	defer c.CloseIdleConnections()
 	resp, err := c.Do(req)
 	if err != nil {
@@ -274,7 +257,7 @@ func (s *Sender) oauth(
 	}
 	if resp.StatusCode != 200 ||
 		json.NewDecoder(io.LimitReader(resp.Body, 65536)).Decode(&x) != nil ||
-		x.Token == "" {
+		!privatehttp.ValidToken(x.Token) {
 		return "", failure
 	}
 	if x.Expires > 30 {
@@ -300,9 +283,16 @@ func (s *Sender) Send(ctx context.Context, t Target, m Message) Result {
 		if tokenOrigin, err := definition.HTTPOrigin(
 			m.TokenURL,
 		); err != nil ||
-			!strings.HasPrefix(tokenOrigin, "https://") {
+			!strings.HasPrefix(tokenOrigin, "https://") || privatehttp.Protected(m.TokenURL) {
 			return bad
 		}
+	}
+	authenticatedHost := ""
+	if privatehttp.Protected(m.URL) {
+		if !t.HasTokenAuth() {
+			return bad
+		}
+		authenticatedHost = privatehttp.Host(m.URL)
 	}
 	h := http.Header{}
 	for k, v := range t.Headers {
@@ -310,7 +300,7 @@ func (s *Sender) Send(ctx context.Context, t Target, m Message) Result {
 	}
 	for k, v := range t.References() {
 		secret, err := s.Vault.Resolve(ctx, m.Team, v.Secret)
-		if err != nil {
+		if err != nil || (authenticatedHost != "" && !privatehttp.ValidToken(secret)) {
 			return bad
 		}
 		h.Set(k, v.Prefix+secret)
@@ -324,19 +314,7 @@ func (s *Sender) Send(ctx context.Context, t Target, m Message) Result {
 			return bad
 		}
 	}
-	var c *http.Client
-	if t.Private {
-		if privatehttp.Host(m.URL) != privatehttp.Host(t.URL) {
-			return bad
-		}
-		policy := s.Policy
-		policy.ApprovedWebhookHost = privatehttp.Host(t.URL)
-		c = policy.Client(
-			model.HTTPActivityInput{TeamID: m.Team, Request: model.HTTPRequest{URL: m.URL}},
-		)
-	} else {
-		c = s.client(m.Team, m.Variable, m.URL)
-	}
+	c := s.client(m.Team, m.Variable, m.URL, authenticatedHost)
 	defer c.CloseIdleConnections()
 	for pass := 0; pass < 2; pass++ {
 		req, err := http.NewRequestWithContext(ctx, "POST", m.URL, bytes.NewReader(m.Body))
@@ -420,4 +398,22 @@ func (s *Sender) Send(ctx context.Context, t Target, m Message) Result {
 		return result
 	}
 	return bad
+}
+
+func (s *Sender) client(team, variable, endpoint, authenticatedHost string) *http.Client {
+	if s.transport != nil {
+		return &http.Client{
+			Transport: s.transport,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
+	}
+	return (outboundhttp.Policy{AuthenticatedHost: authenticatedHost}).Client(
+		model.HTTPActivityInput{
+			TeamID:       team,
+			BaseVariable: variable,
+			Request:      model.HTTPRequest{URL: endpoint},
+		},
+	)
 }

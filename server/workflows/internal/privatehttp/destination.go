@@ -15,17 +15,18 @@ var dnsName = regexp.MustCompile(
 // Host accepts a literal HTTPS URL with a DNS hostname and the default TLS port.
 func Host(value any) string {
 	raw, ok := value.(string)
-	if !ok || strings.ContainsAny(raw, "\\#\r\n\t ") {
+	if !ok || strings.ContainsAny(raw, "\r\n\t") {
 		return ""
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.User != nil {
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Fragment != "" {
 		return ""
 	}
 	host := strings.ToLower(u.Hostname())
 	if !strings.EqualFold(u.Host, host) && !strings.EqualFold(u.Host, host+":443") {
 		return ""
 	}
+	host = strings.TrimSuffix(host, ".")
 	if len(host) > 253 || !dnsName.MatchString(host) {
 		return ""
 	}

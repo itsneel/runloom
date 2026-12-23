@@ -15,6 +15,7 @@ import (
 
 	"github.com/itsneel/runloom/workflows/internal/budget"
 	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 	"github.com/itsneel/runloom/workflows/internal/recordset"
 )
 
@@ -57,7 +58,7 @@ type ProjectCatalog struct {
 	ReleaseTargets map[string]ReleaseTarget `json:"release_targets,omitempty" bson:"release_targets,omitempty"`
 
 	//nolint:lll // Keep the JSON and BSON field names together in one struct tag.
-	PrivateHTTPHosts map[string]string `json:"private_http_hosts,omitempty" bson:"private_http_hosts,omitempty"`
+	PrivateHTTPAuth map[string]privatehttp.Credential `json:"private_http_auth,omitempty" bson:"private_http_auth,omitempty"`
 
 	Environment map[string]any `json:"environment,omitempty" bson:"environment,omitempty"`
 

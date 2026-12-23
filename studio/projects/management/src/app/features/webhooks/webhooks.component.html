@@ -185,9 +185,7 @@
         <button type="button" (click)="editor.close()">Cancel</button>
         <button
           type="submit"
-          [disabled]="
-            busy() || !form.valid || !!headerError || (usingHTTP && !list().developer_mode)
-          "
+          [disabled]="busy() || !form.valid || !!headerError || invalidDestination"
         >
           Save
         </button>
@@ -218,7 +216,7 @@
                 required
                 name="url"
                 [(ngModel)]="draft.url"
-                (ngModelChange)="draft.private = false"
+                (ngModelChange)="policy.check($event, teamId, true)"
                 placeholder="https://example.org/events"
               />
               <runloom-copy-value
@@ -230,27 +228,29 @@
           </div>
           <div class="wide guidance">
             @if (usingHTTP) {
-              <small [class.failure]="!list().developer_mode">{{
-                list().developer_mode
-                  ? 'Developer mode · HTTP is unencrypted. Use a loopback address or an approved private IP with a port.'
-                  : 'Use HTTPS. HTTP is only available in Developer mode.'
-              }}</small>
-            } @else if (variableURL) {
-              <small
-                >Private access follows the team URL variable. Manage it in Secrets and
-                variables.</small
+              <small class="failure">Use an HTTPS destination.</small>
+            } @else if (policy.state() === 'checking') {
+              <small>Checking destination…</small>
+            } @else if (policy.state() === 'error') {
+              <small class="failure"
+                >Could not check the destination.
+                <button type="button" (click)="policy.check(draft.url, teamId, true)">
+                  Retry
+                </button></small
               >
+            } @else if (policy.state() === 'private') {
+              <small>{{
+                auth.teamAdmin()
+                  ? 'Private destination. Select a bearer token, API key or OAuth connection below. Signing alone is insufficient.'
+                  : 'Only a team admin can configure a private destination.'
+              }}</small>
+            } @else if (policy.state() === 'public') {
+              <small>Public addresses only. Private network requests will be blocked.</small>
             } @else {
               <small
                 >Use an HTTPS endpoint or a team URL variable such as
                 <code>{{ variableExample }}</code>.</small
               >
-              @if (auth.teamAdmin()) {
-                <label class="check"
-                  ><input type="checkbox" name="private" [(ngModel)]="draft.private" />Allow private
-                  network access for this hostname</label
-                >
-              }
             }
           </div>
           <label class="wide"
@@ -270,7 +270,12 @@
               (ngModelChange)="draft.authentication = { type: $event }"
             >
               @for (option of authOptions; track option[0]) {
-                <option [value]="option[0]">{{ option[1] }}</option>
+                <option
+                  [disabled]="policy.state() === 'private' && !tokenMethod(option[0])"
+                  [value]="option[0]"
+                >
+                  {{ option[1] }}
+                </option>
               }
             </select></label
           >

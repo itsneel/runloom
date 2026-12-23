@@ -38,6 +38,20 @@ A default Secret name tells a workload where to read its credentials. Create the
 | Scaling and availability | Per-workload autoscaling and disruption budgets disabled | Enable selected entries under `autoscaling.workloads` and `podDisruptionBudgets.workloads`. Autoscaling needs a working metrics API and nonzero requests for the measured resources. |
 | Telemetry | `observability.enabled=false` | Enable the collector when collecting telemetry. Review nested Prometheus storage and retention before enabling the stack. See [observability](observability.md). |
 
+## Private HTTPS destinations
+
+External API nodes and outgoing webhooks default to public addresses only. Omitting `privateAccess.allowedHosts` or leaving it empty blocks private addresses even with valid credentials. To permit a receiver, list its exact DNS hostname in the [Runloom chart](../charts/runloom/values.yaml).
+
+```yaml
+privateAccess:
+  allowedHosts:
+    - orders.internal.example
+```
+
+The list applies to all teams on the installation. Use HTTPS on port 443. Wildcards, ports, IP literals and URL paths are invalid entries. The Workflows API and worker read this list at startup. Outside Helm, supply `RUNLOOM_PRIVATE_HTTP_HOSTS` as a JSON array encoded as a string in both services' configuration. Listed names require authentication even when DNS returns public addresses. The sender checks all answers before every connection. Loopback, link-local and metadata addresses remain blocked.
+
+Before upgrading, inventory existing private calls. Pause dispatch during a mixed-version rollout because older workers still honor the old flags. Update both services, then have admins configure [URL variable credentials](api-nodes-and-secrets.md#private-https-url-variables) and [webhook credentials](outgoing-webhooks.md#test-a-private-receiver). Old checkboxes grant no access. Plain HTTP developer destinations can no longer receive deliveries. Check new calls before resuming traffic. Rolling back to older binaries restores their previous access rules.
+
 ## Credential management jobs
 
 Helm runs `runloom-operator` in short-lived Jobs for installation and upgrade and in CronJobs for scheduled checks. Use the operator image shipped with the chart. If you mirror images, include `runloom-operator` and configure `images.operator.repository`, `tag` and `pullPolicy`. When upgrading from a gateway-based issuer, use the new chart defaults with your installation values so that Helm picks up the operator image. Existing Secret names, issuing authority and rotation state stay in place.

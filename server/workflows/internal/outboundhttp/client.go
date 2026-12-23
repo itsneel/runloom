@@ -16,9 +16,8 @@ import (
 )
 
 type Policy struct {
-	// Only set from the current admin-approved webhook record, never from run input.
-	ApprovedWebhookHost string
-	PrivateVariableHost func(context.Context, string, string) (string, error)
+	// Set only by the sender after resolving the destination credential.
+	AuthenticatedHost string
 }
 
 // Explicitly reject special-use networks as well as RFC1918 and loopback.
@@ -68,11 +67,8 @@ func (a Policy) Dial(
 		return nil, fmt.Errorf("invalid API address")
 	}
 	if u, err := url.Parse(input.Request.URL); err == nil && u.Scheme == "http" {
-		pinned, ok := privatehttp.DeveloperHTTP(u)
-		if !ok || !strings.EqualFold(address, u.Host) {
-			return nil, ErrPrivateDestination
-		}
-		return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, network, pinned)
+		// A plaintext developer address cannot carry a private API credential.
+		return nil, ErrPrivateDestination
 	}
 	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 	if err != nil || len(ips) == 0 {
@@ -89,45 +85,23 @@ func (a Policy) Dial(
 	)
 }
 
-// Authorize the resolved addresses before dialing any of them. A URL-variable
-// grant is checked at use time so revoking it also affects waiting runs.
+// CheckDestination verifies every DNS answer before dialing. A public-only
+// installation never honors a previously saved private-access flag.
 func (a Policy) CheckDestination(
-	ctx context.Context,
-	input model.HTTPActivityInput,
-	host string,
-	ips []netip.Addr,
+	_ context.Context, input model.HTTPActivityInput, host string, ips []netip.Addr,
 ) error {
-	private := false
-	for _, ip := range ips {
-		if !PublicIP(ip) {
-			private = true
-			break
-		}
+	if len(ips) == 0 {
+		return ErrPrivateDestination
 	}
-	if !private {
-		return nil
-	}
-	origin := privatehttp.Host(input.Request.URL)
-	if origin == "" || !strings.EqualFold(origin, host) {
+	protected := privatehttp.Protected(input.Request.URL)
+	if protected && (a.AuthenticatedHost != privatehttp.Host(input.Request.URL) ||
+		!strings.EqualFold(strings.TrimSuffix(host, "."), a.AuthenticatedHost)) {
 		return ErrPrivateDestination
 	}
 	for _, ip := range ips {
-		if !PublicIP(ip) && !privatehttp.PermittedIP(ip) {
+		if !PublicIP(ip) && (!protected || !privatehttp.PermittedIP(ip)) {
 			return ErrPrivateDestination
 		}
-	}
-	if a.ApprovedWebhookHost == origin {
-		return nil
-	}
-	if input.BaseVariable == "" || a.PrivateVariableHost == nil {
-		return ErrPrivateDestination
-	}
-	approved, err := a.PrivateVariableHost(ctx, input.TeamID, input.BaseVariable)
-	if err != nil {
-		return err
-	}
-	if approved != origin {
-		return ErrPrivateDestination
 	}
 	return nil
 }

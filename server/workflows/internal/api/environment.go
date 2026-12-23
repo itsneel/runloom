@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 
 	"github.com/itsneel/runloom/workflows/internal/definition"
+	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
@@ -15,20 +17,23 @@ type teamRoleKey struct{}
 func (s *Server) environment(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if r.Method == http.MethodGet {
-		values, hosts, err := s.modules.Projects.EnvironmentSettings(ctx)
+		values, auth, err := s.modules.Projects.EnvironmentSettings(ctx)
 		if err != nil {
 			writeError(w, 500, err)
 			return
 		}
 		if r.URL.Query().Get("include_private_access") == "true" {
-			if hosts == nil {
-				hosts = map[string]string{}
+			hosts := map[string]string{}
+			for name, value := range values {
+				if privatehttp.Protected(value) {
+					hosts[name] = privatehttp.Host(value)
+				}
 			}
-			writeJSON(
-				w,
-				200,
-				map[string]any{"$version": 1, "values": values, "private_http_hosts": hosts},
-			)
+			data := map[string]any{"$version": 1, "values": values, "private_http_hosts": hosts}
+			if ctx.Value(teamRoleKey{}) == "admin" {
+				data["private_auth"] = auth
+			}
+			writeJSON(w, 200, data)
 		} else {
 			writeJSON(w, 200, values)
 		}
@@ -67,7 +72,8 @@ func (s *Server) environment(w http.ResponseWriter, r *http.Request) {
 		err = s.modules.Projects.DeleteEnvironmentVariable(ctx, name)
 	} else {
 		var body struct {
-			Value json.RawMessage `json:"value"`
+			Auth  *privatehttp.Credential `json:"private_auth,omitempty"`
+			Value json.RawMessage         `json:"value"`
 		}
 		if err := decodeJSON(w, r, &body); err != nil {
 			writeError(w, 400, err)
@@ -78,7 +84,55 @@ func (s *Server) environment(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 400, fmt.Errorf("a JSON value is required"))
 			return
 		}
-		err = s.modules.Projects.SetEnvironmentVariable(ctx, name, value, role == "admin")
+		switch {
+		case privatehttp.Protected(value):
+			if role != "admin" {
+				writeError(w, 403, errors.New("team admin access required for private URLs"))
+				return
+			}
+			if body.Auth == nil || !body.Auth.Valid() {
+				writeError(
+					w,
+					422,
+					errors.New("a private URL requires a bearer token or API key secret"),
+				)
+				return
+			}
+			release, e := s.modules.Projects.BeginConfigurationDelete(ctx)
+			if e != nil {
+				writeStoreError(w, e)
+				return
+			}
+			defer func() {
+				if release() != nil {
+					log.Print("failed to release private URL configuration reservation")
+				}
+			}()
+			if s.fileStorage == nil || s.fileStorage.vault == nil {
+				writeError(w, 503, errors.New("team secrets unavailable"))
+				return
+			}
+			team := r.Header.Get("X-Runloom-Team")
+			secret, e := s.fileStorage.vault.Resolve(ctx, team, body.Auth.Secret)
+			if e != nil || !privatehttp.ValidToken(secret) {
+				writeError(
+					w,
+					422,
+					errors.New("select an available team secret without surrounding whitespace"),
+				)
+				return
+			}
+			err = s.modules.Projects.SetEnvironmentCredential(ctx, name, value, *body.Auth)
+		case body.Auth != nil:
+			writeError(
+				w,
+				422,
+				errors.New("this URL is public-only and cannot use private authentication"),
+			)
+			return
+		default:
+			err = s.modules.Projects.SetEnvironmentVariable(ctx, name, value, role == "admin")
+		}
 	}
 	switch {
 	case errors.Is(err, store.ErrEnvironmentExists):
@@ -101,40 +155,28 @@ func (s *Server) environment(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) privateVariableAccess(w http.ResponseWriter, r *http.Request) {
-	if r.Context().Value(teamRoleKey{}) != "admin" {
-		writeError(w, 403, fmt.Errorf("team admin access required"))
+// Report the policy for a single origin without exposing the installation host list.
+func (s *Server) checkPrivateURL(w http.ResponseWriter, r *http.Request) {
+	role := r.Context().Value(teamRoleKey{})
+	if role != "admin" && role != "editor" {
+		writeError(w, 403, errors.New("team editor access required"))
 		return
 	}
-	var body struct {
-		Enabled *bool  `json:"enabled"`
-		Host    string `json:"host"`
+	var input struct {
+		URL string `json:"url"`
 	}
-	if decodeJSON(w, r, &body) != nil || body.Enabled == nil || body.Host == "" {
-		writeError(w, 400, fmt.Errorf("provide the variable hostname and private-access setting"))
+	if decodeJSON(w, r, &input) != nil {
+		writeError(w, 400, errors.New("provide a URL"))
 		return
 	}
-	name := r.PathValue("name")
-	err := s.modules.Projects.SetPrivateHTTPHost(r.Context(), name, body.Host, *body.Enabled)
-	switch {
-	case errors.Is(err, store.ErrEnvironmentHostChanged):
-		writeError(w, 409, err)
-	case errors.Is(err, store.ErrNotFound):
-		writeError(w, 404, err)
-	case err != nil:
-		writeError(w, 500, err)
-	default:
-		s.audit(
-			store.AuditEvent{
-				EventType: "environment.private_access_changed",
-				Actor:     requestActor(r, "studio-user"),
-				Payload: map[string]any{
-					"name":    name,
-					"host":    body.Host,
-					"enabled": *body.Enabled,
-				},
-			},
-		)
-		writeJSON(w, 200, map[string]bool{"enabled": *body.Enabled})
+	var value any = input.URL
+	if name := definition.HTTPBaseVariable(input.URL); name != "" {
+		env, err := s.modules.Projects.Environment(r.Context())
+		if err != nil {
+			writeStoreError(w, err)
+			return
+		}
+		value = env[name]
 	}
+	writeJSON(w, 200, map[string]bool{"requires_auth": privatehttp.Protected(value)})
 }

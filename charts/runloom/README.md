@@ -173,7 +173,7 @@ Chart 0.2.0 removes `images.backend` and `database.name/existingSecret/secretKey
 
 ## Key values
 
-`global.developerMode` defaults to `false`. Enable it only for isolated testing. It permits unencrypted HTTP for outgoing webhooks and External API nodes on loopback with an explicit port. Optional `global.developerHttpAddresses` entries approve exact private IP and port pairs across teams. The workflow service and worker must both be able to reach the receiver. See [Developer mode setup and testing](../../docs/outgoing-webhooks.md#test-a-receiver-in-developer-mode).
+`privateAccess.allowedHosts` defaults to an empty list. External API nodes and webhooks can reach public addresses only unless an exact HTTPS hostname is listed and team authentication is configured. Developer mode cannot override this policy. See [private HTTPS destinations and upgrade steps](../../docs/helm-values.md#private-https-destinations).
 
 The Helm connectivity test runs `/runloom-gateway healthcheck <UI health URL>`. The subcommand exits before application configuration, telemetry or database initialization. It preserves the former probe's four-second HTTP timeout and exit codes (0 for HTTP 200, 1 for HTTP/transport failure, 2 for an invalid argument count). Normal server health endpoints and Kubernetes HTTP startup/readiness/liveness probes are unchanged. Upgrade the chart and images together: new images no longer contain `/runloom-healthcheck`, and older images do not support the subcommand. Compose uses the matching service executable with the same readiness URLs and timing settings.
 

@@ -174,3 +174,43 @@ func TestConfigurationDeleteFailsClosed(t *testing.T) {
 		remove(path, 200)
 	}
 }
+
+func TestPrivateCredentialLifecycle(t *testing.T) {
+	t.Setenv("RUNLOOM_PRIVATE_HTTP_HOSTS", `["orders.internal.example"]`)
+	f := newConsumerFixture(t)
+	key := filepath.Join(t.TempDir(), "key")
+	require.NoError(t, os.WriteFile(key, make([]byte, 32), 0o600))
+	vault, err := access.NewSecretVault(f.directory, key)
+	require.NoError(t, err)
+	f.g.Secrets = vault
+	// The fixture's original tenant was opened before configuring the vault.
+	people, ok := f.g.Verifier.(testVerifier)
+	require.True(t, ok)
+	admin := people["admin"]
+	team, err := f.directory.CreateTeam(t.Context(), admin, f.org, "Private API")
+	require.NoError(t, err)
+	call := func(method, path, body string, status int) string {
+		t.Helper()
+		r := httptest.NewRequestWithContext(
+			t.Context(), method, "/api/v1/studio/"+path, strings.NewReader(body),
+		)
+		r.Header.Set("Authorization", "Bearer admin")
+		r.Header.Set("X-Runloom-Team", team)
+		w := httptest.NewRecorder()
+		f.g.ServeHTTP(w, r)
+		require.Equal(t, status, w.Code, w.Body.String())
+		return w.Body.String()
+	}
+	path := "orgs/" + f.org + "/teams/" + team + "/secrets/orders"
+	call("PUT", path, `{"value":"example-credential"}`, 200)
+	const ref = `{"value":"https://orders.internal.example",` +
+		`"private_auth":{"method":"api_key","secret":"orders"}}`
+	call("PUT", "environment/ORDERS", ref, 200)
+	require.Contains(t, call("DELETE", path, "", 409), "ORDERS")
+	call("DELETE", "environment/ORDERS", "", 200)
+	call("DELETE", path, "", 200)
+	call("PUT", path, `{"value":"example-credential"}`, 200)
+	const hook = `{"name":"Orders","url":"https://orders.internal.example/events",` +
+		`"authentication":{"type":"bearer","secret":"orders"}}`
+	require.NotContains(t, call("POST", "webhook-destinations", hook, 200), "example-credential")
+}

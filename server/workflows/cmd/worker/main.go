@@ -30,7 +30,7 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/filenode"
 	"github.com/itsneel/runloom/workflows/internal/mailnode"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/outboundhttp"
+
 	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 	"github.com/itsneel/runloom/workflows/internal/protection"
 	"github.com/itsneel/runloom/workflows/internal/services"
@@ -156,18 +156,19 @@ func main() {
 		},
 	)
 	defer teamStores.Close(context.Background())
-	httpActivity.
-		PrivateVariableHost = func(ctx context.Context, team, name string) (string, error) {
+	httpActivity.PrivateCredential = func(
+		ctx context.Context, team, name, host string,
+	) (privatehttp.Credential, error) {
 		backend, err := teamStores.Acquire(ctx, team)
 		if err != nil {
-			return "", err
+			return privatehttp.Credential{}, err
 		}
 		defer backend.Close(ctx)
-		values, hosts, err := backend.EnvironmentSettings(ctx)
-		if err != nil || privatehttp.Host(values[name]) != hosts[name] {
-			return "", err
+		values, auth, err := backend.EnvironmentSettings(ctx)
+		if err != nil || privatehttp.Host(values[name]) != host {
+			return privatehttp.Credential{}, err
 		}
-		return hosts[name], nil
+		return auth[name], nil
 	}
 	loadEnvironment := func(ctx context.
 		Context, team string, req model.EnvironmentRequest,
@@ -205,8 +206,7 @@ func main() {
 	defer pool.Close()
 	hookOptions := webhooks.Settings()
 	hookSender := &webhooks.Sender{
-		Vault:  vault,
-		Policy: outboundhttp.Policy{PrivateVariableHost: httpActivity.PrivateVariableHost},
+		Vault: vault,
 	}
 	mode := "both"
 	if len(os.Args) > 1 {

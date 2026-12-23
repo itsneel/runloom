@@ -41,7 +41,7 @@
             <th scope="col">Value</th>
             <th scope="col" class="type-cell">Type</th>
             @if (supportsPrivateAccess()) {
-              <th scope="col">Private access</th>
+              <th scope="col">Network</th>
             }
             @if (auth.teamAdmin()) {
               <th scope="col"><span class="sr-only">Actions</span></th>
@@ -61,13 +61,7 @@
               @if (supportsPrivateAccess()) {
                 <td>
                   @if (row.host) {
-                    <input
-                      type="checkbox"
-                      [checked]="privateHosts()[row.name] === row.host"
-                      [attr.aria-label]="'Private access for ' + row.name"
-                      [disabled]="busy() || !auth.teamAdmin()"
-                      (click)="$event.preventDefault(); togglePrivate(row.name, row.host)"
-                    />
+                    {{ privateHosts()[row.name] === row.host ? 'Private' : 'Public only' }}
                   } @else {
                     <span aria-label="Not applicable">—</span>
                   }
@@ -122,7 +116,12 @@
       /></label>
       <label
         >Value format
-        <select name="format" aria-label="Value format" [(ngModel)]="format">
+        <select
+          name="format"
+          aria-label="Value format"
+          [(ngModel)]="format"
+          (ngModelChange)="checkURL()"
+        >
           <option value="text">Text</option>
           <option value="json">JSON</option>
         </select></label
@@ -135,15 +134,64 @@
           name="value"
           [attr.data-field-error]="jsonError"
           [(ngModel)]="value"
+          (ngModelChange)="checkURL()"
         ></textarea>
       </label>
+      @switch (policy.state()) {
+        @case ('checking') {
+          <small>Checking destination…</small>
+        }
+        @case ('error') {
+          <small role="alert"
+            >Could not check the destination.
+            <button type="button" (click)="checkURL()">Retry</button></small
+          >
+        }
+        @case ('public') {
+          <small>Public addresses only. Private network requests will be blocked.</small>
+        }
+        @case ('private') {
+          @if (auth.teamAdmin()) {
+            <small
+              >Private destination. Runloom adds the selected credential to External API calls using
+              this URL variable.</small
+            >
+            <label
+              >Authentication<select name="authentication" [(ngModel)]="credential.method">
+                <option value="bearer">Bearer token</option>
+                <option value="api_key">API key (X-API-Key)</option>
+              </select></label
+            >
+            <label
+              >Team secret<select name="secret" required [(ngModel)]="credential.secret">
+                <option value="">Select a team secret</option>
+                @for (secret of names(); track secret) {
+                  <option [value]="secret">{{ secret }}</option>
+                }
+              </select></label
+            >
+            <small>Add the token or API key in Secrets first. Never enter it in the URL.</small>
+          } @else {
+            <small role="alert">Only a team admin can configure this private URL.</small>
+          }
+        }
+      }
       <p role="status" class="feedback">{{ editor.open ? message() : '' }}</p>
       <footer>
         @if (selected && auth.teamAdmin()) {
           <button type="button" class="delete" (click)="remove()">Delete variable</button>
         }
         <button type="button" (click)="message.set(''); editor.close()">Cancel</button>
-        <button type="submit">Save variable</button>
+        <button
+          type="submit"
+          [disabled]="
+            policy.state() === 'checking' ||
+            policy.state() === 'error' ||
+            (policy.state() === 'private' && (!credential.secret || !auth.teamAdmin()))
+          "
+        >
+          Save variable
+        </button>
       </footer>
     </fieldset>
   </form>

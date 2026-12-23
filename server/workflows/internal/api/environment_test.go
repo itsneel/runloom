@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -59,31 +60,35 @@ func TestEnvironmentAPIAndRunSnapshot(t *testing.T) {
 	call("GET", "", "", "editor", 403)
 	team = f.team
 	call("PUT", "/SERVICE", `{"value":"https://orders.example.test/api"}`, "editor", 200)
-	const toggle = "/SERVICE/private-access"
-	const enable = `{"host":"orders.example.test","enabled":true}`
-	call("PUT", toggle, enable, "viewer", 403)
-	call("PUT", toggle, enable, "editor", 403)
-	call("PUT", toggle, enable, "admin", 200)
-	call("PUT", "/SERVICE", `{"value":"https://orders.example.test/new"}`, "admin", 200)
-	require.Contains(
+	const url = `{"url":"https://orders.example.test/api"}`
+	require.JSONEq(t, `{"requires_auth":false}`, call("POST", "/check-url", url, "editor", 200))
+	t.Setenv("RUNLOOM_PRIVATE_HTTP_HOSTS", `["orders.example.test"]`)
+	require.JSONEq(t, `{"requires_auth":true}`, call("POST", "/check-url", url, "editor", 200))
+	call("PUT", "/SERVICE", `{"value":"https://orders.example.test/api"}`, "admin", 422)
+	key := t.TempDir() + "/key"
+	require.NoError(t, os.WriteFile(key, make([]byte, 32), 0o600))
+	vault, err := access.NewSecretVault(f.directory, key)
+	require.NoError(t, err)
+	s.fileStorage = &runFileStorage{vault: vault}
+	f.g.Secrets = vault
+	const protected = `{"value":"https://orders.example.test/api",` +
+		`"private_auth":{"method":"bearer","secret":"orders-token"}}`
+	call("PUT", "/SERVICE", protected, "editor", 403)
+	call("PUT", "/SERVICE", protected, "admin", 422)
+	require.NoError(
 		t,
-		call("GET", "?include_private_access=true", "", "editor", 200),
-		`"private_http_hosts":{"SERVICE":"orders.example.test"}`,
+		vault.Put(ctx, people["admin"], f.org, team, "orders-token", "example-token"),
 	)
-	require.NotContains(t, call("GET", "", "", "editor", 200), "private_http_hosts")
-	call("PUT", toggle, `{"host":"orders.example.test","enabled":false}`, "admin", 200)
-	require.Contains(
-		t,
-		call("GET", "?include_private_access=true", "", "admin", 200),
-		`"private_http_hosts":{}`,
-	)
-	call("PUT", toggle, enable, "admin", 200)
+	call("PUT", "/SERVICE", protected, "admin", 200)
+	details := call("GET", "?include_private_access=true", "", "admin", 200)
+	require.Contains(t, details, "orders-token")
+	require.NotContains(t, details, "example-token")
+	require.NotContains(t, call("GET", "", "", "editor", 200), "orders-token")
 	call("PUT", "/SERVICE", `{"value":"https://other.example.test"}`, "admin", 200)
-	call("PUT", toggle, enable, "admin", 409)
-	require.Contains(
+	require.NotContains(
 		t,
 		call("GET", "?include_private_access=true", "", "admin", 200),
-		`"private_http_hosts":{}`,
+		"orders-token",
 	)
 	call("DELETE", "/SERVICE", "", "admin", 200)
 	request := httptest.NewRequest("POST", "/", nil)

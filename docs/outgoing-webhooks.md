@@ -5,7 +5,7 @@ Use a webhook to notify another system when a published workflow progresses. Del
 ## Connect a receiver
 
 1. In Runloom Studio, select the team, open **Secrets & access → Webhooks** and choose **Add webhook**. Give the destination a name and an HTTPS URL. Teams can reuse one destination across projects. For example, 1,000 workflows using 100 shared destinations need 100 signing keys when signing is enabled.
-2. Select the authentication required by the receiver. Supported options include none, bearer token, basic authentication, API key, custom headers and OAuth 2.0 client credentials. Use team secret references for credentials. Keep sensitive values out of URLs, plain headers and workflow definitions. Under **Additional headers**, enter a name and value per row. Under **Secret headers**, select the team secret for each name. Each header name must be unique, including authentication headers. For a private HTTPS hostname, a team admin can check **Allow private network access for this hostname**. Changing the URL clears the checkbox. If the URL starts with a [team URL variable](api-nodes-and-secrets.md#private-https-url-variables), manage private access on that variable instead. The worker rechecks the destination before connecting and does not follow redirects.
+2. Select the authentication required by the receiver. Supported options include none, bearer token, basic authentication, API key, custom headers and OAuth 2.0 client credentials. Use team secret references for credentials. Keep sensitive values out of URLs, plain headers and workflow definitions. Under **Additional headers**, enter a name and value per row. Under **Secret headers**, select the team secret for each name. Each header name must be unique, including authentication headers. Studio detects [private destinations](helm-values.md#private-https-destinations) from the hostname, including URLs supplied through a team variable. A team admin must select bearer token, API key or OAuth 2.0 client credentials for private delivery. The OAuth token endpoint must be public HTTPS. Webhooks use their own credentials even when a variable supplies the URL. A signing key alone does not authorize a private delivery. The sender checks every address before connecting and does not follow redirects.
 3. Leave **Sign with HMAC-SHA256** enabled. New destinations sign **Event ID + timestamp + body** and send a **Hex** digest in `Webhook-Signature` with the prefix `sha256=`. If the receiver needs a different format, edit the signed content, encoding, header or prefix and check the example. Copy the generated signing key once to the receiver's secret store. An administrator can rotate it if lost. Rotation takes effect immediately for configurable formats. Pause deliveries while updating your receiver. Existing Standard Webhooks destinations retain their default 24-hour overlap and send both signatures during rotation. Revoking a key disables the destination and removes both keys.
 4. **Send test event** makes a real request with synthetic data and event type `webhook.test`. Check the reported HTTP status before continuing.
 5. Open a workflow and choose **Webhooks → Add subscription**. Runloom Studio enters edit mode and loads the latest draft if you have editing access. If another editor holds the lock, wait for them to finish. Select the destination and events. **Everything** selects every event type, but a run emits only the events it encounters. Set the scope and optional data, leave **Enabled** checked and choose **Save**. Save the draft and publish it for production runs. Previously published versions keep their original subscriptions. After importing or duplicating a workflow, verify the destination and enable the subscription again.
@@ -28,25 +28,11 @@ Clear the checkbox to set a custom attempt count, timeout or delivery window for
 
 Select **Send test event** in the workflow designer or on the **Webhooks** page. Check the destination name in the confirmation dialog. **Cancel** or Escape closes the dialog without sending anything. Confirming sends a real request with sample data from the workflow service and can trigger actions at the destination. Real runs use the delivery worker. If the test succeeds but the run has no deliveries, confirm the run version, subscription, filters and destination status. For published runs, check the exact version that ran. If those settings match, verify that a worker polls the configured webhook task queue in the same Temporal namespace and can reach the receiver. If only final events are missing, check the team's reconciliation schedule.
 
-## Test a receiver in Developer mode
+## Test a private receiver
 
-Use an isolated test installation with synthetic data. An operator can enable Developer mode for the whole installation in [Helm values](../charts/runloom/values.yaml). The default is off. This exception covers outgoing webhooks and External API nodes. HTTP traffic is unencrypted. Keep signing enabled and use **None** for authentication. Secret headers and OAuth token endpoints require HTTPS.
-
-```yaml
-global:
-  developerMode: true
-  developerHttpAddresses: ["192.168.1.25:8181"]
-```
-
-1. If the workflow service, worker and receiver share one network namespace, omit the address list. Start this example receiver with Node.js and use `http://localhost:8181/events`. The command logs only the request method and path and returns HTTP 204.
-
-   ```sh
-   node -e 'require("node:http").createServer((req,res)=>{console.log(req.method,req.url);req.resume();res.writeHead(204).end()}).listen(8181,"127.0.0.1")'
-   ```
-
-2. In Kubernetes, `localhost` points to the sending pod. Use a receiver listening on a private address reachable from both the workflow service and worker. Replace the example address in the list and in `http://192.168.1.25:8181/events` with that receiver's exact IP and port. Developer mode requires an explicit port and rejects public HTTP destinations.
-3. Save the destination and choose **Send test event**. Expect HTTP 204 from the example receiver. This checks the workflow service. Verify the worker separately by running a published subscription and checking delivery history for that run.
-4. Restore HTTPS destinations before setting `global.developerMode` back to `false`. Apply the updated configuration to both services. Subsequent HTTP attempts will be rejected.
+1. Use an isolated HTTPS receiver with an approved hostname and a synthetic credential. Verify that the receiver itself rejects missing and invalid credentials.
+2. Save the destination and choose **Send test event**. This sends a real request from the Workflows API. Expect a successful HTTP status from the receiver.
+3. Test a subscription with synthetic data and check delivery history for that run. Real deliveries originate from the worker. Both services must be able to resolve and reach the host and verify its certificate.
 
 ## Event catalog
 
