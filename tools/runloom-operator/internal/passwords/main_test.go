@@ -1,4 +1,4 @@
-package main
+package passwords
 
 import (
 	"encoding/json"
@@ -90,7 +90,7 @@ func TestRecovery(t *testing.T) {
 	defer s.Close()
 	state := filepath.Join(dir, "recovery")
 	invoke := func(mode, confirm string) error {
-		return run(
+		return Run(
 			t.Context(),
 			[]string{
 				"--mode",

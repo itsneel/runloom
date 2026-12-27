@@ -142,3 +142,17 @@ test('external mode fails for missing references, ambiguous ownership and invali
     assert.ok(result.status !== 0, 'invalid external secret configuration accepted');
   }
 });
+
+test('recovery policy requires opt-in and keeps reset and vault permissions separate', () => {
+  assert.ok(!render().includes('name: vault-check-recovery'));
+  const policy = render([
+    '--set',
+    'operator.recovery.enabled=true,operator.recovery.vaultRotation=true',
+    '--show-only',
+    'templates/recovery.yaml',
+  ]);
+  assert.match(policy, /vault: "true"/);
+  assert.match(policy, /users: "false"/);
+  assert.match(policy, /realm: "runloom"/);
+  assert.doesNotMatch(policy, /kind: (Job|Secret|Role|RoleBinding)/);
+});

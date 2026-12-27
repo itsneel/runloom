@@ -1,4 +1,4 @@
-// Command runloom-operator performs one bounded task per Helm Job.
+// Command runloom-operator runs credential Jobs and administrative recovery commands.
 package main
 
 import (
@@ -11,11 +11,17 @@ import (
 	"syscall"
 
 	"github.com/itsneel/runloom/runloom-operator/internal/certificates"
+	"github.com/itsneel/runloom/runloom-operator/internal/recovery"
 	"github.com/itsneel/runloom/runloom-operator/internal/rotation"
 	"github.com/itsneel/runloom/runloom-operator/internal/vault"
 )
 
 const usage = `Usage:
+  runloom-operator recovery run --rotate-encryption --reset-passwords [--send-email]
+  runloom-operator recovery status --state DIR
+  runloom-operator vault rotate --namespace NS --state DIR --guard FILE --chart PATH
+  runloom-operator users reset-passwords --all --url URL --token-file FILE --state DIR
+  Recovery defaults to planning. Apply with --apply --confirm PLAN. See operator README.
   runloom-operator vault prepare --vault FILE (--derived | --keyring FILE) --out NEW_DIR
   runloom-operator vault migrate --mode check|apply|verify --driver DRIVER --database DB [flags]
   runloom-operator certificates bootstrap|rotate --prefix NAME [flags]
@@ -23,7 +29,7 @@ const usage = `Usage:
   runloom-operator tokens rotate --prefix NAME --release NAME [flags]
   runloom-operator tokens status --prefix NAME
 
-Run certificates and tokens in the target namespace with their Job identity.`
+Run certificates and tokens in the target namespace with their Job identity`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
@@ -38,6 +44,10 @@ func run(args []string) error {
 		return nil
 	}
 	if len(args) >= 2 {
+		if args[0] == "recovery" || args[0] == "users" ||
+			(args[0] == "vault" && args[1] == "rotate") {
+			return recovery.Run(args)
+		}
 		switch args[1] {
 		case "migrate":
 			if args[0] == "vault" {
@@ -67,5 +77,5 @@ func run(args []string) error {
 			}
 		}
 	}
-	return errors.New(usage)
+	return errors.New("invalid operator arguments, see runloom-operator --help")
 }

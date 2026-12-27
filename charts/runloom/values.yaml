@@ -351,6 +351,13 @@ auth:
   issuer: ""
   jwksURL: ""
 
+# Allows an administrator to plan a recovery. Never schedules a reset or grants RBAC.
+operator:
+  recovery:
+    enabled: false
+    vaultRotation: false
+    passwordRecovery: false
+
 executionSecurity:
   # Roles allowed to read standalone audit records and schedules.
   sensitiveRunRoles: [admin]

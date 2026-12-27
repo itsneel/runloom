@@ -197,7 +197,7 @@
   },
   "docs/helm-values.md": {
     "destination": "content/sources/docs/helm-values.md",
-    "sha256": "0d3c9f6a3ae0e7f407ad605871e7ae90a97784824a37529af74112b34d0241ef"
+    "sha256": "e69dcbfffd92ce4490369d8dc063d019fa755cae981bd964f15bc4e19e08eed1"
   },
   "examples/outgoing-webhook.json": {
     "destination": "content/sources/examples/outgoing-webhook.json",
@@ -213,7 +213,7 @@
   },
   "charts/runloom/values.yaml": {
     "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "4fc70095ffbe1deab942419fe1bcf37caa6bcbf5bb04191d6840151f7c6a25b9"
+    "sha256": "599939a41e26fdb9aada1a8f016d30445da6cc3cb7aaac3534466e5b0e73764a"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
@@ -249,7 +249,7 @@
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
-    "sha256": "84089578f103196b49ba0dcbcb81eea4448af8a839375853c5ffde2c03fe88e7"
+    "sha256": "2008f1a5e01bf04a47238388f7c06f3e5ac122b677f354963898cb82210bb2c4"
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
@@ -313,7 +313,7 @@
   },
   "tools/runloom-operator/README.md": {
     "destination": "content/sources/tools/runloom-operator/README.md",
-    "sha256": "192923c201d7ec860085430de1fb11331001192d0cc3ff31c7ff38cbe2ed5419"
+    "sha256": "9f7661c52fa50cc5684d57b84dcfd941180a564b6886328bbaae9aecb28f9391"
   },
   "sdk/go-auth/README.md": {
     "destination": "content/sources/sdk/go-auth/README.md",
