@@ -6,6 +6,7 @@ export GOWORK := off
 build: quality
 	@mkdir -p bin
 	$(GO) build -mod=vendor -o bin/runloom-operator ./cmd/runloom-operator
+	$(GO) build -mod=vendor -o bin/runloom-recovery ./cmd/runloom-recovery
 test:
 	$(GO) test -mod=vendor ./...
 race:
