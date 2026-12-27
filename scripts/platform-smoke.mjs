@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { plan } from './local-services.mjs';
+import { submitLogin, verifyPlatform } from './platform-login.mjs';
 const selected = plan(process.env.SERVICES_DATABASE || 'mongodb');
 const base = process.env.RUNLOOM_UI_URL || `http://localhost:${selected.ports.UI_PORT}`;
 assert(['localhost', '127.0.0.1'].includes(new URL(base).hostname), 'Local verification only');
@@ -14,11 +15,14 @@ const browser = await chromium.launch({
   headless: true,
   ...(existsSync(chrome) ? { executablePath: chrome } : {}),
 });
+const adminSecret = process.env.RUNLOOM_TEST_PLATFORM_ADMIN_TOTP_SECRET;
+const memberSecret = process.env.RUNLOOM_TEST_MEMBER_TOTP_SECRET;
+const memberPassword = process.env.RUNLOOM_TEST_MEMBER_PASSWORD || 'RunloomMember!123';
 let phase = 'login',
   restore,
   memberContext;
 try {
-  async function login(email, password) {
+  async function login(email, password, secret) {
     const context = await browser.newContext(),
       page = await context.newPage();
     await page.goto(base + '/platform/health');
@@ -26,16 +30,19 @@ try {
     await page.locator('#password').fill(password);
     const pending = page.waitForResponse(
       (r) => new URL(r.url()).pathname === '/api/v1/studio/me' && r.ok(),
+      { timeout: 90000 },
     );
-    await page.locator('#kc-login').click();
+    await submitLogin(page, secret);
     const response = await pending;
     const token = (await response.request().allHeaders()).authorization;
     await page.locator('runloom-platform-console h1').waitFor();
     return { context, page, token, profile: await response.json() };
   }
+  assert(adminSecret && memberSecret, 'Use pre-enrolled disposable accounts for platform tests');
   const admin = await login(
     'platform-admin@runloom.test',
     process.env.RUNLOOM_TEST_PLATFORM_ADMIN_PASSWORD || 'RunloomPlatformAdmin!123',
+    adminSecret,
   );
 
   const request = (token, path, body) =>
@@ -46,6 +53,13 @@ try {
       signal: AbortSignal.timeout(15000),
     });
   assert.equal((await (await request(admin.token, 'me')).json()).role, 'platform_admin');
+  assert.equal((await request(admin.token, 'health')).status, 403);
+  admin.token = await verifyPlatform(
+    admin.page,
+    'platform-admin@runloom.test',
+    process.env.RUNLOOM_TEST_PLATFORM_ADMIN_PASSWORD || 'RunloomPlatformAdmin!123',
+    adminSecret,
+  );
   await admin.page.getByRole('heading', { name: 'Service health', exact: true }).waitFor();
   const health = await (await request(admin.token, 'health')).json();
   assert.equal(health.items.length, 6);
@@ -61,10 +75,7 @@ try {
     'Platform bootstrap does not grant tenant access',
   );
   phase = 'grant restricted staff in separate Angular app';
-  const member = await login(
-    'member@runloom.test',
-    process.env.RUNLOOM_TEST_MEMBER_PASSWORD || 'RunloomMember!123',
-  );
+  const member = await login('member@runloom.test', memberPassword, memberSecret);
   memberContext = member.context;
   const prior = (await (await request(member.token, 'me')).json()).role;
   assert.equal(
@@ -91,13 +102,29 @@ try {
   await admin.page.getByRole('button', { name: 'Update platform access' }).click();
   assert.equal((await saved).status(), 200);
   await member.page.reload();
+  member.token = await verifyPlatform(
+    member.page,
+    'member@runloom.test',
+    memberPassword,
+    memberSecret,
+  );
   await member.page.getByRole('heading', { name: 'Service health', exact: true }).waitFor();
   assert.equal(await member.page.getByRole('link', { name: 'Staff & access' }).count(), 0);
   assert.equal(await member.page.getByRole('link', { name: 'Platform audit' }).count(), 0);
   const metadata = await (await request(member.token, 'organizations')).json();
   assert(metadata.items.length > 0);
   for (const org of metadata.items)
-    assert.deepEqual(Object.keys(org).sort(), ['id', 'member_count', 'name', 'team_count']);
+    assert.deepEqual(
+      Object.keys(org).sort(),
+      [
+        'child_count',
+        org.parent_id ? 'parent_id' : 'child_limit',
+        'id',
+        'member_count',
+        'name',
+        'team_count',
+      ].sort(),
+    );
   for (const path of ['staff', 'audit'])
     assert.equal((await request(member.token, path)).status, 403);
   assert.equal(
@@ -111,6 +138,7 @@ try {
     403,
   );
   await member.page.goto(base + '/platform/staff');
+  await verifyPlatform(member.page, 'member@runloom.test', memberPassword, memberSecret);
   await member.page.getByRole('heading', { name: 'Access restricted' }).waitFor();
   phase = 'last admin and trusted audit';
   const staffList = await (await request(admin.token, 'staff')).json();
@@ -161,7 +189,7 @@ try {
     `PASS ${selected.driver}: platform admin/member login, separate federated platform app, six service checks, metadata-only staff, denied escalation/audit, last-admin rejection when the installation has only one admin, audited role changes, immediate revocation and unchanged tenant access.`,
   );
 } catch (error) {
-  console.error(`Platform verification failed during ${phase}: ${error.name}: ${error.message}`);
+  console.error(`Platform verification failed during ${phase}: ${error.name}`);
   process.exitCode = 1;
 } finally {
   if (restore) await restore();

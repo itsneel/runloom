@@ -361,7 +361,7 @@ test('hosted registration follows the same policy on install and upgrade', () =>
   assert.ok(!external.includes('RUNLOOM_PROVISION_INVITED_USERS'));
 });
 
-test('bundled Keycloak reconciles only the Studio bootstrap role on provisioned Helm upgrades', () => {
+test('bundled Keycloak reconciles Studio access on provisioned Helm upgrades', () => {
   const hosted = ['-f', 'charts/runloom/values-production.yaml'];
   const local = [
     '--set',
@@ -387,7 +387,7 @@ test('bundled Keycloak reconciles only the Studio bootstrap role on provisioned 
   const job = hook(local);
   assert.match(job, /helm.sh\/hook: post-install,post-upgrade/);
   assert.match(job, /secretKeyRef: \{name: "local-provisioner", key: "client-secret"\}/);
-  assert.doesNotMatch(job, /client-scopes|development-only|role-mappings|kc (update|delete)/);
+  assert.doesNotMatch(job, /client-scopes|development-only|role-mappings|kc delete/);
   const role = 'runloom-bootstrap-platform-admin';
   assert.ok(job.includes(`name: ROLE, value: "${role}"`));
 
@@ -405,6 +405,10 @@ test('bundled Keycloak reconciles only the Studio bootstrap role on provisioned 
         case "$1 $2" in
           "config credentials") [[ "$*" == *" --secret test-secret" ]] || exit 2 ;;
           "get clients") echo "$STUDIO" ;;
+          "get clients/studio-id") echo '{"authenticationFlowBindingOverrides":{"browser":"current"}}' ;;
+          "get authentication/flows/current") echo runloom-platform-v1-mock ;;
+          "get authentication/flows/runloom-platform-v1-mock/executions")
+            printf '%s\\n' '2,conditional-level-of-authentication,REQUIRED' '2,auth-otp-form,REQUIRED' ;;
           "get clients/studio-id/roles") echo "$ROLES" ;;
           "create clients/studio-id/roles") echo "$@" ;;
           *) return 1 ;;

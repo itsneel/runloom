@@ -123,6 +123,17 @@ export class PlatformConsole {
     }
   }
 
+  public async verify(): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
+    try {
+      await this.access.verify();
+    } catch {
+      this.state.error.set('Verification could not start. Try again or contact your operator.');
+      this.saving.set(false);
+    }
+  }
+
   public async save(): Promise<void> {
     if (this.saving()) return;
     this.saving.set(true);

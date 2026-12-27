@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import test from 'node:test';
+
+function configure(binding = '', failOTP = '') {
+  return spawnSync(
+    'bash',
+    [
+      '-ec',
+      `
+        studio=studio-id
+        kc() {
+          echo "$@" >&2
+          case "$1 $2" in
+            'get clients/studio-id')
+              # kcadm omits nested fields unless the projection names them explicitly.
+              if [[ "$*" == *'authenticationFlowBindingOverrides(browser)'* ]]; then
+                echo "$BINDING"
+              else
+                echo '{}'
+              fi ;;
+            'get realms/runloom') echo browser ;;
+            'get authentication/flows/current') echo runloom-platform-v1-123 ;;
+            'get authentication/flows/runloom-platform-v1-123/executions')
+              if [[ "$FAIL_OTP" != yes ]]; then
+                printf '%s\\n' '2,conditional-level-of-authentication,REQUIRED' '2,auth-otp-form,REQUIRED'
+              fi ;;
+            'create authentication/flows') echo new-flow ;;
+            'create authentication/executions')
+              if [[ "$*" == *auth-otp-form* && "$FAIL_OTP" == yes ]]; then return 1; fi
+              echo step ;;
+            'create authentication/executions/step/config'|'update clients/studio-id') ;;
+            *) return 2 ;;
+          esac
+        }
+        source charts/runloom/files/platform-mfa.sh
+      `,
+    ],
+    { encoding: 'utf8', env: { BINDING: binding, FAIL_OTP: failOTP } },
+  );
+}
+
+test('bundle binds Studio only after both mandatory MFA steps succeed', () => {
+  const first = configure('{}');
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stderr, /loa-condition-level.*2.*loa-max-age.*0/);
+  assert.match(first.stderr, /requirement=REQUIRED.*authenticator=auth-otp-form/);
+  assert.match(first.stderr, /update clients\/studio-id.*authenticationFlowBindingOverrides/);
+  const partial = configure('{}', 'yes');
+  assert.notEqual(partial.status, 0);
+  assert.doesNotMatch(partial.stderr, /update clients/);
+});
+
+test('repeat upgrades preserve a completed flow and refuse to replace custom flows', () => {
+  const existing = configure('{"authenticationFlowBindingOverrides":{"browser":"current"}}');
+  assert.equal(existing.status, 0, existing.stderr);
+  assert.doesNotMatch(existing.stderr, /create |update /);
+  const drift = configure('{"authenticationFlowBindingOverrides":{"browser":"current"}}', 'yes');
+  assert.notEqual(drift.status, 0);
+  assert.doesNotMatch(drift.stderr, /create |update /);
+  const custom = configure('{"authenticationFlowBindingOverrides":{"browser":"custom"}}');
+  assert.notEqual(custom.status, 0);
+  assert.doesNotMatch(custom.stderr, /create |update /);
+});
+
+test('custom browser flows preserve matching MFA enforcement on Auth and Workflows', () => {
+  const render = (acr) =>
+    spawnSync(
+      'helm',
+      [
+        'template',
+        'platform',
+        'charts/runloom',
+        '--set',
+        'platformAccess.manageBrowserFlow=false',
+        '--set-string',
+        'platformAccess.requiredACR=' + acr,
+      ],
+      { encoding: 'utf8' },
+    );
+  assert.notEqual(render('1').status, 0);
+  const result = render('external-mfa');
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout.match(/RUNLOOM_PLATFORM_REQUIRED_ACR: external-mfa/g)?.length, 2);
+  assert.equal(result.stdout.includes('RUNLOOM_PLATFORM_ALLOW_PASSWORD_ONLY'), false);
+});
+
+test('disposable browser accounts use a six-digit authenticator code', async () => {
+  const { totp } = await import('../platform-login.mjs');
+  // RFC 6238 test key and timestamp. The bundled realm uses six digits.
+  assert.equal(totp('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 59000), '287082');
+});
+
+test('upgrades with legacy values still provision MFA unless explicitly operator-managed', () => {
+  for (const [setting, managed] of [
+    ['null', true],
+    ['false', false],
+  ]) {
+    const result = spawnSync(
+      'helm',
+      [
+        'template',
+        'platform',
+        'charts/runloom',
+        '--is-upgrade',
+        '--set',
+        'consumer.provisioning.enabled=true,consumer.provisioning.existingSecret=local-provisioner,consumer.provisioning.adminURL=http://platform-runloom-keycloak:8080/auth',
+        '--set',
+        'platformAccess.manageBrowserFlow=' + setting,
+      ],
+      { encoding: 'utf8' },
+    );
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout.includes('configure_platform_mfa'), managed);
+  }
+});

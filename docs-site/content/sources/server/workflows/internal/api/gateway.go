@@ -45,6 +45,7 @@ type Gateway struct {
 	Base                      *Server
 	Directory                 *access.Directory
 	Verifier                  access.Verifier
+	PlatformVerifier          access.Verifier
 	Config                    access.Config
 	OpenTeam                  TeamOpener
 	temporal                  client.Client
@@ -364,8 +365,13 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	r = r.WithContext(context.WithValue(r.Context(), principalKey{}, u))
 	if r.URL.Path == "/api/v1/studio/platform-storage" ||
 		strings.HasPrefix(r.URL.Path, "/api/v1/studio/platform-storage/") {
-		if s.PlatformRoles[u.ID] != "platform_admin" {
+		if s.PlatformRoles[u.ID] != "platform_admin" || g.PlatformVerifier == nil {
 			accessError(w, access.ErrForbidden)
+			return
+		}
+		verified, err := g.PlatformVerifier.Verify(ctx, token)
+		if err != nil || verified.ID != u.ID {
+			writeError(w, 403, fmt.Errorf("verify your identity again in the platform console"))
 			return
 		}
 		g.management.ServeHTTP(w, r)

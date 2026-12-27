@@ -55,7 +55,9 @@ spec:
               if [[ $'\n'"$roles"$'\n' != *$'\n'"$ROLE"$'\n'* ]]; then
                 kc create "clients/$studio/roles" -r runloom -s "name=$ROLE" -s "description=$ROLE_DESCRIPTION"
               fi
+              {{- include "runloom.platformMFA" . | nindent 14 }}
               {{- if not .Values.development.enabled }}
+              {{- .Files.Get "files/realm-security.sh" | trim | nindent 14 }}
               # Hosted installs also need execution scopes after Keycloak installs its built-ins.
               scopes=$(kc get client-scopes -r runloom --fields name --format csv --noquotes)
               for scope in workflows:read runs:start runs:read runs:cancel runs:callback runs:signal mcp:access; do

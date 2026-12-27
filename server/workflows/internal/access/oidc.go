@@ -60,6 +60,10 @@ func NewOIDC(ctx context.Context, c Config) *OIDC {
 			age = -1
 		}
 	}
+	return newOIDC(ctx, c, config.Value("RUNLOOM_OIDC_REQUIRED_ACR"), age)
+}
+
+func newOIDC(ctx context.Context, c Config, acr string, age time.Duration) *OIDC {
 	return &OIDC{
 		verifier: runloomauth.New(
 			ctx,
@@ -69,7 +73,7 @@ func NewOIDC(ctx context.Context, c Config) *OIDC {
 				Audience:    c.ClientID,
 				ClientID:    c.ClientID,
 				Kind:        runloomauth.Human,
-				RequiredACR: config.Value("RUNLOOM_OIDC_REQUIRED_ACR"),
+				RequiredACR: acr,
 				MaxAuthAge:  age,
 			},
 		),
