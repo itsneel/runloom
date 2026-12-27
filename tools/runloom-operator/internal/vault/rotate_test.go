@@ -9,24 +9,25 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/vaultstore"
+	vaultsdk "github.com/itsneel/runloom/sdk/go-vault"
+	"github.com/itsneel/runloom/sdk/go-vault/recordset"
 )
 
 type memory struct {
-	data     vaultstore.Records
+	data     recordset.Records
 	rev      int64
 	conflict bool
 }
 
-func (m *memory) Read(context.Context) (vaultstore.Records, int64, error) {
-	r := vaultstore.Records{}
+func (m *memory) Read(context.Context) (recordset.Records, int64, error) {
+	r := recordset.Records{}
 	for k, v := range m.data {
 		r[k] = v
 	}
 	return r, m.rev, nil
 }
 
-func (m *memory) Swap(_ context.Context, v int64, r vaultstore.Records) (bool, error) {
+func (m *memory) Swap(_ context.Context, v int64, r recordset.Records) (bool, error) {
 	if m.conflict || v != m.rev {
 		return false, nil
 	}
@@ -48,7 +49,7 @@ func TestRotate(t *testing.T) {
 		return a
 	}
 	old, next := makeKey(), makeKey()
-	enc := func(aad string) string { return vaultstore.Seal(old, []byte(aad), []byte("sample")) }
+	enc := func(aad string) string { return vaultsdk.Seal(old, []byte(aad), []byte("sample")) }
 	raw := func(v map[string]string) json.RawMessage {
 		b, err := json.Marshal(v)
 		if err != nil {
@@ -56,7 +57,7 @@ func TestRotate(t *testing.T) {
 		}
 		return b
 	}
-	seeds := &memory{data: vaultstore.Records{
+	seeds := &memory{data: recordset.Records{
 		"secrets/map/t/s": raw(
 			map[string]string{
 				"ciphertext": enc("t/s\x00legacy"),
@@ -74,7 +75,7 @@ func TestRotate(t *testing.T) {
 		),
 	}}
 	hook := &memory{
-		data: vaultstore.Records{
+		data: recordset.Records{
 			"a": raw(
 				map[string]string{
 					"id":       "a",
@@ -85,7 +86,7 @@ func TestRotate(t *testing.T) {
 		},
 	}
 	deliveries := &memory{
-		data: vaultstore.Records{"x": raw(map[string]string{"id": "x", "sealed": "bad"})},
+		data: recordset.Records{"x": raw(map[string]string{"id": "x", "sealed": "bad"})},
 	}
 	scan := func(_ context.Context, visit visitor) error {
 		for _, it := range []bucket{

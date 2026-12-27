@@ -8,9 +8,9 @@ import (
 	"log"
 	"time"
 
+	"github.com/itsneel/runloom/sdk/go-vault/recordset"
 	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/protection"
-	"github.com/itsneel/runloom/workflows/internal/recordset"
 	"github.com/itsneel/runloom/workflows/internal/store"
 )
 

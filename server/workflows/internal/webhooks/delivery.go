@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/vaultstore"
+	vaultsdk "github.com/itsneel/runloom/sdk/go-vault"
 
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
@@ -82,7 +82,7 @@ func (d Row) Active() bool {
 func shard(id string) string {
 	return fmt.Sprintf(
 		"deliveries/%d",
-		int(sha256.Sum256([]byte(id))[0])%vaultstore.DeliveryBucketCount,
+		int(sha256.Sum256([]byte(id))[0])%vaultsdk.DeliveryBucketCount,
 	)
 }
 
@@ -133,7 +133,7 @@ func rows(ctx context.Context, b store.HookStorage, prune bool, runID string) ([
 	list := []Row{}
 	o := Settings()
 	now := time.Now()
-	for i := range vaultstore.DeliveryBucketCount {
+	for i := range vaultsdk.DeliveryBucketCount {
 		repo := b.HookRecords(fmt.Sprintf("deliveries/%d", i))
 		records, rev, err := repo.Read(ctx)
 		if err != nil {

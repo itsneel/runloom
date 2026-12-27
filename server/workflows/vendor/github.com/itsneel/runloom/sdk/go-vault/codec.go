@@ -1,4 +1,4 @@
-package vaultstore
+package vault
 
 import (
 	"crypto/aes"

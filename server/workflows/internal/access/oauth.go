@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/vaultstore"
+	vaultsdk "github.com/itsneel/runloom/sdk/go-vault"
 
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
 	"github.com/itsneel/runloom/workflows/internal/model"
@@ -45,7 +45,7 @@ func randomOAuth() string {
 
 func (m OAuthManager) encode(key string, t oauthSession) string {
 	plain, _ := json.Marshal(t)
-	return vaultstore.Seal(m.Vault.cipher, []byte(vaultstore.OAuth(key)), plain)
+	return vaultsdk.Seal(m.Vault.cipher, []byte(vaultsdk.OAuth(key)), plain)
 }
 
 func (m OAuthManager) decode(key, raw string) (oauthSession, error) {
@@ -53,7 +53,7 @@ func (m OAuthManager) decode(key, raw string) (oauthSession, error) {
 	if raw == "" {
 		return t, nil
 	}
-	plain, err := vaultstore.Open(m.Vault.cipher, raw, []byte(vaultstore.OAuth(key)))
+	plain, err := vaultsdk.Open(m.Vault.cipher, raw, []byte(vaultsdk.OAuth(key)))
 	if err != nil || json.Unmarshal(plain, &t) != nil {
 		return t, errReconnect
 	}

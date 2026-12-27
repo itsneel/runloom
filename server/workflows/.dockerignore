@@ -7,8 +7,6 @@
 !cmd/**
 !internal/
 !internal/**
-!vaultstore/
-!vaultstore/**
 !vendor/
 !vendor/**
 **/*_test.go

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/vaultstore"
+	vaultsdk "github.com/itsneel/runloom/sdk/go-vault"
 
 	"github.com/itsneel/runloom/workflows/internal/configaccess"
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
@@ -109,9 +109,9 @@ func (v *SecretVault) PutConnection(
 			if c.Password == "" {
 				return invalid("password is required for a new connection")
 			}
-			ciphertext = vaultstore.Seal(
+			ciphertext = vaultsdk.Seal(
 				v.cipher,
-				[]byte(vaultstore.Database(key)),
+				[]byte(vaultsdk.Database(key)),
 				[]byte(c.Password),
 			)
 		}
@@ -173,7 +173,7 @@ func (v *SecretVault) decryptConnection(
 	key string,
 	stored StoredConnection,
 ) (dbnode.Connection, error) {
-	value, err := vaultstore.Open(v.cipher, stored.Ciphertext, []byte(vaultstore.Database(key)))
+	value, err := vaultsdk.Open(v.cipher, stored.Ciphertext, []byte(vaultsdk.Database(key)))
 	if err != nil {
 		return dbnode.Connection{}, fmt.Errorf("connection credential cannot be decrypted")
 	}

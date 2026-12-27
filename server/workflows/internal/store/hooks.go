@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/itsneel/runloom/workflows/vaultstore"
+	vaultsdk "github.com/itsneel/runloom/sdk/go-vault"
 
-	"github.com/itsneel/runloom/workflows/internal/recordset"
+	"github.com/itsneel/runloom/sdk/go-vault/recordset"
 )
 
 // Each bucket has a separate revision. Team backends already isolate tenants.
@@ -18,11 +18,11 @@ type HookStorage interface {
 }
 
 func (s *PostgresStore) HookRecords(n string) recordset.Repository {
-	return recordset.Postgres(s.db, vaultstore.HookBucket(n))
+	return recordset.Postgres(s.db, vaultsdk.HookBucket(n))
 }
 
 func (s *MongoStore) HookRecords(n string) recordset.Repository {
-	return recordset.Mongo(s.client, s.projects, vaultstore.HookBucket(n))
+	return recordset.Mongo(s.client, s.projects, vaultsdk.HookBucket(n))
 }
 
 type hookFile struct {
@@ -31,7 +31,7 @@ type hookFile struct {
 }
 
 func (s *Store) HookRecords(n string) recordset.Repository {
-	return hookFile{s, filepath.Join(s.root, "_webhooks", vaultstore.HookBucket(n)+".json")}
+	return hookFile{s, filepath.Join(s.root, "_webhooks", vaultsdk.HookBucket(n)+".json")}
 }
 
 func (h hookFile) Read(ctx context.Context) (recordset.Records, int64, error) {

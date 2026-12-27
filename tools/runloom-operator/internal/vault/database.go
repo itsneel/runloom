@@ -14,7 +14,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	"github.com/itsneel/runloom/workflows/vaultstore"
+	vaultsdk "github.com/itsneel/runloom/sdk/go-vault"
+	"github.com/itsneel/runloom/sdk/go-vault/recordset"
 )
 
 const prefix = "runloom_team_"
@@ -36,18 +37,18 @@ func (db database) scan(ctx context.Context, visit visitor) error {
 
 // Use the storage catalog, including teams no longer visible in Auth. Do not
 // run store initialization or schema migrations, even on the first preflight.
-func hooks(schema string, repo func(string) vaultstore.Repository, visit visitor) error {
+func hooks(schema string, repo func(string) recordset.Repository, visit visitor) error {
 	id, err := uuid.Parse(strings.TrimPrefix(schema, prefix))
 	if err != nil || schema != prefix+strings.ReplaceAll(id.String(), "-", "") {
 		return errors.New("unexpected team storage name")
 	}
 	if err = visit(
-		bucket{repo(vaultstore.HookBucket("targets")), id.String(), "targets"},
+		bucket{repo(vaultsdk.HookBucket("targets")), id.String(), "targets"},
 	); err != nil {
 		return err
 	}
-	for i := range vaultstore.DeliveryBucketCount {
-		scope := vaultstore.HookBucket(fmt.Sprintf("deliveries/%d", i))
+	for i := range vaultsdk.DeliveryBucketCount {
+		scope := vaultsdk.HookBucket(fmt.Sprintf("deliveries/%d", i))
 		if err = visit(bucket{repo(scope), id.String(), "deliveries"}); err != nil {
 			return err
 		}
@@ -70,7 +71,7 @@ func (db database) postgres(ctx context.Context, visit visitor) (result error) {
 	if err != nil {
 		return err
 	}
-	if err = visit(bucket{vaultstore.Postgres(root, "secrets"), "", "secrets"}); err != nil {
+	if err = visit(bucket{recordset.Postgres(root, "secrets"), "", "secrets"}); err != nil {
 		return err
 	}
 	for _, schema := range schemas {
@@ -79,7 +80,7 @@ func (db database) postgres(ctx context.Context, visit visitor) (result error) {
 		conn := stdlib.OpenDB(*scoped)
 		err = hooks(
 			schema,
-			func(s string) vaultstore.Repository { return vaultstore.Postgres(conn, s) },
+			func(s string) recordset.Repository { return recordset.Postgres(conn, s) },
 			visit,
 		)
 		closeErr := conn.Close()
@@ -140,7 +141,7 @@ func (db database) mongo(ctx context.Context, visit visitor) (result error) {
 	if err != nil {
 		return errStorage
 	}
-	vault := vaultstore.Mongo(client, d.Collection("runloom_secrets_entities"), "secrets")
+	vault := recordset.Mongo(client, d.Collection("runloom_secrets_entities"), "secrets")
 	if err = visit(bucket{vault, "", "secrets"}); err != nil {
 		return err
 	}
@@ -149,8 +150,8 @@ func (db database) mongo(ctx context.Context, visit visitor) (result error) {
 		if !ok || !strings.HasPrefix(schema, prefix) {
 			continue
 		}
-		err = hooks(schema, func(s string) vaultstore.Repository {
-			return vaultstore.Mongo(client, d.Collection(name), s)
+		err = hooks(schema, func(s string) recordset.Repository {
+			return recordset.Mongo(client, d.Collection(name), s)
 		}, visit)
 		if err != nil {
 			return err

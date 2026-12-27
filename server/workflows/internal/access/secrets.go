@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsneel/runloom/workflows/vaultstore"
+	vaultsdk "github.com/itsneel/runloom/sdk/go-vault"
 
 	"github.com/itsneel/runloom/workflows/internal/configaccess"
 )
@@ -38,7 +38,7 @@ func NewSecretVault(d *Directory, file string) (*SecretVault, error) {
 		return nil, fmt.Errorf("workflow secret key file must contain exactly 32 bytes")
 	}
 	defer clear(key)
-	aead, err := vaultstore.NewCipher(key)
+	aead, err := vaultsdk.NewCipher(key)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +57,7 @@ func (v *SecretVault) Put(ctx context.Context, actor User, org, team, name, valu
 		)
 	}
 	key := team + "/" + name
-	sealed := vaultstore.Seal(v.cipher, []byte(vaultstore.Secret(key, "")), []byte(value))
+	sealed := vaultsdk.Seal(v.cipher, []byte(vaultsdk.Secret(key, "")), []byte(value))
 	return v.Directory.UpdateModule(ctx, "secrets", func(s *State) error {
 		actualOrg, role := ConfigurationRole(ctx, *s, team, actor.ID)
 		_, exists := s.Secrets[key]
@@ -116,10 +116,10 @@ func (v *SecretVault) Resolve(ctx context.Context, team, name string) (string, e
 	if !ok || secret.TeamID != team {
 		return "", fmt.Errorf("secret unavailable for this team")
 	}
-	value, err := vaultstore.Open(
+	value, err := vaultsdk.Open(
 		v.cipher,
 		secret.Ciphertext,
-		[]byte(vaultstore.Secret(key, secret.LegacyOrigin)),
+		[]byte(vaultsdk.Secret(key, secret.LegacyOrigin)),
 	)
 	if err != nil {
 		return "", fmt.Errorf("secret cannot be decrypted")
@@ -132,12 +132,12 @@ func (v *SecretVault) SealWebhook(team, id string, value []byte) (string, error)
 	if v == nil || team == "" || id == "" {
 		return "", fmt.Errorf("webhook encryption unavailable")
 	}
-	return vaultstore.Seal(v.cipher, []byte(vaultstore.Webhook(team, id)), value), nil
+	return vaultsdk.Seal(v.cipher, []byte(vaultsdk.Webhook(team, id)), value), nil
 }
 
 func (v *SecretVault) OpenWebhook(team, id, value string) ([]byte, error) {
 	if v == nil {
 		return nil, fmt.Errorf("webhook encryption unavailable")
 	}
-	return vaultstore.Open(v.cipher, value, []byte(vaultstore.Webhook(team, id)))
+	return vaultsdk.Open(v.cipher, value, []byte(vaultsdk.Webhook(team, id)))
 }

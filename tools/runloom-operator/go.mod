@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/google/uuid v1.6.0
 	github.com/itsneel/runloom/sdk/go-auth v0.1.6
-	github.com/itsneel/runloom/workflows v0.0.0
+	github.com/itsneel/runloom/sdk/go-vault v0.1.0
 	github.com/jackc/pgx/v5 v5.9.2
 	go.mongodb.org/mongo-driver/v2 v2.9.1
 )

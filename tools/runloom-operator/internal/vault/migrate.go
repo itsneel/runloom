@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/itsneel/runloom/workflows/vaultstore"
+	vaultsdk "github.com/itsneel/runloom/sdk/go-vault"
 )
 
 // Migrate checks or rewrites a quiescent Workflows database.
@@ -69,6 +69,6 @@ func key(path string) (cipher.AEAD, []byte, error) {
 	if err != nil || len(raw) != 32 {
 		return nil, nil, errors.New("expected raw 32-byte vault key file")
 	}
-	a, err := vaultstore.NewCipher(raw)
+	a, err := vaultsdk.NewCipher(raw)
 	return a, raw, err
 }

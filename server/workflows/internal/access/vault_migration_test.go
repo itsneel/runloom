@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/itsneel/runloom/workflows/vaultstore"
+	vaultsdk "github.com/itsneel/runloom/sdk/go-vault"
 
 	"github.com/google/uuid"
 
@@ -101,14 +101,14 @@ func TestDisposableRotation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			old, err := vaultstore.NewCipher(first)
+			old, err := vaultsdk.NewCipher(first)
 			if err != nil {
 				t.Fatal(err)
 			}
 			state := access.NewState()
 			state.Secrets = map[string]access.StoredSecret{team + "/s": {
 				TeamID: team, Name: "s",
-				Ciphertext: vaultstore.Seal(old, []byte(team+"/s\x00"), []byte("secret")),
+				Ciphertext: vaultsdk.Seal(old, []byte(team+"/s\x00"), []byte("secret")),
 			}}
 			written, err := repo.Module("secrets").Swap(ctx, 0, state)
 			if !written || err != nil {

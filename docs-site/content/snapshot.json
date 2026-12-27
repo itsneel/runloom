@@ -249,7 +249,7 @@
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
-    "sha256": "a807cc5fb3db5b3fcc410408f80e794ae5cb662ccfe7556f3e04e331dba3c6c8"
+    "sha256": "84089578f103196b49ba0dcbcb81eea4448af8a839375853c5ffde2c03fe88e7"
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
@@ -313,7 +313,7 @@
   },
   "tools/runloom-operator/README.md": {
     "destination": "content/sources/tools/runloom-operator/README.md",
-    "sha256": "85491d595a5e5560871e2a74068b46a62f5007f29c7225d3ad601fb5c098dd9c"
+    "sha256": "192923c201d7ec860085430de1fb11331001192d0cc3ff31c7ff38cbe2ed5419"
   },
   "sdk/go-auth/README.md": {
     "destination": "content/sources/sdk/go-auth/README.md",

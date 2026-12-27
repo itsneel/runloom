@@ -156,26 +156,7 @@ func (p *postgres) Read(ctx context.Context) (Records, int64, error) {
 	if err != nil {
 		return nil, 0, err
 	}
-	rows, err := tx.QueryContext(
-		ctx,
-		`SELECT key,body FROM runloom_entity_records WHERE scope=$1`,
-		p.scope,
-	)
-	if err != nil {
-		return nil, 0, err
-	}
-	result := Records{}
-	for rows.Next() {
-		var key string
-		var raw []byte
-		if err = rows.Scan(&key, &raw); err != nil {
-			rows.Close()
-			return nil, 0, err
-		}
-		result[key] = raw
-	}
-	err = rows.Err()
-	rows.Close()
+	result, err := p.records(ctx, tx)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -209,26 +190,7 @@ func (p *postgres) Swap(ctx context.Context, revision int64, records Records) (b
 	if err != nil || n != 1 {
 		return false, err
 	}
-	rows, err := tx.QueryContext(
-		ctx,
-		`SELECT key,body FROM runloom_entity_records WHERE scope=$1`,
-		p.scope,
-	)
-	if err != nil {
-		return false, err
-	}
-	previous := Records{}
-	for rows.Next() {
-		var key string
-		var raw []byte
-		if err = rows.Scan(&key, &raw); err != nil {
-			rows.Close()
-			return false, err
-		}
-		previous[key] = raw
-	}
-	err = rows.Err()
-	rows.Close()
+	previous, err := p.records(ctx, tx)
 	if err != nil {
 		return false, err
 	}
@@ -261,6 +223,28 @@ func (p *postgres) Swap(ctx context.Context, revision int64, records Records) (b
 	}
 	err = tx.Commit()
 	return err == nil, err
+}
+
+func (p *postgres) records(ctx context.Context, tx *sql.Tx) (Records, error) {
+	rows, err := tx.QueryContext(
+		ctx,
+		`SELECT key,body FROM runloom_entity_records WHERE scope=$1`,
+		p.scope,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := Records{}
+	for rows.Next() {
+		var key string
+		var raw []byte
+		if err = rows.Scan(&key, &raw); err != nil {
+			return nil, err
+		}
+		result[key] = raw
+	}
+	return result, rows.Err()
 }
 
 func equal(a, b []byte) bool {

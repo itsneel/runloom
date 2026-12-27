@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 const root = fileURLToPath(new URL('../', import.meta.url));
-const versions = { 'go-auth': 'v0.1.6', 'go-observability': 'v0.2.4' };
+const versions = { 'go-auth': 'v0.1.6', 'go-observability': 'v0.2.4', 'go-vault': 'v0.1.0' };
 const tmp = await mkdtemp(resolve(tmpdir(), 'runloom-sdk-release-'));
 
 const run = (cmd, args, cwd, env = process.env) => {
@@ -56,43 +56,17 @@ try {
   ]) {
     const dir = resolve(root, project);
     const { Require = [] } = JSON.parse(
-      execFileSync('go', ['mod', 'edit', '-json'], {
-        cwd: dir,
-        env,
-        encoding: 'utf8',
-      }),
+      execFileSync('go', ['mod', 'edit', '-json'], { cwd: dir, env, encoding: 'utf8' }),
     );
     for (const [name, version] of Object.entries(versions)) {
       const module = `github.com/itsneel/runloom/sdk/${name}`;
       if (Require.some((pin) => pin.Path === module))
         run('go', ['mod', 'edit', `-require=${module}@${version}`], dir, env);
     }
-    if (project === 'tools/runloom-operator') {
-      // vaultstore is released only as part of the vendored operator.
-      const mod = resolve(tmp, 'operator.mod');
-      const file = '-modfile=' + mod;
-      const workflows = 'github.com/itsneel/runloom/workflows';
-      await cp(resolve(dir, 'go.mod'), mod);
-      await cp(resolve(dir, 'go.sum'), resolve(tmp, 'operator.sum'));
-      run(
-        'go',
-        ['mod', 'edit', file, '-replace=' + workflows + '=' + resolve(root, 'server/workflows')],
-        dir,
-        env,
-      );
-      run('go', ['mod', 'tidy', file], dir, env);
-      run('go', ['mod', 'edit', file, '-dropreplace=' + workflows], dir, env);
-      await cp(mod, resolve(dir, 'go.mod'));
-      await cp(resolve(tmp, 'operator.sum'), resolve(dir, 'go.sum'));
-    } else {
-      run('go', ['mod', 'tidy'], dir, env);
-    }
+    run('go', ['mod', 'tidy'], dir, env);
+    run('go', ['mod', 'vendor'], dir, env);
   }
-  run('sh', ['scripts/vendor-go.sh'], root, env);
 } finally {
-  run('go', ['clean', '-modcache'], root, {
-    ...process.env,
-    GOMODCACHE: resolve(tmp, 'cache'),
-  });
+  run('go', ['clean', '-modcache'], root, { ...process.env, GOMODCACHE: resolve(tmp, 'cache') });
   await rm(tmp, { recursive: true, force: true });
 }

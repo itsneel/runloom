@@ -3,7 +3,7 @@ package store
 import (
 	"path/filepath"
 
-	"github.com/itsneel/runloom/workflows/internal/recordset"
+	"github.com/itsneel/runloom/sdk/go-vault/recordset"
 )
 
 // The recovery journal is isolated per team and independent of execution records.

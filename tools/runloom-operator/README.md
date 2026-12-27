@@ -17,7 +17,7 @@ Run `make test race vet build` in this directory to validate the standalone Go m
 
 ## Offline vault and execution-key rotation
 
-Use an isolated, trusted operator workstation in a maintenance window. These commands target the Workflows PostgreSQL database or MongoDB replica set. They do not support filesystem storage, contact Kubernetes or update a running service. The operator prepares keys and runs the migration using the [same storage format as Workflows](../../server/workflows/vaultstore/records.go). Certificate and token jobs receive no database credentials.
+Use an isolated, trusted operator workstation in a maintenance window. These commands target the Workflows PostgreSQL database or MongoDB replica set. They do not support filesystem storage, contact Kubernetes or update a running service. The operator prepares keys and runs the migration using the [Go vault SDK](../../sdk/go-vault/README.md) shared with Workflows. Certificate and token jobs receive no database credentials.
 
 1. Restrict access before rotating keys. Preserve evidence, take a consistent encrypted backup and separately protect the original raw vault key and execution keyring. Rehearse the entire procedure against an isolated restore. Never commit the generated files or store them in logs. Rotate exposed provider credentials separately.
 2. From the repository root, build the operator. Use a new private directory on an encrypted volume outside the checkout. Provide the current 32-byte key as `old.key` and the Workflows database URL as `db.url` using the normal secret manager. Set the database name explicitly. These example commands use Bash.

@@ -8,13 +8,14 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/itsneel/runloom/workflows/vaultstore"
+	vaultsdk "github.com/itsneel/runloom/sdk/go-vault"
+	"github.com/itsneel/runloom/sdk/go-vault/recordset"
 )
 
 var errRecord = errors.New("invalid encrypted record or incorrect key")
 
 type bucket struct {
-	repo       vaultstore.Repository
+	repo       recordset.Repository
 	team, kind string
 }
 
@@ -90,7 +91,7 @@ func (r rotation) process(
 	b bucket,
 	key string,
 	raw json.RawMessage,
-	records vaultstore.Records,
+	records recordset.Records,
 	n *counts,
 	write bool,
 ) error {
@@ -139,18 +140,18 @@ func (r rotation) process(
 			return errRecord
 		}
 		if parts[0] == "secrets" {
-			err = change("ciphertext", vaultstore.Secret(id, get("origin")), false)
+			err = change("ciphertext", vaultsdk.Secret(id, get("origin")), false)
 		} else {
-			err = change("ciphertext", vaultstore.Database(id), false)
+			err = change("ciphertext", vaultsdk.Database(id), false)
 			if err == nil {
-				err = change("oauth_session", vaultstore.OAuth(id), true)
+				err = change("oauth_session", vaultsdk.OAuth(id), true)
 			}
 		}
 	} else {
 		if key == "" || get("id") != key {
 			return errRecord
 		}
-		aad := vaultstore.Webhook(b.team, key)
+		aad := vaultsdk.Webhook(b.team, key)
 		if b.kind == "targets" {
 			err = change("key", aad, true)
 			if err == nil {
@@ -168,11 +169,11 @@ func (r rotation) process(
 
 func (r rotation) convert(s string, aad []byte, write bool) (string, bool, error) {
 	// Already migrated scopes are safe to revisit after interruption.
-	if plain, err := vaultstore.Open(r.next, s, aad); err == nil {
+	if plain, err := vaultsdk.Open(r.next, s, aad); err == nil {
 		clear(plain)
 		return s, false, nil
 	}
-	plain, err := vaultstore.Open(r.old, s, aad)
+	plain, err := vaultsdk.Open(r.old, s, aad)
 	if err != nil {
 		return "", false, errRecord
 	}
@@ -180,8 +181,8 @@ func (r rotation) convert(s string, aad []byte, write bool) (string, bool, error
 	if !write {
 		return s, true, nil
 	}
-	out := vaultstore.Seal(r.next, aad, plain)
-	check, err := vaultstore.Open(r.next, out, aad)
+	out := vaultsdk.Seal(r.next, aad, plain)
+	check, err := vaultsdk.Open(r.next, out, aad)
 	defer clear(check)
 	if err != nil || !bytes.Equal(plain, check) {
 		return "", false, errRecord
