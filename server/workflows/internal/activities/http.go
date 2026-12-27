@@ -19,6 +19,7 @@ import (
 
 	"go.temporal.io/sdk/temporal"
 
+	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/outboundhttp"
@@ -113,6 +114,9 @@ func (a *HTTP) call(
 	if err != nil {
 		return fail("invalid API request")
 	}
+	if config.IsSelfHTTPHost(request.URL.Hostname(), nil) {
+		return fail(outboundhttp.ErrRunloomDestination.Error())
+	}
 	request.Header.Set("Accept", "application/json")
 	if h.Body != nil {
 		request.Header.Set("Content-Type", "application/json")
@@ -179,6 +183,9 @@ func (a *HTTP) call(
 	}
 	replacer := newSecretReplacer(redactions)
 	response, err := client.Do(request)
+	if errors.Is(err, outboundhttp.ErrRunloomDestination) {
+		return fail(outboundhttp.ErrRunloomDestination.Error())
+	}
 	if errors.Is(err, errPrivateDestination) {
 		return fail(errPrivateDestination.Error())
 	}

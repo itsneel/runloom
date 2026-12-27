@@ -67,3 +67,30 @@ func TestPrivateHostNeedsBothOperatorPolicyAndAuthentication(t *testing.T) {
 	require.Error(t, admin.CheckDestination(t.Context(), input, "other.example", private))
 	require.Error(t, admin.CheckDestination(t.Context(), input, host, nil))
 }
+
+func TestRunloomDestinationsTakePrecedence(t *testing.T) {
+	t.Setenv("RUNLOOM_SELF_HTTP_HOSTS", `["studio.example","api.example","192.0.2.4","8.8.8.8"]`)
+	t.Setenv("RUNLOOM_AUTH_URL", "http://auth.runloom.svc:8080")
+	t.Setenv("RUNLOOM_PRIVATE_HTTP_HOSTS", `["api.example","auth.runloom.svc","other.example"]`)
+	check := func(host, address string) error {
+		t.Helper()
+		input := model.HTTPActivityInput{
+			Request: model.HTTPRequest{URL: "https://" + host + "/api/v1/runs"},
+		}
+		return (Policy{AuthenticatedHost: host}).CheckDestination(
+			t.Context(), input, host, []netip.Addr{netip.MustParseAddr(address)},
+		)
+	}
+	require.ErrorContains(t, check("STUDIO.example.", "8.8.4.4"), "Runloom")
+	require.ErrorContains(t, check("api.example", "10.0.0.1"), "Runloom")
+	require.ErrorContains(t, check("auth.runloom.svc", "10.0.0.1"), "Runloom")
+	require.ErrorContains(t, check("alias.example", "::ffff:8.8.8.8"), "Runloom")
+	require.NoError(t, check("other.example", "10.0.0.1"))
+	require.NoError(t, check("notstudio.example", "8.8.4.4"))
+}
+
+func TestRunloomHostBlockedBeforeResolution(t *testing.T) {
+	t.Setenv("RUNLOOM_SELF_HTTP_HOSTS", `["studio.invalid"]`)
+	_, err := (Policy{}).Dial(t.Context(), model.HTTPActivityInput{}, "tcp", "studio.invalid:443")
+	require.ErrorContains(t, err, "Runloom")
+}

@@ -107,6 +107,8 @@ Once it reports ready on `127.0.0.1:17290`, run `make test-ui-secrets` at the re
 
 ## Private HTTPS URL variables
 
+The worker blocks calls to this installation’s [reserved Runloom hosts and addresses](helm-values.md#private-https-destinations), including public ones. This applies to every path, even when the hostname is allowed and the variable has valid credentials. Existing workflow definitions receive this check on their next request after the worker upgrade.
+
 1. Ask your operator to configure the [private HTTPS hosts](helm-values.md#private-https-destinations) for this installation. The default is public addresses only.
 2. In **Secrets and variables → Secrets**, save the receiver's bearer token or API key as a team secret. Enter the raw credential without the `Bearer ` prefix or surrounding whitespace.
 3. As a team admin, open **Variables**, add or edit `ORDERS_API_URL` and enter `https://orders.internal.example`. Studio checks the hostname against the installation settings. For a private destination choose **Authentication** and **Team secret**. Save the variable. Its value remains the URL. Only the secret reference is stored with its settings.

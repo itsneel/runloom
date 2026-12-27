@@ -46,9 +46,16 @@ External API nodes and outgoing webhooks default to public addresses only. Omitt
 privateAccess:
   allowedHosts:
     - orders.internal.example
+  additionalRunloomHosts:
+    - studio-alias.example.com
+    - 192.0.2.11
 ```
 
-The list applies to all teams on the installation. Use HTTPS on port 443. Wildcards, ports, IP literals and URL paths are invalid entries. The Workflows API and worker read this list at startup. Outside Helm, supply `RUNLOOM_PRIVATE_HTTP_HOSTS` as a JSON array encoded as a string in both services' configuration. Listed names require authentication even when DNS returns public addresses. The sender checks all answers before every connection. Loopback, link-local and metadata addresses remain blocked.
+The `allowedHosts` list applies to all teams on the installation. Use HTTPS on port 443. Wildcards, ports, IP literals and URL paths are invalid entries. The Workflows API and worker read this list at startup. Outside Helm, supply `RUNLOOM_PRIVATE_HTTP_HOSTS` as a JSON array encoded as a string in both services' configuration. Listed names require authentication even when DNS returns public addresses. The sender checks all answers before every connection. Loopback, link-local and metadata addresses remain blocked.
+
+Runloom reserves the host in `auth.publicURL`, enabled Studio and consumer ingress hosts, the enabled documentation host and Runloom service names. External API calls, webhook deliveries, OAuth token requests and Knowledge requests using the shared Workflows HTTP client cannot contact these hosts on any path or port. Credentials and `allowedHosts` cannot override this restriction.
+
+Add any other installation aliases and dedicated IP addresses to `privateAccess.additionalRunloomHosts` as bare hostnames or addresses without schemes, paths or ports. A single reserved IP in a DNS response blocks the entire request, so listing a shared load balancer IP also blocks unrelated sites on it. Helm cannot discover other aliases or proxy routes. Enforce egress restrictions at the network boundary as well. Outside Helm, set `RUNLOOM_SELF_HTTP_HOSTS` to a JSON array encoded as a string containing the installation hostnames and dedicated IPs in both Workflows and worker configuration.
 
 Before upgrading, inventory existing private calls. Pause dispatch during a mixed-version rollout because older workers still honor the old flags. Update both services, then have admins configure [URL variable credentials](api-nodes-and-secrets.md#private-https-url-variables) and [webhook credentials](outgoing-webhooks.md#test-a-private-receiver). Old checkboxes grant no access. Plain HTTP developer destinations can no longer receive deliveries. Check new calls before resuming traffic. Rolling back to older binaries restores their previous access rules.
 

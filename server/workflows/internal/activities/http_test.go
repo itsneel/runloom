@@ -1077,3 +1077,28 @@ func TestHTTPBoundOAuth(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, 2, calls)
 }
+
+func TestHTTPRefusesRunloomBeforeSecretsOrNetwork(t *testing.T) {
+	t.Setenv("RUNLOOM_SELF_HTTP_HOSTS", `["studio.example","api.example"]`)
+	t.Setenv("RUNLOOM_PRIVATE_HTTP_HOSTS", `["api.example"]`)
+	a := &HTTP{PrivateCredential: func(
+		context.Context, string, string, string,
+	) (privatehttp.Credential, error) {
+		t.Fatal("must refuse before looking up credentials")
+		return privatehttp.Credential{}, nil
+	}, Secrets: testSecretResolver{}}
+	client := &http.Client{Transport: httpTransport(func(*http.Request) (*http.Response, error) {
+		t.Fatal("unexpected outbound request")
+		return nil, nil
+	})}
+	for _, raw := range []string{
+		"https://api.example/api/v1/runs",
+		"https://STUDIO.example.:443/auth/admin/",
+	} {
+		_, err := a.call(t.Context(), model.HTTPActivityInput{
+			TeamID: "team-a", BaseVariable: "URL",
+			Request: model.HTTPRequest{Method: "GET", URL: raw},
+		}, client)
+		require.ErrorContains(t, err, "Runloom")
+	}
+}

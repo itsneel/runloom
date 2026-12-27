@@ -27,6 +27,10 @@ func TestHelmMountedDocuments(t *testing.T) {
 			"--show-only",
 			"templates/configmap.yaml",
 			"--set",
+			"consumerIngress.enabled=true,consumerIngress.host=consumer.example.com",
+			"--set",
+			"privateAccess.allowedHosts[0]=consumer.example.com",
+			"--set",
 			"consumer.provisioning.enabled=true",
 			"--set",
 			"consumer.provisioning.adminURL=http://keycloak:8080/auth",
@@ -65,15 +69,28 @@ func TestHelmMountedDocuments(t *testing.T) {
 			} else if err != nil {
 				t.Fatal("invalid chart YAML")
 			}
-			for _, component := range []string{"api", "worker"} {
+			if auth, ok := document.Data["auth.yaml"]; ok {
+				var settings map[string]string
+				if yaml.Unmarshal([]byte(auth), &settings) != nil ||
+					settings["RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE"] == "" {
+					t.Fatal("Auth provisioning setting missing")
+				}
+				found++
+			}
+			for _, component := range []string{"workflows", "worker"} {
 				content, ok := document.Data[component+".yaml"]
 				if !ok {
 					continue
 				}
 				found++
 				verifyDeploymentDocument(t, []string{content})
-				if component == "api" && Value("RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE") == "" {
-					t.Fatal("API provisioning setting missing")
+				if !IsSelfHTTPHost("consumer.example.com", nil) ||
+					!IsSelfHTTPHost("config-test-runloom-api.default.svc", nil) ||
+					IsSelfHTTPHost("other.example.com", nil) {
+					t.Fatal("incorrect reserved Runloom hosts for " + component)
+				}
+				if Value("RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE") != "" {
+					t.Fatal("unexpected Keycloak credentials in " + component)
 				}
 				if component == "worker" &&
 					(Value("RUNLOOM_SMTP_PASSWORD_FILE") == "" ||
@@ -82,8 +99,8 @@ func TestHelmMountedDocuments(t *testing.T) {
 				}
 			}
 		}
-		if found != 2 {
-			t.Fatal("expected separate API and worker YAML documents")
+		if found != 3 {
+			t.Fatal("expected separate Auth, Workflows and worker YAML documents")
 		}
 	}
 }

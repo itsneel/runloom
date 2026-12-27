@@ -33,7 +33,7 @@
   },
   "docs/api-nodes-and-secrets.md": {
     "destination": "content/imported/api-nodes-and-secrets.md",
-    "sha256": "94f1f1e96938f6605a48001c84ee5bdd3bbebf8604c63cffe55ce65bf9684a09"
+    "sha256": "ffe50f773cb5955afb2d359d3e7c4f0233f895d1463c89b3e96b3d07ecc618a9"
   },
   "docs/outgoing-webhooks.md": {
     "destination": "content/imported/outgoing-webhooks.md",
@@ -197,7 +197,7 @@
   },
   "docs/helm-values.md": {
     "destination": "content/sources/docs/helm-values.md",
-    "sha256": "864fb0c2b16cceec4f0a073713384d86683edd7b44f53777945b5f6ecb074885"
+    "sha256": "0d3c9f6a3ae0e7f407ad605871e7ae90a97784824a37529af74112b34d0241ef"
   },
   "examples/outgoing-webhook.json": {
     "destination": "content/sources/examples/outgoing-webhook.json",
@@ -213,7 +213,7 @@
   },
   "charts/runloom/values.yaml": {
     "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "40af0f465ca1bd7ba39d63a48892a684c22ecd4188509c1957125b334e8e83fc"
+    "sha256": "4fc70095ffbe1deab942419fe1bcf37caa6bcbf5bb04191d6840151f7c6a25b9"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
