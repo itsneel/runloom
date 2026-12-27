@@ -169,6 +169,9 @@ func (o *operation) inspect() error {
 	if !o.Vault {
 		return nil
 	}
+	if strings.TrimSpace(c.Data["operatorImage"]) == "" || c.Data["operatorPullPolicy"] == "" {
+		return errors.New("upgrade the recovery chart to configure the vault migration operator")
+	}
 	if c.Data["external"] == "true" && o.Deploy == "" {
 		return errors.New("external secrets require a provider-aware --deploy adapter")
 	}

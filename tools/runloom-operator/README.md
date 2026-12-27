@@ -61,7 +61,7 @@ args=(--driver "$DRIVER" --database "$DB" --url-file db.url --old old.key --new 
 
 ## Recovery
 
-Run the matching CLI on a trusted Linux or macOS administration host with a private, encrypted, durable state directory. The CLI uses kubectl and either Helm or a deployment adapter. The scheduled certificate and token Jobs have neither these privileges nor an administrator credential. Do not grant them to application pods. Deploy the matching Workflows image containing `/runloom-vault` before starting.
+Run the matching CLI on a trusted Linux or macOS administration host with a private, encrypted, durable state directory. The CLI uses kubectl and either Helm or a deployment adapter. The scheduled certificate and token Jobs have neither these privileges nor an administrator credential. Do not grant them to application pods. Upgrade the chart and set `images.operator` to the matching release before planning. The plan pins the operator image and pull policy. The check, apply and verify Jobs each invoke `/runloom-operator vault migrate` with projected files.
 
 ### Enable a recovery window
 
@@ -77,7 +77,7 @@ operator:
 
 1. Preserve evidence and contain the compromise before recovery. Freeze directory changes, registrations, concurrent releases, autoscalers and automatic reconciliation. Verify an independent administrator in the master realm and trusted recovery mailboxes. Confirm access to SMTP and recovery routes. See [realm prerequisites](cmd/runloom-recovery/README.md#before-changing-passwords). Revoke leaked provider credentials, offline tokens, service accounts and MCP tokens separately. Keep access restricted until outstanding access tokens expire or have been independently invalidated.
 2. Rehearse against an isolated restore. Take encrypted backups of databases and original keys. Only hosted PostgreSQL and MongoDB replica sets are supported. Reserve downtime for Workflows, all workers and any dedicated webhook worker. Allow for Temporal timeouts. The operator checks the release's workloads and rejects matching active horizontal autoscalers. Site administrators must exclude writers outside those deployments.
-3. Use a trusted kubeconfig, tools and immutable images. The administrator needs access to the release policy, a ConfigMap lock, workload and autoscaler inventory, deployment scaling and rollout status, source and replacement Secrets, Jobs and pod logs, and the normal Helm upgrade permissions. Keep Kubernetes Secrets encrypted at rest. Allow the migration pods to connect to the database and pull the Workflows image. They run without a mounted service account token.
+3. Use a trusted kubeconfig, tools and immutable images. The administrator needs access to the release policy, a ConfigMap lock, workload and autoscaler inventory, deployment scaling and rollout status, source and replacement Secrets, Jobs and pod logs, and the normal Helm upgrade permissions. Keep Kubernetes Secrets encrypted at rest. Allow the migration pods to connect to the database and pull the operator image. They run without a mounted service account token.
 4. Provide the installation adapters below. Check the actual cluster context, namespace, release, database, Secret references, replica counts and Keycloak origin. Credentials never belong in flags, Git, debug traces or request logs. Protect the state directory and audit it separately.
 
 ### Plan, approve and monitor

@@ -128,6 +128,9 @@ func TestConfirmationBindsActionsAndState(t *testing.T) {
 func TestJobUsesOnlyProjectedFiles(t *testing.T) {
 	var o operation
 	o.id = digest([]byte("plan"))
+	o.Policy = map[string]string{
+		"operatorImage": "registry.test/operator:release", "operatorPullPolicy": "Never",
+	}
 	o.Fleet = []workload{
 		{Vault: reference{"old", "key"}, Database: reference{"db", "url"}, Image: "image"},
 	}
@@ -142,7 +145,9 @@ func TestJobUsesOnlyProjectedFiles(t *testing.T) {
 		}
 		for _, expected := range []string{
 			`"automountServiceAccountToken":false`, `"backoffLimit":0`,
-			`"readOnlyRootFilesystem":true`, `"/runloom-vault"`,
+			`"readOnlyRootFilesystem":true`, `"/runloom-operator"`,
+			`"args":["vault","migrate","--mode","` + mode + `"`,
+			`"image":"registry.test/operator:release"`, `"imagePullPolicy":"Never"`,
 			`"secretName":"old"`, `"secretName":"db"`,
 		} {
 			if !strings.Contains(body, expected) {

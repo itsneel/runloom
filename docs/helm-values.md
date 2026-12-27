@@ -63,7 +63,7 @@ Before upgrading, inventory existing private calls. Pause dispatch during a mixe
 
 The chart defaults to disabled. To authorize a recovery window, set `operator.recovery.enabled` and explicitly set `vaultRotation` or `passwordRecovery` under the same section. This creates a policy ConfigMap. It grants no permissions and starts no reset or migration. Disable it again only after recovery is complete.
 
-Run the matching `runloom-operator` binary from a trusted workstation. Read the [recovery procedure](../tools/runloom-operator/README.md#recovery) first. A vault rotation stops workflow processing and needs a verified backup, an installation-specific maintenance adapter, and the matching Workflows image. Password resets affect every organization in the dedicated Keycloak realm and cannot be undone.
+Run the matching `runloom-operator` binary from a trusted workstation. Read the [recovery procedure](../tools/runloom-operator/README.md#recovery) first. A vault rotation stops workflow processing and needs a verified backup, an installation-specific maintenance adapter, and the matching operator image. Migration Jobs use the repository, tag and pull policy from `images.operator`. Password resets affect every organization in the dedicated Keycloak realm and cannot be undone.
 
 ## Credential management jobs
 

@@ -9,6 +9,11 @@ metadata:
 data:
   vault: {{ default false $policy.vaultRotation | quote }}
   users: {{ default false $policy.passwordRecovery | quote }}
+  {{- if $policy.vaultRotation }}
+  {{- $container := include "runloom.operatorContainer" . | fromYaml }}
+  operatorImage: {{ $container.image | quote }}
+  operatorPullPolicy: {{ $container.imagePullPolicy | quote }}
+  {{- end }}
   driver: {{ .Values.database.driver | quote }}
   database: {{ .Values.splitServices.databases.workflows.name | quote }}
   realm: {{ .Values.auth.realm | quote }}

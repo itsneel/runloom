@@ -148,9 +148,13 @@ test('recovery policy requires opt-in and keeps reset and vault permissions sepa
   const policy = render([
     '--set',
     'operator.recovery.enabled=true,operator.recovery.vaultRotation=true',
+    '--set',
+    'images.operator.repository=registry.test/operator,images.operator.tag=release,images.operator.pullPolicy=Never',
     '--show-only',
     'templates/recovery.yaml',
   ]);
+  assert.ok(policy.includes('operatorImage: "registry.test/operator:release"'));
+  assert.ok(policy.includes('operatorPullPolicy: "Never"'));
   assert.match(policy, /vault: "true"/);
   assert.match(policy, /users: "false"/);
   assert.match(policy, /realm: "runloom"/);

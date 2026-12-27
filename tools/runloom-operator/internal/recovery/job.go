@@ -29,6 +29,7 @@ func (o *operation) job(mode string) object {
 		)
 	}
 	args := []string{
+		"vault", "migrate",
 		"--mode", mode, "--driver", o.Policy["driver"], "--database", o.Policy["database"],
 		"--url-file", "/keys/db/value", "--old", "/keys/old/value", "--new", "/keys/new/value",
 	}
@@ -36,7 +37,8 @@ func (o *operation) job(mode string) object {
 		args = append(args, "--confirm-offline", o.Policy["database"])
 	}
 	container := object{
-		"name": "vault", "image": source.Image, "command": []string{"/runloom-vault"},
+		"name": "vault", "image": o.Policy["operatorImage"],
+		"imagePullPolicy": o.Policy["operatorPullPolicy"], "command": []string{"/runloom-operator"},
 		"args": args, "volumeMounts": mounts, "securityContext": object{
 			"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true,
 			"capabilities": object{"drop": []string{"ALL"}},

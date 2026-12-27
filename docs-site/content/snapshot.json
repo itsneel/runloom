@@ -197,7 +197,7 @@
   },
   "docs/helm-values.md": {
     "destination": "content/sources/docs/helm-values.md",
-    "sha256": "e69dcbfffd92ce4490369d8dc063d019fa755cae981bd964f15bc4e19e08eed1"
+    "sha256": "f2e2af7533585ac43041b3f9f37ffd650e3bb371fe36e385e4d2aa2552495745"
   },
   "examples/outgoing-webhook.json": {
     "destination": "content/sources/examples/outgoing-webhook.json",
@@ -313,7 +313,7 @@
   },
   "tools/runloom-operator/README.md": {
     "destination": "content/sources/tools/runloom-operator/README.md",
-    "sha256": "9f7661c52fa50cc5684d57b84dcfd941180a564b6886328bbaae9aecb28f9391"
+    "sha256": "27233656d35b7623fcac01c1e4194e6dc3e410488a63f979a7fb31fbf9eb89a9"
   },
   "sdk/go-auth/README.md": {
     "destination": "content/sources/sdk/go-auth/README.md",
