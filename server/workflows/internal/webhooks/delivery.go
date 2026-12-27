@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	vaultsdk "github.com/itsneel/runloom/sdk/go-vault"
+
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
@@ -21,10 +23,8 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/store"
 )
 
-const (
-	DeliveryName = "RunloomWebhookDelivery"
-	bucketCount  = 32
-)
+// DeliveryName is the registered Temporal workflow name for webhook deliveries.
+const DeliveryName = "RunloomWebhookDelivery"
 
 type Job struct {
 	Team, RunID, WorkflowID, EventID, Event, Destination, Subscription string
@@ -80,7 +80,10 @@ func (d Row) Active() bool {
 }
 
 func shard(id string) string {
-	return fmt.Sprintf("deliveries/%d", int(sha256.Sum256([]byte(id))[0])%bucketCount)
+	return fmt.Sprintf(
+		"deliveries/%d",
+		int(sha256.Sum256([]byte(id))[0])%vaultsdk.DeliveryBucketCount,
+	)
 }
 
 func Change(ctx context.Context, b store.HookStorage, id string, fn func(*Row) error) (Row, error) {
@@ -130,7 +133,7 @@ func rows(ctx context.Context, b store.HookStorage, prune bool, runID string) ([
 	list := []Row{}
 	o := Settings()
 	now := time.Now()
-	for i := range bucketCount {
+	for i := range vaultsdk.DeliveryBucketCount {
 		repo := b.HookRecords(fmt.Sprintf("deliveries/%d", i))
 		records, rev, err := repo.Read(ctx)
 		if err != nil {

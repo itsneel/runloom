@@ -17,9 +17,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/itsneel/runloom/sdk/go-vault/recordset"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/recordset"
 	"github.com/itsneel/runloom/workflows/internal/usage"
 )
 

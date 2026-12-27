@@ -6,10 +6,10 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/itsneel/runloom/sdk/go-vault/recordset"
 	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/model"
-	"github.com/itsneel/runloom/workflows/internal/recordset"
 	"github.com/itsneel/runloom/workflows/internal/store"
 )
 

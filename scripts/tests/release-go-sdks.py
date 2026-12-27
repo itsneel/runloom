@@ -88,12 +88,12 @@ exec "$REAL_GIT" "$@"
     publish("publish")
     assert not marker.exists()
     initial = refs()
-    assert len(initial) == 2
+    assert len(initial) == 3
     head = run("git", "rev-parse", "HEAD")
     for tag, sha in initial.items():
         assert sha == (first_commit if tag.startswith("sdk/go-auth/") else head)
     consumers = [path for root in ("server", "tools") for path in sorted((work / root).glob("*/go.mod"))]
-    for directory in ("sdk/go-auth", "sdk/go-observability"):
+    for directory in ("sdk/go-auth", "sdk/go-observability", "sdk/go-vault"):
         tag, = [name for name in initial if name.startswith(directory + "/")]
         module = f"github.com/itsneel/runloom/{directory}"
         version = tag.rsplit("/", 1)[1]

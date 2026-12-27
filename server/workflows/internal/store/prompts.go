@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/itsneel/runloom/sdk/go-vault/recordset"
 	"github.com/itsneel/runloom/workflows/internal/prompts"
-	"github.com/itsneel/runloom/workflows/internal/recordset"
 )
 
 var (

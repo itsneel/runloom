@@ -79,3 +79,17 @@ test('vendored coverage.go files are not ignored', () => {
     assert.equal(result.status, 1, result.stdout);
   }
 });
+
+test('Workflows and the operator vendor the same independent vault SDK', async () => {
+  for (const project of ['server/workflows', 'tools/runloom-operator']) {
+    const root = new URL('../../' + project + '/', import.meta.url);
+    const manifest = await readFile(new URL('go.mod', root), 'utf8');
+    assert.match(manifest, /github.com\/itsneel\/runloom\/sdk\/go-vault v/);
+    assert.doesNotMatch(manifest, /github.com\/itsneel\/runloom\/workflows v/);
+    for (const file of ['records.go', 'codec.go', 'recordset/recordset.go']) {
+      const source = new URL('../../sdk/go-vault/' + file, import.meta.url);
+      const copy = new URL('vendor/github.com/itsneel/runloom/sdk/go-vault/' + file, root);
+      assert.deepEqual(await readFile(copy), await readFile(source), 'Refresh SDK vendor: ' + file);
+    }
+  }
+});

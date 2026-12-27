@@ -2,14 +2,14 @@ package store
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"syscall"
 
-	"github.com/itsneel/runloom/workflows/internal/recordset"
+	vaultsdk "github.com/itsneel/runloom/sdk/go-vault"
+
+	"github.com/itsneel/runloom/sdk/go-vault/recordset"
 )
 
 // Each bucket has a separate revision. Team backends already isolate tenants.
@@ -17,13 +17,12 @@ type HookStorage interface {
 	HookRecords(string) recordset.Repository
 }
 
-func bucket(n string) string { return fmt.Sprintf("hooks-%x", sha256.Sum256([]byte(n))) }
 func (s *PostgresStore) HookRecords(n string) recordset.Repository {
-	return recordset.Postgres(s.db, bucket(n))
+	return recordset.Postgres(s.db, vaultsdk.HookBucket(n))
 }
 
 func (s *MongoStore) HookRecords(n string) recordset.Repository {
-	return recordset.Mongo(s.client, s.projects, bucket(n))
+	return recordset.Mongo(s.client, s.projects, vaultsdk.HookBucket(n))
 }
 
 type hookFile struct {
@@ -32,7 +31,7 @@ type hookFile struct {
 }
 
 func (s *Store) HookRecords(n string) recordset.Repository {
-	return hookFile{s, filepath.Join(s.root, "_webhooks", bucket(n)+".json")}
+	return hookFile{s, filepath.Join(s.root, "_webhooks", vaultsdk.HookBucket(n)+".json")}
 }
 
 func (h hookFile) Read(ctx context.Context) (recordset.Records, int64, error) {

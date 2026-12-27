@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 
-SDK_DIRS = ("sdk/go-auth", "sdk/go-observability")
+SDK_DIRS = ("sdk/go-auth", "sdk/go-observability", "sdk/go-vault")
 
 
 def git(*args):

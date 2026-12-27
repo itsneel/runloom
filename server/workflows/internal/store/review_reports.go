@@ -5,7 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 
-	"github.com/itsneel/runloom/workflows/internal/recordset"
+	"github.com/itsneel/runloom/sdk/go-vault/recordset"
 )
 
 func (s *Store) ReviewReports() recordset.Repository {

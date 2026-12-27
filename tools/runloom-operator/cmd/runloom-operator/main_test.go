@@ -23,3 +23,10 @@ func TestRejectUnsafeOrIncompleteCommands(t *testing.T) {
 		}
 	}
 }
+
+func TestVaultMigrateRequiresOfflineConfirmation(t *testing.T) {
+	err := run([]string{"vault", "migrate", "--mode", "apply", "--database", "vault_test"})
+	if err == nil || !strings.Contains(err.Error(), "--confirm-offline") {
+		t.Fatalf("expected offline safeguard, got %v", err)
+	}
+}

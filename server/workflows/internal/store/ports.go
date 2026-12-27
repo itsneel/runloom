@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
+	"github.com/itsneel/runloom/sdk/go-vault/recordset"
 	"github.com/itsneel/runloom/workflows/internal/budget"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 	"github.com/itsneel/runloom/workflows/internal/prompts"
-	"github.com/itsneel/runloom/workflows/internal/recordset"
 	"github.com/itsneel/runloom/workflows/internal/usage"
 )
 

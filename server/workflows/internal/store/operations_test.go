@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/itsneel/runloom/workflows/internal/recordset"
+	"github.com/itsneel/runloom/sdk/go-vault/recordset"
 )
 
 func TestOperationsReservation(t *testing.T) {
