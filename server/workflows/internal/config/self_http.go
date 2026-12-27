@@ -13,6 +13,29 @@ var selfDNSName = regexp.MustCompile(
 	`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?([.][a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$`,
 )
 
+// IsSelfHTTPHost reserves installation endpoints independently of private HTTP grants.
+func IsSelfHTTPHost(host string, addresses []netip.Addr) bool {
+	var reserved map[string]bool
+	if snapshot := mounted.Load(); snapshot != nil {
+		reserved = snapshot.selfHosts
+	} else {
+		var err error
+		reserved, err = selfHTTPHosts(Value)
+		if err != nil {
+			return true
+		}
+	}
+	if reserved[canonicalHost(host)] {
+		return true
+	}
+	for _, addr := range addresses {
+		if reserved[addr.Unmap().String()] {
+			return true
+		}
+	}
+	return false
+}
+
 func canonicalHost(host string) string {
 	host = strings.TrimRight(host, ".")
 	if ip, err := netip.ParseAddr(host); err == nil {
@@ -47,27 +70,4 @@ func selfHTTPHosts(value func(string) string) (map[string]bool, error) {
 		}
 	}
 	return reserved, nil
-}
-
-// IsSelfHTTPHost reserves installation endpoints independently of private HTTP grants.
-func IsSelfHTTPHost(host string, addresses []netip.Addr) bool {
-	var reserved map[string]bool
-	if snapshot := mounted.Load(); snapshot != nil {
-		reserved = snapshot.selfHosts
-	} else {
-		var err error
-		reserved, err = selfHTTPHosts(Value)
-		if err != nil {
-			return true
-		}
-	}
-	if reserved[canonicalHost(host)] {
-		return true
-	}
-	for _, addr := range addresses {
-		if reserved[addr.Unmap().String()] {
-			return true
-		}
-	}
-	return false
 }

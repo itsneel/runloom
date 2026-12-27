@@ -54,6 +54,7 @@ func PublicIP(ip netip.Addr) bool {
 }
 
 var (
+	// ErrRunloomDestination indicates a request to a reserved installation endpoint.
 	ErrRunloomDestination = errors.New("outbound requests to Runloom are blocked")
 	ErrDNSLookup          = errors.New("API DNS lookup failed")
 	ErrPrivateDestination = errors.New("API destination is not a public address")

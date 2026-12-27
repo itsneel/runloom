@@ -14,12 +14,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// A startup snapshot: configuration changes require a restart, not a mid-run reload.
-type snapshot struct {
-	values    map[string]string
-	selfHosts map[string]bool
-}
-
 var mounted atomic.Pointer[snapshot]
 
 var allowed = strings.Fields(
@@ -53,6 +47,12 @@ RUNLOOM_SERVICE_TOKEN_FILE RUNLOOM_SERVICE_TRUST_FILE RUNLOOM_SERVICE_RELOAD_SEC
 		`RUNLOOM_PAYLOAD_KEYRING_FILE RUNLOOM_ALLOW_LEGACY_PAYLOADS ` +
 		`RUNLOOM_CONSUMER_RUN_RETENTION_DAYS`,
 )
+
+// A startup snapshot: configuration changes require a restart, not a mid-run reload.
+type snapshot struct {
+	values    map[string]string
+	selfHosts map[string]bool
+}
 
 // Initialize loads RUNLOOM_CONFIG_FILE and sorted config.d/*.yaml fragments beside
 // it. Mounted mode does not inherit ambient environment settings or secret values.
