@@ -31,7 +31,9 @@ metadata:
 data:
   default.conf: |
     {{- if include "runloom.bundledKeycloak" . }}
-    {{- $local := and .Values.development.enabled (not .Values.ingress.enabled) (eq .Values.service.uiType "ClusterIP") (has (urlParse .Values.auth.publicURL).hostname (list "localhost" "127.0.0.1" "::1")) }}
+    {{- $admin := eq (dig "enabled" false (.Values.auth.keycloakAdminAccess | default dict)) true }}
+    {{- $loginRealm := ternary "(runloom|master)" "runloom" $admin }}
+    {{- $local := and (not $admin) .Values.development.enabled (not .Values.ingress.enabled) (eq .Values.service.uiType "ClusterIP") (has (urlParse .Values.auth.publicURL).hostname (list "localhost" "127.0.0.1" "::1")) }}
     {{- if $local }}
     # kubectl port-forward connects from the pod loopback. Never use forwarding
     # headers to authorize the local development console.
@@ -47,13 +49,15 @@ data:
       default 0;
       ~^/auth/resources/[a-zA-Z0-9_./@+-]+$ 1;
       ~^/auth/realms/runloom/\.well-known/openid-configuration$ 1;
-      ~^/auth/realms/runloom/protocol/openid-connect/(auth|registrations|token|certs|userinfo|revoke|logout(/logout-confirm)?)$ 1;
-      ~^/auth/realms/runloom/protocol/openid-connect/(3p-cookies/step[12]\.html|login-status-iframe\.html(/init)?)$ 1;
-      ~^/auth/realms/runloom/login-actions/[a-zA-Z0-9_/-]+$ 1;
-      ~^/auth/realms/runloom/broker/[a-zA-Z0-9_.-]+/(login|endpoint|link)$ 1;
+      ~^/auth/realms/{{ $loginRealm }}/protocol/openid-connect/(auth|registrations|token|certs|userinfo|revoke|logout(/logout-confirm)?)$ 1;
+      ~^/auth/realms/{{ $loginRealm }}/protocol/openid-connect/(3p-cookies/step[12]\.html|login-status-iframe\.html(/init)?)$ 1;
+      ~^/auth/realms/{{ $loginRealm }}/login-actions/[a-zA-Z0-9_/-]+$ 1;
+      ~^/auth/realms/{{ $loginRealm }}/broker/[a-zA-Z0-9_.-]+/(login|endpoint|link)$ 1;
       # Studio's profile, credentials, session management and account console.
       ~^/auth/realms/runloom/account(/[a-zA-Z0-9_./@+-]*)?$ 1;
-      {{- if $local }}
+      {{- if $admin }}
+      ~^/auth/admin(/|$) 1;
+      {{- else if $local }}
       ~^/auth/(admin|realms/master)(/|$) $keycloak_local_admin;
       {{- end }}
     }

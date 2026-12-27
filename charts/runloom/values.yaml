@@ -329,10 +329,11 @@ auth:
   requiredACR: ""
   maxAuthAge: ""
   # Exact browser origin, without trailing slash. Use HTTPS when hosted.
-  # Bundled Keycloak uses this for the hostname and forwarded origin. The
-  # admin console is private. Only loopback port-forwarding to a development
-  # ClusterIP UI with a loopback origin and no Ingress permits local admin.
   publicURL: http://localhost:4200
+  # Only enable when all access to Studio is private. This does not enforce network isolation.
+  # The development-only loopback port-forward exception is independent of this setting.
+  keycloakAdminAccess:
+    enabled: false
   realm: runloom
   clientID: runloom
   googleEnabled: false

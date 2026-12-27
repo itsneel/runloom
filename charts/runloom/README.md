@@ -110,9 +110,21 @@ Omitting `keycloak.enabled` preserves the previous choice of bundled identity in
 
 #### Keep bundled Keycloak administration private
 
-Studio exposes the bundled Runloom realm's OpenID Connect sign-in, registration, token, logout, discovery and session endpoints, login actions, identity-provider callbacks, account settings and theme resources. Keycloak still controls which users can register and which account actions they may take. Public requests for the admin console, Admin REST API, master realm, other realms, dynamic client registration and management endpoints return HTTP 404. See the [proxy configuration](templates/configmap.yaml) and [Keycloak proxy guidance](https://www.keycloak.org/server/reverseproxy).
+Studio exposes the bundled Runloom realm's OpenID Connect sign-in, registration, token, logout, discovery and session endpoints, login actions, identity-provider callbacks, account settings and theme resources. Keycloak still controls which users can register and which account actions they may take. By default, hosted Studio returns HTTP 404 for the admin console, Admin REST API, master realm, other realms, dynamic client registration and management endpoints. See the [proxy configuration](templates/configmap.yaml) and [Keycloak proxy guidance](https://www.keycloak.org/server/reverseproxy).
 
-Before upgrading, move administrative automation to a trusted private connection. Auth and the provisioning Job already use the internal service at `http://<fullname>-keycloak:8080/auth`. Keep that service reachable only by trusted workloads. Do not publish its HTTP or management ports. If administrators need a browser console, arrange private access to the configured hostname and realm sign-in routes before removing public access. Only the development setup with a loopback Studio origin, a ClusterIP UI and ingress disabled permits the admin console through a port-forward connected to the UI pod's loopback interface.
+Before upgrading, confirm you have a private administrative path. Auth and the provisioning Job use the internal service at `http://<fullname>-keycloak:8080/auth`. Keep that service reachable only by trusted workloads. Do not publish its HTTP or management ports. Development retains a loopback port-forward exception for a ClusterIP Studio with a loopback origin and ingress disabled.
+
+If every route to Studio is restricted to your private network, you can use the existing Studio hostname for Keycloak administration. Set the following in your Helm values and upgrade the release.
+
+```yaml
+auth:
+  keycloakAdminAccess:
+    enabled: true
+```
+
+Open `<auth.publicURL>/auth/admin/master/console/` and sign in with a Keycloak administrator account. The setting enables the console, Admin REST API and master realm sign-in through the bundled Studio proxy. It grants no roles and adds no routes to the consumer ingress. It does not configure a firewall or detect public access. **Anyone who can reach Studio can reach those endpoints when enabled.** Leave it disabled on public Studio installations.
+
+Set `auth.keycloakAdminAccess.enabled` back to `false` (the default) and complete the rollout before making Studio public. Test the console URL again and expect HTTP 404.
 
 Terminate TLS at the trusted edge and set `auth.publicURL` to the exact browser origin, including any nonstandard port. The Studio proxy obtains the forwarded host, scheme and port from this value. It replaces the forwarded client address with its immediate peer, which may be the ingress controller. Apply client-address controls at the trusted edge and keep authorization codes and action tokens out of ingress logs.
 

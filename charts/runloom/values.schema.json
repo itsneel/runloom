@@ -437,6 +437,13 @@
         "googleEnabled"
       ],
       "properties": {
+        "keycloakAdminAccess": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"}
+          }
+        },
         "requiredACR": {"type":"string","maxLength":128},
         "maxAuthAge": {"type":"string","pattern":"^$|^[1-9][0-9]*(s|m|h)$"},
         "publicURL": {

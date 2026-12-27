@@ -192,6 +192,57 @@ test('public Keycloak routes serve Studio and consumers without exposing adminis
   }
 });
 
+test('only an explicit Studio opt-in exposes bundled administration and master sign-in', () => {
+  const toggle = 'auth.keycloakAdminAccess.enabled';
+  const args = [...hostedBundle, '--set', toggle + '=true'];
+  const admin = [
+    '/auth/admin/',
+    '/auth/admin/master/console/',
+    '/auth/admin/realms/runloom/users',
+    '/auth/realms/master/protocol/openid-connect/auth',
+    '/auth/realms/master/protocol/openid-connect/token',
+    '/auth/realms/master/protocol/openid-connect/login-status-iframe.html/init',
+    '/auth/realms/master/login-actions/authenticate',
+  ];
+  for (const enabled of [false, true]) {
+    const proxy = studioProxy(enabled ? args : [...hostedBundle, '--set', toggle + '=false']);
+    const routes = proxy.match(/map \$uri \$keycloak_allowed \{([^}]+)\}/)[1];
+    const rules = [...routes.matchAll(/~(\S+) 1;/g)].map(([, path]) => new RegExp(path));
+
+    const allows = (path) => rules.some((rule) => rule.test(path));
+    for (const path of admin) assert.equal(allows(path), enabled, path);
+    for (const path of [
+      '/auth/administrator/',
+      '/auth/realms/master/clients-registrations/openid-connect',
+      '/auth/realms/other/protocol/openid-connect/token',
+      '/auth/metrics',
+      '/auth/health/ready',
+    ]) {
+      assert.equal(allows(path), false, path);
+    }
+  }
+
+  const consumer = render('runloom', [
+    ...args,
+    '--set',
+    'consumerIngress.enabled=true,consumerIngress.host=api.example.com',
+    '--show-only',
+    'templates/consumer-ingress.yaml',
+  ]);
+  assert.deepEqual(
+    [...consumer.matchAll(/- path: (.*)/g)].map(([, path]) => path),
+    ['/api/v1/workflows', '/api/v1/runs'],
+  );
+  const external = studioProxy([
+    '-f',
+    'charts/runloom/values-production.yaml',
+    '--set',
+    toggle + '=true',
+  ]);
+  assert.doesNotMatch(external, /location \/auth\/|keycloak_allowed/);
+  render('runloom', [...hostedBundle, '--set-string', toggle + '=false'], false);
+});
+
 test('bundled Keycloak gets the configured origin and only the immediate peer address', () => {
   for (const [args, origin, port] of [
     [[], 'http://localhost:4200', '4200'],
