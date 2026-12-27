@@ -221,9 +221,9 @@ func TestOrganizationCreationPermissions(t *testing.T) {
 		actor  string
 		status int
 	}{
-		{"owner", 400},
-		{"org-admin", 400},
-		{"new-user", 201},
+		{"owner", 403},
+		{"org-admin", 403},
+		{"new-user", 403},
 		{"team-admin", 403},
 		{"editor", 403},
 		{"viewer", 403},
@@ -242,11 +242,7 @@ func TestOrganizationCreationPermissions(t *testing.T) {
 			require.Equal(t, tc.status, response.Code, response.Body.String())
 			state, _, err := g.Directory.Repo.Read(t.Context())
 			require.NoError(t, err)
-			count := 2
-			if tc.status == 201 {
-				count++
-			}
-			require.Len(t, state.Orgs, count)
+			require.Len(t, state.Orgs, 2)
 		})
 	}
 }

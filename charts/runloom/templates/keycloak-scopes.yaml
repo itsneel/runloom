@@ -42,7 +42,10 @@ spec:
                 if (( attempt == 180 )); then echo "Keycloak provisioner login failed" >&2; exit 1; fi
                 sleep 3
               done
-              # Realm import skips existing realms. Only create the missing Studio role.
+              # Import skips existing realms. Only update fields managed by this release.
+              {{- if or (not .Values.development.enabled) (ne .Values.auth.selfRegistrationEnabled nil) }}
+              kc update realms/runloom -n -s registrationAllowed={{ include "runloom.selfRegistration" . }}
+              {{- end }}
               studio=$(kc get clients -r runloom -q clientId=runloom --fields id --format csv --noquotes)
               if [[ ! "$studio" =~ ^[a-zA-Z0-9_-]+$ ]]; then
                 echo "Expected exactly one Runloom Studio client" >&2

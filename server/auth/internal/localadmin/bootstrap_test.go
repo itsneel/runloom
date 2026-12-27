@@ -141,6 +141,10 @@ func TestDirectoryIdempotencyAndConcurrency(t *testing.T) {
 	d := testDirectory(t)
 	u := access.User{ID: "local-subject", Email: Email, Name: "Runloom Local Admin"}
 	other := access.User{ID: "other-subject", Email: "other@example.test", Name: "Other"}
+	require.NoError(t, d.Update(ctx, func(s *access.State) error {
+		s.CreationPolicy = access.CreationOpen
+		return nil
+	}))
 	org, err := d.CreateOrg(ctx, other, "Runloom")
 	require.NoError(t, err)
 	require.NoError(t, EnsureDirectory(ctx, d, u))
@@ -175,6 +179,10 @@ func TestDirectoryRejectsAmbiguityAndRebinding(t *testing.T) {
 	u := access.User{ID: "subject", Email: Email}
 	t.Run("duplicate organization", func(t *testing.T) {
 		d := testDirectory(t)
+		require.NoError(t, d.Update(ctx, func(s *access.State) error {
+			s.CreationPolicy = access.CreationOpen
+			return nil
+		}))
 		_, err := d.CreateOrg(ctx, u, "Runloom")
 		require.NoError(t, err)
 		_, err = d.CreateOrg(ctx, access.User{ID: "other", Email: "other@example.test"}, "Runloom")

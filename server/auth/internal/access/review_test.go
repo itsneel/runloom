@@ -22,6 +22,7 @@ func TestReviewEnrollmentKeepsStudioRolesIndependent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	enableOpenCreation(t, d.Repo)
 	org, err := d.CreateOrg(ctx, owner, "Operations")
 	if err != nil {
 		t.Fatal(err)
@@ -131,6 +132,7 @@ func TestGroupCreatorKeepsBothGroupsAndPreviewDoesNotEnroll(t *testing.T) {
 	if _, err = d.Bind(ctx, u); err != nil {
 		t.Fatal(err)
 	}
+	enableOpenCreation(t, d.Repo)
 	org, err := d.CreateOrg(ctx, u, "Example")
 	if err != nil {
 		t.Fatal(err)

@@ -47,23 +47,25 @@ try {
         .sort(),
     );
     assert.deepEqual(actual, expected, 'Workspace switcher must contain only the selected family');
-    const parents = component.getByLabel('Parent organization', { exact: true });
-    await parents.waitFor();
-    await parents.locator(`option[value="${familyID}"]`).waitFor({ state: 'attached' });
-    assert.deepEqual(
-      await parents
-        .locator('option')
-        .evaluateAll((options) => options.map((o) => o.value).filter(Boolean)),
-      [familyID],
-    );
     const options = await page.request.get(
       base + '/api/v1/studio/orgs/creation?organization_id=' + selected.id,
       { headers },
     );
     assert.equal(options.status(), 200);
+    const choices = await options.json();
+    const parents = component.getByLabel('Parent organization', { exact: true });
+    if (choices.can_create) {
+      await parents.locator(`option[value="${familyID}"]`).waitFor({ state: 'attached' });
+      assert.deepEqual(
+        await parents.locator('option').evaluateAll((options) => options.map((o) => o.value)),
+        [familyID],
+      );
+    } else {
+      assert.equal(await parents.count(), 0);
+    }
     assert.deepEqual(
-      (await options.json()).parents.map((o) => o.id),
-      [familyID],
+      choices.parents.map((o) => o.id),
+      choices.can_create ? [familyID] : [],
     );
     if (selected.id === runloom.id) {
       assert.equal(await component.locator('.org-row strong').count(), expected.length);

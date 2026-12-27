@@ -12,7 +12,7 @@ For a ready-to-use local owner account, run `make local-up` and open http://loca
 
 1. Run `make docker-up` and open http://localhost:4200 (use `localhost`, not `127.0.0.1`; OAuth origins must match).
 2. Studio opens the Runloom-branded login page directly. Choose **Create an account**, register, then open the verification message at http://localhost:8025. Mailpit captures development email; it does not deliver real mail.
-3. Follow the verification link. Create an organization; you become its owner and receive a General team.
+3. Follow the verification link. If you see **Invitation required**, ask an organization administrator to invite your verified email or a platform administrator to provision an organization for you. Refresh Runloom Studio after they grant access.
 4. Open **Workspace settings → Organization** to add organization members by email, then use **Teams & members** to create teams and assign members. Pending members gain access after signing in with that verified email. Adding a new team assignment queues an individual invitation email. In **Teams & members**, open **Select organization members**, select up to 100 people, choose a role, and click **Add selected**. The picker lists eligible members of the same organization. Existing access and role updates do not trigger another invitation. Organization-only additions do not send this team notification.
 5. Use **Forgot password?** on the welcome screen or the Keycloak login form. Follow the reset email and choose a new password. Responses do not disclose whether an account exists.
 
@@ -35,13 +35,17 @@ Only an owner can grant or remove ownership. An organization must retain at leas
 
 Editors and viewers can search and view their own team's roster, including owners/admins who inherit team access from the organization. Role changes, additions and removals remain admin-only. Inherited access is read-only in the team roster and is managed at organization level. Members cannot read another team's roster or the organization-wide member directory.
 
-Organizations may be independent or children of one root organization. A child cannot contain another child. A verified user with no memberships can create their first organization; afterwards they can create children within that family only, when they are an owner/admin of its parent. An account cannot create a second independent parent or receive memberships or pending invitations in another family through Runloom. Creating beneath a parent also requires owner/admin membership in that parent. Team administration alone does not qualify.
+An independent organization is the root of an organization family. A family can have one level of children. An account cannot create a second independent organization or hold memberships or pending invitations in another family through Runloom. Only an owner or administrator of the parent can create children. Team administration alone does not qualify.
+
+New installations and upgrades default to **Restricted**. A verified sign-in alone cannot create an independent organization. When you have no memberships, the standard Studio sign-in opens **Management → Organization**. If you see **Invitation required**, ask an organization owner or administrator to invite your verified email address, then refresh Studio. Platform users keep their console landing page and explicit links still open their requested destinations.
+
+The [platform creation policy](platform-administration.md#organization-creation) determines whether you can create your first independent organization or add children. A new organization includes a General team. Only the designated owner receives ownership.
 
 Open **Management → Organization** to view the hierarchy, rename the selected organization, or create another. Children can see parent and sibling names and IDs; switching and data access still require explicit membership. The default is two children plus their parent. Under **Platform console → Organizations**, platform administrators can configure 0–10 children per parent. Lowering the limit preserves existing children and blocks additional creation. Restricted staff and organization admins cannot change this policy.
 
 Platform administrators can also choose **Edit limit** beside a parent to override its child limit with any value from 0–10. Zero blocks new children. **Use platform default** removes the override, so future default changes apply again. The table shows child count, effective limit and its source; Studio uses the same effective limit. Overrides may be above or below the default, but never above ten. Existing children are preserved. Policy writes and resets are audited and stored as Runloom policy metadata in either application database; organization identity stays in Keycloak. Child organizations cannot receive a child-limit override.
 
-The workspace organization switcher stays within the selected organization family and lists only explicit memberships there. The creation form offers only that family's root when you administer it. Unrelated parents and their children are excluded from both controls. The independent-organization option is offered only to accounts without memberships or pending invitations. Membership checks use both the verified subject ID and email; moving to another family requires removing existing memberships and invitations first. Existing operator-created grants are not automatically deleted.
+The workspace organization switcher stays within the selected organization family and lists only explicit memberships there. The creation form offers only that family's root when you administer it, creation is enabled and capacity remains. Unrelated parents and their children are excluded from both controls. The independent-organization option is offered only to accounts without memberships or pending invitations. Membership checks use both the verified subject ID and email; moving to another family requires removing existing memberships and invitations first. Existing operator-created grants are not automatically deleted.
 
 Keycloak administrators can manage the same organizations under **Organizations** and override Runloom creation constraints. Attributes `runloom.parent_id`, `runloom.owners` and `runloom.admins` carry the parent ID and organization-role user IDs; native Keycloak membership is also required for access. `runloom.id` is the permanent Runloom ID: do not edit it. Renaming preserves that ID and the Temporal namespace. Pending email grants are kept in `runloom.pending_members` until a verified account accepts them. Organization visibility never grants inherited workflow or secret access.
 
@@ -70,6 +74,14 @@ The shared login page displays providers actually enabled in Keycloak. Google ca
 The repository does not contain Google credentials. Google login needs operator configuration and cannot be exercised end-to-end without a configured OAuth client. See [Keycloak identity brokering](https://www.keycloak.org/docs/latest/server_admin/#_identity_broker) for provider and account-linking settings.
 
 ## Hosted identity and email
+
+### Hosted signup and invitations
+
+New and upgraded hosted installations with bundled Keycloak disable public password registration by default. To reopen it, set `auth.selfRegistrationEnabled: true`. Development retains local registration. With external identity this flag only controls the Studio link. Disable registration in the external realm and review first-login rules for any social identity providers separately. Signing in never overrides the [organization creation policy](platform-administration.md#organization-creation).
+
+Before upgrading, verify private access to Keycloak and a verified bootstrap administrator. On a fresh installation, create that account privately before [assigning the bootstrap role](platform-administration.md#assign-the-first-platform-administrator-in-keycloak). Configure working SMTP in both Auth and the realm, and keep password recovery enabled for invited password users. The Helm hook updates registration on existing bundled hosted realms. It does not overwrite existing SMTP settings. If your deployment tool skips Helm hooks, run the rendered Keycloak scopes Job and check its completion.
+
+With registration closed, Auth prepares a passwordless, unverified Keycloak account for a new team invitee before sending the invitation. Existing accounts keep their credentials. Choose **Forgot password?** on the sign-in form with the invited address, follow the reset and verification messages, set a password and complete your profile. Membership binds on verified sign-in. The invitation never contains a password. Delivery retries after provider errors. With email disabled, or for organization-only grants, an administrator must arrange identity access separately. Provision users privately if their invitations were already delivered before the upgrade.
 
 ### Runloom login appearance and navigation
 
@@ -136,6 +148,8 @@ RUNLOOM_ACCESS_TOKEN_FILE=/absolute/private/access-token RUNLOOM_TEAM_ID=your-te
 ```
 
 Do not paste tokens into shell history, logs, or committed files. Remove the private file after testing. This manual token is only for local diagnostics; do not disable PKCE or enable password grants for tests.
+
+The registration smoke tests (`scripts/auth-smoke.mjs` and `make test-edit-locks`) require **Open** creation on a disposable local installation with signup enabled. Keep hosted policy restricted.
 
 `scripts/auth-smoke.mjs` automates registration, email verification, org/team creation, the workflow smoke, logout, and password recovery against a disposable local stack. Install Playwright into a temporary tool directory, set `RUNLOOM_PLAYWRIGHT_MODULE` to its `index.mjs`, and set `RUNLOOM_CHROME` to your Chrome executable. Set `RUNLOOM_UI_URL` and `RUNLOOM_MAILPIT_URL` for non-default ports, then run `node scripts/auth-smoke.mjs` from the repository root. It creates synthetic accounts and workflow records, never prints credentials, and does not exercise Google. Mailpit must be private because its emails include live action links.
 

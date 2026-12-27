@@ -74,6 +74,72 @@
       }
     },
     "/organizations": {
+      "post": {
+        "operationId": "provisionOrganization",
+        "summary": "Create an independent organization for an existing Studio user without memberships or invitations. Locked policy blocks creation. Ownership for another person binds on their next verified Studio request.",
+        "description": "Required permission: platform.organizations.configure. Platform roles do not grant tenant-content access.",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or last administrator protection"
+          },
+          "401": {
+            "description": "Verified human Studio token required; machine tokens rejected"
+          },
+          "403": {
+            "description": "Insufficient platform permission or recent MFA required"
+          },
+          "503": {
+            "description": "Identity database unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "owner_email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "owner_email"
+                ]
+              }
+            }
+          }
+        }
+      },
       "get": {
         "operationId": "listPlatformOrganizations",
         "summary": "List organization metadata",
@@ -200,7 +266,7 @@
     "/organization-settings": {
       "get": {
         "operationId": "getOrganizationSettings",
-        "summary": "Read child organization creation policy",
+        "summary": "Read organization creation policy and default child limit",
         "description": "Required permission: platform.organizations.configure. Platform roles do not grant tenant-content access.",
         "security": [
           {
@@ -221,7 +287,17 @@
                       "maximum": 10
                     },
                     "maximum": {
-                      "type": "integer"
+                      "type": "integer",
+                      "const": 10
+                    },
+                    "creation_policy": {
+                      "type": "string",
+                      "enum": [
+                        "restricted",
+                        "open",
+                        "locked"
+                      ],
+                      "description": "Restricted is the default on new and upgraded installations. Open allows first roots for verified users. Locked blocks all creation. Omitting this field on PUT preserves the stored policy."
                     }
                   },
                   "additionalProperties": false
@@ -245,7 +321,7 @@
       },
       "put": {
         "operationId": "setOrganizationSettings",
-        "summary": "Set child organization limit; preserve existing organizations",
+        "summary": "Set organization creation policy and default child limit, preserving existing organizations",
         "description": "Required permission: platform.organizations.configure. Platform roles do not grant tenant-content access.",
         "security": [
           {
@@ -261,10 +337,22 @@
                   "type": "object",
                   "properties": {
                     "max_children": {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10
                     },
                     "maximum": {
-                      "type": "integer"
+                      "type": "integer",
+                      "const": 10
+                    },
+                    "creation_policy": {
+                      "type": "string",
+                      "enum": [
+                        "restricted",
+                        "open",
+                        "locked"
+                      ],
+                      "description": "Restricted is the default on new and upgraded installations. Open allows first roots for verified users. Locked blocks all creation. Omitting this field on PUT preserves the stored policy."
                     }
                   },
                   "additionalProperties": false
@@ -296,6 +384,15 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 10
+                  },
+                  "creation_policy": {
+                    "type": "string",
+                    "enum": [
+                      "restricted",
+                      "open",
+                      "locked"
+                    ],
+                    "description": "Restricted is the default on new and upgraded installations. Open allows first roots for verified users. Locked blocks all creation. Omitting this field on PUT preserves the stored policy."
                   }
                 },
                 "additionalProperties": false,

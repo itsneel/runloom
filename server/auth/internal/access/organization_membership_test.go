@@ -15,6 +15,7 @@ func TestOneOrganizationFamily(t *testing.T) {
 	d := &Directory{Repo: repo}
 	owner := User{ID: "owner", Email: "owner@example.test"}
 	other := User{ID: "other", Email: "other@example.test"}
+	enableOpenCreation(t, d.Repo)
 	root, err := d.CreateOrg(ctx, owner, "Family A")
 	require.NoError(t, err)
 	foreign, err := d.CreateOrg(ctx, other, "Family B")
@@ -63,6 +64,7 @@ func TestConcurrentFirstOrganizationsShareOneFamily(t *testing.T) {
 	defer repo.Close(t.Context())
 	d := &Directory{Repo: repo}
 	owner := User{ID: "owner", Email: "owner@example.test"}
+	enableOpenCreation(t, d.Repo)
 	var results [2]error
 	var wg sync.WaitGroup
 	for i := range results {
@@ -115,4 +117,13 @@ func TestFamilyValidationCoversSubjectChangesAndAllowsRepair(t *testing.T) {
 	repaired.Orgs["a"] = next.Orgs["a"]
 	repaired.Orgs["b"] = Organization{ID: "b", Members: map[string]Member{}}
 	require.NoError(t, validateOrganizationMembershipChanges(next, repaired))
+}
+
+func enableOpenCreation(t *testing.T, repo Repository) {
+	t.Helper()
+	d := Directory{Repo: repo}
+	require.NoError(t, d.Update(t.Context(), func(s *State) error {
+		s.CreationPolicy = CreationOpen
+		return nil
+	}))
 }

@@ -77,3 +77,30 @@ test('independent remote uses separate templates and has no tenant-content affor
   const entry = readFileSync(new URL('../src/app/federation/entry.ts', import.meta.url), 'utf8');
   assert.match(entry, /contractVersion = 1/);
 });
+
+test('organization policy and provisioning use separate platform requests', async () => {
+  const calls = [];
+  const { PlatformApi } = loadTypeScript(
+    new URL('../src/app/features/platform/services/platform-api.ts', import.meta.url),
+    {
+      modules: {
+        '@angular/core': {
+          Injectable: () => () => {},
+          inject: () => ({ request: (...args) => calls.push(structuredClone(args)) }),
+        },
+        '@runloom/studio-platform': {},
+      },
+    },
+  );
+  const api = new PlatformApi();
+  await api.organizationSettings({ max_children: 3, creation_policy: 'locked' });
+  await api.provisionOrganization('Acme', 'owner@example.test');
+  assert.deepEqual(calls, [
+    [
+      '/api/v1/platform/organization-settings',
+      { max_children: 3, creation_policy: 'locked' },
+      'PUT',
+    ],
+    ['/api/v1/platform/organizations', { name: 'Acme', owner_email: 'owner@example.test' }, 'POST'],
+  ]);
+});

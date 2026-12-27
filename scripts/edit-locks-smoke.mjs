@@ -51,7 +51,10 @@ async function register(name) {
   }
   assert(link);
   await page.goto(link);
-  await page.getByRole('textbox', { name: 'Organization name', exact: true }).waitFor();
+  const field = page.getByRole('textbox', { name: 'Organization name', exact: true });
+  const restricted = page.getByRole('heading', { name: 'Invitation required' });
+  await field.or(restricted).first().waitFor();
+  assert(await field.isVisible(), 'This smoke requires Open creation on a disposable local stack');
   return user;
 }
 
