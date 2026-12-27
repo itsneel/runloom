@@ -6,9 +6,16 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 helm template test "$chart" > "$work/default"
 ! grep -q '^  name: test-runloom-consumer$' "$work/default" || exit 1
-helm template test "$chart" "${consumer[@]}" -s templates/consumer-ingress.yaml > "$work/ingress"
-for path in workflows runs openapi.json; do grep -Fq "path: /api/v1/$path" "$work/ingress"; done
-[[ $(grep -c 'path:' "$work/ingress") == 3 ]]
+for allow in true false; do
+  helm template test "$chart" "${consumer[@]}" --set consumerIngress.allowOnStudioHost="$allow" \
+    -s templates/consumer-ingress.yaml > "$work/ingress"
+  paths=$(awk '$1 == "-" && $2 == "path:" {print $3}' "$work/ingress" | sort)
+  if [[ "$paths" != $'/api/v1/runs\n/api/v1/workflows' ]]; then
+    echo "Unexpected consumer ingress paths: $paths" >&2
+    exit 1
+  fi
+  [[ $(grep -c 'pathType: Prefix' "$work/ingress") == 2 ]]
+done
 helm template test "$chart" "${consumer[@]}" -s templates/configmap.yaml > "$work/dual"
 ! grep -Fq 'location = /api/v1/runs { return 404; }' "$work/dual" || exit 1
 helm template test "$chart" "${consumer[@]}" --set consumerIngress.allowOnStudioHost=false -s templates/configmap.yaml > "$work/cutover"
@@ -20,7 +27,8 @@ if helm template test "$chart" "${consumer[@]}" --set ingress.host=consumer.exam
 
 settings() {
   helm template test "$chart" -s templates/docs.yaml "$@" |
-    sed -n 's/^  consumer-api.json: //p' | jq -er 'fromjson | .baseUrl'
+    sed -n 's/^  consumer-api.json: //p' |
+    node -p 'JSON.parse(JSON.parse(require("node:fs").readFileSync(0, "utf8"))).baseUrl'
 }
 [[ $(settings) == /api/v1 ]]
 [[ $(settings "${consumer[@]}") == https://consumer.example.net/api/v1 ]]
