@@ -108,6 +108,28 @@ The bundle starts Keycloak with `start --import-realm`, uses a persistent Postgr
 
 Omitting `keycloak.enabled` preserves the previous choice of bundled identity in development and external identity in hosted deployments. Upgrades in bundled database mode reuse the existing identity PVC and realm. Keycloak skips an already imported realm, so changes to import settings, SMTP or bootstrap passwords must be applied to that realm explicitly. Switching providers requires migrating users, clients and organization identities before directing Studio to the new issuer.
 
+#### Keep bundled Keycloak administration private
+
+Studio exposes the bundled Runloom realm's OpenID Connect sign-in, registration, token, logout, discovery and session endpoints, login actions, identity-provider callbacks, account settings and theme resources. Keycloak still controls which users can register and which account actions they may take. By default, hosted Studio returns HTTP 404 for the admin console, Admin REST API, master realm, other realms, dynamic client registration and management endpoints. See the [proxy configuration](templates/configmap.yaml) and [Keycloak proxy guidance](https://www.keycloak.org/server/reverseproxy).
+
+Before upgrading, confirm you have a private administrative path. Auth and the provisioning Job use the internal service at `http://<fullname>-keycloak:8080/auth`. Keep that service reachable only by trusted workloads. Do not publish its HTTP or management ports. Development retains a loopback port-forward exception for a ClusterIP Studio with a loopback origin and ingress disabled.
+
+If every route to Studio is restricted to your private network, you can use the existing Studio hostname for Keycloak administration. Set the following in your Helm values and upgrade the release.
+
+```yaml
+auth:
+  keycloakAdminAccess:
+    enabled: true
+```
+
+Open `<auth.publicURL>/auth/admin/master/console/` and sign in with a Keycloak administrator account. The setting enables the console, Admin REST API and master realm sign-in through the bundled Studio proxy. It grants no roles and adds no routes to the consumer ingress. It does not configure a firewall or detect public access. **Anyone who can reach Studio can reach those endpoints when enabled.** Leave it disabled on public Studio installations.
+
+Set `auth.keycloakAdminAccess.enabled` back to `false` (the default) and complete the rollout before making Studio public. Test the console URL again and expect HTTP 404.
+
+Terminate TLS at the trusted edge and set `auth.publicURL` to the exact browser origin, including any nonstandard port. The Studio proxy obtains the forwarded host, scheme and port from this value. It replaces the forwarded client address with its immediate peer, which may be the ingress controller. Apply client-address controls at the trusted edge and keep authorization codes and action tokens out of ingress logs.
+
+On upgrade the configuration checksum triggers a Studio rollout. Wait for all old replicas to exit. From the public origin verify that `/auth/admin/` and `/auth/realms/master/.well-known/openid-configuration` return 404, `/auth/realms/runloom/.well-known/openid-configuration` returns the configured issuer, and Studio sign-in, account settings and logout work. A rollback can reopen administration. Keep equivalent edge restrictions in place during mixed-version operation or rollback. For external Keycloak, the identity operator manages this boundary.
+
 #### Use hosted PostgreSQL for chart-managed Keycloak
 
 To use an existing PostgreSQL service such as Amazon RDS, replace the `keycloak` section in the preceding example. Keep the public URL and provisioner settings. This selects the identity database independently of the Runloom application databases.

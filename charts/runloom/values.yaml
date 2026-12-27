@@ -330,6 +330,10 @@ auth:
   maxAuthAge: ""
   # Exact browser origin, without trailing slash. Use HTTPS when hosted.
   publicURL: http://localhost:4200
+  # Only enable when all access to Studio is private. This does not enforce network isolation.
+  # The development-only loopback port-forward exception is independent of this setting.
+  keycloakAdminAccess:
+    enabled: false
   realm: runloom
   clientID: runloom
   googleEnabled: false
