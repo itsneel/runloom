@@ -1,0 +1,17 @@
+{{- $policy := dig "incidentRecovery" (dict) (.Values.operator | default dict) }}
+{{- if $policy.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-incident
+  labels:
+    {{- include "runloom.labels" . | nindent 4 }}
+data:
+  vault: {{ default false $policy.vaultRotation | quote }}
+  users: {{ default false $policy.passwordRecovery | quote }}
+  driver: {{ .Values.database.driver | quote }}
+  database: {{ .Values.splitServices.databases.workflows.name | quote }}
+  realm: {{ .Values.auth.realm | quote }}
+  external: {{ .Values.workflowSecrets.externalSecret.enabled | quote }}
+  chart: {{ .Chart.Version | quote }}
+{{- end }}

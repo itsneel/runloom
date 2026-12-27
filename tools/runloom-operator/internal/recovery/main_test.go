@@ -1,4 +1,4 @@
-package main
+package recovery
 
 import (
 	"encoding/json"
@@ -90,7 +90,7 @@ func TestRecovery(t *testing.T) {
 	defer s.Close()
 	state := filepath.Join(dir, "incident")
 	invoke := func(mode, confirm string) error {
-		return run(
+		return Run(
 			t.Context(),
 			[]string{
 				"--mode",

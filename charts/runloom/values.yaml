@@ -347,6 +347,13 @@ auth:
   issuer: ""
   jwksURL: ""
 
+# Allows an administrator to plan an incident. Never schedules a reset or grants RBAC.
+operator:
+  incidentRecovery:
+    enabled: false
+    vaultRotation: false
+    passwordRecovery: false
+
 executionSecurity:
   # Roles allowed to read standalone audit records and schedules.
   sensitiveRunRoles: [admin]
