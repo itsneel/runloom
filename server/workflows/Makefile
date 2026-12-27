@@ -18,6 +18,7 @@ build: prepare-studio quality
 	$(GO) build -mod=vendor -o bin/runloom-workflows ./cmd/workflows
 	$(GO) build -mod=vendor -o bin/runloom-worker ./cmd/worker
 	$(GO) build -mod=vendor -o bin/runloom-code ./cmd/code
+	$(GO) build -mod=vendor -o bin/runloom-vault ./cmd/runloom-vault
 
 # The anchored JSON paths in .gitignore are the list of generated fixtures.
 .PHONY: sync-testdata
