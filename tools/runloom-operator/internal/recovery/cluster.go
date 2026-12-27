@@ -1,4 +1,4 @@
-package incident
+package recovery
 
 import (
 	"bytes"
@@ -91,11 +91,11 @@ func (o *operation) create(resource object) error {
 
 func (o *operation) policy() (config, error) {
 	var c config
-	err := o.get(&c, "configmap", o.Release+"-incident")
+	err := o.get(&c, "configmap", o.Release+"-recovery")
 	if err != nil || c.Metadata.UID == "" ||
 		(o.Users && (c.Data["users"] != "true" || c.Data["realm"] != "runloom")) ||
 		(o.Vault && c.Data["vault"] != "true") {
-		return c, errors.New("missing or disabled release incident policy")
+		return c, errors.New("missing or disabled release recovery policy")
 	}
 	return c, nil
 }
@@ -289,7 +289,7 @@ func (o *operation) lock() error {
 	}
 	if c.Metadata.Name != "" {
 		if c.Data["id"] != o.id {
-			return errors.New("another incident holds the release lock")
+			return errors.New("another recovery holds the release lock")
 		}
 		return nil
 	}

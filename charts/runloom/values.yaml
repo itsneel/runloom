@@ -347,9 +347,9 @@ auth:
   issuer: ""
   jwksURL: ""
 
-# Allows an administrator to plan an incident. Never schedules a reset or grants RBAC.
+# Allows an administrator to plan a recovery. Never schedules a reset or grants RBAC.
 operator:
-  incidentRecovery:
+  recovery:
     enabled: false
     vaultRotation: false
     passwordRecovery: false

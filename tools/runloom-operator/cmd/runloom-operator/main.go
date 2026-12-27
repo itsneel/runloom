@@ -8,14 +8,14 @@ import (
 	"os"
 
 	"github.com/itsneel/runloom/runloom-operator/internal/certificates"
-	"github.com/itsneel/runloom/runloom-operator/internal/incident"
+	"github.com/itsneel/runloom/runloom-operator/internal/recovery"
 	"github.com/itsneel/runloom/runloom-operator/internal/rotation"
 	"github.com/itsneel/runloom/runloom-operator/internal/vault"
 )
 
 const usage = `Usage:
-  runloom-operator incident recover --rotate-encryption --reset-passwords [--send-email]
-  runloom-operator incident status --state DIR
+  runloom-operator recovery run --rotate-encryption --reset-passwords [--send-email]
+  runloom-operator recovery status --state DIR
   runloom-operator vault rotate --namespace NS --state DIR --guard FILE --chart PATH
   runloom-operator users reset-passwords --all --url URL --token-file FILE --state DIR
   Recovery defaults to planning. Apply with --apply --confirm PLAN. See operator README.
@@ -40,9 +40,9 @@ func run(args []string) error {
 		return nil
 	}
 	if len(args) >= 2 {
-		if args[0] == "incident" || args[0] == "users" ||
+		if args[0] == "recovery" || args[0] == "users" ||
 			(args[0] == "vault" && args[1] == "rotate") {
-			return incident.Run(args)
+			return recovery.Run(args)
 		}
 		switch args[1] {
 		case "prepare":

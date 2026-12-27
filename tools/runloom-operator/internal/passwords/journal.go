@@ -1,4 +1,4 @@
-package recovery
+package passwords
 
 import (
 	"bufio"
@@ -11,7 +11,7 @@ import (
 
 func (j journal) load() error {
 	if err := syscall.Flock(int(j.file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		return errors.New("incident journal locked")
+		return errors.New("recovery journal locked")
 	}
 	scan := bufio.NewScanner(j.file)
 	for scan.Scan() {

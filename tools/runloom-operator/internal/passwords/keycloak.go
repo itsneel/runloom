@@ -1,4 +1,4 @@
-package recovery
+package passwords
 
 import (
 	"bytes"

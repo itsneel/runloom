@@ -52,11 +52,11 @@ The list applies to all teams on the installation. Use HTTPS on port 443. Wildca
 
 Before upgrading, inventory existing private calls. Pause dispatch during a mixed-version rollout because older workers still honor the old flags. Update both services, then have admins configure [URL variable credentials](api-nodes-and-secrets.md#private-https-url-variables) and [webhook credentials](outgoing-webhooks.md#test-a-private-receiver). Old checkboxes grant no access. Plain HTTP developer destinations can no longer receive deliveries. Check new calls before resuming traffic. Rolling back to older binaries restores their previous access rules.
 
-## Incident recovery
+## Recovery
 
-The chart defaults to disabled. To authorize a recovery window, set `operator.incidentRecovery.enabled` and explicitly set `vaultRotation` or `passwordRecovery` under the same section. This creates a policy ConfigMap. It grants no permissions and starts no reset or migration. Disable it again only after the incident is closed.
+The chart defaults to disabled. To authorize a recovery window, set `operator.recovery.enabled` and explicitly set `vaultRotation` or `passwordRecovery` under the same section. This creates a policy ConfigMap. It grants no permissions and starts no reset or migration. Disable it again only after recovery is complete.
 
-Run the matching `runloom-operator` binary from a trusted workstation. Read the [incident procedure](../tools/runloom-operator/README.md#incident-recovery) first. A vault rotation stops workflow processing and needs a verified backup, an installation-specific maintenance adapter, and the matching Workflows image. Password resets affect every organization in the dedicated Keycloak realm and cannot be undone.
+Run the matching `runloom-operator` binary from a trusted workstation. Read the [recovery procedure](../tools/runloom-operator/README.md#recovery) first. A vault rotation stops workflow processing and needs a verified backup, an installation-specific maintenance adapter, and the matching Workflows image. Password resets affect every organization in the dedicated Keycloak realm and cannot be undone.
 
 ## Credential management jobs
 

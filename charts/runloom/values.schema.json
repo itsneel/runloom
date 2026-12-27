@@ -5,7 +5,7 @@
     "operator": {
       "type": "object", "additionalProperties": false,
       "properties": {
-        "incidentRecovery": {
+        "recovery": {
           "type": "object", "additionalProperties": false,
           "properties": {
             "enabled": {"type":"boolean"},

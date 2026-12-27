@@ -1,9 +1,9 @@
-{{- $policy := dig "incidentRecovery" (dict) (.Values.operator | default dict) }}
+{{- $policy := dig "recovery" (dict) (.Values.operator | default dict) }}
 {{- if $policy.enabled }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ .Release.Name }}-incident
+  name: {{ .Release.Name }}-recovery
   labels:
     {{- include "runloom.labels" . | nindent 4 }}
 data:

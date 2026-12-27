@@ -1,4 +1,4 @@
-package incident
+package recovery
 
 import (
 	"encoding/json"
@@ -13,10 +13,10 @@ import (
 
 func TestGates(t *testing.T) {
 	for _, args := range [][]string{
-		{"incident", "recover"},
+		{"recovery", "run"},
 		{"users", "reset-passwords", "--namespace", "demo"},
 		{"vault", "rotate", "--namespace", "demo", "--apply"},
-		{"incident", "recover", "--apply", "--confirm", "wrong"},
+		{"recovery", "run", "--apply", "--confirm", "wrong"},
 	} {
 		if Run(args) == nil {
 			t.Fatal("accepted unsafe request", args)
@@ -108,7 +108,7 @@ func TestConfirmationBindsActionsAndState(t *testing.T) {
 	o := operation{dir: t.TempDir()}
 	o.Users = true
 	raw := []byte(`{"Users":true,"Email":true}`)
-	if err := os.WriteFile(o.path("incident.json"), raw, 0o600); err != nil {
+	if err := os.WriteFile(o.path("recovery.json"), raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if o.resume(digest(raw)) == nil {
@@ -170,5 +170,20 @@ func TestExternalVaultCannotSubstituteMigrationKey(t *testing.T) {
 func TestEmptyExistingRingNeverDerivesSilently(t *testing.T) {
 	if _, err := vault.Prepare(make([]byte, 32), []byte{}); err == nil {
 		t.Fatal("empty ring accepted")
+	}
+}
+
+func TestRecoveryCommands(t *testing.T) {
+	var op operation
+	apply, _, err := op.args([]string{
+		"recovery", "run", "--namespace", "demo", "--state", t.TempDir(),
+		"--reset-passwords", "--url", "https://example.test", "--token-file", "/test/token",
+	})
+	if err != nil || apply || !op.Users {
+		t.Fatalf("expected a password recovery plan, got %v", err)
+	}
+	_, action, err := op.args([]string{"recovery", "status", "--state", t.TempDir()})
+	if err != nil || action != "status" {
+		t.Fatal("expected recovery status")
 	}
 }

@@ -1,5 +1,5 @@
-// Package incident coordinates one explicitly approved recovery from a trusted workstation.
-package incident
+// Package recovery coordinates one explicitly approved recovery from a trusted workstation.
+package recovery
 
 import (
 	"bytes"
@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/itsneel/runloom/runloom-operator/internal/recovery"
+	"github.com/itsneel/runloom/runloom-operator/internal/passwords"
 )
 
 type options struct {
@@ -116,7 +116,7 @@ func fileHash(path string) (string, error) {
 }
 
 func (o *operation) args(args []string) (bool, string, error) {
-	fs := flag.NewFlagSet("incident", flag.ContinueOnError)
+	fs := flag.NewFlagSet("recovery", flag.ContinueOnError)
 	fs.StringVar(&o.Namespace, "namespace", "", "target namespace")
 	fs.StringVar(&o.Release, "release", "runloom", "Helm release")
 	fs.StringVar(&o.dir, "state", "", "new private directory for planning, reuse for apply/status")
@@ -144,12 +144,12 @@ func (o *operation) args(args []string) (bool, string, error) {
 	}
 	o.dir = dir
 	switch strings.Join(args[:2], " ") {
-	case "incident status":
+	case "recovery status":
 		if *apply || fs.NFlag() != 1 {
 			return false, "", errors.New("status accepts only --state")
 		}
 		return false, "status", nil
-	case "incident recover":
+	case "recovery run":
 		if *all {
 			return false, "", errors.New("use --reset-passwords")
 		}
@@ -160,11 +160,11 @@ func (o *operation) args(args []string) (bool, string, error) {
 		o.Users = true
 	case "vault rotate":
 		if o.Users || *all {
-			return false, "", errors.New("use incident recover to combine actions")
+			return false, "", errors.New("use recovery run to combine actions")
 		}
 		o.Vault = true
 	default:
-		return false, "", errors.New("unknown incident operation")
+		return false, "", errors.New("unknown recovery operation")
 	}
 	valid := regexp.MustCompile("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
 	if !valid.MatchString(o.Namespace) || !valid.MatchString(o.Release) || (!o.Users && !o.Vault) {
@@ -183,7 +183,7 @@ func (o *operation) args(args []string) (bool, string, error) {
 func (o *operation) path(name string) string { return filepath.Join(o.dir, name) }
 
 func (o *operation) passwords(mode string) error {
-	return recovery.Run(o.ctx, []string{
+	return passwords.Run(o.ctx, []string{
 		"--mode", mode, "--state", o.path("users"),
 		"--url", o.URL, "--token-file", o.Token, "--confirm", o.Accounts,
 	})
@@ -211,16 +211,16 @@ func (o *operation) inventory() error {
 	if err != nil {
 		return err
 	}
-	if err = os.WriteFile(o.path("incident.json"), raw, 0o600); err != nil {
+	if err = os.WriteFile(o.path("recovery.json"), raw, 0o600); err != nil {
 		return err
 	}
 	fmt.Printf("Review %s, including all targets and steps %v\nconfirm=%s\n",
-		o.path("incident.json"), steps(o.Vault, o.Users, o.Email), digest(raw))
+		o.path("recovery.json"), steps(o.Vault, o.Users, o.Email), digest(raw))
 	return nil
 }
 
 func (o *operation) readPlan() error {
-	raw, err := os.ReadFile(o.path("incident.json"))
+	raw, err := os.ReadFile(o.path("recovery.json"))
 	if err != nil {
 		return err
 	}

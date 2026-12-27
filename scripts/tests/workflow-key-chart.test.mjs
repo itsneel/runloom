@@ -143,13 +143,13 @@ test('external mode fails for missing references, ambiguous ownership and invali
   }
 });
 
-test('incident policy requires opt-in and keeps reset and vault permissions separate', () => {
-  assert.ok(!render().includes('name: vault-check-incident'));
+test('recovery policy requires opt-in and keeps reset and vault permissions separate', () => {
+  assert.ok(!render().includes('name: vault-check-recovery'));
   const policy = render([
     '--set',
-    'operator.incidentRecovery.enabled=true,operator.incidentRecovery.vaultRotation=true',
+    'operator.recovery.enabled=true,operator.recovery.vaultRotation=true',
     '--show-only',
-    'templates/incident.yaml',
+    'templates/recovery.yaml',
   ]);
   assert.match(policy, /vault: "true"/);
   assert.match(policy, /users: "false"/);

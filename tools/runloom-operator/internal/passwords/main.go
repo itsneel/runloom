@@ -1,6 +1,6 @@
-// Package recovery performs a private, explicitly confirmed incident response
+// Package passwords performs private, explicitly confirmed password recovery
 // for the Runloom realm. It never runs during installation or normal application startup.
-package recovery
+package passwords
 
 import (
 	"context"
@@ -40,7 +40,7 @@ func Run(ctx context.Context, args []string) error {
 	mode := fs.String("mode", "plan", "plan, reset, email or report")
 	origin := fs.String("url", "", "private Keycloak base URL, including its path")
 	token := fs.String("token-file", "", "short-lived Keycloak admin bearer token file")
-	state := fs.String("state", "", "private incident directory (new for plan)")
+	state := fs.String("state", "", "private recovery directory (new for plan)")
 	confirm := fs.String("confirm", "", "exact plan fingerprint required for reset and email")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -80,7 +80,7 @@ func (c client) prepare(ctx context.Context, state string) (result error) {
 		return err
 	}
 	if err = os.Mkdir(state, 0o700); err != nil {
-		return errors.New("require a new private incident directory")
+		return errors.New("require a new private recovery directory")
 	}
 	dir, err := os.OpenRoot(state)
 	if err != nil {

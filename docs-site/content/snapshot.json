@@ -197,7 +197,7 @@
   },
   "docs/helm-values.md": {
     "destination": "content/sources/docs/helm-values.md",
-    "sha256": "b086fdb651dbea9dc468c9c6d7cee054e6705629063dafb03afc97673348bf63"
+    "sha256": "77f52e63c3febc308e637cea18253e1524e18d9bcc742b2166cd160220620c16"
   },
   "examples/outgoing-webhook.json": {
     "destination": "content/sources/examples/outgoing-webhook.json",
@@ -213,7 +213,7 @@
   },
   "charts/runloom/values.yaml": {
     "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "e6dab2ad16cc800d48b5a402389bac7ac89c624dac90565a460f73e25e414e82"
+    "sha256": "85e236d3878c0c49a60c2ee94794e70aac75a8f7625def0962f660fb352caa68"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
@@ -313,7 +313,7 @@
   },
   "tools/runloom-operator/README.md": {
     "destination": "content/sources/tools/runloom-operator/README.md",
-    "sha256": "541ef8de8e9d632e17157344833efaeed385131acd26ae408ba3bc28e2216f4a"
+    "sha256": "6c2861964a665ac10b0a71a6712048664510162204c655d696c14aa9434329b1"
   },
   "sdk/go-auth/README.md": {
     "destination": "content/sources/sdk/go-auth/README.md",

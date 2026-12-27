@@ -2,7 +2,7 @@
 
 The [Runloom chart](../../charts/runloom/README.md) starts this tool as a Kubernetes Job for each enabled task. Every invocation exits after one check. Helm manages the schedule and service accounts. The gateway does no credential provisioning.
 
-For coordinated recovery, see [incident recovery](#incident-recovery). For standalone identity administration, use the [realm recovery command](cmd/runloom-recovery/README.md) from a trusted operator workstation. No scheduled Job can trigger password resets.
+For coordinated recovery, see [recovery](#recovery). For standalone identity administration, use the [realm recovery command](cmd/runloom-recovery/README.md) from a trusted operator workstation. No scheduled Job can trigger password resets.
 
 | Command | Task |
 | --- | --- |
@@ -21,12 +21,12 @@ Run `make test race vet build` in this directory to validate the standalone Go m
 
 Use an isolated, trusted operator workstation in a maintenance window. These commands target the Workflows PostgreSQL database or MongoDB replica set. They do not support filesystem storage, contact Kubernetes or update a running service. The operator prepares keys. The companion tool lives in Workflows to share its [record storage](../../server/workflows/internal/recordset/recordset.go) and webhook layout without giving the certificate and token jobs database credentials.
 
-1. Contain the incident first. Preserve evidence, take a consistent encrypted backup and separately protect the original raw vault key and execution keyring. Rehearse the entire procedure against an isolated restore. Never commit the generated files or store them in logs. Rotate exposed provider credentials separately.
+1. Restrict access before rotating keys. Preserve evidence, take a consistent encrypted backup and separately protect the original raw vault key and execution keyring. Rehearse the entire procedure against an isolated restore. Never commit the generated files or store them in logs. Rotate exposed provider credentials separately.
 2. From the repository root, build the tools. Use a new private directory on an encrypted volume outside the checkout. Provide the current 32-byte key as `old.key` and the Workflows database URL as `db.url` using the normal secret manager. Set the database name explicitly. These example commands use Bash.
 
 ```bash
 umask 077
-export PRIVATE=/path/to/private/incident
+export PRIVATE=/path/to/private/recovery
 export DB=runloom_workflows
 export DRIVER=postgres  # or mongodb
 (cd tools/runloom-operator && go build -mod=vendor -o "$PRIVATE/operator" ./cmd/runloom-operator)
@@ -60,7 +60,7 @@ args=(--driver "$DRIVER" --database "$DB" --url-file db.url --old old.key --new 
 7. Require successful verification with the expected count and zero remaining. Mount `next/encryption-key` through `workflowSecrets.existingSecret` or the configured external secret provider. Keep the active execution keyring. Start both workloads. Check actual secret resolution, connection tests, webhook signing and historical run reads before resuming dispatch. Readiness alone cannot prove that the correct key is mounted.
 8. If interrupted, keep services offline. There is no database-wide transaction. Fix the cause, then rerun the same check and apply with the same key pair. Already migrated fields are recognized by authenticated decryption. For rollback before reopening, restore the pre-migration database and matching original vault key together. Keep both execution keys since newer histories may already depend on them. After reopening, never restore an old snapshot over newer writes without reconciliation.
 
-## Incident recovery
+## Recovery
 
 Run the matching CLI on a trusted Linux or macOS administration host with a private, encrypted, durable state directory. The CLI uses kubectl and either Helm or a deployment adapter. The scheduled certificate and token Jobs have neither these privileges nor an administrator credential. Do not grant them to application pods. Deploy the matching Workflows image containing `/runloom-vault` before starting.
 
@@ -70,7 +70,7 @@ Deploy the following Helm values through the usual release process. Enable only 
 
 ```yaml
 operator:
-  incidentRecovery:
+  recovery:
     enabled: true
     vaultRotation: true
     passwordRecovery: true
@@ -83,7 +83,7 @@ operator:
 
 ### Plan, approve and monitor
 
-From the repository root, use Bash and the release's Go toolchain. Replace the example paths. The admin token file contains only a short-lived Keycloak bearer token without a prefix. Use a new state path under an existing private directory for each new incident.
+From the repository root, use Bash and the release's Go toolchain. Replace the example paths. The admin token file contains only a short-lived Keycloak bearer token without a prefix. Use a new state path under an existing private directory for each new recovery.
 
 ```bash
 set -euo pipefail
@@ -91,25 +91,25 @@ set +x
 umask 077
 (cd tools/runloom-operator && go build -mod=vendor -o bin/runloom-operator ./cmd/runloom-operator)
 op="$PWD/tools/runloom-operator/bin/runloom-operator"
-state=/private/incident/recovery-01
+state=/private/recovery/recovery-01
 target=(--namespace runloom --release runloom --state "$state")
-identity=(--url https://identity.example.com/auth --token-file /private/incident/admin.token)
+identity=(--url https://identity.example.com/auth --token-file /private/recovery/admin.token)
 rotation=(--guard /private/bin/maintenance --chart /private/charts/runloom-release.tgz)
-args=(incident recover --rotate-encryption --reset-passwords --send-email
+args=(recovery run --rotate-encryption --reset-passwords --send-email
       "${target[@]}" "${identity[@]}" "${rotation[@]}")
 kubectl config current-context
 "$op" "${args[@]}"
-"$op" incident status --state "$state"
+"$op" recovery status --state "$state"
 ```
 
-Planning writes local inventory only. Review `incident.json` and `users/plan.json` against the expected targets. For passwords alone use `args=(users reset-passwords --all --send-email "${target[@]}" "${identity[@]}")`. For encryption alone use `args=(vault rotate "${target[@]}" "${rotation[@]}")`. Choose the command before planning. Sign-out is mandatory when resetting passwords. Omit `--send-email` only if arranging separate identity recovery.
+Planning writes local inventory only. Review `recovery.json` and `users/plan.json` against the expected targets. For passwords alone use `args=(users reset-passwords --all --send-email "${target[@]}" "${identity[@]}")`. For encryption alone use `args=(vault rotate "${target[@]}" "${rotation[@]}")`. Choose the command before planning. Sign-out is mandatory when resetting passwords. Omit `--send-email` only if arranging separate identity recovery.
 
 **Applying permanently invalidates local passwords across the entire runloom realm, rewrites encrypted fields and sends real mail if selected.** Enter the outer `confirm=` digest from planning, not the individual Keycloak plan hash.
 
 ```bash
-read -r -p 'Reviewed incident digest? ' digest
+read -r -p 'Reviewed recovery digest? ' digest
 "$op" "${args[@]}" --apply --confirm "$digest"
-"$op" incident status --state "$state"
+"$op" recovery status --state "$state"
 ```
 
 The combined operation enters maintenance, signs out sessions and discards unique replacement passwords, prepares a versioned immutable Secret in memory, rolls out the staged and active keyrings, drains the writers, verifies the site backup, runs check, apply and verify Jobs, deploys the new vault reference, restores the original replicas and validates service health. Only then does it request 15-minute recovery links for eligible accounts and exit maintenance. Disabled users and users without verified addresses need manual recovery. Federated storage accounts, service accounts and passwordless identities are skipped. Email acceptance does not prove delivery. Reconcile the account inventory and verify actual sign-in before reopening access.
@@ -120,7 +120,7 @@ Cloud backups, traffic controls and GitOps policies vary by installation. Supply
 
 | Invocation | Required behaviour |
 |---|---|
-| `guard enter CONTEXT NAMESPACE RELEASE STATE` | Verify containment, prevent starts and outside writers, freeze conflicting controllers, verify pre-incident backup and admin recovery access. |
+| `guard enter CONTEXT NAMESPACE RELEASE STATE` | Verify containment, prevent starts and outside writers, freeze conflicting controllers, verify pre-recovery backup and admin recovery access. |
 | `guard backup CONTEXT NAMESPACE RELEASE STATE` | With workloads at zero, create and verify a consistent encrypted snapshot. Preserve original and replacement keys separately. Fail on missing evidence. |
 | `guard validate CONTEXT NAMESPACE RELEASE STATE` | Test secret resolution, webhook signing, historical reads and a controlled run. Ensure recovery links will work if requested. |
 | `guard exit CONTEXT NAMESPACE RELEASE STATE` | Verify safe restoration of access, durable desired configuration and controller state. Preserve necessary restrictions while tokens expire. |
@@ -136,4 +136,4 @@ For External Secrets, the adapter must also provision a versioned provider copy 
 1. If any phase fails, keep maintenance restrictions in force. Inspect the last successful checkpoint, Jobs and the protected `users/audit.jsonl`. Failed migration Jobs have no automatic retries. Resolve the cause and remove only the failed Job after preserving its diagnostics. Completed Jobs are retained for one day. Never change the old or new key material during recovery.
 2. Reuse the identical apply command, state directory and digest. Refresh the token file atomically if necessary. Completed phases are skipped. Do not copy a plan to another machine while it is running. The workstation lock and release ConfigMap protect the active operation. Do not delete the lock or discard the journal to force a new plan. A crash between a remote request and checkpoint persistence may replay that request.
 3. If the plan, cluster, adapter, key material or journal has changed unexpectedly, stop and reconcile. The database migration is resumable, not one global transaction. Follow [offline recovery](#offline-vault-and-execution-key-rotation) for snapshot restoration. Keep the historical execution keys. Password invalidation is irreversible.
-4. Verify the final report, reconcile skipped and manual users, preserve the encrypted incident record, revoke the administrator token and disable the incident policy. Old backups and captured data remain sensitive even after rotation.
+4. Verify the final report, reconcile skipped and manual users, preserve the encrypted recovery record, revoke the administrator token and disable the recovery policy. Old backups and captured data remain sensitive even after rotation.
