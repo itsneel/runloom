@@ -2,6 +2,8 @@
 
 The [Runloom chart](../../charts/runloom/README.md) starts this tool as a Kubernetes Job for each enabled task. Every invocation exits after one check. Helm manages the schedule and service accounts. The gateway does no credential provisioning.
 
+For a suspected credential leak, use the separate [realm recovery command](cmd/runloom-recovery/README.md) from a trusted operator workstation. No scheduled Job can trigger password resets.
+
 | Command | Task |
 | --- | --- |
 | `certificates bootstrap` | Create missing identities or reconcile the existing certificate set on installation and upgrade. |
