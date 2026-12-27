@@ -66,15 +66,19 @@ func Prepare(old, existing []byte) (map[string][]byte, error) {
 	if len(old) != 32 {
 		return nil, errors.New("expected current raw 32-byte key")
 	}
+	vault := make([]byte, 32)
+	if _, err := rand.Read(vault); err != nil {
+		return nil, err
+	}
+	return prepareWithKey(old, existing, vault)
+}
+
+func prepareWithKey(old, existing, vault []byte) (map[string][]byte, error) {
 	r, err := load(old, existing)
 	if err != nil {
 		return nil, err
 	}
-	vault := make([]byte, 32)
 	payload := make([]byte, 32)
-	if _, err = rand.Read(vault); err != nil {
-		return nil, err
-	}
 	if _, err = rand.Read(payload); err != nil {
 		return nil, err
 	}

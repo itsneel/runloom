@@ -383,6 +383,15 @@ workflowSecrets:
   # Example: existingSecret: runloom-vault-key (never put the key value here).
   existingSecret: ""
   secretKey: encryption-key
+  # One maintenance upgrade only. Keep the active externalSecret unchanged until verified.
+  rotation:
+    enabled: false
+    backupRef: "" # Non-sensitive reference to an independently verified backup.
+    targetName: "" # Fresh Kubernetes Secret name for this key, never reuse.
+    remoteRef:
+      key: ""
+      property: ""
+      decodingStrategy: Base64
   externalSecret:
     # Requires an installed External Secrets Operator serving external-secrets.io/v1.
     # Mutually exclusive with existingSecret. No cloud credentials belong here.

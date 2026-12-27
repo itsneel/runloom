@@ -1,0 +1,169 @@
+{{- $rotation := .Values.workflowSecrets.rotation | default dict }}
+{{- $external := .Values.workflowSecrets.externalSecret | default dict }}
+{{- $lockName := printf "%s-recovery-lock" .Release.Name }}
+{{- $lock := dict }}
+{{- if and .Release.IsUpgrade (or $rotation.enabled $external.enabled) }}
+{{- $lock = (lookup "v1" "ConfigMap" .Release.Namespace $lockName).data | default dict }}
+{{- end }}
+{{- $source := list $external.secretStoreRef .Values.workflowSecrets.secretKey .Values.splitServices.databases.workflows .Values.database.driver }}
+{{- if and (not $rotation.enabled) (hasPrefix "provider-" ($lock.id | default "")) }}
+{{- $promoted := trimPrefix "provider-" $lock.id }}
+{{- $completed := lookup "batch/v1" "Job" .Release.Namespace (printf "%s-rotate" $promoted) }}
+{{- if or (not $completed) (empty $completed.status.succeeded) }}
+{{- fail "provider rotation has not verified the vault yet" }}
+{{- end }}
+{{- if or (ne $external.targetName $promoted) (ne $lock.destination (sha256sum (toJson (append $source $external.remoteRef)))) (ne .Values.executionSecurity.existingKeyringSecret (printf "%s-ring" $promoted)) (ne .Values.executionSecurity.keyringSecretKey "keyring.json") }}
+{{- fail "finalize rotation with the verified provider reference, target and execution keyring" }}
+{{- end }}
+{{- end }}
+{{- if $rotation.enabled }}
+{{- $db := .Values.splitServices.databases.workflows }}
+{{- $old := include "runloom.workflowSecret" . }}
+{{- $target := required "rotation.targetName must be a fresh Secret name" $rotation.targetName }}
+{{- $ring := printf "%s-ring" $target }}
+{{- $job := printf "%s-rotate" $target }}
+{{- $previous := .Values.executionSecurity.existingKeyringSecret }}
+{{- if not $external.enabled }}{{ fail "rotation requires workflowSecrets.externalSecret.enabled" }}{{ end }}
+{{- if empty (trim $rotation.backupRef) }}{{ fail "rotation requires a verified backupRef" }}{{ end }}
+{{- if or (empty (trim $rotation.remoteRef.key)) (and (eq $rotation.remoteRef.key $external.remoteRef.key) (eq $rotation.remoteRef.property $external.remoteRef.property)) }}
+{{- fail "rotation requires a separate provider key or property" }}
+{{- end }}
+{{- if or (has $target (list $old $previous $db.existingSecret (printf "%s-workflow-key" (include "runloom.fullname" .)))) (has $ring (list $old $previous $db.existingSecret)) }}
+{{- fail "rotation requires unused target and keyring names" }}
+{{- end }}
+{{- $destination := sha256sum (toJson (append $source $rotation.remoteRef)) }}
+{{- $inputs := sha256sum (toJson (list $external $previous .Values.executionSecurity.keyringSecretKey)) }}
+{{- if $lock }}
+{{- if or (ne $lock.id (printf "provider-%s" $target)) (ne $lock.destination $destination) (ne $lock.inputs $inputs) }}
+{{- fail "another recovery is active or rotation inputs have changed" }}
+{{- end }}
+{{- else if .Capabilities.APIVersions.Has "external-secrets.io/v1" }}
+{{- /* Check for stale immutable targets before replacing any pods. Never render Secret data. */}}
+{{- if or (lookup "v1" "Secret" .Release.Namespace $ring) (lookup "v1" "Secret" .Release.Namespace $target) }}
+{{- fail "rotation target already exists. Choose a fresh targetName" }}
+{{- end }}
+{{- $live := lookup "apps/v1" "Deployment" .Release.Namespace (printf "%s-workflows" (include "runloom.fullname" .)) }}
+{{- if not $live }}{{ fail "rotation requires an existing Workflows deployment" }}{{ end }}
+{{- $mounts := dict }}
+{{- range $v := $live.spec.template.spec.volumes }}
+{{- if $v.secret }}{{- $_ := set $mounts $v.name $v.secret.secretName }}{{- end }}
+{{- end }}
+{{- if or (ne (get $mounts "workflow-secrets") $old) (ne (get $mounts "payload-keyring") $previous) }}
+{{- fail "preserve the deployed vault and execution keyring references during rotation" }}
+{{- end }}
+{{- end }}
+{{- $policy := (.Values.operator | default dict).recovery | default dict }}
+{{- if and $policy.enabled $policy.vaultRotation }}{{ fail "disable CLI vault recovery during provider rotation" }}{{ end }}
+{{- $mounts := list (dict "file" "old" "secret" $old "key" .Values.workflowSecrets.secretKey) (dict "file" "new" "secret" $target "key" .Values.workflowSecrets.secretKey) (dict "file" "db" "secret" $db.existingSecret "key" $db.secretKey) }}
+{{- if $previous }}
+{{- $mounts = append $mounts (dict "file" "previous" "secret" $previous "key" .Values.executionSecurity.keyringSecretKey) }}
+{{- end }}
+# The required keyring.json entry is absent until verification. Helm never handles its data.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $ring }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $lockName }}
+immutable: true
+data:
+  id: {{ printf "provider-%s" $target | quote }}
+  backup: {{ $rotation.backupRef | quote }}
+  inputs: {{ $inputs | quote }}
+  destination: {{ $destination | quote }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $job }}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $job }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ $ring | quote }}]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $job }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $job }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: {{ $job }}
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $job }}
+  labels:
+    {{- include "runloom.labels" . | nindent 4 }}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: vault-rotation
+    spec:
+      serviceAccountName: {{ $job }}
+      automountServiceAccountToken: true
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: rotation
+          {{- include "runloom.operatorContainer" . | nindent 10 }}
+          args:
+            - vault
+            - rotate-external
+            - {{ printf "--release=%s" .Release.Name | quote }}
+            - {{ printf "--target=%s" $target | quote }}
+            - {{ printf "--database=%s" $db.name | quote }}
+            - {{ printf "--driver=%s" .Values.database.driver | quote }}
+            - "--previous={{ not (empty $previous) }}"
+            - "--dedicated={{ and .Values.webhooks.enabled .Values.webhooks.worker.dedicated }}"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: inputs, mountPath: /keys, readOnly: true}
+      volumes:
+        - name: inputs
+          projected:
+            defaultMode: 0440
+            sources:
+              {{- range $m := $mounts }}
+              - secret:
+                  name: {{ $m.secret | quote }}
+                  items: [{key: {{ $m.key | quote }}, path: {{ $m.file }}}]
+              {{- end }}
+{{- end }}

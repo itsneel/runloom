@@ -368,6 +368,24 @@
           "description": "Secret data entry containing exactly 32 binary bytes; not a plaintext key value.",
           "minLength": 1
         },
+        "rotation": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "targetName": {"type": "string", "maxLength": 50, "pattern": "^$|^[a-z][a-z0-9-]*[a-z0-9]$"},
+            "backupRef": {"type": "string", "maxLength": 256},
+            "remoteRef": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "key": {"type": "string"},
+                "property": {"type": "string"},
+                "decodingStrategy": {"enum": ["Base64", "None"]}
+              }
+            }
+          }
+        },
         "externalSecret": {
           "type": "object",
           "properties": {

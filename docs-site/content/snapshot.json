@@ -33,7 +33,7 @@
   },
   "docs/api-nodes-and-secrets.md": {
     "destination": "content/imported/api-nodes-and-secrets.md",
-    "sha256": "ffe50f773cb5955afb2d359d3e7c4f0233f895d1463c89b3e96b3d07ecc618a9"
+    "sha256": "13b9048584ed54bfdf10b939437bf6102a30460a3d42b38de902445ff90dcb38"
   },
   "docs/outgoing-webhooks.md": {
     "destination": "content/imported/outgoing-webhooks.md",
@@ -187,17 +187,17 @@
     "destination": "content/sources/examples/external-api.json",
     "sha256": "2f2455a4de58a1e31e545e173f5925dc98781a61d2dadc4dd54a3e57eeb3fd53"
   },
+  "docs/helm-values.md": {
+    "destination": "content/sources/docs/helm-values.md",
+    "sha256": "43a88117f7612c1037862c926f39cd744e38937fe95b9f585033766248b549ad"
+  },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "e18776fb4c57cc22a34c5760f4cd681e7a9a40082b78a40bd252c761d65cfe9d"
+    "sha256": "004ecff29e151ea256fb453e6f6f89296eccf16a03972841c05c88ba5d072156"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
     "sha256": "28d1178c154c4749632bcaa9df1d066c9c38b60f638956be00a63bc70f6f2b07"
-  },
-  "docs/helm-values.md": {
-    "destination": "content/sources/docs/helm-values.md",
-    "sha256": "f2e2af7533585ac43041b3f9f37ffd650e3bb371fe36e385e4d2aa2552495745"
   },
   "examples/outgoing-webhook.json": {
     "destination": "content/sources/examples/outgoing-webhook.json",
@@ -213,7 +213,7 @@
   },
   "charts/runloom/values.yaml": {
     "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "599939a41e26fdb9aada1a8f016d30445da6cc3cb7aaac3534466e5b0e73764a"
+    "sha256": "6a9aea8c2d9a07424bfb4cd3b6fed798f4dcc3d945aa03038768da4771a9878b"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
@@ -313,7 +313,7 @@
   },
   "tools/runloom-operator/README.md": {
     "destination": "content/sources/tools/runloom-operator/README.md",
-    "sha256": "27233656d35b7623fcac01c1e4194e6dc3e410488a63f979a7fb31fbf9eb89a9"
+    "sha256": "8ce6b8e582a0243d02a2ac03a5dde9cc123445d1b74735f31527a592dc74cd30"
   },
   "sdk/go-auth/README.md": {
     "destination": "content/sources/sdk/go-auth/README.md",

@@ -62,7 +62,7 @@ make docker-config-secrets
 make docker-up-secrets
 ```
 
-The key-generation command creates a new `0600` file and never prints the value or overwrites an existing file. Back it up separately from the database. Do not regenerate it on restarts or change it without a re-encryption migration; existing ciphertext will become unreadable. Automated encryption-key rotation/re-encryption is not implemented. Credential value rotation is supported by saving a replacement under the same name; future activity attempts read the latest value, not a workflow-version-pinned value.
+The key-generation command creates a new `0600` file and never prints the value or overwrites an existing file. Back it up separately from the database. Do not regenerate it on restarts or change it without a re-encryption migration; existing ciphertext will become unreadable. For provider-managed keys, see [Helm rotation](helm-values.md#rotate-a-provider-managed-workflow-key). Credential value rotation is supported by saving a replacement under the same name; future activity attempts read the latest value, not a workflow-version-pinned value.
 
 Compose mounts the key only into API and worker. Ensure container UID 65532 can read it without making it world-readable. For native development, set `RUNLOOM_SECRETS_KEY_FILE` to this file in both processes. To enable both consumer provisioning and workflow secrets, preserve both overlays:
 

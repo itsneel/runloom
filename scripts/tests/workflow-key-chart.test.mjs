@@ -160,3 +160,71 @@ test('recovery policy requires opt-in and keeps reset and vault permissions sepa
   assert.match(policy, /realm: "runloom"/);
   assert.doesNotMatch(policy, /kind: (Job|Secret|Role|RoleBinding)/);
 });
+
+const rotate = [
+  'workflowSecrets.externalSecret.enabled=true',
+  'workflowSecrets.externalSecret.secretStoreRef.name=store',
+  'workflowSecrets.externalSecret.remoteRef.key=keys/old',
+  'workflowSecrets.rotation.enabled=true',
+  'workflowSecrets.rotation.backupRef=snapshot-23',
+  'workflowSecrets.rotation.targetName=vault-v2',
+  'workflowSecrets.rotation.remoteRef.key=keys/new',
+].flatMap((v) => ['--set', v]);
+
+test('provider rotation gates all writers on the verified keyring', () => {
+  const docs = render([
+    ...rotate,
+    '--set',
+    'webhooks.enabled=true,webhooks.worker.dedicated=true',
+    '--set',
+    'executionSecurity.existingKeyringSecret=previous-ring',
+  ]).split(/\n---\n/);
+  assert.equal(docs.filter((d) => d.includes('kind: ExternalSecret')).length, 2);
+  const job = docs.find((d) => d.includes('kind: Job') && d.includes('rotate-external'));
+  assert.ok(job);
+  for (const name of ['vault-check-runloom-workflow-key', 'vault-v2', 'previous-ring']) {
+    assert.ok(job.includes('name: "' + name + '"'));
+  }
+  const writers = docs.filter((d) => d.includes('name: workflow-secrets'));
+  assert.equal(writers.length, 3);
+  for (const d of writers) {
+    assert.match(d, /type: Recreate/);
+    assert.match(d, /secretName: vault-v2-ring\s/);
+    assert.match(d, /secretName: vault-v2\s/);
+    assert.doesNotMatch(d, /secretName: previous-ring/);
+  }
+  assert.ok(docs.some((d) => d.includes('resourceNames: ["vault-v2-ring"]')));
+});
+
+test('provider rotation rejects missing backup, aliasing and invalid references', () => {
+  for (const override of [
+    'workflowSecrets.rotation.backupRef=',
+    'workflowSecrets.rotation.remoteRef.key=keys/old',
+    'workflowSecrets.rotation.remoteRef.key=',
+    'workflowSecrets.externalSecret.enabled=false',
+    'workflowSecrets.rotation.targetName=vault-check-runloom-workflow-key',
+    'workflowSecrets.rotation.remoteRef.decodingStrategy=Auto',
+    'operator.recovery.enabled=true,operator.recovery.vaultRotation=true',
+  ]) {
+    const result = spawnSync(
+      'helm',
+      ['template', 'vault-check', 'charts/runloom', ...rotate, '--set', override],
+      { cwd: root },
+    );
+    assert.notEqual(result.status, 0, override);
+  }
+});
+
+test('finalization keeps the verified keyring and provider target without a migration job', () => {
+  const rendered = render([
+    ...rotate,
+    '--set',
+    'workflowSecrets.rotation.enabled=false,workflowSecrets.externalSecret.remoteRef.key=keys/new',
+    '--set',
+    'workflowSecrets.externalSecret.targetName=vault-v2,executionSecurity.existingKeyringSecret=vault-v2-ring',
+  ]);
+  verifyMounts(rendered, 'vault-v2');
+  assert.ok(!rendered.includes('rotate-external'));
+  assert.match(rendered, /kind: ExternalSecret\s+metadata:\s+name: vault-v2\s/);
+  assert.match(rendered, /secretName: vault-v2-ring/);
+});

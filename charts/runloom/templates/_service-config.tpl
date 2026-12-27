@@ -71,7 +71,7 @@
 {{- end -}}
 {{- end -}}
 {{- $_ := set $c "RUNLOOM_ALLOW_LEGACY_PAYLOADS" (toString $.Values.executionSecurity.allowLegacyPayloads) -}}
-{{- if $.Values.executionSecurity.existingKeyringSecret -}}
+{{- if or $.Values.executionSecurity.existingKeyringSecret ($.Values.workflowSecrets.rotation | default dict).enabled -}}
 {{- $_ := set $c "RUNLOOM_PAYLOAD_KEYRING_FILE" "/var/run/runloom-payload-keys/keyring.json" -}}
 {{- end -}}
 {{- end -}}

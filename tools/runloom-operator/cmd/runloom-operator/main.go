@@ -23,6 +23,7 @@ const usage = `Usage:
   runloom-operator users reset-passwords --all --url URL --token-file FILE --state DIR
   Recovery defaults to planning. Apply with --apply --confirm PLAN. See operator README.
   runloom-operator vault prepare --vault FILE (--derived | --keyring FILE) --out NEW_DIR
+  runloom-operator vault rotate-external (Helm rotation Job only)
   runloom-operator vault migrate --mode check|apply|verify --driver DRIVER --database DB [flags]
   runloom-operator certificates bootstrap|rotate --prefix NAME [flags]
   runloom-operator tokens bootstrap --mode install|upgrade --prefix NAME --release NAME [flags]
@@ -49,7 +50,7 @@ func run(args []string) error {
 			return recovery.Run(args)
 		}
 		switch args[1] {
-		case "migrate":
+		case "migrate", "rotate-external":
 			if args[0] == "vault" {
 				ctx, stop := signal.NotifyContext(
 					context.Background(),
@@ -57,6 +58,9 @@ func run(args []string) error {
 					syscall.SIGTERM,
 				)
 				defer stop()
+				if args[1] == "rotate-external" {
+					return vault.RotateExternal(ctx, args[2:])
+				}
 				return vault.Migrate(ctx, args[2:])
 			}
 		case "prepare":

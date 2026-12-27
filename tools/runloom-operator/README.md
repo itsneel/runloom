@@ -11,6 +11,7 @@ For coordinated recovery, see [recovery](#recovery). For standalone identity adm
 | `tokens bootstrap --mode=install` | Initialize managed service tokens for a fresh installation. |
 | `tokens bootstrap --mode=upgrade` | Reuse the journal or verify and import the four legacy tokens. |
 | `tokens rotate` | Reconcile an interrupted update or advance one rotation phase after checking replicas. |
+| `vault rotate-external` | One-time [provider-managed rotation](../../docs/helm-values.md#rotate-a-provider-managed-workflow-key) with read-only input mounts. The Job can list namespace pods and read and patch its named output keyring. |
 | `tokens status` | Read the journal and print the phase and timestamps only. |
 
 These commands use the in-cluster Kubernetes API. Use the matching chart's Job arguments, mounts and namespace. The certificate and token Jobs have separate identities. Never grant these permissions to the gateway or other application pods. The [Helm guide](../../docs/helm-values.md#credential-management-jobs) describes installation, schedules, manual checks and recovery.
@@ -60,6 +61,8 @@ args=(--driver "$DRIVER" --database "$DB" --url-file db.url --old old.key --new 
 8. If interrupted, keep services offline. There is no database-wide transaction. Fix the cause, then rerun the same check and apply with the same key pair. Already migrated fields are recognized by authenticated decryption. For rollback before reopening, restore the pre-migration database and matching original vault key together. Keep both execution keys since newer histories may already depend on them. After reopening, never restore an old snapshot over newer writes without reconciliation.
 
 ## Recovery
+
+For a new key supplied through External Secrets Operator, use the [Helm rotation procedure](../../docs/helm-values.md#rotate-a-provider-managed-workflow-key) instead of this workstation flow. No deployment adapter is needed for that mode.
 
 Run the matching CLI on a trusted Linux or macOS administration host with a private, encrypted, durable state directory. The CLI uses kubectl and either Helm or a deployment adapter. The scheduled certificate and token Jobs have neither these privileges nor an administrator credential. Do not grant them to application pods. Upgrade the chart and set `images.operator` to the matching release before planning. The plan pins the operator image and pull policy. The check, apply and verify Jobs each invoke `/runloom-operator vault migrate` with projected files.
 

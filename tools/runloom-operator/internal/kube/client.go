@@ -98,7 +98,8 @@ func New() (Client, error) {
 }
 
 type Secret struct {
-	Metadata struct {
+	Immutable bool `json:"immutable,omitempty"`
+	Metadata  struct {
 		ResourceVersion string `json:"resourceVersion"`
 	} `json:"metadata"`
 	Data map[string][]byte `json:"data"`
