@@ -2,10 +2,10 @@ package access
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"fmt"
 	"time"
+
+	"github.com/itsneel/runloom/workflows/vaultstore"
 
 	"github.com/itsneel/runloom/workflows/internal/configaccess"
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
@@ -109,12 +109,10 @@ func (v *SecretVault) PutConnection(
 			if c.Password == "" {
 				return invalid("password is required for a new connection")
 			}
-			nonce := make([]byte, v.cipher.NonceSize())
-			if _, err := rand.Read(nonce); err != nil {
-				return err
-			}
-			ciphertext = base64.StdEncoding.EncodeToString(
-				v.cipher.Seal(nonce, nonce, []byte(c.Password), []byte("database:"+key)),
+			ciphertext = vaultstore.Seal(
+				v.cipher,
+				[]byte(vaultstore.Database(key)),
+				[]byte(c.Password),
 			)
 		}
 		// The optimistic update can retry. Never clear the captured input password
@@ -175,16 +173,7 @@ func (v *SecretVault) decryptConnection(
 	key string,
 	stored StoredConnection,
 ) (dbnode.Connection, error) {
-	raw, err := base64.StdEncoding.DecodeString(stored.Ciphertext)
-	if err != nil || len(raw) < v.cipher.NonceSize() {
-		return dbnode.Connection{}, fmt.Errorf("connection credential cannot be decrypted")
-	}
-	value, err := v.cipher.Open(
-		nil,
-		raw[:v.cipher.NonceSize()],
-		raw[v.cipher.NonceSize():],
-		[]byte("database:"+key),
-	)
+	value, err := vaultstore.Open(v.cipher, stored.Ciphertext, []byte(vaultstore.Database(key)))
 	if err != nil {
 		return dbnode.Connection{}, fmt.Errorf("connection credential cannot be decrypted")
 	}

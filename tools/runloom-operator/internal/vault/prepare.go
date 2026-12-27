@@ -1,4 +1,4 @@
-// Package vault prepares offline key material without changing a live installation.
+// Package vault prepares key material and migrates offline Workflows databases.
 package vault
 
 import (

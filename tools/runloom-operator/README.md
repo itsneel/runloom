@@ -17,10 +17,10 @@ Run `make test race vet build` in this directory to validate the standalone Go m
 
 ## Offline vault and execution-key rotation
 
-Use an isolated, trusted operator workstation in a maintenance window. These commands target the Workflows PostgreSQL database or MongoDB replica set. They do not support filesystem storage, contact Kubernetes or update a running service. The operator prepares keys. The companion tool lives in Workflows to share its [record storage](../../server/workflows/internal/recordset/recordset.go) and webhook layout without giving the certificate and token jobs database credentials.
+Use an isolated, trusted operator workstation in a maintenance window. These commands target the Workflows PostgreSQL database or MongoDB replica set. They do not support filesystem storage, contact Kubernetes or update a running service. The operator prepares keys and runs the migration using the [same storage format as Workflows](../../server/workflows/vaultstore/records.go). Certificate and token jobs receive no database credentials.
 
 1. Restrict access before rotating keys. Preserve evidence, take a consistent encrypted backup and separately protect the original raw vault key and execution keyring. Rehearse the entire procedure against an isolated restore. Never commit the generated files or store them in logs. Rotate exposed provider credentials separately.
-2. From the repository root, build the tools. Use a new private directory on an encrypted volume outside the checkout. Provide the current 32-byte key as `old.key` and the Workflows database URL as `db.url` using the normal secret manager. Set the database name explicitly. These example commands use Bash.
+2. From the repository root, build the operator. Use a new private directory on an encrypted volume outside the checkout. Provide the current 32-byte key as `old.key` and the Workflows database URL as `db.url` using the normal secret manager. Set the database name explicitly. These example commands use Bash.
 
 ```bash
 umask 077
@@ -28,7 +28,6 @@ export PRIVATE=/path/to/private/recovery
 export DB=runloom_workflows
 export DRIVER=postgres  # or mongodb
 (cd tools/runloom-operator && go build -mod=vendor -o "$PRIVATE/operator" ./cmd/runloom-operator)
-(cd server/workflows && go build -mod=vendor -o "$PRIVATE/vault" ./cmd/runloom-vault)
 cd "$PRIVATE"
 ```
 
@@ -45,14 +44,14 @@ cd "$PRIVATE"
 
 ```bash
 args=(--driver "$DRIVER" --database "$DB" --url-file db.url --old old.key --new next/encryption-key)
-./vault "${args[@]}" --mode check
+./operator vault migrate "${args[@]}" --mode check
 ```
 
 6. **The next command rewrites encrypted data.** Confirm the exact database name. The tool checks all records before writing, compares revisions per scope and verifies the persisted values. Counts include individual ciphertext fields for named secrets, database credentials, OAuth sessions, webhook signing keys including previous keys, and retained delivery payloads.
 
 ```bash
-./vault "${args[@]}" --mode apply --confirm-offline "$DB" &&
-  ./vault "${args[@]}" --mode verify
+./operator vault migrate "${args[@]}" --mode apply --confirm-offline "$DB" &&
+  ./operator vault migrate "${args[@]}" --mode verify
 ```
 
 7. Require successful verification with the expected count and zero remaining. Mount `next/encryption-key` through `workflowSecrets.existingSecret` or the configured external secret provider. Keep the active execution keyring. Start both workloads. Check actual secret resolution, connection tests, webhook signing and historical run reads before resuming dispatch. Readiness alone cannot prove that the correct key is mounted.

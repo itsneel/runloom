@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/itsneel/runloom/workflows/vaultstore"
+
 	"github.com/itsneel/runloom/workflows/internal/dbnode"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/outboundhttp"
@@ -43,10 +45,7 @@ func randomOAuth() string {
 
 func (m OAuthManager) encode(key string, t oauthSession) string {
 	plain, _ := json.Marshal(t)
-	a := m.Vault.cipher
-	nonce := make([]byte, a.NonceSize())
-	rand.Read(nonce)
-	return base64.StdEncoding.EncodeToString(a.Seal(nonce, nonce, plain, []byte("oauth:"+key)))
+	return vaultstore.Seal(m.Vault.cipher, []byte(vaultstore.OAuth(key)), plain)
 }
 
 func (m OAuthManager) decode(key, raw string) (oauthSession, error) {
@@ -54,13 +53,7 @@ func (m OAuthManager) decode(key, raw string) (oauthSession, error) {
 	if raw == "" {
 		return t, nil
 	}
-	a := m.Vault.cipher
-	data, err := base64.StdEncoding.DecodeString(raw)
-	n := a.NonceSize()
-	if err != nil || len(data) < n {
-		return t, errReconnect
-	}
-	plain, err := a.Open(nil, data[:n], data[n:], []byte("oauth:"+key))
+	plain, err := vaultstore.Open(m.Vault.cipher, raw, []byte(vaultstore.OAuth(key)))
 	if err != nil || json.Unmarshal(plain, &t) != nil {
 		return t, errReconnect
 	}

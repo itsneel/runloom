@@ -16,10 +16,13 @@ for project in server/auth server/workflows server/management server/gateway ser
     for sdk in go-auth go-observability; do
         (cd "$root/$project" && "$GO" mod edit -modfile="$modfile" "-replace=github.com/itsneel/runloom/sdk/$sdk=$root/sdk/$sdk")
     done
+    if [ "$project" = tools/runloom-operator ]; then
+        (cd "$root/$project" && "$GO" mod edit -modfile="$modfile" "-replace=github.com/itsneel/runloom/workflows=$root/server/workflows")
+    fi
     (cd "$root/$project" && "$GO" mod vendor -modfile="$modfile" -o "$stage/$project/vendor")
-    # Local SDKs are copied into vendor, so standalone consumers need no replacements.
+    # Local packages are copied into vendor, so standalone consumers need no replacements.
     awk '
-        /^# github.com\/itsneel\/runloom\/sdk\/go-(auth|observability)( |$)/ {
+        /^# github.com\/itsneel\/runloom\/(sdk\/go-(auth|observability)|workflows)( |$)/ {
             if ($3 == "=>") next
             sub(/ => .*/, "")
         }

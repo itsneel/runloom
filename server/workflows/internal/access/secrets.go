@@ -2,15 +2,14 @@ package access
 
 import (
 	"context"
-	"crypto/aes"
 	"crypto/cipher"
-	"crypto/rand"
-	"encoding/base64"
 	"fmt"
 	"os"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/itsneel/runloom/workflows/vaultstore"
 
 	"github.com/itsneel/runloom/workflows/internal/configaccess"
 )
@@ -38,11 +37,8 @@ func NewSecretVault(d *Directory, file string) (*SecretVault, error) {
 	if err != nil || len(key) != 32 {
 		return nil, fmt.Errorf("workflow secret key file must contain exactly 32 bytes")
 	}
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, fmt.Errorf("invalid workflow secret key")
-	}
-	aead, err := cipher.NewGCM(block)
+	defer clear(key)
+	aead, err := vaultstore.NewCipher(key)
 	if err != nil {
 		return nil, err
 	}
@@ -61,11 +57,7 @@ func (v *SecretVault) Put(ctx context.Context, actor User, org, team, name, valu
 		)
 	}
 	key := team + "/" + name
-	nonce := make([]byte, v.cipher.NonceSize())
-	if _, err := rand.Read(nonce); err != nil {
-		return err
-	}
-	sealed := v.cipher.Seal(nonce, nonce, []byte(value), []byte(key+"\x00"))
+	sealed := vaultstore.Seal(v.cipher, []byte(vaultstore.Secret(key, "")), []byte(value))
 	return v.Directory.UpdateModule(ctx, "secrets", func(s *State) error {
 		actualOrg, role := ConfigurationRole(ctx, *s, team, actor.ID)
 		_, exists := s.Secrets[key]
@@ -95,7 +87,7 @@ func (v *SecretVault) Put(ctx context.Context, actor User, org, team, name, valu
 			Name:       name,
 			TeamID:     team,
 			UpdatedAt:  now,
-			Ciphertext: base64.StdEncoding.EncodeToString(sealed),
+			Ciphertext: sealed,
 		}
 		s.Events = append(
 			s.Events,
@@ -124,15 +116,10 @@ func (v *SecretVault) Resolve(ctx context.Context, team, name string) (string, e
 	if !ok || secret.TeamID != team {
 		return "", fmt.Errorf("secret unavailable for this team")
 	}
-	sealed, err := base64.StdEncoding.DecodeString(secret.Ciphertext)
-	if err != nil || len(sealed) < v.cipher.NonceSize() {
-		return "", fmt.Errorf("secret cannot be decrypted")
-	}
-	value, err := v.cipher.Open(
-		nil,
-		sealed[:v.cipher.NonceSize()],
-		sealed[v.cipher.NonceSize():],
-		[]byte(key+"\x00"+secret.LegacyOrigin),
+	value, err := vaultstore.Open(
+		v.cipher,
+		secret.Ciphertext,
+		[]byte(vaultstore.Secret(key, secret.LegacyOrigin)),
 	)
 	if err != nil {
 		return "", fmt.Errorf("secret cannot be decrypted")
@@ -145,20 +132,12 @@ func (v *SecretVault) SealWebhook(team, id string, value []byte) (string, error)
 	if v == nil || team == "" || id == "" {
 		return "", fmt.Errorf("webhook encryption unavailable")
 	}
-	nonce := make([]byte, v.cipher.NonceSize())
-	if _, err := rand.Read(nonce); err != nil {
-		return "", err
-	}
-	return base64.StdEncoding.EncodeToString(
-		v.cipher.Seal(nonce, nonce, value, []byte("webhook\x00"+team+"\x00"+id)),
-	), nil
+	return vaultstore.Seal(v.cipher, []byte(vaultstore.Webhook(team, id)), value), nil
 }
 
 func (v *SecretVault) OpenWebhook(team, id, value string) ([]byte, error) {
-	sealed, err := base64.StdEncoding.DecodeString(value)
-	if v == nil || err != nil || len(sealed) < v.cipher.NonceSize() {
+	if v == nil {
 		return nil, fmt.Errorf("webhook encryption unavailable")
 	}
-	n := v.cipher.NonceSize()
-	return v.cipher.Open(nil, sealed[:n], sealed[n:], []byte("webhook\x00"+team+"\x00"+id))
+	return vaultstore.Open(v.cipher, value, []byte(vaultstore.Webhook(team, id)))
 }

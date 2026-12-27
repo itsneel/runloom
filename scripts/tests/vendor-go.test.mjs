@@ -79,3 +79,22 @@ test('vendored coverage.go files are not ignored', () => {
     assert.equal(result.status, 1, result.stdout);
   }
 });
+
+test('operator uses the same vault format and persistence code as Workflows', async () => {
+  for (const file of [
+    'vaultstore/records.go',
+    'vaultstore/codec.go',
+    'internal/recordset/recordset.go',
+  ]) {
+    const source = new URL('../../server/workflows/' + file, import.meta.url);
+    const vendored = new URL(
+      '../../tools/runloom-operator/vendor/github.com/itsneel/runloom/workflows/' + file,
+      import.meta.url,
+    );
+    assert.deepEqual(
+      await readFile(vendored),
+      await readFile(source),
+      'Refresh with scripts/vendor-go.sh: ' + file,
+    );
+  }
+});
