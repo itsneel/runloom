@@ -1,0 +1,21 @@
+# The installed hook shims also support older branches and the staged E2E catalog.
+output: [failure, execution_out]
+pre-commit:
+  jobs:
+    - name: Prettier and ESLint
+      glob: "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,css,scss,html,json}"
+      stage_fixed: true
+      run: node tools/node-quality/run.mjs write {staged_files}
+    - name: Go formatting
+      glob: "*.go"
+      exclude: "(^|/)(vendor|generated|node_modules)/|[.]pb[.]go$|[._]generated[.]go$"
+      stage_fixed: true
+      run: node tools/node-quality/run.mjs format-go {staged_files}
+
+pre-push:
+  jobs:
+    - name: Check outgoing commits
+      # Git supplies one local and remote object ID pair per ref. The working
+      # tree can be dirty or even on an entirely different branch.
+      use_stdin: true
+      run: node tools/node-quality/run.mjs check-push

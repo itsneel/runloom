@@ -1,16 +1,26 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { ESLint } from 'eslint';
 import * as prettier from 'prettier';
 
 const root = resolve(import.meta.dirname, '../..');
 process.chdir(root);
 const mode = process.argv[2] ?? 'check';
-if (!['check', 'write', 'staged', 'push'].includes(mode))
+// Keep previously installed Runloom hooks working across linked worktrees.
+if (mode === 'staged' || mode === 'push') {
+  const hook = mode === 'staged' ? 'pre-commit' : 'pre-push';
+  const command = join(import.meta.dirname, 'node_modules/.bin/lefthook');
+  const result = spawnSync(command, ['run', hook, '--no-auto-install', '--no-tty'], {
+    stdio: 'inherit',
+  });
+  if (result.error) throw new Error('Run make setup-node-quality to install Lefthook.');
+  process.exit(result.status ?? 1);
+}
+if (!['check', 'write', 'format-go', 'check-push'].includes(mode))
   throw new Error('Unknown quality command');
-const fix = mode === 'write' || mode === 'staged';
+const fix = mode === 'write';
 const eslint = new ESLint({
   overrideConfigFile: join(import.meta.dirname, 'eslint.config.mjs'),
   fix,
@@ -81,100 +91,103 @@ async function check(file, revision = null) {
     if (lint.errorCount) return;
     if (lint.output) result = await prettier.format(lint.output, options);
   }
-  save(file, input, result);
-}
-
-function save(file, input, result) {
   if (result === input) return;
   if (!fix) return report(file, 'Run make format-node');
-  // Never overwrite unstaged edits or stage lines that were deliberately left out.
-  if (
-    mode === 'staged' &&
-    (!lstatSync(file, { throwIfNoEntry: false })?.isFile() || input !== readFileSync(file, 'utf8'))
-  ) {
-    return report(
-      file,
-      'Partially staged file needs formatting. Format and stage the intended changes.',
-    );
-  }
   writeFileSync(file, result);
-  if (mode === 'staged') git('add', '--', file);
   console.log('Formatted ' + file);
 }
 
-// Format the index or lint the pushed tree without reading unstaged Go edits.
-function checkGo(paths, head) {
-  const revision = head ?? git('write-tree').trim();
-  const dirs = new Set(
-    paths
-      .filter(
-        (file) =>
-          /^(?:server|tools|sdk|e2e)\/[^/]+\//.test(file) &&
-          !excluded.test(file) &&
-          (head || file.endsWith('.go')),
-      )
-      .map((file) => file.split('/').slice(0, 2).join('/')),
+// Lefthook hides unstaged hunks and restores them after staging fixes.
+function checkGo(paths, head, base) {
+  const modules = Map.groupBy(
+    paths.filter(
+      (f) =>
+        /^(server|tools|sdk|e2e)\/[^/]+\//.test(f) &&
+        !excluded.test(f) &&
+        /(?:\.go|\/(?:go\.mod|go\.sum|\.golangci\.yml|Makefile))$/.test(f),
+    ),
+    (file) => file.split('/').slice(0, 2).join('/'),
   );
-  for (const dir of dirs) {
-    if (spawnSync('git', ['cat-file', '-e', revision + ':' + dir + '/.golangci.yml']).status !== 0)
-      continue;
-    checkModule(dir, revision, paths, head);
+  for (const [dir, files] of modules) {
+    const config = dir + '/.golangci.yml';
+    if (spawnSync('git', ['cat-file', '-e', (head ?? '') + ':' + config]).status !== 0) continue;
+    const changed = files.map((file) => './' + file.slice(dir.length + 1));
+    const args = ['-C', dir, '-f', 'Makefile', '-f', '../../tools/node-quality/go.mk'];
+    if (!head) {
+      execFileSync('make', [...args, 'format-staged'], {
+        input: changed.join('\0') + '\0',
+        stdio: ['pipe', 'inherit', 'inherit'],
+      });
+    } else checkModule(dir, head, base, changed, args);
   }
 }
 
-function checkModule(dir, revision, paths, head) {
+// Lint the Git objects being pushed even when the checkout has other edits.
+function checkModule(dir, revision, base, changed, args) {
   const temp = mkdtempSync(join(tmpdir(), 'runloom-go-'));
   const scope = join(temp, dir);
   try {
     const sources = [dir];
-    if (head && dir === 'server/workflows') sources.push('server/api-docs/studio', 'spec');
-    if (head && dir === 'server/assistant') sources.push('spec/workflow.schema.json');
+    if (dir === 'server/workflows') sources.push('server/api-docs/studio', 'spec');
+    if (dir === 'server/assistant') sources.push('spec/workflow.schema.json');
     const input = execFileSync('git', ['archive', '--format=tar.gz', revision, '--', ...sources], {
       maxBuffer: 64 * 1024 * 1024,
     });
     execFileSync('tar', ['-xzf', '-', '-C', temp], { input });
     // Prepare ignored go:embed inputs from the pushed tree using the installed tooling.
-    if (head && dir === 'server/assistant')
+    if (dir === 'server/assistant')
       copyFileSync(
         join(temp, 'spec/workflow.schema.json'),
         join(scope, 'internal/chat/workflow.schema.json'),
       );
-    if (head && dir === 'server/workflows') {
+    if (dir === 'server/workflows') {
       const bundler = 'server/api-docs/bundle-studio.mjs';
       copyFileSync(bundler, join(temp, bundler));
       execFileSync(process.execPath, [join(temp, bundler)]);
     }
-    execFileSync('make', ['-C', dir, head ? 'quality' : 'format', 'SCOPE=' + scope], {
-      stdio: 'inherit',
-    });
-    if (head) return;
-    for (const file of paths) {
-      if (!file.startsWith(dir + '/') || !file.endsWith('.go')) continue;
-      const path = join(scope, file.slice(dir.length + 1));
-      if (!excluded.test(file) && lstatSync(path, { throwIfNoEntry: false })?.isFile())
-        save(file, git('cat-file', 'blob', ':' + file), readFileSync(path, 'utf8'));
+    const goFiles = changed.filter((file) => file.endsWith('.go'));
+    if (!base || goFiles.length !== changed.length) {
+      execFileSync('make', ['-C', dir, 'quality', 'SCOPE=' + scope], { stdio: 'inherit' });
+    }
+    if (base && goFiles.length) {
+      const patch = join(temp, 'changes.patch');
+      writeFileSync(
+        patch,
+        git('diff', '--relative=' + dir, '--no-renames', base, revision, '--', dir),
+      );
+      const packages = [...new Set(goFiles.map(dirname))];
+      writeFileSync(join(temp, 'files'), goFiles.join('\0') + '\0');
+      writeFileSync(join(temp, 'packages'), packages.join('\0') + '\0');
+      execFileSync('make', [...args, 'lint-push', 'SCOPE=' + scope, 'INPUTS=' + temp], {
+        stdio: 'inherit',
+      });
     }
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
 }
 
-if (mode === 'push') {
+if (mode === 'check-push') {
   for (const line of readFileSync(0, 'utf8').trim().split('\n')) {
     const [, head, , base] = line.split(' ');
     if (!head || /^0+$/.test(head)) continue;
-    const paths =
-      /^0+$/.test(base) || spawnSync('git', ['cat-file', '-e', base]).status !== 0
-        ? files('ls-tree', '-r', '--name-only', '-z', head)
-        : files('diff', '--name-only', '-z', '--diff-filter=ACMR', base, head);
-    checkGo(paths, head);
+    let from = base;
+    if (/^0+$/.test(base)) {
+      const fork = spawnSync('git', ['merge-base', 'origin/master', head], { encoding: 'utf8' });
+      from = fork.status === 0 ? fork.stdout.trim() : null;
+    } else if (spawnSync('git', ['cat-file', '-e', base]).status !== 0) from = null;
+    const paths = from
+      ? files('diff', '--name-only', '-z', '--diff-filter=ACMR', from, head)
+      : files('ls-tree', '-r', '--name-only', '-z', head);
+    checkGo(paths, head, from);
     for (const path of paths) await check(path, head);
   }
-} else if (mode === 'staged') {
-  const paths = files('diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR');
-  checkGo(paths);
-  for (const path of paths) await check(path, '');
+} else if (mode === 'format-go') {
+  checkGo(process.argv.slice(3));
 } else {
-  for (const path of files('ls-files', '-z', '--cached', '--others', '--exclude-standard'))
-    await check(path);
+  const paths =
+    process.argv.length > 3
+      ? process.argv.slice(3)
+      : files('ls-files', '-z', '--cached', '--others', '--exclude-standard');
+  for (const path of paths) await check(path);
 }
