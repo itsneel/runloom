@@ -313,7 +313,7 @@
   },
   "tools/runloom-operator/README.md": {
     "destination": "content/sources/tools/runloom-operator/README.md",
-    "sha256": "7c1f0b2e1bda4eda87186173e0ab32a6adcad905a752e243d918f665f609b661"
+    "sha256": "5e5c1beb8e8e69494e67984d2a4c0f03743c020a7ff5a43020d3558c46840d74"
   },
   "sdk/go-auth/README.md": {
     "destination": "content/sources/sdk/go-auth/README.md",
