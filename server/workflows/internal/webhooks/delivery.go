@@ -23,7 +23,8 @@ import (
 
 const (
 	DeliveryName = "RunloomWebhookDelivery"
-	bucketCount  = 32
+	// DeliveryBucketCount is part of the persistent layout.
+	DeliveryBucketCount = 32
 )
 
 type Job struct {
@@ -80,7 +81,7 @@ func (d Row) Active() bool {
 }
 
 func shard(id string) string {
-	return fmt.Sprintf("deliveries/%d", int(sha256.Sum256([]byte(id))[0])%bucketCount)
+	return fmt.Sprintf("deliveries/%d", int(sha256.Sum256([]byte(id))[0])%DeliveryBucketCount)
 }
 
 func Change(ctx context.Context, b store.HookStorage, id string, fn func(*Row) error) (Row, error) {
@@ -130,7 +131,7 @@ func rows(ctx context.Context, b store.HookStorage, prune bool, runID string) ([
 	list := []Row{}
 	o := Settings()
 	now := time.Now()
-	for i := range bucketCount {
+	for i := range DeliveryBucketCount {
 		repo := b.HookRecords(fmt.Sprintf("deliveries/%d", i))
 		records, rev, err := repo.Read(ctx)
 		if err != nil {
