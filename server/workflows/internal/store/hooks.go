@@ -17,13 +17,15 @@ type HookStorage interface {
 	HookRecords(string) recordset.Repository
 }
 
-func bucket(n string) string { return fmt.Sprintf("hooks-%x", sha256.Sum256([]byte(n))) }
+// HookBucket resolves the persisted scope used by delivery and offline migration.
+func HookBucket(n string) string { return fmt.Sprintf("hooks-%x", sha256.Sum256([]byte(n))) }
+
 func (s *PostgresStore) HookRecords(n string) recordset.Repository {
-	return recordset.Postgres(s.db, bucket(n))
+	return recordset.Postgres(s.db, HookBucket(n))
 }
 
 func (s *MongoStore) HookRecords(n string) recordset.Repository {
-	return recordset.Mongo(s.client, s.projects, bucket(n))
+	return recordset.Mongo(s.client, s.projects, HookBucket(n))
 }
 
 type hookFile struct {
@@ -32,7 +34,7 @@ type hookFile struct {
 }
 
 func (s *Store) HookRecords(n string) recordset.Repository {
-	return hookFile{s, filepath.Join(s.root, "_webhooks", bucket(n)+".json")}
+	return hookFile{s, filepath.Join(s.root, "_webhooks", HookBucket(n)+".json")}
 }
 
 func (h hookFile) Read(ctx context.Context) (recordset.Records, int64, error) {

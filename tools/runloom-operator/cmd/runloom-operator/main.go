@@ -9,15 +9,17 @@ import (
 
 	"github.com/itsneel/runloom/runloom-operator/internal/certificates"
 	"github.com/itsneel/runloom/runloom-operator/internal/rotation"
+	"github.com/itsneel/runloom/runloom-operator/internal/vault"
 )
 
 const usage = `Usage:
+  runloom-operator vault prepare --vault FILE (--derived | --keyring FILE) --out NEW_DIR
   runloom-operator certificates bootstrap|rotate --prefix NAME [flags]
   runloom-operator tokens bootstrap --mode install|upgrade --prefix NAME --release NAME [flags]
   runloom-operator tokens rotate --prefix NAME --release NAME [flags]
   runloom-operator tokens status --prefix NAME
 
-Run inside the target Kubernetes namespace with the corresponding Job identity.`
+Run certificates and tokens in the target namespace with their Job identity.`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
@@ -33,6 +35,10 @@ func run(args []string) error {
 	}
 	if len(args) >= 2 {
 		switch args[1] {
+		case "prepare":
+			if args[0] == "vault" {
+				return vault.Run(args[2:])
+			}
 		case "bootstrap", "rotate":
 			switch args[0] {
 			case "certificates":
