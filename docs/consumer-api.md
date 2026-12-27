@@ -2,7 +2,7 @@
 
 This guide is for backend applications calling published workflows or explicitly authorized saved drafts. It covers workflow discovery, run start/list/status/cancellation, callback delivery, authentication, access checks, retry safety and service-account operation. For Angular UI and human-authorized management requests, use the separate [Studio API reference](studio-api.md). See the [API index](api.md) for the interface comparison.
 
-Interactive Swagger UI: `/api/docs/consumer/` on your API/Studio origin. Download the contract from `/api/v1/openapi.json`. The separate Studio Swagger page is `/api/docs/studio/`. Enter only a consumer access token in this page's Authorize control; never a client secret. Try it out performs real operations and keeps authorization in page memory only.
+Open Swagger UI at `/api/docs/consumer/` or download the contract at `/api/v1/openapi.json` on the Studio origin. The dedicated consumer ingress serves only workflow and run routes. The separate Studio Swagger page is `/api/docs/studio/`. Enter only a consumer access token in this page's Authorize control; never a client secret. Try it out performs real operations and keeps authorization in page memory only.
 
 Verified against repository routes and authorization code on 2026-10-02. Examples describe implemented v1 behavior, not confirmation of a live deployment. Consumer pause/stop/resume endpoints are **not implemented**; see [stop and resume availability](#stop-and-resume-availability).
 
@@ -503,7 +503,7 @@ Credential creation, policy updates, rotation and revocation belong to the [Stud
 
 ## Consumer contract
 
-The machine-readable [OpenAPI document](../server/workflows/internal/api/consumer.openapi.json) is served at `GET /api/v1/openapi.json` without credentials. It covers the implemented operations documented above; it does not expose Studio routes or consumer pause/resume. See [access checks](#access-checks-on-every-request), [status and disclosure](#list-runs-and-get-status), and [errors and retries](#errors-and-retries) before generating or integrating a client.
+The machine-readable [OpenAPI document](../server/workflows/internal/api/consumer.openapi.json) is served at `GET /api/v1/openapi.json` on the Studio origin without credentials. It covers the implemented operations documented above; it does not expose Studio routes or consumer pause/resume. See [access checks](#access-checks-on-every-request), [status and disclosure](#list-runs-and-get-status), and [errors and retries](#errors-and-retries) before generating or integrating a client.
 
 | Method | Path under `/api/v1` | Required scope | Success |
 | --- | --- | --- | --- |

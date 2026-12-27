@@ -26,9 +26,9 @@ spec:
     - host: {{ $host | quote }}
       http:
         paths:
-          {{- range $path := list "/api/v1/workflows" "/api/v1/runs" "/api/v1/openapi.json" }}
+          {{- range $path := list "/api/v1/workflows" "/api/v1/runs" }}
           - path: {{ $path }}
-            pathType: {{ if eq $path "/api/v1/openapi.json" }}Exact{{ else }}Prefix{{ end }}
+            pathType: Prefix
             backend:
               service:
                 name: {{ include "runloom.fullname" $ }}-api
