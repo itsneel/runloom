@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 )
@@ -53,6 +54,8 @@ func PublicIP(ip netip.Addr) bool {
 }
 
 var (
+	// ErrRunloomDestination indicates a request to a reserved installation endpoint.
+	ErrRunloomDestination = errors.New("outbound requests to Runloom are blocked")
 	ErrDNSLookup          = errors.New("API DNS lookup failed")
 	ErrPrivateDestination = errors.New("API destination is not a public address")
 )
@@ -69,6 +72,9 @@ func (a Policy) Dial(
 	if u, err := url.Parse(input.Request.URL); err == nil && u.Scheme == "http" {
 		// A plaintext developer address cannot carry a private API credential.
 		return nil, ErrPrivateDestination
+	}
+	if config.IsSelfHTTPHost(host, nil) {
+		return nil, ErrRunloomDestination
 	}
 	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 	if err != nil || len(ips) == 0 {
@@ -90,6 +96,9 @@ func (a Policy) Dial(
 func (a Policy) CheckDestination(
 	_ context.Context, input model.HTTPActivityInput, host string, ips []netip.Addr,
 ) error {
+	if config.IsSelfHTTPHost(host, ips) {
+		return ErrRunloomDestination
+	}
 	if len(ips) == 0 {
 		return ErrPrivateDestination
 	}

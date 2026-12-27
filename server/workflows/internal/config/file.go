@@ -14,8 +14,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// A startup snapshot: configuration changes require a restart, not a mid-run reload.
-var mounted atomic.Pointer[map[string]string]
+var mounted atomic.Pointer[snapshot]
 
 var allowed = strings.Fields(
 	`TEMPORAL_ADDRESS TEMPORAL_NAMESPACE TEMPORAL_NAMESPACE_PREFIX ` +
@@ -27,7 +26,7 @@ RUNLOOM_TELEMETRY_ENDPOINT RUNLOOM_DATA_DIR RUNLOOM_API_ADDRESS RUNLOOM_API_PORT
 RUNLOOM_DATABASE_NAME RUNLOOM_DATABASE_URL_FILE RUNLOOM_WORKER_HEALTH_ADDRESS ` +
 		`RUNLOOM_FILE_MAX_SIZE_MB RUNLOOM_STORAGE_IDENTITY_GRANTS ` +
 		`RUNLOOM_DATABASE_NODE_ALLOWED_ADDRESSES
-RUNLOOM_PRIVATE_HTTP_HOSTS
+RUNLOOM_PRIVATE_HTTP_HOSTS RUNLOOM_SELF_HTTP_HOSTS
 RUNLOOM_WEBHOOK_OPTIONS RUNLOOM_DEVELOPER_MODE RUNLOOM_DEVELOPER_HTTP_ADDRESSES RUNLOOM_OIDC_URL ` +
 		`RUNLOOM_OIDC_ISSUER RUNLOOM_OIDC_JWKS_URL RUNLOOM_OIDC_CLIENT_ID
 RUNLOOM_OIDC_REALM RUNLOOM_GOOGLE_LOGIN_ENABLED RUNLOOM_EXECUTION_AUDIENCE
@@ -49,6 +48,12 @@ RUNLOOM_SERVICE_TOKEN_FILE RUNLOOM_SERVICE_TRUST_FILE RUNLOOM_SERVICE_RELOAD_SEC
 		`RUNLOOM_CONSUMER_RUN_RETENTION_DAYS`,
 )
 
+// A startup snapshot: configuration changes require a restart, not a mid-run reload.
+type snapshot struct {
+	values    map[string]string
+	selfHosts map[string]bool
+}
+
 // Initialize loads RUNLOOM_CONFIG_FILE and sorted config.d/*.yaml fragments beside
 // it. Mounted mode does not inherit ambient environment settings or secret values.
 // Native tools without a config file retain explicit environment compatibility.
@@ -56,6 +61,9 @@ func Initialize() error {
 	path := os.Getenv("RUNLOOM_CONFIG_FILE")
 	if path == "" {
 		mounted.Store(nil)
+		if _, err := selfHTTPHosts(os.Getenv); err != nil {
+			return err
+		}
 		if err := validateTeamLimits(os.Getenv); err != nil {
 			return err
 		}
@@ -93,7 +101,11 @@ func Initialize() error {
 	); err != nil {
 		return err
 	}
-	mounted.Store(&values)
+	reserved, err := selfHTTPHosts(func(key string) string { return values[key] })
+	if err != nil {
+		return err
+	}
+	mounted.Store(&snapshot{values: values, selfHosts: reserved})
 	return nil
 }
 
@@ -136,8 +148,8 @@ func readConfig(path string, values map[string]string) error {
 }
 
 func Value(name string) string {
-	if values := mounted.Load(); values != nil {
-		return (*values)[name]
+	if current := mounted.Load(); current != nil {
+		return current.values[name]
 	}
 	return os.Getenv(name)
 }

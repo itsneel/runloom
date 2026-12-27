@@ -9,6 +9,8 @@ global:
 # Only exact HTTPS hosts on port 443. Empty means public destinations only.
 privateAccess:
   allowedHosts: []
+  # Extra aliases and dedicated ingress IPs to block in addition to the chart's own hosts.
+  additionalRunloomHosts: []
 # Private Go service traffic only. No additional ingress or public DNS.
 internalMTLS:
   enabled: false

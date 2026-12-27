@@ -23,11 +23,16 @@ test('fresh topology mounts only owner credentials and no migration dependency',
   assert(!script.includes('migrate-services'));
   assert(!script.includes('deploy/local.env'));
   assert(script.includes('ensureLocalConsumer'));
+  const build = script.search(/run\(\[\s*\.\.\.args,\s*'build'/);
+  assert.match(
+    script,
+    /RUNLOOM_SELF_HTTP_HOSTS:[\s\S]*new URL\(env\.RUNLOOM_PUBLIC_URL\).hostname/,
+  );
   for (const call of ['syncAssistantContract();', 'syncDocsContracts();']) {
     const sync = script.indexOf(call);
-    assert(sync >= 0 && sync < script.indexOf("run([...args,'build'"));
+    assert(sync >= 0 && sync < build);
   }
-  assert(script.includes("'--no-deps','database-setup'"));
+  assert.match(script, /'--no-deps',\s*'database-setup'/);
   const compose = await readFile(
     new URL('../../compose/compose.services.yaml', import.meta.url),
     'utf8',

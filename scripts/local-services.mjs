@@ -198,6 +198,13 @@ async function main() {
       Object.assign(cfg, {
         ...(await readJSON('database-connections')),
         RUNLOOM_SECRETS_KEY_FILE: '/run/secrets/workflow-key',
+        RUNLOOM_SELF_HTTP_HOSTS: JSON.stringify([
+          new URL(env.RUNLOOM_PUBLIC_URL).hostname,
+          'api',
+          'ui',
+          'assistant',
+          'keycloak',
+        ]),
         TEMPORAL_NAMESPACE_PREFIX: project,
         TEMPORAL_RETENTION_DAYS: '30',
       });

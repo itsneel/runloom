@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 node --test scripts/tests/local-mongodb.test.mjs scripts/tests/local-k8s-services.test.mjs
-node --test scripts/tests/ingress-chart.test.mjs
+node --test scripts/tests/ingress-chart.test.mjs scripts/tests/private-http-config.test.mjs
 bash scripts/tests/consumer-ingress.sh
 helm lint --strict charts/runloom-ingress
 helm lint --strict charts/runloom-ingress --set nginx.enabled=true

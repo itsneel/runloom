@@ -92,3 +92,22 @@ command: ["/runloom-operator"]
 {{- $prefix := trunc (int (sub 63 (len $suffix))) .base | trimSuffix "-" -}}
 {{- printf "%s%s" $prefix $suffix -}}
 {{- end -}}
+
+{{/* Workflow HTTP calls must never target this installation, even with a private grant. */}}
+{{- define "runloom.selfHTTPHosts" -}}
+{{- $hosts := list (urlParse .Values.auth.publicURL).hostname -}}
+{{- range $ingress := list .Values.ingress .Values.consumerIngress -}}
+{{- if $ingress.enabled -}}
+{{- $hosts = append $hosts $ingress.host -}}
+{{- end -}}
+{{- end -}}
+{{- if .Values.docs.enabled -}}
+{{- $hosts = append $hosts (urlParse .Values.docs.publicURL).hostname -}}
+{{- end -}}
+{{- range $component := list "api" "ui" "auth" "workflows" "management" "worker" "assistant" "keycloak" "review-ui" "management-ui" "workflows-ui" "platform-ui" "docs" -}}
+{{- $name := printf "%s-%s" (include "runloom.fullname" $) $component -}}
+{{- $qualified := printf "%s.%s" $name $.Release.Namespace -}}
+{{- $hosts = concat $hosts (list $name $qualified (printf "%s.svc" $qualified) (printf "%s.svc.cluster.local" $qualified)) -}}
+{{- end -}}
+{{- mustToJson (uniq (compact (concat $hosts (default (list) (.Values.privateAccess | default dict).additionalRunloomHosts)))) -}}
+{{- end -}}

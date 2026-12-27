@@ -51,7 +51,7 @@ format-node-check: node-quality-tools
 setup-node-quality:
 	npm --prefix tools/node-quality ci --ignore-scripts --no-audit --no-fund
 node-quality-tools:
-	@test -x tools/node-quality/node_modules/.bin/eslint || $(MAKE) setup-node-quality
+	@test -x tools/node-quality/node_modules/.bin/eslint && test -x tools/node-quality/node_modules/.bin/lefthook || $(MAKE) setup-node-quality
 install-hooks: node-quality-tools
 	sh tools/node-quality/install-hooks.sh
 
