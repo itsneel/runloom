@@ -112,7 +112,11 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	gateway := api.NewServiceGateway(directory, verifier, oidc, open)
 	cleanups = append(cleanups, gateway.Close)
 	internal := &Internal{
-		Trust: trust,
+		Trust:     trust,
+		Root:      local,
+		Gateway:   gateway,
+		Directory: directory,
+		TeamPool:  pool,
 		OpenTeam: func(r *http.Request, team string) (store.Backend, func(), error) {
 			b, e := pool.Acquire(r.Context(), team)
 			return b, func() {

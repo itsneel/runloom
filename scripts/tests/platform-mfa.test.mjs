@@ -114,3 +114,86 @@ test('upgrades with legacy values still provision MFA unless explicitly operator
     assert.equal(result.stdout.includes('configure_platform_mfa'), managed);
   }
 });
+
+test('organization deletion requires explicit Helm opt-in and keeps MFA mandatory', () => {
+  const render = (...flags) =>
+    spawnSync('helm', ['template', 'platform', 'charts/runloom', ...flags], {
+      encoding: 'utf8',
+    });
+  const enabled = ['--set', 'platformAccess.organizationDeletionEnabled=true'];
+  const normal = render();
+  assert.equal(normal.status, 0, normal.stderr);
+  assert.doesNotMatch(normal.stdout, /RUNLOOM_ORGANIZATION_DELETION_ENABLED|assistant-purge/);
+  const result = render(...enabled, '--set', 'assistant.enabled=true');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.match(/RUNLOOM_ORGANIZATION_DELETION_ENABLED: "true"/g)?.length, 4);
+  assert.equal(result.stdout.match(/RUNLOOM_ASSISTANT_PURGE_TOKEN_FILE:/g)?.length, 2);
+  assert.notEqual(render(...enabled, '--set-string', 'platformAccess.requiredACR=1').status, 0);
+});
+
+test('login and sensitive actions have independent, upgrade-safe MFA controls', () => {
+  const render = (...flags) =>
+    spawnSync('helm', ['template', 'platform', 'charts/runloom', '--is-upgrade', ...flags], {
+      encoding: 'utf8',
+    });
+  const base = render();
+  assert.equal(base.status, 0, base.stderr);
+  assert.doesNotMatch(base.stdout, /RUNLOOM_STEP_UP_ACTIONS|minimum.acr.value.*=2/);
+  const login = render(
+    '--set',
+    'security.mfa.requireOnLogin=true,consumer.provisioning.enabled=true,consumer.provisioning.existingSecret=local-provisioner,consumer.provisioning.adminURL=http://platform-runloom-keycloak:8080/auth',
+  );
+  assert.equal(login.status, 0, login.stderr);
+  assert.match(login.stdout, /minimum\.acr\.value/);
+  assert.ok((login.stdout.match(/RUNLOOM_OIDC_REQUIRED_ACR: "2"/g) || []).length >= 3);
+  assert.doesNotMatch(login.stdout, /RUNLOOM_STEP_UP_ACTIONS/);
+  const step = render(
+    '--set',
+    'security.mfa.stepUp.enabled=true,security.mfa.stepUp.actions.connections=false,security.mfa.stepUp.actions.workflowPublishing=true,platformAccess.manageBrowserFlow=false',
+  );
+  assert.equal(step.status, 0, step.stderr);
+  assert.equal(step.stdout.match(/RUNLOOM_STEP_UP_MAX_AGE: 5m/g)?.length, 2);
+  assert.match(step.stdout, /RUNLOOM_STEP_UP_ACTIONS: mcp,roleManagement,serviceAccounts/);
+  assert.match(step.stdout, /RUNLOOM_STEP_UP_ACTIONS: secrets,webhooks,workflowPublishing/);
+  assert.notEqual(render('--set', 'security.mfa.stepUp.maxAge=0m').status, 0);
+});
+
+test('managed login MFA removes only owned attributes on rollback and refuses drift', () => {
+  const configureLogin = (client, enabled) =>
+    spawnSync(
+      'bash',
+      [
+        '-ec',
+        [
+          'studio=studio-id',
+          'kc(){ if [[ "$1" == get ]]; then echo "$CLIENT"; else echo "$@"; fi; }',
+          'source charts/runloom/files/login-mfa.sh',
+          'configure_login_mfa "$LOGIN"',
+        ].join('\n'),
+      ],
+      {
+        encoding: 'utf8',
+        env: {
+          CLIENT: JSON.stringify({ attributes: client }),
+          LOGIN: String(enabled),
+        },
+      },
+    );
+  const managed = {
+    'minimum.acr.value': '2',
+    'acr.loa.map': '{"2":2}',
+    'runloom.login.mfa': 'true',
+  };
+  assert.match(configureLogin({}, true).stdout, /minimum\.acr\.value/);
+  const retry = configureLogin(managed, true);
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.equal(retry.stdout, '');
+  const rollback = configureLogin(managed, false);
+  assert.equal(rollback.status, 0, rollback.stderr);
+  assert.match(rollback.stdout, /minimum\.acr\.value"=null/);
+  assert.match(rollback.stdout, /acr\.loa\.map"=null/);
+  assert.match(rollback.stdout, /runloom\.login\.mfa"=null/);
+  assert.notEqual(configureLogin({ ...managed, 'minimum.acr.value': '1' }, true).status, 0);
+  assert.notEqual(configureLogin({ 'acr.loa.map': '{}' }, true).status, 0);
+  assert.equal(configureLogin({ 'minimum.acr.value': '2' }, false).stdout, '');
+});

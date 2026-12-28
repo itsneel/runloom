@@ -8,6 +8,14 @@
       "error": {
         "type": "string"
       },
+      "code": {
+        "type": "string",
+        "description": "mfa_required means this protected change was rejected before execution."
+      },
+      "step_up_acr": {
+        "type": "string",
+        "description": "Required Keycloak authentication context. Verify the same user and confirm the action before resubmitting."
+      },
       "lock": {
         "$ref": "../openapi.json#/components/schemas/EditLock"
       }

@@ -94,6 +94,11 @@ type Event struct {
 	NewName   string `json:"new_name,omitempty"`
 }
 type State struct {
+	Deletions map[string]OrganizationDeletion `json:"deletions,omitempty"`
+	// Keycloak projection only. Disabled descendants also need cleanup.
+	native         map[string]nativeOrganization
+	nativeChildren map[string][]string
+
 	TeamInvitations map[string]TeamInvitation       `json:"team_invitations,omitempty"`
 	MCPEnabled      map[string]bool                 `json:"mcp_enabled,omitempty"`
 	MCPConnections  map[string]mcpaccess.Connection `json:"mcp_connections,omitempty"`
@@ -134,7 +139,8 @@ type Overview struct {
 	Organizations []OrgView `json:"organizations"`
 }
 type Directory struct {
-	Repo Repository
+	DeleteClient func(context.Context, consumer.Account) error
+	Repo         Repository
 	// BindRemote is set by service composition roots; identity writes stay in Auth.
 	BindRemote func(context.Context, User) (State, error)
 }

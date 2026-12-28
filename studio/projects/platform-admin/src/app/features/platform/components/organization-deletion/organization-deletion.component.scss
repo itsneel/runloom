@@ -1,0 +1,82 @@
+dialog {
+  box-sizing: border-box;
+  width: min(480px, calc(100vw - 32px));
+  max-height: 90dvh;
+  overflow: auto;
+  color: var(--rl-ink);
+  background: var(--rl-surface);
+  border: 1px solid var(--rl-border);
+  border-radius: 16px;
+  padding: 24px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 14px/1.5 var(--rl-font);
+  box-shadow: 0 20px 72px rgb(0 0 0 / 20%);
+}
+dialog::backdrop {
+  background: rgb(10 18 36 / 40%);
+  backdrop-filter: blur(6px);
+}
+form,
+label {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+label {
+  gap: 6px;
+  font-weight: 500;
+}
+small,
+strong {
+  color: var(--rl-danger);
+  font-weight: 600;
+}
+h2,
+p {
+  margin: 0;
+}
+h2 {
+  font-size: 20px;
+}
+p {
+  color: var(--rl-secondary);
+}
+code {
+  user-select: all;
+  font-size: 13px;
+}
+input,
+textarea,
+dialog button {
+  font: inherit;
+  color: inherit;
+  background: var(--rl-surface);
+  border: 1px solid var(--rl-border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  min-width: 0;
+}
+textarea {
+  resize: vertical;
+}
+footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+dialog button {
+  cursor: pointer;
+}
+.danger {
+  background: var(--rl-danger);
+  color: var(--rl-surface);
+  font-weight: 600;
+}
+dialog button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

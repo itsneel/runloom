@@ -202,7 +202,25 @@ images:
     tag: local
     pullPolicy: IfNotPresent
 
+# Both policies are opt-in. Platform MFA remains mandatory independently.
+security:
+  mfa:
+    requireOnLogin: false
+    stepUp:
+      enabled: false
+      maxAge: "5m"
+      actions:
+        serviceAccounts: true
+        mcp: true
+        roleManagement: true
+        secrets: true
+        connections: true
+        webhooks: true
+        workflowPublishing: false
+
 platformAccess:
+  # Irreversible organization cleanup from the platform console. Requires platform admin and recent MFA.
+  organizationDeletionEnabled: false
   # Disable only for operator-managed browser flows. API verification remains mandatory.
   manageBrowserFlow: true
   requiredACR: "2"

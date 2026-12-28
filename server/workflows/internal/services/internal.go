@@ -8,12 +8,16 @@ import (
 
 	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
 	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/api"
 	"github.com/itsneel/runloom/workflows/internal/store"
 	"github.com/itsneel/runloom/workflows/internal/tenancy"
 	"github.com/itsneel/runloom/workflows/internal/usage"
 )
 
 type Internal struct {
+	Gateway    *api.Gateway
+	Root       store.Backend
+	TeamPool   *store.TeamPool
 	Role       string
 	Namespaces *tenancy.Pool
 	Trust      servicetoken.Verifier
@@ -33,6 +37,10 @@ func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/internal/v1/")
+	if h.Role == "workflows" && path == "organization-purge" {
+		h.organizationPurge(w, r, caller)
+		return
+	}
 	if h.Role == "workflows" && path == "system-workflows" {
 		if caller != "auth" {
 			reply(w, nil, access.ErrForbidden)
@@ -136,6 +144,10 @@ func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if !allowed {
 		reply(w, nil, access.ErrForbidden)
+		return
+	}
+	if err := h.checkActiveTeam(r.Context(), parts[1]); err != nil {
+		reply(w, nil, err)
 		return
 	}
 	b, release, err := h.OpenTeam(r, parts[1])

@@ -120,6 +120,22 @@ func (r *repository) Module(scope string) Repository {
 
 func (r *repository) Read(ctx context.Context) (State, int64, error) {
 	state, revision, err := r.ReadOwned(ctx)
+	if err == nil && r.scope == "consumers" {
+		// The process may have stopped after freezing identity but before the
+		// consumer write. Never project an active grant during that gap.
+		identity, _, readErr := r.Module("identity").ReadOwned(ctx)
+		if readErr != nil {
+			return State{}, 0, readErr
+		}
+		if len(identity.Deletions) > 0 {
+			for id, a := range state.ServiceAccounts {
+				if identity.deleting(a.OrgID) {
+					a.Status = "revoked"
+					state.ServiceAccounts[id] = a
+				}
+			}
+		}
+	}
 	if err != nil || r.scope != "identity" {
 		return state, revision, err
 	}

@@ -30,6 +30,7 @@ var (
 )
 
 type Repository interface {
+	Purge(ctx context.Context, teams, clients []string) error
 	Read(context.Context, string, any) (int64, error)
 	Swap(context.Context, string, int64, any) (bool, error)
 	Close(context.Context) error

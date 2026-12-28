@@ -25,11 +25,12 @@ func (d *Directory) ResolveMCP(ctx context.Context, token string) (mcpaccess.Ide
 	if !ok || !found || !key.Expires.After(now) || !c.Expires.After(now) {
 		return id, ErrForbidden
 	}
-	scope := "identity"
+	var state State
 	if c.Client != "" {
-		scope = "consumers"
+		state, _, err = d.Repo.Module("consumers").Read(ctx)
+	} else {
+		state, _, err = d.Repo.Module("identity").ReadOwned(ctx)
 	}
-	state, _, err := d.Repo.Module(scope).ReadOwned(ctx)
 	if err != nil {
 		return id, err
 	}

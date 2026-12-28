@@ -59,7 +59,11 @@ func failure(w http.ResponseWriter, err error) {
 }
 
 func decode(w http.ResponseWriter, r *http.Request, v any) bool {
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 20000))
+	return decodeLimited(w, r, v, 20000)
+}
+
+func decodeLimited(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	d.DisallowUnknownFields()
 	if d.Decode(v) != nil || d.Decode(new(any)) != io.EOF {
 		respond(w, 400, map[string]string{"detail": "Invalid request body."})
@@ -85,6 +89,7 @@ func (s *Server) Handler() http.Handler {
 		}
 		respond(w, 200, map[string]string{"status": "ok"})
 	})
+	mux.HandleFunc("POST /internal/v1/organization-purge", s.purgeOrganization)
 	mux.HandleFunc("/api/v1/studio/assistant/", s.handle)
 	return mux
 }

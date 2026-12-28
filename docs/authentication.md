@@ -20,6 +20,53 @@ Keycloak administration is at http://localhost:4200/auth/admin/. The local boots
 
 For native Go/Angular development, start dependencies with `docker compose --project-directory . -f compose/compose.yaml up -d --wait identity-db mailpit keycloak`, then use the existing native API/worker/Angular commands. The Angular proxy forwards `/auth` to `localhost:18081`. Keep the default public origin `http://localhost:4200` unless also updating OAuth configuration.
 
+## Login and sensitive-action MFA
+
+Operators can require multi-factor authentication (MFA) for all human logins, selected Studio changes, or both. Both switches default to off. The [platform console](platform-administration.md#configure-mfa-before-upgrading) always requires its own recent MFA, including for organization deletion.
+
+```yaml
+security:
+  mfa:
+    requireOnLogin: true
+    stepUp:
+      enabled: true
+      maxAge: "5m"
+      actions:
+        serviceAccounts: true
+        mcp: true
+        roleManagement: true
+        secrets: true
+        connections: true
+        webhooks: true
+        workflowPublishing: false
+```
+
+When login MFA is enabled, existing and new Studio and Review users enroll an authenticator at their next sign-in if needed. Scan the QR code in Keycloak with a time-based one-time password app, enter the code and keep the device available for subsequent logins. A password-only token cannot access the human APIs. Follow the identity provider's account recovery process if the device is lost.
+
+When step-up verification is enabled, the server checks the signed authentication context and the original authentication time on protected requests. A recent qualifying login counts. Refreshing a token does not restart the verification window. The default window is five minutes. Set a positive duration in seconds, minutes or hours.
+
+| Setting | Protected Studio actions when enabled |
+| --- | --- |
+| `serviceAccounts` | Create credentials, rotate secrets and change grants. Revocation and cleanup retries remain available. |
+| `mcp` | Enable personal Model Context Protocol (MCP) access and issue a personal token. Disabling access and revoking tokens remain available. |
+| `roleManagement` | Add, import, update or remove organization and team members in Studio, including review assignments and group changes. |
+| `secrets` | Write or delete team secrets. |
+| `connections` | Write, delete or test database, connector and storage connections. |
+| `webhooks` | Create, edit, delete, suspend, resume, test, or rotate a webhook destination and retry or replay deliveries. Emergency signing-key revocation remains available. |
+| `workflowPublishing` | Publish a workflow, including any draft children published with it. Off by default. |
+
+When prompted, select **Verify with Keycloak** and complete verification in the new window with the same account. Return to Studio and select **Continue** to submit the original request once. Canceling leaves the change unapplied. Allow pop-ups for Studio. If you switch teams, accounts or screens during verification, start the action again.
+
+The Studio API returns HTTP 403 with `code: mfa_required` and `step_up_acr` before the protected change. Only that response indicates an MFA challenge. Role and team checks still apply after verification. Never retry an uncertain write automatically. Ordinary reads and draft edits, including workflow subscriptions to active destinations, do not require step-up verification. Consumer requests, scheduled runs, background delivery and authorized MCP tools continue using their existing credentials. MCP cannot reactivate an inactive destination when webhook verification is enabled. Resume it in Studio.
+
+### Enable MFA on an installation
+
+1. Upgrade all services and Studio with both switches off. Keep a tested Keycloak administrator recovery path. Drain older replicas before relying on enforcement. Existing sessions may need to sign in again.
+2. For bundled Keycloak, enable [provisioning](helm-values.md) and leave `platformAccess.manageBrowserFlow` enabled. Helm configures the Studio client during installation and upgrade. Login MFA sets its minimum authentication level to 2. Enabling step-up alone leaves ordinary sign-in unchanged.
+3. For external Keycloak or a custom browser flow, follow the [platform MFA setup](platform-administration.md#configure-mfa-before-upgrading). For mandatory login, also set the Studio client's **Minimum ACR Value** to the MFA level, including for federated users. Disable unused direct grants. Make sure the client allows the Studio root callback with a query string and that browser policies allow the verification window to communicate with Studio. If `auth.requiredACR` is set, it must match `platformAccess.requiredACR`.
+4. Apply the desired Helm values, wait for provisioning and verify enrollment, a returning login, a protected write and cancellation with a disposable user. A failed provisioning job can block sign-in. Restore the last working values and rerun the upgrade if needed.
+5. To roll back, switch off the policies and upgrade with provisioning still active before downgrading the chart. Runloom removes its managed login requirement and preserves enrolled authenticators. Existing operator-managed restrictions remain in effect.
+
 ## Roles and isolation
 
 | Scope | Role | Permissions |

@@ -7,6 +7,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/itsneel/runloom/management/internal/access"
+	"github.com/itsneel/runloom/management/internal/api"
+	"github.com/itsneel/runloom/management/internal/config"
 	"github.com/itsneel/runloom/management/internal/store"
 	"github.com/itsneel/runloom/management/internal/usage"
 	"github.com/itsneel/runloom/sdk/go-auth/servicetoken"
@@ -14,6 +16,9 @@ import (
 
 type Internal struct {
 	Trust     servicetoken.Verifier
+	Root      store.Backend
+	Gateway   *api.Gateway
+	TeamPool  *store.TeamPool
 	Directory *access.Directory
 	Verifier  access.Verifier
 	OpenTeam  func(*http.Request, string) (store.Backend, func(), error)
@@ -30,6 +35,10 @@ func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/internal/v1/")
+	if path == "organization-purge" {
+		h.purgeOrganization(w, r, caller)
+		return
+	}
 	parts := strings.Split(path, "/")
 	if len(parts) != 4 || parts[0] != "teams" {
 		http.NotFound(w, r)
@@ -55,6 +64,18 @@ func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !allowed {
 		reply(w, nil, access.ErrForbidden)
 		return
+	}
+	// A late worker request must not create storage again after a purge.
+	if config.Value("RUNLOOM_ORGANIZATION_DELETION_ENABLED") == "true" {
+		state, _, err := h.Directory.Repo.Module("identity").ReadOwned(r.Context())
+		if err != nil {
+			reply(w, nil, ErrUnavailable)
+			return
+		}
+		if !hasActiveTeam(state, parts[1]) {
+			reply(w, nil, access.ErrForbidden)
+			return
+		}
 	}
 	b, release, err := h.OpenTeam(r, parts[1])
 	if err != nil {
@@ -135,4 +156,13 @@ func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+func hasActiveTeam(state access.State, id string) bool {
+	for _, org := range state.Orgs {
+		if _, ok := org.Teams[id]; ok {
+			return true
+		}
+	}
+	return false
 }

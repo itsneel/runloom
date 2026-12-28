@@ -49,7 +49,7 @@
   },
   "docs/authentication.md": {
     "destination": "content/imported/authentication.md",
-    "sha256": "08b21263f0013b580a6d4693c8aeba8f1672e79b6bf68577264c300543812811"
+    "sha256": "3928c113c38192b89f0a6dc3b30d563a49d0146d91bbeb394f32a5b229d78a5c"
   },
   "docs/llm-costs.md": {
     "destination": "content/imported/llm-costs.md",
@@ -57,7 +57,7 @@
   },
   "docs/platform-administration.md": {
     "destination": "content/imported/platform-administration.md",
-    "sha256": "f8679ea39f6409cc02197bbaf0b1563d58c9321301e297d6955bad812e052f04"
+    "sha256": "5b548ac6cc73fd45f907388b674d9f82d75c2f96c887d70ea77b6de216e39e11"
   },
   "docs/api.md": {
     "destination": "content/imported/api.md",
@@ -105,7 +105,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "5e35173e492cc27d5aaefa55df8a7f050064e279c6307dfa600be5e5390bc3a7"
+    "sha256": "2114c9f4c1abbefdecfee1fd9ae8391a899d28ae835fc8ad9a2d35fede9c48a1"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
@@ -113,7 +113,7 @@
   },
   "server/auth/internal/api/platform.openapi.json": {
     "destination": "content/contracts/platform.json",
-    "sha256": "cdfc153496c2f54ad22688d017fd4bf0176a255384c43449e678d02dcc389392"
+    "sha256": "543c3eb01b66368a7cc94666675794d2cc2b58c260246bbb2dfb3366db6a038a"
   },
   "spec/workflow.schema.json": {
     "destination": "content/contracts/workflow.schema.json",
@@ -189,11 +189,11 @@
   },
   "docs/helm-values.md": {
     "destination": "content/sources/docs/helm-values.md",
-    "sha256": "001e0b2b9bbd7dacb910f7f862566ccd3c62974487933b2b7b97ea44ac4b05d0"
+    "sha256": "0235a712ff98a3d59bc18271829bf81467c59a42627a12ce04412690b0cc4407"
   },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "0d6fe8e9c64407bc8362942b015057c9a121cb7f45f1a0ad9ac74f69fc52db5c"
+    "sha256": "d48db12268145ea9474b61e562d1ba4668d72e9ae3880775feb9a640d2ad09ad"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
@@ -213,7 +213,7 @@
   },
   "charts/runloom/values.yaml": {
     "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "f325ca9193b92718959bcc6000030b5dc6bc749487627e46aa784fb11926e420"
+    "sha256": "42f8bc422a775d673b7aea2f940ea971a3a205c78fddbc4807a604f983df027b"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
@@ -237,7 +237,7 @@
   },
   "server/api-docs/platform-spec.mjs": {
     "destination": "content/sources/server/api-docs/platform-spec.mjs",
-    "sha256": "8429fdf2ad592e501bbd3e481c5458f5c868c282aa4b7340b9ca86e6872586f6"
+    "sha256": "fa7f67a13cf0a46ec42f5678b9ef387ae4841ca04fc36b64e9c709b88c767fa2"
   },
   "server/api-docs/studio/paths/organizations.json": {
     "destination": "content/sources/server/api-docs/studio/paths/organizations.json",
@@ -261,11 +261,11 @@
   },
   "server/workflows/internal/api/gateway.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway.go",
-    "sha256": "384329d114af917f688b392d563dd245bb3392615328b39abcb2a19a786b3f86"
+    "sha256": "8497b148d933bdbc6852a7ca45b7bf025fa540acd20f975fff9e0495d9a44e5f"
   },
   "server/auth/internal/api/service_accounts.go": {
     "destination": "content/sources/server/auth/internal/api/service_accounts.go",
-    "sha256": "ae9e09f8158f17fc20e53f68ceb8e48d7e4f4bfe767e95b841633ef30854d38e"
+    "sha256": "426f21ebf5fc26b3b1dddb4f59a66bd971bb6dc1e0c6c46dbc8c57c73b9352cf"
   },
   "server/workflows/internal/api/consumer_test.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer_test.go",
@@ -277,7 +277,7 @@
   },
   "server/workflows/internal/api/gateway_test.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway_test.go",
-    "sha256": "1d53d4cca97c0fb18d645960f118bbe1600803e7218fc69e5ea5443a3221111f"
+    "sha256": "ad4b4882f3500e0fd549f17240e7828a5d6fce386e10023b2f1d94922f196bf3"
   },
   "server/workflows/internal/api/api_version_test.go": {
     "destination": "content/sources/server/workflows/internal/api/api_version_test.go",

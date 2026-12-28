@@ -162,3 +162,16 @@ func (g *Gateway) Close() {
 		_ = t.backend.Close(context.Background())
 	}
 }
+
+// EvictTeam releases the Studio team's cached store before deletion.
+func (g *Gateway) EvictTeam(ctx context.Context, team string) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if t, ok := g.teams[team]; ok {
+		if err := t.backend.Close(ctx); err != nil {
+			return err
+		}
+		delete(g.teams, team)
+	}
+	return nil
+}

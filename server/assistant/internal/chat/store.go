@@ -300,3 +300,14 @@ func (s *Store) List(
 	}
 	return out, nil
 }
+
+// purgeOrganization includes general and workflow chats, messages and active
+// jobs. A worker holding an earlier revision cannot recreate a deleted record.
+func (s *Store) purgeOrganization(ctx context.Context, org string) error {
+	if s.pg != nil {
+		_, err := s.pg.Exec(ctx, "DELETE FROM assistant_conversations WHERE org_id=$1", org)
+		return err
+	}
+	_, err := s.collection.DeleteMany(ctx, bson.M{"org": org})
+	return err
+}

@@ -214,6 +214,9 @@
                         <th>Teams</th>
                         <th>Members</th>
                         <th>Child organization limit</th>
+                        @if (access.canDeleteOrganizations()) {
+                          <th>Actions</th>
+                        }
                       </tr>
                     </thead>
                     <tbody>
@@ -226,20 +229,41 @@
                             }}</small>
                           </td>
                           <td class="identifier">{{ org.id }}</td>
-                          <td>{{ org.team_count }}</td>
-                          <td>{{ org.member_count }}</td>
-                          <td>
-                            <runloom-organization-limit
-                              [organization]="org"
-                              [canConfigure]="access.can('platform.organizations.configure')"
-                              [disabled]="state.busy() || saving()"
-                              (saved)="organizationLimitSaved()"
-                            />
-                          </td>
+                          @if (org.deletion_pending) {
+                            <td colspan="3">
+                              <span class="badge unavailable">{{
+                                org.deletion_running ? 'Deleting…' : 'Cleanup pending'
+                              }}</span>
+                            </td>
+                          } @else {
+                            <td>{{ org.team_count }}</td>
+                            <td>{{ org.member_count }}</td>
+                            <td>
+                              <runloom-organization-limit
+                                [organization]="org"
+                                [canConfigure]="access.can('platform.organizations.configure')"
+                                [disabled]="state.busy() || saving()"
+                                (saved)="organizationLimitSaved()"
+                              />
+                            </td>
+                          }
+                          @if (access.canDeleteOrganizations()) {
+                            <td>
+                              @if (org.can_delete) {
+                                <runloom-organization-deletion
+                                  [organization]="org"
+                                  [disabled]="state.busy() || saving()"
+                                  (changed)="deletionChanged($event)"
+                                />
+                              } @else {
+                                <small>Unavailable</small>
+                              }
+                            </td>
+                          }
                         </tr>
                       } @empty {
                         <tr>
-                          <td colspan="5">
+                          <td [attr.colspan]="access.canDeleteOrganizations() ? 6 : 5">
                             {{ state.busy() ? 'Loading…' : 'No organizations to display.' }}
                           </td>
                         </tr>

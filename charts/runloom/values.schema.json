@@ -571,9 +571,41 @@
         }
       }
     },
+    "security": {
+      "type": "object", "additionalProperties": false, "required": ["mfa"],
+      "properties": {
+        "mfa": {
+          "type": "object", "additionalProperties": false, "required": ["requireOnLogin", "stepUp"],
+          "properties": {
+            "requireOnLogin": {"type": "boolean"},
+            "stepUp": {
+              "type": "object", "additionalProperties": false, "required": ["enabled", "maxAge", "actions"],
+              "properties": {
+                "enabled": {"type": "boolean"},
+                "maxAge": {"type": "string", "pattern": "^[1-9][0-9]{0,4}[smh]$"},
+                "actions": {
+                  "type": "object", "additionalProperties": false,
+                  "required": ["serviceAccounts", "mcp", "roleManagement", "secrets", "connections", "webhooks", "workflowPublishing"],
+                  "properties": {
+                    "serviceAccounts": {"type":"boolean"},
+                    "mcp": {"type":"boolean"},
+                    "roleManagement": {"type":"boolean"},
+                    "secrets": {"type":"boolean"},
+                    "connections": {"type":"boolean"},
+                    "webhooks": {"type":"boolean"},
+                    "workflowPublishing": {"type":"boolean"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "platformAccess": {
       "type": "object", "additionalProperties": false,
       "properties": {
+        "organizationDeletionEnabled": {"type": "boolean"},
         "manageBrowserFlow": {"type": "boolean"},
         "requiredACR": {"type": "string"},
         "maxAuthAge": {"type": "string", "minLength": 2}

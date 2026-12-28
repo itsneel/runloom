@@ -5,6 +5,7 @@ import { AuthService, Notice } from '@runloom/studio-platform';
 import { PlatformAccess } from '../../core/api/platform-access.service';
 import { OrganizationSettings, PlatformApi } from './services/platform-api';
 import { PlatformConsoleState } from './state/platform-console';
+import { OrganizationDeletion } from './components/organization-deletion/organization-deletion.component';
 import { OrganizationLimit } from './components/organization-limit/organization-limit.component';
 import { SystemWorkflows } from './components/system-workflows/system-workflows.component';
 import { WorkflowStorage } from './components/workflow-storage/workflow-storage.component';
@@ -16,6 +17,7 @@ import { PlatformNavigation } from './components/platform-navigation/platform-na
     CommonModule,
     FormsModule,
     Notice,
+    OrganizationDeletion,
     OrganizationLimit,
     PlatformNavigation,
     WorkflowStorage,
@@ -196,6 +198,24 @@ export class PlatformConsole {
     } finally {
       this.saving.set(false);
     }
+  }
+
+  public async deletionChanged(result: { status: string; error?: string }): Promise<void> {
+    this.state.notice.set('');
+    const offset = this.state.offset();
+    await this.refresh(
+      result.status === 'deleted' && this.state.organizations().length === 1
+        ? Math.max(0, offset - 25)
+        : offset,
+    );
+    if (this.section() !== 'organizations' || this.state.error()) return;
+    if (result.error) this.state.error.set(result.error);
+    else
+      this.state.notice.set(
+        result.status === 'deleted'
+          ? 'Organization removed. Temporal may still be clearing execution history.'
+          : 'Deletion started. Refresh the directory to check progress.',
+      );
   }
 
   public async organizationLimitSaved(): Promise<void> {

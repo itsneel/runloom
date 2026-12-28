@@ -89,10 +89,30 @@
 {{- $_ := set $c "RUNLOOM_AUTH_URL" (printf "http://%s-auth:8080" (include "runloom.fullname" $)) -}}
 {{- $_ := set $c "RUNLOOM_WORKFLOWS_URL" (printf "http://%s-workflows:8080" (include "runloom.fullname" $)) -}}
 {{- $_ := set $c "RUNLOOM_MANAGEMENT_URL" (printf "http://%s-management:8080" (include "runloom.fullname" $)) -}}
+{{- if and $.Values.platformAccess.organizationDeletionEnabled (has $component (list "auth" "workflows" "management")) -}}
+{{- $_ := set $c "RUNLOOM_ORGANIZATION_DELETION_ENABLED" "true" -}}
+{{- if and (eq $component "auth") $.Values.assistant.enabled -}}
+{{- $_ := set $c "RUNLOOM_ASSISTANT_PURGE_TOKEN_FILE" "/var/run/runloom-assistant-purge/token" -}}
+{{- end -}}
+{{- end -}}
 {{- if has $component (list "auth" "workflows") -}}
 {{- $acr := default "2" $.Values.platformAccess.requiredACR -}}
 {{- if or (has $acr (list "0" "1")) (and (include "runloom.bundledKeycloak" $) (dig "manageBrowserFlow" true $.Values.platformAccess) (ne $acr "2")) -}}
 {{- fail "platformAccess.requiredACR must require MFA. Bundled Keycloak uses level 2." -}}
+{{- end -}}
+{{- $policy := $.Values.security.mfa -}}
+{{- if and (or $policy.requireOnLogin $policy.stepUp.enabled) (include "runloom.bundledKeycloak" $) (dig "manageBrowserFlow" true $.Values.platformAccess) (not $.Values.consumer.provisioning.enabled) -}}
+{{- fail "Managed Studio MFA requires consumer.provisioning.enabled to configure bundled Keycloak" -}}
+{{- end -}}
+{{- if $policy.stepUp.enabled -}}
+{{- $owned := list "mcp" "roleManagement" "serviceAccounts" -}}
+{{- if eq $component "workflows" }}{{ $owned = list "connections" "secrets" "webhooks" "workflowPublishing" }}{{ end -}}
+{{- $actions := list -}}
+{{- range $action := $owned -}}
+{{- if index $policy.stepUp.actions $action }}{{ $actions = append $actions $action }}{{ end -}}
+{{- end -}}
+{{- $_ := set $c "RUNLOOM_STEP_UP_ACTIONS" (join "," $actions) -}}
+{{- $_ := set $c "RUNLOOM_STEP_UP_MAX_AGE" $policy.stepUp.maxAge -}}
 {{- end -}}
 {{- $_ := set $c "RUNLOOM_PLATFORM_REQUIRED_ACR" $acr -}}
 {{- $_ := set $c "RUNLOOM_PLATFORM_MAX_AUTH_AGE" $.Values.platformAccess.maxAuthAge -}}

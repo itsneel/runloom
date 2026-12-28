@@ -77,6 +77,11 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, items)
 		return
 	}
+	action := r.PathValue("action")
+	if action != "revoke" && action != "retry-cleanup" &&
+		!g.requireStepUp(w, r, "serviceAccounts") {
+		return
+	}
 	if g.ConsumerProvider == nil {
 		writeJSON(
 			w,
@@ -250,7 +255,6 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]bool{"updated": true})
 		return
 	}
-	action := r.PathValue("action")
 	if action == "revoke" || action == "retry-cleanup" {
 		g.revokeServiceAccount(w, r, a, u.ID, action == "retry-cleanup")
 		return

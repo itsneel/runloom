@@ -164,6 +164,7 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		cfg.TaskQueue,
 		namespaces,
 	)
+	gateway.StepUpVerifier = access.NewStepUpOIDC(ctx, oidc)
 	gateway.PlatformVerifier = access.NewPlatformOIDC(ctx, oidc)
 	cleanups = append(cleanups, gateway.Close)
 	if role == "workflows" {
@@ -260,6 +261,9 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	})
 	gateway.TemporalNamespace = cfg.TemporalNamespace
 	internal := &Internal{
+		Gateway:    gateway,
+		Root:       local,
+		TeamPool:   pool,
 		Role:       role,
 		Namespaces: namespaces,
 		Trust:      trust,

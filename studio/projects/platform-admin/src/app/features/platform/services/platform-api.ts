@@ -13,6 +13,10 @@ export interface OrganizationMetadata {
   team_count: number;
   member_count: number;
   parent_id?: string;
+  deletion_child_count?: number;
+  can_delete?: boolean;
+  deletion_pending?: boolean;
+  deletion_running?: boolean;
   child_count: number;
   child_limit?: OrganizationChildPolicy;
 }
@@ -126,6 +130,18 @@ export class PlatformApi {
     return this.auth.request(
       '/api/v1/platform/organizations',
       { name, owner_email: ownerEmail },
+      'POST',
+    );
+  }
+
+  public deleteOrganization(
+    id: string,
+    confirmation: string,
+    reason: string,
+  ): Promise<{ status: 'pending' | 'deleted' }> {
+    return this.auth.request(
+      '/api/v1/platform/organizations/' + encodeURIComponent(id) + '/deletion',
+      { confirm_id: confirmation, reason },
       'POST',
     );
   }

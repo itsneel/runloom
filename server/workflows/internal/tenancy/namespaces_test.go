@@ -23,6 +23,12 @@ type testClient struct {
 	operator operatorservice.OperatorServiceClient
 }
 
+type deleteNamespaceService struct {
+	operatorservice.OperatorServiceClient
+	call *operatorservice.DeleteNamespaceRequest
+	err  error
+}
+
 func (c testClient) WorkflowService() workflowservice.WorkflowServiceClient { return c.workflow }
 func (c testClient) OperatorService() operatorservice.OperatorServiceClient { return c.operator }
 
@@ -132,4 +138,40 @@ func TestAttributeProvisioningIdempotencyAndFailures(t *testing.T) {
 	s.values = map[string]enums.IndexedValueType{}
 	s.denied = true
 	require.Error(t, p.ensureAttributes(context.Background(), "test"))
+}
+
+func (s *deleteNamespaceService) DeleteNamespace(
+	_ context.Context,
+	req *operatorservice.DeleteNamespaceRequest,
+	_ ...grpc.CallOption,
+) (*operatorservice.DeleteNamespaceResponse, error) {
+	s.call = req
+	return nil, s.err
+}
+
+func TestDeleteNamespaceChecksOwnershipAndPinsID(t *testing.T) {
+	const org = "00000000-0000-4000-8000-000000000001"
+	info := &namespacepb.NamespaceInfo{
+		Id:    "immutable-id",
+		Name:  "test-" + org,
+		State: enums.NAMESPACE_STATE_REGISTERED,
+		Data:  map[string]string{"runloom_org_id": "another", "runloom_prefix": "test"},
+	}
+	op := &deleteNamespaceService{}
+	p, err := New(
+		testClient{workflow: namespaceService{info: info}, operator: op},
+		config.Settings{TemporalNamespacePrefix: "test", TemporalRetentionDays: 1},
+	)
+	require.NoError(t, err)
+	require.Error(t, p.Delete(t.Context(), org))
+	require.Nil(t, op.call)
+	info.Data["runloom_org_id"] = org
+	op.err = serviceerror.NewPermissionDenied("denied", "")
+	require.Error(t, p.Delete(t.Context(), org))
+	op.err = nil
+	require.NoError(t, p.Delete(t.Context(), org))
+	require.Equal(t, "immutable-id", op.call.GetNamespaceId())
+	require.Empty(t, op.call.GetNamespace())
+	op.err = serviceerror.NewNamespaceNotFound(info.Name)
+	require.NoError(t, p.Delete(t.Context(), org))
 }

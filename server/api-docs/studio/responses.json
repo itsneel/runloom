@@ -20,7 +20,7 @@
     }
   },
   "403": {
-    "description": "Team/role denied",
+    "description": "Team or role denied, or recent verification required. Only code mfa_required indicates a step-up challenge.",
     "content": {
       "application/json": {
         "schema": {

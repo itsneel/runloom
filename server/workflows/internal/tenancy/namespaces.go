@@ -276,3 +276,36 @@ func (p *Pool) Close() {
 	}
 	p.clients = map[string]client.Client{}
 }
+
+// Delete requests removal of this deployment's organization namespace. Pin the
+// request to its immutable ID so a name reused after inspection cannot be deleted.
+func (p *Pool) Delete(ctx context.Context, org string) error {
+	name, err := p.Name(org)
+	if err != nil {
+		return err
+	}
+	desc, err := p.Cluster.WorkflowService().
+		DescribeNamespace(ctx, &workflowservice.DescribeNamespaceRequest{Namespace: name})
+	if err == nil {
+		info := desc.GetNamespaceInfo()
+		if !p.owned(desc, org) || info.GetName() != name || info.GetId() == "" {
+			return fmt.Errorf("namespace ownership or state mismatch")
+		}
+		_, err = p.Cluster.OperatorService().
+			DeleteNamespace(ctx, &operatorservice.DeleteNamespaceRequest{
+				NamespaceId:          info.GetId(),
+				NamespaceDeleteDelay: durationpb.New(0),
+			})
+	}
+	var missing *serviceerror.NamespaceNotFound
+	if err != nil && !errors.As(err, &missing) {
+		return err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if c := p.clients[name]; c != nil {
+		c.Close()
+		delete(p.clients, name)
+	}
+	return nil
+}

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/itsneel/runloom/workflows/internal/access"
+	"github.com/itsneel/runloom/workflows/internal/mcp"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/store"
 )
@@ -25,12 +26,18 @@ func TestWebhookDestinations(t *testing.T) {
 	v, err := access.NewSecretVault(nil, key)
 	require.NoError(t, err)
 	s.fileStorage = &runFileStorage{vault: v}
+	viaMCP := false
 	call := func(method, id, role, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(
 			method,
 			"/api/v1/studio/webhook-destinations"+id,
 			bytes.NewBufferString(body),
 		)
+		if viaMCP {
+			r = r.WithContext(
+				context.WithValue(r.Context(), mcpIdentityKey{}, mcp.Identity{Actor: "operator"}),
+			)
+		}
 		r.Header.Set("X-Runloom-Team", "demo")
 		w := httptest.NewRecorder()
 		s.Handler().ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), teamRoleKey{}, role)))
@@ -106,5 +113,20 @@ func TestWebhookDestinations(t *testing.T) {
 	require.NotContains(t, call("GET", "", "editor", "").Body.String(), x.Key)
 	require.Equal(t, 403, call("POST", path+"/rotate", "editor", "").Code)
 	require.Equal(t, 200, call("POST", path+"/rotate", "admin", "").Code)
+	t.Run("MCP edits cannot silently resume delivery", func(t *testing.T) {
+		t.Setenv("RUNLOOM_STEP_UP_ACTIONS", "webhooks")
+		require.Equal(t, 200, call("POST", path+"/suspend", "admin", "").Code)
+		viaMCP = true
+		defer func() { viaMCP = false }()
+		// Omitting status normally defaults it to active.
+		result := call(
+			"PUT",
+			path,
+			"admin",
+			`{"name":"Invoices","url":"https://example.org/events","revision":5}`,
+		)
+		require.Equal(t, 403, result.Code, result.Body.String())
+		require.Contains(t, call("GET", "", "admin", "").Body.String(), `"status":"suspended"`)
+	})
 	require.Equal(t, 200, call("DELETE", path, "admin", "").Code)
 }

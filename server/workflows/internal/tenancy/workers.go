@@ -3,6 +3,7 @@ package tenancy
 import (
 	"context"
 	"log"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -20,29 +21,40 @@ type Workers struct {
 	lastSuccess atomic.Int64
 }
 
+type workerEntry struct {
+	client client.Client
+	worker worker.Worker
+}
+type workerSet map[string]workerEntry
+
 func (f *Workers) Ready() bool {
 	last := f.lastSuccess.Load()
 	return last > 0 && time.Since(time.Unix(0, last)) < time.Minute
 }
 
-func (f *Workers) Run(ctx context.Context) {
-	type entry struct {
-		client client.Client
-		worker worker.Worker
-	}
-	active := map[string]entry{}
-	defer func() {
-		for _, e := range active {
+// Pool.List returns a sorted, complete view on success. Never stop pollers
+// on a failed scan, or stop a worker twice during shutdown.
+func (active workerSet) stopMissing(names []string) {
+	for name, e := range active {
+		if _, ok := slices.BinarySearch(names, name); !ok {
 			e.worker.Stop()
 			e.client.Close()
+			delete(active, name)
 		}
-	}()
+	}
+}
+
+// Run reconciles namespace pollers until cancellation.
+func (f *Workers) Run(ctx context.Context) {
+	active := workerSet{}
+	defer active.stopMissing(nil)
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 	for {
 		check, cancel := context.WithTimeout(ctx, 20*time.Second)
 		names, err := f.Pool.List(check)
 		if err == nil {
+			active.stopMissing(names)
 			for _, name := range names {
 				if _, ok := active[name]; ok {
 					continue
@@ -63,7 +75,7 @@ func (f *Workers) Run(ctx context.Context) {
 					err = e
 					break
 				}
-				active[name] = entry{c, w}
+				active[name] = workerEntry{c, w}
 				log.Printf("worker polling organization namespace %s", name)
 			}
 		}

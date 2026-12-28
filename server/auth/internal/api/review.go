@@ -24,6 +24,10 @@ func (g *Gateway) reviewMe(w http.ResponseWriter, r *http.Request) {
 
 func (g *Gateway) reviewMembers(w http.ResponseWriter, r *http.Request) {
 	op := r.PathValue("operation")
+	if r.PathValue("org") != "" && r.Method != http.MethodGet && op != "preview" &&
+		!g.requireStepUp(w, r, "roleManagement") {
+		return
+	}
 	var rows []access.ReviewMember
 	switch {
 	case r.Method == http.MethodGet:
@@ -121,6 +125,9 @@ func (g *Gateway) reviewMembers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (g *Gateway) changeReviewGroup(w http.ResponseWriter, r *http.Request) {
+	if !g.requireStepUp(w, r, "roleManagement") {
+		return
+	}
 	var body struct {
 		ID       string `json:"id"`
 		Name     string `json:"name"`

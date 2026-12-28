@@ -24,13 +24,21 @@ func PlatformACR() string {
 
 // NewPlatformOIDC verifies a recent multi-factor sign-in for privileged platform operations.
 func NewPlatformOIDC(ctx context.Context, c Config) Verifier {
+	return recentMFA(ctx, c, "RUNLOOM_PLATFORM_MAX_AUTH_AGE", 15*time.Minute)
+}
+
+// NewStepUpOIDC keeps the Studio write window independent of platform sessions.
+func NewStepUpOIDC(ctx context.Context, c Config) Verifier {
+	return recentMFA(ctx, c, "RUNLOOM_STEP_UP_MAX_AGE", 5*time.Minute)
+}
+
+func recentMFA(ctx context.Context, c Config, ageKey string, age time.Duration) Verifier {
 	acr := PlatformACR()
 	// Keycloak reserves zero for SSO and one for ordinary authentication.
 	if acr == "0" || acr == "1" {
 		return unavailablePlatformVerifier{}
 	}
-	age := 15 * time.Minute
-	if text := config.Value("RUNLOOM_PLATFORM_MAX_AUTH_AGE"); text != "" {
+	if text := config.Value(ageKey); text != "" {
 		var err error
 		age, err = time.ParseDuration(text)
 		if err != nil || age <= 0 {

@@ -44,3 +44,30 @@ test('platform verification requests fresh MFA and returns to the current consol
   assert.deepEqual([...login.acr.values], ['external-mfa']);
   assert.equal(login.redirectUri, 'https://studio.example.test/platform/staff');
 });
+
+test('organization deletion is hidden unless MFA, platform admin and the installation opt-in agree', async () => {
+  let current;
+  const { PlatformAccess } = loadTypeScript(
+    new URL('../src/app/core/api/platform-access.service.ts', import.meta.url),
+    {
+      modules: {
+        '@angular/core': {
+          Injectable: () => (target) => target,
+          inject: () => ({}),
+          signal: () => () => current,
+        },
+        '@runloom/studio-platform': {},
+        'keycloak-js': {},
+      },
+    },
+  );
+  const access = new PlatformAccess();
+  current = { role: 'platform_admin', permissions: ['platform.organizations.configure'] };
+  assert.equal(access.canDeleteOrganizations(), false);
+  current.organization_deletion_enabled = true;
+  assert.equal(access.canDeleteOrganizations(), true);
+  current.step_up_acr = '2';
+  assert.equal(access.canDeleteOrganizations(), false);
+  current = { role: 'platform_staff', permissions: [], organization_deletion_enabled: true };
+  assert.equal(access.canDeleteOrganizations(), false);
+});

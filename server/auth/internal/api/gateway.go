@@ -23,6 +23,7 @@ type (
 	Gateway      struct {
 		Directory          *access.Directory
 		Verifier           access.Verifier
+		StepUpVerifier     access.Verifier
 		PlatformVerifier   access.Verifier
 		HasBootstrapRole   func(ctx context.Context, subject, studioClient string) (bool, error)
 		Config             access.Config
@@ -31,6 +32,10 @@ type (
 		ConsumerProvider   consumer.Provider
 		OrganizationEvents func(context.Context, string) ([]access.Event, error)
 		PlatformHealth     func(context.Context) []ServiceStatus
+		PurgeOrganization  func(context.Context, access.OrganizationTarget) error
+		DeletionSweepDelay time.Duration
+		purges             map[string]context.CancelFunc
+		purgeTasks         sync.WaitGroup
 		SystemWorkflows    func(context.Context, SystemQuery, any) error
 		management         *http.ServeMux
 		mu                 sync.Mutex
@@ -137,8 +142,12 @@ func NewServiceGateway(
 
 func (g *Gateway) Close() {
 	g.mu.Lock()
-	defer g.mu.Unlock()
 	g.closed = true
+	for _, cancel := range g.purges {
+		cancel()
+	}
+	g.mu.Unlock()
+	g.purgeTasks.Wait()
 	for _, t := range g.teams {
 		_ = t.backend.Close(context.Background())
 	}
@@ -359,6 +368,9 @@ func (g *Gateway) members(w http.ResponseWriter, r *http.Request) {
 }
 
 func (g *Gateway) setMember(w http.ResponseWriter, r *http.Request) {
+	if !g.requireStepUp(w, r, "roleManagement") {
+		return
+	}
 	var b struct {
 		Email string `json:"email"`
 		Role  string `json:"role"`
@@ -384,6 +396,9 @@ func (g *Gateway) setMember(w http.ResponseWriter, r *http.Request) {
 }
 
 func (g *Gateway) removeMember(w http.ResponseWriter, r *http.Request) {
+	if !g.requireStepUp(w, r, "roleManagement") {
+		return
+	}
 	err := g.Directory.SetMember(
 		r.Context(),
 		principal(r),
