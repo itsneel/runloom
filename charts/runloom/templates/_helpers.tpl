@@ -35,6 +35,25 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
 {{- default "default" .root.Values.serviceAccount.name -}}
 {{- end -}}
 {{- end -}}
+{{/* Hash only the provider reference and release identity. A retry must keep the
+     same immutable target even when Helm increments the release revision. */}}
+{{- define "runloom.providerTarget" -}}
+{{- $release := .root.Release -}}
+{{- $store := .root.Values.workflowSecrets.externalSecret.secretStoreRef -}}
+{{- $ref := .source.remoteRef -}}
+{{- $identity := list $release.Namespace $release.Name (default "ClusterSecretStore" $store.kind) $store.name $ref.key (default "" $ref.property) -}}
+{{- default (printf "rl-vault-%s" (sha256sum (toJson $identity) | trunc 20)) .source.targetName -}}
+{{- end -}}
+
+{{- define "runloom.workflowKeyring" -}}
+{{- $external := .Values.workflowSecrets.externalSecret | default dict -}}
+{{- if and $external.enabled $external.rotated (not .Values.executionSecurity.existingKeyringSecret) -}}
+{{- printf "%s-ring" (include "runloom.workflowSecret" .) -}}
+{{- else -}}
+{{- .Values.executionSecurity.existingKeyringSecret | default "" -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "runloom.workflowSecret" -}}
 {{- $external := .Values.workflowSecrets.externalSecret | default dict -}}
 {{- if and $external.enabled .Values.workflowSecrets.existingSecret -}}
@@ -42,6 +61,8 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
 {{- end -}}
 {{- if .Values.workflowSecrets.existingSecret -}}
 {{- .Values.workflowSecrets.existingSecret -}}
+{{- else if and $external.enabled $external.rotated -}}
+{{- include "runloom.providerTarget" (dict "root" . "source" $external) -}}
 {{- else if $external.enabled -}}
 {{- default (printf "%s-workflow-key" (include "runloom.fullname" .)) $external.targetName -}}
 {{- else if .Values.development.enabled -}}

@@ -1,0 +1,22 @@
+{{- $policy := dig "recovery" (dict) (.Values.operator | default dict) }}
+{{- if $policy.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-recovery
+  labels:
+    {{- include "runloom.labels" . | nindent 4 }}
+data:
+  vault: {{ default false $policy.vaultRotation | quote }}
+  users: {{ default false $policy.passwordRecovery | quote }}
+  {{- if $policy.vaultRotation }}
+  {{- $container := include "runloom.operatorContainer" . | fromYaml }}
+  operatorImage: {{ $container.image | quote }}
+  operatorPullPolicy: {{ $container.imagePullPolicy | quote }}
+  {{- end }}
+  driver: {{ .Values.database.driver | quote }}
+  database: {{ .Values.splitServices.databases.workflows.name | quote }}
+  realm: {{ .Values.auth.realm | quote }}
+  external: {{ .Values.workflowSecrets.externalSecret.enabled | quote }}
+  chart: {{ .Chart.Version | quote }}
+{{- end }}

@@ -229,8 +229,10 @@ The Helm connectivity test runs `/runloom-gateway healthcheck <UI health URL>`. 
 | `consumer.provisioning` | Keycloak provisioner endpoint/client and existing Secret, mounted only into Auth |
 | `workflowSecrets.existingSecret` | Existing Kubernetes Secret holding the persistent 32-byte vault encryption key; takes precedence over development auto-generation |
 | `workflowSecrets.secretKey` | Data key within that Secret; defaults to `encryption-key` |
+| `workflowSecrets.rotation` | One-time provider rotation, disabled by default. Supply the new `remoteRef`. Helm generates `targetName` by default. The tracking field `backupRef` is optional. Follow the [rotation procedure](../../docs/helm-values.md#rotate-a-provider-managed-workflow-key). |
 | `workflowSecrets.externalSecret.enabled` | Create an External Secrets Operator `ExternalSecret` instead of a generated or existing Secret reference |
 | `workflowSecrets.externalSecret.secretStoreRef` | Existing `SecretStore` or `ClusterSecretStore`; provider authentication stays in the operator |
+| `workflowSecrets.externalSecret.rotated` | Set to `true` when promoting a verified rotation so Helm derives the target and execution keyring names. |
 | `workflowSecrets.externalSecret.remoteRef` | Provider key/property and explicit `Base64` or `None` decoding |
 | `temporal.address/namespace/taskQueue` | External frontend address, namespace and shared task queue |
 | `llm.existingSecret/secretKey` | Optional provider API key file, mounted into worker only |
@@ -370,7 +372,7 @@ Store the base64 representation of the persistent 32-byte binary key in the prov
 
 The chart emits `refreshPolicy: CreatedOnce`, `target.immutable: true`, `creationPolicy: Orphan`, and `deletionPolicy: Retain`. This avoids periodic key changes, prevents rewriting an existing target, and retains the target Secret when the ExternalSecret is removed. CreatedOnce alone is not sufficient protection if an ExternalSecret is recreated; see [ESO refresh and lifecycle behavior](https://external-secrets.io/latest/api/externalsecret/#createdonce) and [explicit decoding](https://external-secrets.io/latest/guides/decoding-strategy/). Keep the provider value backed up and unchanged: deleting the target Secret can still cause recreation from the provider.
 
-Wait for the ExternalSecret to report `Ready` before expecting Workflows/worker readiness. Missing CRDs, store permissions or provider data do not fall back to a random key. On an existing installation, first copy the exact current key to the provider through your secure process, reconcile to a separate target name, and verify equality without logging values before switching the application. Do not create a new key for an existing database. Key rotation/re-encryption is not implemented.
+Wait for the ExternalSecret to report `Ready` before expecting Workflows/worker readiness. Missing CRDs, store permissions or provider data do not fall back to a random key. On an existing installation, first copy the exact current key to the provider through your secure process, reconcile to a separate target name, and verify equality without logging values before switching the application. For an existing ESO installation, follow the [provider-managed rotation procedure](../../docs/helm-values.md#rotate-a-provider-managed-workflow-key). A one-time maintenance upgrade re-encrypts stored data before the new key is used. Never replace an active provider value in place.
 
 The chart retains StatefulSet PVCs and the generated development vault Secret after uninstall. External services and separately managed Secrets are never deleted by the chart. Reusing a PVC with a different database engine or switching databases does not migrate data.
 

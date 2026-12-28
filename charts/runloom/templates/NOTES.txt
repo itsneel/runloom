@@ -54,3 +54,12 @@ Test UI-to-API connectivity:
 
 Bundled identity and Temporal PVCs are retained after uninstall. External application databases are operator-managed.
 Back up all databases and the persistent workflow-vault key before upgrades.
+
+{{- with .Values.workflowSecrets.rotation }}
+{{- if .enabled }}
+{{- $target := include "runloom.providerTarget" (dict "root" $ "source" .) }}
+
+Workflow key rotation uses Secret {{ $target }} and execution keyring {{ $target }}-ring.
+Check Job {{ $target }}-rotate before promoting the new provider reference.
+{{- end }}
+{{- end }}

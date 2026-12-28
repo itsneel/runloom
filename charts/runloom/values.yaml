@@ -351,6 +351,13 @@ auth:
   issuer: ""
   jwksURL: ""
 
+# Allows an administrator to plan a recovery. Never schedules a reset or grants RBAC.
+operator:
+  recovery:
+    enabled: false
+    vaultRotation: false
+    passwordRecovery: false
+
 executionSecurity:
   # Roles allowed to read standalone audit records and schedules.
   sensitiveRunRoles: [admin]
@@ -376,11 +383,22 @@ workflowSecrets:
   # Example: existingSecret: runloom-vault-key (never put the key value here).
   existingSecret: ""
   secretKey: encryption-key
+  # One maintenance upgrade only. Keep the active externalSecret unchanged until verified.
+  rotation:
+    enabled: false
+    backupRef: "" # Optional reference to an independently verified backup.
+    targetName: "" # Optional override. Defaults to a stable name derived from the new provider reference.
+    remoteRef:
+      key: ""
+      property: ""
+      decodingStrategy: Base64
   externalSecret:
     # Requires an installed External Secrets Operator serving external-secrets.io/v1.
     # Mutually exclusive with existingSecret. No cloud credentials belong here.
     enabled: false
-    targetName: "" # Defaults to <chart-fullname>-workflow-key.
+    targetName: "" # Defaults to <chart-fullname>-workflow-key before the first rotation.
+    # Set rotated: true when promoting the verified remoteRef to reuse its generated target and keyring.
+    # rotated: true
     secretStoreRef:
       name: ""
       kind: ClusterSecretStore

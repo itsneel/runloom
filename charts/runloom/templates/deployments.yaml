@@ -10,6 +10,15 @@
 {{- $gateway := eq $component "api" }}
 {{- $owner := $component }}{{- if eq $component "worker" }}{{- $owner = "workflows" }}{{- end }}
 {{- $vault := and (has $component (list "workflows" "worker")) (include "runloom.workflowSecret" $) }}
+{{- $rotation := $.Values.workflowSecrets.rotation | default dict }}
+{{- $rotating := and $vault $rotation.enabled }}
+{{- $ring := include "runloom.workflowKeyring" $ }}
+{{- $ringKey := $.Values.executionSecurity.keyringSecretKey }}
+{{- if $rotating }}
+{{- $vault = include "runloom.providerTarget" (dict "root" $ "source" $rotation) }}
+{{- $ring = printf "%s-ring" $vault }}
+{{- $ringKey = "keyring.json" }}
+{{- end }}
 {{- $provisioner := and $.Values.consumer.provisioning.enabled (eq $component "auth") }}
 {{- $image := $.Values.images.workflows }}
 {{- if eq $component "worker" }}{{- $image = $.Values.images.worker }}{{- end }}
@@ -35,10 +44,14 @@ spec:
   revisionHistoryLimit: 3
   strategy:
     {{- $strategy := $settings.strategy | default (dict "type" "RollingUpdate" "rollingUpdate" (dict "maxSurge" 1 "maxUnavailable" 0)) }}
+    {{- if $rotating }}
+    type: Recreate
+    {{- else }}
     type: {{ $strategy.type }}
     {{- if eq $strategy.type "RollingUpdate" }}
     rollingUpdate:
       {{- toYaml ($strategy.rollingUpdate | default (dict "maxSurge" 1 "maxUnavailable" 0)) | nindent 6 }}
+    {{- end }}
     {{- end }}
   selector:
     matchLabels:
@@ -49,6 +62,9 @@ spec:
       labels:
         {{- include "runloom.labels" $ | nindent 8 }}
         app.kubernetes.io/component: {{ $deployment }}
+        {{- if $rotating }}
+        runloom.io/vault-rotation: {{ $vault | quote }}
+        {{- end }}
         {{- if and (has $component (list "workflows" "worker")) $.Values.fileOperations.azureWorkloadIdentity }}
         azure.workload.identity/use: "true"
         {{- end }}
@@ -151,7 +167,7 @@ spec:
             {{- if and $.Values.temporal.tls.enabled $.Values.temporal.tls.existingSecret }}
             - {name: temporal-tls, mountPath: /var/run/runloom-temporal-tls, readOnly: true}
             {{- end }}
-            {{- if $.Values.executionSecurity.existingKeyringSecret }}
+            {{- if $ring }}
             - {name: payload-keyring, mountPath: /var/run/runloom-payload-keys, readOnly: true}
             {{- end }}
             - name: workflow-secrets
@@ -244,12 +260,12 @@ spec:
               - {key: {{ required "temporal.tls.keyKey is required with certKey" $.Values.temporal.tls.keyKey | quote }}, path: tls.key}
               {{- end }}
         {{- end }}
-        {{- if and $vault $.Values.executionSecurity.existingKeyringSecret }}
+        {{- if and $vault $ring }}
         - name: payload-keyring
           secret:
-            secretName: {{ $.Values.executionSecurity.existingKeyringSecret }}
+            secretName: {{ $ring }}
             defaultMode: 0440
-            items: [{key: {{ $.Values.executionSecurity.keyringSecretKey | quote }}, path: keyring.json}]
+            items: [{key: {{ $ringKey | quote }}, path: keyring.json}]
         {{- end }}
         {{- if not $isUI }}
         - name: configuration
@@ -295,7 +311,7 @@ spec:
         {{- if $vault }}
         - name: workflow-secrets
           secret:
-            secretName: {{ include "runloom.workflowSecret" $ }}
+            secretName: {{ $vault }}
             defaultMode: 0440
             items:
               - key: {{ $.Values.workflowSecrets.secretKey }}
