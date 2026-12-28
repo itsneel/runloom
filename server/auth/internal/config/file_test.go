@@ -153,3 +153,25 @@ func TestCredentialLimitConfiguration(t *testing.T) {
 		}
 	}
 }
+
+func TestOrganizationTeamLimitConfiguration(t *testing.T) {
+	const key = "RUNLOOM_MAX_TEAMS_PER_ORGANIZATION"
+	t.Setenv("RUNLOOM_CONFIG_FILE", "")
+	t.Setenv(key, "0")
+	if Initialize() == nil {
+		t.Fatal("accepted zero teams")
+	}
+	fixture(t, key+": 8\n")
+	if err := Initialize(); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := TeamLimit(key); n != 8 || err != nil {
+		t.Fatalf("mounted limit: %d, %v", n, err)
+	}
+	for _, raw := range []string{"0", "-1", "2.5", "bad"} {
+		fixture(t, key+": "+raw+"\n")
+		if Initialize() == nil {
+			t.Errorf("accepted %q", raw)
+		}
+	}
+}

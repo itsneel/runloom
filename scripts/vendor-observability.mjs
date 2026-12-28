@@ -6,7 +6,12 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 const root = fileURLToPath(new URL('../', import.meta.url));
-const versions = { 'go-auth': 'v0.1.6', 'go-observability': 'v0.2.4', 'go-vault': 'v0.1.0' };
+const versions = {
+  'go-auth': 'v0.1.6',
+  'go-observability': 'v0.2.4',
+  'go-storage': 'v0.1.0',
+  'go-vault': 'v0.1.0',
+};
 const tmp = await mkdtemp(resolve(tmpdir(), 'runloom-sdk-release-'));
 
 const run = (cmd, args, cwd, env = process.env) => {

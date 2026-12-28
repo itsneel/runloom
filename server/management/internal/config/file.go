@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 
 	yaml "gopkg.in/yaml.v3"
+
+	"github.com/itsneel/runloom/sdk/go-storage/mongodb"
 )
 
 // A startup snapshot: configuration changes require a restart, not a mid-run reload.
@@ -17,7 +19,8 @@ var mounted atomic.Pointer[map[string]string]
 
 var allowed = strings.Fields(`TEMPORAL_ADDRESS TEMPORAL_NAMESPACE RUNLOOM_TASK_QUEUE
 RUNLOOM_TELEMETRY_ENDPOINT RUNLOOM_DATA_DIR RUNLOOM_API_ADDRESS RUNLOOM_API_PORT ` +
-	`RUNLOOM_DATABASE_DRIVER
+	`RUNLOOM_DATABASE_DRIVER RUNLOOM_MONGODB_MAX_POOL_SIZE
+RUNLOOM_MONGODB_MAX_IDLE_TIME_SECONDS
 RUNLOOM_DATABASE_NAME RUNLOOM_DATABASE_URL_FILE RUNLOOM_WORKER_HEALTH_ADDRESS
 RUNLOOM_OIDC_URL RUNLOOM_OIDC_ISSUER RUNLOOM_OIDC_JWKS_URL RUNLOOM_OIDC_CLIENT_ID
 RUNLOOM_OIDC_REALM RUNLOOM_GOOGLE_LOGIN_ENABLED RUNLOOM_EXECUTION_AUDIENCE
@@ -38,6 +41,11 @@ func Initialize() error {
 	path := os.Getenv("RUNLOOM_CONFIG_FILE")
 	if path == "" {
 		mounted.Store(nil)
+		if err := mongodb.Validate(
+			os.Getenv(mongodb.MaxPoolSizeKey), os.Getenv(mongodb.MaxIdleTimeKey),
+		); err != nil {
+			return err
+		}
 		return nil
 	}
 	values := map[string]string{}
@@ -63,6 +71,11 @@ func Initialize() error {
 	if driver := values["RUNLOOM_DATABASE_DRIVER"]; driver != "" && driver != "file" &&
 		values["RUNLOOM_DATABASE_URL"] == "" {
 		return errors.New("database configuration requires RUNLOOM_DATABASE_URL_FILE")
+	}
+	if err := mongodb.Validate(
+		values[mongodb.MaxPoolSizeKey], values[mongodb.MaxIdleTimeKey],
+	); err != nil {
+		return err
 	}
 	mounted.Store(&values)
 	return nil

@@ -25,6 +25,8 @@ github.com/itsneel/runloom/sdk/go-auth v0.1.6 h1:A3dJStHQZhMOE+NcsEXiMLBmbB1KhOj
 github.com/itsneel/runloom/sdk/go-auth v0.1.6/go.mod h1:wl6b7YakRtcRKuN+7PrCx7nxT7SOgzH4O3/tTJZOzj0=
 github.com/itsneel/runloom/sdk/go-observability v0.2.4 h1:EmatE4//3MRYFfadikmsO8zbENCf+rUuXE/JuZ4DHDo=
 github.com/itsneel/runloom/sdk/go-observability v0.2.4/go.mod h1:rS14J6lVKkcLs5C2UdCDHy1zY1OE5sCWypE7MP0iqQs=
+github.com/itsneel/runloom/sdk/go-storage v0.1.0 h1:2Q5jBNMT41F44dbVlnejubkPfHefZPsy6THXGoFUN5k=
+github.com/itsneel/runloom/sdk/go-storage v0.1.0/go.mod h1:fAtAtxDZli2daYwA/fuuPY/qglMwYCY3hzlOmGBdIUE=
 github.com/jackc/pgpassfile v1.0.0 h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM=
 github.com/jackc/pgpassfile v1.0.0/go.mod h1:CEx0iS5ambNFdcRtxPj5JhEz+xB6uRky5eyVu/W2HEg=
 github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 h1:iCEnooe7UlwOQYpKFhBabPMi4aNAfoODPEFNiAnClxo=

@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/itsneel/runloom/sdk/go-storage/mongodb"
 )
 
 var mounted atomic.Pointer[snapshot]
@@ -22,7 +24,8 @@ var allowed = strings.Fields(
 TEMPORAL_TLS_ENABLED TEMPORAL_TLS_CA_FILE TEMPORAL_TLS_CERT_FILE TEMPORAL_TLS_KEY_FILE ` +
 		`TEMPORAL_TLS_SERVER_NAME
 RUNLOOM_TELEMETRY_ENDPOINT RUNLOOM_DATA_DIR RUNLOOM_API_ADDRESS RUNLOOM_API_PORT ` +
-		`RUNLOOM_DATABASE_DRIVER
+		`RUNLOOM_DATABASE_DRIVER RUNLOOM_MONGODB_MAX_POOL_SIZE
+RUNLOOM_MONGODB_MAX_IDLE_TIME_SECONDS
 RUNLOOM_DATABASE_NAME RUNLOOM_DATABASE_URL_FILE RUNLOOM_WORKER_HEALTH_ADDRESS ` +
 		`RUNLOOM_FILE_MAX_SIZE_MB RUNLOOM_STORAGE_IDENTITY_GRANTS ` +
 		`RUNLOOM_DATABASE_NODE_ALLOWED_ADDRESSES
@@ -64,6 +67,11 @@ func Initialize() error {
 		if _, err := selfHTTPHosts(os.Getenv); err != nil {
 			return err
 		}
+		if err := mongodb.Validate(
+			os.Getenv(mongodb.MaxPoolSizeKey), os.Getenv(mongodb.MaxIdleTimeKey),
+		); err != nil {
+			return err
+		}
 		if err := validateTeamLimits(os.Getenv); err != nil {
 			return err
 		}
@@ -98,6 +106,11 @@ func Initialize() error {
 	}
 	if err := validateConsumerRetention(
 		func(key string) string { return values[key] },
+	); err != nil {
+		return err
+	}
+	if err := mongodb.Validate(
+		values[mongodb.MaxPoolSizeKey], values[mongodb.MaxIdleTimeKey],
 	); err != nil {
 		return err
 	}

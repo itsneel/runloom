@@ -18,6 +18,8 @@ A default Secret name tells a workload where to read its credentials. Create the
 | --- | --- | --- |
 | `images.<component>.repository`, `tag`; `docs.image` | For every enabled workload | Local image names use the `local` tag. For hosted use, publish the gateway, services, worker and Studio images to a reachable registry. Supply the docs and bootstrap images when used. Set `imagePullSecrets` for registries that require credentials. |
 | `database.driver`, `splitServices.databases.<owner>` | Every installation | Choose `postgres` (chart default) or `mongodb`. Set a unique database name and URL Secret for each of `auth`, `workflows` and `management`. The default Secret key is `url`. The worker uses the Workflows database. Keep `splitServices.enabled=true`. |
+| `database.mongodb.maxPoolSize` | MongoDB application storage | Set 1–5 (default 5). Each service replica shares one client across teams. The limit applies per MongoDB server. Driver monitoring sockets are additional. See [connection sizing](database.md#mongodb-connection-pools). |
+| `database.mongodb.maxIdleTimeSeconds` | MongoDB application storage | Idle timeout in seconds, 1–86400 (default 60). The driver opens new connections on demand. See [connection sizing](database.md#mongodb-connection-pools). |
 | `splitServices.credentials`, `splitServices.trustConfigMap` | Static credentials or first upgrade to [managed rotation](#service-token-rotation) | Supply distinct token Secrets for Auth, Workflows, Management and worker, plus the trust ConfigMap. See [service credential requirements](service-split.md#4-helm-and-externally-supplied-databases). |
 | `auth.publicURL`, `auth.url`, `auth.issuer`, `auth.jwksURL` | External identity in hosted mode | Set the Studio browser origin and the Keycloak base, issuer and signing-key URLs. The development Studio origin is `http://localhost:4200`. |
 | `consumer.provisioning` | Hosted Auth | Set `enabled=true`, `adminURL`, `clientID`, `existingSecret` and its `secretKey`. Auth uses the provisioner for organization membership and service accounts. See [authentication](authentication.md). |
@@ -28,6 +30,7 @@ A default Secret name tells a workload where to read its credentials. Create the
 
 | Feature | Chart default | When to change it |
 | --- | --- | --- |
+| Teams per organization | `organizationLimits.maxTeams=5` | Set a positive integer to change the limit for each organization, including its General team. See [teams per organization](../charts/runloom/README.md#teams-per-organization). |
 | Database setup hook | `databaseSetup.enabled=false` | Enable it to provision service-owned databases on an existing server before install or upgrade. Provide `databaseSetup.existingSecret` and the per-owner password keys. See the [hook prerequisites](../charts/runloom/README.md#database-provisioning-hook). |
 | Assistant | `assistant.enabled=true`, `assistant.provider=disabled` | An enabled Assistant service needs its own `databaseSecret` and `databaseURLKey`. To enable model calls, configure its provider, endpoint, model and provider credentials separately from the worker. |
 | Workflow AI nodes | `llm.defaultModel` and `llm.existingSecret` empty | Set the endpoint and model for workflows using AI nodes. Reference a provider Secret when authentication is required. Supply `llm.pricingConfigMap` for a custom pricing catalogue. |

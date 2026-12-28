@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 
 	yaml "gopkg.in/yaml.v3"
+
+	"github.com/itsneel/runloom/sdk/go-storage/mongodb"
 )
 
 // A startup snapshot: configuration changes require a restart, not a mid-run reload.
@@ -19,14 +21,15 @@ var mounted atomic.Pointer[map[string]string]
 
 var allowed = strings.Fields(`TEMPORAL_ADDRESS TEMPORAL_NAMESPACE RUNLOOM_TASK_QUEUE
 RUNLOOM_TELEMETRY_ENDPOINT RUNLOOM_DATA_DIR RUNLOOM_API_ADDRESS RUNLOOM_API_PORT ` +
-	`RUNLOOM_DATABASE_DRIVER
+	`RUNLOOM_DATABASE_DRIVER RUNLOOM_MONGODB_MAX_POOL_SIZE
+RUNLOOM_MONGODB_MAX_IDLE_TIME_SECONDS
 RUNLOOM_DATABASE_NAME RUNLOOM_DATABASE_URL_FILE RUNLOOM_WORKER_HEALTH_ADDRESS
 RUNLOOM_OIDC_URL RUNLOOM_OIDC_ISSUER RUNLOOM_OIDC_JWKS_URL RUNLOOM_OIDC_CLIENT_ID
 RUNLOOM_OIDC_REALM RUNLOOM_GOOGLE_LOGIN_ENABLED RUNLOOM_EXECUTION_AUDIENCE
 RUNLOOM_OIDC_REQUIRED_ACR RUNLOOM_OIDC_MAX_AUTH_AGE RUNLOOM_SENSITIVE_RUN_ROLES
 RUNLOOM_KEYCLOAK_ADMIN_URL RUNLOOM_KEYCLOAK_PROVISIONER_CLIENT_ID
 RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE RUNLOOM_SECRETS_KEY_FILE
-RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM
+RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM RUNLOOM_MAX_TEAMS_PER_ORGANIZATION
 RUNLOOM_LLM_BASE_URL RUNLOOM_LLM_DEFAULT_MODEL RUNLOOM_LLM_PROVIDER
 RUNLOOM_LLM_API_KEY_FILE RUNLOOM_LLM_PRICING_FILE RUNLOOM_SMTP_HOST
 RUNLOOM_STUDIO_PUBLIC_URL RUNLOOM_SMTP_PORT RUNLOOM_SMTP_FROM RUNLOOM_SMTP_TLS ` +
@@ -45,6 +48,11 @@ func Initialize() error {
 	path := os.Getenv("RUNLOOM_CONFIG_FILE")
 	if path == "" {
 		mounted.Store(nil)
+		if err := mongodb.Validate(
+			os.Getenv(mongodb.MaxPoolSizeKey), os.Getenv(mongodb.MaxIdleTimeKey),
+		); err != nil {
+			return err
+		}
 		return validateTeamLimits(os.Getenv)
 	}
 	values := map[string]string{}
@@ -72,6 +80,11 @@ func Initialize() error {
 		return errors.New("database configuration requires RUNLOOM_DATABASE_URL_FILE")
 	}
 	if err := validateTeamLimits(func(key string) string { return values[key] }); err != nil {
+		return err
+	}
+	if err := mongodb.Validate(
+		values[mongodb.MaxPoolSizeKey], values[mongodb.MaxIdleTimeKey],
+	); err != nil {
 		return err
 	}
 	mounted.Store(&values)
@@ -124,7 +137,10 @@ func Value(name string) string {
 }
 
 func validateTeamLimits(value func(string) string) error {
-	for _, key := range []string{"RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM"} {
+	for _, key := range []string{
+		"RUNLOOM_MAX_SERVICE_ACCOUNTS_PER_TEAM",
+		"RUNLOOM_MAX_TEAMS_PER_ORGANIZATION",
+	} {
 		if _, err := parseTeamLimit(key, value(key)); err != nil {
 			return err
 		}
@@ -136,6 +152,9 @@ func TeamLimit(key string) (int, error) { return parseTeamLimit(key, Value(key))
 
 func parseTeamLimit(key, value string) (int, error) {
 	if value == "" {
+		if key == "RUNLOOM_MAX_TEAMS_PER_ORGANIZATION" {
+			return 5, nil
+		}
 		return 512, nil
 	}
 	limit, err := strconv.Atoi(value)

@@ -28,15 +28,32 @@ func Open(ctx context.Context, driver, url, databaseName, dataDir string) (Backe
 	}
 }
 
+// TeamOpener uses the same application database for both API and internal team views.
+func TeamOpener(
+	root Backend, driver, url, databaseName, dataDir string,
+) func(context.Context, string) (Backend, error) {
+	if m, ok := root.(*MongoStore); ok {
+		return func(ctx context.Context, team string) (Backend, error) {
+			prefix, err := teamPrefix(team)
+			if err != nil {
+				return nil, err
+			}
+			return bindMongo(ctx, m.database, prefix+"_")
+		}
+	}
+	return func(ctx context.Context, team string) (Backend, error) {
+		return OpenTeam(ctx, driver, url, databaseName, dataDir, team)
+	}
+}
+
 func OpenTeam(
 	ctx context.Context,
 	driver, url, databaseName, dataDir, team string,
 ) (Backend, error) {
-	id, err := uuid.Parse(team)
-	if err != nil || id.String() != team {
-		return nil, fmt.Errorf("invalid team identifier")
+	prefix, err := teamPrefix(team)
+	if err != nil {
+		return nil, err
 	}
-	prefix := "runloom_team_" + strings.ReplaceAll(team, "-", "")
 	switch strings.ToLower(driver) {
 	case "postgres", "postgresql":
 		return NewPostgresTeam(ctx, url, prefix)
@@ -47,4 +64,12 @@ func OpenTeam(
 	default:
 		return nil, fmt.Errorf("invalid database driver")
 	}
+}
+
+func teamPrefix(team string) (string, error) {
+	id, err := uuid.Parse(team)
+	if err != nil || id.String() != team {
+		return "", fmt.Errorf("invalid team identifier")
+	}
+	return "runloom_team_" + strings.ReplaceAll(team, "-", ""), nil
 }

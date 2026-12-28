@@ -73,16 +73,13 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 		}
 	}
 	directory := remoteDirectory(peers["auth"], nil)
-	rawOpen := func(ctx context.Context, team string) (store.Backend, error) {
-		return store.OpenTeam(
-			ctx,
-			cfg.DatabaseDriver,
-			cfg.DatabaseURL,
-			cfg.DatabaseName,
-			cfg.DataDir,
-			team,
-		)
-	}
+	rawOpen := store.TeamOpener(
+		local,
+		cfg.DatabaseDriver,
+		cfg.DatabaseURL,
+		cfg.DatabaseName,
+		cfg.DataDir,
+	)
 	pool := store.NewTeamPool(16, rawOpen)
 	cleanups = append(cleanups, func() { _ = pool.Close(context.Background()) })
 	open := func(ctx context.Context, team string) (store.View, error) {
