@@ -1,5 +1,10 @@
 {{- $rotation := .Values.workflowSecrets.rotation | default dict }}
 {{- $external := .Values.workflowSecrets.externalSecret | default dict }}
+{{- $current := include "runloom.workflowSecret" . }}
+{{- $previous := include "runloom.workflowKeyring" . }}
+{{- if and $external.rotated (not .Values.executionSecurity.existingKeyringSecret) (ne .Values.executionSecurity.keyringSecretKey "keyring.json") }}
+{{- fail "the generated keyring requires keyringSecretKey=keyring.json" }}
+{{- end }}
 {{- $lockName := printf "%s-recovery-lock" .Release.Name }}
 {{- $lock := dict }}
 {{- if and .Release.IsUpgrade (or $rotation.enabled $external.enabled) }}
@@ -12,23 +17,20 @@
 {{- if or (not $completed) (empty $completed.status.succeeded) }}
 {{- fail "provider rotation has not verified the vault yet" }}
 {{- end }}
-{{- if or (ne $external.targetName $promoted) (ne $lock.destination (sha256sum (toJson (append $source $external.remoteRef)))) (ne .Values.executionSecurity.existingKeyringSecret (printf "%s-ring" $promoted)) (ne .Values.executionSecurity.keyringSecretKey "keyring.json") }}
+{{- if or (ne $current $promoted) (ne $lock.destination (sha256sum (toJson (append $source $external.remoteRef)))) (ne $previous (printf "%s-ring" $promoted)) (ne .Values.executionSecurity.keyringSecretKey "keyring.json") }}
 {{- fail "finalize rotation with the verified provider reference, target and execution keyring" }}
 {{- end }}
 {{- end }}
 {{- if $rotation.enabled }}
 {{- $db := .Values.splitServices.databases.workflows }}
-{{- $old := include "runloom.workflowSecret" . }}
-{{- $target := required "rotation.targetName must be a fresh Secret name" $rotation.targetName }}
+{{- $target := include "runloom.providerTarget" (dict "root" . "source" $rotation) }}
 {{- $ring := printf "%s-ring" $target }}
 {{- $job := printf "%s-rotate" $target }}
-{{- $previous := .Values.executionSecurity.existingKeyringSecret }}
 {{- if not $external.enabled }}{{ fail "rotation requires workflowSecrets.externalSecret.enabled" }}{{ end }}
-{{- if empty (trim $rotation.backupRef) }}{{ fail "rotation requires a verified backupRef" }}{{ end }}
 {{- if or (empty (trim $rotation.remoteRef.key)) (and (eq $rotation.remoteRef.key $external.remoteRef.key) (eq $rotation.remoteRef.property $external.remoteRef.property)) }}
 {{- fail "rotation requires a separate provider key or property" }}
 {{- end }}
-{{- if or (has $target (list $old $previous $db.existingSecret (printf "%s-workflow-key" (include "runloom.fullname" .)))) (has $ring (list $old $previous $db.existingSecret)) }}
+{{- if or (has $target (list $current $previous $db.existingSecret (printf "%s-workflow-key" (include "runloom.fullname" .)))) (has $ring (list $current $previous $db.existingSecret)) }}
 {{- fail "rotation requires unused target and keyring names" }}
 {{- end }}
 {{- $destination := sha256sum (toJson (append $source $rotation.remoteRef)) }}
@@ -48,13 +50,13 @@
 {{- range $v := $live.spec.template.spec.volumes }}
 {{- if $v.secret }}{{- $_ := set $mounts $v.name $v.secret.secretName }}{{- end }}
 {{- end }}
-{{- if or (ne (get $mounts "workflow-secrets") $old) (ne (get $mounts "payload-keyring") $previous) }}
+{{- if or (ne (get $mounts "workflow-secrets") $current) (ne (get $mounts "payload-keyring") $previous) }}
 {{- fail "preserve the deployed vault and execution keyring references during rotation" }}
 {{- end }}
 {{- end }}
 {{- $policy := (.Values.operator | default dict).recovery | default dict }}
 {{- if and $policy.enabled $policy.vaultRotation }}{{ fail "disable CLI vault recovery during provider rotation" }}{{ end }}
-{{- $mounts := list (dict "file" "old" "secret" $old "key" .Values.workflowSecrets.secretKey) (dict "file" "new" "secret" $target "key" .Values.workflowSecrets.secretKey) (dict "file" "db" "secret" $db.existingSecret "key" $db.secretKey) }}
+{{- $mounts := list (dict "file" "old" "secret" $current "key" .Values.workflowSecrets.secretKey) (dict "file" "new" "secret" $target "key" .Values.workflowSecrets.secretKey) (dict "file" "db" "secret" $db.existingSecret "key" $db.secretKey) }}
 {{- if $previous }}
 {{- $mounts = append $mounts (dict "file" "previous" "secret" $previous "key" .Values.executionSecurity.keyringSecretKey) }}
 {{- end }}
@@ -74,7 +76,9 @@ metadata:
 immutable: true
 data:
   id: {{ printf "provider-%s" $target | quote }}
-  backup: {{ $rotation.backupRef | quote }}
+  {{- with ($rotation.backupRef | default "" | trim) }}
+  backup: {{ . | quote }}
+  {{- end }}
   inputs: {{ $inputs | quote }}
   destination: {{ $destination | quote }}
 ---

@@ -389,6 +389,7 @@
         "externalSecret": {
           "type": "object",
           "properties": {
+            "rotated": {"type": "boolean"},
             "enabled": {
               "type": "boolean"
             },

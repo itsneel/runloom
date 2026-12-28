@@ -196,9 +196,8 @@ test('provider rotation gates all writers on the verified keyring', () => {
   assert.ok(docs.some((d) => d.includes('resourceNames: ["vault-v2-ring"]')));
 });
 
-test('provider rotation rejects missing backup, aliasing and invalid references', () => {
+test('provider rotation rejects aliasing and invalid references', () => {
   for (const override of [
-    'workflowSecrets.rotation.backupRef=',
     'workflowSecrets.rotation.remoteRef.key=keys/old',
     'workflowSecrets.rotation.remoteRef.key=',
     'workflowSecrets.externalSecret.enabled=false',
@@ -227,4 +226,77 @@ test('finalization keeps the verified keyring and provider target without a migr
   assert.ok(!rendered.includes('rotate-external'));
   assert.match(rendered, /kind: ExternalSecret\s+metadata:\s+name: vault-v2\s/);
   assert.match(rendered, /secretName: vault-v2-ring/);
+});
+
+const generated = [
+  'workflowSecrets.externalSecret.enabled=true',
+  'workflowSecrets.externalSecret.secretStoreRef.name=store',
+  'workflowSecrets.externalSecret.remoteRef.key=keys/old',
+  'workflowSecrets.rotation.enabled=true',
+  'workflowSecrets.rotation.remoteRef.key=keys/new',
+].flatMap((v) => ['--set', v]);
+
+function target(manifest) {
+  const name = manifest.match(/--target=([a-z0-9-]+)"/)?.[1];
+  assert.ok(name && name.length <= 50);
+  return name;
+}
+
+test('generated targets are stable on retries and shared by all rotation resources', () => {
+  const manifest = render(generated);
+  const name = target(manifest);
+  assert.doesNotMatch(manifest, /^  backup:/m);
+  assert.ok(manifest.includes('name: ' + name + '-rotate'));
+  assert.ok(manifest.includes('name: "' + name + '"'));
+  assert.ok(manifest.includes('id: "provider-' + name + '"'));
+  assert.ok(manifest.includes('runloom.io/vault-rotation: "' + name + '"'));
+  verifyMounts(manifest, name);
+  assert.ok(manifest.includes('secretName: ' + name + '-ring'));
+  assert.equal(target(render([...generated, '--is-upgrade'])), name);
+  const recorded = render([...generated, '--set', 'workflowSecrets.rotation.backupRef=backup-7']);
+  assert.equal(target(recorded), name);
+  assert.match(recorded, /backup: "backup-7"/);
+  for (const change of [
+    'workflowSecrets.rotation.remoteRef.key=keys/another',
+    'workflowSecrets.rotation.remoteRef.property=another',
+    'workflowSecrets.externalSecret.secretStoreRef.name=other',
+  ]) {
+    assert.notEqual(target(render([...generated, '--set', change])), name);
+  }
+});
+
+test('promoting an automatic target preserves both mounts across the next rotation', () => {
+  const name = target(render(generated));
+  const promoted = [
+    ...generated,
+    '--set',
+    'workflowSecrets.rotation.enabled=false',
+    '--set',
+    'workflowSecrets.externalSecret.rotated=true,workflowSecrets.externalSecret.remoteRef.key=keys/new',
+  ];
+  const final = render(promoted);
+  verifyMounts(final, name);
+  assert.ok(final.includes('secretName: ' + name + '-ring'));
+  assert.ok(final.includes('RUNLOOM_PAYLOAD_KEYRING_FILE'));
+  assert.ok(!final.includes('rotate-external'));
+  const again = render([
+    ...promoted,
+    '--set',
+    'workflowSecrets.rotation.enabled=true,workflowSecrets.rotation.remoteRef.key=keys/third',
+  ]);
+  assert.notEqual(target(again), name);
+  assert.ok(again.includes('name: "' + name + '-ring"'));
+  assert.ok(again.includes('--previous=true'));
+});
+
+test('workstation recovery can still stage explicit execution keys after a provider rotation', () => {
+  const staged = render([
+    ...generated,
+    '--set',
+    'workflowSecrets.rotation.enabled=false,workflowSecrets.externalSecret.rotated=true',
+    '--set',
+    'executionSecurity.existingKeyringSecret=manual-stage,executionSecurity.keyringSecretKey=stage.json',
+  ]);
+  assert.match(staged, /secretName: manual-stage/);
+  assert.match(staged, /key: "stage.json"/);
 });

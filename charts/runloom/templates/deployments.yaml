@@ -12,11 +12,11 @@
 {{- $vault := and (has $component (list "workflows" "worker")) (include "runloom.workflowSecret" $) }}
 {{- $rotation := $.Values.workflowSecrets.rotation | default dict }}
 {{- $rotating := and $vault $rotation.enabled }}
-{{- $ring := $.Values.executionSecurity.existingKeyringSecret }}
+{{- $ring := include "runloom.workflowKeyring" $ }}
 {{- $ringKey := $.Values.executionSecurity.keyringSecretKey }}
 {{- if $rotating }}
-{{- $vault = $rotation.targetName }}
-{{- $ring = printf "%s-ring" $rotation.targetName }}
+{{- $vault = include "runloom.providerTarget" (dict "root" $ "source" $rotation) }}
+{{- $ring = printf "%s-ring" $vault }}
 {{- $ringKey = "keyring.json" }}
 {{- end }}
 {{- $provisioner := and $.Values.consumer.provisioning.enabled (eq $component "auth") }}
@@ -63,7 +63,7 @@ spec:
         {{- include "runloom.labels" $ | nindent 8 }}
         app.kubernetes.io/component: {{ $deployment }}
         {{- if $rotating }}
-        runloom.io/vault-rotation: {{ $rotation.targetName | quote }}
+        runloom.io/vault-rotation: {{ $vault | quote }}
         {{- end }}
         {{- if and (has $component (list "workflows" "worker")) $.Values.fileOperations.azureWorkloadIdentity }}
         azure.workload.identity/use: "true"

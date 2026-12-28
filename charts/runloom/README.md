@@ -229,9 +229,10 @@ The Helm connectivity test runs `/runloom-gateway healthcheck <UI health URL>`. 
 | `consumer.provisioning` | Keycloak provisioner endpoint/client and existing Secret, mounted only into Auth |
 | `workflowSecrets.existingSecret` | Existing Kubernetes Secret holding the persistent 32-byte vault encryption key; takes precedence over development auto-generation |
 | `workflowSecrets.secretKey` | Data key within that Secret; defaults to `encryption-key` |
-| `workflowSecrets.rotation` | One-time provider rotation, disabled by default. Supply a fresh targetName, remoteRef and verified backupRef. Follow the [rotation procedure](../../docs/helm-values.md#rotate-a-provider-managed-workflow-key). |
+| `workflowSecrets.rotation` | One-time provider rotation, disabled by default. Supply the new `remoteRef`. Helm generates `targetName` by default. The tracking field `backupRef` is optional. Follow the [rotation procedure](../../docs/helm-values.md#rotate-a-provider-managed-workflow-key). |
 | `workflowSecrets.externalSecret.enabled` | Create an External Secrets Operator `ExternalSecret` instead of a generated or existing Secret reference |
 | `workflowSecrets.externalSecret.secretStoreRef` | Existing `SecretStore` or `ClusterSecretStore`; provider authentication stays in the operator |
+| `workflowSecrets.externalSecret.rotated` | Set to `true` when promoting a verified rotation so Helm derives the target and execution keyring names. |
 | `workflowSecrets.externalSecret.remoteRef` | Provider key/property and explicit `Base64` or `None` decoding |
 | `temporal.address/namespace/taskQueue` | External frontend address, namespace and shared task queue |
 | `llm.existingSecret/secretKey` | Optional provider API key file, mounted into worker only |

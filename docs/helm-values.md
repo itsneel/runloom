@@ -63,16 +63,14 @@ Before upgrading, inventory existing private calls. Pause dispatch during a mixe
 
 Use this procedure for an existing Runloom installation with External Secrets Operator (ESO) serving `external-secrets.io/v1`, a configured store, and a populated PostgreSQL database or MongoDB replica set. It changes the vault key for **all teams** and rotates execution encryption. The Job has no cloud write permissions and does not reset user passwords. Keep both provider values unchanged throughout the procedure.
 
-1. Reserve downtime. Restrict traffic, stop outside writers and suspend automatic rollbacks, concurrent releases and reconciliation. Keep at least one replica configured for Workflows, worker and any dedicated webhook worker. Back up the database, current vault key and execution keyring separately and verify restoration. The chart records a non-sensitive backup reference. It cannot check a cloud snapshot.
-2. Generate a fresh random 32-byte value in your trusted key management environment. Store it under a **new** provider key or JSON property readable by the existing ESO store. Use Base64 encoding unless your provider returns raw bytes. Keep key material out of Git, logs and Helm values. Use a new Kubernetes target name for every rotation.
+1. Reserve downtime. Restrict traffic, stop outside writers and suspend automatic rollbacks, concurrent releases and reconciliation. Keep at least one replica configured for Workflows, worker and any dedicated webhook worker. Back up the database, current vault key and execution keyring separately and verify restoration. You can record a non-sensitive snapshot identifier with `workflowSecrets.rotation.backupRef`. This field is optional. Runloom cannot check a cloud snapshot.
+2. Generate a fresh random 32-byte value in your trusted key management environment. Store it under a **new** provider key or JSON property readable by the existing ESO store. Use Base64 encoding unless your provider returns raw bytes. Keep key material out of Git, logs and Helm values. Helm derives a stable Kubernetes Secret name from the release, namespace, store and new provider key or property. Retries use the same name. Supply `workflowSecrets.rotation.targetName` only to override it.
 3. Use the matching chart and operator image. From a trusted administration environment with access to upgrade this release, apply the following overlay as `rotate.yaml` alongside the complete current installation values. Preserve the existing provider reference, target and execution keyring. Use a connected Helm upgrade. Offline rendering skips live checks for stale targets, deployed mounts and completion. Never use automatic rollback for this operation.
 
 ```yaml
 workflowSecrets:
   rotation:
     enabled: true
-    backupRef: verified-snapshot-042
-    targetName: runloom-vault-v2
     remoteRef:
       key: runloom/vault-v2
       decodingStrategy: Base64
@@ -83,12 +81,14 @@ Set `KUBE_CONTEXT` to the verified cluster context. Replace the example namespac
 ```sh
 helm upgrade runloom ./runloom-release.tgz --kube-context "$KUBE_CONTEXT" -n runloom \
   -f installation.yaml -f rotate.yaml --wait --wait-for-jobs --timeout 70m
-kubectl --context "$KUBE_CONTEXT" -n runloom logs job/runloom-vault-v2-rotate
+rotation_id=$(kubectl --context "$KUBE_CONTEXT" -n runloom get configmap runloom-recovery-lock -o jsonpath='{.data.id}')
+target=${rotation_id#provider-}
+kubectl --context "$KUBE_CONTEXT" -n runloom logs "job/${target}-rotate"
 kubectl --context "$KUBE_CONTEXT" -n runloom get externalsecret,deployments
 ```
 
-4. Expect the new ESO target to be ready. Workflows and workers restart using the Recreate strategy. Pending pods can report a missing `keyring.json` while the operator waits for the old pods to exit. The Job checks the data, migrates it and verifies zero remaining fields before it releases the pods. Confirm the same positive field count in all three phases, `mode=verify` with `remaining=0`, healthy replicas, working secret resolution and historical reads. Securely back up the new immutable `runloom-vault-v2-ring` Secret, which retains previous execution keys for history.
-5. Finalize by merging the following settings into `installation.yaml`. Preserve the store configuration and copy the exact new provider reference, including any property and decoding strategy. Remove the rotation overlay. Keep the target and keyring names in every subsequent deployment.
+4. Expect the new ESO target to be ready. Workflows and workers restart using the Recreate strategy. Pending pods can report a missing `keyring.json` while the operator waits for the old pods to exit. The Job checks the data, migrates it and verifies zero remaining fields before it releases the pods. Confirm the same positive field count in all three phases, `mode=verify` with `remaining=0`, healthy replicas, working secret resolution and historical reads. The Helm release notes show the generated names. Securely back up the new immutable `${target}-ring` Secret, which retains previous execution keys for history.
+5. Finalize by merging the following settings into `installation.yaml`. Preserve the store configuration and copy the exact new provider reference, including any property and decoding strategy. Remove the rotation overlay. Keep `externalSecret.rotated: true` in subsequent deployments to derive the same Secret and keyring names. Clear any old `externalSecret.targetName` and `executionSecurity.existingKeyringSecret` overrides, and use the default `keyringSecretKey` of `keyring.json`. If you explicitly chose a rotation target, set `externalSecret.targetName` to that exact name instead.
 
 ```yaml
 workflowSecrets:
@@ -96,13 +96,10 @@ workflowSecrets:
     enabled: false
   externalSecret:
     enabled: true
-    targetName: runloom-vault-v2
+    rotated: true
     remoteRef:
       key: runloom/vault-v2
       decodingStrategy: Base64
-executionSecurity:
-  existingKeyringSecret: runloom-vault-v2-ring
-  keyringSecretKey: keyring.json
 ```
 
 ```sh
@@ -114,7 +111,7 @@ Confirm the workloads are ready and reopen access. Finalization removes the Job,
 
 **If verification fails**, keep traffic restricted and the rotation enabled. Preserve the failed Job logs, both provider keys and the keyring Secret. Investigate missing provider data, invalid or identical keys, an empty database, active writers or inconsistent records. If the failure is transient, remove only the failed Job and repeat the same upgrade with unchanged key material. A retry can resume a partially migrated database. A completed rotation is not repeated. Never switch only the Secret back. To recover from a failed migration that cannot resume, restore the database and its matching keys together while all writers are stopped.
 
-**If the new key was invalid before migration**, do not replace an immutable target under the same name. Verify the Job terminated with a key validation error, the new ring Secret has no data, no migration started and all original fields remain readable with the old key. Only under those conditions can you return to the last verified pre-rotation Helm revision while keeping traffic restricted. Start over using a corrected provider key and **fresh** target name. If any condition is uncertain, keep writers offline and reconcile the migration before changing references.
+**If the new key was invalid before migration**, do not replace an immutable target under the same name. Verify the Job terminated with a key validation error, the new ring Secret has no data, no migration started and all original fields remain readable with the old key. Only under those conditions can you return to the last verified pre-rotation Helm revision while keeping traffic restricted. Start over with a fresh provider reference so Helm generates a different target, or explicitly choose a fresh `rotation.targetName`. If any condition is uncertain, keep writers offline and reconcile the migration before changing references.
 
 ## Recovery
 

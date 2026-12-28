@@ -386,8 +386,8 @@ workflowSecrets:
   # One maintenance upgrade only. Keep the active externalSecret unchanged until verified.
   rotation:
     enabled: false
-    backupRef: "" # Non-sensitive reference to an independently verified backup.
-    targetName: "" # Fresh Kubernetes Secret name for this key, never reuse.
+    backupRef: "" # Optional reference to an independently verified backup.
+    targetName: "" # Optional override. Defaults to a stable name derived from the new provider reference.
     remoteRef:
       key: ""
       property: ""
@@ -396,7 +396,9 @@ workflowSecrets:
     # Requires an installed External Secrets Operator serving external-secrets.io/v1.
     # Mutually exclusive with existingSecret. No cloud credentials belong here.
     enabled: false
-    targetName: "" # Defaults to <chart-fullname>-workflow-key.
+    targetName: "" # Defaults to <chart-fullname>-workflow-key before the first rotation.
+    # Set rotated: true when promoting the verified remoteRef to reuse its generated target and keyring.
+    # rotated: true
     secretStoreRef:
       name: ""
       kind: ClusterSecretStore
