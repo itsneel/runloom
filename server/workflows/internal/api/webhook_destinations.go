@@ -173,6 +173,13 @@ func (s *Server) destinations(w http.ResponseWriter, r *http.Request) {
 		if d.Status == "" {
 			d.Status = "active"
 		}
+		// An MCP update can default an omitted status to active. A machine
+		// credential cannot supply fresh human verification for this transition.
+		if ok && t.Status != "active" && d.Status == "active" &&
+			ctx.Value(mcpIdentityKey{}) != nil && stepUpEnabled("webhooks") {
+			fail(403, "resume this destination in Studio with MFA")
+			return
+		}
 		if opts.Required && d.Unsigned {
 			fail(422, "signing required")
 			return

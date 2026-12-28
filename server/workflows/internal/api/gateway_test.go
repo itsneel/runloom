@@ -107,6 +107,52 @@ func TestGatewayTenantAndRoleBoundaries(t *testing.T) {
 		g.ServeHTTP(w, r)
 		return w
 	}
+	t.Run("step up before destination or configuration changes", func(t *testing.T) {
+		t.Setenv("RUNLOOM_STEP_UP_ACTIONS", "webhooks,secrets,connections,workflowPublishing")
+		team := "orgs/" + orgA + "/teams/" + teamA + "/"
+		for _, tc := range []struct{ method, path string }{
+			{"POST", "webhook-destinations"},
+			{"POST", "webhook-destinations/id/resume"},
+			{"POST", "%77ebhook-destinations/id/resume"},
+			{"POST", "webhook-destinations/id/rotate"},
+			{"POST", "webhook-destinations/id/test"},
+			{"PUT", "webhook-destinations/id"},
+			{"PUT", "webhook-destinations/revoke"},
+			{"POST", "webhook-deliveries"},
+			{"PUT", team + "secrets/key"},
+			{"PUT", team + "connections/id"},
+			{"POST", team + "storage-connections/id/test"},
+			{"POST", "definitions/one/publish"},
+		} {
+			w := call(tc.method, "/api/v1/studio/"+tc.path, "alice", teamA, "{}")
+			if w.Code != 403 || !strings.Contains(w.Body.String(), `"code":"mfa_required"`) {
+				t.Errorf("%s: expected MFA, got %d %s", tc.path, w.Code, w.Body.String())
+			}
+		}
+		emergency := call(
+			"POST",
+			"/api/v1/studio/webhook-destinations/id/revoke",
+			"alice",
+			teamA,
+			"",
+		)
+		if emergency.Code != 404 {
+			t.Errorf("emergency revoke should reach destination lookup, got %d", emergency.Code)
+		}
+		g.StepUpVerifier = users
+		defer func() { g.StepUpVerifier = nil }()
+		w := call("POST", "/api/v1/studio/webhook-destinations/id/resume", "alice", teamA, "")
+		if w.Code != 404 {
+			t.Errorf("verified request should reach destination lookup, got %d", w.Code)
+		}
+		g.StepUpVerifier = nil
+		for _, path := range []string{"definitions", "webhook-destinations", "webhook-deliveries"} {
+			w := call("GET", "/api/v1/studio/"+path, "alice", teamA, "")
+			if strings.Contains(w.Body.String(), "mfa_required") {
+				t.Errorf("%s: read requires step up", path)
+			}
+		}
+	})
 	definition := `{"schema_version":"1.0","id":"shared-name","name":"Example",` +
 		`"trigger":{"type":"manual"},"steps":[{"id":"echo","type":"activity",` +
 		`"activity":"runloom.echo"}],"output":{}}`

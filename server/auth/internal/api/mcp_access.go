@@ -89,6 +89,9 @@ func (g *Gateway) mcpEnable(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, &access.ValidationError{Message: "enabled is required"})
 		return
 	}
+	if *b.Enabled && !g.requireStepUp(w, r, "mcp") {
+		return
+	}
 	u := principal(r).ID
 	err := g.Directory.ChangeMCP(r.Context(), func(s *access.State) error {
 		key := team + "/" + u
@@ -118,6 +121,9 @@ func (g *Gateway) mcpEnable(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) mcpCreate(w http.ResponseWriter, r *http.Request) {
 	team, org, role, ok := g.mcpTeam(w, r)
 	if !ok {
+		return
+	}
+	if !g.requireStepUp(w, r, "mcp") {
 		return
 	}
 	var b struct {

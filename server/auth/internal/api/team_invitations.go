@@ -26,6 +26,9 @@ func (g *Gateway) teamCandidates(w http.ResponseWriter, r *http.Request) {
 }
 
 func (g *Gateway) addTeamMembers(w http.ResponseWriter, r *http.Request) {
+	if !g.requireStepUp(w, r, "roleManagement") {
+		return
+	}
 	var body struct {
 		Emails []string `json:"emails"`
 		Role   string   `json:"role"`

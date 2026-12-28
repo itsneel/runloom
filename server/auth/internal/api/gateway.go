@@ -23,6 +23,7 @@ type (
 	Gateway      struct {
 		Directory          *access.Directory
 		Verifier           access.Verifier
+		StepUpVerifier     access.Verifier
 		PlatformVerifier   access.Verifier
 		HasBootstrapRole   func(ctx context.Context, subject, studioClient string) (bool, error)
 		Config             access.Config
@@ -367,6 +368,9 @@ func (g *Gateway) members(w http.ResponseWriter, r *http.Request) {
 }
 
 func (g *Gateway) setMember(w http.ResponseWriter, r *http.Request) {
+	if !g.requireStepUp(w, r, "roleManagement") {
+		return
+	}
 	var b struct {
 		Email string `json:"email"`
 		Role  string `json:"role"`
@@ -392,6 +396,9 @@ func (g *Gateway) setMember(w http.ResponseWriter, r *http.Request) {
 }
 
 func (g *Gateway) removeMember(w http.ResponseWriter, r *http.Request) {
+	if !g.requireStepUp(w, r, "roleManagement") {
+		return
+	}
 	err := g.Directory.SetMember(
 		r.Context(),
 		principal(r),

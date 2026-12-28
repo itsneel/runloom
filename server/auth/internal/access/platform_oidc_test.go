@@ -56,16 +56,21 @@ func TestPlatformRequiresSignedMFAAndRecentAuthentication(t *testing.T) {
 	t.Setenv("RUNLOOM_PLATFORM_ALLOW_PASSWORD_ONLY", "true")
 	t.Setenv("RUNLOOM_PLATFORM_REQUIRED_ACR", "mfa")
 	t.Setenv("RUNLOOM_PLATFORM_MAX_AUTH_AGE", "15m")
-	verifier := NewPlatformOIDC(
-		t.Context(),
-		Config{Issuer: server.URL, JWKSURL: server.URL, ClientID: "runloom"},
-	)
+	client := Config{Issuer: server.URL, JWKSURL: server.URL, ClientID: "runloom"}
+	verifier := NewPlatformOIDC(t.Context(), client)
+	stepUp := NewStepUpOIDC(t.Context(), client)
+	t.Setenv("RUNLOOM_STEP_UP_MAX_AGE", "30s")
+	short := NewStepUpOIDC(t.Context(), client)
+	t.Setenv("RUNLOOM_STEP_UP_MAX_AGE", "0s")
+	invalid := NewStepUpOIDC(t.Context(), client)
 	for _, tc := range []struct {
 		name, acr string
 		age       time.Duration
 		valid     bool
 	}{
 		{"recent MFA", "mfa", time.Minute, true},
+		{"fresh MFA", "mfa", 5 * time.Second, true},
+		{"expired Studio verification", "mfa", 7 * time.Minute, true},
 		{"password only", "1", time.Minute, false},
 		{"SSO", "0", time.Minute, false},
 		{"missing time", "mfa", 0, false},
@@ -101,7 +106,19 @@ func TestPlatformRequiresSignedMFAAndRecentAuthentication(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = verifier.Verify(t.Context(), payload+"."+enc(signature))
+			raw := payload + "." + enc(signature)
+			for _, check := range []struct {
+				v      Verifier
+				window time.Duration
+			}{
+				{stepUp, 5 * time.Minute}, {short, 30 * time.Second}, {invalid, 0},
+			} {
+				_, verifyErr := check.v.Verify(t.Context(), raw)
+				if (verifyErr == nil) != (tc.valid && tc.age < check.window) {
+					t.Errorf("unexpected step up result for %v: %v", check.window, verifyErr)
+				}
+			}
+			_, err = verifier.Verify(t.Context(), raw)
 			if (err == nil) != tc.valid {
 				t.Fatalf("unexpected authentication result: %v", err)
 			}

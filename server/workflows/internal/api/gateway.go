@@ -45,6 +45,7 @@ type Gateway struct {
 	Base                      *Server
 	Directory                 *access.Directory
 	Verifier                  access.Verifier
+	StepUpVerifier            access.Verifier
 	PlatformVerifier          access.Verifier
 	Config                    access.Config
 	OpenTeam                  TeamOpener
@@ -382,6 +383,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/api/v1/studio/me" || r.URL.Path == "/api/v1/studio/orgs" ||
 		strings.HasPrefix(r.URL.Path, "/api/v1/studio/orgs/") {
+		if !g.allowStudioWrite(w, r, g.management) {
+			return
+		}
 		g.management.ServeHTTP(w, r)
 		return
 	}
@@ -451,6 +455,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	r.Header.Set("X-Runloom-Actor", u.ID)
 	if len(parts) == 3 && parts[0] == "definitions" && parts[2] == "node-attribution" {
 		r = r.WithContext(context.WithValue(r.Context(), attributionUsersKey{}, s.Users))
+	}
+	if !g.allowStudioWrite(w, r, t.server.mux) {
+		return
 	}
 	t.server.Handler().
 		ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), teamRoleKey{}, role)))

@@ -30,6 +30,8 @@ A default Secret name tells a workload where to read its credentials. Create the
 
 | Feature | Chart default | When to change it |
 | --- | --- | --- |
+| `security.mfa.requireOnLogin` | Off | Require a second factor for human logins to Studio and Review. [Prepare Keycloak first](authentication.md#login-and-sensitive-action-mfa). |
+| `security.mfa.stepUp` | Off, five-minute window | Set `enabled`, `maxAge` and [individual actions](authentication.md#login-and-sensitive-action-mfa) to require recent verification. Platform MFA stays mandatory. |
 | Teams per organization | `organizationLimits.maxTeams=5` | Set a positive integer to change the limit for each organization, including its General team. See [teams per organization](../charts/runloom/README.md#teams-per-organization). |
 | Database setup hook | `databaseSetup.enabled=false` | Enable it to provision service-owned databases on an existing server before install or upgrade. Provide `databaseSetup.existingSecret` and the per-owner password keys. See the [hook prerequisites](../charts/runloom/README.md#database-provisioning-hook). |
 | Assistant | `assistant.enabled=true`, `assistant.provider=disabled` | An enabled Assistant service needs its own `databaseSecret` and `databaseURLKey`. To enable model calls, configure its provider, endpoint, model and provider credentials separately from the worker. |

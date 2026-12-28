@@ -17,7 +17,15 @@ RUNLOOM_SECRETS_KEY_FILE: /var/run/runloom-workflow-secrets/encryption-key
 RUNLOOM_API_ADDRESS: "0.0.0.0:8080"
 RUNLOOM_EXECUTION_AUDIENCE: {{ $.Values.consumer.audience | quote }}
 RUNLOOM_OIDC_CLIENT_ID: {{ $.Values.auth.clientID | quote }}
-RUNLOOM_OIDC_REQUIRED_ACR: {{ $.Values.auth.requiredACR | quote }}
+{{ $loginACR := $.Values.auth.requiredACR -}}
+{{ if $.Values.security.mfa.requireOnLogin -}}
+{{ $mfaACR := default "2" $.Values.platformAccess.requiredACR -}}
+{{ if and $loginACR (ne $loginACR $mfaACR) -}}
+{{ fail "auth.requiredACR must match platformAccess.requiredACR when login MFA is enabled" -}}
+{{ end -}}
+{{ $loginACR = $mfaACR -}}
+{{ end -}}
+RUNLOOM_OIDC_REQUIRED_ACR: {{ $loginACR | quote }}
 RUNLOOM_OIDC_MAX_AUTH_AGE: {{ $.Values.auth.maxAuthAge | quote }}
 RUNLOOM_SENSITIVE_RUN_ROLES: {{ join "," $.Values.executionSecurity.sensitiveRunRoles | quote }}
 RUNLOOM_OIDC_REALM: {{ $.Values.auth.realm | quote }}

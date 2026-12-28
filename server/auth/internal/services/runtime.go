@@ -122,6 +122,7 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	gateway.SystemWorkflows = func(ctx context.Context, q api.SystemQuery, out any) error {
 		return workflows.call(ctx, "system-workflows", q, out)
 	}
+	gateway.StepUpVerifier = access.NewStepUpOIDC(ctx, oidc)
 	gateway.PlatformVerifier = access.NewPlatformOIDC(ctx, oidc)
 	if providerReady {
 		gateway.HasBootstrapRole = keycloak.HasPlatformBootstrapRole
