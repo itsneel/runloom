@@ -104,3 +104,81 @@ test('organization policy and provisioning use separate platform requests', asyn
     ['/api/v1/platform/organizations', { name: 'Acme', owner_email: 'owner@example.test' }, 'POST'],
   ]);
 });
+
+test('organization deletion checks the typed ID and reason and ignores duplicate submissions', async () => {
+  const calls = [],
+    results = [];
+  let finish,
+    closed = false,
+    allowed = true;
+  class PlatformApi {}
+  const api = {
+    deleteOrganization: (...args) => {
+      calls.push(args);
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    },
+  };
+  const { OrganizationDeletion } = loadTypeScript(
+    new URL(
+      '../src/app/features/platform/components/organization-deletion/organization-deletion.component.ts',
+      import.meta.url,
+    ),
+    {
+      modules: {
+        '@angular/core': {
+          Component: () => (target) => target,
+          Input: () => () => {},
+          Output: () => () => {},
+          EventEmitter: class {
+            emit(result) {
+              results.push(result.status);
+            }
+          },
+          signal: (value) =>
+            Object.assign(() => value, {
+              set: (next) => {
+                value = next;
+              },
+            }),
+          inject: (target) =>
+            target === PlatformApi ? api : { canDeleteOrganizations: () => allowed },
+        },
+        '@angular/forms': {},
+        '@runloom/studio-platform': {},
+        '../../../../core/api/platform-access.service': {},
+        '../../services/platform-api': { PlatformApi },
+      },
+    },
+  );
+  const editor = new OrganizationDeletion();
+  const dialog = {
+    showModal() {},
+    close() {
+      closed = true;
+    },
+  };
+  editor.organization = { id: 'tenant-1' };
+  editor.open(dialog);
+  editor.reason = '  Offboarding  ';
+  editor.confirmation = 'tenant-2';
+  await editor.submit(dialog);
+  assert.equal(calls.length, 0);
+  editor.confirmation = 'tenant-1';
+  allowed = false;
+  await editor.submit(dialog);
+  assert.equal(calls.length, 0);
+  allowed = true;
+  const first = editor.submit(dialog);
+  await editor.submit(dialog);
+  assert.deepEqual(calls, [['tenant-1', 'tenant-1', 'Offboarding']]);
+  finish({ status: 'pending' });
+  await first;
+  assert.equal(closed, true);
+  assert.deepEqual(results, ['pending']);
+  editor.open(dialog);
+  assert.equal(editor.valid(), false);
+  assert.equal(editor.confirmation, '');
+  assert.equal(editor.reason, '');
+});

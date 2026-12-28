@@ -31,6 +31,10 @@ type (
 		ConsumerProvider   consumer.Provider
 		OrganizationEvents func(context.Context, string) ([]access.Event, error)
 		PlatformHealth     func(context.Context) []ServiceStatus
+		PurgeOrganization  func(context.Context, access.OrganizationTarget) error
+		DeletionSweepDelay time.Duration
+		purges             map[string]context.CancelFunc
+		purgeTasks         sync.WaitGroup
 		SystemWorkflows    func(context.Context, SystemQuery, any) error
 		management         *http.ServeMux
 		mu                 sync.Mutex
@@ -137,8 +141,12 @@ func NewServiceGateway(
 
 func (g *Gateway) Close() {
 	g.mu.Lock()
-	defer g.mu.Unlock()
 	g.closed = true
+	for _, cancel := range g.purges {
+		cancel()
+	}
+	g.mu.Unlock()
+	g.purgeTasks.Wait()
 	for _, t := range g.teams {
 		_ = t.backend.Close(context.Background())
 	}

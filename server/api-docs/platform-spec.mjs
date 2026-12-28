@@ -36,6 +36,13 @@ export function platformSpec() {
     parent_id: string,
     child_count: { type: 'integer' },
     child_limit: childPolicy,
+    deletion_child_count: { type: 'integer', minimum: 0 },
+    can_delete: { type: 'boolean' },
+    deletion_pending: { type: 'boolean' },
+    deletion_running: {
+      type: 'boolean',
+      description: 'Cleanup is executing on the responding Auth instance.',
+    },
   });
   const member = object({
     id: string,
@@ -140,7 +147,12 @@ export function platformSpec() {
     'getPlatformIdentity',
     'Read own role and permissions',
     'any verified human',
-    object({ role, permissions: { type: 'array', items: string }, step_up_acr: string }),
+    object({
+      role,
+      permissions: { type: 'array', items: string },
+      step_up_acr: string,
+      organization_deletion_enabled: { type: 'boolean' },
+    }),
   );
   identity.description =
     'Any verified Studio user can discover their role. Before the first platform administrator exists, this sign-in lookup can grant and audit the first assignment for the authenticated subject with a direct runloom-bootstrap-platform-admin mapping on the Studio client. A step_up_acr response requests fresh multi-factor authentication before granting access. Permissions remain empty until verification. Later lookups use Runloom assignments only. Platform roles do not grant tenant-content access.';
@@ -227,6 +239,57 @@ export function platformSpec() {
           page(metadata),
           true,
         ),
+      },
+      '/organizations/{org}/deletion': {
+        post: {
+          operationId: 'deleteOrganization',
+          summary: 'Permanently remove an organization and its children or retry pending cleanup',
+          description:
+            'Requires platformAccess.organizationDeletionEnabled, platform_admin and recent MFA. The exact organization ID and an audit reason are required. Access is blocked before cleanup. Refresh the directory to check status. External objects, backups, platform audit and shared identities remain. Temporal removes execution history asynchronously.',
+          security: [{ platformBearer: [] }],
+          parameters: [
+            { name: 'org', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  ...object({
+                    confirm_id: { type: 'string', format: 'uuid' },
+                    reason: {
+                      type: 'string',
+                      minLength: 3,
+                      maxLength: 300,
+                      description: '3 to 300 UTF-8 bytes after trimming.',
+                    },
+                  }),
+                  required: ['confirm_id', 'reason'],
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Cleanup completed and any Temporal deletion submitted',
+              content: { 'application/json': { schema: object({ status: { const: 'deleted' } }) } },
+            },
+            202: {
+              description: 'Cleanup pending',
+              content: { 'application/json': { schema: object({ status: { const: 'pending' } }) } },
+            },
+            400: { description: 'Invalid confirmation, reason or target' },
+            401: { description: 'Verified human Studio token required' },
+            403: {
+              description: 'Deletion disabled, insufficient platform role or recent MFA required',
+            },
+            404: { description: 'Organization missing or deletion already completed' },
+            503: {
+              description:
+                'Directory or cleanup unavailable. Check pending status before retrying.',
+            },
+          },
+        },
       },
       '/organization-settings': {
         get: get(

@@ -57,7 +57,7 @@
   },
   "docs/platform-administration.md": {
     "destination": "content/imported/platform-administration.md",
-    "sha256": "f8679ea39f6409cc02197bbaf0b1563d58c9321301e297d6955bad812e052f04"
+    "sha256": "5b548ac6cc73fd45f907388b674d9f82d75c2f96c887d70ea77b6de216e39e11"
   },
   "docs/api.md": {
     "destination": "content/imported/api.md",
@@ -113,7 +113,7 @@
   },
   "server/auth/internal/api/platform.openapi.json": {
     "destination": "content/contracts/platform.json",
-    "sha256": "cdfc153496c2f54ad22688d017fd4bf0176a255384c43449e678d02dcc389392"
+    "sha256": "543c3eb01b66368a7cc94666675794d2cc2b58c260246bbb2dfb3366db6a038a"
   },
   "spec/workflow.schema.json": {
     "destination": "content/contracts/workflow.schema.json",
@@ -193,7 +193,7 @@
   },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "0d6fe8e9c64407bc8362942b015057c9a121cb7f45f1a0ad9ac74f69fc52db5c"
+    "sha256": "1beba4479154b512b7df3d6c11a744a5190736327c899aa4d7aa02cb16ca6333"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
@@ -213,7 +213,7 @@
   },
   "charts/runloom/values.yaml": {
     "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "f325ca9193b92718959bcc6000030b5dc6bc749487627e46aa784fb11926e420"
+    "sha256": "0f062b5ad421d5ee6b2dc8c64f44fc863a69253cfb141e0b18ff7d865f21d814"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
@@ -237,7 +237,7 @@
   },
   "server/api-docs/platform-spec.mjs": {
     "destination": "content/sources/server/api-docs/platform-spec.mjs",
-    "sha256": "8429fdf2ad592e501bbd3e481c5458f5c868c282aa4b7340b9ca86e6872586f6"
+    "sha256": "fa7f67a13cf0a46ec42f5678b9ef387ae4841ca04fc36b64e9c709b88c767fa2"
   },
   "server/api-docs/studio/paths/organizations.json": {
     "destination": "content/sources/server/api-docs/studio/paths/organizations.json",
@@ -261,7 +261,7 @@
   },
   "server/workflows/internal/api/gateway.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway.go",
-    "sha256": "384329d114af917f688b392d563dd245bb3392615328b39abcb2a19a786b3f86"
+    "sha256": "3d920928c1ff15f76acc3aa8c78571ffff0fe34f6231e3c8cba297fce6ab2433"
   },
   "server/auth/internal/api/service_accounts.go": {
     "destination": "content/sources/server/auth/internal/api/service_accounts.go",

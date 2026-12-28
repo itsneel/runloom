@@ -18,9 +18,10 @@ func (k *KeycloakDirectory) load(
 	if err != nil {
 		return base, nil, err
 	}
+	base.indexNativeOrganizations(native)
 	base.Orgs = map[string]Organization{}
 	for id, o := range native {
-		if !o.Enabled {
+		if !o.Enabled || base.deleting(id) {
 			continue
 		}
 		members, err := k.members(ctx, o.ID)
@@ -206,6 +207,62 @@ func (k *KeycloakDirectory) save(
 			); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+func (s *State) indexNativeOrganizations(native map[string]nativeOrganization) {
+	s.native = native
+	s.nativeChildren = make(map[string][]string)
+	for id, o := range native {
+		if parent := attribute(o, "runloom.parent_id"); parent != "" {
+			s.nativeChildren[parent] = append(s.nativeChildren[parent], id)
+		}
+	}
+	for _, children := range s.nativeChildren {
+		sort.Strings(children)
+	}
+}
+
+// Listing a realm organization does not establish Runloom ownership. Both
+// markers written by save must match, including on disabled descendants.
+func (o nativeOrganization) managedByRunloom(id string) bool {
+	ids := o.Attributes["runloom.id"]
+	return id != "" && len(ids) == 1 && ids[0] == id && o.Alias == "runloom-"+id &&
+		o.ID != "" && o.ID != "." && o.ID != ".." && !strings.ContainsAny(o.ID, "/\\")
+}
+
+func (k *KeycloakDirectory) deleteOrganizations(
+	ctx context.Context, job OrganizationDeletion, native map[string]nativeOrganization,
+) error {
+	for id, org := range native {
+		for _, target := range job.Organizations {
+			if target.ID == id || target.ProviderID == org.ID {
+				if target.ID != id || target.ProviderID != org.ID || !org.managedByRunloom(id) {
+					return ErrForbidden
+				}
+			}
+		}
+		if !job.includes(id, "") && job.includes(attribute(org, "runloom.parent_id"), "") {
+			return fmt.Errorf("organization hierarchy changed during deletion")
+		}
+	}
+	for i := len(job.Organizations) - 1; i >= 0; i-- {
+		target := job.Organizations[i]
+		current, found := native[target.ID]
+		if !found {
+			continue // A previous attempt already deleted this child.
+		}
+		id := current.ID
+		if _, err := k.call(
+			ctx,
+			"DELETE",
+			"/organizations/"+url.PathEscape(id),
+			nil,
+			nil,
+		); err != nil {
+			return err
 		}
 	}
 	return nil

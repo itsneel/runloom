@@ -126,3 +126,53 @@ func TestTeamIsolation(t *testing.T) {
 		})
 	}
 }
+
+func TestPurgeTeamIsolation(t *testing.T) {
+	for driver, env := range map[string]string{
+		"file":     "",
+		"postgres": "RUNLOOM_TEST_POSTGRES_URL",
+		"mongodb":  "RUNLOOM_TEST_MONGODB_URL",
+	} {
+		t.Run(driver, func(t *testing.T) {
+			ctx := t.Context()
+			url := os.Getenv(env)
+			if env != "" && url == "" {
+				t.Skip("disposable database not configured")
+			}
+			root := t.TempDir()
+			base, err := Open(ctx, driver, url, "runloom_team_test", root)
+			require.NoError(t, err)
+			defer func() { require.NoError(t, base.Close(ctx)) }()
+			open := TeamOpener(base, driver, url, "runloom_team_test", root)
+			team, other := uuid.NewString(), uuid.NewString()
+			for _, id := range []string{team, other} {
+				b, err := open(ctx, id)
+				require.NoError(t, err)
+				_, err = b.RecordRunStart(
+					RunRecord{
+						WorkflowID:     "run",
+						TemporalStatus: "running",
+						Input:          map[string]any{},
+					},
+				)
+				require.NoError(t, err)
+				require.NoError(t, b.Close(ctx))
+			}
+			require.Error(t, PurgeTeam(ctx, base, "../"))
+			for range 2 {
+				require.NoError(t, PurgeTeam(ctx, base, team))
+			}
+			for _, id := range []string{team, other} {
+				b, err := open(ctx, id)
+				require.NoError(t, err)
+				_, err = b.GetRun("run")
+				if id == team {
+					require.ErrorIs(t, err, ErrNotFound)
+				} else {
+					require.NoError(t, err)
+				}
+				require.NoError(t, b.Close(ctx))
+			}
+		})
+	}
+}

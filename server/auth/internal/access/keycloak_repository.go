@@ -14,8 +14,8 @@ import (
 )
 
 // Only product access bindings, audit, settings and a short operation lease are
-// durable here. Organization names, hierarchy, roles and native membership are
-// never written to the application database after migration.
+// durable here. A pending deletion temporarily pins names and resource IDs.
+// Native membership and roles are never persisted after migration.
 type keycloakRepository struct {
 	base      Repository
 	provider  *KeycloakDirectory
@@ -39,7 +39,8 @@ func projectionRevision(s State, revision int64) int64 {
 	raw, _ := json.Marshal(struct {
 		Revision int64
 		State    State
-	}{revision, s})
+		Native   map[string]nativeOrganization
+	}{revision, s, s.native})
 	hash := sha256.Sum256(raw)
 	return int64(binary.LittleEndian.Uint64(hash[:8]) & 0x7fffffffffffffff)
 }
@@ -211,16 +212,32 @@ func (r *keycloakRepository) Swap(ctx context.Context, revision int64, next Stat
 		}
 	}
 	for id := range current.Orgs {
-		if _, ok := next.Orgs[id]; !ok {
+		if _, ok := next.Orgs[id]; !ok && !next.deleting(id) {
 			return false, invalid(
 				"organization deletion requires an explicit operator lifecycle process",
 			)
 		}
 	}
+	// A pending deletion suppresses the provider projection immediately.
+	// Only the final transition may erase those exact native organizations.
+	for id, job := range current.Deletions {
+		if _, pending := next.Deletions[id]; !pending {
+			if err = r.provider.deleteOrganizations(ctx, job, native); err != nil {
+				return false, err
+			}
+		}
+	}
 	// No provider records are copied into durable application metadata.
+	next.native = nil
+	next.nativeChildren = nil
 	next.OrganizationBindings = base.OrganizationBindings
 	if next.OrganizationBindings == nil {
 		next.OrganizationBindings = map[string]OrganizationBinding{}
+	}
+	for id := range next.OrganizationBindings {
+		if next.deleting(id) {
+			delete(next.OrganizationBindings, id)
+		}
 	}
 	for id, b := range bindings(next) {
 		next.OrganizationBindings[id] = b

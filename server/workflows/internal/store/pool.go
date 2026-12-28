@@ -99,3 +99,22 @@ func (p *TeamPool) Close(ctx context.Context) error {
 	}
 	return first
 }
+
+// Evict releases the cached adapter before deleting team storage. A live
+// internal request must finish before Auth retries the purge.
+func (p *TeamPool) Evict(ctx context.Context, team string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	e := p.entries[team]
+	if e == nil {
+		return nil
+	}
+	if e.users != 0 {
+		return fmt.Errorf("team store still in use")
+	}
+	if err := e.backend.Close(ctx); err != nil {
+		return err
+	}
+	delete(p.entries, team)
+	return nil
+}

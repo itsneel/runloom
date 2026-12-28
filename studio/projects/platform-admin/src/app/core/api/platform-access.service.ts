@@ -4,6 +4,7 @@ import { AuthService } from '@runloom/studio-platform';
 
 export interface PlatformIdentity {
   role: string;
+  organization_deletion_enabled?: boolean;
   step_up_acr?: string;
   permissions: string[];
 }
@@ -36,6 +37,16 @@ export class PlatformAccess {
       prompt: 'login',
       acr: { essential: true, values: [acr] },
     });
+  }
+
+  public canDeleteOrganizations(): boolean {
+    const identity = this.identity();
+    return (
+      identity.role === 'platform_admin' &&
+      identity.organization_deletion_enabled === true &&
+      !identity.step_up_acr &&
+      this.can('platform.organizations.configure')
+    );
   }
 
   public can(permission: string): boolean {

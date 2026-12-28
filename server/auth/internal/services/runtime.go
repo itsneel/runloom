@@ -139,12 +139,23 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 			config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE") == "" {
 			return nil, fmt.Errorf("provisioner configuration incomplete")
 		}
-		gateway.ConsumerProvider = &consumer.Keycloak{
+		provider := &consumer.Keycloak{
 			BaseURL:    address,
 			Realm:      oidc.Realm,
 			ClientID:   config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_CLIENT_ID"),
 			SecretFile: config.Value("RUNLOOM_KEYCLOAK_PROVISIONER_SECRET_FILE"),
 			Audience:   audience,
+		}
+		gateway.ConsumerProvider = provider
+		directory.DeleteClient = provider.DeleteClient
+	}
+	if providerReady && config.Value("RUNLOOM_ORGANIZATION_DELETION_ENABLED") == "true" {
+		// Allow a complete reconciliation cycle on other replicas before
+		// sweeping away writes already in flight at the membership freeze.
+		gateway.DeletionSweepDelay = time.Minute
+		gateway.PurgeOrganization, err = organizationPurger(workflows)
+		if err != nil {
+			return nil, err
 		}
 	}
 	mux := http.NewServeMux()

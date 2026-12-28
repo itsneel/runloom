@@ -53,6 +53,7 @@ func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			state, err := h.Directory.Bind(r.Context(), user)
 			state.Secrets = nil
 			state.TeamInvitations = nil
+			state.Deletions = nil
 			if caller == "management" {
 				state.ServiceAccounts = nil
 			}
@@ -70,6 +71,7 @@ func (h *Internal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			state, _, err := h.Directory.Repo.Module(b.Scope).Read(r.Context())
 			state.Secrets = nil
 			state.TeamInvitations = nil
+			state.Deletions = nil
 			if caller == "management" {
 				state.ServiceAccounts = nil
 			}

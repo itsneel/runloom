@@ -293,6 +293,22 @@ func TestKeycloakOrganizationDirectoryLive(t *testing.T) {
 			require.NoError(t, err)
 			require.Empty(t, raw.Orgs)
 			require.Nil(t, raw.IdentityLease)
+
+			// Delete the test family, including children above the policy limit.
+			// An independent parent and its children must remain available.
+			job, err := d.BeginOrganizationDeletion(ctx, owner.ID, root, "Remove disposable family")
+			require.NoError(t, err)
+			require.Len(t, job.Organizations, 12)
+			require.NoError(t, d.FinishOrganizationDeletion(ctx, owner.ID, root))
+			after, err := k.organizations(ctx)
+			require.NoError(t, err)
+			for _, target := range job.Organizations {
+				require.NotContains(t, after, target.ID)
+			}
+			require.Contains(t, after, other)
+			for _, child := range hierarchy.Children {
+				require.Contains(t, after, child.ID)
+			}
 		})
 	}
 }

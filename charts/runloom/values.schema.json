@@ -574,6 +574,7 @@
     "platformAccess": {
       "type": "object", "additionalProperties": false,
       "properties": {
+        "organizationDeletionEnabled": {"type": "boolean"},
         "manageBrowserFlow": {"type": "boolean"},
         "requiredACR": {"type": "string"},
         "maxAuthAge": {"type": "string", "minLength": 2}

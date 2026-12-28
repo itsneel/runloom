@@ -25,6 +25,10 @@ type ServiceStatus struct {
 
 func (g *Gateway) registerPlatformRoutes() {
 	g.management.HandleFunc("GET /api/v1/platform/organizations", g.platformOrganizations)
+	g.management.HandleFunc(
+		"POST /api/v1/platform/organizations/{org}/deletion",
+		g.deleteOrganization,
+	)
 	g.management.HandleFunc("POST /api/v1/platform/organizations", g.provisionOrganization)
 	g.management.HandleFunc("GET /api/v1/platform/staff", g.platformStaff)
 	g.management.HandleFunc("PUT /api/v1/platform/staff", g.platformSetRole)
@@ -112,7 +116,11 @@ func (g *Gateway) platformMe(
 		}
 		role = s.PlatformRoles[user.ID]
 	}
-	writeJSON(w, 200, map[string]any{"role": role, "permissions": access.PlatformPermissions(role)})
+	identity := map[string]any{"role": role, "permissions": access.PlatformPermissions(role)}
+	if role == access.PlatformAdmin && g.PurgeOrganization != nil {
+		identity["organization_deletion_enabled"] = true
+	}
+	writeJSON(w, 200, identity)
 }
 
 func platformPage[T any](w http.ResponseWriter, r *http.Request, items []T) {
@@ -158,13 +166,17 @@ func (g *Gateway) platformOrganizations(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	type metadata struct {
-		ID         string                          `json:"id"`
-		Name       string                          `json:"name"`
-		Teams      int                             `json:"team_count"`
-		Members    int                             `json:"member_count"`
-		ParentID   string                          `json:"parent_id,omitempty"`
-		Children   int                             `json:"child_count"`
-		ChildLimit *access.OrganizationChildPolicy `json:"child_limit,omitempty"`
+		Descendants int                             `json:"deletion_child_count,omitempty"`
+		CanDelete   bool                            `json:"can_delete,omitempty"`
+		Pending     bool                            `json:"deletion_pending,omitempty"`
+		Running     bool                            `json:"deletion_running,omitempty"`
+		ID          string                          `json:"id"`
+		Name        string                          `json:"name"`
+		Teams       int                             `json:"team_count"`
+		Members     int                             `json:"member_count"`
+		ParentID    string                          `json:"parent_id,omitempty"`
+		Children    int                             `json:"child_count"`
+		ChildLimit  *access.OrganizationChildPolicy `json:"child_limit,omitempty"`
 	}
 	items := []metadata{}
 	counts := map[string]int{}
@@ -186,7 +198,31 @@ func (g *Gateway) platformOrganizations(w http.ResponseWriter, r *http.Request) 
 			policy, _ := access.ChildOrganizationPolicy(s, org.ID)
 			item.ChildLimit = &policy
 		}
+		if g.PurgeOrganization != nil && s.PlatformRoles[principal(r).ID] == access.PlatformAdmin {
+			item.Descendants, item.CanDelete = s.CanDeleteOrganization(org.ID)
+		}
 		items = append(items, item)
+	}
+	if s.PlatformRoles[principal(r).ID] == access.PlatformAdmin {
+		g.mu.Lock()
+		for id, job := range s.Deletions {
+			if len(job.Organizations) == 0 {
+				continue
+			}
+			items = append(
+				items,
+				metadata{
+					ID:          id,
+					Name:        job.Name,
+					Descendants: len(job.Organizations) - 1,
+					Pending:     true,
+					CanDelete:   g.PurgeOrganization != nil,
+					ParentID:    job.Organizations[0].ParentID,
+					Running:     g.purges[id] != nil,
+				},
+			)
+		}
+		g.mu.Unlock()
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
 	platformPage(w, r, items)

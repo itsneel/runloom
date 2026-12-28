@@ -203,6 +203,8 @@ images:
     pullPolicy: IfNotPresent
 
 platformAccess:
+  # Irreversible organization cleanup from the platform console. Requires platform admin and recent MFA.
+  organizationDeletionEnabled: false
   # Disable only for operator-managed browser flows. API verification remains mandatory.
   manageBrowserFlow: true
   requiredACR: "2"

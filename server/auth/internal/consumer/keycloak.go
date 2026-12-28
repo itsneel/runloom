@@ -370,3 +370,49 @@ func (k *Keycloak) Disable(ctx context.Context, id string) error {
 	)
 	return err
 }
+
+// DeleteClient resolves the exact client even if provisioning was interrupted
+// between creating it in Keycloak and saving its native ID in Auth.
+func (k *Keycloak) DeleteClient(ctx context.Context, account Account) error {
+	if !strings.HasPrefix(account.ClientID, "runloom-sa-") {
+		return errors.New("invalid Runloom client identity")
+	}
+	var clients []struct {
+		ID       string `json:"id"`
+		ClientID string `json:"clientId"`
+	}
+	query := "/clients?clientId=" + url.QueryEscape(account.ClientID)
+	if _, err := k.call(ctx, http.MethodGet, query, nil, &clients); err != nil {
+		return err
+	}
+	if len(clients) == 0 {
+		id := account.ProviderID
+		if id == "" {
+			return nil
+		}
+		if id == "." || id == ".." || strings.ContainsAny(id, "/\\") {
+			return errors.New("client identity mismatch")
+		}
+		// An operator may have renamed the pinned client. Treat only a
+		// confirmed absence as successful cleanup.
+		_, err := k.call(ctx, http.MethodGet, "/clients/"+url.PathEscape(id), nil, nil)
+		if errors.Is(err, providerStatus(http.StatusNotFound)) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return errors.New("client identity mismatch")
+	}
+	id := clients[0].ID
+	if len(clients) != 1 || clients[0].ClientID != account.ClientID ||
+		id == "" || id == "." || id == ".." || strings.ContainsAny(id, "/\\") ||
+		(account.ProviderID != "" && account.ProviderID != id) {
+		return errors.New("client identity mismatch")
+	}
+	_, err := k.call(ctx, http.MethodDelete, "/clients/"+url.PathEscape(id), nil, nil)
+	if errors.Is(err, providerStatus(http.StatusNotFound)) {
+		return nil
+	}
+	return err
+}

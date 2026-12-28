@@ -114,3 +114,17 @@ test('upgrades with legacy values still provision MFA unless explicitly operator
     assert.equal(result.stdout.includes('configure_platform_mfa'), managed);
   }
 });
+
+test('organization deletion requires explicit Helm opt-in and keeps MFA mandatory', () => {
+  const render = (...flags) =>
+    spawnSync('helm', ['template', 'platform', 'charts/runloom', ...flags], { encoding: 'utf8' });
+  const enabled = ['--set', 'platformAccess.organizationDeletionEnabled=true'];
+  const normal = render();
+  assert.equal(normal.status, 0, normal.stderr);
+  assert.doesNotMatch(normal.stdout, /RUNLOOM_ORGANIZATION_DELETION_ENABLED|assistant-purge/);
+  const result = render(...enabled, '--set', 'assistant.enabled=true');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.match(/RUNLOOM_ORGANIZATION_DELETION_ENABLED: "true"/g)?.length, 4);
+  assert.equal(result.stdout.match(/RUNLOOM_ASSISTANT_PURGE_TOKEN_FILE:/g)?.length, 2);
+  assert.notEqual(render(...enabled, '--set-string', 'platformAccess.requiredACR=1').status, 0);
+});

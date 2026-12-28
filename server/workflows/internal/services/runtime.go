@@ -260,6 +260,9 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	})
 	gateway.TemporalNamespace = cfg.TemporalNamespace
 	internal := &Internal{
+		Gateway:    gateway,
+		Root:       local,
+		TeamPool:   pool,
 		Role:       role,
 		Namespaces: namespaces,
 		Trust:      trust,

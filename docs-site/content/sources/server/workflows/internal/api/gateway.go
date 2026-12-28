@@ -271,6 +271,9 @@ func (g *Gateway) reconcileTeams() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		s, _, err := g.Directory.Repo.Read(ctx)
 		if err == nil {
+			if g.Namespaces != nil {
+				g.evictMissingTeams(ctx, s)
+			}
 			for org, o := range s.Orgs {
 				if g.Namespaces != nil {
 					if _, _, err := g.Namespaces.Ensure(ctx, org); err != nil {

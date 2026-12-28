@@ -33,3 +33,15 @@ func TestTeamPoolReusesAndBoundsLeases(t *testing.T) {
 	_, err = p.Acquire(ctx, "a")
 	require.Error(t, err)
 }
+
+func TestEvictionWaitsForActiveLease(t *testing.T) {
+	ctx := t.Context()
+	p := NewTeamPool(1, func(context.Context, string) (Backend, error) { return New(t.TempDir()) })
+	lease, err := p.Acquire(ctx, "team")
+	require.NoError(t, err)
+	require.Error(t, p.Evict(ctx, "team"))
+	require.NoError(t, lease.Close(ctx))
+	require.NoError(t, p.Evict(ctx, "team"))
+	require.NoError(t, p.Evict(ctx, "team"))
+	require.Empty(t, p.entries)
+}

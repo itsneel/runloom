@@ -1,0 +1,13 @@
+{{- if and .Values.assistant.enabled .Values.platformAccess.organizationDeletionEnabled }}
+{{- $name := printf "%s-assistant-purge" (include "runloom.fullname" .) }}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace $name }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "runloom.labels" . | nindent 4 }}
+type: Opaque
+data:
+  token: {{ if $existing }}{{ required "missing assistant purge credential" $existing.data.token | quote }}{{ else }}{{ randAlphaNum 48 | b64enc | quote }}{{ end }}
+{{- end }}

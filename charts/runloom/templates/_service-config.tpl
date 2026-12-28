@@ -89,6 +89,12 @@
 {{- $_ := set $c "RUNLOOM_AUTH_URL" (printf "http://%s-auth:8080" (include "runloom.fullname" $)) -}}
 {{- $_ := set $c "RUNLOOM_WORKFLOWS_URL" (printf "http://%s-workflows:8080" (include "runloom.fullname" $)) -}}
 {{- $_ := set $c "RUNLOOM_MANAGEMENT_URL" (printf "http://%s-management:8080" (include "runloom.fullname" $)) -}}
+{{- if and $.Values.platformAccess.organizationDeletionEnabled (has $component (list "auth" "workflows" "management")) -}}
+{{- $_ := set $c "RUNLOOM_ORGANIZATION_DELETION_ENABLED" "true" -}}
+{{- if and (eq $component "auth") $.Values.assistant.enabled -}}
+{{- $_ := set $c "RUNLOOM_ASSISTANT_PURGE_TOKEN_FILE" "/var/run/runloom-assistant-purge/token" -}}
+{{- end -}}
+{{- end -}}
 {{- if has $component (list "auth" "workflows") -}}
 {{- $acr := default "2" $.Values.platformAccess.requiredACR -}}
 {{- if or (has $acr (list "0" "1")) (and (include "runloom.bundledKeycloak" $) (dig "manageBrowserFlow" true $.Values.platformAccess) (ne $acr "2")) -}}

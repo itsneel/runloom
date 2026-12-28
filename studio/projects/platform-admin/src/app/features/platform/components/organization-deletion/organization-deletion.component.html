@@ -1,0 +1,75 @@
+<button
+  type="button"
+  rlTableAction="delete"
+  [actionLabel]="
+    (organization.deletion_pending ? 'Retry cleanup for ' : 'Delete organization ') +
+    organization.name
+  "
+  [disabled]="disabled || busy() || organization.deletion_running"
+  (click)="open(dialog)"
+></button>
+<dialog
+  #dialog
+  [attr.aria-labelledby]="'delete-' + organization.id"
+  (cancel)="busy() && $event.preventDefault()"
+>
+  <form (ngSubmit)="submit(dialog)">
+    <header>
+      <small>Permanent action</small>
+      <h2 [id]="'delete-' + organization.id">
+        {{ organization.deletion_pending ? 'Retry cleanup for' : 'Delete' }}
+        {{ organization.name }}?
+      </h2>
+    </header>
+    <p>
+      This removes the organization and all its child organizations, including their teams,
+      workflows, secrets, connections and run data. Active runs will stop. You cannot undo this.
+    </p>
+    @if (organization.deletion_child_count) {
+      <strong
+        >Includes {{ organization.deletion_child_count }}
+        {{
+          organization.deletion_child_count === 1 ? 'child organization' : 'child organizations'
+        }}</strong
+      >
+    }
+    <p>
+      Shared user accounts and files in external storage will remain. Recent multi-factor
+      authentication is required.
+    </p>
+    <label
+      >Reason for the audit log
+      <textarea
+        rows="2"
+        name="reason"
+        [(ngModel)]="reason"
+        maxlength="300"
+        required
+        placeholder="Do not include credentials or customer data"
+      ></textarea>
+    </label>
+    <label
+      >Type the organization ID to confirm
+      <code>{{ organization.id }}</code>
+      <input
+        name="confirm"
+        autocomplete="off"
+        spellcheck="false"
+        [(ngModel)]="confirmation"
+        required
+      />
+    </label>
+    <footer>
+      <button type="button" [disabled]="busy()" (click)="dialog.close()">Cancel</button>
+      <button type="submit" class="danger" [disabled]="!valid()">
+        {{
+          busy()
+            ? 'Submitting…'
+            : organization.deletion_pending
+              ? 'Retry cleanup'
+              : 'Delete permanently'
+        }}
+      </button>
+    </footer>
+  </form>
+</dialog>

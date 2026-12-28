@@ -6,7 +6,7 @@ Platform administration is separate from organization and team membership. Keycl
 
 | Role | Allowed operations |
 | --- | --- |
-| Platform admin | View health and organization metadata, provision organizations, configure creation policy, manage platform roles, read platform audit and system workflow history |
+| Platform admin | View health and organization metadata, provision organizations, delete organizations when enabled, configure creation policy, manage platform roles, read platform audit and system workflow history |
 | Platform staff | Read service status and organization metadata only |
 | Organization/team owner or admin | No platform access unless separately assigned |
 
@@ -35,6 +35,27 @@ To provision an independent organization under Restricted or Open, enter **Organ
 Auth enforces this policy on Studio creation requests and audits changes. Platform administrators use `GET` and `PUT /api/v1/platform/organization-settings` with `max_children` (0–10) and optional `creation_policy` (`restricted`, `open`, `locked`). Older limit-only requests preserve the stored mode. To provision a root, `POST /api/v1/platform/organizations` with `name` and `owner_email` returns HTTP 201 with the new `id`. See the [platform contract](../server/api-docs/platform-spec.mjs) and [Studio organization routes](../server/api-docs/studio/paths/organizations.json).
 
 New and existing installations with no stored policy use Restricted without a data migration. Upgrade all Auth replicas before relying on enforcement or changing policy. Older replicas and rollback versions may allow first-organization creation and discard policy writes. Direct Keycloak administration and explicit local development bootstrap remain separate from Runloom API policy. See [organization roles and limits](authentication.md#roles-and-isolation).
+
+## Permanently delete an organization
+
+Deletion is off by default. An operator must set the following Helm value and upgrade the release before a platform administrator can use it.
+
+```yaml
+platformAccess:
+  organizationDeletionEnabled: true
+```
+
+Upgrade with the switch off first. Complete the rollout of Auth, Workflows, Management, Platform Admin and, if installed, Assistant before enabling deletion. Earlier Auth replicas do not recognize a pending deletion. Only organizations owned by Runloom are eligible for deletion. Keep Assistant enabled during cleanup if it holds chat history. The Keycloak provisioner needs permission to remove organizations and service account clients. Workflows needs permission to describe and delete its own Temporal namespaces. Check the backups you need before proceeding.
+
+1. Sign in as a **Platform admin** and open **Platform console → Organizations**. Complete **Verify with Keycloak** if prompted. Auth checks the signed multi-factor authentication (MFA) context and age on every deletion and retry. The default maximum age is 15 minutes. Platform staff, organization owners, team administrators and service accounts cannot perform this operation.
+2. In **Organization directory**, choose the delete icon beside the target. Deleting a parent includes its children. Deleting a child leaves the parent and siblings intact.
+3. **This cannot be undone.** Enter an audit reason without secrets, type the exact organization ID and select **Delete permanently**. Access is blocked before cleanup. The request includes running and paused workflows. Runloom asks Temporal to delete the owned namespace without waiting for runs to finish. Temporal completes physical removal asynchronously.
+4. Refresh the directory. A pending row means cleanup has not finished. A second pass runs after one minute to remove writes that were in progress when access was blocked. If a service failed or Auth restarted, restore service access and use the delete icon again to **Retry cleanup**. Keep the Helm switch enabled until the row disappears and the platform audit records `organization.deleted`. Turning the switch off blocks new requests and retries. It does not restore data.
+5. Check the affected namespaces in Temporal when verifying final erasure. Avoid downgrading during cleanup. An older Auth version may ignore pending deletions.
+
+The operation removes organization and team memberships, invitations, team credentials, service accounts, personal MCP connections for those teams, secrets, variables, connections, workflow definitions and runs, schedules, webhooks, review data, prompts, budgets and enabled Assistant conversations. Runloom removes its managed review uploads. Shared user identities, platform roles and platform audit entries remain. External buckets, databases reached through connections, backups and exported logs have separate retention policies. No data download is created by this action.
+
+The platform API accepts `POST /api/v1/platform/organizations/{org}/deletion` with `confirm_id` and `reason`. A 202 response means cleanup is pending. A 200 response means Runloom completed its cleanup and submitted any Temporal deletion. A 503 response can follow partial cleanup. Check the directory before retrying. See the [platform API contract](../server/auth/internal/api/platform.openapi.json).
 
 ## Setup and authentication
 
@@ -110,7 +131,7 @@ Platform OpenAPI: `/api/v1/platform/openapi.json`. Interactive reference: `/api/
 ## Future platform capabilities (not included)
 
 1. Operational health history, incident banners and independently hosted outage reporting.
-2. Organization lifecycle controls, quotas, usage summaries and billing metadata, without exposing customer content.
+2. Organization quotas, usage summaries and billing metadata, without exposing customer content.
 3. Fine-grained staff permission bundles, temporary grants, approval workflows and emergency access with expiry.
 4. Security posture reporting: MFA coverage, inactive accounts, credential-expiry metadata and audit exports.
 5. Configuration change history, feature rollout controls and backup/restore verification. Privileged changes should require previews, explicit confirmation and audited results.

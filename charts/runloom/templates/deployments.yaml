@@ -131,6 +131,9 @@ spec:
           resources:
             {{- toYaml $settings.resources | nindent 12 }}
           volumeMounts:
+            {{- if and (eq $component "auth") $.Values.assistant.enabled $.Values.platformAccess.organizationDeletionEnabled }}
+            - {name: assistant-purge, mountPath: /var/run/runloom-assistant-purge, readOnly: true}
+            {{- end }}
             {{- if and (($.Values.internalMTLS | default dict).enabled | default false) (not $isUI) }}
             - {name: internal-mtls, mountPath: /var/run/runloom-mtls, readOnly: true}
             {{- end }}
@@ -224,6 +227,10 @@ spec:
             - {name: telemetry-logs, mountPath: /var/log/telemetry}
         {{- end }}
       volumes:
+        {{- if and (eq $component "auth") $.Values.assistant.enabled $.Values.platformAccess.organizationDeletionEnabled }}
+        - name: assistant-purge
+          secret: {secretName: {{ include "runloom.fullname" $ }}-assistant-purge, defaultMode: 0440}
+        {{- end }}
         {{- if and (($.Values.internalMTLS | default dict).enabled | default false) (not $isUI) }}
         {{- include "runloom.mtlsVolume" (dict "root" $ "role" $component) | nindent 8 }}
         {{- end }}
