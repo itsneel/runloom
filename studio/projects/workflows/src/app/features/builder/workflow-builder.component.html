@@ -64,6 +64,15 @@
     (dismissed)="message = ''"
   />
 } @else {
+  @if (nodeTest && edit.canEditWorkflow) {
+    <runloom-debug-node
+      [state]="nodeTest"
+      [pinned]="pinned"
+      (pin)="pinOutput()"
+      (loadPin)="loadPinnedOutput()"
+      (dismiss)="nodeTest = undefined"
+    />
+  }
   @if (checks.open && edit.canEditWorkflow) {
     <runloom-publish-checks
       [checks]="checks"
@@ -691,6 +700,9 @@
             >
           </div>
           <div class="inspector-actions">
+            @if (edit.canEditWorkflow) {
+              <button type="button" (click)="testNode(step)">Test node</button>
+            }
             <details class="node-actions-menu" *ngIf="edit.canEditWorkflow">
               <summary>Node actions</summary>
               <div class="node-actions-list">
