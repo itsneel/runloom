@@ -26,18 +26,20 @@ const (
 // DebugInput and every activity and update payload are recorded by Temporal.
 // Callers must submit sanitized snapshots and opaque references only.
 type DebugInput struct {
-	ID          string
-	OrgID       string
-	TeamID      string
-	Owner       string
-	Mode        string
-	Definition  model.Definition
-	Children    map[string]model.Definition
-	Input       map[string]any
-	Breakpoints []string
-	Mocks       map[string]map[string]any
-	Fingerprint string
-	LockToken   string
+	ID                string
+	OrgID             string
+	TeamID            string
+	Owner             string
+	Mode              string
+	Definition        model.Definition
+	Children          map[string]model.Definition
+	Input             map[string]any
+	Breakpoints       []string
+	Mocks             map[string]map[string]any
+	Fingerprint       string
+	LockToken         string
+	EnvironmentDigest string   `json:",omitempty"`
+	LiveTargets       []string `json:",omitempty"`
 }
 
 // DebugCommand targets the occurrence observed at ExpectedRevision.
@@ -95,6 +97,7 @@ type DebugEval struct {
 	Values        map[string]any
 	Mock          map[string]any
 	Authorization string
+	Revision      int `json:",omitempty"`
 }
 
 // DebugEvaluation carries the safe preview, result and optional downstream value.

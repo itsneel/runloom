@@ -327,6 +327,9 @@
     },
     "/debug-sessions/{id}/commands": {
       "$ref": "./paths/debugger.json#/~1debug-sessions~1{id}~1commands"
+    },
+    "/debug-capabilities": {
+      "$ref": "./paths/debugger.json#/~1debug-capabilities"
     }
   },
   "tags": [

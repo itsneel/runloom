@@ -32,6 +32,7 @@
 {{- if has $component (list "workflows" "worker") -}}
 {{- $_ := set $c "RUNLOOM_SELF_HTTP_HOSTS" (include "runloom.selfHTTPHosts" $) -}}
 {{- $_ := set $c "RUNLOOM_PRIVATE_HTTP_HOSTS" (toJson (default (list) ($.Values.privateAccess | default dict).allowedHosts)) -}}
+{{- $_ := set $c "RUNLOOM_DEBUG_LIVE_HTTP" (toString $.Values.debugger.liveHTTP) -}}
 {{- $_ := set $c "RUNLOOM_DEBUG_PUBLISH_POLICY" $.Values.debugger.publishPolicy -}}
 {{- $_ := set $c "RUNLOOM_DEVELOPER_MODE" (toString $.Values.global.developerMode) -}}
 {{- $_ := set $c "RUNLOOM_DEVELOPER_HTTP_ADDRESSES" (toJson $.Values.global.developerHttpAddresses) -}}

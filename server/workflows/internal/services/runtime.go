@@ -31,6 +31,22 @@ type Runtime struct {
 
 func (r *Runtime) Close() { r.close() }
 
+// DebugAdmin rechecks authorization on dispatch, without forwarding a user token.
+func DebugAdmin(credentials *servicetoken.Source) func(context.Context, string, string) bool {
+	if credentials == nil {
+		return nil
+	}
+	c, err := newClient(config.Value("RUNLOOM_WORKFLOWS_URL"), "worker", credentials.Token)
+	if err != nil {
+		return nil
+	}
+	return func(ctx context.Context, team, actor string) bool {
+		var ok bool
+		err := c.call(ctx, "debug/admin", map[string]string{"Team": team, "Actor": actor}, &ok)
+		return err == nil && ok
+	}
+}
+
 // WorkerBackend is used only by activity-side adapters, never workflow code.
 func WorkerBackend(
 	local store.Backend,

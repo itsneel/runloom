@@ -29,6 +29,17 @@ export class PublishChecks implements AfterViewInit {
 
   @ViewChild('dialog') private dialog!: ElementRef<HTMLDialogElement>;
 
+  public close(): void {
+    this.dialog.nativeElement.close();
+    this.checks.close();
+  }
+
+  public approve(): void {
+    if (!this.checks.canPublish) return;
+    this.dialog.nativeElement.close();
+    this.checks.approve();
+  }
+
   public ngAfterViewInit(): void {
     this.dialog.nativeElement.showModal();
   }

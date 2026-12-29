@@ -100,6 +100,7 @@ type Lifecycle interface {
 // composition roots need Backend; handlers depend on the individual ports.
 type Modules struct {
 	HookStorage
+	DebugEffects  func() recordset.Repository
 	Operations    func() recordset.Repository
 	ReviewReports func() recordset.Repository
 	Prompts       Prompts
@@ -114,6 +115,7 @@ type Modules struct {
 
 func Bind(b Backend) Modules {
 	return Modules{
+		DebugEffects:  b.DebugEffects,
 		Operations:    b.Operations,
 		HookStorage:   b,
 		ReviewReports: b.ReviewReports,

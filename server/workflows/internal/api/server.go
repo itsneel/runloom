@@ -89,6 +89,7 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) Close() { s.closeOnce.Do(func() { close(s.done) }) }
 
 func (s *Server) routes() {
+	s.mux.HandleFunc("GET /api/v1/studio/debug-capabilities", s.debugCapabilities)
 	s.mux.HandleFunc("POST /api/v1/studio/debug-sessions", s.debugSession)
 	s.mux.HandleFunc("GET /api/v1/studio/debug-sessions/{id}", s.debugSession)
 	s.mux.HandleFunc("POST /api/v1/studio/debug-sessions/{id}/commands", s.debugSession)
@@ -922,6 +923,7 @@ func (s *Server) publishDraftGraph(
 		return
 	}
 	var value model.Definition
+	var committed []string
 	for _, d := range append(children, draft) {
 		if _, ok := meta.DraftChildVersions[d.ID]; ok {
 			continue
@@ -929,10 +931,23 @@ func (s *Server) publishDraftGraph(
 		var created bool
 		value, created, err = s.modules.Catalog.PublishWithCommit(d.ID, meta)
 		if err != nil {
+			if len(committed) > 0 {
+				writeError(
+					w,
+					422,
+					fmt.Errorf(
+						"failed at %s. Retry to reuse published versions %s",
+						d.ID,
+						strings.Join(committed, ", "),
+					),
+				)
+				return
+			}
 			writeStoreError(w, err)
 			return
 		}
 		if created {
+			committed = append(committed, fmt.Sprintf("%s@%d", d.ID, value.Version))
 			s.audit(
 				store.AuditEvent{
 					DefinitionID: d.ID,
