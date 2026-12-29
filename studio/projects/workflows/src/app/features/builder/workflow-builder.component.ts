@@ -1,3 +1,4 @@
+import { DebugFixtures } from './state/debug-fixtures';
 import { DebugApi } from './services/debug-api';
 import { DebugChecks } from './state/debug-checks';
 import { PublishChecks } from './components/publish-checks/publish-checks.component';
@@ -717,6 +718,7 @@ export class App implements OnInit, OnDestroy {
   }
 
   public ngOnDestroy(): void {
+    this.pins.clear();
     this.checks.close();
     this.destroyed = true;
     clearTimeout(this.validationTimer);
@@ -808,6 +810,7 @@ export class App implements OnInit, OnDestroy {
     projectId = this.workflowProjectId,
     preserveHistory = false,
   ): void {
+    this.pins.clear();
     this.checks.close();
     this.documentGeneration++;
     this.editor.closeInspector();
@@ -1046,6 +1049,7 @@ export class App implements OnInit, OnDestroy {
   }
 
   public markChanged(): void {
+    this.pins.clear();
     this.draftValidationError = '';
     this.definition.version = 0;
     this.syncJson();
@@ -1128,6 +1132,7 @@ export class App implements OnInit, OnDestroy {
   }
 
   private readonly debugApi = inject(DebugApi);
+  public readonly pins = new DebugFixtures();
   public readonly checks = new DebugChecks(
     (definition) => this.debugApi.checks(definition),
     () => this.debugScope(),
