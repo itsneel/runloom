@@ -88,7 +88,6 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
     'runs:cancel',
     'runs:callback',
     'runs:signal',
-    'mcp:access',
   ];
   public policy: Policy = this.emptyPolicy();
   public editing = '';
@@ -225,8 +224,25 @@ export class ServiceAccounts implements OnInit, OnChanges, OnDestroy {
     }
   }
 
-  public toggleScope(scope: string, checked: boolean): void {
+  public get mcpOnly(): boolean {
+    return this.policy.scopes.length === 1 && this.policy.scopes[0] === 'mcp:access';
+  }
+
+  public mixed(account: Account): boolean {
+    return account.scopes.includes('mcp:access') && account.scopes.length !== 1;
+  }
+
+  public changeType(type: string): void {
     if (this.editing) return;
+    this.policy.scopes =
+      type === 'mcp' ? ['mcp:access'] : ['workflows:read', 'runs:start', 'runs:read'];
+    this.policy.all_workflows = false;
+    this.policy.allow_draft_runs = false;
+    this.policy.grants = [];
+  }
+
+  public toggleScope(scope: string, checked: boolean): void {
+    if (this.editing || this.mcpOnly || !this.scopes.includes(scope)) return;
     this.policy.scopes = checked
       ? [...this.policy.scopes, scope]
       : this.policy.scopes.filter((s) => s !== scope);

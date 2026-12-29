@@ -475,6 +475,8 @@ node scripts/setup-consumer-auth.mjs --scopes-only \
   https://identity.example.com/auth runloom /private/path/admin-access-token
 ```
 
+Select **Consumer API** when creating a service account in Runloom Studio. Its scopes are immutable. The consumer token endpoint and execution routes reject MCP-only accounts, mixed accounts and tokens containing `mcp:access`. For [private Studio MCP](mcp.md), create a separate account. When upgrading, replace any mixed accounts and update clients before revocation. A replacement account does not inherit ownership of earlier runs.
+
 Keycloak must retain its `basic` scope for service-account subjects. The bootstrap adds `workflows:read`, `runs:start`, `runs:read`, `runs:cancel`, `runs:callback`, `runs:signal` and `mcp:access` scopes without replacing existing realm or Studio configuration. New consumer clients have browser, implicit and password grants disabled and refresh tokens disabled. Only selected execution scopes are assigned. Provisioning uses the Keycloak Admin REST API; Runloom never retrieves an existing consumer secret from that API.
 
 ## Docker Compose and Helm

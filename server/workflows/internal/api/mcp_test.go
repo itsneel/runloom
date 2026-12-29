@@ -195,7 +195,7 @@ func TestMCPRejectsOrdinaryAndMalformedBearer(t *testing.T) {
 
 func TestMCPMachineProjectAndExecutionGrants(t *testing.T) {
 	f := newConsumerFixture(t)
-	account := f.account()
+	account := f.mcpAccount()
 	tenant, err := f.g.tenant(t.Context(), f.team)
 	require.NoError(t, err)
 	project, err := tenant.backend.CreateProject(t.Context(), "Sandbox")
@@ -266,6 +266,10 @@ func TestMCPMachineProjectAndExecutionGrants(t *testing.T) {
 		draft = value.(reviewedDraft)
 	}
 	require.Len(t, draft.Definition.Steps, 1)
+	// Existing MCP-only connections must not gain execution rights on upgrade.
+	_, err = call("list_published", "workflows:read", mcp.Arguments{})
+	require.ErrorIs(t, err, access.ErrForbidden)
+	id.Dedicated = true
 	value, err = call("list_published", "workflows:read", mcp.Arguments{})
 	require.NoError(t, err)
 	require.Contains(t, string(value.(json.RawMessage)), "main")
@@ -307,7 +311,7 @@ func TestMCPMachineProjectAndExecutionGrants(t *testing.T) {
 	args.Workflow, args.Key = draft.Definition.Name, "all-workflows-mcp-start"
 	_, err = call("start_run", "runs:start", args)
 	require.NoError(t, err)
-	id.Scopes = []string{"mcp:access"}
+	id.Permissions = []string{"runs:read", "secrets:create", "secrets:read"}
 	_, err = call("start_run", "runs:start", args)
 	require.Error(t, err)
 	keyFile := filepath.Join(t.TempDir(), "vault-key")

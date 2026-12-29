@@ -392,6 +392,23 @@ exact operator-approved `databaseConnections.allowedAddresses` entries such as
 only into Workflows and worker configuration. See [Database connections](../../docs/database-connections.md)
 for TLS, least-privilege database accounts, supported operations and retry limits.
 
+## Private Studio MCP
+
+Expose Studio on a private network or VPN. Keep the API service internal and use a Kubernetes network plugin that enforces NetworkPolicy. Only Studio UI pods may reach the gateway’s MCP listener on TCP 8084. The ordinary API listener on 8080 rejects MCP even when consumer and Studio share a hostname.
+
+By default only loopback clients at the Studio proxy can reach MCP, including a direct port forward to the UI pod. For private ingress, list only the source addresses of trusted Studio ingress proxies. For example, for two private proxy addresses, use the following values.
+
+```yaml
+mcp:
+  trustedStudioProxies:
+    - 10.2.0.10/32
+    - 10.2.0.11/32
+```
+
+Each trusted proxy must append the actual connecting address to `X-Forwarded-For` or replace untrusted values at the edge. The gateway walks the chain from the right and requires a private client address. Missing or public sources are denied. Do not trust the whole VPC or use a public proxy that hides the original client address. Leave 8084 off every ingress and external load balancer.
+
+Before upgrading, drain runs waiting for mixed-account signals or callbacks. Upgrade the gateway, Studio, Auth and Workflows together. Restrict ingress before rolling out so older pods cannot serve MCP publicly. Replace mixed service accounts with [separate MCP and consumer credentials](../../docs/mcp.md#connect-a-service-account) before retiring them. Mixed credentials stop working on both interfaces.
+
 ## Separate consumer API hostname
 
 1. Set `consumerIngress.enabled: true` and `consumerIngress.host` to a dedicated hostname. Point its DNS record to the ingress controller. Configure its own `className`, `annotations`, and `tls` as needed. Provision the TLS secret in the release namespace.

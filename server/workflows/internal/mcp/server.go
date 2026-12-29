@@ -17,6 +17,7 @@ import (
 )
 
 type Identity struct {
+	Dedicated                                                     bool
 	ID, Name, Team, Project, Org, Role, Actor, Client, Generation string
 	Permissions, Scopes                                           []string
 }

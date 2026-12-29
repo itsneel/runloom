@@ -142,7 +142,7 @@
               >Create MCP service account</a
             >
             @if (!accounts().length) {
-              <p>Create a service account before connecting a client.</p>
+              <p>Create a dedicated MCP account. Consumer and mixed accounts cannot connect.</p>
             }
           </div>
         }
@@ -259,6 +259,12 @@
                     {{ c.name }}
                     @if (c.client) {
                       <small>{{ c.id }}</small>
+                      @if (!c.dedicated) {
+                        <small
+                          >Legacy connection. Create a new connection to enable execution
+                          tools.</small
+                        >
+                      }
                     }
                   </td>
                   <td>{{ projectName(c.project) }}</td>

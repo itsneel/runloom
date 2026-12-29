@@ -2,6 +2,7 @@ package consumer
 
 import (
 	"context"
+	"slices"
 
 	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
 )
@@ -23,6 +24,16 @@ func NewVerifier(ctx context.Context, issuer, jwks, audience string) Verifier {
 			},
 		),
 	}
+}
+
+// IsMCPToken permits unrelated identity-provider metadata scopes but no execution grants.
+func IsMCPToken(scopes []string) bool {
+	for _, scope := range scopes {
+		if slices.Contains(Scopes, scope) {
+			return false
+		}
+	}
+	return slices.Contains(scopes, MCPScope)
 }
 
 func (v *tokenVerifier) Verify(ctx context.Context, raw string) (Identity, error) {

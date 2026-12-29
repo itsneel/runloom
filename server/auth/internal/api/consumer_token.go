@@ -6,6 +6,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -76,6 +77,10 @@ func (g *Gateway) consumerToken(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
+	// Reject unrelated clients before sending credentials to the provider.
+	if _, ok := g.activeConsumer(ctx, id, fail); !ok {
+		return
+	}
 	token, err := consumer.Exchange(ctx, g.tokenURL, id, secret)
 	if errors.Is(err, consumer.ErrInvalidClient) {
 		fail(401, "invalid_client")
@@ -91,23 +96,36 @@ func (g *Gateway) consumerToken(w http.ResponseWriter, r *http.Request) {
 		fail(503, "temporarily_unavailable")
 		return
 	}
-	if identity.ClientID != id {
+	if identity.ClientID != id || slices.Contains(identity.Scopes, consumer.MCPScope) {
 		fail(401, "invalid_client")
 		return
 	}
 	// Read the current grant after issuance, including any organization deletion freeze.
-	state, _, err := g.Directory.Repo.Module("consumers").Read(ctx)
-	if err != nil {
-		fail(503, "temporarily_unavailable")
+	account, ok := g.activeConsumer(ctx, id, fail)
+	if !ok {
 		return
 	}
-	account := state.ServiceAccounts[id]
-	if account.Status != "active" || account.ClientID != id ||
-		account.Subject != identity.Subject || account.Generation != identity.Generation {
+	if account.Subject != identity.Subject || account.Generation != identity.Generation {
 		fail(401, "invalid_client")
 		return
 	}
 	writeJSON(w, 200, token)
+}
+
+func (g *Gateway) activeConsumer(
+	ctx context.Context, id string, fail func(int, string),
+) (consumer.Account, bool) {
+	state, _, err := g.Directory.Repo.Module("consumers").Read(ctx)
+	if err != nil {
+		fail(503, "temporarily_unavailable")
+		return consumer.Account{}, false
+	}
+	a := state.ServiceAccounts[id]
+	if !a.ExecutionOnly() || a.Status != "active" || a.ClientID != id {
+		fail(401, "invalid_client")
+		return consumer.Account{}, false
+	}
+	return a, true
 }
 
 // OAuth permits one authentication method per request. Reject extra or ambiguous fields.

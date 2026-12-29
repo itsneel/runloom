@@ -243,6 +243,14 @@ func (g *Gateway) serviceAccounts(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 404, fmt.Errorf("action not found"))
 		return
 	}
+	if !a.ExecutionOnly() && !a.MCPOnly() {
+		writeError(
+			w,
+			422,
+			fmt.Errorf("replace this mixed service account before rotating credentials"),
+		)
+		return
+	}
 	generation := uuid.NewString()
 	secret, err := newClientSecret()
 	if err != nil {

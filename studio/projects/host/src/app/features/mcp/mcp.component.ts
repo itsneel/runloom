@@ -11,6 +11,7 @@ interface Connection {
   name: string;
   project?: string;
   client?: string;
+  dedicated?: boolean;
   permissions: string[];
   expires: string;
 }
@@ -172,7 +173,9 @@ export class McpComponent {
       this.policy.set(policy);
       this.projects.set(projects);
       this.accounts.set(
-        accounts.filter((a) => a.status === 'active' && a.scopes.includes('mcp:access')),
+        accounts.filter(
+          (a) => a.status === 'active' && a.scopes.length === 1 && a.scopes[0] === 'mcp:access',
+        ),
       );
       this.activity.set(
         [

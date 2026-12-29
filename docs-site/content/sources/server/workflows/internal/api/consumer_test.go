@@ -299,11 +299,16 @@ func (f *consumerFixture) adminPath() string {
 }
 
 func (f *consumerFixture) account() consumer.Account {
+	return f.scopedAccount(consumer.Scopes)
+}
+
+func (f *consumerFixture) mcpAccount() consumer.Account {
+	return f.scopedAccount([]string{consumer.MCPScope})
+}
+
+func (f *consumerFixture) scopedAccount(scopes []string) consumer.Account {
 	policy := consumer.Policy{
-		Name:              "Integration",
-		Scopes:            consumer.Scopes,
-		RequestsPerMinute: 1000,
-		MaxConcurrentRuns: 2,
+		Name: "Integration", Scopes: scopes, RequestsPerMinute: 1000, MaxConcurrentRuns: 2,
 		Grants: []consumer.Grant{
 			{DefinitionID: "main", Versions: []int{1}, OutputFields: []string{"public", "details"}},
 		},
@@ -2166,4 +2171,24 @@ func TestConsumerPrunedKeyPrecedesWorkflowRetirement(t *testing.T) {
 	forbidden := f.call("POST", "/api/v1/runs", a.ClientID, "pruned-before-retire", ungranted)
 	require.Equal(t, 403, forbidden.Code, forbidden.Body.String())
 	require.Contains(t, forbidden.Body.String(), "workflow_forbidden")
+}
+
+func TestConsumerRejectsMixedServiceAccount(t *testing.T) {
+	f := newConsumerFixture(t)
+	a := f.account()
+	identity := f.verifier[a.ClientID]
+	identity.Scopes = []string{"runs:read", "mcp:access"}
+	f.verifier[a.ClientID] = identity
+	require.Equal(t, 401, f.call("GET", "/api/v1/runs", a.ClientID, "", nil).Code)
+	require.NoError(
+		t,
+		f.directory.UpdateModule(t.Context(), "consumers", func(s *access.State) error {
+			a.Scopes = identity.Scopes
+			s.ServiceAccounts[a.ClientID] = a
+			return nil
+		}),
+	)
+	identity.Scopes = []string{"runs:read"}
+	f.verifier[a.ClientID] = identity
+	require.Equal(t, 401, f.call("GET", "/api/v1/runs", a.ClientID, "", nil).Code)
 }

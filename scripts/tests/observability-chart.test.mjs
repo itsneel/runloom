@@ -78,7 +78,7 @@ test('Assistant collector supports operator config and contains no application s
   assert(d.includes('name: custom-collector'));
   assert(r.stdout.includes('values: [api, auth, workflows, management, worker, assistant]'));
 });
-test('only same-release Auth can probe the gateway mTLS port under telemetry isolation', () => {
+test('only same-release Auth can probe the gateway mTLS port with or without telemetry isolation', () => {
   for (const [telemetry, mtls, prometheus] of [
     [true, true, true],
     [true, true, false],
@@ -93,7 +93,7 @@ test('only same-release Auth can probe the gateway mTLS port under telemetry iso
     const healthPolicies = r.stdout
       .split('\n---\n')
       .filter((d) => /^kind: NetworkPolicy$/m.test(d) && d.includes('8443'));
-    assert.equal(healthPolicies.length, telemetry && mtls ? 1 : 0);
+    assert.equal(healthPolicies.length, mtls ? 1 : 0);
     if (!healthPolicies.length) continue;
     const [policy] = healthPolicies;
     assert.match(policy, /^  name: observe-runloom-gateway-health$/m);

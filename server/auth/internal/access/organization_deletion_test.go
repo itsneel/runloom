@@ -163,8 +163,8 @@ func TestPendingDeletionDeniesCredentialsBeforeConsumerWrite(t *testing.T) {
 			Expires: exp,
 		}
 		s.MCPCredentials[mcpaccess.Hash(token)] = mcpaccess.Credential{
-			Connection: "conn",
-			Expires:    exp,
+			Connection: "conn", Scopes: []string{"mcp:access"},
+			Expires: exp,
 		}
 		return nil
 	}))

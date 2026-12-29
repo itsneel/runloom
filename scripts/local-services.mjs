@@ -245,6 +245,8 @@ async function main() {
     RUNLOOM_TELEMETRY_ENDPOINT: telemetry ? 'http://127.0.0.1:4318' : '',
   });
   await json('gateway.yaml', {
+    RUNLOOM_MCP_STUDIO_HOST: 'localhost',
+    RUNLOOM_MCP_TRUSTED_PROXIES: 'local-compose',
     RUNLOOM_API_ADDRESS: '0.0.0.0:8080',
     ...discovery,
     RUNLOOM_ASSISTANT_URL: 'http://assistant:8080',

@@ -68,7 +68,7 @@ func (s missingScope) Error() string {
 // Provider responses and arbitrary errors may contain credential material.
 func ProvisioningDetail(err error) string {
 	var scope missingScope
-	if errors.As(err, &scope) && slices.Contains(Scopes, string(scope)) {
+	if errors.As(err, &scope) && (scope == MCPScope || slices.Contains(Scopes, string(scope))) {
 		return scope.Error()
 	}
 	prefix := ""

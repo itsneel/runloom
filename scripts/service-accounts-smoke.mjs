@@ -268,6 +268,12 @@ try {
     .getByRole('button', { name: 'Service accounts' })
     .click();
   await page.getByRole('link', { name: 'Create MCP service account' }).click();
+  const kind = page.getByRole('combobox', { name: 'Account type' });
+  assert.equal(await kind.inputValue(), 'mcp');
+  assert.equal(await page.getByLabel('runs:start', { exact: true }).count(), 0);
+  await kind.selectOption('consumer');
+  assert.equal(await page.getByLabel('mcp:access', { exact: true }).count(), 0);
+  await kind.selectOption('mcp');
   await page.getByLabel('Service account name').fill('Authoring only');
   assert.equal(await page.getByLabel('mcp:access', { exact: true }).isChecked(), true);
   await page.getByRole('button', { name: 'Create credentials' }).click();

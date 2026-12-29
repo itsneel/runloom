@@ -479,6 +479,11 @@ ingress:
   host: studio.runloom.dev
   tls: []
 
+# MCP is only routed by Studio. List the private proxy CIDRs that append the
+# verified client address to X-Forwarded-For. Empty allows local port-forward only.
+mcp:
+  trustedStudioProxies: []
+
 consumerIngress:
   # Public protocol clients use, including when TLS terminates upstream.
   scheme: https

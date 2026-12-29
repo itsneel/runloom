@@ -38,6 +38,7 @@ var Permissions = []string{
 }
 
 type Connection struct {
+	Dedicated   bool      `json:"dedicated,omitempty"`
 	ID          string    `json:"id"`
 	Name        string    `json:"name"`
 	User        string    `json:"user,omitempty"`

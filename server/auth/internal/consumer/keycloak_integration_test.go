@@ -159,10 +159,12 @@ func TestKeycloakProvisioningLive(t *testing.T) {
 	gateway := api.NewServiceGateway(directory, nil, access.Config{}, nil)
 	defer gateway.Close()
 	gateway.ConsumerVerifier = v
+	scopes := consumer.Scopes
 	register := func(gen string) {
 		require.NoError(t, directory.UpdateModule(ctx, "consumers", func(s *access.State) error {
 			s.ServiceAccounts[id] = consumer.Account{
-				ClientID: id, Subject: subject, Generation: gen, Status: "active",
+				ClientID: id, Subject: subject, Generation: gen,
+				Status: "active", Policy: consumer.Policy{Scopes: scopes},
 			}
 			return nil
 		}))
@@ -204,4 +206,18 @@ func TestKeycloakProvisioningLive(t *testing.T) {
 	exchange(nextSecret, 401)
 	_, status = token(realm, credentials(nextSecret))
 	require.NotEqual(t, 200, status)
+
+	// A dedicated MCP account receives only its private service scope.
+	scopes = []string{consumer.MCPScope}
+	id = "runloom-sa-" + uuid.NewString()
+	secret = uuid.NewString() + uuid.NewString()
+	_, subject, err = k.Create(ctx, id, generation, secret, scopes)
+	require.NoError(t, err)
+	register(generation)
+	raw, status = token(realm, credentials(secret))
+	require.Equal(t, 200, status)
+	identity, err = v.Verify(ctx, raw)
+	require.NoError(t, err)
+	require.True(t, consumer.IsMCPToken(identity.Scopes))
+	exchange(secret, 401)
 }

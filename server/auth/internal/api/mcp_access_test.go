@@ -121,6 +121,15 @@ func TestMCPMachineExchangeAndRotation(t *testing.T) {
 		),
 	)
 	require.Empty(t, c.Token)
+	original := g.ConsumerVerifier
+	for _, scopes := range [][]string{{"runs:read"}, {"mcp:access", "runs:read"}} {
+		g.ConsumerVerifier = mcpMachineVerifier{consumer.Identity{
+			ClientID: a.ClientID, Subject: a.Subject, Generation: a.Generation, Scopes: scopes,
+		}}
+		mcpControl(t, g, "oauth", "", "POST", "/api/v1/mcp/token",
+			`{"connection":"`+c.Connection.ID+`"}`, 401)
+	}
+	g.ConsumerVerifier = original
 	raw := mcpControl(
 		t,
 		g,
@@ -138,6 +147,18 @@ func TestMCPMachineExchangeAndRotation(t *testing.T) {
 	id, err := g.Directory.ResolveMCP(t.Context(), credential.Token)
 	require.NoError(t, err)
 	require.Equal(t, "service-account:machine", id.Actor)
+	require.True(t, id.Dedicated)
+	require.NoError(
+		t,
+		g.Directory.UpdateModule(t.Context(), "consumers", func(s *access.State) error {
+			legacy := a
+			legacy.Scopes = []string{"mcp:access", "runs:read"}
+			s.ServiceAccounts[a.ClientID] = legacy
+			return nil
+		}),
+	)
+	_, err = g.Directory.ResolveMCP(t.Context(), credential.Token)
+	require.Error(t, err)
 	require.NoError(
 		t,
 		g.Directory.UpdateModule(

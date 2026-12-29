@@ -9,6 +9,10 @@ import (
 
 const MaxConcurrentRunsLimit = 10000
 
+// MCPScope is exclusive. Execution permissions for MCP come from its connection.
+const MCPScope = "mcp:access"
+
+// Scopes lists only the operations available through the consumer API.
 var Scopes = []string{
 	"workflows:read",
 	"runs:start",
@@ -16,7 +20,6 @@ var Scopes = []string{
 	"runs:cancel",
 	"runs:callback",
 	"runs:signal",
-	"mcp:access",
 }
 
 type Grant struct {
@@ -67,6 +70,24 @@ func (p Policy) ApplyRunDataDefaults(previous []Grant) {
 	}
 }
 
+// MCPOnly identifies registered accounts with a single dedicated MCP scope.
+func (p Policy) MCPOnly() bool {
+	return len(p.Scopes) == 1 && p.Scopes[0] == MCPScope
+}
+
+// ExecutionOnly rejects mixed legacy accounts even if they still hold an unexpired token.
+func (p Policy) ExecutionOnly() bool {
+	if len(p.Scopes) == 0 {
+		return false
+	}
+	for _, s := range p.Scopes {
+		if !slices.Contains(Scopes, s) {
+			return false
+		}
+	}
+	return true
+}
+
 func (p Policy) Validate() error {
 	if strings.TrimSpace(p.Name) == "" || len(p.Name) > 120 {
 		return fmt.Errorf("name must contain 1 to 120 characters")
@@ -74,9 +95,12 @@ func (p Policy) Validate() error {
 	if len(p.Scopes) == 0 || len(p.Scopes) > len(Scopes) {
 		return fmt.Errorf("select 1 to %d execution scopes", len(Scopes))
 	}
-	for _, s := range p.Scopes {
-		if !slices.Contains(Scopes, s) {
-			return fmt.Errorf("invalid execution scope")
+	if !p.MCPOnly() && !p.ExecutionOnly() {
+		return fmt.Errorf("choose only mcp:access or select consumer operations without MCP")
+	}
+	for i, s := range p.Scopes {
+		if slices.Contains(p.Scopes[:i], s) {
+			return fmt.Errorf("duplicate service account scope")
 		}
 	}
 	if p.RequestsPerMinute < 1 || p.RequestsPerMinute > 10000 || p.MaxConcurrentRuns < 1 ||
@@ -92,7 +116,7 @@ func (p Policy) Validate() error {
 		}
 		return nil
 	}
-	if (len(p.Grants) == 0 && !slices.Contains(p.Scopes, "mcp:access")) || len(p.Grants) > 100 {
+	if (len(p.Grants) == 0 && !p.MCPOnly()) || len(p.Grants) > 100 {
 		return fmt.Errorf("select 1 to 100 workflow grants")
 	}
 	seen := map[string]bool{}
