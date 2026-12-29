@@ -8,6 +8,7 @@ import {
   websiteOptions,
   assertFreePort,
   waitForURL,
+  waitForKeycloak,
   bootstrapJob,
   connectionInfo,
   ensureLocalAdmin,
@@ -266,4 +267,20 @@ test('occupied ports fail safely; readiness waits for content and supports cance
     await new Promise((resolve) => server.close(resolve));
   }
   await assertFreePort(port);
+});
+
+test('local Keycloak readiness waits for signing keys without realm discovery', async () => {
+  const requests = [];
+  const server = createServer((request, response) => {
+    requests.push(request.url);
+    response.end(JSON.stringify({ keys: requests.length === 1 ? [] : [{ use: 'sig' }] }));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    await waitForKeycloak(`http://127.0.0.1:${server.address().port}`, AbortSignal.timeout(3000));
+    const certs = '/auth/realms/runloom/protocol/openid-connect/certs';
+    assert.deepEqual(requests, [certs, certs]);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

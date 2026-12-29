@@ -224,6 +224,17 @@ export async function waitForURL(url, check, signal, timeout = 60000) {
   throw new Error(`Timed out waiting for ${url}. Check make k8s-status and pod readiness.`);
 }
 
+export function waitForKeycloak(origin, signal) {
+  return waitForURL(
+    new URL('/auth/realms/runloom/protocol/openid-connect/certs', origin),
+    async (response) => {
+      const { keys } = await response.json();
+      return Array.isArray(keys) && keys.some((key) => key?.use === 'sig');
+    },
+    signal,
+  );
+}
+
 export async function openWebsite(plan) {
   const options = websiteOptions(plan.origin);
   const website = resolve(root, 'Website');
@@ -322,12 +333,7 @@ export async function openWebsite(plan) {
       },
       controller.signal,
     );
-    const keycloak = new URL('/auth/realms/runloom/.well-known/openid-configuration', health);
-    await waitForURL(
-      keycloak,
-      async (response) => typeof (await response.json()).issuer === 'string',
-      controller.signal,
-    );
+    await waitForKeycloak(health, controller.signal);
     console.log(
       'Ensuring the local organization admin, team member, platform admin and platform staff; existing passwords and platform access are preserved…',
     );

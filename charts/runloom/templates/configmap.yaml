@@ -48,7 +48,6 @@ data:
     map $uri $keycloak_allowed {
       default 0;
       ~^/auth/resources/[a-zA-Z0-9_./@+-]+$ 1;
-      ~^/auth/realms/runloom/\.well-known/openid-configuration$ 1;
       ~^/auth/realms/{{ $loginRealm }}/protocol/openid-connect/(auth|registrations|token|certs|userinfo|revoke|logout(/logout-confirm)?)$ 1;
       ~^/auth/realms/{{ $loginRealm }}/protocol/openid-connect/(3p-cookies/step[12]\.html|login-status-iframe\.html(/init)?)$ 1;
       ~^/auth/realms/{{ $loginRealm }}/login-actions/[a-zA-Z0-9_/-]+$ 1;
