@@ -1,4 +1,4 @@
-package consumer
+package consumer_test
 
 import (
 	"bytes"
@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
@@ -16,6 +17,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+
+	"github.com/itsneel/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/api"
+	"github.com/itsneel/runloom/auth/internal/consumer"
 )
 
 // Creates/removes only a new disposable Keycloak container; never uses an existing realm.
@@ -109,7 +114,7 @@ func TestKeycloakProvisioningLive(t *testing.T) {
 	)
 	output, err := setup.CombinedOutput()
 	require.NoError(t, err, "operator bootstrap failed: %s", string(output))
-	k := &Keycloak{
+	k := &consumer.Keycloak{
 		BaseURL:    base,
 		Realm:      realm,
 		ClientID:   "runloom-provisioner",
@@ -118,7 +123,7 @@ func TestKeycloakProvisioningLive(t *testing.T) {
 	}
 	id, generation, secret := "runloom-sa-"+uuid.NewString(), uuid.NewString(), uuid.NewString()+
 		uuid.NewString()
-	providerID, subject, err := k.Create(ctx, id, generation, secret, Scopes)
+	providerID, subject, err := k.Create(ctx, id, generation, secret, consumer.Scopes)
 	require.NoError(t, err)
 	require.NotEmpty(t, subject)
 	credentials := func(s string) url.Values {
@@ -130,7 +135,7 @@ func TestKeycloakProvisioningLive(t *testing.T) {
 	}
 	raw, status := token(realm, credentials(secret))
 	require.Equal(t, 200, status)
-	v := NewVerifier(
+	v := consumer.NewVerifier(
 		ctx,
 		base+"/realms/"+realm,
 		base+"/realms/"+realm+"/protocol/openid-connect/certs",
@@ -141,11 +146,49 @@ func TestKeycloakProvisioningLive(t *testing.T) {
 	require.Equal(t, id, identity.ClientID)
 	require.Equal(t, subject, identity.Subject)
 	require.Equal(t, generation, identity.Generation)
-	for _, scope := range Scopes {
+	for _, scope := range consumer.Scopes {
 		require.Contains(t, identity.Scopes, scope)
 	}
+	// Exercise the public handler against the disposable realm, including
+	// a rotation while the directory still has the previous generation.
+	t.Setenv("RUNLOOM_CONSUMER_TOKEN_URL", base+"/realms/"+realm+"/protocol/openid-connect/token")
+	repo, err := access.Open(ctx, "file", "", "", t.TempDir())
+	require.NoError(t, err)
+	defer func() { require.NoError(t, repo.Close(ctx)) }()
+	directory := &access.Directory{Repo: repo}
+	gateway := api.NewServiceGateway(directory, nil, access.Config{}, nil)
+	defer gateway.Close()
+	gateway.ConsumerVerifier = v
+	register := func(gen string) {
+		require.NoError(t, directory.UpdateModule(ctx, "consumers", func(s *access.State) error {
+			s.ServiceAccounts[id] = consumer.Account{
+				ClientID: id, Subject: subject, Generation: gen, Status: "active",
+			}
+			return nil
+		}))
+	}
+	exchange := func(password string, want int) {
+		body := strings.NewReader(credentials(password).Encode())
+		r := httptest.NewRequestWithContext(ctx, "POST", "/api/v1/oauth/token", body)
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		gateway.ServeHTTP(w, r)
+		require.Equal(t, want, w.Code)
+		require.False(t, strings.Contains(w.Body.String(), password))
+		require.False(t, strings.Contains(w.Body.String(), "refresh_token"))
+		if want == 200 {
+			var result consumer.Token
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &result))
+			require.Positive(t, result.ExpiresIn)
+			got, err := v.Verify(ctx, result.AccessToken)
+			require.NoError(t, err)
+			require.Equal(t, id, got.ClientID)
+		}
+	}
+	register(generation)
+	exchange(secret, 200)
 	nextGeneration, nextSecret := uuid.NewString(), uuid.NewString()+uuid.NewString()
-	require.NoError(t, k.Rotate(ctx, providerID, nextGeneration, nextSecret, Scopes))
+	require.NoError(t, k.Rotate(ctx, providerID, nextGeneration, nextSecret, consumer.Scopes))
 	_, status = token(realm, credentials(secret))
 	require.Equal(t, 401, status, "old secret must not mint new tokens")
 	raw, status = token(realm, credentials(nextSecret))
@@ -153,7 +196,12 @@ func TestKeycloakProvisioningLive(t *testing.T) {
 	identity, err = v.Verify(ctx, raw)
 	require.NoError(t, err)
 	require.Equal(t, nextGeneration, identity.Generation)
+	exchange(secret, 401)
+	exchange(nextSecret, 401)
+	register(nextGeneration)
+	exchange(nextSecret, 200)
 	require.NoError(t, k.Disable(ctx, providerID))
+	exchange(nextSecret, 401)
 	_, status = token(realm, credentials(nextSecret))
 	require.NotEqual(t, 200, status)
 }

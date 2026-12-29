@@ -436,6 +436,9 @@ workflowSecrets:
       decodingStrategy: Base64
 
 consumer:
+  # Allow backend clients to exchange service account credentials through the consumer API.
+  tokenEndpoint:
+    enabled: false
   audience: runloom-execution
   # Optional retention window in days for terminal consumer admission records (disabled when null).
   # When set, must be an integer 1..36500 and at least temporal.retentionDays + 1.

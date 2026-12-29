@@ -96,6 +96,10 @@ func (k *Keycloak) httpClient() *http.Client {
 	if k.HTTP != nil {
 		return k.HTTP
 	}
+	return keycloakClient()
+}
+
+func keycloakClient() *http.Client {
 	return &http.Client{
 		Timeout: 8 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -109,43 +113,14 @@ func (k *Keycloak) token(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", errProvisionerCredential
 	}
-	form := url.Values{
-		"grant_type":    {"client_credentials"},
-		"client_id":     {k.ClientID},
-		"client_secret": {strings.TrimSpace(string(raw))},
-	}
-	req, err := http.NewRequestWithContext(
-		ctx,
-		"POST",
-		strings.TrimRight(
-			k.BaseURL,
-			"/",
-		)+"/realms/"+url.PathEscape(
-			k.Realm,
-		)+"/protocol/openid-connect/token",
-		strings.NewReader(form.Encode()),
-	)
-	if err != nil {
-		return "", fmt.Errorf("invalid identity configuration")
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := k.httpClient().Do(req)
-	if err != nil {
-		return "", fmt.Errorf("identity provider unavailable")
-	}
-	defer resp.Body.Close()
-	var result struct {
-		AccessToken string `json:"access_token"`
-	}
-	if resp.StatusCode == 400 || resp.StatusCode == 401 || resp.StatusCode == 403 {
+	endpoint := strings.TrimRight(k.BaseURL, "/") + "/realms/" + url.PathEscape(k.Realm) +
+		"/protocol/openid-connect/token"
+	secret := strings.TrimSpace(string(raw))
+	result, err := requestToken(ctx, k.httpClient(), endpoint, k.ClientID, secret)
+	if errors.Is(err, ErrInvalidClient) {
 		return "", errProvisionerAuth
 	}
-	if resp.StatusCode != 200 ||
-		json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result) != nil ||
-		result.AccessToken == "" {
-		return "", fmt.Errorf("identity provisioning authentication failed")
-	}
-	return result.AccessToken, nil
+	return result.AccessToken, err
 }
 
 func (k *Keycloak) call(

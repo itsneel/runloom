@@ -247,11 +247,11 @@ func (g *Gateway) mcpRevoke(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) exchangeMCP(w http.ResponseWriter, r *http.Request) {
 	var b struct{ Connection string }
 	token, err := runloomauth.Bearer(r)
-	if err != nil || g.MCPVerifier == nil {
+	if err != nil || g.ConsumerVerifier == nil {
 		writeError(w, 401, access.ErrForbidden)
 		return
 	}
-	id, err := g.MCPVerifier.Verify(r.Context(), token)
+	id, err := g.ConsumerVerifier.Verify(r.Context(), token)
 	if err != nil || !slices.Contains(id.Scopes, "mcp:access") {
 		writeError(w, 401, access.ErrForbidden)
 		return

@@ -395,8 +395,16 @@ for TLS, least-privilege database accounts, supported operations and retry limit
 ## Separate consumer API hostname
 
 1. Set `consumerIngress.enabled: true` and `consumerIngress.host` to a dedicated hostname. Point its DNS record to the ingress controller. Configure its own `className`, `annotations`, and `tls` as needed. Provision the TLS secret in the release namespace.
-2. Upgrade the chart. In Studio, open **Service accounts** and copy **Consumer API base URL**. The dedicated URL defaults to HTTPS, including when a load balancer terminates TLS. For an HTTP-only development endpoint, set `consumerIngress.scheme: http`. With `consumerIngress.allowOnStudioHost: true`, move consumers to the new origin and verify access with an existing service account. Token issuance still uses the configured Keycloak issuer. The dedicated Ingress routes only `/api/v1/workflows` and `/api/v1/runs` and their subpaths. Clients that previously fetched `/api/v1/openapi.json` through this hostname must use the Studio hostname instead.
+2. Upgrade the chart. In Studio, open **Service accounts** and copy **Consumer API base URL**. The dedicated URL defaults to HTTPS, including when a load balancer terminates TLS. For an HTTP-only development endpoint, set `consumerIngress.scheme: http`. With `consumerIngress.allowOnStudioHost: true`, move consumers to the new origin and verify access with an existing service account. Token issuance still uses the configured Keycloak issuer. By default the dedicated Ingress routes only `/api/v1/workflows` and `/api/v1/runs` and their subpaths. Clients that previously fetched `/api/v1/openapi.json` through this hostname must use the Studio hostname instead.
 3. Set `consumerIngress.allowOnStudioHost: false` and upgrade again. Check that discovery and run routes now return 404 through Studio, and that the same requests still succeed on the consumer host. The Studio Swagger page can still display the contract. Use the consumer host for execution. Set the flag back to true to restore the previous client route.
+
+## Consumer token exchange
+
+Set `consumer.tokenEndpoint.enabled: true` to enable `POST /api/v1/oauth/token`. It defaults to `false`. Auth sends the service account credentials to bundled Keycloak over its internal service address or to external Keycloak using the configured HTTPS `auth.issuer`. No additional hostname is needed.
+
+With separate ingress, the chart adds only that exact path. Setting `consumerIngress.allowOnStudioHost: false` also hides the exchange on Studio. Otherwise use the same origin as your consumer calls. Terminate TLS at the public edge, disable request body logging and rate-limit token requests there. Auth limits concurrent exchanges to 16 per replica.
+
+Verify with the [backend example](../../docs/consumer-api.md#optional-consumer-token-exchange). To roll back, move clients back to direct Keycloak access before disabling the option. Disabling the endpoint does not revoke issued tokens.
 
 ## Review dashboard
 

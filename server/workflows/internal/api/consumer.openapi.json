@@ -16,6 +16,58 @@
     }
   ],
   "paths": {
+    "/oauth/token": {
+      "post": {
+        "operationId": "exchangeConsumerCredentials",
+        "summary": "Exchange service account credentials (optional)",
+        "tags": ["Authentication"],
+        "security": [],
+        "description": "Disabled by default. Use only from a backend over HTTPS. Supply client_id and client_secret together as form fields or authenticate with HTTP Basic using form-encoded credentials. Do not combine methods. Only client_credentials is supported. Cache the bearer token and repeat the exchange before expiry. No refresh token is issued.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["grant_type"],
+                "properties": {
+                  "grant_type": { "type": "string", "enum": ["client_credentials"] },
+                  "client_id": { "type": "string", "minLength": 1 },
+                  "client_secret": { "type": "string", "format": "password", "writeOnly": true, "minLength": 1 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Short-lived consumer access token. Do not log or persist the response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["access_token", "token_type", "expires_in"],
+                  "properties": {
+                    "access_token": { "type": "string" },
+                    "token_type": { "type": "string", "enum": ["Bearer"] },
+                    "expires_in": { "type": "integer", "minimum": 1, "description": "Lifetime in seconds" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "invalid_request or unsupported_grant_type" },
+          "401": { "description": "invalid_client" },
+          "404": { "description": "Exchange disabled or unavailable on this origin" },
+          "405": { "description": "Only POST is accepted" },
+          "413": { "description": "Form exceeds 16 KiB" },
+          "429": { "description": "Exchange busy. Respect Retry-After." },
+          "503": { "description": "temporarily_unavailable" }
+        }
+      }
+    },
     "/workflows": {
       "get": {
         "operationId": "listWorkflows",

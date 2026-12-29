@@ -2,7 +2,7 @@
 
 This guide is for backend applications calling published workflows or explicitly authorized saved drafts. It covers workflow discovery, run start/list/status/cancellation, callback delivery, authentication, access checks, retry safety and service-account operation. For Angular UI and human-authorized management requests, use the separate [Studio API reference](studio-api.md). See the [API index](api.md) for the interface comparison.
 
-Open Swagger UI at `/api/docs/consumer/` or download the contract at `/api/v1/openapi.json` on the Studio origin. The dedicated consumer ingress serves only workflow and run routes. The separate Studio Swagger page is `/api/docs/studio/`. Enter only a consumer access token in this page's Authorize control; never a client secret. Try it out performs real operations and keeps authorization in page memory only.
+Open Swagger UI at `/api/docs/consumer/` or download the contract at `/api/v1/openapi.json` on the Studio origin. The dedicated consumer ingress serves workflow and run routes plus the optional token exchange. It never serves the contract. The separate Studio Swagger page is `/api/docs/studio/`. Enter only a consumer access token in this page's Authorize control; never a client secret. Try it out performs real operations and keeps authorization in page memory only.
 
 Verified against repository routes and authorization code on 2026-10-02. Examples describe implemented v1 behavior, not confirmation of a live deployment. Consumer pause/stop/resume endpoints are **not implemented**; see [stop and resume availability](#stop-and-resume-availability).
 
@@ -45,7 +45,31 @@ For example, an account granted `invoice` v1 cannot start v2. A second account g
 
 ## Authentication and request conventions
 
-Open **Service accounts** in Studio and copy **Consumer API base URL**. It shows the dedicated consumer hostname when configured and the Studio origin otherwise. Example: `https://<your-api-origin>/api/v1`. Use the configured installation origin; local development can use HTTP. Obtain an access token from `{issuer}/protocol/openid-connect/token` using OAuth `client_credentials`, the client ID and the one-time-issued secret stored in your backend secret manager. Send only the access token to Runloom:
+Open **Service accounts** in Studio and copy **Consumer API base URL**. It shows the dedicated consumer hostname when configured and the Studio origin otherwise. Example: `https://<your-api-origin>/api/v1`. Use the configured installation origin; local development can use HTTP. By default, obtain a token directly from `{issuer}/protocol/openid-connect/token` using OAuth `client_credentials`. Keep the client secret in your backend secret manager.
+
+### Optional consumer token exchange
+
+When the operator [enables token exchange](../charts/runloom/README.md#consumer-token-exchange), your backend can use `POST /api/v1/oauth/token` on the consumer origin without direct network access to Keycloak. Keycloak still issues the token. Use HTTPS and keep request bodies, authorization headers and responses out of logs. Never submit client secrets through Swagger UI.
+
+For example, set `CONSUMER_BASE_URL` to the copied URL including `/api/v1`. Supply `CLIENT_ID` and `CLIENT_SECRET` from your secret manager. Capture the response in memory.
+
+```sh
+token_response=$(printf '%s' "$CLIENT_SECRET" | curl --fail --silent --show-error \
+  --data 'grant_type=client_credentials' \
+  --data-urlencode "client_id=$CLIENT_ID" \
+  --data-urlencode 'client_secret@-' \
+  "$CONSUMER_BASE_URL/oauth/token")
+```
+
+Alternatively, use HTTP Basic with each credential form-encoded before Base64 encoding the pair. Send only `grant_type=client_credentials` in that form body. Do not combine methods, add scopes or use query parameters.
+
+HTTP 200 returns `access_token`, `token_type` (`Bearer`) and `expires_in` in seconds. Cache the token in memory and repeat the exchange shortly before expiry. There is no refresh token. An exchange does not change workflow grants or run ownership.
+
+An enabled exchange returns a JSON `error` on failure. Correct the request for 400 (invalid form or unsupported grant), 405 (use POST) or 413 (form over 16 KiB). For 401 (`invalid_client`), check the account and its current credentials. A 404 indicates the endpoint is disabled or the wrong origin was used. For 429 respect `Retry-After`. For 503 retry with bounded backoff. Retrying can issue another token and does not start a run.
+
+### Execution requests
+
+Send only the access token to execution routes.
 
 ```http
 Authorization: Bearer <consumer-access-token>

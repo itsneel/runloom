@@ -98,7 +98,7 @@ func TestMCPMachineExchangeAndRotation(t *testing.T) {
 			func(s *access.State) error { s.ServiceAccounts[a.ClientID] = a; return nil },
 		),
 	)
-	g.MCPVerifier = mcpMachineVerifier{
+	g.ConsumerVerifier = mcpMachineVerifier{
 		consumer.Identity{
 			ClientID:   a.ClientID,
 			Subject:    a.Subject,

@@ -6,7 +6,7 @@ Use service accounts for backend integrations, not for browser sign-in.
 
 1. Create a service account with narrow scopes and explicit workflow/version grants.
 2. Store its one-time-visible secret securely.
-3. Obtain a Keycloak client-credentials token for the execution API audience.
+3. Obtain a Keycloak client-credentials token for the execution API audience. If enabled, exchange credentials from your backend at `POST /api/v1/oauth/token` on the consumer origin. Repeat before `expires_in` elapses. No refresh token is returned.
 4. List granted workflows, start a published main workflow, then inspect your own runs, deliver a decision to a waiting Callback node, or request cancellation.
 
 Reuse the same idempotency key and body when retrying a start. Poll `GET /api/v1/runs/{id}` with the returned `id` and the same account’s `runs:read` permission. The separate `run_id` identifies the recorded Temporal execution when available.

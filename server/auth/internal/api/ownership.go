@@ -10,7 +10,8 @@ func RouteOwner(path string) string {
 			(strings.HasSuffix(path, "/members") || strings.Contains(path, "/members/")) {
 		return "auth"
 	}
-	if path == "/api/v1/mcp/token" || strings.HasPrefix(path, "/api/v1/studio/mcp/access/") {
+	if path == "/api/v1/oauth/token" || path == "/api/v1/mcp/token" ||
+		strings.HasPrefix(path, "/api/v1/studio/mcp/access/") {
 		return "auth"
 	}
 

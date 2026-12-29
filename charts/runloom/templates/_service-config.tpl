@@ -118,6 +118,15 @@
 {{- $_ := set $c "RUNLOOM_PLATFORM_MAX_AUTH_AGE" $.Values.platformAccess.maxAuthAge -}}
 {{- end -}}
 {{- if eq $component "auth" -}}
+{{- if ($.Values.consumer.tokenEndpoint | default dict).enabled -}}
+{{- $issuer := trimSuffix "/" $.Values.auth.issuer -}}
+{{- if include "runloom.bundledKeycloak" $ -}}
+{{- $issuer = printf "http://%s-keycloak:8080/auth/realms/runloom" (include "runloom.fullname" $) -}}
+{{- else if not (hasPrefix "https://" $issuer) -}}
+{{- fail "consumer.tokenEndpoint requires an HTTPS auth.issuer for external Keycloak" -}}
+{{- end -}}
+{{- $_ := set $c "RUNLOOM_CONSUMER_TOKEN_URL" (printf "%s/protocol/openid-connect/token" $issuer) -}}
+{{- end -}}
 {{- if and (include "runloom.bundledKeycloak" $) (eq (include "runloom.selfRegistration" $) "false") -}}
 {{- $_ := set $c "RUNLOOM_PROVISION_INVITED_USERS" "true" -}}
 {{- end -}}

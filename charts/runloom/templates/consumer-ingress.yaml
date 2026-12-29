@@ -26,9 +26,13 @@ spec:
     - host: {{ $host | quote }}
       http:
         paths:
-          {{- range $path := list "/api/v1/workflows" "/api/v1/runs" }}
+          {{- $paths := list "/api/v1/workflows" "/api/v1/runs" }}
+          {{- if (.Values.consumer.tokenEndpoint | default dict).enabled }}
+          {{- $paths = append $paths "/api/v1/oauth/token" }}
+          {{- end }}
+          {{- range $path := $paths }}
           - path: {{ $path }}
-            pathType: Prefix
+            pathType: {{ ternary "Exact" "Prefix" (eq $path "/api/v1/oauth/token") }}
             backend:
               service:
                 name: {{ include "runloom.fullname" $ }}-api

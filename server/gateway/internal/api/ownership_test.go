@@ -4,6 +4,7 @@ import "testing"
 
 func TestRouteOwnership(t *testing.T) {
 	for path, owner := range map[string]string{
+		"/api/v1/oauth/token":                               "auth",
 		"/api/v1/studio/assistant/conversations":            "assistant",
 		"/api/v1/studio/me":                                 "auth",
 		"/api/v1/studio/orgs/o/teams/t/service-accounts":    "auth",
