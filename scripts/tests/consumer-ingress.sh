@@ -53,16 +53,22 @@ if helm template test "$chart" "${hosted[@]}" --set auth.issuer=http://id.exampl
   exit 1
 fi
 
-# The MCP listener is internal, restricted to Studio pods and separate from consumer routes.
-helm template test "$chart" "${consumer[@]}" --set consumer.tokenEndpoint.enabled=true \
-  --set auth.publicURL=https://studio.example.net > "$work/mcp"
-grep -Fq 'RUNLOOM_MCP_STUDIO_HOST: studio.example.net' "$work/mcp"
-grep -Fq 'proxy_pass http://test-runloom-api:8084;' "$work/mcp"
-grep -Fq 'proxy_set_header Host $http_host;' "$work/mcp"
-grep -Fq 'proxy_set_header X-Forwarded-For "";' "$work/mcp"
-helm template test "$chart" -s templates/studio-mcp-policy.yaml > "$work/policy"
-grep -Fq 'component: ui' "$work/policy"
-grep -Fq 'port: 8084' "$work/policy"
-helm template test "$chart" "${consumer[@]}" --set consumer.tokenEndpoint.enabled=true \
+# Only the Studio ingress has direct routes to the MCP listener.
+studio=(-f "$chart/values-ingress-local.yaml" --set consumer.tokenEndpoint.enabled=true)
+helm template test "$chart" "${consumer[@]}" "${studio[@]}" \
+  -s templates/ingress.yaml > "$work/studio"
+for path in /api/v1/mcp /api/v1/studio/mcp; do
+  route=$(grep -A5 -F -- "- path: $path" "$work/studio")
+  grep -Fq 'pathType: Prefix' <<<"$route"
+  grep -Fq 'name: test-runloom-api' <<<"$route"
+  grep -Fq 'port: {name: studio-mcp}' <<<"$route"
+done
+grep -A5 -Fx '          - path: /' "$work/studio" | grep -Fq 'name: test-runloom-ui'
+helm template test "$chart" "${consumer[@]}" "${studio[@]}" \
+  -s templates/configmap.yaml > "$work/mcp"
+grep -Fq 'RUNLOOM_MCP_STUDIO_HOST: studio.runloom.dev' "$work/mcp"
+! grep -q ':8084' "$work/mcp" || exit 1
+! grep -Eq 'RUNLOOM_MCP_STUDIO_HOST|port: 8084|:8084;' "$work/default" || exit 1
+helm template test "$chart" "${consumer[@]}" "${studio[@]}" \
   -s templates/consumer-ingress.yaml > "$work/public"
 ! grep -Eq 'mcp|8084|studio' "$work/public" || exit 1

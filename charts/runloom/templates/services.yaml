@@ -24,7 +24,7 @@ spec:
     - name: http
       port: {{ if eq $component "ui" }}80{{ else if eq $component "worker" }}8081{{ else }}8080{{ end }}
       targetPort: http
-    {{- if eq $component "api" }}
+    {{- if and (eq $component "api") (include "runloom.studioMCPController" $) }}
     - {name: studio-mcp, port: 8084, targetPort: 8084}
     {{- end }}
     {{- if and (eq $component "api") (($.Values.internalMTLS | default dict).enabled | default false) }}

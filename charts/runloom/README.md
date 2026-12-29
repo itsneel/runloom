@@ -272,7 +272,7 @@ Set `internalMTLS.enabled=true` to authenticate private Runloom Go service calls
 
 Chart 0.3.0 includes `autoscaling/v2` HPAs, `policy/v1` disruption budgets, per-workload ServiceAccounts, explicit rolling-update settings and optional topology spreading. Existing application ConfigMaps, Secret mounts, health probes, bootstrap Job, dependency PVCs and ingress remain part of the chart. No Kubernetes API permissions are granted to application accounts, and token automounting is disabled. Database bootstrap hooks also have token automounting disabled and do not depend on ServiceAccounts created later in the release.
 
-The eight component keys are `api` (gateway), `auth`, `workflows`, `management`, `worker`, `ui` (Studio host), `workflows-ui`, and `management-ui`. Each has a Service; the worker Service exposes only its internal health port 8081, not workflow execution. Application APIs and remote UI Services remain ClusterIP. The edge UI Service exposes port 80 and proxies `/api/` to the gateway and `/remotes/` to the independent Angular applications. The separate product website is not deployed by this chart.
+The eight component keys are `api` (gateway), `auth`, `workflows`, `management`, `worker`, `ui` (Studio host), `workflows-ui`, and `management-ui`. Each has a Service; the worker Service exposes only its internal health port 8081, not workflow execution. Application APIs and remote UI Services remain ClusterIP. The edge UI Service exposes port 80 and proxies ordinary `/api/` traffic to the gateway (see [direct MCP routing](#private-studio-mcp)) and `/remotes/` to the independent Angular applications. The separate product website is not deployed by this chart.
 
 Local defaults leave HPA, disruption budgets and ingress disabled and use one replica. The production example enables HPA and a disruption budget for all eight Deployments: a minimum of two replicas, a CPU target of 70%, a maximum of six replicas (eight for workers, four for each UI), and at most one voluntary disruption per component. Scale-down recommendations stabilize over five minutes and reduce replicas by at most 25% per minute. These are starting values, not a capacity guarantee; tune requests, limits, database connection capacity and replica ceilings for your workload.
 
@@ -396,9 +396,22 @@ for TLS, least-privilege database accounts, supported operations and retry limit
 
 MCP uses the Studio hostname from `auth.publicURL`. Preserve the incoming Host header at the Studio ingress. No additional domain or proxy is required. The gateway does not check client IP addresses. **Keep Studio private through your ingress or VPN.** If Studio is publicly reachable, its authenticated MCP endpoints are reachable there too.
 
-Studio forwards MCP requests to the internal gateway listener on TCP 8084. Keep this port off all ingresses and external load balancers. Use a network plugin that enforces the chart’s NetworkPolicy so only Studio UI pods can reach it. The public gateway on 8080 and the dedicated consumer ingress reject MCP, including token exchange and settings.
+The private Studio Ingress routes the prefixes `/api/v1/mcp` and `/api/v1/studio/mcp` directly to the `<fullname>-api` Service on `studio-mcp` (TCP 8084). This includes token exchange, settings and activity. Preserve the path and Authorization header. The remaining `/` route goes to `<fullname>-ui:80`. The Kubernetes UI proxy, gateway port 8080 and consumer ingress reject MCP. Keep port 8084 internal and use a network plugin that enforces NetworkPolicy.
 
-If you tested the earlier preview, remove the MCP proxy list from saved Helm overrides and regenerate any custom gateway configuration. When forwarding a hosted Studio port locally, keep using its configured hostname.
+The chart selects the private controller by namespace and pod labels. Class `runloom-nginx` assumes release `runloom-ingress` in namespace `runloom-ingress`. Class `nginx` assumes release `ingress-nginx` in namespace `ingress-nginx`. For a different release, namespace or controller, supply the actual private controller identity. For example, add the following to your Studio ingress values.
+
+```yaml
+ingress:
+  controller:
+    namespace: private-ingress
+    podLabels:
+      app.kubernetes.io/instance: private-ingress
+      app.kubernetes.io/component: controller
+```
+
+With any other class, MCP stays off until you supply `ingress.controller`. If the platform manages the routes, leave `ingress.enabled=false`, supply `ingress.controller` to enable the listener and add both prefix routes above to the private Studio host. Without either a chart-managed ingress or an explicit controller, the gateway does not start its MCP listener. Port-forwarding the Kubernetes UI alone cannot serve MCP. Local Compose retains its Studio proxy for localhost.
+
+If you tested the earlier preview, remove the MCP proxy list from saved Helm overrides and regenerate any custom gateway configuration.
 
 Before upgrading, drain runs waiting for mixed-account signals or callbacks. Upgrade the gateway, Studio, Auth and Workflows together. Restrict ingress before rolling out so older pods cannot serve MCP publicly. Replace mixed service accounts with [separate MCP and consumer credentials](../../docs/mcp.md#connect-a-service-account) before retiring them. Mixed credentials stop working on both interfaces.
 

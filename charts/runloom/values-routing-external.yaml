@@ -1,5 +1,6 @@
 # Your platform owns the Ingress, Gateway/HTTPRoute or external load balancer.
-# Route to <release-fullname>-ui:80. Internal backend services stay private.
+# Route / to <release-fullname>-ui:80. To enable MCP, set ingress.controller
+# and route both private MCP prefixes to the gateway (README, Private Studio MCP).
 auth:
   publicURL: https://studio.runloom.dev
 ingress:

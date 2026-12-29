@@ -132,3 +132,22 @@ command: ["/runloom-operator"]
 {{- end -}}
 {{- mustToJson (uniq (compact (concat $hosts (default (list) (.Values.privateAccess | default dict).additionalRunloomHosts)))) -}}
 {{- end -}}
+
+{{/* A nonempty controller identity enables the Studio MCP route, listener and policy together. */}}
+{{- define "runloom.studioMCPController" -}}
+{{- $ingress := .Values.ingress -}}
+{{- if $ingress.controller -}}
+{{ toYaml $ingress.controller }}
+{{- else if and $ingress.enabled (eq $ingress.className "runloom-nginx") -}}
+namespace: runloom-ingress
+podLabels:
+  app.kubernetes.io/name: nginx
+  app.kubernetes.io/instance: runloom-ingress
+{{- else if and $ingress.enabled (eq $ingress.className "nginx") -}}
+namespace: ingress-nginx
+podLabels:
+  app.kubernetes.io/name: ingress-nginx
+  app.kubernetes.io/instance: ingress-nginx
+  app.kubernetes.io/component: controller
+{{- end -}}
+{{- end -}}

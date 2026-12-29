@@ -103,7 +103,49 @@ test('other ingress classes and controller-specific annotations remain configura
   ]);
   assert(text.includes('ingressClassName: "traefik"'));
   assert(text.includes('example: preserved'));
+  assert.doesNotMatch(
+    text,
+    /studio-mcp, port:|RUNLOOM_MCP_STUDIO_HOST|port: 8084|path: \/api\/v1\/mcp/,
+  );
+  const explicit = render('runloom', [
+    '-f',
+    'charts/runloom/values-ingress-external.yaml',
+    '--set',
+    'ingress.className=traefik,ingress.controller.namespace=edge,ingress.controller.podLabels.app=traefik',
+  ]);
+  assert.match(explicit, /path: \/api\/v1\/mcp/);
+  assert.match(explicit, /RUNLOOM_MCP_STUDIO_HOST: studio.runloom.dev/);
+  assert.match(explicit, /app: traefik/);
 });
+test('only the Studio ingress controller is selected for the MCP port', () => {
+  const policy = (...args) =>
+    render('runloom', [...args, '-s', 'templates/studio-mcp-policy.yaml']);
+  const local = policy('-f', 'charts/runloom/values-ingress-local.yaml');
+  assert.match(local, /kubernetes.io\/metadata.name: "?runloom-ingress"?/);
+  assert.match(local, /app.kubernetes.io\/instance: runloom-ingress/);
+  assert.match(local, /app.kubernetes.io\/name: nginx/);
+  assert.match(local, /port: 8084/);
+  assert.doesNotMatch(local, /component: ui/);
+  const external = policy('-f', 'charts/runloom/values-ingress-external.yaml');
+  assert.match(external, /kubernetes.io\/metadata.name: "?ingress-nginx"?/);
+  assert.match(external, /app.kubernetes.io\/component: controller/);
+  assert.doesNotMatch(policy(), /port: 8084/);
+  const custom = policy(
+    '--set',
+    'ingress.controller.namespace=private-edge,ingress.controller.podLabels.app=private-proxy',
+  );
+  assert.match(custom, /namespaceSelector:[\s\S]*metadata.name: "?private-edge"?/);
+  assert.match(custom, /podSelector:[\s\S]*app: private-proxy/);
+  assert.match(custom, /port: 8084/);
+  assert.doesNotMatch(custom, /ingress-nginx/);
+  for (const setting of [
+    'ingress.controller.namespace=edge',
+    'ingress.controller.podLabels.app=test',
+  ]) {
+    render('runloom', ['--set', setting], false);
+  }
+});
+
 test('invalid public origins and mismatched ingress auth/TLS configuration fail closed', () => {
   for (const setting of [
     'ingress.className=',

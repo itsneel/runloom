@@ -9,7 +9,9 @@
 {{- $c := fromYaml (include "runloom.runtimeConfig" (dict "root" $ "component" $baseComponent)) -}}
 {{- if eq $component "api" -}}
 {{- $c = dict "RUNLOOM_API_ADDRESS" "0.0.0.0:8080" -}}
+{{- if include "runloom.studioMCPController" $ -}}
 {{- $_ := set $c "RUNLOOM_MCP_STUDIO_HOST" (urlParse $.Values.auth.publicURL).host -}}
+{{- end -}}
 {{- if $.Values.consumerIngress.enabled -}}
 {{- $_ := set $c "RUNLOOM_CONSUMER_HOST" $.Values.consumerIngress.host -}}
 {{- end -}}

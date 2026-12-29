@@ -1,6 +1,6 @@
 # Connect a workflow client to Runloom MCP
 
-The Model Context Protocol (MCP) lets a client discover Runloom node types, develop and test drafts, publish a reviewed version, and operate published workflows. The endpoint is `/api/v1/mcp` on the private Runloom Studio origin. Use a private network or VPN. The public gateway and dedicated consumer ingress do not serve MCP, including token exchange and connection settings. See [private Studio routing](../charts/runloom/README.md#private-studio-mcp). The gateway routes it to Workflows. Auth manages credentials. An existing installation needs the updated services and Studio assets together.
+The Model Context Protocol (MCP) lets a client discover Runloom node types, develop and test drafts, publish a reviewed version, and operate published workflows. The endpoint is `/api/v1/mcp` on the private Runloom Studio origin. Use a private network or VPN. The public gateway and dedicated consumer ingress do not serve MCP, including token exchange and connection settings. See [private Studio routing](../charts/runloom/README.md#private-studio-mcp). In Kubernetes the private Studio ingress sends MCP directly to the gateway. Local Compose uses the Studio proxy. The gateway sends tool calls to Workflows and credential requests to Auth. An existing installation needs the updated services and Studio assets together.
 
 ## Connect as an editor or administrator
 

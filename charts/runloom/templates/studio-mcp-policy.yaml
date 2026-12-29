@@ -1,4 +1,3 @@
-# Only the Studio UI can reach the MCP listener.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -12,10 +11,15 @@ spec:
   ingress:
     - ports:
         - {protocol: TCP, port: 8080}
+    {{- with include "runloom.studioMCPController" . }}
+    {{- $controller := fromYaml . }}
     - from:
-        - podSelector:
+        - namespaceSelector:
             matchLabels:
-              app.kubernetes.io/instance: {{ .Release.Name }}
-              app.kubernetes.io/component: ui
+              kubernetes.io/metadata.name: {{ $controller.namespace | quote }}
+          podSelector:
+            matchLabels:
+              {{- toYaml $controller.podLabels | nindent 14 }}
       ports:
         - {protocol: TCP, port: 8084}
+    {{- end }}

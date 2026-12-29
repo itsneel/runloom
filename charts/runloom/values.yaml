@@ -473,6 +473,12 @@ development:
 ingress:
   # Creates only the application Ingress, never a controller.
   # Optional controller: separate charts/runloom-ingress release.
+  # Override the controller identity for a custom private ingress. Providing
+  # it with enabled=false supports a platform-managed Studio ingress.
+  # controller:
+  #   namespace: private-ingress
+  #   podLabels:
+  #     app.kubernetes.io/instance: private-ingress
   enabled: false
   className: ""
   annotations: {}

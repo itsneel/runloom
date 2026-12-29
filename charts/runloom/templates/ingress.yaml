@@ -21,6 +21,16 @@ spec:
     - host: {{ .Values.ingress.host | quote }}
       http:
         paths:
+          {{- if include "runloom.studioMCPController" . }}
+          {{- range $path := list "/api/v1/mcp" "/api/v1/studio/mcp" }}
+          - path: {{ $path }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "runloom.fullname" $ }}-api
+                port: {name: studio-mcp}
+          {{- end }}
+          {{- end }}
           - path: /
             pathType: Prefix
             backend:
