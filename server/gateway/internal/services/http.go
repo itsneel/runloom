@@ -80,10 +80,16 @@ func Serve(ctx context.Context, handler http.Handler) error {
 }
 
 func reply(w http.ResponseWriter, v any, e error) {
-	w.Header().Set("Content-Type", "application/json")
+	status := http.StatusOK
 	if e != nil {
-		w.WriteHeader(503)
+		status = http.StatusServiceUnavailable
 		v = map[string]string{"error": "dependent service unavailable"}
 	}
+	writeResponse(w, status, v)
+}
+
+func writeResponse(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v) //nolint:errcheck // A failed response write cannot be retried.
 }

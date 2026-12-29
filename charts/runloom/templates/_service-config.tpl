@@ -9,6 +9,9 @@
 {{- $c := fromYaml (include "runloom.runtimeConfig" (dict "root" $ "component" $baseComponent)) -}}
 {{- if eq $component "api" -}}
 {{- $c = dict "RUNLOOM_API_ADDRESS" "0.0.0.0:8080" -}}
+{{- if $.Values.consumerIngress.enabled -}}
+{{- $_ := set $c "RUNLOOM_CONSUMER_HOST" $.Values.consumerIngress.host -}}
+{{- end -}}
 {{- if $.Values.assistant.enabled -}}
 {{- $_ := set $c "RUNLOOM_ASSISTANT_URL" (printf "http://%s-assistant:8080" (include "runloom.fullname" $)) -}}
 {{- end -}}

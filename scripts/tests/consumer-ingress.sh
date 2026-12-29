@@ -36,9 +36,10 @@ settings() {
 [[ $(settings "${consumer[@]}" --set consumerIngress.scheme=http) == http://consumer.example.net/api/v1 ]]
 
 # The exchange is opt-in and must never open the rest of the OAuth or docs paths.
-! grep -qE 'RUNLOOM_CONSUMER_TOKEN_URL|/api/v1/oauth/token' "$work/default" || exit 1
+! grep -qE 'RUNLOOM_CONSUMER_TOKEN_URL|RUNLOOM_CONSUMER_HOST|/api/v1/oauth/token' "$work/default" || exit 1
 helm template test "$chart" "${consumer[@]}" --set consumer.tokenEndpoint.enabled=true \
   --set consumerIngress.allowOnStudioHost=false > "$work/with-token"
+[[ $(grep -c 'RUNLOOM_CONSUMER_HOST: consumer.example.net' "$work/with-token") == 1 ]]
 grep -A1 -F -- '- path: /api/v1/oauth/token' "$work/with-token" | grep -Fq 'pathType: Exact'
 grep -Fq 'location = /api/v1/oauth/token { return 404; }' "$work/with-token"
 [[ $(grep -c 'RUNLOOM_CONSUMER_TOKEN_URL:' "$work/with-token") == 1 ]]

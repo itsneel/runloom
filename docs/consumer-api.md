@@ -67,6 +67,15 @@ HTTP 200 returns `access_token`, `token_type` (`Bearer`) and `expires_in` in sec
 
 An enabled exchange returns a JSON `error` on failure. Correct the request for 400 (invalid form or unsupported grant), 405 (use POST) or 413 (form over 16 KiB). For 401 (`invalid_client`), check the account and its current credentials. A 404 indicates the endpoint is disabled or the wrong origin was used. For 429 respect `Retry-After`. For 503 retry with bounded backoff. Retrying can issue another token and does not start a run.
 
+### Request filtering
+
+The gateway filters consumer requests on both the shared and dedicated origins. The dedicated host serves only consumer routes. Use the Studio origin for documentation and other interfaces.
+
+1. Only the documented route and method combinations are accepted. Execution requests require a bearer token of at most 16 KiB. Auth checks credentials for the optional token exchange. Workflows verifies the execution token, account and grants.
+2. Workflow lists and workflow details accept `limit` and `after`. Run lists also accept `definition_id`. Other consumer routes have no query parameters. The gateway drops unrecognized query parameters. It rejects malformed queries, queries longer than 8 KiB, repeated supported parameters and credentials or OAuth grant fields in URLs.
+3. The gateway forwards authorization, the optional execution team check, content type for requests with bodies, and the idempotency key for run starts. It drops other caller headers, including cookies, forwarding headers and caller-supplied identity metadata. Duplicate retained headers and content encodings return HTTP 400. Read and cancellation requests are forwarded without bodies. Send binary uploads as raw bytes.
+4. Filtering happens in the Runloom gateway. Configure upstream ingress and load balancer logs to omit credentials, request bodies and query strings. Never put a secret in a URL.
+
 ### Execution requests
 
 Send only the access token to execution routes.
@@ -414,6 +423,7 @@ Consumer errors have a separate contract from Studio:
 
 | HTTP status | Codes | Caller action |
 | --- | --- | --- |
+| 400 | `invalid_request` | Correct malformed, oversized or ambiguous request metadata. Send credentials only using the documented authentication method. |
 | 401 | `unauthorized`, `revoked` | Obtain valid service-account credentials/token; revoked or old-generation tokens cannot be reused |
 | 403 | `forbidden`, `insufficient_scope`, `workflow_forbidden` | Check account team, token/account scopes and exact version grants |
 | 404 | `not_found` | Unknown/inaccessible resource or unsupported action; do not infer another account's run exists |

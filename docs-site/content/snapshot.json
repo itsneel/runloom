@@ -69,7 +69,7 @@
   },
   "docs/consumer-api.md": {
     "destination": "content/imported/consumer-api.md",
-    "sha256": "7ee71f90ae4cbd2ac5ac6cba8262761621db32214552c7f476fafb0b9e6ea254"
+    "sha256": "854ca5957b64a34aa7d211f452ba6dda25322378490cf53dca8bab14aaabae1f"
   },
   "docs/studio-api.md": {
     "destination": "content/imported/studio-api.md",

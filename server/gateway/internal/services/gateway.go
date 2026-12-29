@@ -76,7 +76,7 @@ func NewGateway() (http.Handler, error) {
 			filesProxy = &archive
 		}
 	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	router := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/internal/") {
 			http.NotFound(w, r)
 			return
@@ -148,5 +148,6 @@ func NewGateway() (http.Handler, error) {
 			return
 		}
 		proxy.ServeHTTP(w, r)
-	}), nil
+	})
+	return consumerBoundary(router, config.Value("RUNLOOM_CONSUMER_HOST")), nil
 }
