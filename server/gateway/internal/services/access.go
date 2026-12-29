@@ -7,14 +7,14 @@ import (
 	"strings"
 )
 
-type scope uint8
-
 const (
 	identity scope = iota + 1
 	teamHeader
 	teamPath
 	assistant
 )
+
+type scope uint8
 
 // consumerBoundary handles the execution API before this allowlist. Only
 // bootstrap, probes and static documentation are accessible without a token.
