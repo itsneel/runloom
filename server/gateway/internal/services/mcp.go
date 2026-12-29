@@ -56,11 +56,12 @@ func studioClient(r *http.Request, trusted []netip.Prefix, host string, local bo
 	direct := peer.Unmap().IsLoopback() || (local && peer.Unmap().IsPrivate())
 	incoming := hostname(r.Host)
 	alias := incoming == "localhost" || incoming == "127.0.0.1" || incoming == "::1"
-	if !strings.EqualFold(incoming, hostname(host)) && !(direct && alias) {
-		return false
-	}
+	studioHost := strings.EqualFold(incoming, hostname(host))
 	if direct {
-		return true
+		return studioHost || alias
+	}
+	if !studioHost {
+		return false
 	}
 	chain := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
 	for i := len(chain) - 1; i >= 0; i-- {
