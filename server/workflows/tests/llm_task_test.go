@@ -100,17 +100,20 @@ func TestLLMTaskProviderRequestAndTypedResponse(t *testing.T) {
 	t.Setenv("RUNLOOM_LLM_API_KEY", "synthetic-test-key")
 	t.Setenv("RUNLOOM_LLM_API_KEY_FILE", "")
 	t.Setenv("RUNLOOM_LLM_BASE_URL", server.URL)
-	out, err := activities.LLM(
-		t.Context(),
-		map[string]any{
-			"model":             "fixture",
-			"system_prompt":     "Analyze",
-			"prompt":            "Great service",
-			"_runloom_llm_task": map[string]any{"kind": "sentiment"},
-			"temperature":       0.2,
-			"max_tokens":        100,
-		},
-	)
+	input := map[string]any{
+		"model":             "fixture",
+		"system_prompt":     "Analyze",
+		"prompt":            "Great service",
+		"_runloom_llm_task": map[string]any{"kind": "sentiment"},
+		"temperature":       0.2,
+		"max_tokens":        100,
+	}
+	t.Setenv("RUNLOOM_DEVELOPER_MODE", "false")
+	_, err := activities.LLM(t.Context(), input)
+	require.ErrorContains(t, err, "provider connection failed")
+	require.Empty(t, received)
+	t.Setenv("RUNLOOM_DEVELOPER_MODE", "true")
+	out, err := activities.LLM(t.Context(), input)
 	require.NoError(t, err)
 	require.Equal(t, "positive", out["data"].(map[string]any)["sentiment"])
 	format := received["response_format"].(map[string]any)["json_schema"].(map[string]any)

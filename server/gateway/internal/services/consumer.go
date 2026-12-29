@@ -12,6 +12,7 @@ const exchangePath = "/api/v1/oauth/token"
 // consumerBoundary applies the same policy on the shared and dedicated origins.
 // The configured hostname only narrows routing. It never establishes identity.
 func consumerBoundary(next http.Handler, dedicatedHost string) http.Handler {
+	studio := studioBoundary(next)
 	routes := http.NewServeMux()
 	for _, pattern := range []string{
 		"GET /api/v1/workflows",
@@ -30,13 +31,11 @@ func consumerBoundary(next http.Handler, dedicatedHost string) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		host, _, _ := strings.Cut(r.Host, ":")
-		dedicated := dedicatedHost != "" &&
-			strings.EqualFold(strings.TrimSuffix(host, "."), dedicatedHost)
+		dedicated := consumerHost(r, dedicatedHost)
 		if !dedicated && p != exchangePath && !strings.HasPrefix(p, exchangePath+"/") &&
 			p != "/api/v1/runs" && !strings.HasPrefix(p, "/api/v1/runs/") &&
 			p != "/api/v1/workflows" && !strings.HasPrefix(p, "/api/v1/workflows/") {
-			next.ServeHTTP(w, r)
+			studio.ServeHTTP(w, r)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
@@ -61,9 +60,7 @@ func consumerBoundary(next http.Handler, dedicatedHost string) http.Handler {
 		}
 		if p != exchangePath {
 			// Check only the envelope here. Workflows verifies the signed token and grants.
-			fields := strings.Fields(r.Header.Get("Authorization"))
-			if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") ||
-				len(fields[1]) > 16384 {
+			if !hasBearer(r) {
 				w.Header().Set("WWW-Authenticate", `Bearer realm="runloom-execution"`)
 				rejectConsumer(w, 401, "unauthorized", "Service account access token required.")
 				return
@@ -145,4 +142,21 @@ func rejectConsumer(w http.ResponseWriter, status int, code, message string) {
 
 func replyTokenError(w http.ResponseWriter, status int) {
 	writeResponse(w, status, map[string]string{"error": "invalid_request"})
+}
+
+// The public listener requires the configured host, even if an ingress controller
+// rewrites Host. The shared consumer boundary enforces the method/path allowlist.
+func consumerOnly(next http.Handler, host string, exchange bool) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !consumerHost(r, host) || (!exchange && r.URL.Path == exchangePath) {
+			rejectConsumer(w, 404, "not_found", "Consumer endpoint not found.")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func consumerHost(r *http.Request, host string) bool {
+	actual, _, _ := strings.Cut(r.Host, ":")
+	return host != "" && strings.EqualFold(strings.TrimSuffix(actual, "."), host)
 }

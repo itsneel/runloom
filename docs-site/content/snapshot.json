@@ -25,7 +25,7 @@
   },
   "docs/database-connections.md": {
     "destination": "content/imported/database-connections.md",
-    "sha256": "0e0f88f75d45d038955a6676c4314b8c1be9f6871b756d4748c05ac9f9d86c6d"
+    "sha256": "49d3068ca75fd92be1304a93fa06377bff8ebf498264ea5aa13fd46957161ce5"
   },
   "docs/storage-credentials.md": {
     "destination": "content/imported/storage-credentials.md",
@@ -49,7 +49,7 @@
   },
   "docs/authentication.md": {
     "destination": "content/imported/authentication.md",
-    "sha256": "4351c9ff23baae8f418344c264edcf6ba41e3e4bca1274682ca09b23d64750d3"
+    "sha256": "17a84efb8d3e1ff910940b6ed4caf2734b3b003e23122c78aceb32381e9ec160"
   },
   "docs/llm-costs.md": {
     "destination": "content/imported/llm-costs.md",
@@ -179,6 +179,10 @@
     "destination": "content/sources/server/assistant/api/openapi.yaml",
     "sha256": "209fc832bd3301c7d22c26b4521174bda21a67f647929b1e29dab29fb7423da2"
   },
+  "docs/helm-values.md": {
+    "destination": "content/sources/docs/helm-values.md",
+    "sha256": "c4710648792685b8c75763eea552c655c86d4f8fc2e0ef38f0215ceba54192c5"
+  },
   "examples/database-query.json": {
     "destination": "content/sources/examples/database-query.json",
     "sha256": "1d90682fe52447fc466c899cb19c0d8fa1f69274264bfdd179308b51280a3396"
@@ -187,13 +191,9 @@
     "destination": "content/sources/examples/external-api.json",
     "sha256": "2f2455a4de58a1e31e545e173f5925dc98781a61d2dadc4dd54a3e57eeb3fd53"
   },
-  "docs/helm-values.md": {
-    "destination": "content/sources/docs/helm-values.md",
-    "sha256": "45e10c3756a53544af1045537cd5f5963fc1fa59b019828d2bf9f01106c73060"
-  },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "8f1065ebb841ec5f7f6ea9e20d65287cd4724c2cf1f2b7b52f8eed77f7c093b4"
+    "sha256": "9b99bcc0be3a3b5f9243d255ea12c126eea09cd185744aefdf003d9b1feaa0a5"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
@@ -253,7 +253,7 @@
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
-    "sha256": "ae3f2903999ada016a97dd58225a636ae20397fe293eb4255cd7874bd247657d"
+    "sha256": "c45b1f68765ead316154755926ea8b1d9a7ba09ab8d947ab4e3567a87047141a"
   },
   "server/workflows/internal/consumer/model.go": {
     "destination": "content/sources/server/workflows/internal/consumer/model.go",
@@ -269,7 +269,7 @@
   },
   "server/workflows/internal/api/consumer_test.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer_test.go",
-    "sha256": "4fc5fd4b89ed02fdda82a131ebf6299aa31c246190523520216578e560a7be39"
+    "sha256": "10e228b8026fd12f5e2f70ced9536b8813746f5e8eecd83c728d488d3f9a9b80"
   },
   "server/workflows/internal/api/server.go": {
     "destination": "content/sources/server/workflows/internal/api/server.go",
@@ -305,7 +305,7 @@
   },
   "charts/runloom/values-production.yaml": {
     "destination": "content/sources/charts/runloom/values-production.yaml",
-    "sha256": "d0b1b58f17753ee8e8c5a0b4c0184a70474dd3ef62a09164952ab3093619aa24"
+    "sha256": "8cc35c7a8491d10c1997b828f6e94b39d7c1bf02a5d7288f31121a213b0cbb0a"
   },
   "compose/compose.security.yaml": {
     "destination": "content/sources/compose/compose.security.yaml",
@@ -325,7 +325,7 @@
   },
   "server/workflows/internal/services/tests/llm_live_test.go": {
     "destination": "content/sources/server/workflows/internal/services/tests/llm_live_test.go",
-    "sha256": "3abdbc2ece0800c999d9f1d871a099cdc1aaa6fae8b40111007e2543f17d699e"
+    "sha256": "2c9d4873cc45332b2f4aca899f0c5d373d43ae701cb6c0292b34a0a488ac8733"
   },
   "docs/diagrams/callback-requests.svg": {
     "destination": "content/sources/docs/diagrams/callback-requests.svg",

@@ -4,8 +4,12 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/netip"
 	"strings"
 	"time"
+
+	"github.com/itsneel/runloom/workflows/internal/config"
+	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 )
 
 // Private destinations require an operator-approved exact host:port. The same
@@ -30,6 +34,9 @@ func (n Network) explicit(address string) bool {
 }
 
 func (n Network) Check(host string, port int, tls bool) error {
+	if config.IsSelfHTTPHost(host, nil) {
+		return fmt.Errorf("reserved Runloom destination")
+	}
 	address := net.JoinHostPort(host, fmt.Sprint(port))
 	for _, blocked := range n.Blocked {
 		if strings.EqualFold(address, strings.TrimSpace(blocked)) {
@@ -58,12 +65,18 @@ func (n Network) DialContext(ctx context.Context, network, address string) (net.
 			}
 		}
 	}
-	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if config.IsSelfHTTPHost(host, nil) {
+		return nil, &connectionPolicyError{"Runloom destinations cannot be used as connections."}
+	}
+	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 	if err != nil || len(ips) == 0 {
 		return nil, &connectionPolicyError{
 			"Database hostname cannot be resolved. Check Host and DNS access from the " +
 				"Runloom API and worker.",
 		}
+	}
+	if config.IsSelfHTTPHost(host, ips) {
+		return nil, &connectionPolicyError{"Runloom destinations cannot be used as connections."}
 	}
 	// A second DNS alias must not bypass the application-storage exclusion.
 	for _, blocked := range n.Blocked {
@@ -71,7 +84,7 @@ func (n Network) DialContext(ctx context.Context, network, address string) (net.
 		if splitErr != nil || blockedPort != port {
 			continue
 		}
-		blockedIPs, resolveErr := net.DefaultResolver.LookupIPAddr(ctx, blockedHost)
+		blockedIPs, resolveErr := net.DefaultResolver.LookupNetIP(ctx, "ip", blockedHost)
 		if resolveErr != nil {
 			return nil, &connectionPolicyError{
 				"Infrastructure destination policy could not be verified. Ask an operator " +
@@ -80,7 +93,7 @@ func (n Network) DialContext(ctx context.Context, network, address string) (net.
 		}
 		for _, destination := range ips {
 			for _, infrastructure := range blockedIPs {
-				if destination.IP.Equal(infrastructure.IP) {
+				if destination.Unmap() == infrastructure.Unmap() {
 					return nil, &connectionPolicyError{
 						"Database destination is blocked. Runloom infrastructure databases " +
 							"cannot be used as workflow connections.",
@@ -89,17 +102,18 @@ func (n Network) DialContext(ctx context.Context, network, address string) (net.
 			}
 		}
 	}
+	approved := n.explicit(address)
 	for _, ip := range ips {
-		if ip.IP.IsLinkLocalUnicast() || ip.IP.IsLinkLocalMulticast() || ip.IP.IsMulticast() ||
-			ip.IP.IsUnspecified() {
-			return nil, &connectionPolicyError{
-				"Database destination is blocked. Link-local and metadata addresses cannot " +
-					"be used as workflow connections.",
-			}
+		if privatehttp.PublicIP(ip) {
+			continue
 		}
-		if !n.explicit(address) &&
-			(!ip.IP.IsGlobalUnicast() || ip.IP.IsPrivate() || ip.IP.IsLoopback() ||
-				net.ParseIP("100.64.0.0").Equal(ip.IP.Mask(net.CIDRMask(10, 32)))) {
+		// Keep explicitly approved literal loopback database fixtures local.
+		literal, err := netip.ParseAddr(host)
+		local := err == nil && literal.IsLoopback() && literal == ip.Unmap()
+		if !local && !privatehttp.PermittedIP(ip) {
+			return nil, &connectionPolicyError{"Database destination is reserved."}
+		}
+		if !approved {
 			return nil, &connectionPolicyError{
 				"Private database destination requires operator approval. Ask an operator " +
 					"to allow this exact host and port for the API and worker.",
@@ -110,6 +124,6 @@ func (n Network) DialContext(ctx context.Context, network, address string) (net.
 	return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(
 		ctx,
 		"tcp",
-		net.JoinHostPort(ips[0].IP.String(), port),
+		net.JoinHostPort(ips[0].String(), port),
 	)
 }

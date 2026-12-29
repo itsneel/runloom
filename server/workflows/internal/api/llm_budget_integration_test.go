@@ -59,6 +59,7 @@ func TestLLMBudgetLive(t *testing.T) {
 	defer provider.Close()
 	t.Setenv("RUNLOOM_LLM_API_KEY_FILE", "")
 	t.Setenv("RUNLOOM_LLM_API_KEY", "synthetic-local-only")
+	t.Setenv("RUNLOOM_DEVELOPER_MODE", "true")
 	t.Setenv("RUNLOOM_LLM_BASE_URL", provider.URL)
 	team := uuid.NewString()
 	queue := "budget-test-" + team

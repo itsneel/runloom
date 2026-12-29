@@ -1,0 +1,105 @@
+package services
+
+import (
+	"net/http"
+	"net/url"
+	"path"
+	"strings"
+)
+
+type scope uint8
+
+const (
+	identity scope = iota + 1
+	teamHeader
+	teamPath
+	assistant
+)
+
+// consumerBoundary handles the execution API before this allowlist. Only
+// bootstrap, probes and static documentation are accessible without a token.
+func studioBoundary(next http.Handler) http.Handler {
+	mux := http.NewServeMux()
+	for _, p := range []string{
+		"/healthz", "/readyz", "/api/v1/health", "/api/v1/auth/config",
+		"/api/v1/openapi.json", "/api/v1/studio/openapi.json", "/api/v1/platform/openapi.json",
+		"/api/docs", "/api/docs/{$}",
+	} {
+		mux.Handle("GET "+p, next)
+	}
+	for _, name := range []string{"studio", "consumer", "platform"} {
+		mux.Handle("GET /api/docs/"+name, next)
+		mux.Handle("GET /api/docs/"+name+"/{$}", next)
+	}
+	for _, name := range []string{
+		"swagger-ui-bundle.js", "docs.js", "swagger-ui.css", "docs.css",
+		"LICENSE", "NOTICE", "swagger-ui-bundle.js.LICENSE.txt",
+	} {
+		mux.Handle("GET /api/docs/assets/"+name, next)
+	}
+	registerProtected(mux, next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		clean := path.Clean(p)
+		docSlash := strings.HasPrefix(p, "/api/docs/") && clean+"/" == p
+		if (mcpPath(p) && r.Context().Value(studioListenerKey{}) != true) ||
+			strings.Contains(strings.ToLower(r.URL.RawPath), "%2f") ||
+			strings.Contains(p, "\\") || (clean != p && !docSlash) {
+			http.NotFound(w, r)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+
+func register(mux *http.ServeMux, next http.Handler, policy scope, patterns ...string) {
+	for _, pattern := range patterns {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-store")
+			if r.Method == http.MethodHead {
+				http.NotFound(w, r)
+				return
+			}
+			if !hasBearer(r) {
+				w.Header().Set("WWW-Authenticate", "Bearer")
+				writeResponse(w, 401, map[string]string{"detail": "Sign in required."})
+				return
+			}
+			if !validScope(r, policy) {
+				writeResponse(w, 403, map[string]string{"detail": "Invalid team context."})
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func hasBearer(r *http.Request) bool {
+	fields := strings.Fields(r.Header.Get("Authorization"))
+	return len(r.Header.Values("Authorization")) == 1 && len(fields) == 2 &&
+		strings.EqualFold(fields[0], "Bearer") && len(fields[1]) <= 16384 &&
+		!strings.Contains(fields[1], ",")
+}
+
+func validScope(r *http.Request, policy scope) bool {
+	team := r.Header.Get("X-Runloom-Team")
+	if len(r.Header.Values("X-Runloom-Team")) > 1 || strings.ContainsAny(team, ", \t\r\n") {
+		return false
+	}
+	switch policy {
+	case identity:
+		return true
+	case teamHeader:
+		return team != ""
+	case teamPath:
+		target := r.PathValue("team")
+		return target != "" && (team == "" || team == target)
+	case assistant:
+		values, err := url.ParseQuery(r.URL.RawQuery)
+		target := values.Get("team_id")
+		return err == nil && len(values["org_id"]) == 1 && values.Get("org_id") != "" &&
+			len(values["team_id"]) == 1 && target != "" && (team == "" || team == target)
+	default:
+		return false
+	}
+}

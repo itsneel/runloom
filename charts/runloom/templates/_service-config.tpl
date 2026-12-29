@@ -14,6 +14,7 @@
 {{- end -}}
 {{- if $.Values.consumerIngress.enabled -}}
 {{- $_ := set $c "RUNLOOM_CONSUMER_HOST" $.Values.consumerIngress.host -}}
+{{- $_ := set $c "RUNLOOM_CONSUMER_EXCHANGE" (toString $.Values.consumer.tokenEndpoint.enabled) -}}
 {{- end -}}
 {{- if $.Values.assistant.enabled -}}
 {{- $_ := set $c "RUNLOOM_ASSISTANT_URL" (printf "http://%s-assistant:8080" (include "runloom.fullname" $)) -}}

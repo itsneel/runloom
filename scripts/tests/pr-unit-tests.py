@@ -64,7 +64,10 @@ class ProjectRules(unittest.TestCase):
             self.check([service + "/internal/api/routes.go"], go=[service], node=["server/api-docs"])
         for service, name in (("auth", "platform"), ("workflows", "consumer"), ("workflows", "studio")):
             self.check([f"server/{service}/internal/api/{name}.openapi.json"],
-                       go=[f"server/{service}"], node=["docs-site", "server/api-docs"])
+                       go=[f"server/{service}", "server/gateway"], node=["docs-site", "server/api-docs"])
+        self.check(["server/api-docs/studio/paths/debugger.json"],
+                   go=["server/auth", "server/gateway", "server/workflows"],
+                   node=["docs-site", "server/api-docs"])
         self.check(["server/api-docs/build.mjs"], go=["server/auth", "server/workflows"],
                    node=["docs-site", "server/api-docs"])
         self.assertNotIn("server/assistant", select(["spec/schedule.schema.json"])[0])

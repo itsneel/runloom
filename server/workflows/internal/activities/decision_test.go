@@ -81,6 +81,7 @@ func TestDecisionProviderContract(t *testing.T) {
 			defer s.Close()
 			t.Setenv("RUNLOOM_LLM_API_KEY_FILE", "")
 			t.Setenv("RUNLOOM_LLM_API_KEY", "synthetic")
+			t.Setenv("RUNLOOM_DEVELOPER_MODE", "true")
 			t.Setenv("RUNLOOM_LLM_BASE_URL", s.URL)
 			observed := false
 			out, err := callLLM(

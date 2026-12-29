@@ -32,7 +32,7 @@ func (c mcpCall) execution() (any, error) {
 		}
 		account = state.ServiceAccounts[c.id.Client]
 		if account.Status != "active" || account.Generation != c.id.Generation ||
-			account.TeamID != c.id.Team ||
+			account.TeamID != c.id.Team || account.OrgID != c.id.Org ||
 			!account.MCPOnly() {
 			return nil, access.ErrForbidden
 		}

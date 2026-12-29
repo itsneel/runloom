@@ -45,12 +45,11 @@ func TestGatewayReplacesPublicIDAndPreservesDownstreamCorrelation(t *testing.T) 
 		"/api/v1/studio/me",
 		"/api/v1/studio/prompts",
 		"/api/v1/runs",
-		"/api/v1/studio/assistant/conversations",
+		"/api/v1/studio/assistant/conversations?org_id=o&team_id=t",
 	} {
 		r := httptest.NewRequest("GET", path, nil)
-		if path == "/api/v1/runs" {
-			r.Header.Set("Authorization", "Bearer example")
-		}
+		r.Header.Set("Authorization", "Bearer example")
+		r.Header.Set("X-Runloom-Team", "t")
 		r.Header.Set(obs.RequestIDHeader, strings.Repeat("a", 32))
 		r.Header.Set("X-Runloom-Service", "auth")
 		r.Header.Set("X-Runloom-Actor", "admin")

@@ -2,6 +2,11 @@
 # Replace registry, tag, Temporal endpoint, Secret name, host and TLS settings.
 development:
   enabled: false
+# Reset development overrides inherited from earlier values files.
+global:
+  developerMode: false
+debugger:
+  liveHTTP: false
 # Requires a working metrics.k8s.io API (normally Metrics Server).
 autoscaling:
   workloads:

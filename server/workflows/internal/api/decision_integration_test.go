@@ -116,6 +116,7 @@ func TestDecisionLive(t *testing.T) {
 	t.Setenv("RUNLOOM_LLM_API_KEY_FILE", "")
 	t.Setenv("RUNLOOM_LLM_API_KEY", "synthetic-local-only")
 	t.Setenv("RUNLOOM_LLM_DEFAULT_MODEL", "test-model")
+	t.Setenv("RUNLOOM_DEVELOPER_MODE", "true")
 	t.Setenv("RUNLOOM_LLM_BASE_URL", provider.URL)
 	team := uuid.NewString()
 	queue := "decision-test-" + team

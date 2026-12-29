@@ -11,48 +11,20 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/net/idna"
+
 	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/model"
 	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 )
 
 type Policy struct {
+	// For a local operator-configured model server only.
+	LocalModel bool
 	// Set only after checking the credential for this destination.
 	AuthenticatedHost string
 	LookupNetIP       func(context.Context, string, string) ([]netip.Addr, error)
 	dialContext       func(context.Context, string, string) (net.Conn, error)
-}
-
-// Explicitly reject special-use networks as well as RFC1918 and loopback.
-func PublicIP(ip netip.Addr) bool {
-	ip = ip.Unmap()
-	if ip.Is6() && !netip.MustParsePrefix("2000::/3").Contains(ip) {
-		return false
-	}
-	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
-		return false
-	}
-	for _, block := range []string{
-		"0.0.0.0/8",
-		"100.64.0.0/10",
-		"192.0.0.0/24",
-		"192.0.2.0/24",
-		"192.88.99.0/24",
-		"198.18.0.0/15",
-		"198.51.100.0/24",
-		"203.0.113.0/24",
-		"240.0.0.0/4",
-		"2001::/23",
-		"2001:db8::/32",
-		"2002::/16",
-		"64:ff9b::/96",
-		"64:ff9b:1::/48",
-	} {
-		if netip.MustParsePrefix(block).Contains(ip) {
-			return false
-		}
-	}
-	return true
 }
 
 var (
@@ -90,12 +62,35 @@ func (a Policy) ResolveDestination(
 	if err != nil {
 		return "", fmt.Errorf("invalid API address")
 	}
-	if u, err := url.Parse(input.Request.URL); err == nil && u.Scheme == "http" {
-		// A plaintext developer address cannot carry a private API credential.
+	host, err = idna.ToASCII(host)
+	if err != nil || host == "" {
 		return "", ErrPrivateDestination
 	}
 	if config.IsSelfHTTPHost(host, nil) {
 		return "", ErrRunloomDestination
+	}
+	u, err := url.Parse(input.Request.URL)
+	if err != nil || u.User != nil || u.Fragment != "" {
+		return "", ErrPrivateDestination
+	}
+	expected, err := idna.ToASCII(u.Hostname())
+	if err != nil || !strings.EqualFold(expected, host) {
+		return "", ErrPrivateDestination
+	}
+	if a.LocalModel && u.Port() == port {
+		if pinned, ok := privatehttp.DeveloperHTTP(u); ok {
+			ip := netip.MustParseAddrPort(pinned).Addr()
+			if ip.IsLoopback() && !config.IsSelfHTTPHost(host, []netip.Addr{ip}) {
+				return pinned, nil
+			}
+		}
+	}
+	expectedPort := u.Port()
+	if expectedPort == "" {
+		expectedPort = "443"
+	}
+	if u.Scheme != "https" || expectedPort != port {
+		return "", ErrPrivateDestination
 	}
 	lookup := a.LookupNetIP
 	if lookup == nil {
@@ -128,7 +123,7 @@ func (a Policy) CheckDestination(
 		return ErrPrivateDestination
 	}
 	for _, ip := range ips {
-		if !PublicIP(ip) && (!protected || !privatehttp.PermittedIP(ip)) {
+		if !privatehttp.PublicIP(ip) && (!protected || !privatehttp.PermittedIP(ip)) {
 			return ErrPrivateDestination
 		}
 	}

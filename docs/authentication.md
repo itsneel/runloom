@@ -69,6 +69,10 @@ The Studio API returns HTTP 403 with `code: mfa_required` and `step_up_acr` befo
 
 ## Roles and isolation
 
+The gateway accepts registered API methods and paths only. Studio, Review and platform operations require a bearer token. The receiving service verifies the token and checks permissions. Login configuration, health checks and API documentation have separate read-only routes. The [consumer API](consumer-api.md) uses its own service-account authentication.
+
+For team-scoped requests, supply `X-Runloom-Team` when the team is absent from the route. If the route names a team, any supplied team header must match. Lumi uses `org_id` and `team_id` in the query. Runloom denies access when the same team ID belongs to multiple organizations or a service account no longer matches the team's organization.
+
 | Scope | Role | Permissions |
 | --- | --- | --- |
 | Organization | Owner | Manage organization memberships, including owners; create teams; admin access to every team |

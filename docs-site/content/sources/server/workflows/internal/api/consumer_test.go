@@ -2192,3 +2192,17 @@ func TestConsumerRejectsMixedServiceAccount(t *testing.T) {
 	f.verifier[a.ClientID] = identity
 	require.Equal(t, 401, f.call("GET", "/api/v1/runs", a.ClientID, "", nil).Code)
 }
+
+func TestConsumerRequiresCurrentTeamInAccountOrganization(t *testing.T) {
+	f := newConsumerFixture(t)
+	a := f.account()
+	require.NoError(
+		t,
+		f.directory.UpdateModule(t.Context(), "consumers", func(s *access.State) error {
+			a.OrgID = "unrelated"
+			s.ServiceAccounts[a.ClientID] = a
+			return nil
+		}),
+	)
+	require.Equal(t, 403, f.call("GET", "/api/v1/runs", a.ClientID, "", nil).Code)
+}

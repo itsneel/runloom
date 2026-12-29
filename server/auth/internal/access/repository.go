@@ -127,12 +127,16 @@ func (r *repository) Read(ctx context.Context) (State, int64, error) {
 		if readErr != nil {
 			return State{}, 0, readErr
 		}
-		if len(identity.Deletions) > 0 {
-			for id, a := range state.ServiceAccounts {
-				if identity.deleting(a.OrgID) {
-					a.Status = "revoked"
-					state.ServiceAccounts[id] = a
-				}
+		owners := make(map[string]string)
+		for id, a := range state.ServiceAccounts {
+			owner, found := owners[a.TeamID]
+			if !found {
+				owner = TeamOrganization(identity, a.TeamID)
+				owners[a.TeamID] = owner
+			}
+			if owner == "" || owner != a.OrgID || identity.deleting(a.OrgID) {
+				a.Status = "revoked"
+				state.ServiceAccounts[id] = a
 			}
 		}
 	}

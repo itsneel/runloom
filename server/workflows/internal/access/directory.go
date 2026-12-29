@@ -202,22 +202,45 @@ func memberRole(members map[string]Member, user string) string {
 }
 func OrgRole(s State, org, user string) string { return memberRole(s.Orgs[org].Members, user) }
 func IsOrgAdmin(role string) bool              { return role == "owner" || role == "admin" }
-func TeamRole(s State, team, user string) (string, string) {
-	for id, o := range s.Orgs {
-		t, ok := o.Teams[team]
+
+// TeamOrganization returns the unique owner of a team storage key.
+// Inconsistent directory records cannot authorize resource access.
+func TeamOrganization(s State, team string) string {
+	if team == "" {
+		return ""
+	}
+	owner := ""
+	for id, org := range s.Orgs {
+		entry, ok := org.Teams[team]
 		if !ok {
 			continue
 		}
-		role := OrgRole(s, id, user)
-		if role == "" {
-			return id, ""
+		if owner != "" || id == "" || (org.ID != "" && org.ID != id) ||
+			(entry.ID != "" && entry.ID != team) {
+			return ""
 		}
-		if IsOrgAdmin(role) {
-			return id, "admin"
-		}
-		return id, memberRole(t.Members, user)
+		owner = id
 	}
-	return "", ""
+	return owner
+}
+
+// TeamRole resolves a current member only within the unique owning organization.
+func TeamRole(s State, team, user string) (string, string) {
+	id := TeamOrganization(s, team)
+	if id == "" || user == "" {
+		return id, ""
+	}
+	role := OrgRole(s, id, user)
+	if IsOrgAdmin(role) {
+		return id, "admin"
+	}
+	if role == "member" {
+		switch role := memberRole(s.Orgs[id].Teams[team].Members, user); role {
+		case "admin", "editor", "viewer":
+			return id, role
+		}
+	}
+	return id, ""
 }
 
 func cleanName(name string) (string, error) {

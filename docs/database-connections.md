@@ -47,6 +47,8 @@ Passwords are resolved only inside activities, not passed through Temporal input
 
 Both the Workflows API and worker need the existing workflow-secret encryption key and outbound network access. Public database endpoints require verified TLS using the container/system trust store. Self-signed certificates/custom CA upload are not supported. Private, loopback or plaintext destinations require exact `host:port` operator approval; redirects through MongoDB replica-set members must also satisfy that policy. Link-local/metadata destinations and the configured Runloom storage endpoint (including DNS aliases) are blocked. Never approve other Runloom infrastructure databases; use network egress policy as an additional boundary.
 
+Database and vector connections also reject [reserved Runloom hosts and addresses](helm-values.md#private-https-destinations), even with operator approval. For an explicitly approved local database, use a literal loopback address such as `127.0.0.1:5432` in both the connection and the operator list. A hostname resolving to loopback, including `localhost`, is rejected. Check existing connections before upgrading.
+
 Helm configuration (mounted into Workflows and worker only):
 
 ```yaml

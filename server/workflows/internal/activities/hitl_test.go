@@ -83,6 +83,7 @@ func TestLLMRequiredHITLContract(t *testing.T) {
 			defer server.Close()
 			t.Setenv("RUNLOOM_LLM_API_KEY_FILE", "")
 			t.Setenv("RUNLOOM_LLM_API_KEY", "synthetic")
+			t.Setenv("RUNLOOM_DEVELOPER_MODE", "true")
 			t.Setenv("RUNLOOM_LLM_BASE_URL", server.URL)
 			accounted := false
 			out, err := callLLM(

@@ -36,6 +36,6 @@ spec:
             backend:
               service:
                 name: {{ include "runloom.fullname" $ }}-api
-                port: {name: http}
+                port: {name: consumer}
           {{- end }}
 {{- end }}
