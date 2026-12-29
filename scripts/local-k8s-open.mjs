@@ -322,12 +322,6 @@ export async function openWebsite(plan) {
       },
       controller.signal,
     );
-    const keycloak = new URL('/auth/realms/runloom/.well-known/openid-configuration', health);
-    await waitForURL(
-      keycloak,
-      async (response) => typeof (await response.json()).issuer === 'string',
-      controller.signal,
-    );
     console.log(
       'Ensuring the local organization admin, team member, platform admin and platform staff; existing passwords and platform access are preserved…',
     );

@@ -194,7 +194,6 @@ test('public Keycloak routes serve Studio and consumers without exposing adminis
     const realm = '/auth/realms/runloom/';
     for (const path of [
       '/auth/resources/hash/login/runloom/css/login.css',
-      realm + '.well-known/openid-configuration',
       realm + 'broker/google/endpoint',
       realm + 'login-actions/reset-credentials',
       realm + 'login-actions/action-token',
@@ -218,6 +217,7 @@ test('public Keycloak routes serve Studio and consumers without exposing adminis
       '/auth/realms/other/protocol/openid-connect/token',
       '/auth/metrics',
       '/auth/health/ready',
+      realm + '.well-known/openid-configuration',
       realm + 'clients-registrations/openid-connect',
       realm + 'protocol/openid-connect/token/introspect',
       realm + 'account/..;/admin',
@@ -255,6 +255,7 @@ test('only an explicit Studio opt-in exposes bundled administration and master s
     for (const path of admin) assert.equal(allows(path), enabled, path);
     for (const path of [
       '/auth/administrator/',
+      '/auth/realms/runloom/.well-known/openid-configuration',
       '/auth/realms/master/clients-registrations/openid-connect',
       '/auth/realms/other/protocol/openid-connect/token',
       '/auth/metrics',

@@ -100,7 +100,7 @@ Startup migrates the previous application organization directory into Keycloak, 
 
 Enable native Organizations in the Keycloak realm. Local setup disables only the optional **Organization Identity-First Login** execution so the existing email/password, social login and MFA flow stays intact. For hosted realms, configure the browser flow to match your login experience; organization membership is read server-side and does not require an identity-first login screen.
 
-Workflow requests require `Authorization: Bearer <access-token>` and `X-Runloom-Team: <team-id>`. The token must have the configured issuer, audience and authorized party, RS256 signature, unexpired lifetime, verified email, and access-token type. User-provided actor fields/headers are replaced with the authenticated subject for workflow actions and commits. Only `/healthz`, `/api/v1/health`, and `/api/v1/auth/config` are public.
+Workflow requests require `Authorization: Bearer <access-token>` and `X-Runloom-Team: <team-id>`. The token must have the configured issuer, audience and authorized party, RS256 signature, unexpired lifetime, verified email, and access-token type. User-provided actor fields/headers are replaced with the authenticated subject for workflow actions and commits. Studio serves health checks (`/healthz` and `/api/v1/health`), login configuration (`/api/v1/auth/config`), Swagger UI and the [OpenAPI contracts](api.md) before sign-in. Restrict access to the Studio origin separately from the dedicated consumer ingress.
 
 Callbacks, named signals, run controls, and webhook starts also require a team editor/admin token. Previously anonymous integrations must be updated. Machine credentials, signed public webhook URLs, replay protection, and rate limiting are not implemented by this change. Do not distribute a user's refresh token to integrations.
 
@@ -149,14 +149,14 @@ Start with the [Keycloak realm template](../charts/runloom/files/runloom-realm.j
 | Native API variable | Helm value | Purpose |
 | --- | --- | --- |
 | `RUNLOOM_OIDC_URL` | `auth.url` | Browser-accessible Keycloak base URL; `/auth` locally |
-| `RUNLOOM_OIDC_ISSUER` | `auth.issuer` | Exact public realm issuer from discovery |
+| `RUNLOOM_OIDC_ISSUER` | `auth.issuer` | Exact realm issuer URL configured in Keycloak |
 | `RUNLOOM_OIDC_JWKS_URL` | `auth.jwksURL` | API-reachable signing-key endpoint; may use private routing |
 | `RUNLOOM_OIDC_CLIENT_ID` | `auth.clientID` | Public client and access-token audience; default `runloom` |
 | `RUNLOOM_OIDC_REALM` | `auth.realm` | Realm name; default `runloom` |
 | `RUNLOOM_GOOGLE_LOGIN_ENABLED` | `auth.googleEnabled` | Show configured Google login |
 | `RUNLOOM_PUBLIC_URL` (Compose) | `auth.publicURL` | Exact browser origin without trailing slash for development realm import |
 
-For hosted Helm, set `development.enabled=false`. External Keycloak needs the auth URL, issuer and JWKS URL. Bundled Keycloak uses `keycloak.enabled=true` with its database and admin Secret and derives the issuer from `auth.publicURL`. Configure the external client's allowed redirect/logout URLs and web origin to match the UI. The sample `values-production.yaml` contains placeholders. HTTPS is required for hosted PKCE browser use. An external Keycloak URL is accessed directly by the browser; the UI proxies `/auth` only in development.
+For hosted Helm, set `development.enabled=false`. External Keycloak needs the auth URL, issuer and JWKS URL. Bundled Keycloak uses `keycloak.enabled=true` with its database and admin Secret and derives the issuer from `auth.publicURL`. Configure the external client's allowed redirect/logout URLs and web origin to match the UI. The sample `values-production.yaml` contains placeholders. HTTPS is required for hosted PKCE browser use. The browser contacts an external Keycloak URL directly. With bundled Keycloak, the Helm Studio proxy forwards the required sign-in paths and public signing keys under `/auth`. It returns HTTP 404 for realm discovery. See the [chart upgrade checks](../charts/runloom/README.md#keep-bundled-keycloak-administration-private).
 
 Development Helm includes Keycloak, its PostgreSQL StatefulSet, and Mailpit. With the default release name, view emails using `kubectl -n runloom port-forward svc/runloom-mailpit 8025:8025`. Set `auth.publicURL` to the exact origin used for the studio. Default realm/client names are fixed to `runloom` in development. Imported realms are created only when absent; editing the import or public URL does not update existing clients. Update existing Keycloak settings explicitly instead of deleting identity volumes. See [Keycloak import behavior](https://www.keycloak.org/server/importExport).
 
