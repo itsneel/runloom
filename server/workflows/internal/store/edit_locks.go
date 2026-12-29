@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"time"
@@ -29,6 +30,7 @@ type EditLease struct {
 }
 
 type EditLockStatus struct {
+	DebugLease string     `json:"-" bson:"-"`
 	Locked     bool       `json:"locked"`
 	Owner      string     `json:"owner,omitempty"`
 	OwnerName  string     `json:"owner_name,omitempty"`
@@ -37,12 +39,15 @@ type EditLockStatus struct {
 	TTLSeconds int        `json:"ttl_seconds"`
 }
 
+// DebugLeaseID binds a debugger to a browser lease without storing its bearer token.
+func DebugLeaseID(token string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(token))) }
+
 func leaseStatus(l EditLease) EditLockStatus {
 	if l.Operation == "" && !l.ExpiresAt.After(time.Now()) {
 		return EditLockStatus{}
 	}
 	return EditLockStatus{
-		Locked:     true,
+		Locked: true, DebugLease: DebugLeaseID(l.Token),
 		Owner:      l.Owner,
 		OwnerName:  l.Name,
 		ExpiresAt:  &l.ExpiresAt,

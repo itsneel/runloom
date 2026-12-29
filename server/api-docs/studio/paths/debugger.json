@@ -204,5 +204,335 @@
         }
       }
     }
+  },
+  "/debug-sessions": {
+    "post": {
+      "operationId": "startDebug",
+      "tags": ["Debugger"],
+      "summary": "Start an isolated debugger",
+      "x-required-role": "team editor/admin",
+      "description": "Required access: team editor/admin. Debug sessions are private to their creator.",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "type": "string"
+                  },
+                  "current": {
+                    "type": "string"
+                  },
+                  "current_node": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "history": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "ready": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "waiting_for": {
+                    "type": "string"
+                  },
+                  "breakpoints": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "default": {
+          "description": "Invalid, denied, stale or unavailable"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "definition": {
+                  "$ref": "../openapi.json#/components/schemas/WorkflowDefinition"
+                },
+                "input": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "mode": {
+                  "type": "string"
+                },
+                "mocks": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "breakpoints": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "fingerprint": {
+                  "type": "string"
+                }
+              },
+              "required": ["definition"]
+            }
+          }
+        }
+      }
+    }
+  },
+  "/debug-sessions/{id}": {
+    "get": {
+      "operationId": "readDebug",
+      "tags": ["Debugger"],
+      "summary": "Read the last confirmed state",
+      "x-required-role": "team editor/admin",
+      "description": "Required access: team editor/admin. Debug sessions are private to their creator.",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "type": "string"
+                  },
+                  "current": {
+                    "type": "string"
+                  },
+                  "current_node": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "history": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "ready": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "waiting_for": {
+                    "type": "string"
+                  },
+                  "breakpoints": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "default": {
+          "description": "Invalid, denied, stale or unavailable"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      }
+    }
+  },
+  "/debug-sessions/{id}/commands": {
+    "post": {
+      "operationId": "commandDebug",
+      "tags": ["Debugger"],
+      "summary": "Advance, inspect or stop a debug session",
+      "x-required-role": "team editor/admin",
+      "description": "Required access: team editor/admin. Debug sessions are private to their creator.",
+      "parameters": [
+        {
+          "$ref": "../parameters.json#/teamHeader"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Success",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "type": "string"
+                  },
+                  "current": {
+                    "type": "string"
+                  },
+                  "current_node": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "history": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "ready": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "waiting_for": {
+                    "type": "string"
+                  },
+                  "breakpoints": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "default": {
+          "description": "Invalid, denied, stale or unavailable"
+        },
+        "401": {
+          "$ref": "../responses.json#/401"
+        },
+        "403": {
+          "$ref": "../responses.json#/403"
+        },
+        "422": {
+          "$ref": "../responses.json#/422"
+        },
+        "503": {
+          "$ref": "../responses.json#/503"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "command_id": {
+                  "type": "string"
+                },
+                "expected_revision": {
+                  "type": "integer"
+                },
+                "occurrence": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "value": {}
+              },
+              "required": ["command_id", "expected_revision", "action"]
+            }
+          }
+        }
+      }
+    }
   }
 }

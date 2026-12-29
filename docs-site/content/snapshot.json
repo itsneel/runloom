@@ -73,7 +73,7 @@
   },
   "docs/studio-api.md": {
     "destination": "content/imported/studio-api.md",
-    "sha256": "ea98c71a1eaf1bb3005337910070dabf9d8c8bdb116b0174d9446608548875fe"
+    "sha256": "6e5ac3791290b67be9b527b3abcc0917ea6316b88ad9a555668f2abcb6d81737"
   },
   "docs/workflow-api.md": {
     "destination": "content/imported/workflow-api.md",
@@ -105,7 +105,7 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "40ac8f946274c021160d82bcfeb079af36454ef3a0e25ff87a3255461184f497"
+    "sha256": "280c9adbe54bac9805607f124535916879a26bfda00486d1d43b2aa48557cae0"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
@@ -273,7 +273,7 @@
   },
   "server/workflows/internal/api/server.go": {
     "destination": "content/sources/server/workflows/internal/api/server.go",
-    "sha256": "ff04d376cd527c5485ffa6cf8ecdefe399ce5a804387cd0edff4377c79c29d91"
+    "sha256": "1fd425f1f8c7748a49e663881ba8cde4322a76ec3a472791fe9349ca925db30c"
   },
   "server/workflows/internal/api/gateway_test.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway_test.go",

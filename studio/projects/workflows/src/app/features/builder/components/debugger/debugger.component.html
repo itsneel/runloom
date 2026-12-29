@@ -1,0 +1,236 @@
+@let state = session.state;
+@let selected = session.selected;
+<section
+  class="dock"
+  aria-label="Debugger"
+  [style.height.px]="session.height"
+  [class.expanded]="session.expanded"
+  [class.collapsed]="session.collapsed"
+  (keydown.escape)="dismiss.emit()"
+>
+  @if (!session.collapsed && !session.expanded) {
+    <div
+      class="divider"
+      role="separator"
+      aria-label="Debugger height"
+      tabindex="0"
+      aria-orientation="horizontal"
+      aria-valuemin="220"
+      aria-valuemax="1200"
+      [attr.aria-valuenow]="session.height"
+      (keydown.arrowup)="$event.preventDefault(); session.resize(session.height + 30)"
+      (keydown.arrowdown)="$event.preventDefault(); session.resize(session.height - 30)"
+      (pointerdown)="dragStart($event)"
+      (pointermove)="resize($event)"
+      (lostpointercapture)="dragEnd()"
+    ></div>
+  }
+  <header>
+    <h2 #heading tabindex="-1">Debugger</h2>
+    @if (!state) {
+      <select aria-label="Execution mode" [(ngModel)]="session.mode" [disabled]="session.busy">
+        <option value="dry_run">Dry run</option>
+        <option value="mocked">Mocked</option>
+      </select>
+    } @else {
+      <span class="badge">{{ session.mode === 'dry_run' ? 'Dry run' : 'Mocked' }}</span>
+    }
+    <span class="grow" role="status"
+      >{{ state?.status || 'No live requests' }}
+      {{ state?.current_node ? '· ' + name(state.current_node) : '' }}</span
+    >
+    @if (!session.collapsed && state) {
+      @if (session.disconnected) {
+        <button type="button" [disabled]="session.busy" (click)="session.reconnect()">
+          Reconnect
+        </button>
+      } @else {
+        <button
+          type="button"
+          [disabled]="session.busy || state.status === 'uncertain'"
+          (click)="session.start(definition)"
+        >
+          ↻ Restart
+        </button>
+        @if (!session.terminal) {
+          <button type="button" [disabled]="!session.canStep" (click)="session.send('step_over')">
+            ▷| Step over
+          </button>
+          <button
+            type="button"
+            class="primary"
+            [disabled]="!session.canStep"
+            (click)="session.send('continue')"
+          >
+            <runloom-icon name="play" />Continue
+          </button>
+          <button
+            class="stop"
+            type="button"
+            [disabled]="session.busy"
+            (click)="session.send('stop')"
+          >
+            □ Stop
+          </button>
+        }
+      }
+    }
+    <button
+      type="button"
+      [attr.aria-label]="session.collapsed ? 'Reopen debugger' : 'Collapse debugger'"
+      (click)="session.collapsed = !session.collapsed; session.expanded = false"
+    >
+      {{ session.collapsed ? '⌃' : '⌄' }}
+    </button>
+    <button
+      type="button"
+      [attr.aria-label]="session.expanded ? 'Restore debugger' : 'Expand debugger'"
+      (click)="session.expanded = !session.expanded; session.collapsed = false"
+    >
+      ⤢
+    </button>
+    <button type="button" class="plain" aria-label="Close debugger" (click)="dismiss.emit()">
+      ×
+    </button>
+  </header>
+  @if (!session.collapsed) {
+    @if (session.error) {
+      <div class="danger" role="alert">{{ session.error }}</div>
+    }
+    @if (!state) {
+      <form (ngSubmit)="session.start(definition)">
+        <label
+          >Sample workflow input
+          <textarea
+            name="sample"
+            [(ngModel)]="session.sample"
+            spellcheck="false"
+            [disabled]="session.busy"
+          ></textarea>
+        </label>
+        <div>
+          <h3>Pause before the first step</h3>
+          <p>
+            Use synthetic JSON. Add breakpoints above to stop before specific nodes. External
+            requests and notifications stay off.
+          </p>
+          <button type="submit" class="primary" [disabled]="session.busy">
+            {{ session.busy ? 'Preparing…' : 'Start debugging' }}
+          </button>
+          @if (resumeId) {
+            <button
+              type="button"
+              [disabled]="session.busy"
+              (click)="session.start(definition, resumeId)"
+            >
+              Reconnect
+            </button>
+          }
+        </div>
+      </form>
+    } @else {
+      <nav aria-label="Debugger panes">
+        @for (name of ['Path', 'Preview', 'Output']; track name) {
+          <button type="button" [attr.aria-pressed]="pane === name" (click)="pane = name">
+            {{ name }}
+          </button>
+        }
+      </nav>
+      <main>
+        <section [class.shown]="pane === 'Path'">
+          <h3>Execution path</h3>
+          @for (step of session.path; track step.id) {
+            <button
+              type="button"
+              class="step"
+              [attr.aria-current]="selected?.id === step.id ? 'step' : null"
+              (click)="inspect(step)"
+            >
+              <span>{{ name(step.node_id) }}</span><small>{{
+                step.stale ? 'Stale' : step.status
+              }}</small>
+            </button>
+          }
+        </section>
+        <section [class.shown]="pane === 'Preview'">
+          <h3>
+            {{ selected?.type === 'http' ? 'Resolved request' : 'Resolved input' }}
+            @if (selected) {
+              <button type="button" (click)="testNode.emit(false)">▷ Test node</button>
+            }
+          </h3>
+          @if (selected?.preview) {
+            <p>Secrets masked</p>
+            <pre>{{ selected.preview | json }}</pre>
+          } @else {
+            <p>Step over or test this node to inspect its inputs.</p>
+          }
+        </section>
+        <section [class.shown]="pane === 'Output'">
+          <h3>
+            Output
+            <span class="badge">{{ selected?.origin || selected?.status || state.status }}</span>
+          </h3>
+          @if (session.finding; as issue) {
+            <article class="danger">{{ issue.message }} {{ issue.action }}</article>
+          }
+          @if (selected?.error || state.error) {
+            <article class="danger">{{ selected?.error || state.error }}</article>
+          }
+          @if (selected?.result) {
+            <p>Original output</p>
+            <pre>{{ selected.result | json }}</pre>
+            @if (selected.override) {
+              <p>Temporary override</p>
+              <pre>{{ selected.override | json }}</pre>
+            }
+            @if (!session.terminal && !selected.stale) {
+              <details>
+                <summary>Override output</summary>
+                <textarea aria-label="Temporary output JSON" [(ngModel)]="override"></textarea>
+                <button
+                  type="button"
+                  [disabled]="session.busy || session.disconnected"
+                  (click)="applyOverride()"
+                >
+                  Apply temporary output
+                </button>
+              </details>
+            }
+          }
+          @if (selected?.type === 'http') {
+            <p>HTTP request · Not sent</p>
+          }
+          @if (selected?.retryable) {
+            <button type="button" [disabled]="session.busy" (click)="session.send('retry')">
+              Retry
+            </button>
+          }
+          @if (selected && selected.id === state.current && !session.terminal) {
+            @if (pin) {
+              <button
+                type="button"
+                class="primary"
+                [disabled]="session.busy"
+                (click)="usePin.emit()"
+              >
+                Step with pin · {{ pin }}
+              </button>
+              <button type="button" (click)="unpin.emit()">Unpin</button>
+            } @else {
+              <button
+                type="button"
+                class="primary"
+                [disabled]="session.busy"
+                (click)="testNode.emit(true)"
+              >
+                Test with mock
+              </button>
+            }
+          }
+          <button type="button" (click)="checks.emit()">View checks</button>
+        </section>
+      </main>
+    }
+  }
+</section>

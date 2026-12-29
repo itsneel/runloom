@@ -1,8 +1,10 @@
+import { DebugSession } from './state/debug-session';
+import { DebuggerDock } from './components/debugger/debugger.component';
 import { DebugNode } from './components/debug-node/debug-node.component';
 import { DebugNodeState, parseObject, type DebugSelection } from './state/debug-node';
 import { DebugFixtures } from './state/debug-fixtures';
-import { DebugApi } from './services/debug-api';
-import { DebugChecks } from './state/debug-checks';
+import { DebugApi, debugPointer } from './services/debug-api';
+import { DebugChecks, diagnosticLocation } from './state/debug-checks';
 import { PublishChecks } from './components/publish-checks/publish-checks.component';
 import { WorkflowSwitcher } from './components/workflow-switcher/workflow-switcher.component';
 import { ReviewFormEditor } from './review-form-editor.component';
@@ -81,6 +83,7 @@ import {
     PublishDialog,
     PublishChecks,
     DebugNode,
+    DebuggerDock,
     RetireDialog,
     PublishHistoryComponent,
     SignalHandlers,
@@ -406,6 +409,12 @@ export class App implements OnInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   public onBuilderKeydown(event: KeyboardEvent): void {
+    if (
+      this.debug.visible &&
+      event.target instanceof HTMLElement &&
+      event.target.closest('runloom-debugger')
+    )
+      return;
     if (event.ctrlKey || event.metaKey) {
       this.saveShortcut(event);
       this.historyShortcut(event);
@@ -529,6 +538,8 @@ export class App implements OnInit, OnDestroy {
     if (!this.canUseHistory) return;
     const snapshot = redo ? this.history.redo() : this.history.undo();
     if (!snapshot) return;
+    this.debug.invalidate();
+    this.pins.clear();
     this.definition = JSON.parse(snapshot) as WorkflowDefinition;
     this.editor.selectedContainer = undefined;
     this.editor.selectedIndex = -1;
@@ -722,6 +733,11 @@ export class App implements OnInit, OnDestroy {
 
   public ngOnDestroy(): void {
     this.pins.clear();
+    this.debug.dispose();
+    this.debug.visible = false;
+    this.debug.sample = '{}';
+    this.debug.breakpoints = [];
+    this.debug.mode = 'dry_run';
     this.nodeTest?.dispose();
     this.nodeTest = undefined;
     this.checks.close();
@@ -816,6 +832,11 @@ export class App implements OnInit, OnDestroy {
     preserveHistory = false,
   ): void {
     this.pins.clear();
+    this.debug.dispose();
+    this.debug.visible = false;
+    this.debug.sample = '{}';
+    this.debug.breakpoints = [];
+    this.debug.mode = 'dry_run';
     this.nodeTest?.dispose();
     this.nodeTest = undefined;
     this.checks.close();
@@ -1056,6 +1077,7 @@ export class App implements OnInit, OnDestroy {
   }
 
   public markChanged(): void {
+    this.debug.invalidate();
     this.pins.clear();
     this.draftValidationError = '';
     this.definition.version = 0;
@@ -1139,6 +1161,102 @@ export class App implements OnInit, OnDestroy {
   }
 
   private readonly debugApi = inject(DebugApi);
+  private debugFocus?: HTMLElement;
+  public resumeId = '';
+  public readonly debug = new DebugSession(
+    this.debugApi,
+    () => this.debugScope(),
+    () => this.edit.editingToken,
+    () => this.changeDetector.markForCheck(),
+    (id) => this.rememberDebug(id),
+  );
+
+  private rememberDebug(id?: string): void {
+    this.resumeId = debugPointer(
+      this.auth.profile()?.user.id ?? '',
+      this.auth.teamId(),
+      this.definition.id,
+      id,
+    );
+  }
+
+  public openDebug(): void {
+    if (!this.edit.canEditWorkflow || !this.canSaveEditors()) return;
+    if (!this.debug.visible) {
+      this.debugFocus =
+        document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+      this.rememberDebug();
+      if (!this.debug.state && this.debug.sample === '{}')
+        this.debug.sample = this.testRun.runInput || '{}';
+    }
+    this.debug.visible = true;
+    this.debug.collapsed = false;
+  }
+
+  public hideDebug(): void {
+    this.debug.visible = false;
+    this.debug.expanded = false;
+    this.graph?.restoreDebugView();
+    this.debugFocus?.focus();
+  }
+
+  public inspectDebug(nodeId: string): void {
+    this.graph?.focusDebugNode(nodeId);
+  }
+
+  public testSelected(mock: boolean): void {
+    const selected = this.debug.selected;
+    const location = diagnosticLocation(this.definition, selected?.node_id);
+    if (!location || !selected) {
+      this.debug.error = 'Open the child workflow to test this occurrence in isolation.';
+      return;
+    }
+    const steps = Object.fromEntries(
+      this.debug.path
+        .slice(
+          0,
+          this.debug.path.findIndex((s) => s.id === selected.id),
+        )
+        .filter((s) => s.result && !s.stale)
+        .map((s) => [s.node_id, s.override ?? s.result!]),
+    );
+    const node = location.steps[location.index];
+    this.testNode(node, {
+      definition: structuredClone(this.definition),
+      node,
+      sample: this.debug.sample,
+      origin: 'Debugger',
+      steps,
+      occurrence: selected.id,
+      mock,
+    });
+  }
+
+  public get debugPin() {
+    const step = this.debug.selected;
+    const state = this.debug.state;
+    if (!state || !step || step.id !== state.current) return;
+    const pin = this.pins.source(
+      this.debugScope(),
+      JSON.stringify(parseObject(this.debug.sample)),
+      state.fingerprint,
+    );
+    if (
+      pin &&
+      pin.nodeId === step.node_id &&
+      (pin.occurrence === step.id ||
+        (pin.occurrence === step.node_id && step.attempt === 1 && !step.path?.includes('[')))
+    )
+      return pin;
+    return undefined;
+  }
+
+  public useDebugPin(): void {
+    const pin = this.debugPin;
+    if (pin) void this.debug.send('mock', pin.result);
+    else this.debug.error = 'Pin expired or changed. Test this node again.';
+  }
+
   public nodeTest?: DebugNodeState;
   public pinned = false;
 

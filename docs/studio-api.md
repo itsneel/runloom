@@ -283,3 +283,11 @@ A pin is a sanitized sample result in the current builder. Its lifetime is at mo
 Select a node and choose **Test node**. Supply synthetic workflow input and any upstream step values. Choose Dry run to inspect resolved fields or Mocked to supply a response. Use **Pin output** for a downstream test. An approved mock can coexist with a blocked destination. The mock says nothing about network reachability.
 
 `POST /api/v1/studio/definitions/test-node` accepts a definition, node ID, input, upstream steps, mode and optional mock. It evaluates supported pure operations and previews requests without running the preceding or following nodes. Integration effects require a synthetic response. The response keeps the worker policy decision separate from the simulated output. Use synthetic values only. Sample material may enter debug execution history.
+
+### Step through a draft
+
+**Debug** opens a resizable panel next to the canvas. Select a sample, add breakpoints and step through one occurrence at a time. The regular **Test** action can still cause real effects. Debug starts in Dry run. If an external result is needed, supply a mock. A temporary override affects the session only.
+
+`POST /api/v1/studio/debug-sessions` starts a private session. `GET /api/v1/studio/debug-sessions/{id}` reads the confirmed state after reconnect. Post commands to `/api/v1/studio/debug-sessions/{id}/commands` with a unique command ID, expected revision and selected occurrence. Refresh state after a lost acknowledgement. Never automatically resend a step. Commands and reads require the original team editor and edit lease. Losing the lease prevents further evaluation.
+
+The debugger uses the organization namespace and a dedicated task queue derived by appending `-debug`. Upgrade workers before enabling the builder. Sessions have a 15-minute idle limit, one-hour lifetime, 128 KiB initial snapshot, 16 KiB command and occurrence limits, 128 occurrences and 256 commands. Sanitized workflow snapshots and test data enter Temporal history and follow namespace retention. Use synthetic inputs only.

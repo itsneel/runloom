@@ -167,6 +167,8 @@
       (focusin)="showAttribution(nodeCard, true)"
       (focusout)="leaveAttribution(nodeCard, true, $event)"
       [attr.aria-describedby]="tooltip?.key === node.key ? tooltipId : null"
+      [class.debugging]="debug && node.kind === 'step'"
+      [class.debug-current]="debug?.selected?.node_id === node.key"
       [class.workflow-node]="node.kind === 'step'"
       [class.selected]="node.step === selected && node.kind === 'step'"
       [class.join-node]="node.kind === 'join'"
@@ -195,6 +197,20 @@
           ><code>{{ node.label }}</code>
         </button>
         <ng-container *ngSwitchCase="'step'">
+          @if (debug) {
+            <button
+              type="button"
+              class="breakpoint"
+              [attr.aria-label]="'Breakpoint on ' + node.key"
+              [disabled]="debug.busy"
+              [attr.aria-pressed]="debug.breakpoints.includes(node.key)"
+              (pointerdown)="$event.stopPropagation()"
+              (click)="debug.toggle(node.key)"
+            >
+              {{ debug.breakpoints.includes(node.key) ? '● Breakpoint' : '○ Breakpoint' }}
+            </button>
+            <small class="debug-label">{{ debugLabel(node.key) }}</small>
+          }
           <button
             class="node-select"
             [attr.aria-describedby]="tooltip?.key === node.key ? tooltipId : null"

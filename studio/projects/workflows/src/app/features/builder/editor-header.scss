@@ -392,3 +392,7 @@
     margin-left: auto;
   }
 }
+.header-actions .tool.debug-toggle {
+  background: var(--rl-accent-soft);
+  color: var(--rl-accent);
+}
