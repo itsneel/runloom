@@ -11,9 +11,6 @@ spec:
   ingress:
     - ports:
         - {protocol: TCP, port: 8080}
-        {{- if .Values.consumerIngress.enabled }}
-        - {protocol: TCP, port: 8085}
-        {{- end }}
     {{- with include "runloom.studioMCPController" . }}
     {{- $controller := fromYaml . }}
     - from:

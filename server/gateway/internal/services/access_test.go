@@ -29,7 +29,16 @@ func TestAccessPolicy(t *testing.T) {
 	}{
 		{"GET", "auth/config", "", "", 204},
 		{"POST", "auth/config", "ok", "t", 405},
-		{"GET", "studio/unknown", "ok", "t", 404},
+		{"GET", "unknown", "ok", "t", 404},
+		// A new service-owned route inherits the default team policy without
+		// a second method/path registration in the gateway.
+		{"GET", "studio/new-resource", "", "t", 401},
+		{"GET", "studio/new-resource", "ok", "", 403},
+		{"GET", "studio/new-resource", "ok", "t", 204},
+		{"GET", "studio/orgs/o/teams/t/new-resource", "ok", "other", 403},
+		{"GET", "studio/orgs/o/teams/t/new-resource", "ok", "", 204},
+		{"POST", "studio/orgs/o/teams", "ok", "", 204},
+		{"PATCH", "studio/orgs/o/teams/t", "ok", "other", 403},
 		{"GET", "studio/definitions", "", "t", 401},
 		{"GET", "studio/definitions", "ok", "", 403},
 		{"GET", "studio/definitions", "ok", "t", 204},

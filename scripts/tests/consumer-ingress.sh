@@ -73,11 +73,9 @@ helm template test "$chart" "${consumer[@]}" "${studio[@]}" \
   -s templates/consumer-ingress.yaml > "$work/public"
 ! grep -Eq 'mcp|8084|studio' "$work/public" || exit 1
 
-# A public ingress must reach only the dedicated listener, even with host rewrites.
-[[ $(grep -Fc 'port: {name: consumer}' "$work/public") == 3 ]] || exit 1
-helm template test "$chart" "${consumer[@]}" > "$work/separate"
-grep -Fq 'name: consumer, port: 8085, targetPort: 8085' "$work/separate"
-! grep -q 'port: 8085' "$work/default" || exit 1
+# The consumer host uses the existing gateway Service and HTTP listener.
+[[ $(grep -Fc 'port: {name: http}' "$work/public") == 3 ]] || exit 1
+
 # Applying the hosted profile after local values resets both development opt-ins.
 printf 'global:\n  developerMode: true\ndebugger:\n  liveHTTP: true\n' > "$work/dev.yaml"
 helm template test "$chart" -f "$work/dev.yaml" -f "$chart/values-production.yaml" > "$work/hosted"

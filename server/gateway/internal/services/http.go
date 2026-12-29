@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"sync"
 	"time"
 
 	"github.com/itsneel/runloom/gateway/internal/config"
@@ -28,24 +27,17 @@ func Serve(ctx context.Context, handler http.Handler) error {
 	}
 	defer telemetry.Close()
 	handler = telemetry.Wrap(handler)
-	var servers []*http.Server
-	failures := make(chan error, 4)
-	start := func(server *http.Server, listen func() error) {
-		servers = append(servers, server)
-		go func() { failures <- listen() }()
-	}
-	main := publicServer(config.FromEnv().APIAddress, handler)
-	start(main, main.ListenAndServe)
-	if host := config.Value("RUNLOOM_CONSUMER_HOST"); host != "" {
-		consumer := publicServer(
-			":8085",
-			consumerOnly(handler, host, config.Value("RUNLOOM_CONSUMER_EXCHANGE") == "true"),
-		)
-		start(consumer, consumer.ListenAndServe)
-	}
+	s := publicServer(config.FromEnv().APIAddress, handler)
+	privateErr := make(chan error, 2)
 	if host := config.Value("RUNLOOM_MCP_STUDIO_HOST"); host != "" {
 		studio := publicServer(":8084", privateStudio(handler, host))
-		start(studio, studio.ListenAndServe)
+		defer studio.Close() //nolint:errcheck // Best-effort cleanup on gateway shutdown.
+		go func() {
+			if err := studio.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				privateErr <- err
+				_ = s.Close() //nolint:errcheck // Preserve the original listen error.
+			}
+		}()
 	}
 	// The gateway's public listener remains available to ingress. Auth probes
 	// its private health endpoint with the same transport as other services.
@@ -60,32 +52,35 @@ func Serve(ctx context.Context, handler http.Handler) error {
 			ReadHeaderTimeout: 5 * time.Second,
 			IdleTimeout:       60 * time.Second,
 		}
-		start(private, func() error { return identity.Serve(private) })
+		defer private.Close()
+		go func() {
+			if err := identity.Serve(private); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				privateErr <- err
+				_ = s.Close()
+			}
+		}()
 	}
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			c, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			_ = s.Shutdown(c)
+		case <-done:
+		}
+	}()
+	err = s.ListenAndServe()
+	close(done)
 	select {
-	case <-ctx.Done():
-	case err = <-failures:
+	case e := <-privateErr:
+		return e
+	default:
 	}
-	drain(ctx, servers...)
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}
 	return err
-}
-
-// Stop accepting new requests on every port before waiting for active calls.
-func drain(parent context.Context, servers ...*http.Server) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 20*time.Second)
-	defer cancel()
-	var group sync.WaitGroup
-	for _, server := range servers {
-		group.Go(func() {
-			if err := server.Shutdown(ctx); err != nil {
-				_ = server.Close() //nolint:errcheck // Best effort after the grace period.
-			}
-		})
-	}
-	group.Wait()
 }
 
 func reply(w http.ResponseWriter, v any, e error) {

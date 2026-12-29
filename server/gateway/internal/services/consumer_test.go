@@ -128,6 +128,9 @@ func TestConsumerBoundaryStopsBeforeProxy(t *testing.T) {
 		{"GET", "workflows/a/b", 404},
 		{"DELETE", "runs/one", 404},
 		{"GET", "studio/me", 404},
+		{"POST", "mcp", 404},
+		{"GET", "health", 404},
+		{"GET", "platform/organizations", 404},
 		{"GET", "openapi.json", 404},
 		{"GET", "oauth/token", 405},
 		{"GET", "runs/one", 400},
@@ -179,35 +182,6 @@ func TestSharedConsumerBoundary(t *testing.T) {
 		consumerBoundary(next, "").ServeHTTP(w, r)
 		if w.Code != http.StatusNoContent {
 			t.Errorf("unexpected status %d", w.Code)
-		}
-	}
-}
-
-func TestConsumerOnlyListener(t *testing.T) {
-	const host = "consumer.example.test"
-	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })
-	for _, tc := range []struct {
-		host, method, path string
-		exchange           bool
-		want               int
-	}{
-		{host, "GET", "workflows", false, 204},
-		{host, "GET", "studio/me", false, 404},
-		{host, "GET", "health", false, 404},
-		{host, "POST", "mcp", true, 404},
-		{host, "GET", "openapi.json", true, 404},
-		{host, "POST", "oauth/token", false, 404},
-		{host, "POST", "oauth/token", true, 204},
-		{"studio.example.test", "GET", "workflows", true, 404},
-		{"studio.example.test", "GET", "studio/me", true, 404},
-	} {
-		r := httptest.NewRequestWithContext(t.Context(), tc.method, "/api/v1/"+tc.path, nil)
-		r.Host = tc.host
-		r.Header.Set("Authorization", "Bearer test")
-		w := httptest.NewRecorder()
-		consumerOnly(consumerBoundary(next, host), host, tc.exchange).ServeHTTP(w, r)
-		if w.Code != tc.want {
-			t.Errorf("%+v got %d", tc, w.Code)
 		}
 	}
 }

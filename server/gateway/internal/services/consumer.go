@@ -31,7 +31,9 @@ func consumerBoundary(next http.Handler, dedicatedHost string) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		dedicated := consumerHost(r, dedicatedHost)
+		host, _, _ := strings.Cut(r.Host, ":")
+		dedicated := dedicatedHost != "" &&
+			strings.EqualFold(strings.TrimSuffix(host, "."), dedicatedHost)
 		if !dedicated && p != exchangePath && !strings.HasPrefix(p, exchangePath+"/") &&
 			p != "/api/v1/runs" && !strings.HasPrefix(p, "/api/v1/runs/") &&
 			p != "/api/v1/workflows" && !strings.HasPrefix(p, "/api/v1/workflows/") {
@@ -142,21 +144,4 @@ func rejectConsumer(w http.ResponseWriter, status int, code, message string) {
 
 func replyTokenError(w http.ResponseWriter, status int) {
 	writeResponse(w, status, map[string]string{"error": "invalid_request"})
-}
-
-// The public listener requires the configured host, even if an ingress controller
-// rewrites Host. The shared consumer boundary enforces the method/path allowlist.
-func consumerOnly(next http.Handler, host string, exchange bool) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !consumerHost(r, host) || (!exchange && r.URL.Path == exchangePath) {
-			rejectConsumer(w, 404, "not_found", "Consumer endpoint not found.")
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
-func consumerHost(r *http.Request, host string) bool {
-	actual, _, _ := strings.Cut(r.Host, ":")
-	return host != "" && strings.EqualFold(strings.TrimSuffix(actual, "."), host)
 }

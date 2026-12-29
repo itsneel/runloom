@@ -37,7 +37,22 @@ func studioBoundary(next http.Handler) http.Handler {
 	} {
 		mux.Handle("GET /api/docs/assets/"+name, next)
 	}
-	registerProtected(mux, next)
+
+	// Apply policy by scope. The owning service registers individual methods
+	// and paths and verifies the token, membership and operation permissions.
+	register(mux, next, teamHeader, "/api/v1/studio/")
+	register(mux, next, identity,
+		"/api/v1/studio/me", "/api/v1/studio/orgs", "/api/v1/studio/orgs/",
+		"/api/v1/studio/platform-storage", "/api/v1/studio/platform-storage/",
+		"/api/v1/platform/", "/api/v1/review/me", "/api/v1/mcp", "/api/v1/mcp/token",
+	)
+	register(mux, next, teamPath,
+		"/api/v1/studio/orgs/{org}/teams/{team}",
+		"/api/v1/studio/orgs/{org}/teams/{team}/",
+		"/api/v1/review/teams/{team}/",
+	)
+	register(mux, next, assistant, "/api/v1/studio/assistant/")
+
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
 		clean := path.Clean(p)
