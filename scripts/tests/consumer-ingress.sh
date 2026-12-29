@@ -54,12 +54,12 @@ if helm template test "$chart" "${hosted[@]}" --set auth.issuer=http://id.exampl
 fi
 
 # The MCP listener is internal, restricted to Studio pods and separate from consumer routes.
-helm template test "$chart" "${consumer[@]}" --set 'mcp.trustedStudioProxies[0]=10.2.0.10/32' \
-  --set consumer.tokenEndpoint.enabled=true > "$work/mcp"
-grep -Fq 'RUNLOOM_MCP_TRUSTED_PROXIES: 10.2.0.10/32' "$work/mcp"
+helm template test "$chart" "${consumer[@]}" --set consumer.tokenEndpoint.enabled=true \
+  --set auth.publicURL=https://studio.example.net > "$work/mcp"
+grep -Fq 'RUNLOOM_MCP_STUDIO_HOST: studio.example.net' "$work/mcp"
 grep -Fq 'proxy_pass http://test-runloom-api:8084;' "$work/mcp"
 grep -Fq 'proxy_set_header Host $http_host;' "$work/mcp"
-grep -Fq 'proxy_set_header X-Real-IP $remote_addr;' "$work/mcp"
+grep -Fq 'proxy_set_header X-Forwarded-For "";' "$work/mcp"
 helm template test "$chart" -s templates/studio-mcp-policy.yaml > "$work/policy"
 grep -Fq 'component: ui' "$work/policy"
 grep -Fq 'port: 8084' "$work/policy"

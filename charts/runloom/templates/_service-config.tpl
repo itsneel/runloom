@@ -10,9 +10,6 @@
 {{- if eq $component "api" -}}
 {{- $c = dict "RUNLOOM_API_ADDRESS" "0.0.0.0:8080" -}}
 {{- $_ := set $c "RUNLOOM_MCP_STUDIO_HOST" (urlParse $.Values.auth.publicURL).host -}}
-{{- with ($.Values.mcp | default dict).trustedStudioProxies -}}
-{{- $_ := set $c "RUNLOOM_MCP_TRUSTED_PROXIES" (join " " .) -}}
-{{- end -}}
 {{- if $.Values.consumerIngress.enabled -}}
 {{- $_ := set $c "RUNLOOM_CONSUMER_HOST" $.Values.consumerIngress.host -}}
 {{- end -}}

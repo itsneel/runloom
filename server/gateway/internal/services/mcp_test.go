@@ -37,44 +37,36 @@ func TestPrivateStudioListener(t *testing.T) {
 		}
 		w.WriteHeader(204)
 	})
-	const host = "studio.example.test"
+	const studio = "studio.example.test"
 	for _, tc := range []struct {
-		proxy, peer, chain, host, path string
-		want                           int
+		configured, host, path, forwarded string
+		want                              int
 	}{
-		{"", "127.0.0.1", "", host, "mcp", 204},
-		{"", "127.0.0.1", "", "localhost:34200", "mcp", 204},
-		{"", "10.2.0.2", "10.1.0.2", host, "mcp", 404},
-		{"10.2.0.0/24", "10.2.0.2", "", host, "mcp", 404},
-		{"10.2.0.0/24", "10.2.0.2", "10.1.0.2", host, "mcp/token", 204},
-		{"10.2.0.0/24", "10.2.0.2", "10.1.0.2, 10.2.0.3", host, "studio/mcp/access/status", 204},
-		{"10.2.0.0/24", "10.2.0.2", "10.1.0.2, 203.0.113.3", host, "mcp", 404},
-		{"", "127.0.0.1", "", "consumer.example.test", "mcp", 404},
-		{"10.2.0.0/24", "10.2.0.2", "10.1.0.1", "localhost", "mcp", 404},
-		{"10.2.0.0/24", "10.2.0.2", "10.1.0.1", host + ":8443", "mcp", 204},
-		{"", "127.0.0.1", "", host, "runs", 404},
+		{studio, studio, "mcp", "", 204},
+		{studio, "STUDIO.example.test:8443", "mcp/token", "203.0.113.10", 204},
+		{studio, studio, "studio/mcp/access/status", "10.1.0.1", 204},
+		{studio, studio, "studio/mcp/activity", "unknown", 204},
+		{studio, "consumer.example.test", "mcp", "", 404},
+		{studio, "consumer.example.test", "mcp/token", "10.1.0.1", 404},
+		{studio, "localhost:34200", "mcp", "", 404},
+		{studio, studio, "runs", "", 404},
+		{studio, studio, "oauth/token", "", 404},
+		{studio, studio, "workflows", "", 404},
+		{"localhost:4200", "localhost:34200", "mcp", "", 204},
+		{"localhost", "127.0.0.1:34200", "mcp", "", 204},
+		{"localhost", "consumer.example.test", "mcp", "", 404},
 	} {
-		g, err := privateStudio(next, host, tc.proxy)
-		if err != nil {
-			t.Fatal(err)
-		}
+		g := privateStudio(next, tc.configured)
 		r := httptest.NewRequestWithContext(t.Context(), "POST", "/api/v1/"+tc.path, nil)
 		r.Host = tc.host
-		r.RemoteAddr = "10.0.0.9:1234"
-		r.Header.Set("X-Real-IP", tc.peer)
-		r.Header.Set("X-Forwarded-For", tc.chain)
+		if tc.forwarded != "" {
+			r.Header.Set("X-Forwarded-For", tc.forwarded)
+			r.Header.Set("X-Real-IP", "127.0.0.1")
+		}
 		w := httptest.NewRecorder()
 		g.ServeHTTP(w, r)
 		if w.Code != tc.want {
 			t.Errorf("%v: status %d", tc, w.Code)
-		}
-	}
-}
-
-func TestStudioProxyCIDRsMustBePrivate(t *testing.T) {
-	for _, cidr := range []string{"10.0.0.0/7", "172.16.0.0/11", "192.168.0.0/15", "::/0"} {
-		if _, err := privateStudio(http.NotFoundHandler(), "studio.test", cidr); err == nil {
-			t.Errorf("accepted non-private range %s", cidr)
 		}
 	}
 }

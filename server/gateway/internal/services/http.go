@@ -30,11 +30,7 @@ func Serve(ctx context.Context, handler http.Handler) error {
 	s := publicServer(config.FromEnv().APIAddress, handler)
 	privateErr := make(chan error, 2)
 	if host := config.Value("RUNLOOM_MCP_STUDIO_HOST"); host != "" {
-		private, err := privateStudio(handler, host, config.Value("RUNLOOM_MCP_TRUSTED_PROXIES"))
-		if err != nil {
-			return err
-		}
-		studio := publicServer(":8084", private)
+		studio := publicServer(":8084", privateStudio(handler, host))
 		defer studio.Close() //nolint:errcheck // Best-effort cleanup on gateway shutdown.
 		go func() {
 			if err := studio.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

@@ -15,17 +15,6 @@
         }
       }
     },
-    "mcp": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "trustedStudioProxies": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^[a-fA-F0-9:.]+/[0-9]{1,3}$" }
-        }
-      }
-    },
     "privateAccess": {
       "type": "object", "additionalProperties": false,
       "properties": {

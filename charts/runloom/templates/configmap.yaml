@@ -110,13 +110,12 @@ data:
           client_max_body_size 4m;
           proxy_pass http://{{ include "runloom.fullname" . }}-api:8080;
         }
-        # The public gateway listener never accepts MCP. Studio supplies the
-        # actual peer and the original proxy chain to its private listener.
+        # Keep the incoming Studio hostname for the MCP-only gateway listener.
         location ~ ^/api/v1/(studio/)?mcp(/|$) {
           client_max_body_size 4m;
           proxy_set_header Host $http_host;
-          proxy_set_header X-Real-IP $remote_addr;
-          proxy_set_header X-Forwarded-For $http_x_forwarded_for;
+          proxy_set_header X-Real-IP "";
+          proxy_set_header X-Forwarded-For "";
           proxy_set_header Forwarded "";
           proxy_pass http://{{ include "runloom.fullname" . }}-api:8084;
         }

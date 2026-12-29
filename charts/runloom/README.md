@@ -394,18 +394,11 @@ for TLS, least-privilege database accounts, supported operations and retry limit
 
 ## Private Studio MCP
 
-Expose Studio on a private network or VPN. Keep the API service internal and use a Kubernetes network plugin that enforces NetworkPolicy. Only Studio UI pods may reach the gateway’s MCP listener on TCP 8084. The ordinary API listener on 8080 rejects MCP even when consumer and Studio share a hostname.
+MCP uses the Studio hostname from `auth.publicURL`. Preserve the incoming Host header at the Studio ingress. No additional domain or proxy is required. The gateway does not check client IP addresses. **Keep Studio private through your ingress or VPN.** If Studio is publicly reachable, its authenticated MCP endpoints are reachable there too.
 
-By default only loopback clients at the Studio proxy can reach MCP, including a direct port forward to the UI pod. For private ingress, list only the source addresses of trusted Studio ingress proxies. For example, for two private proxy addresses, use the following values.
+Studio forwards MCP requests to the internal gateway listener on TCP 8084. Keep this port off all ingresses and external load balancers. Use a network plugin that enforces the chart’s NetworkPolicy so only Studio UI pods can reach it. The public gateway on 8080 and the dedicated consumer ingress reject MCP, including token exchange and settings.
 
-```yaml
-mcp:
-  trustedStudioProxies:
-    - 10.2.0.10/32
-    - 10.2.0.11/32
-```
-
-Each trusted proxy must append the actual connecting address to `X-Forwarded-For` or replace untrusted values at the edge. The gateway walks the chain from the right and requires a private client address. Missing or public sources are denied. Do not trust the whole VPC or use a public proxy that hides the original client address. Leave 8084 off every ingress and external load balancer.
+If you tested the earlier preview, remove the MCP proxy list from saved Helm overrides and regenerate any custom gateway configuration. When forwarding a hosted Studio port locally, keep using its configured hostname.
 
 Before upgrading, drain runs waiting for mixed-account signals or callbacks. Upgrade the gateway, Studio, Auth and Workflows together. Restrict ingress before rolling out so older pods cannot serve MCP publicly. Replace mixed service accounts with [separate MCP and consumer credentials](../../docs/mcp.md#connect-a-service-account) before retiring them. Mixed credentials stop working on both interfaces.
 

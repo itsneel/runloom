@@ -1,4 +1,4 @@
-# Only the Studio reverse proxy may provide client addressing on the MCP listener.
+# Only the Studio UI can reach the MCP listener.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
