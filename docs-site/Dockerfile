@@ -11,7 +11,9 @@ COPY --chown=node:node src ./src
 COPY --chown=node:node public ./public
 COPY --chown=node:node content ./content
 COPY --chown=node:node scripts/build-content.mjs scripts/markdown.mjs scripts/sync-content.mjs ./scripts/
-RUN --network=none npm run build -- --configuration production --source-map=false
+# Public assets may have been prepared with a restrictive umask on the build host.
+RUN --network=none npm run build -- --configuration production --source-map=false && \
+    chmod -R a+rX /app/dist/runloom-docs/browser
 
 FROM nginx:1.31.0-alpine-slim@sha256:241b0d0fe06250e026e7a35a008d022c9a1d3bec19442d65cc33b84d0b5dd64d
 LABEL org.opencontainers.image.licenses="MIT"

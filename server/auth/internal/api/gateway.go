@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/itsneel/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/config"
 	"github.com/itsneel/runloom/auth/internal/consumer"
 	"github.com/itsneel/runloom/auth/internal/store"
 	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
@@ -28,8 +29,10 @@ type (
 		HasBootstrapRole   func(ctx context.Context, subject, studioClient string) (bool, error)
 		Config             access.Config
 		OpenTeam           TeamOpener
-		MCPVerifier        consumer.Verifier
+		ConsumerVerifier   consumer.Verifier
 		ConsumerProvider   consumer.Provider
+		tokenURL           string
+		tokenSlots         chan struct{}
 		OrganizationEvents func(context.Context, string) ([]access.Event, error)
 		PlatformHealth     func(context.Context) []ServiceStatus
 		PurgeOrganization  func(context.Context, access.OrganizationTarget) error
@@ -51,11 +54,13 @@ func NewServiceGateway(
 	open TeamOpener,
 ) *Gateway {
 	g := &Gateway{
-		Directory: d,
-		Verifier:  v,
-		Config:    c,
-		OpenTeam:  open,
-		teams:     map[string]tenantServer{},
+		Directory:  d,
+		tokenURL:   config.Value("RUNLOOM_CONSUMER_TOKEN_URL"),
+		tokenSlots: make(chan struct{}, 16),
+		Verifier:   v,
+		Config:     c,
+		OpenTeam:   open,
+		teams:      map[string]tenantServer{},
 	}
 	g.management = http.NewServeMux()
 	g.registerPlatformRoutes()
@@ -194,6 +199,10 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				"googleEnabled": g.Config.GoogleEnabled,
 			},
 		)
+		return
+	}
+	if r.URL.Path == "/api/v1/oauth/token" {
+		g.consumerToken(w, r)
 		return
 	}
 	if r.URL.Path == "/api/v1/mcp/token" && r.Method == "POST" {

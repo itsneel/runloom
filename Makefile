@@ -414,6 +414,7 @@ test-ui-browser:
 
 test-keycloak-live:
 	cd server/workflows && RUNLOOM_TEST_KEYCLOAK=1 go test ./internal/consumer -run '^TestKeycloakProvisioningLive$$' -count=1 -timeout 4m
+	cd server/auth && RUNLOOM_TEST_KEYCLOAK=1 go test ./internal/consumer -run '^TestKeycloakProvisioningLive$$' -count=1 -timeout 4m
 
 test-temporal-live:
 	@test -n "$$RUNLOOM_TEST_TEMPORAL_ADDRESS" || { echo "Set RUNLOOM_TEST_TEMPORAL_ADDRESS to a disposable Temporal server." >&2; exit 1; }

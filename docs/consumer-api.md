@@ -2,7 +2,7 @@
 
 This guide is for backend applications calling published workflows or explicitly authorized saved drafts. It covers workflow discovery, run start/list/status/cancellation, callback delivery, authentication, access checks, retry safety and service-account operation. For Angular UI and human-authorized management requests, use the separate [Studio API reference](studio-api.md). See the [API index](api.md) for the interface comparison.
 
-Open Swagger UI at `/api/docs/consumer/` or download the contract at `/api/v1/openapi.json` on the Studio origin. The dedicated consumer ingress serves only workflow and run routes. The separate Studio Swagger page is `/api/docs/studio/`. Enter only a consumer access token in this page's Authorize control; never a client secret. Try it out performs real operations and keeps authorization in page memory only.
+Open Swagger UI at `/api/docs/consumer/` or download the contract at `/api/v1/openapi.json` on the Studio origin. The dedicated consumer ingress serves workflow and run routes plus the optional token exchange. It never serves the contract. The separate Studio Swagger page is `/api/docs/studio/`. Enter only a consumer access token in this page's Authorize control; never a client secret. Try it out performs real operations and keeps authorization in page memory only.
 
 Verified against repository routes and authorization code on 2026-10-02. Examples describe implemented v1 behavior, not confirmation of a live deployment. Consumer pause/stop/resume endpoints are **not implemented**; see [stop and resume availability](#stop-and-resume-availability).
 
@@ -45,7 +45,40 @@ For example, an account granted `invoice` v1 cannot start v2. A second account g
 
 ## Authentication and request conventions
 
-Open **Service accounts** in Studio and copy **Consumer API base URL**. It shows the dedicated consumer hostname when configured and the Studio origin otherwise. Example: `https://<your-api-origin>/api/v1`. Use the configured installation origin; local development can use HTTP. Obtain an access token from `{issuer}/protocol/openid-connect/token` using OAuth `client_credentials`, the client ID and the one-time-issued secret stored in your backend secret manager. Send only the access token to Runloom:
+Open **Service accounts** in Studio and copy **Consumer API base URL**. It shows the dedicated consumer hostname when configured and the Studio origin otherwise. Example: `https://<your-api-origin>/api/v1`. Use the configured installation origin; local development can use HTTP. By default, obtain a token directly from `{issuer}/protocol/openid-connect/token` using OAuth `client_credentials`. Keep the client secret in your backend secret manager.
+
+### Optional consumer token exchange
+
+When the operator [enables token exchange](../charts/runloom/README.md#consumer-token-exchange), your backend can use `POST /api/v1/oauth/token` on the consumer origin without direct network access to Keycloak. Keycloak still issues the token. Use HTTPS and keep request bodies, authorization headers and responses out of logs. Never submit client secrets through Swagger UI.
+
+For example, set `CONSUMER_BASE_URL` to the copied URL including `/api/v1`. Supply `CLIENT_ID` and `CLIENT_SECRET` from your secret manager. Capture the response in memory.
+
+```sh
+token_response=$(printf '%s' "$CLIENT_SECRET" | curl --fail --silent --show-error \
+  --data 'grant_type=client_credentials' \
+  --data-urlencode "client_id=$CLIENT_ID" \
+  --data-urlencode 'client_secret@-' \
+  "$CONSUMER_BASE_URL/oauth/token")
+```
+
+Alternatively, use HTTP Basic with each credential form-encoded before Base64 encoding the pair. Send only `grant_type=client_credentials` in that form body. Do not combine methods, add scopes or use query parameters.
+
+HTTP 200 returns `access_token`, `token_type` (`Bearer`) and `expires_in` in seconds. Cache the token in memory and repeat the exchange shortly before expiry. There is no refresh token. An exchange does not change workflow grants or run ownership.
+
+An enabled exchange returns a JSON `error` on failure. Correct the request for 400 (invalid form or unsupported grant), 405 (use POST) or 413 (form over 16 KiB). For 401 (`invalid_client`), check the account and its current credentials. A 404 indicates the endpoint is disabled or the wrong origin was used. For 429 respect `Retry-After`. For 503 retry with bounded backoff. Retrying can issue another token and does not start a run.
+
+### Request filtering
+
+The gateway filters consumer requests on both the shared and dedicated origins. The dedicated host serves only consumer routes. Use the Studio origin for documentation and other interfaces.
+
+1. Only the documented route and method combinations are accepted. Execution requests require a bearer token of at most 16 KiB. Auth checks credentials for the optional token exchange. Workflows verifies the execution token, account and grants.
+2. Workflow lists and workflow details accept `limit` and `after`. Run lists also accept `definition_id`. Other consumer routes have no query parameters. The gateway drops unrecognized query parameters. It rejects malformed queries, queries longer than 8 KiB, repeated supported parameters and credentials or OAuth grant fields in URLs.
+3. The gateway forwards authorization, the optional execution team check, content type for requests with bodies, and the idempotency key for run starts. It drops other caller headers, including cookies, forwarding headers and caller-supplied identity metadata. Duplicate retained headers and content encodings return HTTP 400. Read and cancellation requests are forwarded without bodies. Send binary uploads as raw bytes.
+4. Filtering happens in the Runloom gateway. Configure upstream ingress and load balancer logs to omit credentials, request bodies and query strings. Never put a secret in a URL.
+
+### Execution requests
+
+Send only the access token to execution routes.
 
 ```http
 Authorization: Bearer <consumer-access-token>
@@ -390,6 +423,7 @@ Consumer errors have a separate contract from Studio:
 
 | HTTP status | Codes | Caller action |
 | --- | --- | --- |
+| 400 | `invalid_request` | Correct malformed, oversized or ambiguous request metadata. Send credentials only using the documented authentication method. |
 | 401 | `unauthorized`, `revoked` | Obtain valid service-account credentials/token; revoked or old-generation tokens cannot be reused |
 | 403 | `forbidden`, `insufficient_scope`, `workflow_forbidden` | Check account team, token/account scopes and exact version grants |
 | 404 | `not_found` | Unknown/inaccessible resource or unsupported action; do not infer another account's run exists |
@@ -440,6 +474,8 @@ If Studio reports that a client scope is missing from an existing hosted realm, 
 node scripts/setup-consumer-auth.mjs --scopes-only \
   https://identity.example.com/auth runloom /private/path/admin-access-token
 ```
+
+Select **Consumer API** when creating a service account in Runloom Studio. Its scopes are immutable. The consumer token endpoint and execution routes reject MCP-only accounts, mixed accounts and tokens containing `mcp:access`. For [private Studio MCP](mcp.md), create a separate account. When upgrading, replace any mixed accounts and update clients before revocation. A replacement account does not inherit ownership of earlier runs.
 
 Keycloak must retain its `basic` scope for service-account subjects. The bootstrap adds `workflows:read`, `runs:start`, `runs:read`, `runs:cancel`, `runs:callback`, `runs:signal` and `mcp:access` scopes without replacing existing realm or Studio configuration. New consumer clients have browser, implicit and password grants disabled and refresh tokens disabled. Only selected execution scopes are assigned. Provisioning uses the Keycloak Admin REST API; Runloom never retrieves an existing consumer secret from that API.
 

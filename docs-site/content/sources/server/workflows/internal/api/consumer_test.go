@@ -299,11 +299,16 @@ func (f *consumerFixture) adminPath() string {
 }
 
 func (f *consumerFixture) account() consumer.Account {
+	return f.scopedAccount(consumer.Scopes)
+}
+
+func (f *consumerFixture) mcpAccount() consumer.Account {
+	return f.scopedAccount([]string{consumer.MCPScope})
+}
+
+func (f *consumerFixture) scopedAccount(scopes []string) consumer.Account {
 	policy := consumer.Policy{
-		Name:              "Integration",
-		Scopes:            consumer.Scopes,
-		RequestsPerMinute: 1000,
-		MaxConcurrentRuns: 2,
+		Name: "Integration", Scopes: scopes, RequestsPerMinute: 1000, MaxConcurrentRuns: 2,
 		Grants: []consumer.Grant{
 			{DefinitionID: "main", Versions: []int{1}, OutputFields: []string{"public", "details"}},
 		},
@@ -811,7 +816,21 @@ func TestConsumerOpenAPI(t *testing.T) {
 	require.Equal(t, "uuid", runID["format"])
 	require.NotContains(t, run["required"], "run_id")
 	paths := spec["paths"].(map[string]any)
-	require.Len(t, paths, 9)
+	require.Len(t, paths, 10)
+	exchange, ok := paths["/oauth/token"].(map[string]any)
+	require.True(t, ok)
+	token, ok := exchange["post"].(map[string]any)
+	require.True(t, ok)
+	require.Equal(t, []any{}, token["security"])
+	body, ok := token["requestBody"].(map[string]any)
+	require.True(t, ok)
+	require.Contains(t, body["content"], "application/x-www-form-urlencoded")
+	statuses, ok := token["responses"].(map[string]any)
+	require.True(t, ok)
+	require.Contains(t, statuses, "200")
+	success, err := json.Marshal(statuses["200"])
+	require.NoError(t, err)
+	require.NotContains(t, string(success), "refresh_token")
 	require.Contains(t, run["properties"], "external_signals")
 	signal := paths["/runs/{id}/signals/{signal}"].(map[string]any)["post"].(map[string]any)
 	require.Equal(t, "runs:signal", signal["x-required-scope"])
@@ -2152,4 +2171,24 @@ func TestConsumerPrunedKeyPrecedesWorkflowRetirement(t *testing.T) {
 	forbidden := f.call("POST", "/api/v1/runs", a.ClientID, "pruned-before-retire", ungranted)
 	require.Equal(t, 403, forbidden.Code, forbidden.Body.String())
 	require.Contains(t, forbidden.Body.String(), "workflow_forbidden")
+}
+
+func TestConsumerRejectsMixedServiceAccount(t *testing.T) {
+	f := newConsumerFixture(t)
+	a := f.account()
+	identity := f.verifier[a.ClientID]
+	identity.Scopes = []string{"runs:read", "mcp:access"}
+	f.verifier[a.ClientID] = identity
+	require.Equal(t, 401, f.call("GET", "/api/v1/runs", a.ClientID, "", nil).Code)
+	require.NoError(
+		t,
+		f.directory.UpdateModule(t.Context(), "consumers", func(s *access.State) error {
+			a.Scopes = identity.Scopes
+			s.ServiceAccounts[a.ClientID] = a
+			return nil
+		}),
+	)
+	identity.Scopes = []string{"runs:read"}
+	f.verifier[a.ClientID] = identity
+	require.Equal(t, 401, f.call("GET", "/api/v1/runs", a.ClientID, "", nil).Code)
 }

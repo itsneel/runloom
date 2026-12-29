@@ -1,6 +1,6 @@
 # Connect a workflow client to Runloom MCP
 
-The Model Context Protocol (MCP) lets a client discover Runloom node types, develop and test drafts, publish a reviewed version, and operate published workflows. The endpoint is `/api/v1/mcp` on your Studio/API origin. The gateway routes it to Workflows. Auth manages credentials. An existing installation needs the updated services and Studio assets together.
+The Model Context Protocol (MCP) lets a client discover Runloom node types, develop and test drafts, publish a reviewed version, and operate published workflows. The endpoint is `/api/v1/mcp` on the private Runloom Studio origin. Use a private network or VPN. The public gateway and dedicated consumer ingress do not serve MCP, including token exchange and connection settings. See [private Studio routing](../charts/runloom/README.md#private-studio-mcp). In Kubernetes the private Studio ingress sends MCP directly to the gateway. Local Compose uses the Studio proxy. The gateway sends tool calls to Workflows and credential requests to Auth. An existing installation needs the updated services and Studio assets together.
 
 ## Connect as an editor or administrator
 
@@ -32,9 +32,13 @@ Use `get_workflow_contract` to inspect [notes and sections](json-contract.md#can
 
 ## Connect a service account
 
-1. In **MCP → Service accounts**, a team administrator selects **Create MCP service account**. The creation form preselects `mcp:access`. For execution, choose **All workflows in this team** or select published versions in **Allowed versions**. For an existing account whose immutable scopes omit MCP, create a separate account. Published execution also requires the corresponding consumer scopes and a matching workflow access policy. An authoring-only account may have zero published grants.
+Before upgrading, finish runs that still need signals or callbacks from mixed accounts. Existing MCP-only connections retain authoring access. To enable execution tools, a team administrator must review workflow grants and create a new connection with the desired permissions.
+
+Existing accounts combining MCP and consumer scopes stop working on both interfaces after upgrade. Create separate accounts, re-create the MCP connection and update clients before revoking the mixed account. Existing run ownership stays with the original account. Personal MCP connections continue to use Studio membership and their own permissions.
+
+1. In **MCP → Service accounts**, a team administrator selects **Create MCP service account**. The creation form selects **Private Studio MCP** with only `mcp:access`. For execution, choose **All workflows in this team** or select published versions in **Allowed versions**. The account type is fixed at creation. Published execution requires a matching workflow grant and the corresponding tool permission on the MCP connection. An authoring-only account may have zero published grants.
 2. Under **MCP → Service accounts**, select the account, a project, permissions and expiry. Use **Select all permissions** to select or clear the available connection permissions. Copy the connection ID from the table. The authoring project controls draft access. Published execution uses the account's version grants. Team configuration permissions apply to the whole team.
-3. Obtain a Keycloak client-credentials token with the execution audience and the `mcp:access` scope. Use the [consumer authentication guide](consumer-api.md). For an externally managed realm, provision the new client scope before creating accounts that request it.
+3. On the private network, obtain a client credentials token directly from the configured Keycloak realm token endpoint with the execution audience and `mcp:access` scope. The public consumer token exchange rejects MCP accounts. For an externally managed realm, provision the new client scope before creating accounts that request it.
 4. Exchange that token at the same installation. The response contains an MCP-only bearer token valid for up to five minutes. Automations should cache it in memory and renew as needed. Expiry or revocation of the connection also stops access.
 
 ```sh

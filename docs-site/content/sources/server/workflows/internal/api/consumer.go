@@ -100,7 +100,7 @@ func (g *Gateway) consumerRequest(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	r = r.WithContext(ctx)
 	identity, err := g.ConsumerVerifier.Verify(ctx, token)
-	if err != nil {
+	if err != nil || slices.Contains(identity.Scopes, consumer.MCPScope) {
 		consumerFailure(w, cerror(401, "unauthorized", "Invalid consumer access token."))
 		return
 	}
@@ -110,7 +110,7 @@ func (g *Gateway) consumerRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, ok := directory.ServiceAccounts[identity.ClientID]
-	if !ok || a.Status != "active" || a.Subject != identity.Subject ||
+	if !ok || !a.ExecutionOnly() || a.Status != "active" || a.Subject != identity.Subject ||
 		a.Generation != identity.Generation {
 		consumerFailure(
 			w,

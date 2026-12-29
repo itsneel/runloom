@@ -451,6 +451,13 @@
           "minimum": 1,
           "maximum": 36500
         },
+        "tokenEndpoint": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": false }
+          }
+        },
         "provisioning": {
           "type": "object",
           "properties": {
@@ -742,6 +749,20 @@
     "ingress": {
       "type": "object",
       "properties": {
+        "controller": {
+          "type": "object", "additionalProperties": false,
+          "required": ["namespace", "podLabels"],
+          "properties": {
+            "namespace": {
+              "type": "string", "maxLength": 63,
+              "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+            },
+            "podLabels": {
+              "type": "object", "minProperties": 1,
+              "additionalProperties": {"type": "string", "minLength": 1}
+            }
+          }
+        },
         "enabled": {
           "type": "boolean"
         },

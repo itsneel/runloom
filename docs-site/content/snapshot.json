@@ -65,11 +65,11 @@
   },
   "docs/mcp.md": {
     "destination": "content/imported/mcp.md",
-    "sha256": "d9bc47ebef6a87e5aa94332f5081ef726f95ed35a80bf7d2844f43b45ab87ac2"
+    "sha256": "4f5a6b443da06dc930fd7d4910462e1be2b3534fce3016b6b003234326526284"
   },
   "docs/consumer-api.md": {
     "destination": "content/imported/consumer-api.md",
-    "sha256": "e9784236a448b812ae80eca873b11e0c005f6a1d7f168df2deccdcf0ebfb0576"
+    "sha256": "fd414d459de453a49df2200a15ef684f6fd4d31b47410da6ef0a7a7a1fe8b691"
   },
   "docs/studio-api.md": {
     "destination": "content/imported/studio-api.md",
@@ -105,11 +105,11 @@
   },
   "server/workflows/internal/api/studio.openapi.json": {
     "destination": "content/contracts/studio.json",
-    "sha256": "2114c9f4c1abbefdecfee1fd9ae8391a899d28ae835fc8ad9a2d35fede9c48a1"
+    "sha256": "51077619cb69fa835d911a307b9aa58c5a1150b6e8d061ab1d2edee6caad4699"
   },
   "server/workflows/internal/api/consumer.openapi.json": {
     "destination": "content/contracts/consumer.json",
-    "sha256": "cda75c153baf4676fe89abad20e478e6829729820dd9ca8aa76619aa021be097"
+    "sha256": "489ab2421fa4268332a91bcb345443c56e8f153f5323176b081054fe4fa7852b"
   },
   "server/auth/internal/api/platform.openapi.json": {
     "destination": "content/contracts/platform.json",
@@ -189,11 +189,11 @@
   },
   "docs/helm-values.md": {
     "destination": "content/sources/docs/helm-values.md",
-    "sha256": "0235a712ff98a3d59bc18271829bf81467c59a42627a12ce04412690b0cc4407"
+    "sha256": "45e10c3756a53544af1045537cd5f5963fc1fa59b019828d2bf9f01106c73060"
   },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "d48db12268145ea9474b61e562d1ba4668d72e9ae3880775feb9a640d2ad09ad"
+    "sha256": "9b00333e0c141c848cbf4c0123f7509b1d084fc6a09a22b0f3ddc3a9e9ce26ad"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
@@ -213,7 +213,7 @@
   },
   "charts/runloom/values.yaml": {
     "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "42f8bc422a775d673b7aea2f940ea971a3a205c78fddbc4807a604f983df027b"
+    "sha256": "983e79434a8ab1e11966e2b9a420cefbdd090be030d0424cb9b34af360322316"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
@@ -253,11 +253,11 @@
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
-    "sha256": "f5467c1e6e2cca9e8cb51b4a138b0d2dd6c6fc210f65612897477730e9a21578"
+    "sha256": "ae3f2903999ada016a97dd58225a636ae20397fe293eb4255cd7874bd247657d"
   },
   "server/workflows/internal/consumer/model.go": {
     "destination": "content/sources/server/workflows/internal/consumer/model.go",
-    "sha256": "924ac785cc7740be338586a68e625722e8f3da287a15e852cd34a6dec377ab5f"
+    "sha256": "92493a0d8aad812b6e2603800c64109cacfbf2b4af9d7796fc76908f4e3ed424"
   },
   "server/workflows/internal/api/gateway.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway.go",
@@ -265,11 +265,11 @@
   },
   "server/auth/internal/api/service_accounts.go": {
     "destination": "content/sources/server/auth/internal/api/service_accounts.go",
-    "sha256": "426f21ebf5fc26b3b1dddb4f59a66bd971bb6dc1e0c6c46dbc8c57c73b9352cf"
+    "sha256": "755f1ceff7d77feccac5b2c19f7a5f0ab5451e7fa1bb571f71b1e71cfd1ca372"
   },
   "server/workflows/internal/api/consumer_test.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer_test.go",
-    "sha256": "0d1ad299c6e21d7c5884d992115f3903674254d3bf3fdd1fae6c6a518e6a4670"
+    "sha256": "4fc5fd4b89ed02fdda82a131ebf6299aa31c246190523520216578e560a7be39"
   },
   "server/workflows/internal/api/server.go": {
     "destination": "content/sources/server/workflows/internal/api/server.go",
@@ -321,7 +321,7 @@
   },
   "scripts/services-smoke.mjs": {
     "destination": "content/sources/scripts/services-smoke.mjs",
-    "sha256": "b024fee28cb16422dc6fda17e99afda6469efdb0445d9068743736251b379e55"
+    "sha256": "956c7915d260f529fff29598ea24624a1aabe8e1a6bc0e17f5b33526145e7743"
   },
   "server/workflows/internal/services/tests/llm_live_test.go": {
     "destination": "content/sources/server/workflows/internal/services/tests/llm_live_test.go",

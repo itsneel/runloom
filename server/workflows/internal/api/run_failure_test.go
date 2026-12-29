@@ -93,6 +93,8 @@ func TestFailedRunDetailsForConsumerAndMCP(t *testing.T) {
 		require.NotContains(t, body, "private provider secret")
 	}
 	check(read(account.ClientID))
+	machine := f.mcpAccount()
+	consumerID := c.id
 	for _, id := range []mcp.Identity{
 		{
 			ID:          "personal",
@@ -104,16 +106,44 @@ func TestFailedRunDetailsForConsumerAndMCP(t *testing.T) {
 		},
 		{
 			ID:          "automation",
-			Client:      account.ClientID,
-			Actor:       "service-account:" + account.ClientID,
-			Generation:  account.Generation,
+			Client:      machine.ClientID,
+			Dedicated:   true,
+			Actor:       "service-account:" + machine.ClientID,
+			Generation:  machine.Generation,
 			Role:        "admin",
 			Org:         f.org,
 			Team:        f.team,
 			Permissions: []string{"runs:read"},
-			Scopes:      account.Scopes,
+			Scopes:      machine.Scopes,
 		},
 	} {
+		if id.Client != "" {
+			tool := mcp.Tool{Name: "get_run", Permission: "runs:read"}
+			_, err := f.g.callMCP(t.Context(), id, tool, mcp.Arguments{Run: consumerID})
+			require.Error(t, err)
+			id.Permissions = []string{"runs:read", "runs:start"}
+			raw, err := f.g.callMCP(
+				t.Context(),
+				id,
+				mcp.Tool{Name: "start_run", Permission: "runs:start"},
+				mcp.Arguments{
+					Workflow: "main",
+					Version:  1,
+					Key:      "mcp-failed-run",
+					Input:    json.RawMessage(`{"name":"example"}`),
+				},
+			)
+			require.NoError(t, err)
+			var started struct{ ID string }
+			data, err := json.Marshal(raw)
+			require.NoError(t, err)
+			require.NoError(t, json.Unmarshal(data, &started))
+			require.NotEmpty(t, started.ID)
+			c.id = started.ID
+			c.mu.Lock()
+			c.runs[c.id] = enum.WORKFLOW_EXECUTION_STATUS_FAILED
+			c.mu.Unlock()
+		}
 		value, err := f.g.callMCP(
 			t.Context(),
 			id,
@@ -126,6 +156,7 @@ func TestFailedRunDetailsForConsumerAndMCP(t *testing.T) {
 		check(string(body))
 	}
 	require.Equal(t, 3, c.reads)
+	c.id = consumerID
 	c.expired = true
 	require.Contains(t, read(account.ClientID), `"error_code":"RUN_FAILED"`)
 }

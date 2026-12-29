@@ -1,6 +1,6 @@
 {{- $mtls := .Values.internalMTLS | default dict -}}
-{{- if and .Values.observability.enabled $mtls.enabled }}
-# Telemetry isolates all backend pods. Only Auth probes the gateway's private listener.
+{{- if $mtls.enabled }}
+# The gateway is isolated even without telemetry. Only Auth probes its mTLS port.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

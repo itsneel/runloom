@@ -173,8 +173,9 @@ func TestMCPTeamRunReads(t *testing.T) {
 			_, err = call(id, name, args)
 			require.ErrorIs(t, err, access.ErrForbidden)
 		}
-		account := f.account()
+		account := f.mcpAccount()
 		id := editor
+		id.Dedicated = true
 		id.Client, id.Actor, id.Scopes, id.Generation = account.ClientID, "service-account:"+
 			account.ClientID, account.Scopes, account.Generation
 		raw, err := call(id, "list_runs", mcp.Arguments{})

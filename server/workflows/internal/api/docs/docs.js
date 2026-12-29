@@ -35,6 +35,11 @@
     supportedSubmitMethods: ['get', 'post', 'put', 'delete'],
     requestInterceptor(request) {
       const target = new URL(request.url, location.origin);
+      if (target.pathname === '/api/v1/oauth/token') {
+        throw new Error(
+          'Exchange credentials from your backend. Never enter secrets in Swagger UI.',
+        );
+      }
       if (
         target.origin !== location.origin ||
         !target.pathname.startsWith(prefix) ||

@@ -179,26 +179,47 @@ try {
   await request(`/api/v1/studio/definitions/${definition}/publish`, {});
   const account = await request(prefix + '/service-accounts', {
     name: 'Service split smoke',
-    scopes: ['workflows:read', 'runs:start', 'runs:read', 'runs:cancel', 'mcp:access'],
+    scopes: ['workflows:read', 'runs:start', 'runs:read', 'runs:cancel'],
     grants: [{ definition_id: definition, versions: [1], input_fields: [], output_fields: ['ok'] }],
     requests_per_minute: 120,
     max_concurrent_runs: 2,
   });
   assert(account.client_id && account.client_secret, 'One-time client credential missing');
   revoke = () => request(prefix + '/service-accounts/' + account.client_id + '/revoke', {});
-  const machineLogin = await fetch(base + '/auth/realms/runloom/protocol/openid-connect/token', {
-    method: 'POST',
-    body: new URLSearchParams({
-      grant_type: 'client_credentials',
-      client_id: account.client_id,
-      client_secret: account.client_secret,
-    }),
-  });
-  assert(machineLogin.ok, 'Client credentials login failed');
-  const machine = 'Bearer ' + (await machineLogin.json()).access_token;
-  account.client_secret = '';
+
+  async function signInMachine(account) {
+    const machineLogin = await fetch(base + '/auth/realms/runloom/protocol/openid-connect/token', {
+      method: 'POST',
+      body: new URLSearchParams({
+        grant_type: 'client_credentials',
+        client_id: account.client_id,
+        client_secret: account.client_secret,
+      }),
+    });
+    assert(machineLogin.ok, 'Client credentials login failed');
+    const bearer = 'Bearer ' + (await machineLogin.json()).access_token;
+    account.client_secret = '';
+    return bearer;
+  }
+  const machine = await signInMachine(account);
   phase = 'machine MCP token exchange and grants';
-  await verifyMachineMcp(base, team.id, token, account.client_id, machine, definition);
+  const automation = await request(prefix + '/service-accounts', {
+    name: 'Private Studio automation',
+    scopes: ['mcp:access'],
+    grants: [{ definition_id: definition, versions: [1] }],
+    requests_per_minute: 120,
+    max_concurrent_runs: 2,
+  });
+  try {
+    const bearer = await signInMachine(automation);
+    await verifyMachineMcp(base, team.id, token, automation.client_id, bearer, definition);
+    const forbidden = await fetch(base + '/api/v1/workflows', {
+      headers: { Authorization: bearer },
+    });
+    assert.equal(forbidden.status, 401);
+  } finally {
+    await request(prefix + '/service-accounts/' + automation.client_id + '/revoke', {});
+  }
   phase = 'consumer boundaries and idempotency';
   assert.equal(
     (await fetch(base + '/api/v1/studio/me', { headers: { Authorization: machine } })).status,

@@ -2,10 +2,10 @@ package access
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"time"
 
+	"github.com/itsneel/runloom/auth/internal/consumer"
 	"github.com/itsneel/runloom/auth/internal/mcpaccess"
 )
 
@@ -38,7 +38,7 @@ func (d *Directory) ResolveMCP(ctx context.Context, token string) (mcpaccess.Ide
 	if c.Client != "" {
 		a := state.ServiceAccounts[c.Client]
 		if a.Status != "active" || a.Generation != key.Generation || a.TeamID != c.Team ||
-			!slices.Contains(a.Scopes, "mcp:access") {
+			!a.MCPOnly() || !consumer.IsMCPToken(key.Scopes) {
 			return id, ErrForbidden
 		}
 		id.Org, id.Role, id.Actor, id.Generation, id.Scopes = a.OrgID, "admin", "service-account:"+

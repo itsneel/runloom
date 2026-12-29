@@ -131,7 +131,7 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	if audience == "" {
 		audience = "runloom-execution"
 	}
-	gateway.MCPVerifier = consumer.NewVerifier(ctx, oidc.Issuer, oidc.JWKSURL, audience)
+	gateway.ConsumerVerifier = consumer.NewVerifier(ctx, oidc.Issuer, oidc.JWKSURL, audience)
 	if audience == oidc.ClientID {
 		return nil, fmt.Errorf("execution and Studio audiences must differ")
 	}

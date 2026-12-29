@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/itsneel/runloom/auth/internal/access"
+	"github.com/itsneel/runloom/auth/internal/consumer"
 	"github.com/itsneel/runloom/auth/internal/mcpaccess"
 	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
 )
@@ -175,12 +176,12 @@ func (g *Gateway) mcpCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		a := accounts.ServiceAccounts[b.Client]
 		if role != "admin" || a.Status != "active" || a.TeamID != team ||
-			!slices.Contains(a.Scopes, "mcp:access") ||
+			!a.MCPOnly() ||
 			b.Project == "" {
 			accessError(w, access.ErrForbidden)
 			return
 		}
-		c.Client, c.User = b.Client, ""
+		c.Client, c.User, c.Dedicated = b.Client, "", true
 	} else {
 		token = mcpaccess.NewToken()
 	}
@@ -247,12 +248,12 @@ func (g *Gateway) mcpRevoke(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) exchangeMCP(w http.ResponseWriter, r *http.Request) {
 	var b struct{ Connection string }
 	token, err := runloomauth.Bearer(r)
-	if err != nil || g.MCPVerifier == nil {
+	if err != nil || g.ConsumerVerifier == nil {
 		writeError(w, 401, access.ErrForbidden)
 		return
 	}
-	id, err := g.MCPVerifier.Verify(r.Context(), token)
-	if err != nil || !slices.Contains(id.Scopes, "mcp:access") {
+	id, err := g.ConsumerVerifier.Verify(r.Context(), token)
+	if err != nil || !consumer.IsMCPToken(id.Scopes) {
 		writeError(w, 401, access.ErrForbidden)
 		return
 	}
@@ -267,7 +268,7 @@ func (g *Gateway) exchangeMCP(w http.ResponseWriter, r *http.Request) {
 	}
 	a := accounts.ServiceAccounts[id.ClientID]
 	if a.Status != "active" || a.Subject != id.Subject || a.Generation != id.Generation ||
-		!slices.Contains(a.Scopes, "mcp:access") {
+		!a.MCPOnly() {
 		accessError(w, access.ErrForbidden)
 		return
 	}

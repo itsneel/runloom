@@ -9,6 +9,12 @@
 {{- $c := fromYaml (include "runloom.runtimeConfig" (dict "root" $ "component" $baseComponent)) -}}
 {{- if eq $component "api" -}}
 {{- $c = dict "RUNLOOM_API_ADDRESS" "0.0.0.0:8080" -}}
+{{- if include "runloom.studioMCPController" $ -}}
+{{- $_ := set $c "RUNLOOM_MCP_STUDIO_HOST" (urlParse $.Values.auth.publicURL).host -}}
+{{- end -}}
+{{- if $.Values.consumerIngress.enabled -}}
+{{- $_ := set $c "RUNLOOM_CONSUMER_HOST" $.Values.consumerIngress.host -}}
+{{- end -}}
 {{- if $.Values.assistant.enabled -}}
 {{- $_ := set $c "RUNLOOM_ASSISTANT_URL" (printf "http://%s-assistant:8080" (include "runloom.fullname" $)) -}}
 {{- end -}}
@@ -118,6 +124,15 @@
 {{- $_ := set $c "RUNLOOM_PLATFORM_MAX_AUTH_AGE" $.Values.platformAccess.maxAuthAge -}}
 {{- end -}}
 {{- if eq $component "auth" -}}
+{{- if ($.Values.consumer.tokenEndpoint | default dict).enabled -}}
+{{- $issuer := trimSuffix "/" $.Values.auth.issuer -}}
+{{- if include "runloom.bundledKeycloak" $ -}}
+{{- $issuer = printf "http://%s-keycloak:8080/auth/realms/runloom" (include "runloom.fullname" $) -}}
+{{- else if not (hasPrefix "https://" $issuer) -}}
+{{- fail "consumer.tokenEndpoint requires an HTTPS auth.issuer for external Keycloak" -}}
+{{- end -}}
+{{- $_ := set $c "RUNLOOM_CONSUMER_TOKEN_URL" (printf "%s/protocol/openid-connect/token" $issuer) -}}
+{{- end -}}
 {{- if and (include "runloom.bundledKeycloak" $) (eq (include "runloom.selfRegistration" $) "false") -}}
 {{- $_ := set $c "RUNLOOM_PROVISION_INVITED_USERS" "true" -}}
 {{- end -}}

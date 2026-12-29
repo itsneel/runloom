@@ -103,6 +103,16 @@ async function bounds(p: Scope, label: string) {
 }
 
 async function service(p: Page, { label, kind }: Row) {
+  if (kind === 'Scope' && label === 'mcp:access') {
+    const type = box(p, 'Account type');
+    await type.selectOption('mcp');
+    await expect(check(p, label)).toBeChecked();
+    await expect(check(p, label)).toBeDisabled();
+    await expect(check(p, 'runs:start')).toHaveCount(0);
+    await type.selectOption('consumer');
+    await expect(check(p, label)).toHaveCount(0);
+    return;
+  }
   if (kind === 'Scope') return toggle(check(p, label));
   if (kind === 'Bounds') return bounds(p, label);
   const access = box(p, 'Workflow access');

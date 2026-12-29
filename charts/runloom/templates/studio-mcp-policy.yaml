@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "runloom.fullname" . }}-studio-mcp
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: api
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - {protocol: TCP, port: 8080}
+    {{- with include "runloom.studioMCPController" . }}
+    {{- $controller := fromYaml . }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $controller.namespace | quote }}
+          podSelector:
+            matchLabels:
+              {{- toYaml $controller.podLabels | nindent 14 }}
+      ports:
+        - {protocol: TCP, port: 8084}
+    {{- end }}

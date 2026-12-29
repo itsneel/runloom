@@ -21,6 +21,11 @@ func (c mcpCall) execution() (any, error) {
 	machine := c.id.Client != ""
 	account := consumer.Account{}
 	if machine {
+		// Older MCP-only connections could not execute with consumer scopes.
+		// Require a fresh administrator grant before enabling those tools.
+		if !c.id.Dedicated {
+			return nil, access.ErrForbidden
+		}
 		state, _, err := c.g.Directory.Repo.Module("consumers").ReadOwned(c.ctx)
 		if err != nil {
 			return nil, err
@@ -28,16 +33,18 @@ func (c mcpCall) execution() (any, error) {
 		account = state.ServiceAccounts[c.id.Client]
 		if account.Status != "active" || account.Generation != c.id.Generation ||
 			account.TeamID != c.id.Team ||
-			!slices.Contains(account.Scopes, "mcp:access") {
+			!account.MCPOnly() {
 			return nil, access.ErrForbidden
 		}
 	} else {
 		account.ClientID = "mcp-user-" + digest([]string{c.id.Team, c.id.Actor})[:32]
 		account.TeamID = c.id.Team
-		account.Scopes = c.id.Permissions
 		account.RequestsPerMinute = 60
 		account.MaxConcurrentRuns = 100
 	}
+	// Apply the connection's permissions to this request-local copy only. The
+	// registered account retains its workflow grants, quotas and run ownership.
+	account.Scopes = c.id.Permissions
 	path := "runs"
 	method := "GET"
 	var body any
@@ -122,11 +129,6 @@ func (c mcpCall) execution() (any, error) {
 			if err = c.scoped(rec.DefinitionID); err != nil {
 				return nil, err
 			}
-			if machine &&
-				(!slices.Contains(c.id.Scopes, c.tool.Permission) ||
-					!slices.Contains(account.Scopes, c.tool.Permission)) {
-				return nil, access.ErrForbidden
-			}
 			if machine && rec.TriggerType != "draft_test" && rec.TriggerType != "child_test" {
 				return nil, access.ErrForbidden
 			}
@@ -151,15 +153,11 @@ func (c mcpCall) execution() (any, error) {
 	if c.g.ConsumerStore == nil {
 		return nil, fmt.Errorf("execution admission unavailable")
 	}
-	scopes := c.id.Scopes
-	if !machine {
-		scopes = c.id.Permissions
-	}
 	return mcpResponse(
 		r,
 		http.HandlerFunc(
 			func(w http.ResponseWriter, r *http.Request) {
-				c.g.serveAccountExecution(w, r, account, scopes)
+				c.g.serveAccountExecution(w, r, account, c.id.Permissions)
 			},
 		),
 	)
