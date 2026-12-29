@@ -53,6 +53,9 @@
           ↻ Restart
         </button>
         @if (!session.terminal) {
+          <button type="button" [disabled]="!session.canStep" (click)="session.send('step_into')">
+            ↓ Step into
+          </button>
           <button type="button" [disabled]="!session.canStep" (click)="session.send('step_over')">
             ▷| Step over
           </button>
@@ -146,9 +149,13 @@
               [attr.aria-current]="selected?.id === step.id ? 'step' : null"
               (click)="inspect(step)"
             >
-              <span>{{ name(step.node_id) }}</span><small>{{
-                step.stale ? 'Stale' : step.status
-              }}</small>
+              <span
+                >{{ name(step.node_id) }}
+                <small class="path"
+                  >{{ step.path?.replace(state.id + '/', '') }} · Attempt
+                  {{ step.attempt || 1 }}</small
+                ></span
+              ><small>{{ step.stale ? 'Stale' : step.status }}</small>
             </button>
           }
         </section>
@@ -206,7 +213,54 @@
               Retry
             </button>
           }
-          @if (selected && selected.id === state.current && !session.terminal) {
+          @if (selected && selected.id === state.current && state.status === 'waiting') {
+            <h3>Simulate {{ state.waiting_for }}</h3>
+            <p>This event applies only to the selected debug session.</p>
+            @switch (state.waiting_for) {
+              @case ('wait') {
+                <button
+                  type="button"
+                  [disabled]="session.busy || session.disconnected"
+                  (click)="session.provide('{}')"
+                >
+                  Advance simulated time
+                </button>
+              }
+              @case ('approval') {
+                <button
+                  type="button"
+                  [disabled]="session.busy || session.disconnected"
+                  (click)="session.provide('{&quot;approved&quot;:true}')"
+                >
+                  Simulate approval
+                </button>
+                <button
+                  type="button"
+                  [disabled]="session.busy || session.disconnected"
+                  (click)="session.provide('{&quot;approved&quot;:false}')"
+                >
+                  Simulate rejection
+                </button>
+              }
+              @default {
+                <label
+                  >Event payload (JSON)
+                  <textarea [(ngModel)]="eventPayload" spellcheck="false"></textarea>
+                </label>
+                <button
+                  type="button"
+                  [disabled]="session.busy || session.disconnected"
+                  (click)="session.provide(eventPayload)"
+                >
+                  Simulate {{ state.waiting_for }}
+                </button>
+              }
+            }
+          } @else if (
+            selected &&
+            selected.id === state.current &&
+            (state.status === 'paused' || state.status === 'blocked')
+          ) {
             @if (pin) {
               <button
                 type="button"
