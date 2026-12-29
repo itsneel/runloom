@@ -34,6 +34,12 @@
         }
       }
     },
+    "debugger": {
+      "type": "object", "additionalProperties": false, "required": ["publishPolicy"],
+      "properties": {
+        "publishPolicy": {"enum": ["advisory", "required"]}
+      }
+    },
     "serviceTokenRotation": {
       "type": "object", "additionalProperties": false,
       "required": ["enabled", "rotationIntervalDays", "renewBeforeDays", "gracePeriodHours", "reloadIntervalSeconds", "rotationSchedule"],

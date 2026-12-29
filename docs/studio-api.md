@@ -300,3 +300,19 @@ event for an approval, callback, signal or pause, and advance simulated time for
 commands target only the selected debug session. They never post a production signal or review.
 Foreach is inspected sequentially. Unsupported control paths and continue-on-error loops or
 parallel branches stop with a diagnostic.
+
+### Review a publication
+
+Publish checks the saved draft, including child dependencies. The editor submits the reviewed
+fingerprint in `X-Runloom-Check-Fingerprint`. A changed graph or stale report returns 409.
+Repeat Check after correcting an error. The server repeats the check for every publication
+caller, including MCP. Worker checks run before write reservations. The server compares the
+graph again under reservation before publishing any child. After a storage interruption, retry
+to reuse any published versions. A set of individual writes cannot be rolled back as a unit.
+
+Helm `debugger.publishPolicy` defaults to `advisory` during rollout. Clients without a reviewed
+fingerprint retain existing validation and receive `X-Runloom-Check-Status`. Studio blocks confirmed
+errors. After all workers and API replicas are upgraded, set `required` to also reject missing
+or unverified checks for every client. The equivalent service setting is
+`RUNLOOM_DEBUG_PUBLISH_POLICY`. Saved test suites are unavailable until a suite runner is installed.
+Debugging a node with a mock cannot satisfy a mandatory publication check.

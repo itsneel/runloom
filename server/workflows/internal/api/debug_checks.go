@@ -86,6 +86,15 @@ func (s *Server) debugChecks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g := s.inspectDraft(r, req, true)
+	if publishPolicy() == "required" && g.Status == "unverified" {
+		g.add(
+			"destinations",
+			"verification_required",
+			"",
+			"http.url",
+			"Retry when a worker is available.",
+		)
+	}
 	writeJSON(w, 200, g.debugReport)
 }
 
