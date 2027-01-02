@@ -81,7 +81,7 @@
   },
   "docs/deployment.md": {
     "destination": "content/imported/deployment.md",
-    "sha256": "a3e477d59ca9fb6a68ce8b937567cb1a063036005d6240bceb7e8a88fb7b0953"
+    "sha256": "ae6180334dcad21b311bd4cef6e21a08e6514a595fed9bf7dedda16357719ca8"
   },
   "docs/local-development.md": {
     "destination": "content/imported/local-development.md",
@@ -193,7 +193,7 @@
   },
   "charts/runloom/README.md": {
     "destination": "content/sources/charts/runloom/README.md",
-    "sha256": "ff505e67149b68b1f2de645528ca706f2d3fca6b61db2f76929cd870361029a4"
+    "sha256": "8f1065ebb841ec5f7f6ea9e20d65287cd4724c2cf1f2b7b52f8eed77f7c093b4"
   },
   "studio/README.md": {
     "destination": "content/sources/studio/README.md",
@@ -213,7 +213,7 @@
   },
   "charts/runloom/values.yaml": {
     "destination": "content/sources/charts/runloom/values.yaml",
-    "sha256": "26c473d00caa731a029b8e39727019fc94d73626246061c6cf3e9607c474fce6"
+    "sha256": "6967fb00d3fa5ecc671b383a908c46cb7f12820448a6082d110acf87924bf254"
   },
   "examples/email-notification.json": {
     "destination": "content/sources/examples/email-notification.json",
@@ -301,7 +301,7 @@
   },
   "compose/compose.yaml": {
     "destination": "content/sources/compose/compose.yaml",
-    "sha256": "7ed98d324118fac2bdeaaafe574f101f1ed897519e2e039773baee5dc9674a2c"
+    "sha256": "975e3e378194407b1221d6caf19893619d79f8cd5c9b81eeaab49cfa7e8bc3c7"
   },
   "charts/runloom/values-production.yaml": {
     "destination": "content/sources/charts/runloom/values-production.yaml",
