@@ -2,9 +2,13 @@ package services
 
 import (
 	"net/http"
+	"net/mail"
 	"net/url"
 	"path"
+	"regexp"
 	"strings"
+
+	"github.com/itsneel/runloom/gateway/internal/api"
 )
 
 const (
@@ -12,6 +16,11 @@ const (
 	teamHeader
 	teamPath
 	assistant
+)
+
+var memberCollection = regexp.MustCompile(
+	`^/api/v1/(studio/orgs/[^/%]+/(members|teams/[^/%]+/(review-)?members)` +
+		`|review/teams/[^/%]+/members)$`,
 )
 
 type scope uint8
@@ -58,13 +67,32 @@ func studioBoundary(next http.Handler) http.Handler {
 		clean := path.Clean(p)
 		docSlash := strings.HasPrefix(p, "/api/docs/") && clean+"/" == p
 		if (mcpPath(p) && r.Context().Value(studioListenerKey{}) != true) ||
-			strings.Contains(strings.ToLower(r.URL.RawPath), "%2f") ||
+			(strings.Contains(strings.ToLower(r.URL.RawPath), "%2f") && !memberEmailPath(r)) ||
 			strings.Contains(p, "\\") || (clean != p && !docSlash) {
 			http.NotFound(w, r)
 			return
 		}
 		mux.ServeHTTP(w, r)
 	})
+}
+
+// A slash is legal in an email local part. Only the final escaped segment of
+// an Auth member deletion may contain one. Scope and token checks still apply.
+func memberEmailPath(r *http.Request) bool {
+	if r.Method != http.MethodDelete || api.RouteOwner(r.URL.Path) != "auth" {
+		return false
+	}
+	raw := r.URL.EscapedPath()
+	i := strings.LastIndexByte(raw, '/')
+	if i < 0 || !memberCollection.MatchString(raw[:i]) {
+		return false
+	}
+	email, err := url.PathUnescape(raw[i+1:])
+	if err != nil || len(email) > 254 {
+		return false
+	}
+	address, err := mail.ParseAddress(email)
+	return err == nil && address.Address == email
 }
 
 func register(mux *http.ServeMux, next http.Handler, policy scope, patterns ...string) {
