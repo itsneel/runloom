@@ -35,7 +35,7 @@
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.5",
     "@lezer/highlight": "1.2.5",
-    "@runloom/studio-platform": "file:vendor/runloom-studio-platform-1.12.1.tgz",
+    "@runloom/studio-platform": "file:vendor/runloom-studio-platform-1.12.2.tgz",
     "es-module-shims": "2.8.4",
     "marked": "18.4.4",
     "prettier": "3.10.3",
@@ -52,6 +52,6 @@
     "typescript-eslint": "8.79.0"
   },
   "engines": {
-    "node": "26.14.0"
+    "node": "26.15.1"
   }
 }

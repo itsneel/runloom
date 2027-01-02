@@ -38,7 +38,7 @@ The bundled examples come from [runloom-workflows at 71fddc30](https://github.co
 
 ## Commands
 
-Use Node.js 26.14.0 (`nvm install` and `nvm use`). From this directory:
+Use Node.js 26.15.1 (`nvm install` and `nvm use`). From this directory:
 
 ```sh
 npm ci
