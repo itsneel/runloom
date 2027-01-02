@@ -66,9 +66,13 @@ func studioBoundary(next http.Handler) http.Handler {
 		p := r.URL.Path
 		clean := path.Clean(p)
 		docSlash := strings.HasPrefix(p, "/api/docs/") && clean+"/" == p
+		escapedSlash := strings.Contains(strings.ToLower(r.URL.RawPath), "%2f")
+		invalidPath := clean != p && !docSlash
+		if escapedSlash {
+			invalidPath = !memberEmailPath(r)
+		}
 		if (mcpPath(p) && r.Context().Value(studioListenerKey{}) != true) ||
-			(strings.Contains(strings.ToLower(r.URL.RawPath), "%2f") && !memberEmailPath(r)) ||
-			strings.Contains(p, "\\") || (clean != p && !docSlash) {
+			strings.Contains(p, "\\") || invalidPath {
 			http.NotFound(w, r)
 			return
 		}
@@ -84,12 +88,17 @@ func memberEmailPath(r *http.Request) bool {
 	}
 	raw := r.URL.EscapedPath()
 	i := strings.LastIndexByte(raw, '/')
-	if i < 0 || !memberCollection.MatchString(raw[:i]) {
+	if i < 0 || path.Clean(raw[:i]) != raw[:i] || !memberCollection.MatchString(raw[:i]) {
 		return false
 	}
 	email, err := url.PathUnescape(raw[i+1:])
 	if err != nil || len(email) > 254 {
 		return false
+	}
+	for segment := range strings.SplitSeq(email, "/") {
+		if segment == "." || segment == ".." {
+			return false
+		}
 	}
 	address, err := mail.ParseAddress(email)
 	return err == nil && address.Address == email
