@@ -176,7 +176,7 @@ func (g *Gateway) mcpCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		a := accounts.ServiceAccounts[b.Client]
 		if role != "admin" || a.Status != "active" || a.TeamID != team ||
-			!a.MCPOnly() ||
+			a.OrgID != org || !a.MCPOnly() ||
 			b.Project == "" {
 			accessError(w, access.ErrForbidden)
 			return
@@ -261,7 +261,7 @@ func (g *Gateway) exchangeMCP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, access.ErrForbidden)
 		return
 	}
-	accounts, _, err := g.Directory.Repo.Module("consumers").ReadOwned(r.Context())
+	accounts, _, err := g.Directory.Repo.Module("consumers").Read(r.Context())
 	if err != nil {
 		accessError(w, err)
 		return

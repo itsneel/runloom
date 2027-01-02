@@ -13,16 +13,18 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/model"
 )
 
-func (g *Gateway) scheduleRouting() {
+func (g *Gateway) scheduleRouting(parent context.Context) {
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 	for {
 		select {
+		case <-parent.Done():
+			return
 		case <-g.done:
 			return
 		case <-ticker.C:
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		ctx, cancel := context.WithTimeout(parent, 15*time.Second)
 		state, _, err := g.Directory.Repo.Module("identity").ReadOwned(ctx)
 		cancel()
 		if err != nil {
@@ -40,7 +42,7 @@ func (g *Gateway) scheduleRouting() {
 					if !routable(m) {
 						continue
 					}
-					job, stop := context.WithTimeout(context.Background(), 20*time.Second)
+					job, stop := context.WithTimeout(parent, 20*time.Second)
 					tenant, err := g.tenant(job, id)
 					if err == nil {
 						err = tenant.server.routeTasks(job, team.Reviewers, time.Now())

@@ -77,14 +77,6 @@ func NewGateway() (http.Handler, error) {
 		}
 	}
 	router := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if mcpPath(r.URL.Path) && r.Context().Value(studioListenerKey{}) != true {
-			http.NotFound(w, r)
-			return
-		}
-		if strings.HasPrefix(r.URL.Path, "/internal/") {
-			http.NotFound(w, r)
-			return
-		}
 		if r.URL.Path == "/healthz" {
 			reply(w, map[string]string{"status": "ok", "service": "gateway"}, nil)
 			return

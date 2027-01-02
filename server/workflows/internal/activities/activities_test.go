@@ -31,6 +31,7 @@ func TestLLMCallsConfiguredProvider(t *testing.T) {
 	}))
 	defer server.Close()
 	t.Setenv("RUNLOOM_LLM_API_KEY", "test-key")
+	t.Setenv("RUNLOOM_DEVELOPER_MODE", "true")
 	t.Setenv("RUNLOOM_LLM_BASE_URL", server.URL+"/v1")
 
 	result, err := LLM(t.Context(), map[string]any{

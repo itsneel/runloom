@@ -9,13 +9,15 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"time"
 
 	"go.temporal.io/sdk/temporal"
 
 	"github.com/itsneel/runloom/workflows/internal/config"
 	"github.com/itsneel/runloom/workflows/internal/decision"
 	"github.com/itsneel/runloom/workflows/internal/llmcontract"
+	"github.com/itsneel/runloom/workflows/internal/model"
+	"github.com/itsneel/runloom/workflows/internal/outboundhttp"
+	"github.com/itsneel/runloom/workflows/internal/privatehttp"
 )
 
 func Echo(_ context.Context, payload map[string]any) (map[string]any, error) {
@@ -289,12 +291,16 @@ func callLLM(
 			}
 		}()
 	}
-	response, err := (&http.Client{Timeout: 300 *
-		time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
-	}}).Do(
-		request,
-	)
+	endpoint := request.URL.String()
+	policy := outboundhttp.Policy{LocalModel: true}
+	if privatehttp.Protected(endpoint) && privatehttp.ValidToken(apiKey) {
+		policy.AuthenticatedHost = privatehttp.Host(endpoint)
+	}
+	client := policy.Client(model.HTTPActivityInput{
+		Request: model.HTTPRequest{URL: endpoint}, TimeoutSeconds: 300,
+	})
+	defer client.CloseIdleConnections()
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("LLM provider connection failed; billing outcome may be unknown")
 	}

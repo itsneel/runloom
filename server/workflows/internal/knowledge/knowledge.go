@@ -15,6 +15,8 @@ import (
 	"github.com/itsneel/runloom/workflows/internal/outboundhttp"
 )
 
+const embeddingsEndpoint = "https://api.openai.com/v1/embeddings"
+
 var unavailable = errors.New("knowledge retrieval unavailable")
 
 func Split(text string) []string {
@@ -51,7 +53,12 @@ func embed(
 	if err != nil || key == "" {
 		return nil, errors.New("configure the knowledge-openai team secret")
 	}
-	client := outboundhttp.Policy{}.Client(model.HTTPActivityInput{TimeoutSeconds: 20})
+	client := outboundhttp.Policy{}.Client(
+		model.HTTPActivityInput{
+			Request:        model.HTTPRequest{URL: embeddingsEndpoint},
+			TimeoutSeconds: 20,
+		},
+	)
 	defer client.CloseIdleConnections()
 	return requestEmbeddings(ctx, client, key, text)
 }
@@ -72,7 +79,7 @@ func requestEmbeddings(
 	req, err := http.NewRequestWithContext(
 		ctx,
 		"POST",
-		"https://api.openai.com/v1/embeddings",
+		embeddingsEndpoint,
 		bytes.NewReader(data),
 	)
 	if err != nil {

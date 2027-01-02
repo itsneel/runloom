@@ -95,3 +95,33 @@ func TestPreviewDeveloperHTTP(t *testing.T) {
 	_, err = policy.ResolveDestination(t.Context(), input, "localhost:8080")
 	require.ErrorIs(t, err, ErrPrivateDestination)
 }
+
+func TestConnectorRequiresHTTPSAndBoundOrigin(t *testing.T) {
+	p := Policy{LookupNetIP: func(context.Context, string, string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("8.8.8.8")}, nil
+	}}
+	for _, endpoint := range []string{
+		"https://other.test",
+		"https://api.test:8443",
+		"https://user@api.test",
+		"ftp://api.test",
+	} {
+		in := model.HTTPActivityInput{Request: model.HTTPRequest{URL: endpoint}}
+		_, err := p.ResolveDestination(t.Context(), in, "api.test:443")
+		require.Error(t, err, endpoint)
+	}
+}
+
+func TestInternationalHostMatchesPreviewAndTransport(t *testing.T) {
+	const ascii = "xn--bcher-kva.example"
+	p := Policy{LookupNetIP: func(_ context.Context, _, host string) ([]netip.Addr, error) {
+		require.Equal(t, ascii, host)
+		return []netip.Addr{netip.MustParseAddr("8.8.8.8")}, nil
+	}}
+	input := model.HTTPActivityInput{Request: model.HTTPRequest{URL: "https://bücher.example"}}
+	for _, address := range []string{ascii + ":443", "bücher.example:443"} {
+		got, err := p.ResolveDestination(t.Context(), input, address)
+		require.NoError(t, err)
+		require.Equal(t, "8.8.8.8:443", got)
+	}
+}

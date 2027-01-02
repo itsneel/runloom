@@ -82,7 +82,7 @@ type HTTP struct {
 }
 
 var (
-	publicIP              = outboundhttp.PublicIP
+	publicIP              = privatehttp.PublicIP
 	errPrivateDestination = outboundhttp.ErrPrivateDestination
 )
 

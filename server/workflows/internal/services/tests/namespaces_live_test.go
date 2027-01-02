@@ -157,8 +157,10 @@ func TestOrganizationNamespacesLive(t *testing.T) {
 			Output: "${steps.echo.output}",
 		}
 		save(child)
-		var published any
-		call("POST", "/definitions/"+child.ID+"/publish", map[string]any{}, &published)
+		// Republishing an unchanged draft reuses v1. Create the actual v2
+		// referenced by the parent and checked in the child run metadata.
+		child.Steps[0].With["value"] = "synthetic-v2"
+		save(child)
 		project = "default"
 		parent := model.Definition{
 			SchemaVersion: "1.0",

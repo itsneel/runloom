@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -164,4 +165,23 @@ func TestWorkflowSecretsAuthorizationEncryptionAndRotation(t *testing.T) {
 	require.Equal(t, 503, w.Code)
 	require.Contains(t, w.Body.String(), "service operation failed")
 	require.NotContains(t, w.Body.String(), "synthetic-never-expose")
+}
+
+func TestReconciledTeamUsesConfiguredVault(t *testing.T) {
+	f := newConsumerFixture(t)
+	admin := access.User{ID: "admin", Email: "admin@example.test"}
+	team, err := f.directory.CreateTeam(t.Context(), admin, f.org, "New team")
+	require.NoError(t, err)
+	key := filepath.Join(t.TempDir(), "key")
+	require.NoError(t, os.WriteFile(key, make([]byte, 32), 0o600))
+	vault, err := access.NewSecretVault(f.directory, key)
+	require.NoError(t, err)
+	f.g.Secrets = vault
+	f.g.StartBackgroundTasks(t.Context())
+	require.Eventually(t, func() bool {
+		f.g.mu.Lock()
+		defer f.g.mu.Unlock()
+		tenant, ok := f.g.teams[team]
+		return ok && tenant.server.fileStorage.vault == vault
+	}, 5*time.Second, 10*time.Millisecond)
 }

@@ -13,7 +13,10 @@ COPY --chown=node:node public ./public
 COPY --chown=node:node tests/boundaries.mjs ./tests/boundaries.mjs
 RUN --network=none npm run build -- --configuration production
 
-FROM nginx:1.31.0-alpine-slim@sha256:241b0d0fe06250e026e7a35a008d022c9a1d3bec19442d65cc33b84d0b5dd64d
+FROM nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865
+# The pinned Alpine base predates the BusyBox and zlib security fixes.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client zlib && \
+    apk info -e 'busybox>=1.37.0-r35' 'busybox-binsh>=1.37.0-r35' 'ssl_client>=1.37.0-r35' 'zlib>=1.4-r0'
 LABEL org.opencontainers.image.licenses="MIT"
 COPY --chmod=0444 nginx-main.conf /etc/nginx/nginx.conf
 COPY --chmod=0444 nginx.conf /etc/nginx/conf.d/default.conf

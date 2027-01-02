@@ -26,6 +26,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	runloomauth "github.com/itsneel/runloom/sdk/go-auth"
+	"github.com/itsneel/runloom/workflows/internal/access"
 	"github.com/itsneel/runloom/workflows/internal/consumer"
 	"github.com/itsneel/runloom/workflows/internal/definition"
 	"github.com/itsneel/runloom/workflows/internal/mcp"
@@ -119,7 +120,9 @@ func (g *Gateway) consumerRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// A request cannot choose another team or impersonate a human actor.
-	if team := r.Header.Get("X-Runloom-Team"); team != "" && team != a.TeamID {
+	team := r.Header.Get("X-Runloom-Team")
+	if len(r.Header.Values("X-Runloom-Team")) > 1 || (team != "" && team != a.TeamID) ||
+		a.OrgID == "" || access.TeamOrganization(directory, a.TeamID) != a.OrgID {
 		consumerFailure(w, cerror(403, "forbidden", "Service account belongs to another team."))
 		return
 	}

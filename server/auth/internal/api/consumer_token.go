@@ -77,6 +77,17 @@ func (g *Gateway) consumerToken(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
+	// Unknown clients must not trigger a Keycloak organization lookup.
+	local, _, err := g.Directory.Repo.Module("consumers").ReadOwned(ctx)
+	if err != nil {
+		fail(503, "temporarily_unavailable")
+		return
+	}
+	candidate := local.ServiceAccounts[id]
+	if candidate.Status != "active" || !candidate.ExecutionOnly() || candidate.ClientID != id {
+		fail(401, "invalid_client")
+		return
+	}
 	// Reject unrelated clients before sending credentials to the provider.
 	if _, ok := g.activeConsumer(ctx, id, fail); !ok {
 		return

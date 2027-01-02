@@ -302,7 +302,12 @@ func (m OAuthManager) exchange(
 	req.Header.Set("Accept", "application/json")
 	client := m.client
 	if client == nil {
-		client = outboundhttp.Policy{}.Client(model.HTTPActivityInput{TimeoutSeconds: 10})
+		client = outboundhttp.Policy{}.Client(
+			model.HTTPActivityInput{
+				Request:        model.HTTPRequest{URL: o.TokenURL},
+				TimeoutSeconds: 10,
+			},
+		)
 		defer client.CloseIdleConnections()
 	}
 	res, err := client.Do(req)

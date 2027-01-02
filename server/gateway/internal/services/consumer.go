@@ -12,6 +12,7 @@ const exchangePath = "/api/v1/oauth/token"
 // consumerBoundary applies the same policy on the shared and dedicated origins.
 // The configured hostname only narrows routing. It never establishes identity.
 func consumerBoundary(next http.Handler, dedicatedHost string) http.Handler {
+	studio := studioBoundary(next)
 	routes := http.NewServeMux()
 	for _, pattern := range []string{
 		"GET /api/v1/workflows",
@@ -36,7 +37,7 @@ func consumerBoundary(next http.Handler, dedicatedHost string) http.Handler {
 		if !dedicated && p != exchangePath && !strings.HasPrefix(p, exchangePath+"/") &&
 			p != "/api/v1/runs" && !strings.HasPrefix(p, "/api/v1/runs/") &&
 			p != "/api/v1/workflows" && !strings.HasPrefix(p, "/api/v1/workflows/") {
-			next.ServeHTTP(w, r)
+			studio.ServeHTTP(w, r)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
@@ -61,9 +62,7 @@ func consumerBoundary(next http.Handler, dedicatedHost string) http.Handler {
 		}
 		if p != exchangePath {
 			// Check only the envelope here. Workflows verifies the signed token and grants.
-			fields := strings.Fields(r.Header.Get("Authorization"))
-			if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") ||
-				len(fields[1]) > 16384 {
+			if !hasBearer(r) {
 				w.Header().Set("WWW-Authenticate", `Bearer realm="runloom-execution"`)
 				rejectConsumer(w, 401, "unauthorized", "Service account access token required.")
 				return
