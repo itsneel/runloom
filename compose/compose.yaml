@@ -14,7 +14,7 @@ x-app: &app
 
 services:
   identity-db:
-    image: postgres:19-alpine
+    image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: keycloak
@@ -70,7 +70,7 @@ services:
         condition: service_started
 
   postgres:
-    image: postgres:19-alpine
+    image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: runloom
