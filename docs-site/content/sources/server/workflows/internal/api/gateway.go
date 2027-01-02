@@ -181,14 +181,19 @@ func NewServiceGateway(
 		"POST /api/v1/studio/orgs/{org}/teams/{team}/service-accounts/{account}/{action}",
 		g.serviceAccounts,
 	)
-	if role == "" || role == "workflows" {
-		go g.reconcileTeams()
-		if role == "workflows" {
-			go g.scheduleReviewReports()
-			go g.scheduleRouting()
-		}
-	}
 	return g
+}
+
+// StartBackgroundTasks starts reconciliation once the runtime has supplied the
+// vault and other dependencies that are captured by cached team servers.
+func (g *Gateway) StartBackgroundTasks() {
+	if g.Role == "" || g.Role == "workflows" {
+		go g.reconcileTeams()
+	}
+	if g.Role == "workflows" {
+		go g.scheduleReviewReports()
+		go g.scheduleRouting()
+	}
 }
 
 func (g *Gateway) Close() {

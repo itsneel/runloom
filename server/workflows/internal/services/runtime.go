@@ -336,6 +336,7 @@ func NewRuntime(ctx context.Context, role string) (out *Runtime, err error) {
 	}
 	mux.HandleFunc("GET /api/v1/health", ready)
 	mux.Handle("/", gateway)
+	gateway.StartBackgroundTasks()
 	out = &Runtime{Handler: mux, close: func() {
 		for i := len(cleanups) - 1; i >= 0; i-- {
 			cleanups[i]()
