@@ -23,18 +23,18 @@
     "tslib": "^2.9.1"
   },
   "devDependencies": {
-    "@angular/common": "22.3.3",
-    "@angular/core": "22.3.3",
-    "@angular/forms": "22.3.3",
-    "@angular/compiler": "22.3.3",
-    "@angular/compiler-cli": "22.3.3",
+    "@angular/common": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/forms": "22.3.4",
+    "@angular/compiler": "22.3.4",
+    "@angular/compiler-cli": "22.3.4",
     "ng-packagr": "22.3.0",
-    "typescript": "~6.0.2",
+    "typescript": "~7.1.2",
     "rxjs": "~7.8.0",
     "prettier": "3.10.3",
-    "@stylistic/eslint-plugin": "6.1.0",
+    "@stylistic/eslint-plugin": "6.1.2",
     "eslint": "10.17.0",
-    "typescript-eslint": "8.76.0"
+    "typescript-eslint": "8.79.0"
   },
   "exports": {
     "./styles.scss": "./styles.scss"
