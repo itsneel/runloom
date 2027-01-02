@@ -261,7 +261,7 @@
   },
   "server/workflows/internal/api/gateway.go": {
     "destination": "content/sources/server/workflows/internal/api/gateway.go",
-    "sha256": "fae34488654d1fc81a0d7ae783275f66bfbdcdf4b7e175f1196c8218a022228d"
+    "sha256": "1b1aa2109e617a25a61627b61a485dd9f2558ec0a19119705396a1c7da7fb476"
   },
   "server/auth/internal/api/service_accounts.go": {
     "destination": "content/sources/server/auth/internal/api/service_accounts.go",

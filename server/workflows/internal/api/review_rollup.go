@@ -48,8 +48,8 @@ func reportContext(team string, info reportInfo, key string) string {
 
 // Independent of HTTP traffic. A failed rebuild leaves the earlier snapshot
 // readable. Retry on the next sweep and catch up after process downtime.
-func (g *Gateway) scheduleReviewReports() {
-	ctx, cancel := context.WithCancel(context.Background())
+func (g *Gateway) scheduleReviewReports(parent context.Context) {
+	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	go func() {
 		select {

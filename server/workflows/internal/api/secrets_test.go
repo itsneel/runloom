@@ -177,7 +177,7 @@ func TestReconciledTeamUsesConfiguredVault(t *testing.T) {
 	vault, err := access.NewSecretVault(f.directory, key)
 	require.NoError(t, err)
 	f.g.Secrets = vault
-	f.g.StartBackgroundTasks()
+	f.g.StartBackgroundTasks(t.Context())
 	require.Eventually(t, func() bool {
 		f.g.mu.Lock()
 		defer f.g.mu.Unlock()

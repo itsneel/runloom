@@ -186,13 +186,13 @@ func NewServiceGateway(
 
 // StartBackgroundTasks starts reconciliation once the runtime has supplied the
 // vault and other dependencies that are captured by cached team servers.
-func (g *Gateway) StartBackgroundTasks() {
+func (g *Gateway) StartBackgroundTasks(ctx context.Context) {
 	if g.Role == "" || g.Role == "workflows" {
-		go g.reconcileTeams()
+		go g.reconcileTeams(ctx)
 	}
 	if g.Role == "workflows" {
-		go g.scheduleReviewReports()
-		go g.scheduleRouting()
+		go g.scheduleReviewReports(ctx)
+		go g.scheduleRouting(ctx)
 	}
 }
 
@@ -268,42 +268,6 @@ func (g *Gateway) tenant(ctx context.Context, id string) (tenantServer, error) {
 	}
 	g.teams[id] = t
 	return t, nil
-}
-
-func (g *Gateway) reconcileTeams() {
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-	for {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		s, _, err := g.Directory.Repo.Read(ctx)
-		if err == nil {
-			if g.Namespaces != nil {
-				g.evictMissingTeams(ctx, s)
-			}
-			for org, o := range s.Orgs {
-				if g.Namespaces != nil {
-					if _, _, err := g.Namespaces.Ensure(ctx, org); err != nil {
-						continue
-					}
-				}
-				for id := range o.Teams {
-					select {
-					case <-g.done:
-						cancel()
-						return
-					default:
-					}
-					_, _ = g.tenant(ctx, id)
-				}
-			}
-		}
-		cancel()
-		select {
-		case <-g.done:
-			return
-		case <-ticker.C:
-		}
-	}
 }
 
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -466,6 +430,46 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	t.server.Handler().
 		ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), teamRoleKey{}, role)))
+}
+
+func (g *Gateway) reconcileTeams(parent context.Context) {
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+	for {
+		ctx, cancel := context.WithTimeout(parent, 20*time.Second)
+		s, _, err := g.Directory.Repo.Read(ctx)
+		if err == nil {
+			if g.Namespaces != nil {
+				g.evictMissingTeams(ctx, s)
+			}
+			for org, o := range s.Orgs {
+				if g.Namespaces != nil {
+					if _, _, err := g.Namespaces.Ensure(ctx, org); err != nil {
+						continue
+					}
+				}
+				for id := range o.Teams {
+					select {
+					case <-g.done:
+						cancel()
+						return
+					default:
+					}
+					if _, err := g.tenant(ctx, id); err != nil {
+						continue
+					}
+				}
+			}
+		}
+		cancel()
+		select {
+		case <-parent.Done():
+			return
+		case <-g.done:
+			return
+		case <-ticker.C:
+		}
+	}
 }
 
 func principal(
