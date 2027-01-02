@@ -249,7 +249,7 @@
   },
   "CONTRIBUTING.md": {
     "destination": "content/sources/CONTRIBUTING.md",
-    "sha256": "7e326dd7d3f8a3dfbee34f4482cf507b9e373b8c0c6cc96eaadf34ce09429058"
+    "sha256": "b91836946ada1fc27fcc711ca057dcc5811dac14cb66cc1913a97dd15b918877"
   },
   "server/workflows/internal/api/consumer.go": {
     "destination": "content/sources/server/workflows/internal/api/consumer.go",
@@ -285,11 +285,11 @@
   },
   "studio/libraries/platform/README.md": {
     "destination": "content/sources/studio/libraries/platform/README.md",
-    "sha256": "7b00979dd97596e6dc180b03084e2809c650d0daa57c479f863e0351f7379b44"
+    "sha256": "d7c9d8c68631cdc0936e67b63ac158ac5893ca4f6b14603217d1da2f90dee38c"
   },
   "docs/upgrading.md": {
     "destination": "content/sources/docs/upgrading.md",
-    "sha256": "8088f2cd2798bf685010cf4b1ffe5727e4632fd1a8f55cdddc535b8b3928d34a"
+    "sha256": "61d0b38931ebacf888f9d19bd616c814f3611e89da6941e2b0fa401205a0d314"
   },
   "compose/config/README.md": {
     "destination": "content/sources/compose/config/README.md",
