@@ -130,6 +130,23 @@ func TestMCPMachineExchangeAndRotation(t *testing.T) {
 			`{"connection":"`+c.Connection.ID+`"}`, 401)
 	}
 	g.ConsumerVerifier = original
+	setOwner := func(org string) {
+		t.Helper()
+		require.NoError(
+			t,
+			g.Directory.UpdateModule(t.Context(), "consumers", func(s *access.State) error {
+				account := a
+				account.OrgID = org
+				s.ServiceAccounts[a.ClientID] = account
+				return nil
+			}),
+		)
+	}
+	setOwner("other")
+	mcpControl(t, g, "team-admin", "team", "POST", accessPath+"connections", body, 403)
+	mcpControl(t, g, "oauth", "", "POST", "/api/v1/mcp/token",
+		`{"connection":"`+c.Connection.ID+`"}`, 403)
+	setOwner(a.OrgID)
 	raw := mcpControl(
 		t,
 		g,

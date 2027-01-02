@@ -23,6 +23,11 @@ type keycloakRepository struct {
 	migrated  bool
 }
 
+type keycloakAccounts struct {
+	Repository
+	directory *keycloakRepository
+}
+
 func WithKeycloakOrganizations(base Repository, provider *KeycloakDirectory) Repository {
 	return &keycloakRepository{base: base, provider: provider}
 }
@@ -30,6 +35,9 @@ func WithKeycloakOrganizations(base Repository, provider *KeycloakDirectory) Rep
 func (r *keycloakRepository) Module(scope string) Repository {
 	if scope == "identity" {
 		return r
+	}
+	if scope == "consumers" {
+		return keycloakAccounts{Repository: r.base.Module(scope), directory: r}
 	}
 	return r.base.Module(scope)
 }
@@ -171,13 +179,14 @@ func (r *keycloakRepository) Read(ctx context.Context) (State, int64, error) {
 		return s, rev, err
 	}
 	for _, scope := range []string{"secrets", "consumers"} {
-		part, _, e := r.base.Module(scope).Read(ctx)
+		part, _, e := r.base.Module(scope).ReadOwned(ctx)
 		if e != nil {
 			return s, rev, e
 		}
 		if scope == "secrets" {
 			s.Secrets = part.Secrets
 		} else {
+			part.restrictAccounts(s)
 			s.ServiceAccounts = part.ServiceAccounts
 		}
 		s.Events = append(s.Events, part.Events...)
@@ -256,4 +265,32 @@ func (r *keycloakRepository) Swap(ctx context.Context, revision int64, next Stat
 		return true, nil
 	}
 	return r.base.Swap(ctx, storedRev, next)
+}
+
+// After migration only team bindings live in the database. For machine requests
+// check active organizations without fetching every organization's members.
+func (a keycloakAccounts) Read(ctx context.Context) (State, int64, error) {
+	state, revision, err := a.ReadOwned(ctx)
+	if err != nil || len(state.ServiceAccounts) == 0 {
+		return state, revision, err
+	}
+	if err := a.directory.migrate(ctx); err != nil {
+		return State{}, 0, err
+	}
+	native, err := a.directory.provider.organizations(ctx)
+	if err != nil {
+		return State{}, 0, err
+	}
+	identity, _, err := a.directory.base.ReadOwned(ctx)
+	if err != nil {
+		return State{}, 0, err
+	}
+	identity.Orgs = make(map[string]Organization)
+	for id, binding := range identity.OrganizationBindings {
+		if native[id].Enabled {
+			identity.Orgs[id] = Organization{ID: id, Teams: binding.Teams}
+		}
+	}
+	state.restrictAccounts(identity)
+	return state, revision, nil
 }

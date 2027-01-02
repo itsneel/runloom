@@ -127,18 +127,7 @@ func (r *repository) Read(ctx context.Context) (State, int64, error) {
 		if readErr != nil {
 			return State{}, 0, readErr
 		}
-		owners := make(map[string]string)
-		for id, a := range state.ServiceAccounts {
-			owner, found := owners[a.TeamID]
-			if !found {
-				owner = TeamOrganization(identity, a.TeamID)
-				owners[a.TeamID] = owner
-			}
-			if owner == "" || owner != a.OrgID || identity.deleting(a.OrgID) {
-				a.Status = "revoked"
-				state.ServiceAccounts[id] = a
-			}
-		}
+		state.restrictAccounts(identity)
 	}
 	if err != nil || r.scope != "identity" {
 		return state, revision, err
@@ -252,4 +241,20 @@ func (r *repository) Close(ctx context.Context) error {
 		return r.mongo.Disconnect(ctx)
 	}
 	return nil
+}
+
+// restrictAccounts changes only the read projection. Never persist inferred revocations.
+func (state State) restrictAccounts(identity State) {
+	owners := make(map[string]string)
+	for id, a := range state.ServiceAccounts {
+		owner, found := owners[a.TeamID]
+		if !found {
+			owner = TeamOrganization(identity, a.TeamID)
+			owners[a.TeamID] = owner
+		}
+		if owner == "" || owner != a.OrgID || identity.deleting(a.OrgID) {
+			a.Status = "revoked"
+			state.ServiceAccounts[id] = a
+		}
+	}
 }
