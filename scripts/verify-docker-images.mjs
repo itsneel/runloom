@@ -294,6 +294,11 @@ try {
           [
             'run',
             '--rm',
+            // mkdtemp creates a private 0700 directory. With all capabilities
+            // dropped, the scanner must use its owner's identity on Linux.
+            ...(process.platform === 'linux'
+              ? ['--user', `${process.getuid()}:${process.getgid()}`]
+              : []),
             '--read-only',
             '--cap-drop=ALL',
             '--security-opt=no-new-privileges',

@@ -146,3 +146,19 @@ test('test sources are excluded from each independent Docker context', () => {
     assert(ignore.lastIndexOf('!tests/boundaries.mjs') > ignore.indexOf('**/tests/**'));
   }
 });
+
+test('local MongoDB reads both secrets as its own user from memory', () => {
+  const mongo = read('compose/compose.services.yaml')
+    .split('  mongodb:\n')[1]
+    .split('  database-setup:\n')[0];
+  assert.ok(mongo.includes('tmpfs: ["/run/mongo-init:mode=0755,noexec,nosuid,nodev"]'));
+  for (const file of ['database-root-password', 'mongodb-replica-key']) {
+    assert.ok(
+      mongo.includes(
+        `install -o mongodb -g mongodb -m 0400 /run/secrets/${file} /run/mongo-init/${file}`,
+      ),
+    );
+  }
+  assert.match(mongo, /MONGO_INITDB_ROOT_PASSWORD_FILE: \/run\/mongo-init\/database-root-password/);
+  assert.match(mongo, /--keyFile \/run\/mongo-init\/mongodb-replica-key/);
+});

@@ -27,14 +27,20 @@ services:
       test: [CMD-SHELL, "pg_isready -U runloom_root -d postgres"]
   mongodb:
     entrypoint: [bash, -ec]
+    # The image drops privileges before reading the password. Keep both
+    # credentials off the container layer and leave host permissions unchanged.
+    tmpfs: ["/run/mongo-init:mode=0755,noexec,nosuid,nodev"]
     command: !override
-      - 'cp /run/secrets/mongodb-replica-key /tmp/replica-key; chmod 400 /tmp/replica-key; chown mongodb:mongodb /tmp/replica-key; exec /usr/local/bin/docker-entrypoint.sh mongod --replSet runloom --bind_ip_all --keyFile /tmp/replica-key'
+      - |
+        install -o mongodb -g mongodb -m 0400 /run/secrets/database-root-password /run/mongo-init/database-root-password
+        install -o mongodb -g mongodb -m 0400 /run/secrets/mongodb-replica-key /run/mongo-init/mongodb-replica-key
+        exec /usr/local/bin/docker-entrypoint.sh mongod --replSet runloom --bind_ip_all --keyFile /run/mongo-init/mongodb-replica-key
     environment:
       MONGO_INITDB_ROOT_USERNAME: runloom_root
-      MONGO_INITDB_ROOT_PASSWORD_FILE: /run/secrets/database-root-password
+      MONGO_INITDB_ROOT_PASSWORD_FILE: /run/mongo-init/database-root-password
     secrets: [database-root-password, mongodb-replica-key]
     healthcheck:
-      test: [CMD, mongosh, --quiet, --eval, "db.getSiblingDB('admin').auth('runloom_root', require('fs').readFileSync('/run/secrets/database-root-password','utf8').trim()); try { if (!db.hello().isWritablePrimary) { try { rs.status(); } catch { rs.initiate({_id:'runloom',members:[{_id:0,host:'mongodb:27017'}]}); } quit(1); } } catch { quit(1); }"]
+      test: [CMD, mongosh, --quiet, --eval, "db.getSiblingDB('admin').auth('runloom_root', require('fs').readFileSync('/run/mongo-init/database-root-password','utf8').trim()); try { if (!db.hello().isWritablePrimary) { try { rs.status(); } catch { rs.initiate({_id:'runloom',members:[{_id:0,host:'mongodb:27017'}]}); } quit(1); } } catch { quit(1); }"]
       start_period: 20s
   database-setup:
     <<: *service
