@@ -89,6 +89,23 @@ func checkPolicies(t *testing.T, base string, paths apiPaths) {
 					w.Code,
 				)
 			}
+			if target == exchangePath {
+				continue
+			}
+
+			// A correctly scoped request must reach the service for token verification.
+			authorized := httptest.NewRequestWithContext(t.Context(), req.Method, target, nil)
+			authorized.Host = req.Host
+			authorized.Header.Set("Authorization", "Bearer example")
+			authorized.Header.Set("X-Runloom-Team", "example")
+			if strings.HasPrefix(target, "/api/v1/studio/assistant/") {
+				authorized.URL.RawQuery = "org_id=example&team_id=example"
+			}
+			w = httptest.NewRecorder()
+			handler.ServeHTTP(w, authorized)
+			if w.Code != http.StatusNoContent {
+				t.Errorf("%s %s: scoped request blocked with %d", method, base+path, w.Code)
+			}
 		}
 	}
 }
